@@ -3553,3 +3553,7 @@ in the company's settings turns it on or off.
   for the owner: installments approved before step 4.
 - **2026-11-28:** #452, from Codex's review: a salary advance's
   notification opens the Requests page on its own tab and status.
+- **2026-11-28:** #452 merged (16fb38c): approving and rejecting a
+  salary advance, after Codex's one finding was fixed. Step 4, paying
+  back, is next; the owner's answer on installments approved before it
+  is still open.
