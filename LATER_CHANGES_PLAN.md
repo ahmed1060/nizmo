@@ -1805,6 +1805,16 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        installment was taken, it was settled or moved, or the month isn't
        offered now. A month's approval holds the company's salary
        advances being paid back first, so the two take turns.
+       - **Against all the dialog showed** (Codex's review on #454): the
+         installments taken, how it's settled, if it is, and the payroll
+         month its next is due in, the dialog sending them back. So one
+         settled by the next payroll, or moved, meanwhile isn't moved or
+         settled as if it weren't; nor one whose month was approved
+         without taking it.
+       - **Read again repaid,** neither dialog stays open.
+     - **Asking counts all that's left** of one settled by the next
+       payroll among the other debts it weighs, as that month takes it
+       (Codex's review on #454).
      - **The card** says what payslips took before it was settled, and,
        under Settled early, what was left and how; Next installment, the
        month it's moved to, or all that's left.
@@ -3680,3 +3690,8 @@ in the company's settings turns it on or off.
   Manage salary advances. 57 controls, a flow of 46 checks in English and
   Arabic, and the full check clean. 5b, a contract's end, is next once
   the owner asks.
+- **2026-11-28:** Codex's three findings on #454 fixed: managing is checked
+  against all the dialog showed, how it's settled and the month its next
+  is due in too; neither dialog stays open on one read again repaid; and
+  asking counts all that's left of one settled by the next payroll among
+  the other debts.
