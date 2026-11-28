@@ -3412,3 +3412,5 @@ the 24 previews started since 28 September were ended with the button.
   once it has started or ended. Codex's review had one finding at
   bb80c8c, fixed in f45d74f, and found nothing at b0ed935. Production's
   check is next.
+- **2026-11-28:** #451 checked in production: its deploy is ready, the
+  checks on `main` passed, and no errors since.
