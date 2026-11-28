@@ -2,8 +2,6 @@
 
 import { Fragment, useState } from 'react'
 import useSWR from 'swr'
-import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
 import { CopyIcon, DownloadSimpleIcon, EyeIcon, HourglassIcon, PencilSimpleIcon, PlusIcon, StarIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { useLanguage } from '@/context/LanguageContext'
@@ -19,6 +17,7 @@ import { unmetLines } from '@/lib/permissions/matrix'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { useLeaveGuard } from '@/lib/useUnsavedChanges'
 import { refusalOf } from '@/lib/api-error-text'
+import { postSessionUpdate, previewOn } from '@/lib/session-update'
 
 /**
  * A company's roles, in its settings (ROLES_PLAN.md §6.2): how many people hold
@@ -48,20 +47,20 @@ export default function CompanyRolesCard({ companyId }: { companyId: string }) {
     const [removing, setRemoving] = useState(false)
     const [copying, setCopying] = useState(false)
     const action = useBusyAction()
-    const { update } = useSession()
-    const router = useRouter()
     const leave = useLeaveGuard()
 
     // See the dashboard as a holder of this role would (§6.6). Read-only;
     // the note above every screen is the way out.
     const preview = async (role: Role) => {
-        // The session comes back without the preview if the update failed:
-        // stay, and say so, rather than open an ordinary dashboard (review on #49).
-        const session = await update({ previewRoleId: role.id }).catch(() => null)
-        if (!session?.user?.preview) return showToast(t('error_generic'), 'error')
-        // Refreshed, so the layout reads the session as the preview presents it.
-        router.push('/dashboard')
-        router.refresh()
+        // The session comes back without the preview if it didn't start:
+        // stay, and say so, rather than open an ordinary dashboard (review on
+        // #49). Sent here, not through next-auth's update(), which does
+        // nothing once a failed background check has emptied the page's copy
+        // of the session (LATER_CHANGES_PLAN.md §7.23).
+        const session = await postSessionUpdate({ previewRoleId: role.id })
+        if (!previewOn(session)) return showToast(t('error_generic'), 'error')
+        // The whole page again, so every screen reads the preview's session.
+        window.location.replace('/dashboard')
     }
 
     const save = async (submission: RoleSubmission): Promise<boolean> => {

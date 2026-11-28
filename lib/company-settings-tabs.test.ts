@@ -114,12 +114,14 @@ describe("the company settings tabs", () => {
         const confirm = TABS.slice(TABS.indexOf("const leave = () => {"))
         expect(confirm.indexOf("if ('go' in next) return next.go()")).toBeGreaterThan(-1)
         expect(confirm.indexOf("if ('go' in next) return next.go()")).toBeLessThan(confirm.indexOf("setDirty(false)"))
-        // A failed update comes back without the preview: it says so and stays.
+        // A failed update comes back without the preview: it says so and
+        // stays. Sent itself since LATER_CHANGES_PLAN.md §7.23
+        // (lib/preview-exit.test.ts).
         const roles = readFileSync("components/CompanyRolesCard.tsx", "utf8")
-        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("router.refresh()"))
-        expect(preview).toContain("await update({ previewRoleId: role.id }).catch(() => null)")
-        expect(preview.indexOf("if (!session?.user?.preview) return showToast(t('error_generic'), 'error')")).toBeGreaterThan(-1)
-        expect(preview.indexOf("if (!session?.user?.preview)")).toBeLessThan(preview.indexOf("router.push('/dashboard')"))
+        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("window.location.replace('/dashboard')") + 40)
+        expect(preview).toContain("await postSessionUpdate({ previewRoleId: role.id })")
+        expect(preview.indexOf("if (!previewOn(session)) return showToast(t('error_generic'), 'error')")).toBeGreaterThan(-1)
+        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("window.location.replace('/dashboard')"))
     })
 
     describe("and before leaving the page by a link", () => {

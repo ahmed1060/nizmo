@@ -11,6 +11,8 @@ const db = {
     users: {} as Record<string, any>,
     superAdmins: {} as Record<string, any>,
     audit: [] as string[],
+    // An audit line that can't be written, for that action (LATER_CHANGES_PLAN.md §7.23).
+    failing: null as string | null,
     limits: {} as Record<string, { count: number; resetAt: Date }>,
 }
 
@@ -32,7 +34,7 @@ vi.mock("@/lib/services/mfa.service", () => ({
     MfaService: { verifyStoredCode: async (_secret: string, code: string) => code === "123456" },
 }))
 vi.mock("@/lib/services/audit-log.service", () => ({
-    AuditLogService: { log: async (action: string) => { db.audit.push(action) }, logSystemError: async () => "ref" },
+    AuditLogService: { log: async (action: string) => { if (db.failing === action) throw new Error("the audit log is down"); db.audit.push(action) }, logSystemError: async () => "ref" },
 }))
 
 const { authOptions } = await import("@/lib/auth")
@@ -44,6 +46,7 @@ const fresh = (token: Record<string, unknown>) => ({ checkedAt: Date.now(), sess
 
 beforeEach(() => {
     db.audit = []
+    db.failing = null
     db.roles = {
         r1: { id: "r1", name: "HR Officer", baseRole: "EMPLOYEE", companyId: "c1", company: { name: "One", package: null }, grants: [{ permission: "dayoff.approve", scope: "COMPANY" }] },
     }
@@ -79,6 +82,23 @@ describe("previewing a role (ROLES_PLAN.md §6.6)", () => {
 
         const old = { ...started, preview: { ...started.preview, startedAt: Date.now() - 61 * 60 * 1000 } }
         expect((await jwt({ token: old })).preview).toBeNull()
+    })
+
+    it("ends even when its audit line can't be written, rather than keeping the preview on (LATER_CHANGES_PLAN.md §7.23)", async () => {
+        const started = await jwt({ token: fresh({ sub: "sa", role: "SUPER_ADMIN" }), trigger: "update", session: { previewRoleId: "r1" } })
+        db.failing = "END_ROLE_PREVIEW"
+        const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+        try {
+            const ended = await jwt({ token: started, trigger: "update", session: { previewRoleId: null } })
+            expect(ended.preview).toBeNull()
+            const s = await session(ended)
+            expect(s.user).toMatchObject({ role: "SUPER_ADMIN", preview: null })
+            // Said in the server's log, as it isn't in the audit log.
+            expect(errors).toHaveBeenCalled()
+        } finally {
+            errors.mockRestore()
+        }
+        expect(db.audit).toEqual(["START_ROLE_PREVIEW"])
     })
 })
 

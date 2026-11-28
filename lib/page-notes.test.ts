@@ -25,6 +25,8 @@ vi.mock("@/context/LanguageContext", () => ({
 }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ update: async () => null }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }))
+// Exit preview says when it couldn't end it (LATER_CHANGES_PLAN.md §7.23).
+vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 
 let PageNote: (props: { tone: "neutral" | "waiting" | "problem"; children: ReactNode; action?: ReactNode }) => ReactElement
 let SubscriptionNote: () => ReactElement | null
