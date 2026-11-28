@@ -7,6 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import { roleLabel } from '@/lib/role-label'
 import { companyNameIn } from '@/lib/company-name'
 import { postSessionUpdate, previewOn } from '@/lib/session-update'
+import { replacePage } from '@/lib/replace-page'
 
 /**
  * A role the Super Admin is previewing (ROLES_PLAN.md §6.6), as a note above
@@ -34,8 +35,10 @@ export default function PreviewNote({ preview }: { preview: { roleName: string; 
             // The whole page again, not router.refresh(), which keeps the
             // page's copy of the session: every screen, and this note, read
             // the Super Admin's own. In place of this page in the history,
-            // which was the preview's. Shown working until it has loaded.
-            window.location.replace(`/dashboard/companies/${preview.companyId}/settings`)
+            // which was the preview's, and without the browser asking about
+            // edits made in the preview, which couldn't be saved (review on
+            // PR 451). Shown working until it has loaded.
+            replacePage(`/dashboard/companies/${preview.companyId}/settings`)
             return
         }
         // Not reached, or still on: it stays, and can be pressed again.

@@ -118,10 +118,27 @@ describe("the company settings tabs", () => {
         // stays. Sent itself since LATER_CHANGES_PLAN.md §7.23
         // (lib/preview-exit.test.ts).
         const roles = readFileSync("components/CompanyRolesCard.tsx", "utf8")
-        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("window.location.replace('/dashboard')") + 40)
+        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("replacePage('/dashboard')") + 40)
         expect(preview).toContain("await postSessionUpdate({ previewRoleId: role.id })")
         expect(preview.indexOf("if (!previewOn(session)) return showToast(t('error_generic'), 'error')")).toBeGreaterThan(-1)
-        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("window.location.replace('/dashboard')"))
+        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("replacePage('/dashboard')"))
+    })
+
+    it("don't ask a second time once Preview has started it: the page loads past the browser's own question (review on #451)", () => {
+        // Discarding keeps the guard on while Preview waits on the server,
+        // and the whole page loads again once it has started: the browser
+        // asked about the edits again, and staying kept a page with no note
+        // while the preview was on. Only once it has started
+        // (lib/preview-exit.test.ts).
+        const roles = readFileSync("components/CompanyRolesCard.tsx", "utf8")
+        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("const save = async"))
+        expect(preview).toContain("replacePage('/dashboard')")
+        expect(preview).not.toContain("window.location")
+        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("replacePage('/dashboard')"))
+        // The settings' own question listens as every other does, after replacePage's.
+        const unsaved = readFileSync("lib/useUnsavedChanges.tsx", "utf8")
+        expect(unsaved).toContain("window.addEventListener('beforeunload', warn)")
+        expect(unsaved).not.toMatch(/addEventListener\('beforeunload', warn, (true|\{)/)
     })
 
     describe("and before leaving the page by a link", () => {

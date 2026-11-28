@@ -18,6 +18,7 @@ import { useBusyAction } from '@/lib/useBusyAction'
 import { useLeaveGuard } from '@/lib/useUnsavedChanges'
 import { refusalOf } from '@/lib/api-error-text'
 import { postSessionUpdate, previewOn } from '@/lib/session-update'
+import { replacePage } from '@/lib/replace-page'
 
 /**
  * A company's roles, in its settings (ROLES_PLAN.md §6.2): how many people hold
@@ -59,8 +60,11 @@ export default function CompanyRolesCard({ companyId }: { companyId: string }) {
         // of the session (LATER_CHANGES_PLAN.md §7.23).
         const session = await postSessionUpdate({ previewRoleId: role.id })
         if (!previewOn(session)) return showToast(t('error_generic'), 'error')
-        // The whole page again, so every screen reads the preview's session.
-        window.location.replace('/dashboard')
+        // The whole page again, so every screen reads the preview's session,
+        // without the browser asking about edits the page has asked about
+        // already (review on PR 451): staying kept a page with no note while
+        // the preview was on.
+        replacePage('/dashboard')
     }
 
     const save = async (submission: RoleSubmission): Promise<boolean> => {

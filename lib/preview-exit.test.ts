@@ -13,7 +13,9 @@ import { ar } from "./translations/ar"
  * failed background check has emptied the page's copy of the session; the
  * whole page loads again once the preview has ended; and a toast says when
  * it couldn't. Starting a preview the same way. What the server does is
- * lib/auth-callbacks.test.ts's.
+ * lib/auth-callbacks.test.ts's. Neither asks again on the way: the browser's
+ * own question about unsaved edits doesn't show (§7.23 point 6, review on
+ * #451).
  */
 
 const read = (file: string) => stripComments(readFileSync(file, "utf8"))
@@ -76,6 +78,50 @@ describe("sending a change to the session", () => {
     })
 })
 
+describe("loading another page once a preview has started or ended", () => {
+    it("stops every other question about unsaved edits, only once it loads the page in place of this one", async () => {
+        vi.resetModules()
+        const { replacePage, stopQuestions } = await import("./replace-page")
+        const before = { stopImmediatePropagation: vi.fn() }
+        stopQuestions(before)
+        // Until then, and when the preview didn't start or end, every question stays.
+        expect(before.stopImmediatePropagation).not.toHaveBeenCalled()
+        const went: string[] = []
+        replacePage("/dashboard", to => went.push(to))
+        expect(went).toEqual(["/dashboard"])
+        const after = { stopImmediatePropagation: vi.fn(), preventDefault: vi.fn() }
+        stopQuestions(after)
+        expect(after.stopImmediatePropagation).toHaveBeenCalledOnce()
+        // It asks nothing itself.
+        expect(after.preventDefault).not.toHaveBeenCalled()
+    })
+
+    it("listens as soon as it's loaded, before every page's own question, in the capturing order too", () => {
+        const source = read("lib/replace-page.ts")
+        expect(source).toMatch(/^if \(typeof window !== 'undefined'\) window\.addEventListener\('beforeunload', stopQuestions, \{ capture: true \}\)$/m)
+        // Not only once called: a listener added then runs after the page's own, which asks.
+        const replace = source.slice(source.indexOf("export function replacePage"))
+        expect(replace).not.toContain("addEventListener")
+        expect(replace.indexOf("replacing = true")).toBeLessThan(replace.indexOf("go(href)"))
+    })
+
+    it("is loaded with the dashboard's shell, before any page's own question", () => {
+        expect(read("components/DashboardShell.tsx")).toMatch(/^import PreviewNote from '@\/components\/PreviewNote'$/m)
+    })
+
+    it("is safe for the browser: it reaches nothing on the server", () => {
+        expect(readFileSync("lib/replace-page.ts", "utf8")).not.toMatch(/^import /m)
+    })
+
+    it("is the only way the preview's two buttons load the page", () => {
+        for (const file of ["components/PreviewNote.tsx", "components/CompanyRolesCard.tsx"]) {
+            const source = read(file)
+            expect(source, file).toContain("import { replacePage } from '@/lib/replace-page'")
+            expect(source, file).not.toContain("window.location")
+        }
+    })
+})
+
 describe("Exit preview", () => {
     const note = read("components/PreviewNote.tsx")
 
@@ -86,7 +132,7 @@ describe("Exit preview", () => {
     })
 
     it("loads the whole page again, at the company's settings, only once the preview has ended", () => {
-        expect(note).toMatch(/if \(session && !previewOn\(session\)\) \{\s+window\.location\.replace\(`\/dashboard\/companies\/\$\{preview\.companyId\}\/settings`\)\s+return\s+\}/)
+        expect(note).toMatch(/if \(session && !previewOn\(session\)\) \{\s+replacePage\(`\/dashboard\/companies\/\$\{preview\.companyId\}\/settings`\)\s+return\s+\}/)
         expect(note).not.toContain("router.")
     })
 
@@ -101,7 +147,7 @@ describe("Starting a preview", () => {
     const card = read("components/CompanyRolesCard.tsx")
 
     it("sends the change itself too, says when it didn't start, and loads the whole page again onto the dashboard", () => {
-        expect(card).toMatch(/const preview = async \(role: Role\) => \{\s+const session = await postSessionUpdate\(\{ previewRoleId: role\.id \}\)\s+if \(!previewOn\(session\)\) return showToast\(t\('error_generic'\), 'error'\)\s+window\.location\.replace\('\/dashboard'\)\s+\}/)
+        expect(card).toMatch(/const preview = async \(role: Role\) => \{\s+const session = await postSessionUpdate\(\{ previewRoleId: role\.id \}\)\s+if \(!previewOn\(session\)\) return showToast\(t\('error_generic'\), 'error'\)\s+replacePage\('\/dashboard'\)\s+\}/)
         expect(card).not.toContain("useSession")
         expect(card).not.toMatch(/\bupdate\(/)
     })
