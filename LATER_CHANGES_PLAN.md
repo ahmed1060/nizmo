@@ -3612,3 +3612,7 @@ in the company's settings turns it on or off.
   roles hold Approve salary advances. No salary advances yet.
 - **2026-11-28:** #453 opened: §7.5, step 4, paying back, built as
   planned and checked (40 controls, 27 flows, the full check clean).
+- **2026-11-28:** #453 merged (1b9e2b94): paying back a salary advance
+  from payslips, and the balance on the profile. Codex's review found
+  nothing at 6fe477c. Step 5, managing one and a contract's end, is next
+  once the owner asks. Production's check is next.
