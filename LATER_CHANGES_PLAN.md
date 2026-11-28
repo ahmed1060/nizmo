@@ -1766,9 +1766,16 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    installment, and the final settlement's question, with the permission
    to manage. In two PRs, as the owner answered on 28 November:
    - **5a, managing** (`DESIGN.md` §5.5, Managing a salary advance; the
-     owner said Start step 5, 28 November): settling early and moving the
-     next installment, on the Salary advances card of the person's
-     profile. One PR, after #453.
+     owner said Start step 5, 28 November; built, #454): settling early
+     and moving the next installment, on the Salary advances card of the
+     person's profile. One PR, after #453: #454.
+     - **Built as planned,** with these details settled while building:
+       received, all its installments are counted and it's repaid, so
+       whatever reads "repaid" treats it so, and the card tells payslips
+       and settling apart by the installment it settled from; by payroll,
+       it's a flag, so moving it moves that month too; a line for all
+       that's left is counted only on one settled so; and the card's route
+       says whether its viewer may manage, the service checking again.
      - **The permission:** `salary_advances.manage`, Manage salary
        advances (code 98), high-risk as it moves money, so the step-up
        code is asked for; never on one's own, and the Super Admin manages
@@ -3667,3 +3674,9 @@ in the company's settings turns it on or off.
   main green, and no runtime errors. Its migration finished: how many
   installments are taken and when it was repaid are there, with the check
   that holds them. No salary advances yet, and no payroll month approved.
+- **2026-11-28:** §7.5 step 5a built (#454): settling a salary advance
+  early, received or by the next payroll, and moving its next
+  installment to a later payroll month, on the profile's card, with
+  Manage salary advances. 57 controls, a flow of 46 checks in English and
+  Arabic, and the full check clean. 5b, a contract's end, is next once
+  the owner asks.
