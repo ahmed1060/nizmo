@@ -148,6 +148,13 @@ describe("its notifications", () => {
         expect(noticeTarget({ id: "n2", type: "SALARY_ADVANCE_RESULT", relatedId: "sa1", userId: "ehab" })).toBe("/dashboard/requests?kind=salaryAdvance&highlight=sa1")
     })
 
+    // Codex's review on PR 452: a decision opened on Waiting, where it isn't.
+    it("open it on its tab, Mine or To review, and on Waiting or Done by its status", () => {
+        const page = code("app/(dashboard)/dashboard/requests/page.tsx")
+        const lookup = page.slice(page.indexOf("if (searchParams.highlight && (!tab || !show)) {"), page.indexOf("if (picked) {"))
+        expect(lookup).toContain("?? await prisma.salaryAdvance.findUnique({ where: { id: searchParams.highlight }, select: { userId: true, status: true } })")
+    })
+
     it("name no amount or month, as they're read later in either language", () => {
         for (const key of ["notice_salary_advance_requested", "notice_salary_advance_approved", "notice_salary_advance_rejected"] as const) {
             expect(en[key], key).not.toMatch(/\{(amount|months|month)\}/)
