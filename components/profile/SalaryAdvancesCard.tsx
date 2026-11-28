@@ -95,8 +95,9 @@ function Advance({ advance: a, manage, reload }: { advance: AdvanceBalance; mana
                     {a.moveTo.length > 0 && <Button size="sm" onClick={() => setOpen('move')}>{t('salary_advance_move_button')}</Button>}
                 </div>
             )}
-            {open === 'settle' && <SettleDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
-            {open === 'move' && <MoveDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
+            {/* Only while something's due: read again repaid, as it may be meanwhile, neither stays open (Codex review on PR 454). */}
+            {open === 'settle' && a.next && <SettleDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
+            {open === 'move' && a.next && <MoveDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
         </section>
     )
 }
@@ -118,7 +119,8 @@ function useManage(advance: AdvanceBalance, onDone: () => void, done: string) {
                 : `/api/salary-advances/${encodeURIComponent(advance.id)}/move`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...body, taken: advance.taken }),
+                // What the dialog showed, which the server compares with it now.
+                body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),
             })
             if (!res.ok) {
                 const answer = await res.json().catch(() => ({}))

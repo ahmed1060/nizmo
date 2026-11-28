@@ -12,7 +12,7 @@
  */
 
 import type { Minor } from "./payroll"
-import type { PayrollMonth } from "./salary-advance"
+import { largestInstallment, type PayrollMonth } from "./salary-advance"
 
 /** How a payslip line is traced back to the salary advance it pays back. */
 export const SALARY_ADVANCE_SOURCE = "SALARY_ADVANCE"
@@ -89,6 +89,15 @@ export function dueInstallment(advance: Repaying, month: PayrollMonth): AdvanceI
         return { advanceId: advance.id, number, to: advance.months, of: advance.months, amountMinor: advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) }
     }
     return { advanceId: advance.id, number, of: advance.months, amountMinor: installmentAmount(advance.amountMinor, advance.months, number) }
+}
+
+/**
+ * What a month takes of one still open, among their other debts when another
+ * is asked for or approved: its largest installment, or, settled early by the
+ * next payroll, all that's left (§7.5, step 5a, PR 454; Codex review).
+ */
+export function monthlyTake(advance: { amountMinor: Minor; months: number; taken: number; rest: boolean }): Minor {
+    return advance.rest ? advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) : largestInstallment(advance.amountMinor, advance.months)
 }
 
 /** How a salary advance may be settled early: received, or by the next payroll (§7.5, step 5a, PR 454). */

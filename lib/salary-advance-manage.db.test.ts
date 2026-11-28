@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { encodeGrants } from "./permissions/grants"
+import { payrollMonthKey } from "./salary-advance"
+import type { Shown } from "@/lib/services/salary-advance-manage.service"
 
 /**
  * Managing a salary advance (LATER_CHANGES_PLAN.md §7.5, step 5a; DESIGN.md
@@ -42,8 +44,16 @@ describe.skipIf(!ADMIN_URL)("managing a salary advance, in Postgres", () => {
     let Payroll: typeof import("@/lib/services/payroll-run.service")
     let Advances: typeof import("@/lib/services/salary-advance.service")
     let Manage: typeof import("@/lib/services/salary-advance-manage.service")
-    const settle = (id: string, by: string, taken: number, session = as("amir")) => Manage.SalaryAdvanceManageService.settle(id, session, { by, taken })
-    const move = (id: string, to: string, taken: number, session = as("amir")) => Manage.SalaryAdvanceManageService.move(id, session, { to, taken })
+    /** What the card shows of it now, as its dialogs send it back. */
+    const shown = async (id: string): Promise<Shown> => {
+        const a = (await card()).find(x => x.id === id)
+        return { taken: a?.taken ?? 0, settled: a?.settled?.by ?? null, due: a?.next ? payrollMonthKey(a.next) : "" }
+    }
+    /** As a dialog sends it: what the card shows now, with the installments taken given, or all it showed earlier (`seen`). */
+    const settle = async (id: string, by: string, taken: number, session = as("amir"), seen?: Shown) =>
+        Manage.SalaryAdvanceManageService.settle(id, session, { by, ...(seen ?? { ...await shown(id), taken }) })
+    const move = async (id: string, to: string, taken: number, session = as("amir"), seen?: Shown) =>
+        Manage.SalaryAdvanceManageService.move(id, session, { to, ...(seen ?? { ...await shown(id), taken }) })
     const refusal = async (p: Promise<unknown>) => {
         try {
             await p
@@ -184,10 +194,47 @@ describe.skipIf(!ADMIN_URL)("managing a salary advance, in Postgres", () => {
             expect(await row("sa1")).toMatchObject({ settleBy: "PAYROLL", installmentsPaid: 2 })
         })
 
+        it("refuses one settled, moved, or due in another month meanwhile, as its dialog showed it (Codex review on PR 454)", async () => {
+            await advance("sa1", 600, 3, [2026, 10])
+            // Settled by the next payroll meanwhile: neither is what was shown.
+            let seen = await shown("sa1")
+            await settle("sa1", "PAYROLL", 0)
+            expect((await refusal(move("sa1", "2027-01", 0, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
+            expect(await row("sa1")).toMatchObject({ settleBy: "PAYROLL", movedYear: null })
+            // Moved meanwhile.
+            await db.query(`DELETE FROM "SalaryAdvance"`)
+            await advance("sa1", 600, 3, [2026, 10])
+            seen = await shown("sa1")
+            await move("sa1", "2027-01", 0)
+            expect((await refusal(settle("sa1", "CASH", 0, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
+            expect((await refusal(move("sa1", "2027-02", 0, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
+            expect(await row("sa1")).toMatchObject({ settleBy: null, movedYear: 2027, movedMonth: 1 })
+            // October approved meanwhile, taking none of it: its next is due in November now, not October as shown.
+            await db.query(`DELETE FROM "SalaryAdvance"`)
+            await advance("sa1", 600, 3, [2026, 10])
+            seen = await shown("sa1")
+            expect(seen.due).toBe("2026-10")
+            await db.query(`INSERT INTO "PayrollRun"(id, "companyId", year, month, status, "payrollDay", "updatedAt") VALUES ('oct', 'c1', 2026, 10, 'APPROVED', 1, now())`)
+            expect((await refusal(settle("sa1", "PAYROLL", 0, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
+            expect(await row("sa1")).toMatchObject({ settleBy: null })
+            // Shown again, it's settled.
+            await settle("sa1", "PAYROLL", 0)
+            expect((await card())[0].next).toMatchObject({ year: 2026, month: 11, number: 1, to: 3 })
+        })
+
+        it("counts all that's left of one settled by the next payroll as a month of the other debts asking weighs (Codex review on PR 454)", async () => {
+            await advance("sa1", 10000.01, 6, [2026, 10], { installmentsPaid: 2 })
+            expect((await Advances.SalaryAdvanceService.offer("ehab"))!.otherDebtsMinor).toBe(166671)
+            await settle("sa1", "PAYROLL", 2)
+            expect((await Advances.SalaryAdvanceService.offer("ehab"))!.otherDebtsMinor).toBe(666669)
+        })
+
         it("refuses one repaid meanwhile", async () => {
             await advance("sa1", 600, 3, [2026, 10], { installmentsPaid: 3, repaidAt: "2026-11-15T10:00:00Z" })
-            expect((await refusal(settle("sa1", "CASH", 3))).message).toBe("SALARY_ADVANCE_CHANGED")
-            expect((await refusal(move("sa1", "2027-01", 3))).message).toBe("SALARY_ADVANCE_CHANGED")
+            // Even sent as though all else were as shown.
+            const seen = { taken: 3, settled: null, due: "2026-10" }
+            expect((await refusal(settle("sa1", "CASH", 3, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
+            expect((await refusal(move("sa1", "2027-01", 3, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
         })
 
         it("by payroll, shows the month approved with it as it took it, and counts that line only on one settled so", async () => {

@@ -15,7 +15,10 @@ export const POST = withStandardHandler(async (_req, session, json, context) => 
     const { id } = await context.params
     if (!sessionHasModule(session, "PAYROLL")) return ApiResponse.forbidden()
     const body = (json ?? {}) as Record<string, unknown>
+    // What the dialog showed of it, which the service compares with it now.
     const taken = typeof body.taken === "number" && Number.isInteger(body.taken) ? body.taken : -1
-    await SalaryAdvanceManageService.settle(id, session, { by: typeof body.by === "string" && body.by.length <= 20 ? body.by : "", taken })
+    const due = typeof body.due === "string" && body.due.length <= 7 ? body.due : ""
+    const settled = typeof body.settled === "string" && body.settled.length <= 20 ? body.settled : null
+    await SalaryAdvanceManageService.settle(id, session, { by: typeof body.by === "string" && body.by.length <= 20 ? body.by : "", taken, due, settled })
     return ApiResponse.success({ settled: true })
 })

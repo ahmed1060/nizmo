@@ -10,10 +10,10 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { assertStepUp } from "@/lib/step-up"
 import { optional } from "@/lib/notice"
 import {
-    advanceCheck, approvalCheck, consentWords, largestInstallment, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
+    advanceCheck, approvalCheck, consentWords, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
     type AdvanceApproval, type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type ApprovalCheck, type ApprovalClosed, type ApprovalDraft, type PayrollMonth,
 } from "@/lib/salary-advance"
-import { balanceOf, inCardOrder, type AdvanceBalance } from "@/lib/salary-advance-repay"
+import { balanceOf, inCardOrder, monthlyTake, type AdvanceBalance } from "@/lib/salary-advance-repay"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import { companyHasModule } from "./company-package"
@@ -118,9 +118,12 @@ export class SalaryAdvanceService {
         const open = await db.salaryAdvance.findMany({
             where: { userId, OR: OPEN, ...(exceptId ? { id: { not: exceptId } } : {}) },
             orderBy: { createdAt: "desc" },
-            select: { amount: true, months: true, status: true },
+            select: { amount: true, months: true, status: true, installmentsPaid: true, settleBy: true },
         })
-        const installmentsMinor = open.reduce((sum, a) => sum + largestInstallment(toMinor(a.amount.toString()), a.months), 0)
+        // Settled early by the next payroll, all that's left is a month's (§7.5, step 5a, PR 454).
+        const installmentsMinor = open.reduce((sum, a) => sum + monthlyTake({
+            amountMinor: toMinor(a.amount.toString()), months: a.months, taken: a.installmentsPaid, rest: a.settleBy === "PAYROLL",
+        }), 0)
         const otherDebtsMinor = otherDebtsOf({ owedMinor, netMinor, recoveryPercent: person.company.debtRecoveryPercent, installmentsMinor })
 
         // The months worked first count from the contract's start: their first hiring.

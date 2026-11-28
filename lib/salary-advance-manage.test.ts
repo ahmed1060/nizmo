@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { stripComments } from "./strip-comments"
 import {
-    SETTLE_WAYS, dueInstallment, installmentLabel, installmentOfLabel, moveMonths, balanceOf, settleCheck,
+    SETTLE_WAYS, dueInstallment, installmentLabel, installmentOfLabel, moveMonths, balanceOf, settleCheck, monthlyTake,
 } from "./salary-advance-repay"
 import { buildEntry, type PersonMonth } from "./register"
 import { timelineForMonth, type EmploymentEventRow } from "./employment"
@@ -82,6 +82,13 @@ describe("settling early", () => {
         expect(dueInstallment({ ...rest, moved: month(2027, 2) }, month(2027, 2))).toMatchObject({ number: 3, to: 6 })
         // With only the last left, it's the last installment, as it would be.
         expect(dueInstallment({ ...rest, taken: 5 }, month(2027, 4))).toEqual({ advanceId: "sa1", number: 6, of: 6, amountMinor: 166671 })
+    })
+
+    it("by the next payroll, its month takes all that's left, as asking counts it among the other debts (Codex review on PR 454)", () => {
+        expect(monthlyTake({ ...advance, rest: true })).toBe(toMinor(10_000.01) - 333332)
+        // Not so settled, a month takes its largest installment.
+        expect(monthlyTake({ ...advance, rest: false })).toBe(166671)
+        expect(monthlyTake({ ...advance, taken: 0, rest: false })).toBe(166671)
     })
 
     it("is kept on the payslip in English, as installments from and to, and read back from it", () => {
@@ -252,6 +259,18 @@ describe("the wiring", () => {
     it("manages only where the company has Payroll", () => {
         for (const route of ["settle", "move"]) {
             expect(code(`app/api/salary-advances/[id]/${route}/route.ts`), route).toContain('if (!sessionHasModule(session, "PAYROLL")) return ApiResponse.forbidden()')
+        }
+    })
+
+    it("opens either dialog only while something's due, and sends back what it showed (Codex review on PR 454)", () => {
+        expect(cardFile()).toContain("{open === 'settle' && a.next && <SettleDialog ")
+        expect(cardFile()).toContain("{open === 'move' && a.next && <MoveDialog ")
+        expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),")
+        for (const route of ["settle", "move"]) {
+            const file = code(`app/api/salary-advances/[id]/${route}/route.ts`)
+            expect(file, route).toContain('const due = typeof body.due === "string" && body.due.length <= 7 ? body.due : ""')
+            expect(file, route).toContain('const settled = typeof body.settled === "string" && body.settled.length <= 20 ? body.settled : null')
+            expect(file, route).toContain("taken, due, settled })")
         }
     })
 
