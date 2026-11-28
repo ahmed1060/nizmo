@@ -1668,7 +1668,54 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    - **3b, approving,** with `salary_advances.approve`, given to the
      built-in Admin roles as earlier permissions were: on To review, with
      the same limits, the months and the start changed if need be, and
-     how it's paid, cash or bank transfer.
+     how it's paid, cash or bank transfer (`DESIGN.md` §5.5, Approving a
+     salary advance; the owner said Start 3b, 28 November; built, #452).
+     One PR, after #451: #452.
+     - **Built as planned,** with these details settled while building:
+       the request keeps what its limits were measured against when it
+       was asked for, and the audit log has what they were when it was
+       approved; the step-up code is asked for before the request is read
+       again, so one withdrawn meanwhile is said to be once the code is
+       entered; a reason is up to 300 characters in the reject dialog,
+       as the table holds it; and the months are filled in as asked, in
+       the page's digits.
+     - **From Codex's review:** a notification opens the Requests page on
+       the request's own tab and status, as every other kind's does: the
+       page looks it up among salary advances too, so a decision opens on
+       Mine, Done, and one asked for on To review, Waiting.
+     - **The permission:** `salary_advances.approve`, Approve salary
+       advances (code 97; the catalogue's version 18), in Payroll, at the
+       company's scope, high-risk as it lends money, and never on one's
+       own. The built-in Admin role is given it by its migration, as
+       `employees.edit_contract_start` was (#425), and no other role, so
+       each company ticks it for whoever else approves.
+     - **The table, only added to:** what was asked (the months and the
+       first installment) kept beside what's approved, filled in for those
+       already asked for; how it's paid, Cash or Bank transfer; when it
+       was decided, and by whom; and why it was rejected. Checks in the
+       database: decided exactly when approved or rejected, and paid some
+       way exactly when approved.
+     - **What may be approved** is worked out by asking's own rules, for
+       whoever asked, now, with this one left out of their open advances
+       and their other debts. Approving checks it all again in one
+       transaction holding the person's row, as asking does, then the
+       request's, so it's approved as shown or not at all, and once:
+       withdrawing and deciding take it only while it waits.
+     - **The step-up code** is asked for when approving, by the
+       permission's own rule (`lib/step-up.ts`); rejecting asks for none.
+     - **The Super Admin decides none,** as they ask for none: To review
+       has salary advances for a company's own approvers alone.
+     - **Told:** whoever holds the permission in the company is told when
+       one is asked for, the asker left out; whoever asked, of what was
+       decided. Both open it on the Requests page.
+     - **In the audit log,** on the request: approved, the terms, how it's
+       paid, what was asked where it changed, and what the limits were
+       measured against; rejected, why.
+     - **Nothing is taken from payslips yet:** that's step 4. Open for the
+       owner: an advance approved before step 4 is merged has a first
+       installment whose payroll may be approved meanwhile. Suggested:
+       step 4 straight after, and step 4 moving any installment whose
+       payroll was approved without it to the next.
 4. **Paying back:** the payslip's line, and the balance on the employee's
    page and one's own profile.
 5. **Managing, and a contract's end:** settling early, moving an
@@ -2540,6 +2587,81 @@ the 24 previews started since 28 September were ended with the button.
    end it, nothing changes: the page stays, and so does every question.
 7. One PR, after #450.
 
+### 7.24 A task's check-in as the day's first fingerprint (Proposed)
+
+The owner, 28 November, brainstorming: "For locations sent in the tasks
+when a user check in, if the location is auto marked correct, I want to
+check if that user has a fingerprint of that day then nothing happens if
+not then the time of that check in will act as the first fingerprint of
+that day and the attendance policy will be applied if the location is
+wrong then nothing happens as he did not reach that place correctly and
+when submitted and the reviewer sees it and mark that location correct
+then the checking we discussed will be applied", and "this feature will
+be enabled or disabled in the company settings".
+
+**The idea:** a location sent from a task, once it's Correct, either
+automatically or marked by its reviewer, counts as the day's first
+fingerprint when that day has no other. Then the attendance policy reads
+the day as it reads any other. A Wrong location does nothing. A switch
+in the company's settings turns it on or off.
+
+**What's there already:**
+- The phone sends a task's location the moment it's taken (the task is
+  saved as a draft then), so its time is the arrival, not the submission.
+- The automatic check has three results: Correct, Wrong, and a third
+  when the phone's position isn't precise enough to tell, left to the
+  reviewer.
+- A day with one punch is read as incomplete, with no check-out, and its
+  lateness is still counted (`lib/attendance/engine.ts`).
+- Punches already say where they came from: a terminal, a file, the
+  phone app, or by hand.
+
+**Suggested:**
+1. **Decided when the day is read, not at the check-in.** A fingerprint
+   can arrive late: a terminal offline for a while, or a file brought in
+   the next day. Checked at the check-in, a 10:00 task check-in would
+   stand as the first fingerprint, and a terminal's 8:00 arriving after
+   it would make a day of 8:00 to 10:00. Kept as a punch of its own kind,
+   from a task, and counted only when the day has no other punch, the
+   order things arrive in doesn't matter.
+2. **The third result** counts as Wrong until its reviewer marks it
+   Correct.
+3. **Marked again, undone:** a reviewer can change a location's mark at
+   any time. From Correct to Wrong, its punch is withdrawn and the day
+   read again.
+4. **Its own time:** always the time the location was taken, never the
+   time it was marked.
+5. **Several in a day:** the earliest Correct one.
+6. **The switch kept on the punch:** whether it was on when the location
+   was taken, so turning it off later doesn't change past days when
+   they're recalculated.
+7. **Said where it came from:** the attendance day shows "Task check-in"
+   and the task's name; the audit log records who marked the location
+   Correct; and the task tells its employee that the check-in counted as
+   their attendance, at what time.
+8. **Not for owners** (§7.3), or anyone attendance doesn't count.
+
+**Open, for the owner:**
+1. **The check-out:** with a first fingerprint only, the day stays
+   incomplete, and the policy's rule for a missing check-out applies.
+   Should the day's last Correct task check-in count as the check-out
+   when there's no other?
+2. **A closed payroll month:** a location marked Correct once its month
+   is frozen or approved: nothing changes, or marked Correct only while
+   the month is open?
+3. **Who may mark it Correct:** marking it now changes attendance, and
+   perhaps pay. The task's reviewer, as now, or only with an attendance
+   permission too?
+4. **A day off, a holiday, approved leave, or a mission that day:** does
+   a task check-in still count, as a day worked, or not?
+5. **The company's automatic location check turned off:** nothing is
+   then Correct on its own, so only a reviewer's mark would count. Is
+   that as meant?
+6. **Who it's for:** everyone in the company, or only some, such as
+   those who work outside? Everyone is suggested to start with.
+7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
+   As meant, when the employee went straight to the client?
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -3406,3 +3528,28 @@ the 24 previews started since 28 September were ended with the button.
   own question about unsaved edits, and stops them only once a preview
   has started or ended. When it didn't, every question stays. 11
   controls, each caught by a test.
+- **2026-11-28:** #451 merged (§7.23): Exit preview always ends the
+  preview, or says why, and starting one works the same way, whatever
+  the page's copy of the session says. Neither asks again on the way
+  once it has started or ended. Codex's review had one finding at
+  bb80c8c, fixed in f45d74f, and found nothing at b0ed935. Production's
+  check is next.
+- **2026-11-28:** #451 checked in production: its deploy is ready, the
+  checks on `main` passed, and no errors since.
+- **2026-11-28:** §7.24 added at the owner's ask, Proposed: a task's
+  check-in, once its location is Correct, as the day's first fingerprint
+  when the day has no other, behind a switch in the company's settings.
+  Eight suggestions, and seven questions open for the owner.
+- **2026-11-28:** §7.5 step 3b planned, at the owner's Start: approving a
+  salary advance on To review with Approve salary advances (code 97,
+  high-risk), given to the built-in Admin role; the months and the first
+  installment within asking's limits; how it's paid, Cash or Bank
+  transfer; the table only added to; whoever may approve told of one
+  asked for, and whoever asked of the decision. Open: installments
+  approved before step 4. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.5 step 3b built (#452): approving and rejecting a
+  salary advance on the Requests page, as planned. 58 controls, a flow of
+  47 checks in English and Arabic, and the full check clean. Still open
+  for the owner: installments approved before step 4.
+- **2026-11-28:** #452, from Codex's review: a salary advance's
+  notification opens the Requests page on its own tab and status.

@@ -2677,8 +2677,8 @@ These are built once, in the building-blocks PR, and every page uses them
   changed to whoever may only see them, as the two above it are.
   - Its note says what it's for: the rules a salary advance follows,
     money lent ahead of the salary and paid back from payslips with no
-    interest. It says employees ask for one on the Requests page, and,
-    until they can be approved, that they can't be approved yet.
+    interest. It says employees ask for one on the Requests page, where
+    it's approved.
   - **Most one may ask for,** in months of their salary: 2 unless
     changed, from 0.5 to 12 with up to two decimals. Beside it, **Months
     worked first,** counted from their contract's start: 3 unless
@@ -2785,8 +2785,76 @@ These are built once, in the building-blocks PR, and every page uses them
     installment, each installment and the last, when it was agreed to,
     and, sent over a limit, which. Whoever asked may withdraw it while it
     waits, asked first, as permission hours are.
-  - Until they can be approved, To review has none. Asking and
-    withdrawing are in the audit log, on the request.
+  - Asking and withdrawing are in the audit log, on the request.
+- **Approving a salary advance** (`LATER_CHANGES_PLAN.md` §7.5, step
+  3b): on the Requests page's To review, for whoever holds Approve salary
+  advances at their company, never for their own. The Super Admin decides
+  none, as they ask for none: a company's salary advances are its own
+  people's to approve. Approving lends money, so it asks for the step-up
+  code where the switches say so, as approving payroll does; rejecting
+  asks for none.
+  - **To review** lists the company's salary advances waiting, and, on
+    Done, those approved or rejected. A row is as on Mine, with whose it
+    is, and Approve and Reject at its end, as a day off's.
+  - **Approve** opens "Approve salary advance", with what may be approved
+    worked out again by the server, now, by asking's own rules: the
+    policy, their monthly salary, its net pay and their other debts, with
+    this one left out of them.
+    - A line says what was asked, and what it's measured against: "Sara
+      asked for 10,000.00 EGP. Their net pay is 18,000.00 EGP, and their
+      other debts take 1,200.00 EGP a month."
+    - **Months to pay it back,** as asked unless changed, its hint as
+      asking's, of their net pay: "From 5 to 24, as an installment may be
+      up to 1,800.00 EGP: 10% of their net pay." With Block, fewer months
+      are said under it, in those words; with Warn, the hint says which
+      limit each installment is over, and that it can still be approved.
+    - **First installment,** this month's payroll or next month's, as
+      asking offers them, the one asked for picked while it's still
+      offered, and next month's otherwise. Where this month's payroll is
+      approved, a line says so in its place.
+    - **Installments:** a line for each, as asking shows them.
+    - Changed from what was asked, a line says from what, and that they're
+      told: "Asked for over 6 months, from November 2026 payroll. They're
+      told what's taken each month."
+    - **How it's paid,** a choice of two (§5.3), Cash or Bank transfer,
+      neither picked until one is: "Pick how it's paid." is said under it
+      otherwise.
+    - Approve is the main button. What's wrong is said under its field
+      before anything is sent, and the first such field is focused.
+  - **Where it can't be approved now,** the dialog says why in place of
+    the form, with Close alone, and it can still be rejected. Asking's
+    reasons, said of them: before the months worked first are up, only
+    one at a time with another of theirs being paid back, no monthly
+    salary, no net pay, and, with Block, their other debts already taking
+    what all debts together may. Or the amount is now more than the most
+    that may be asked for ("It's now more than the most that may be asked
+    for: up to 20,000.00 EGP, 2 months' salary."), or more than 24 months
+    can pay back within the limits. Or salary advances aren't theirs now:
+    an owner, or a company without Payroll.
+  - **Reject** asks first, "Reject Sara's salary advance of 10,000.00
+    EGP?", with a reason if there is one, up to 300 characters, as a day
+    off's.
+  - The server checks it all again by the same rules, in one transaction
+    holding the person's row, so it's approved as shown or not at all.
+    Refused as something changed meanwhile, the dialog says so above the
+    buttons and reads what may be approved again, keeping what's picked.
+    One withdrawn or decided meanwhile is said to be, and the page is
+    drawn again.
+  - **Told:** whoever may approve one is told when one is asked for, and
+    the bell opens it on To review: "Sara asked for a salary advance."
+    Whoever asked is told what was decided, and the bell opens it on Mine:
+    "Your salary advance was approved, to be paid in cash. Its
+    installments are on the Requests page." (or "by bank transfer"), with
+    "Its months or first installment were changed." where they were; or
+    "Your salary advance was rejected.", with the reason where there is
+    one. A notification names no amount or month: it's read later in
+    either language, and its figures are on the request.
+  - **Opened,** a decided one's details add when it was decided; approved,
+    how it's paid, and, where it changed, what was asked; rejected, why,
+    if someone said.
+  - Approving and rejecting are in the audit log, on the request: the
+    terms approved, how it's paid, what was asked where it changed, and
+    what the limits were measured against.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are
@@ -4072,3 +4140,11 @@ changed:
   question about unsaved edits, as Preview has asked already and nothing
   can be saved in a preview (`LATER_CHANGES_PLAN.md` §7.23, review on
   #451).
+- **2026-11-28:** Approving a salary advance (§5.5): on the Requests
+  page's To review, with Approve salary advances, never one's own; the
+  months and the first installment may change within asking's limits, and
+  how it's paid is picked, Cash or Bank transfer. Approving asks for the
+  step-up code; rejecting asks first, with a reason if there is one.
+  Whoever may approve is told of one asked for, and whoever asked of what
+  was decided, without figures. The Salary advances card's note says it's
+  approved on the Requests page (`LATER_CHANGES_PLAN.md` §7.5, step 3b).

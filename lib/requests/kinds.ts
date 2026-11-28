@@ -205,4 +205,10 @@ export type SalaryAdvanceFacts = {
     /** Sent over a limit, as Warn lets it: an installment's own, all debts together's. */
     overInstallment: boolean
     overDebts: boolean
+    /** Once approved, how it's paid (step 3b, PR 452). */
+    payMethod: "CASH" | "BANK_TRANSFER" | null
+    /** What was asked, where approving changed the months or the first installment. */
+    asked: { months: number; first: { year: number; month: number } } | null
+    /** Why it was rejected, if someone said. */
+    rejectionReason: string | null
 }

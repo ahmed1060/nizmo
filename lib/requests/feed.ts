@@ -1281,21 +1281,31 @@ const role: Source = {
     },
 }
 
-// --- Salary advances: asked for, withdrawn while they wait (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449)
+// --- Salary advances: asked for, withdrawn while they wait (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449), approved or rejected (step 3b, PR 452)
 
 /** Approved, rejected or withdrawn. */
 const ADVANCE_ENDED = ["APPROVED", "REJECTED", "WITHDRAWN"]
 
 /**
  * Which salary advances this person has on a tab, in a company that has
- * Payroll: Mine is their own in their company. Nobody can approve one until
- * step 3b, so To review has none. Null when they have none there.
+ * Payroll: Mine is their own in their company; To review is everyone else's
+ * in their company, for whoever holds Approve salary advances there, waiting
+ * or decided. The Super Admin has none: a company's own people approve them.
+ * Null when they have none there.
  */
 export function salaryAdvanceWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId">): Record<string, any> | null {
     if (!sessionHasModule({ user: v }, "PAYROLL")) return null
-    if (q.tab !== "mine" || v.role === "SUPER_ADMIN" || !v.companyId) return null
-    const where: Record<string, any> = { companyId: v.companyId, userId: v.id }
-    where.status = q.show === "done" ? { in: ADVANCE_ENDED } : "PENDING"
+    if (v.role === "SUPER_ADMIN" || !v.companyId) return null
+    let where: Record<string, any>
+    if (q.tab === "mine") {
+        where = { companyId: v.companyId, userId: v.id }
+        where.status = q.show === "done" ? { in: ADVANCE_ENDED } : "PENDING"
+    } else {
+        if (grantFor(v, "salary_advances.approve") !== "COMPANY") return null
+        // Their own are on Mine.
+        where = { companyId: v.companyId, userId: q.personId ? (q.personId === v.id ? { in: [] } : q.personId) : { not: v.id } }
+        where.status = q.show === "done" ? { in: DECIDED } : "PENDING"
+    }
     // An advance has no words to search.
     if (q.search) where.id = { in: [] }
     return where
@@ -1311,6 +1321,12 @@ type SalaryAdvanceRequest = {
     status: string
     overInstallment: boolean
     overDebts: boolean
+    askedMonths: number | null
+    askedFirstYear: number | null
+    askedFirstMonth: number | null
+    payMethod: string | null
+    decidedAt: Date | null
+    rejectionReason: string | null
     consentedAt: Date
     withdrawnAt: Date | null
     createdAt: Date
@@ -1318,11 +1334,20 @@ type SalaryAdvanceRequest = {
     user: PersonNames
 }
 
-/** A salary advance as a row: whoever asked may withdraw it while it waits (SalaryAdvanceService.withdraw). */
+/**
+ * A salary advance as a row: whoever asked may withdraw it while it waits
+ * (SalaryAdvanceService.withdraw); whoever holds Approve salary advances in
+ * its company may decide it then, never their own (SalaryAdvanceService.approve).
+ * The feed lists only their company's, so the company is theirs.
+ */
 export function salaryAdvanceRow(v: Viewer, r: SalaryAdvanceRequest): FeedRow {
     const waits = r.status === "PENDING"
     const asked = r.createdAt.toISOString()
-    const ended = (r.withdrawnAt ?? r.updatedAt).toISOString()
+    const ended = (r.decidedAt ?? r.withdrawnAt ?? r.updatedAt).toISOString()
+    const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })
+    // What was asked, where it was kept and isn't what's approved.
+    const changed = r.askedMonths !== null && r.askedFirstYear !== null && r.askedFirstMonth !== null
+        && (r.askedMonths !== r.months || r.askedFirstYear !== r.firstYear || r.askedFirstMonth !== r.firstMonth)
     return {
         kind: "salaryAdvance",
         id: r.id,
@@ -1334,7 +1359,7 @@ export function salaryAdvanceRow(v: Viewer, r: SalaryAdvanceRequest): FeedRow {
         finished: waits ? null : ended,
         status: r.status,
         sortAt: waits ? asked : ended,
-        mayDecide: false,
+        mayDecide,
         mayDelete: false,
         mayWithdraw: waits && r.userId === v.id,
         salaryAdvance: {
@@ -1344,6 +1369,9 @@ export function salaryAdvanceRow(v: Viewer, r: SalaryAdvanceRequest): FeedRow {
             consentedAt: r.consentedAt.toISOString(),
             overInstallment: r.overInstallment,
             overDebts: r.overDebts,
+            payMethod: r.payMethod === "CASH" || r.payMethod === "BANK_TRANSFER" ? r.payMethod : null,
+            asked: changed ? { months: r.askedMonths!, first: { year: r.askedFirstYear!, month: r.askedFirstMonth! } } : null,
+            rejectionReason: r.rejectionReason,
         },
     }
 }
@@ -1359,7 +1387,9 @@ const salaryAdvance: Source = {
                 take,
                 select: {
                     id: true, userId: true, amount: true, months: true, firstYear: true, firstMonth: true, status: true,
-                    overInstallment: true, overDebts: true, consentedAt: true, withdrawnAt: true, createdAt: true, updatedAt: true,
+                    overInstallment: true, overDebts: true, askedMonths: true, askedFirstYear: true, askedFirstMonth: true,
+                    payMethod: true, decidedAt: true, rejectionReason: true,
+                    consentedAt: true, withdrawnAt: true, createdAt: true, updatedAt: true,
                     user: NAMES,
                 },
             }),

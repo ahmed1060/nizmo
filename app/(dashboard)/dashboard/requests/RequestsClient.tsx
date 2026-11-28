@@ -31,7 +31,7 @@ import {
     Row, Rows, RowMenu, SearchInput, Section, Select, StatusBadge, TabLinks, TextArea, TextInput, visibleRow, type Column, type StatusTone,
 } from '@/components/ui'
 import { AskDayOff, DecideDayOff } from './DayOffDialogs'
-import { AskSalaryAdvance } from './SalaryAdvanceDialog'
+import { ApproveSalaryAdvance, AskSalaryAdvance } from './SalaryAdvanceDialog'
 import { advanceLine, payrollMonthName } from '@/lib/salary-advance-words'
 import { largestInstallment, moneyText } from '@/lib/salary-advance'
 import type { DayOffDays } from '@/lib/day-off-window'
@@ -172,6 +172,8 @@ export default function RequestsClient({
     const [asking, setAsking] = useState(false)
     const [deciding, setDeciding] = useState<{ row: FeedRow; decision: 'APPROVED' | 'REJECTED' } | null>(null)
     const [rejecting, setRejecting] = useState<FeedRow | null>(null)
+    // A salary advance, being approved (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
+    const [approvingAdvance, setApprovingAdvance] = useState<FeedRow | null>(null)
     const [withdrawing, setWithdrawing] = useState<FeedRow | null>(null)
     const [revoking, setRevoking] = useState<FeedRow | null>(null)
     // An approved mission, being cancelled (ATTENDANCE_PLAN.md §6.10, PR 285).
@@ -343,7 +345,8 @@ export default function RequestsClient({
         t('requests_role_for').replace('{name}', isolated(named(locale, r.role!.person))!),
         r.role!.actingUntil ? `${t('requests_role_acting_label')} ${day(r.role!.actingUntil)}` : null,
     ].filter(Boolean).join(sep)
-    // A salary advance: the amount, the months, the first installment, each and the last, when it was agreed to, and over which limit (PR 449).
+    // A salary advance: the amount, the months, the first installment, each and the last, when it was agreed to, and over which limit (PR 449);
+    // once approved, how it's paid, and what was asked where it changed (PR 452).
     const advanceDetails = (a: NonNullable<FeedRow['salaryAdvance']>) => {
         const last = largestInstallment(a.amountMinor, a.months)
         const each = a.months > 1 ? Math.floor(a.amountMinor / a.months) : last
@@ -357,6 +360,11 @@ export default function RequestsClient({
             ...(last !== each ? [{ label: t('salary_advance_detail_last'), value: egp(last) }] : []),
             { label: t('salary_advance_detail_agreed'), value: <SafeDate date={a.consentedAt} locale={locale} /> },
             ...(over.length ? [{ label: t('salary_advance_detail_over'), value: over.join(locale === 'ar' ? '، ' : ', ') }] : []),
+            ...(a.payMethod ? [{ label: t('salary_advance_detail_paid'), value: t(`salary_advance_pay_${a.payMethod}`) }] : []),
+            ...(a.asked ? [{
+                label: t('salary_advance_detail_asked'),
+                value: t('salary_advance_detail_asked_value').replace('{months}', countOf(t, locale, a.asked.months, 'months')).replace('{month}', payrollMonthName(locale, a.asked.first)),
+            }] : []),
         ]
     }
     const direction = (r: FeedRow) => t(r.missingPunch?.direction === 'IN' ? 'punch_in' : r.missingPunch?.direction === 'OUT' ? 'punch_out' : 'punch_direction_unknown')
@@ -364,6 +372,7 @@ export default function RequestsClient({
     // and why permission hours were.
     const outcome = (r: FeedRow) => {
         const why = r.dayOff?.rejectionReason ?? r.permission?.rejectionReason ?? r.mission?.rejectionReason ?? r.missingPunch?.rejectionReason ?? r.overtime?.note ?? r.phone?.reason ?? r.flagged?.reason ?? r.nameChange?.note ?? r.role?.note
+            ?? r.salaryAdvance?.rejectionReason
         const d = r.dayOff
         if (d && r.status === 'APPROVED') return t(d.deductedFrom === 'SALARY' ? 'day_off_deducted_salary' : 'day_off_deducted_credit').replace('{days}', countOf(t, locale, d.deducted, 'days'))
         // A phone revoked, and why, if someone said.
@@ -397,6 +406,11 @@ export default function RequestsClient({
             <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setDeciding({ row: r, decision: 'APPROVED' }) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setDeciding({ row: r, decision: 'REJECTED' }) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
+        // Approving asks what to approve, and how it's paid.
+        if (r.kind === 'salaryAdvance') return r.mayDecide && <>
+            <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setApprovingAdvance(r) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
+            <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
+        </>
         if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'role') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { void approveAttendance(r) }} disabled={action.running} busy={action.is(r.id)} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
@@ -426,6 +440,7 @@ export default function RequestsClient({
     const actions = (r: FeedRow) => <span className="ui-row-actions">{next(r)}{menu(r)}</span>
     // What rejecting refuses: whose permission hours on which day, whose missing punch when, whose new phone, or whose check-in.
     const rejectQuestion = (r: FeedRow) => {
+        if (r.salaryAdvance) return t('requests_salary_advance_reject_question').replace('{name}', isolated(named(locale, r.who))!).replace('{amount}', moneyText(r.salaryAdvance.amountMinor, locale))
         if (r.role) return t('requests_role_reject_question').replace('{name}', named(locale, r.role.person)).replace('{role}', name(r))
         if (r.nameChange) return t('requests_name_change_reject_question').replace('{name}', named(locale, r.who)).replace('{to}', r.nameChange.to)
         if (r.flagged) return t('requests_flagged_reject_question').replace('{name}', named(locale, r.who)).replace('{time}', punchTime(r.flagged.at, locale)).replace('{date}', punchDay(r.flagged.at, locale))
@@ -655,9 +670,13 @@ export default function RequestsClient({
                             : rejecting.phone ? 'requests_phone_reject_placeholder' : rejecting.flagged ? 'requests_flagged_reject_placeholder'
                                 : rejecting.nameChange ? 'requests_name_change_reject_placeholder'
                                     : rejecting.role ? 'requests_role_reject_placeholder'
-                                        : rejecting.mission ? 'requests_mission_reject_placeholder' : 'requests_permission_reject_placeholder')}
+                                        : rejecting.mission ? 'requests_mission_reject_placeholder'
+                                            : rejecting.salaryAdvance ? 'rejection_reason_placeholder' : 'requests_permission_reject_placeholder')}
                         reasonRequired={rejecting.kind === 'role'}
                         onClose={() => setRejecting(null)} onDecided={() => { setRejecting(null); refreshed() }} />
+                )}
+                {approvingAdvance && (
+                    <ApproveSalaryAdvance request={approvingAdvance} onClose={() => setApprovingAdvance(null)} onDecided={() => { setApprovingAdvance(null); refreshed() }} />
                 )}
                 {withdrawing && (
                     <WithdrawAttendance key={withdrawing.id} request={withdrawing}

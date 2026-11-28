@@ -274,6 +274,10 @@ export const PERMISSIONS = {
     "payroll.approve":          { code: 40, module: "PAYROLL", scopes: COMPANY, implies: ["payroll.view"], highRisk: MOVES_MONEY },
     "payroll.issue_payslips":   { code: 41, module: "PAYROLL", scopes: COMPANY, implies: ["payroll.view"] },
     "payroll.mark_paid":        { code: 42, module: "PAYROLL", scopes: COMPANY, implies: ["payroll.view"], highRisk: MOVES_MONEY },
+    // Approving or rejecting a salary advance asked for on the Requests page
+    // (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): approving lends money,
+    // so it asks for the step-up code; never one's own.
+    "salary_advances.approve":  { code: 97, module: "PAYROLL", scopes: COMPANY, highRisk: MOVES_MONEY, notOnOwn: true },
     // Someone's final settlements: seeing them, in their history and on the
     // statement, and sending the statement by email, or again, split from
     // settlements.manage by what is done (LATER_CHANGES_PLAN.md §2, PR 383).
@@ -411,8 +415,11 @@ export type Permission = keyof typeof PERMISSIONS
  *
  * 17: locations.delete (code 96, LATER_CHANGES_PLAN.md §7.21, PR 450), which
  * its own migration gives every role holding locations.archive.
+ *
+ * 18: salary_advances.approve (code 97, LATER_CHANGES_PLAN.md §7.5, step 3b,
+ * PR 452), which its own migration gives each company's Admin role.
  */
-export const CATALOGUE_VERSION = 17
+export const CATALOGUE_VERSION = 18
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

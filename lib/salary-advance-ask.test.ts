@@ -20,7 +20,11 @@ const read = (file: string) => readFileSync(file, "utf8")
 const dialog = () => read("app/(dashboard)/dashboard/requests/SalaryAdvanceDialog.tsx")
 const client = () => read("app/(dashboard)/dashboard/requests/RequestsClient.tsx")
 
-const facts = { amountMinor: 1_000_000, months: 6, first: { year: 2026, month: 11 }, consentedAt: "2026-11-28T08:00:00.000Z", overInstallment: false, overDebts: false }
+const facts = {
+    amountMinor: 1_000_000, months: 6, first: { year: 2026, month: 11 }, consentedAt: "2026-11-28T08:00:00.000Z", overInstallment: false, overDebts: false,
+    // Approving's (step 3b): none while it waits.
+    payMethod: null, asked: null, rejectionReason: null,
+}
 
 describe("a salary advance's row", () => {
     it("says the amount, the months and the first installment, in either language", () => {
@@ -65,7 +69,8 @@ describe("which salary advances each tab lists", () => {
         expect(salaryAdvanceWhere(person(), { ...q, show: "done" })).toEqual({ companyId: "c1", userId: "ehab", status: { in: ["APPROVED", "REJECTED", "WITHDRAWN"] } })
     })
 
-    it("lists none on To review until they can be approved, none for the Super Admin, and none to search for", () => {
+    // Whoever may approve them has them on To review: lib/salary-advance-approve.test.ts (step 3b).
+    it("lists none on To review for whoever may not approve them, none for the Super Admin, and none to search for", () => {
         expect(salaryAdvanceWhere(person(), { ...q, tab: "review" })).toBeNull()
         expect(salaryAdvanceWhere(person({ role: "SUPER_ADMIN", companyId: null }), q)).toBeNull()
         expect(salaryAdvanceWhere(person(), { ...q, search: "car" })).toMatchObject({ id: { in: [] } })
@@ -77,9 +82,10 @@ describe("which salary advances each tab lists", () => {
         expect(where.slice(0, where.indexOf("\n}"))).toContain('if (!sessionHasModule({ user: v }, "PAYROLL")) return null')
     })
 
-    it("lets whoever asked withdraw it while it waits, and nobody decide it yet", () => {
+    it("lets whoever asked withdraw it while it waits, and never decide it", () => {
         const row = (status: string, userId = "ehab") => salaryAdvanceRow(person(), {
             id: "sa1", userId, amount: "10000.00", months: 6, firstYear: 2026, firstMonth: 11, status, overInstallment: true, overDebts: false,
+            askedMonths: 6, askedFirstYear: 2026, askedFirstMonth: 11, payMethod: null, decidedAt: null, rejectionReason: null,
             consentedAt: new Date("2026-11-28T08:00:00Z"), withdrawnAt: status === "WITHDRAWN" ? new Date("2026-11-29T08:00:00Z") : null,
             createdAt: new Date("2026-11-28T08:00:00Z"), updatedAt: new Date("2026-11-29T09:00:00Z"), user: { firstName: "Ehab", lastName: "One" },
         })
@@ -147,8 +153,9 @@ describe("asking, on the Requests page", () => {
 })
 
 describe("the Salary advances card's note", () => {
-    it("says employees can ask for one, but nobody can approve one yet", () => {
-        expect(en.salary_advances_note).toContain("Employees can ask for one on the Requests page, but nobody can approve one yet, so it waits.")
-        expect(ar.salary_advances_note).toContain("يمكن للموظفين طلب سلفة من صفحة الطلبات، لكن لا يمكن لأحد اعتمادها بعد")
+    // Since step 3b, where it's approved too.
+    it("says employees ask for one on the Requests page, where it's approved", () => {
+        expect(en.salary_advances_note).toContain("Employees ask for one on the Requests page, where it's approved.")
+        expect(ar.salary_advances_note).toContain("يطلب الموظفون السلفة من صفحة الطلبات، وتُعتمد هناك.")
     })
 })

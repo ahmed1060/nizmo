@@ -31,7 +31,7 @@ const GROUP_OF_AREA: Record<string, string> = {
     employees: "employees", profile_requests: "requests", requests: "requests",
     tasks: "tasks", lists: "tasks", obligations: "obligations", records: "records", clients: "clients", locations: "clients", costs: "costs", charges: "costs", cash_advances: "costs",
     dayoff: "dayoff", salary: "salaries", salary_adjustments: "salaries",
-    payroll: "payroll", settlements: "payroll", debts: "payroll",
+    payroll: "payroll", settlements: "payroll", debts: "payroll", salary_advances: "payroll",
     settings: "settings", audit: "settings", attendance: "attendance",
     tax: "client_portal", client_accounts: "client_portal", client_messages: "client_portal",
 }

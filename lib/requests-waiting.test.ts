@@ -169,8 +169,8 @@ describe("asking for it again", () => {
         expect(requests).toContain("useLive('requests', () => router.refresh())")
         const actions = requests.replace("useLive('requests', () => router.refresh())", "")
         expect(actions.match(/router\.refresh\(\)/g)).toHaveLength(1)
-        // Nine since cancelling an approved mission (PR 285).
-        expect(requests.match(/refreshed\(\)/g)).toHaveLength(9)
+        // Nine since cancelling an approved mission (PR 285); ten since approving a salary advance (PR 452).
+        expect(requests.match(/refreshed\(\)/g)).toHaveLength(10)
     })
 })
 

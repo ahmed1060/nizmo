@@ -58,7 +58,8 @@ describe("the permission", () => {
     it("is Delete locations, code 96, for the company, beside Archive and restore locations, and not high-risk", () => {
         expect(PERMISSIONS["locations.delete"]).toEqual({ code: 96, module: "CLIENTS", scopes: ["COMPANY"], implies: ["locations.view"] })
         expect(PERMISSIONS["locations.archive"]).toEqual({ code: 80, module: "CLIENTS", scopes: ["COMPANY"], implies: ["locations.view"] })
-        expect(CATALOGUE_VERSION).toBe(17)
+        // 18 since salary_advances.approve (PR 452).
+        expect(CATALOGUE_VERSION).toBe(18)
     })
 
     it("is an Admin's, and never a Team Leader's or an Employee's", () => {
