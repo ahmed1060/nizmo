@@ -256,6 +256,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     PERMISSION_OVERLAPS: { status: 409, message: "You already have a permission at that time." },
     REQUEST_NOT_FOUND: { status: 404, message: "Request not found." },
     REQUEST_ALREADY_DECIDED: { status: 409, message: "That request has already been decided or withdrawn." },
+    // Rejecting a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
+    SALARY_ADVANCE_REASON_TOO_LONG: { status: 400, message: "A reason can be at most 300 characters." },
     REQUEST_ALREADY_STARTED: { status: 409, message: "That permission has already begun, so it can't be withdrawn." },
     CANNOT_DECIDE_OWN: { status: 403, message: "Nobody can decide their own attendance request." },
     PUNCH_IN_FUTURE: { status: 400, message: "A missing punch must be a time that has passed." },

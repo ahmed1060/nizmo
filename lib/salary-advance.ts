@@ -212,3 +212,62 @@ export function moneyText(minor: Minor, locale: string): string {
 export function consentWords(dict: { salary_advance_consent: string }, amountMinor: Minor, locale: string): string {
     return dict.salary_advance_consent.replace("{amount}", moneyText(amountMinor, locale))
 }
+
+// --- Approving (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452) -----------------
+
+/** How an approved one is paid out. */
+export const PAY_METHODS = ["CASH", "BANK_TRANSFER"] as const
+export type PayMethod = typeof PAY_METHODS[number]
+
+/**
+ * Why one can't be approved as it is, whatever months are picked, as its
+ * amount can't change: more than the most that may be asked for now, or, with
+ * Block, more than 24 months can pay back within the limits.
+ */
+export function unapprovable(amountMinor: Minor, offer: AdvanceOffer): "AMOUNT_OVER" | "AMOUNT_UNPAYABLE" | null {
+    if (amountMinor > offer.maxAmountMinor) return "AMOUNT_OVER"
+    if (offer.overLimit === "BLOCK" && leastMonths(amountMinor, installmentLimit(offer).capMinor) === null) return "AMOUNT_UNPAYABLE"
+    return null
+}
+
+/** Why one can't be approved now, in place of the form: asking's reasons, its amount's, or salary advances not theirs now. */
+export type ApprovalClosed = AdvanceClosed | { reason: "AMOUNT_OVER" } | { reason: "AMOUNT_UNPAYABLE" } | { reason: "NOT_OFFERED" }
+
+/** What approving offers: the amount asked for, what was asked, and asking's offer for them now, none where advances aren't theirs now. */
+export interface AdvanceApproval {
+    amountMinor: Minor
+    asked: { months: number; first: PayrollMonth }
+    offer: AdvanceOffer | null
+}
+
+/** The approve dialog's fields as picked. `first` is the payroll month's key, "2026-12". */
+export interface ApprovalDraft {
+    months: string
+    first: string
+    payMethod: string
+}
+
+export type ApprovalErrorKey = "salary_advance_ask_months_invalid" | "salary_advance_ask_months_few" | "salary_advance_ask_first_invalid" | "salary_advance_pay_missing"
+
+export interface ApprovalCheck {
+    errors: Partial<Record<keyof ApprovalDraft, ApprovalErrorKey>>
+    /** As picked, once right as picked; 0 otherwise. */
+    months: number
+    /** Which limit each installment is over: with Warn it may be approved so. */
+    over: { installment: boolean; debts: boolean }
+}
+
+/**
+ * What's wrong with what's picked, under each field: the months and the first
+ * installment by asking's own rules, for the amount asked for, and how it's
+ * paid one of the two. Whether the amount itself may be approved is
+ * `unapprovable`'s.
+ */
+export function approvalCheck(draft: ApprovalDraft, amountMinor: Minor, offer: AdvanceOffer): ApprovalCheck {
+    const asked = advanceCheck({ amount: (amountMinor / 100).toFixed(2), months: draft.months, first: draft.first }, offer)
+    const errors: ApprovalCheck["errors"] = {}
+    if (asked.errors.months) errors.months = asked.errors.months as ApprovalErrorKey
+    if (asked.errors.first) errors.first = asked.errors.first as ApprovalErrorKey
+    if (!(PAY_METHODS as readonly string[]).includes(draft.payMethod)) errors.payMethod = "salary_advance_pay_missing"
+    return { errors, months: asked.months, over: asked.over }
+}

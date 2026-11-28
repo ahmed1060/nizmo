@@ -41,6 +41,8 @@ export const ATTENDANCE_API: Record<AttendanceKind, string> = {
 
 /** The server's own check (lib/validations/attendance-request.schema.ts): a reason, and a reason to refuse. */
 const REASON_MAX = 500
+/** A salary advance's reason, as its table holds it (PR 452). */
+const ADVANCE_REASON_MAX = 300
 
 /** A permission's type, by name. */
 export const PERMISSION_TYPE_LABEL: Record<string, TranslationKey> = {
@@ -129,7 +131,9 @@ async function refusal(res: Response, fallback: TranslationKey): Promise<Transla
  * Approves or rejects somebody's permission hours, missing punch, a day's
  * overtime (all of its minutes, as the Attendance page did), new check-in
  * phone, flagged check-in, name change (§2.3, part 5a) or role request
- * (part 5b). Null once done; otherwise what to say.
+ * (part 5b); or rejects a salary advance, which is approved in a dialog of
+ * its own (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452). Null once done;
+ * otherwise what to say.
  */
 export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'overtime'>, approve: boolean, reason: string | null): Promise<TranslationKey | null> {
     try {
@@ -139,6 +143,14 @@ export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'over
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: approve ? 'APPROVE' : 'REJECT', note: reason }),
+            })
+            return res.ok ? null : await refusal(res, 'error_generic')
+        }
+        if (request.kind === 'salaryAdvance') {
+            const res = await fetch(`/api/salary-advances/${request.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ decision: 'REJECT', reason }),
             })
             return res.ok ? null : await refusal(res, 'error_generic')
         }
@@ -195,6 +207,7 @@ export function RejectRequest({ request, question, placeholder, reasonRequired =
     const num = digits(locale)
     const [reason, setReason] = useState('')
     const [missing, setMissing] = useState(false)
+    const max = request.kind === 'salaryAdvance' ? ADVANCE_REASON_MAX : REASON_MAX
 
     const reject = () => {
         if (reasonRequired && !reason.trim()) {
@@ -227,10 +240,10 @@ export function RejectRequest({ request, question, placeholder, reasonRequired =
             </>}
         >
             <p>{question}</p>
-            <Field label={t('rejection_reason_label')} hint={t('ui_characters_used').replace('{used}', num(reason.length)).replace('{max}', num(REASON_MAX))}
+            <Field label={t('rejection_reason_label')} hint={t('ui_characters_used').replace('{used}', num(reason.length)).replace('{max}', num(max))}
                 error={missing ? t('requests_role_reason_required') : undefined}>{p => (
                 <TextArea {...p} name="rejection-reason" dir="auto" placeholder={placeholder} value={reason} required={reasonRequired}
-                    onChange={e => { setReason(e.target.value); setMissing(false) }} maxLength={500} />
+                    onChange={e => { setReason(e.target.value); setMissing(false) }} maxLength={max} />
             )}</Field>
         </Dialog>
     )

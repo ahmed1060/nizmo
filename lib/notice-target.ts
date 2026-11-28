@@ -38,6 +38,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type.includes("OBLIGATION")) return `/dashboard/obligations?highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).
     if (type.includes("DAY_OFF")) return `/dashboard/requests?kind=dayOff&highlight=${id}`
+    // Asked for, or decided (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): before REQUEST, which SALARY_ADVANCE_REQUEST contains.
+    if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
     // Their own pay history; a Super Admin has none.
     if (type.includes("BONUS") || type.includes("DEDUCTION")) return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}/history?highlight=${id}` : null
     // A decision on one's name change, on the one Requests page (part 5a).

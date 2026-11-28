@@ -627,7 +627,9 @@ model User {
   /// Their own payroll deductions, or ones not applied (§7.12, PR 442).
   personDeductions           PersonDeduction[]
   /// The salary advances they've asked for (§7.5, step 3a, PR 449).
-  salaryAdvances             SalaryAdvance[]
+  salaryAdvances             SalaryAdvance[]          @relation("SalaryAdvanceAsker")
+  /// The salary advances they've approved or rejected (§7.5, step 3b, PR 452).
+  salaryAdvancesDecided      SalaryAdvance[]          @relation("SalaryAdvanceDecider")
   payslips                   Payslip[]
   finalSettlements           FinalSettlement[]
   debts                      Debt[]
@@ -1762,13 +1764,31 @@ model SalaryAdvance {
   consentLocale      String
   consentedAt        DateTime
   withdrawnAt        DateTime?
+  /// What was asked, kept beside the months and first installment approved
+  /// (§7.5, step 3b, PR 452); null for one asked for before it was kept.
+  askedMonths        Int?
+  askedFirstYear     Int?
+  askedFirstMonth    Int?
+  /// How an approved one is paid out; set exactly when it's approved.
+  payMethod          SalaryAdvancePayMethod?
+  /// When it was approved or rejected, and by whom; set exactly then.
+  decidedAt          DateTime?
+  decidedById        String?
+  rejectionReason    String?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User                @relation("SalaryAdvanceAsker", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy          User?               @relation("SalaryAdvanceDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId, status])
   @@index([userId, status])
+}
+
+/// How an approved salary advance is paid out (§7.5, step 3b, PR 452).
+enum SalaryAdvancePayMethod {
+  CASH
+  BANK_TRANSFER
 }
 
 /// Asked for, then approved, rejected or withdrawn.

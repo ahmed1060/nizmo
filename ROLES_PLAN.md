@@ -293,6 +293,7 @@ them, as today.
 | | `payroll.approve` | Approve (freeze) the month; change this month's payday (PR 430) | `payroll/[y]/[m]/approve`, `payroll/[y]/[m]/payday` |
 | | `payroll.issue_payslips` | Email payslips to employees | `payroll/[y]/[m]/issue` |
 | | `payroll.mark_paid` | Mark the month paid | `payroll/[y]/[m]/paid` |
+| | `salary_advances.approve` | Approve or reject a salary advance asked for, on the Requests page: the months and first installment within asking's limits, and how it's paid; never one's own. The built-in Admin role was given it (`LATER_CHANGES_PLAN.md` §7.5, step 3b, #452) | `GET`, `PATCH salary-advances/[id]` |
 | | `settlements.view` | See someone's final settlements, in their history, and open the statement; implies `salary.view`, needs `employees.view` (#383, split from `settlements.manage`, `LATER_CHANGES_PLAN.md` §2) | `GET users/[id]/settlements`, `GET settlements/[id]` |
 | | `settlements.resend` | Send the statement by email, or again, from its page; implies `settlements.view`, needs `employees.view` (#383) | `POST settlements/[id]/resend` |
 | | `settlements.manage` | Retired (#386): split into the two above (#383), and the grant for companies already there (#385) wrote it as them in every role and template. Was: see and resend final settlements | — |
@@ -850,6 +851,7 @@ A few permissions move money, give it away, or cannot be undone: `tasks.pay`,
 undoing bonuses and deductions (one permission, `salary_adjustments.manage`,
 until #382, retired in #386), `payroll.approve`, `payroll.mark_paid`,
 `debts.waive`, `employees.delete`, `employees.edit_contract_start`, `employees.set_owner`, `employees.end_contract`,
+`salary_advances.approve`, lending a salary advance (`LATER_CHANGES_PLAN.md` §7.5, step 3b),
 `charges.collect`, marking a client's charges collected (`CLIENTS_PLAN.md`
 §6.6), `cash_advances.give`, giving and settling employees' cash
 advances (`CLIENTS_PLAN.md` §7.7), and `attendance.manage_terminals`,

@@ -197,9 +197,10 @@ describe.skipIf(!ADMIN_URL)("asking for a salary advance, in Postgres", () => {
         it("with only one at a time, while another waits or is being paid back", async () => {
             await ask("ehab", "5000", "6", "2026-12")
             expect((await offer("ehab"))!.closed).toEqual({ reason: "OPEN", status: "PENDING" })
-            await db.query(`UPDATE "SalaryAdvance" SET status = 'APPROVED'`)
+            // Decided as approving and rejecting keep it (step 3b, PR 452).
+            await db.query(`UPDATE "SalaryAdvance" SET status = 'APPROVED', "decidedAt" = now(), "payMethod" = 'CASH'`)
             expect((await offer("ehab"))!.closed).toEqual({ reason: "OPEN", status: "APPROVED" })
-            await db.query(`UPDATE "SalaryAdvance" SET status = 'REJECTED'`)
+            await db.query(`UPDATE "SalaryAdvance" SET status = 'REJECTED', "payMethod" = NULL`)
             expect((await offer("ehab"))!.closed).toBeNull()
         })
     })
@@ -287,7 +288,7 @@ describe.skipIf(!ADMIN_URL)("asking for a salary advance, in Postgres", () => {
             await expect(Advances.SalaryAdvanceService.withdraw(id, "mona")).rejects.toThrow("REQUEST_NOT_FOUND")
             await Advances.SalaryAdvanceService.withdraw(id, "ehab")
             await expect(Advances.SalaryAdvanceService.withdraw(id, "ehab")).rejects.toThrow("REQUEST_ALREADY_DECIDED")
-            await db.query(`UPDATE "SalaryAdvance" SET status = 'APPROVED', "withdrawnAt" = NULL`)
+            await db.query(`UPDATE "SalaryAdvance" SET status = 'APPROVED', "withdrawnAt" = NULL, "decidedAt" = now(), "payMethod" = 'CASH'`)
             await expect(Advances.SalaryAdvanceService.withdraw(id, "ehab")).rejects.toThrow("REQUEST_ALREADY_DECIDED")
         })
     })

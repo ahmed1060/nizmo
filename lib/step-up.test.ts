@@ -14,7 +14,10 @@ describe("step-up confirmation (ROLES_PLAN.md §6.15)", () => {
     it("covers every permission the catalogue marks high-risk, and nothing else", () => {
         expect(HIGH_RISK.sort()).toEqual([
             "attendance.manage_terminals", "cash_advances.give", "charges.collect", "client_accounts.invite", "debts.waive", "employees.delete", "employees.edit_contract_start", "employees.end_contract", "employees.set_owner", "payroll.approve",
-            "payroll.mark_paid", "records.delete", "salary.edit", "salary_adjustments.add", "salary_adjustments.reverse", "tasks.delete", "tasks.pay", "tasks.penalize",
+            "payroll.mark_paid", "records.delete", "salary.edit", "salary_adjustments.add", "salary_adjustments.reverse",
+            // Lending a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
+            "salary_advances.approve",
+            "tasks.delete", "tasks.pay", "tasks.penalize",
         ])
         expect(stepUpRefusal({ mfaEnabled: false }, "tasks.view", 60)).toBeNull()
     })

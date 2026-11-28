@@ -5,9 +5,13 @@ import { ownerSince } from "@/lib/owners"
 import { rateAt } from "@/lib/salary-history"
 import { toMinor } from "@/lib/payroll"
 import { percentOf, rulesFor } from "@/lib/payroll-deductions"
+import { can } from "@/lib/permissions/can"
+import { holdersOf } from "@/lib/permissions/holders"
+import { assertStepUp } from "@/lib/step-up"
+import { optional } from "@/lib/notice"
 import {
-    advanceCheck, consentWords, largestInstallment, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom,
-    type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type PayrollMonth,
+    advanceCheck, approvalCheck, consentWords, largestInstallment, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
+    type AdvanceApproval, type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type ApprovalCheck, type ApprovalClosed, type ApprovalDraft, type PayrollMonth,
 } from "@/lib/salary-advance"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
@@ -24,7 +28,11 @@ import { AuditLogService } from "./audit-log.service"
  * worked out from the policy, their monthly salary, its net pay and their
  * other debts; asking, checked again by the same rules (lib/salary-advance.ts)
  * in one transaction holding the person's row; and withdrawing one while it
- * waits. Approving is step 3b's.
+ * waits. Approving and rejecting are step 3b's (PR 452; DESIGN.md §5.5,
+ * Approving a salary advance): by the company's own approvers, never their
+ * own, the Super Admin none; what may be approved worked out by asking's own
+ * rules, and approving checked again by them in one transaction holding the
+ * person's row, then the request's.
  */
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -32,14 +40,22 @@ type Db = Prisma.TransactionClient | typeof prisma
 /** Waiting, or approved and being paid back: what "only one at a time" counts. */
 const OPEN = ["PENDING", "APPROVED"] as const
 
-/** Refused, with what the dialog says of it: why none may be asked for, or what's wrong under each field. */
+/**
+ * Refused, with what the dialog says of it: why none may be asked for or
+ * approved, or what's wrong under each field.
+ */
 export class SalaryAdvanceRefused extends Error {
     constructor(
         readonly code: "SALARY_ADVANCE_NOT_OFFERED" | "SALARY_ADVANCE_CLOSED" | "SALARY_ADVANCE_INVALID",
-        readonly closed: AdvanceClosed | null = null,
-        readonly errors: AdvanceCheck["errors"] = {},
+        readonly closed: ApprovalClosed | null = null,
+        readonly errors: AdvanceCheck["errors"] | ApprovalCheck["errors"] = {},
     ) { super(code) }
 }
+
+/** Whoever decides: their own id, and their session as the step-up code reads it. */
+type Decider = { user: { id: string; role: string | null | undefined; companyId?: string | null; grants?: string | null; mfaEnabled?: boolean | null; stepUpAt?: number | null } }
+
+const nameOf = (u: { firstName: string; lastName: string | null }) => u.firstName + (u.lastName ? ` ${u.lastName}` : "")
 
 export class SalaryAdvanceService {
     /**
@@ -47,9 +63,11 @@ export class SalaryAdvanceService {
      * the Super Admin, someone of no company or with no contract, an owner,
      * who has no payslips to pay it back from, or someone whose company
      * hasn't Payroll. Read
-     * through the caller's transaction where it has one.
+     * through the caller's transaction where it has one. Approving leaves the
+     * one being approved out of their open advances (`exceptId`), so it's
+     * measured as it was when asked for.
      */
-    static async offer(userId: string, db: Db = prisma): Promise<AdvanceOffer | null> {
+    static async offer(userId: string, db: Db = prisma, exceptId?: string): Promise<AdvanceOffer | null> {
         const person = await db.user.findUnique({
             where: { id: userId },
             select: {
@@ -93,7 +111,7 @@ export class SalaryAdvanceService {
         const debts = await db.debt.findMany({ where: { userId, companyId, status: "OUTSTANDING" }, select: { amount: true, recoveredAmount: true } })
         const owedMinor = debts.reduce((sum, d) => sum + toMinor(d.amount.toString()) - toMinor(d.recoveredAmount.toString()), 0)
         const open = await db.salaryAdvance.findMany({
-            where: { userId, status: { in: [...OPEN] } },
+            where: { userId, status: { in: [...OPEN] }, ...(exceptId ? { id: { not: exceptId } } : {}) },
             orderBy: { createdAt: "desc" },
             select: { amount: true, months: true, status: true },
         })
@@ -145,7 +163,7 @@ export class SalaryAdvanceService {
             const check = advanceCheck(draft, offer)
             if (Object.keys(check.errors).length > 0) throw new SalaryAdvanceRefused("SALARY_ADVANCE_INVALID", null, check.errors)
             const first = payrollMonthOfKey(draft.first)!
-            const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { companyId: true } })
+            const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { companyId: true, firstName: true, lastName: true } })
             const consentText = consentWords(language === "ar" ? ar : en, check.amountMinor, language)
             const row = await tx.salaryAdvance.create({
                 data: {
@@ -153,6 +171,8 @@ export class SalaryAdvanceService {
                     amount: new Prisma.Decimal(check.amountMinor).div(100),
                     months: check.months,
                     firstYear: first.year, firstMonth: first.month,
+                    // What was asked, kept beside what's approved.
+                    askedMonths: check.months, askedFirstYear: first.year, askedFirstMonth: first.month,
                     salary: new Prisma.Decimal(offer.salaryMinor).div(100),
                     netPay: new Prisma.Decimal(offer.netMinor).div(100),
                     otherDebts: new Prisma.Decimal(offer.otherDebtsMinor).div(100),
@@ -169,7 +189,144 @@ export class SalaryAdvanceService {
                     overInstallment: check.over.installment, overDebts: check.over.debts,
                 },
             })
+            // Whoever may approve it in the company, the asker left out; never the Super Admin, who decides none.
+            const approvers = await tx.user.findMany({
+                where: { companyId: person.companyId!, id: { not: userId }, ...holdersOf("salary_advances.approve", "COMPANY") },
+                select: { id: true },
+            })
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(
+                approvers.map(a => a.id), "SALARY_ADVANCE_REQUEST",
+                { key: "notice_salary_advance_requested", params: { name: nameOf(person) } },
+                row.id, tx,
+            )
             return row
+        })
+    }
+
+    /**
+     * The request, for whoever may decide it: the company's own holders of
+     * Approve salary advances, never for their own. Refused as not found to
+     * anyone else, the Super Admin too, so its being there isn't told.
+     */
+    private static async decider(id: string, session: Decider, db: Db = prisma) {
+        const r = await db.salaryAdvance.findUnique({
+            where: { id },
+            select: {
+                id: true, userId: true, companyId: true, status: true, amount: true, months: true, firstYear: true, firstMonth: true,
+                askedMonths: true, askedFirstYear: true, askedFirstMonth: true,
+            },
+        })
+        if (!r || session.user.role === "SUPER_ADMIN" || !can(session.user, "salary_advances.approve", { companyId: r.companyId, userId: r.userId })) {
+            throw new Error("REQUEST_NOT_FOUND")
+        }
+        return r
+    }
+
+    /** What was asked: as kept beside what's approved, or the request's own terms where none was kept. */
+    private static askedOf(r: { months: number; firstYear: number; firstMonth: number; askedMonths: number | null; askedFirstYear: number | null; askedFirstMonth: number | null }) {
+        return {
+            months: r.askedMonths ?? r.months,
+            first: { year: r.askedFirstYear ?? r.firstYear, month: r.askedFirstMonth ?? r.firstMonth },
+        }
+    }
+
+    /**
+     * What approving offers, for the dialog: the amount asked for, what was
+     * asked, and asking's offer for whoever asked, now, with this one left
+     * out of their open advances; none where salary advances aren't theirs
+     * now.
+     */
+    static async approval(id: string, session: Decider): Promise<AdvanceApproval> {
+        const r = await this.decider(id, session)
+        return {
+            amountMinor: toMinor(r.amount.toString()),
+            asked: this.askedOf(r),
+            offer: await this.offer(r.userId, prisma, id),
+        }
+    }
+
+    /**
+     * Approves one, on the terms picked and how it's paid, after the step-up
+     * code. Checked again by asking's own rules in one transaction holding
+     * the person's row, as asking is, then the request's, so it's approved as
+     * shown or not at all, and once: withdrawing and deciding take it only
+     * while it waits. Refused with SalaryAdvanceRefused, or as not found or
+     * already decided.
+     */
+    static async approve(id: string, session: Decider, draft: ApprovalDraft): Promise<void> {
+        const r = await this.decider(id, session)
+        await assertStepUp(session, "salary_advances.approve")
+        await prisma.$transaction(async tx => {
+            await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${r.userId} FOR UPDATE`
+            const [now] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM "SalaryAdvance" WHERE id = ${id} FOR UPDATE`
+            if (now?.status !== "PENDING") throw new Error("REQUEST_ALREADY_DECIDED")
+
+            const amountMinor = toMinor(r.amount.toString())
+            const offer = await this.offer(r.userId, tx, id)
+            if (!offer) throw new SalaryAdvanceRefused("SALARY_ADVANCE_NOT_OFFERED")
+            const amountClosed = unapprovable(amountMinor, offer)
+            const closed: ApprovalClosed | null = offer.closed ?? (amountClosed ? { reason: amountClosed } : null)
+            if (closed) throw new SalaryAdvanceRefused("SALARY_ADVANCE_CLOSED", closed)
+            const check = approvalCheck(draft, amountMinor, offer)
+            if (Object.keys(check.errors).length > 0) throw new SalaryAdvanceRefused("SALARY_ADVANCE_INVALID", null, check.errors)
+
+            const first = payrollMonthOfKey(draft.first)!
+            const payMethod = draft.payMethod as "CASH" | "BANK_TRANSFER"
+            const asked = this.askedOf(r)
+            const changed = asked.months !== check.months || payrollMonthKey(asked.first) !== payrollMonthKey(first)
+            const { count } = await tx.salaryAdvance.updateMany({
+                where: { id, status: "PENDING" },
+                data: {
+                    status: "APPROVED", months: check.months, firstYear: first.year, firstMonth: first.month, payMethod,
+                    decidedAt: new Date(), decidedById: session.user.id,
+                },
+            })
+            if (count === 0) throw new Error("REQUEST_ALREADY_DECIDED")
+
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notify(
+                r.userId, "SALARY_ADVANCE_RESULT",
+                {
+                    key: "notice_salary_advance_approved",
+                    params: { paid: { key: `notice_salary_advance_paid_${payMethod}` }, changed: optional("notice_salary_advance_changed", {}, changed) },
+                },
+                id, tx,
+            )
+            await AuditLogService.log("APPROVE_SALARY_ADVANCE", "SALARY_ADVANCE", id, {
+                tx, userId: session.user.id,
+                details: {
+                    companyId: r.companyId, amount: (amountMinor / 100).toFixed(2), months: check.months, firstInstallment: payrollMonthKey(first), payMethod,
+                    asked: changed ? { months: asked.months, firstInstallment: payrollMonthKey(asked.first) } : null,
+                    // What the limits were measured against, now.
+                    netPay: (offer.netMinor / 100).toFixed(2), otherDebts: (offer.otherDebtsMinor / 100).toFixed(2),
+                    overInstallment: check.over.installment, overDebts: check.over.debts,
+                },
+            })
+        })
+    }
+
+    /** Rejects one while it waits, with why if someone said, up to 300 characters. Asks for no code. */
+    static async reject(id: string, session: Decider, reason: string | null): Promise<void> {
+        const r = await this.decider(id, session)
+        const why = reason?.trim() || null
+        if (why && why.length > 300) throw new Error("SALARY_ADVANCE_REASON_TOO_LONG")
+        await prisma.$transaction(async tx => {
+            const { count } = await tx.salaryAdvance.updateMany({
+                where: { id, status: "PENDING" },
+                data: { status: "REJECTED", rejectionReason: why, decidedAt: new Date(), decidedById: session.user.id },
+            })
+            if (count === 0) throw new Error("REQUEST_ALREADY_DECIDED")
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notify(
+                r.userId, "SALARY_ADVANCE_RESULT",
+                { key: "notice_salary_advance_rejected", params: { reason: optional("notice_reason_suffix", { reason: why ?? "" }, why) } },
+                id, tx,
+            )
+            await AuditLogService.log("REJECT_SALARY_ADVANCE", "SALARY_ADVANCE", id, {
+                tx, userId: session.user.id,
+                details: { companyId: r.companyId, amount: r.amount.toFixed(2), months: r.months, reason: why },
+            })
         })
     }
 

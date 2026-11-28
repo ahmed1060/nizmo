@@ -93,6 +93,8 @@ const TASK_PLACE_NO_EDIT = notHere("forTask={{ clientId: value.clientId || null,
 // The request feed gives each row what may be done with it, for whoever may (lib/requests/feed.ts, PR 389).
 const FEED = "lib/requests/feed.ts"
 const feed = (code: string): Gate => ({ in: FEED, code })
+// A salary advance's Approve and Reject, for whoever approves them in its company (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
+const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
 const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")
@@ -289,6 +291,9 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/salary-advances": ANYONE,
             "POST /api/salary-advances": ANYONE,
             "DELETE /api/salary-advances/[x]": ANYONE,
+            // What may be approved, and deciding it, for whoever approves them in its company, never their own (step 3b, PR 452).
+            "GET /api/salary-advances/[x]": { when: ["salary_advances.approve"], routeChecks: "lib/services/salary-advance.service.ts", gates: [ADVANCE_DECIDES] },
+            "PATCH /api/salary-advances/[x]": { when: ["salary_advances.approve"], routeChecks: "lib/services/salary-advance.service.ts", gates: [ADVANCE_DECIDES] },
             "POST /api/day-off-requests": when("dayoff.request", "const mayAskDayOff = !owner && sessionHasModule({ user: viewer }, 'DAY_OFF') && can(viewer, 'dayoff.request')"),
             // A role asked for, withdrawn by whoever asked, decided by whoever gives roles.
             "PUT /api/role-requests/[x]": { when: ["employees.assign_role", "employees.request_role"], routeChecks: "lib/services/role-request.service.ts",
@@ -527,6 +532,7 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/attendance/phones/[x]": ASKING_DIALOGS,
             "DELETE /api/attendance/flagged/[x]": ASKING_DIALOGS,
             "DELETE /api/salary-advances/[x]": ASKING_DIALOGS,
+            "PATCH /api/salary-advances/[x]": ASKING_DIALOGS,
             "POST /api/attendance/permissions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/cancel": ASKING_DIALOGS,
@@ -596,6 +602,7 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/attendance/phones/[x]": ASKING_DIALOGS,
             "DELETE /api/attendance/flagged/[x]": ASKING_DIALOGS,
             "DELETE /api/salary-advances/[x]": ASKING_DIALOGS,
+            "PATCH /api/salary-advances/[x]": ASKING_DIALOGS,
             "POST /api/attendance/permissions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/cancel": ASKING_DIALOGS,

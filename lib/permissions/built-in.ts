@@ -44,6 +44,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "payroll.approve": "COMPANY",
         "payroll.issue_payslips": "COMPANY",
         "payroll.mark_paid": "COMPANY",
+        // LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452: its migration gives the companies there before it.
+        "salary_advances.approve": "COMPANY",
         // Final settlements: seeing them, and sending them (split, PR 383).
         "settlements.view": "COMPANY",
         "settlements.resend": "COMPANY",
