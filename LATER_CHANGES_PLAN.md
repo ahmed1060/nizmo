@@ -1718,8 +1718,14 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        payroll was approved without it to the next.
 4. **Paying back:** the payslip's line, and the balance on the employee's
    page and one's own profile (`DESIGN.md` §5.5, Paying back a salary
-   advance; the owner said Start step 4, 28 November). One PR, after
-   #452.
+   advance; the owner said Start step 4, 28 November; built, #453). One
+   PR, after #452: #453.
+   - **Built as planned,** with these details settled while building: the
+     card is on the profile's form too, as one's own profile opens there;
+     an approved month's installments are read from its payslips' lines,
+     whose English label keeps the numbers the page says in its language;
+     and the faults list names the two codes an approval undoes itself
+     with, a stale or unreadable installment line.
    - **The payslip's line:** "Salary advance, installment 3 of 6", under
      Deductions, after the payroll deductions, which the limits were
      measured after, and before a debt's recovery, which stays last. Its
@@ -3604,3 +3610,5 @@ in the company's settings turns it on or off.
   main green, and no runtime errors. Its migration finished: the new
   columns and the decision's check are there, and both built-in Admin
   roles hold Approve salary advances. No salary advances yet.
+- **2026-11-28:** #453 opened: §7.5, step 4, paying back, built as
+  planned and checked (40 controls, 27 flows, the full check clean).
