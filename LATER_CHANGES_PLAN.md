@@ -3406,3 +3406,9 @@ the 24 previews started since 28 September were ended with the button.
   own question about unsaved edits, and stops them only once a preview
   has started or ended. When it didn't, every question stays. 11
   controls, each caught by a test.
+- **2026-11-28:** #451 merged (§7.23): Exit preview always ends the
+  preview, or says why, and starting one works the same way, whatever
+  the page's copy of the session says. Neither asks again on the way
+  once it has started or ended. Codex's review had one finding at
+  bb80c8c, fixed in f45d74f, and found nothing at b0ed935. Production's
+  check is next.
