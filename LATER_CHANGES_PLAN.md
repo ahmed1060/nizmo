@@ -3384,3 +3384,7 @@ the 24 previews started since 28 September were ended with the button.
   again. The server clears the preview before its audit line, and a
   line that can't be written goes to the server's log. 21 controls, each
   caught by a test.
+- **2026-11-28:** #450 checked in production: its deploy is ready, the
+  checks on `main` passed, and no errors since. Its migration finished:
+  every role holding Archive and restore locations now holds Delete
+  locations too, at the company's scope; no template names either.
