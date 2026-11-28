@@ -1668,7 +1668,42 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    - **3b, approving,** with `salary_advances.approve`, given to the
      built-in Admin roles as earlier permissions were: on To review, with
      the same limits, the months and the start changed if need be, and
-     how it's paid, cash or bank transfer.
+     how it's paid, cash or bank transfer (`DESIGN.md` §5.5, Approving a
+     salary advance; the owner said Start 3b, 28 November). One PR, after
+     #451.
+     - **The permission:** `salary_advances.approve`, Approve salary
+       advances (code 97; the catalogue's version 18), in Payroll, at the
+       company's scope, high-risk as it lends money, and never on one's
+       own. The built-in Admin role is given it by its migration, as
+       `employees.edit_contract_start` was (#425), and no other role, so
+       each company ticks it for whoever else approves.
+     - **The table, only added to:** what was asked (the months and the
+       first installment) kept beside what's approved, filled in for those
+       already asked for; how it's paid, Cash or Bank transfer; when it
+       was decided, and by whom; and why it was rejected. Checks in the
+       database: decided exactly when approved or rejected, and paid some
+       way exactly when approved.
+     - **What may be approved** is worked out by asking's own rules, for
+       whoever asked, now, with this one left out of their open advances
+       and their other debts. Approving checks it all again in one
+       transaction holding the person's row, as asking does, then the
+       request's, so it's approved as shown or not at all, and once:
+       withdrawing and deciding take it only while it waits.
+     - **The step-up code** is asked for when approving, by the
+       permission's own rule (`lib/step-up.ts`); rejecting asks for none.
+     - **The Super Admin decides none,** as they ask for none: To review
+       has salary advances for a company's own approvers alone.
+     - **Told:** whoever holds the permission in the company is told when
+       one is asked for, the asker left out; whoever asked, of what was
+       decided. Both open it on the Requests page.
+     - **In the audit log,** on the request: approved, the terms, how it's
+       paid, what was asked where it changed, and what the limits were
+       measured against; rejected, why.
+     - **Nothing is taken from payslips yet:** that's step 4. Open for the
+       owner: an advance approved before step 4 is merged has a first
+       installment whose payroll may be approved meanwhile. Suggested:
+       step 4 straight after, and step 4 moving any installment whose
+       payroll was approved without it to the next.
 4. **Paying back:** the payslip's line, and the balance on the employee's
    page and one's own profile.
 5. **Managing, and a contract's end:** settling early, moving an
@@ -3493,3 +3528,10 @@ in the company's settings turns it on or off.
   check-in, once its location is Correct, as the day's first fingerprint
   when the day has no other, behind a switch in the company's settings.
   Eight suggestions, and seven questions open for the owner.
+- **2026-11-28:** §7.5 step 3b planned, at the owner's Start: approving a
+  salary advance on To review with Approve salary advances (code 97,
+  high-risk), given to the built-in Admin role; the months and the first
+  installment within asking's limits; how it's paid, Cash or Bank
+  transfer; the table only added to; whoever may approve told of one
+  asked for, and whoever asked of the decision. Open: installments
+  approved before step 4. `DESIGN.md` first, in its own commit.
