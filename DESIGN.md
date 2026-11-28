@@ -2894,11 +2894,64 @@ These are built once, in the building-blocks PR, and every page uses them
       payroll", the next payroll month not approved yet, from its first.
     - In the page's language and digits. Waiting ones are on the Requests
       page alone, as they may still change.
-  - **At a contract's end,** until step 5 asks whoever makes the final
+  - **At a contract's end,** until step 5b asks whoever makes the final
     settlement, what's left isn't taken by it: it stays on the salary
     advance, shown on their profile.
   - Approving a month's payroll keeps in the audit log how many
     installments it took and how many salary advances it repaid.
+- **Managing a salary advance** (`LATER_CHANGES_PLAN.md` §7.5, step 5a):
+  settling one early, and moving its next installment, on the person's
+  profile, for whoever holds Manage salary advances at their company,
+  never on their own. The Super Admin manages none, as they approve none.
+  Both move money, so each asks for the step-up code where the switches
+  say so, as approving does.
+  - **On the card** (Paying back a salary advance, above), each one being
+    paid back has two buttons under its details, Settle early and Move
+    the next installment, for whoever may manage it. Whoever may only see
+    it has none.
+  - **Settle early** opens "Settle the salary advance early", with what's
+    left: "6,666.68 EGP is left: installments 3 to 6 of 6." Then how it's
+    paid back, a choice of three (§5.3), none picked until one is ("Pick
+    how it's paid back." under it otherwise):
+    - **Received in cash** or **Received by bank transfer:** it's repaid
+      at once. No payslip takes any more of it, and it isn't open any
+      more.
+    - **Taken by the next payroll,** its hint naming the month: "December
+      2026 payroll takes all that's left, in one line." That month takes
+      it in place of the next installment, in one line under Deductions,
+      "Salary advance, installments 3 to 6 of 6", taken in full as an
+      installment is, and approving the month marks it repaid. A month
+      that takes none of it, as with an installment, leaves it for the
+      next.
+    - Settle early is the main button. Settled, it isn't offered again:
+      one taken by the next payroll can still have its month moved.
+  - **Move the next installment** opens "Move the next installment", with
+    when it's due: "Installment 3 of 6, 1,666.66 EGP, is due in December
+    2026 payroll." (or "All that's left, 6,666.68 EGP, is due in December
+    2026 payroll." where it's settled by the next payroll). Then "Move it
+    to", a list of payroll months: the 12 from the first it may be taken
+    in, the month after the company's last approved payroll and never
+    before its first installment's month, without the month it's due in.
+    Its hint: "The installments after it follow, one a month." Move is the
+    main button. Moved back, a move is undone.
+  - The server checks it all again in one transaction holding the salary
+    advance, so it's done as shown or not at all. One whose installment
+    was taken meanwhile, or settled or moved, or whose month is no longer
+    offered, is refused: the dialog says "This salary advance changed
+    meanwhile." above the buttons, and the card is read again.
+  - **What the card says of it:** settled and repaid, Paid back counts
+    what payslips took before it was settled, and Settled early what was
+    left: "6,666.68 EGP, received in cash on 28 November 2026", "received
+    by bank transfer on…", or "taken by one payroll". Moved, Next
+    installment names the month it's moved to; settled by the next
+    payroll, "6,666.68 EGP, all that's left, December 2026 payroll".
+  - **Told:** whoever's it is is told, and the bell opens their profile:
+    "Your salary advance was settled early." or "The next installment of
+    your salary advance was moved.", each with "The details are on your
+    profile." Without figures, as the other salary advance notices.
+  - In the audit log, on the salary advance: settled, what was left, from
+    which installment, and how; moved, which installment, from which
+    payroll month and to which.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are
@@ -4201,3 +4254,11 @@ changed:
   advances, under Payroll deductions, shows each approved one: paid back,
   what's left and the next installment (`LATER_CHANGES_PLAN.md` §7.5,
   step 4).
+- **2026-11-28:** Managing a salary advance (§5.5): on the person's
+  profile, its card's Settle early and Move the next installment, for
+  whoever holds Manage salary advances, never on their own. Settling
+  early is received in cash or by bank transfer, repaid at once, or taken
+  by the next payroll in one line; moving picks a later payroll month,
+  the installments after it following, one a month. Both ask for the
+  step-up code, and whoever's it is is told (`LATER_CHANGES_PLAN.md`
+  §7.5, step 5a).
