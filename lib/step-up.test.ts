@@ -15,8 +15,8 @@ describe("step-up confirmation (ROLES_PLAN.md §6.15)", () => {
         expect(HIGH_RISK.sort()).toEqual([
             "attendance.manage_terminals", "cash_advances.give", "charges.collect", "client_accounts.invite", "debts.waive", "employees.delete", "employees.edit_contract_start", "employees.end_contract", "employees.set_owner", "payroll.approve",
             "payroll.mark_paid", "records.delete", "salary.edit", "salary_adjustments.add", "salary_adjustments.reverse",
-            // Lending a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
-            "salary_advances.approve",
+            // Lending a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452), and settling one early or moving its next installment (step 5a, PR 454).
+            "salary_advances.approve", "salary_advances.manage",
             "tasks.delete", "tasks.pay", "tasks.penalize",
         ])
         expect(stepUpRefusal({ mfaEnabled: false }, "tasks.view", 60)).toBeNull()
@@ -71,6 +71,8 @@ describe("every high-risk action asks", () => {
         "lib/services/client-account.service.ts": "called by POST /api/client-accounts and POST /api/client-accounts/[id]/invitation, which ask",
         // Whether the Clients list says how many of a client's people go with it (CLIENT_PORTAL_PLAN.md §3.6, PR 329).
         "app/api/clients/route.ts": "client_accounts.view for how many of a client's people Delete permanently names; nothing is granted",
+        // Whether a salary advance's card offers Settle early and Move the next installment (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
+        "app/api/users/[id]/salary-advances/route.ts": "salary_advances.manage for whether the card offers its buttons; settling and moving ask, in SalaryAdvanceManageService",
     }
     const uses = (source: string, p: string) => new RegExp(`["']${p.replace(".", "\\.")}["']`).test(source)
 

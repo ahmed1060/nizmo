@@ -278,6 +278,10 @@ export const PERMISSIONS = {
     // (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): approving lends money,
     // so it asks for the step-up code; never one's own.
     "salary_advances.approve":  { code: 97, module: "PAYROLL", scopes: COMPANY, highRisk: MOVES_MONEY, notOnOwn: true },
+    // Settling one early and moving its next installment, on the person's
+    // profile (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454): both move money,
+    // so they ask for the step-up code; never one's own.
+    "salary_advances.manage":   { code: 98, module: "PAYROLL", scopes: COMPANY, highRisk: MOVES_MONEY, notOnOwn: true },
     // Someone's final settlements: seeing them, in their history and on the
     // statement, and sending the statement by email, or again, split from
     // settlements.manage by what is done (LATER_CHANGES_PLAN.md §2, PR 383).
@@ -418,8 +422,11 @@ export type Permission = keyof typeof PERMISSIONS
  *
  * 18: salary_advances.approve (code 97, LATER_CHANGES_PLAN.md §7.5, step 3b,
  * PR 452), which its own migration gives each company's Admin role.
+ *
+ * 19: salary_advances.manage (code 98, LATER_CHANGES_PLAN.md §7.5, step 5a,
+ * PR 454), the same way.
  */
-export const CATALOGUE_VERSION = 18
+export const CATALOGUE_VERSION = 19
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

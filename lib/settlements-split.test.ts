@@ -80,8 +80,8 @@ describe("the catalogue", () => {
 
     it("offers See and Send in the role editor's payroll, where settlements.manage was, and it no more", () => {
         expect(PERMISSION_GROUPS.find(g => g.key === "payroll")?.permissions).toEqual([
-            // Approve salary advances beside them since PR 452.
-            "payroll.view", "payroll.prepare", "payroll.approve", "payroll.issue_payslips", "payroll.mark_paid", "salary_advances.approve", ...PARTS, "debts.view", "debts.waive",
+            // Approve salary advances beside them since PR 452, and Manage salary advances since PR 454.
+            "payroll.view", "payroll.prepare", "payroll.approve", "payroll.issue_payslips", "payroll.mark_paid", "salary_advances.approve", "salary_advances.manage", ...PARTS, "debts.view", "debts.waive",
         ])
         expect(PERMISSION_GROUPS.flatMap(g => g.permissions)).not.toContain("settlements.manage")
     })

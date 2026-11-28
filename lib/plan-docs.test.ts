@@ -29,7 +29,8 @@ describe("the roles plan", () => {
         // 17 since PR 425: employees.edit_contract_start.
         // 18 since PR 426: employees.set_owner.
         // 19 since PR 452: salary_advances.approve.
-        expect(highRisk.length).toBe(19)
+        // 20 since PR 454: salary_advances.manage.
+        expect(highRisk.length).toBe(20)
         for (const p of highRisk) expect(stepUp, p).toContain(`\`${p}\``)
     })
 

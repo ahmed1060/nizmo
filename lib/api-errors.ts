@@ -258,6 +258,11 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     REQUEST_ALREADY_DECIDED: { status: 409, message: "That request has already been decided or withdrawn." },
     // Rejecting a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
     SALARY_ADVANCE_REASON_TOO_LONG: { status: 400, message: "A reason can be at most 300 characters." },
+    // Managing one on the person's profile (§7.5, step 5a, PR 454).
+    SALARY_ADVANCE_NOT_FOUND: { status: 404, message: "Salary advance not found." },
+    SALARY_ADVANCE_CHANGED: { status: 409, message: "This salary advance changed meanwhile." },
+    SALARY_ADVANCE_SETTLE_INVALID: { status: 400, message: "Say how it's paid back: received in cash, by bank transfer, or taken by the next payroll." },
+    SALARY_ADVANCE_MOVE_INVALID: { status: 400, message: "Say which payroll month the next installment is moved to." },
     REQUEST_ALREADY_STARTED: { status: 409, message: "That permission has already begun, so it can't be withdrawn." },
     CANNOT_DECIDE_OWN: { status: 403, message: "Nobody can decide their own attendance request." },
     PUNCH_IN_FUTURE: { status: 400, message: "A missing punch must be a time that has passed." },

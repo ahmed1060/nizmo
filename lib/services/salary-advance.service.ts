@@ -354,15 +354,20 @@ export class SalaryAdvanceService {
      * Their profile's card (LATER_CHANGES_PLAN.md §7.5, step 4; DESIGN.md
      * §5.5, Paying back a salary advance): each approved one of their
      * company's, with what's paid back, what's left and the next installment,
-     * due the payroll month after the company's last approved. Those being
-     * paid back first. Waiting ones are on the Requests page alone.
+     * due the payroll month after the company's last approved, or the one
+     * it's moved to. Settled early, how and when, and what was left; and the
+     * months its next installment may be moved to (step 5a, PR 454). Those
+     * being paid back first. Waiting ones are on the Requests page alone.
      */
     static async balance(userId: string): Promise<{ advances: AdvanceBalance[] }> {
         const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
         if (!person?.companyId || !person.company) return { advances: [] }
         const rows = await prisma.salaryAdvance.findMany({
             where: { userId, companyId: person.companyId, status: "APPROVED" },
-            select: { id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true },
+            select: {
+                id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true,
+                movedYear: true, movedMonth: true, settleBy: true, settledAt: true, settledFrom: true,
+            },
         })
         if (rows.length === 0) return { advances: [] }
         const last = await prisma.payrollRun.findFirst({
@@ -375,8 +380,10 @@ export class SalaryAdvanceService {
             advances: inCardOrder(rows.map(r => balanceOf({
                 id: r.id, amountMinor: toMinor(r.amount.toString()), months: r.months, taken: r.installmentsPaid,
                 first: { year: r.firstYear, month: r.firstMonth },
-                // Decided exactly when approved, as the table holds it.
+                moved: r.movedYear !== null && r.movedMonth !== null ? { year: r.movedYear, month: r.movedMonth } : null,
+                // Decided exactly when approved, and settled all at once, as the table holds them.
                 approvedOn: calendarDateStr(r.decidedAt!, zone),
+                settled: r.settleBy ? { by: r.settleBy, on: calendarDateStr(r.settledAt!, zone), from: r.settledFrom! } : null,
             }, last))),
         }
     }

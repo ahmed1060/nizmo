@@ -12,7 +12,8 @@ import { SalaryAdvanceService } from "@/lib/services/salary-advance.service"
  * card. Asked what their salary is asked (lib/profile-access.ts), as their
  * payroll deductions' card is: read by whoever sees salaries over them, and
  * on one's own. Never an Admin's, whose pay isn't on the profile, and only
- * where the company's package has Payroll.
+ * where the company's package has Payroll. It says whether its viewer may
+ * settle them early and move their installments (§7.5, step 5a, PR 454).
  */
 
 /** Whose pay is on the profile: an employee's or a Team Leader's. */
@@ -29,5 +30,7 @@ export const GET = withStandardHandler(async (req, session, json, { params }) =>
         if (!can(session.user, "salary.view") || !can(session.user, "salary.view", target)) return ApiResponse.forbidden()
         if (!await verifyResourceAccess(session, userId, "USER", "salary.view")) return ApiResponse.forbidden()
     }
-    return ApiResponse.success(await SalaryAdvanceService.balance(userId))
+    // Never on one's own, nor the Super Admin, as the service refuses them (SalaryAdvanceManageService).
+    const manage = session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: person.companyId, userId: person.id })
+    return ApiResponse.success({ ...await SalaryAdvanceService.balance(userId), manage })
 })

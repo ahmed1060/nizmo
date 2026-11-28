@@ -1780,6 +1780,17 @@ model SalaryAdvance {
   /// months, and only on an approved one (the database holds it).
   installmentsPaid   Int                 @default(0)
   repaidAt           DateTime?
+  /// Settled early (§7.5, step 5a, PR 454): received in cash or by bank
+  /// transfer, repaid then; or by payroll, the next month that takes an
+  /// installment taking all that's left. When, and from which installment;
+  /// all three or none (the database holds it).
+  settleBy           SalaryAdvanceSettleBy?
+  settledAt          DateTime?
+  settledFrom        Int?
+  /// The payroll month its next installment is moved to: none is taken
+  /// before it. Never before its first installment's (the database holds it).
+  movedYear          Int?
+  movedMonth         Int?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   user               User                @relation("SalaryAdvanceAsker", fields: [userId], references: [id], onDelete: Cascade)
@@ -1794,6 +1805,13 @@ model SalaryAdvance {
 enum SalaryAdvancePayMethod {
   CASH
   BANK_TRANSFER
+}
+
+/// How a salary advance was settled early (§7.5, step 5a, PR 454).
+enum SalaryAdvanceSettleBy {
+  CASH
+  BANK_TRANSFER
+  PAYROLL
 }
 
 /// Asked for, then approved, rejected or withdrawn.

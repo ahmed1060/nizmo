@@ -261,8 +261,10 @@ describe.skipIf(!ADMIN_URL)("paying back a salary advance, in Postgres", () => {
                 {
                     id: "sa1", amountMinor: 100001, months: 3, taken: 1, paidMinor: 33333, leftMinor: 66668, approvedOn: "2026-10-02", repaid: false,
                     next: { year: 2026, month: 11, number: 2, amountMinor: 33333 },
+                    // Settling early and moving the next installment (§7.5, step 5a): lib/salary-advance-manage.db.test.ts.
+                    settled: null, moveTo: expect.any(Array),
                 },
-                { id: "old", amountMinor: 50000, months: 1, taken: 1, paidMinor: 50000, leftMinor: 0, approvedOn: "2026-02-20", repaid: true, next: null },
+                { id: "old", amountMinor: 50000, months: 1, taken: 1, paidMinor: 50000, leftMinor: 0, approvedOn: "2026-02-20", repaid: true, next: null, settled: null, moveTo: [] },
             ] })
             expect(await Advances.SalaryAdvanceService.balance("hana")).toEqual({ advances: [] })
         })

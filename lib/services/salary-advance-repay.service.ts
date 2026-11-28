@@ -23,8 +23,10 @@ export class SalaryAdvanceRepayService {
     /**
      * The installments a month's payroll takes, by person: of each salary
      * advance approved and not repaid whose first month has come, the next one
-     * not taken yet. The one approved first comes first. Read through the
-     * caller's transaction where it has one: approval's, holding them.
+     * not taken yet, none before the month it's moved to, and all that's left
+     * where it's settled early by payroll (§7.5, step 5a, PR 454). The one
+     * approved first comes first. Read through the caller's transaction where
+     * it has one: approval's, holding them.
      */
     static async dueIn(companyId: string, year: number, month: number, db: Db = prisma): Promise<Map<string, AdvanceInstallment[]>> {
         const rows = await db.salaryAdvance.findMany({
@@ -33,13 +35,18 @@ export class SalaryAdvanceRepayService {
                 OR: [{ firstYear: { lt: year } }, { firstYear: year, firstMonth: { lte: month } }],
             },
             orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
-            select: { id: true, userId: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true },
+            select: {
+                id: true, userId: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true,
+                movedYear: true, movedMonth: true, settleBy: true,
+            },
         })
         const due: { userId: string; installment: AdvanceInstallment }[] = []
         for (const r of rows) {
             const installment = dueInstallment({
                 id: r.id, amountMinor: toMinor(r.amount.toString()), months: r.months, taken: r.installmentsPaid,
                 first: { year: r.firstYear, month: r.firstMonth },
+                moved: r.movedYear !== null && r.movedMonth !== null ? { year: r.movedYear, month: r.movedMonth } : null,
+                rest: r.settleBy === "PAYROLL",
             }, { year, month })
             if (installment) due.push({ userId: r.userId, installment })
         }
@@ -61,7 +68,7 @@ export class SalaryAdvanceRepayService {
         for (const line of lines) {
             const of = installmentOfLabel(line.label)
             if (!of || !line.sourceId) continue
-            kept.push({ userId: line.payslip.userId, installment: { advanceId: line.sourceId, number: of.number, of: of.of, amountMinor: toMinor(line.amount.toString()) } })
+            kept.push({ userId: line.payslip.userId, installment: { advanceId: line.sourceId, number: of.number, ...(of.to ? { to: of.to } : {}), of: of.of, amountMinor: toMinor(line.amount.toString()) } })
         }
         return byPerson(kept)
     }
@@ -81,7 +88,8 @@ export class SalaryAdvanceRepayService {
      * advance, and the last marks it repaid. Driven off the lines, as debt
      * recovery is, so the payslip and the count can't disagree. Each must be
      * the next one not taken: one that isn't undoes the approval, as it would
-     * be taken twice or skipped.
+     * be taken twice or skipped. A line for all that's left counts them all,
+     * and only on one settled early by payroll (§7.5, step 5a, PR 454).
      */
     static async count(tx: Prisma.TransactionClient, payslips: { excluded: boolean; lines: { source: string; sourceId: string | null; label: string }[] }[]): Promise<{ installments: number; repaid: number }> {
         let installments = 0, repaid = 0
@@ -91,13 +99,14 @@ export class SalaryAdvanceRepayService {
                 if (line.source !== SALARY_ADVANCE_SOURCE || !line.sourceId) continue
                 const of = installmentOfLabel(line.label)
                 if (!of) throw new Error("SALARY_ADVANCE_INSTALLMENT_UNREADABLE")
-                const last = of.number === of.of
+                const to = of.to ?? of.number
+                const last = to === of.of
                 const { count } = await tx.salaryAdvance.updateMany({
-                    where: { id: line.sourceId, status: "APPROVED", repaidAt: null, installmentsPaid: of.number - 1, months: of.of },
-                    data: { installmentsPaid: of.number, ...(last ? { repaidAt: new Date() } : {}) },
+                    where: { id: line.sourceId, status: "APPROVED", repaidAt: null, installmentsPaid: of.number - 1, months: of.of, ...(of.to ? { settleBy: "PAYROLL" as const } : {}) },
+                    data: { installmentsPaid: to, ...(last ? { repaidAt: new Date() } : {}) },
                 })
                 if (count !== 1) throw new Error("SALARY_ADVANCE_INSTALLMENT_CHANGED")
-                installments++
+                installments += to - of.number + 1
                 if (last) repaid++
             }
         }
