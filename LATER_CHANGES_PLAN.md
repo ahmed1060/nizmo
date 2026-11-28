@@ -3324,3 +3324,9 @@ or editing the location", showing the Edit location form.
   every role and template holding locations.archive, the built-in
   Admin's among them, and the roles it changes reload once. 27 more
   controls, each caught by a test.
+- **2026-11-28:** #450 merged (§7.21, §7.22): Delete for a location no
+  task has used, with a permission of its own, Delete locations, and a
+  location's check radius only in its own form, with the system's
+  distance as its default. Codex's review found nothing, at f2a674b and
+  again at 26bb0fd. Its migration gives Delete locations to whoever may
+  archive locations; production's check is next.
