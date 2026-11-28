@@ -3600,3 +3600,7 @@ in the company's settings turns it on or off.
   full, counted when the month is approved; a moved-on month answers the
   owner's open point the suggested way. The balance on the profile.
   `DESIGN.md` §5.5, Paying back a salary advance (75564902).
+- **2026-11-28:** #452 in production: the deploy READY on 16fb38c, CI on
+  main green, and no runtime errors. Its migration finished: the new
+  columns and the decision's check are there, and both built-in Admin
+  roles hold Approve salary advances. No salary advances yet.
