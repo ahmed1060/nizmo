@@ -2530,7 +2530,15 @@ the 24 previews started since 28 September were ended with the button.
    confirmed email, one's photo and name) keep `update()`: what they
    change is saved either way, and only the page's copy waits for a
    reload. Not here.
-6. One PR, after #450.
+6. **No second question on the way** (Codex's review on #451): once the
+   server has started or ended the preview, the page loads again past
+   the browser's own question about unsaved edits. Starting one from the
+   company's roles with edits on another card asks first, in the page;
+   asked again by the browser, staying would have kept a page with no
+   note while the preview was on. And nothing can be saved in a preview,
+   so its edits have nothing to keep. When the server doesn't start or
+   end it, nothing changes: the page stays, and so does every question.
+7. One PR, after #450.
 
 ## Not here
 
@@ -3388,3 +3396,8 @@ the 24 previews started since 28 September were ended with the button.
   checks on `main` passed, and no errors since. Its migration finished:
   every role holding Archive and restore locations now holds Delete
   locations too, at the company's scope; no template names either.
+- **2026-11-28:** §7.23 point 6 added from Codex's review on #451: once
+  a preview has started or ended, the whole page loads again without the
+  browser's own question about unsaved edits, which, after the page had
+  asked already, could keep the Super Admin on a page with no note while
+  the preview was on. `DESIGN.md` first, in its own commit.
