@@ -2540,6 +2540,81 @@ the 24 previews started since 28 September were ended with the button.
    end it, nothing changes: the page stays, and so does every question.
 7. One PR, after #450.
 
+### 7.24 A task's check-in as the day's first fingerprint (Proposed)
+
+The owner, 28 November, brainstorming: "For locations sent in the tasks
+when a user check in, if the location is auto marked correct, I want to
+check if that user has a fingerprint of that day then nothing happens if
+not then the time of that check in will act as the first fingerprint of
+that day and the attendance policy will be applied if the location is
+wrong then nothing happens as he did not reach that place correctly and
+when submitted and the reviewer sees it and mark that location correct
+then the checking we discussed will be applied", and "this feature will
+be enabled or disabled in the company settings".
+
+**The idea:** a location sent from a task, once it's Correct, either
+automatically or marked by its reviewer, counts as the day's first
+fingerprint when that day has no other. Then the attendance policy reads
+the day as it reads any other. A Wrong location does nothing. A switch
+in the company's settings turns it on or off.
+
+**What's there already:**
+- The phone sends a task's location the moment it's taken (the task is
+  saved as a draft then), so its time is the arrival, not the submission.
+- The automatic check has three results: Correct, Wrong, and a third
+  when the phone's position isn't precise enough to tell, left to the
+  reviewer.
+- A day with one punch is read as incomplete, with no check-out, and its
+  lateness is still counted (`lib/attendance/engine.ts`).
+- Punches already say where they came from: a terminal, a file, the
+  phone app, or by hand.
+
+**Suggested:**
+1. **Decided when the day is read, not at the check-in.** A fingerprint
+   can arrive late: a terminal offline for a while, or a file brought in
+   the next day. Checked at the check-in, a 10:00 task check-in would
+   stand as the first fingerprint, and a terminal's 8:00 arriving after
+   it would make a day of 8:00 to 10:00. Kept as a punch of its own kind,
+   from a task, and counted only when the day has no other punch, the
+   order things arrive in doesn't matter.
+2. **The third result** counts as Wrong until its reviewer marks it
+   Correct.
+3. **Marked again, undone:** a reviewer can change a location's mark at
+   any time. From Correct to Wrong, its punch is withdrawn and the day
+   read again.
+4. **Its own time:** always the time the location was taken, never the
+   time it was marked.
+5. **Several in a day:** the earliest Correct one.
+6. **The switch kept on the punch:** whether it was on when the location
+   was taken, so turning it off later doesn't change past days when
+   they're recalculated.
+7. **Said where it came from:** the attendance day shows "Task check-in"
+   and the task's name; the audit log records who marked the location
+   Correct; and the task tells its employee that the check-in counted as
+   their attendance, at what time.
+8. **Not for owners** (§7.3), or anyone attendance doesn't count.
+
+**Open, for the owner:**
+1. **The check-out:** with a first fingerprint only, the day stays
+   incomplete, and the policy's rule for a missing check-out applies.
+   Should the day's last Correct task check-in count as the check-out
+   when there's no other?
+2. **A closed payroll month:** a location marked Correct once its month
+   is frozen or approved: nothing changes, or marked Correct only while
+   the month is open?
+3. **Who may mark it Correct:** marking it now changes attendance, and
+   perhaps pay. The task's reviewer, as now, or only with an attendance
+   permission too?
+4. **A day off, a holiday, approved leave, or a mission that day:** does
+   a task check-in still count, as a day worked, or not?
+5. **The company's automatic location check turned off:** nothing is
+   then Correct on its own, so only a reviewer's mark would count. Is
+   that as meant?
+6. **Who it's for:** everyone in the company, or only some, such as
+   those who work outside? Everyone is suggested to start with.
+7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
+   As meant, when the employee went straight to the client?
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -3414,3 +3489,7 @@ the 24 previews started since 28 September were ended with the button.
   check is next.
 - **2026-11-28:** #451 checked in production: its deploy is ready, the
   checks on `main` passed, and no errors since.
+- **2026-11-28:** §7.24 added at the owner's ask, Proposed: a task's
+  check-in, once its location is Correct, as the day's first fingerprint
+  when the day has no other, behind a switch in the company's settings.
+  Eight suggestions, and seven questions open for the owner.
