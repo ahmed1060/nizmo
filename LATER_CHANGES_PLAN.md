@@ -1764,7 +1764,48 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
      settlement doesn't take what's left yet.
 5. **Managing, and a contract's end:** settling early, moving an
    installment, and the final settlement's question, with the permission
-   to manage.
+   to manage. In two PRs, as the owner answered on 28 November:
+   - **5a, managing** (`DESIGN.md` §5.5, Managing a salary advance; the
+     owner said Start step 5, 28 November): settling early and moving the
+     next installment, on the Salary advances card of the person's
+     profile. One PR, after #453.
+     - **The permission:** `salary_advances.manage`, Manage salary
+       advances (code 98), high-risk as it moves money, so the step-up
+       code is asked for; never on one's own, and the Super Admin manages
+       none, as they approve none. Given to the built-in Admin role, and
+       by the migration to the Admin roles already there, as approving
+       was (#452).
+     - **Settle early,** either way, picked each time (the owner, 28
+       November): received in cash or by bank transfer, repaid at once;
+       or taken by the next payroll, the next month that takes an
+       installment taking all that's left instead, in one line, "Salary
+       advance, installments 3 to 6 of 6", and approving it marking it
+       repaid. Settled, it isn't offered again; one settled by the next
+       payroll can still have its month moved.
+     - **Move the next installment,** later only (the owner, 28
+       November): any of the 12 payroll months from the first it may be
+       taken in, which is the month after the company's last approved
+       payroll and never before its first installment's month, without
+       the one it's due in. The installments after it follow, one a
+       month, as they already do. Moved back, a move is undone.
+     - **The table, only added to:** how it was settled (in cash, by bank
+       transfer, or by payroll), when, and from which installment; and
+       the payroll month its next installment is moved to. Checks in the
+       database: settled all at once or not at all, only an approved one,
+       a received one repaid; moved with a month of 1 to 12.
+     - **Each checked again** after the step-up code, in one transaction
+       holding the salary advance: refused as changed meanwhile where an
+       installment was taken, it was settled or moved, or the month isn't
+       offered now. A month's approval holds the company's salary
+       advances being paid back first, so the two take turns.
+     - **The card** says what payslips took before it was settled, and,
+       under Settled early, what was left and how; Next installment, the
+       month it's moved to, or all that's left.
+     - **Told,** without figures, the bell opening their profile; and in
+       the audit log, on the salary advance.
+   - **5b, a contract's end:** the final settlement's question, take
+     what's left now or keep the installments going, as decided above.
+     After 5a, once the owner says Start 5b.
 
 ### 7.6 Rating finished work (Decided)
 
@@ -3616,3 +3657,9 @@ in the company's settings turns it on or off.
   from payslips, and the balance on the profile. Codex's review found
   nothing at 6fe477c. Step 5, managing one and a contract's end, is next
   once the owner asks. Production's check is next.
+- **2026-11-28:** §7.5, step 5 planned (the owner said Start step 5), in
+  two PRs as the owner answered: 5a, managing, now; 5b, a contract's end,
+  after it. Settling early either way, picked each time: received in
+  cash or by bank transfer, or taken by the next payroll in one line.
+  Moving the next installment to a later payroll month only. `DESIGN.md`
+  §5.5, Managing a salary advance (baf6ffe2).
