@@ -3663,3 +3663,7 @@ in the company's settings turns it on or off.
   cash or by bank transfer, or taken by the next payroll in one line.
   Moving the next installment to a later payroll month only. `DESIGN.md`
   §5.5, Managing a salary advance (baf6ffe2).
+- **2026-11-28:** #453 in production: the deploy READY on 1b9e2b94, CI on
+  main green, and no runtime errors. Its migration finished: how many
+  installments are taken and when it was repaid are there, with the check
+  that holds them. No salary advances yet, and no payroll month approved.
