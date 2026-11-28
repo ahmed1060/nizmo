@@ -1669,8 +1669,16 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
      built-in Admin roles as earlier permissions were: on To review, with
      the same limits, the months and the start changed if need be, and
      how it's paid, cash or bank transfer (`DESIGN.md` §5.5, Approving a
-     salary advance; the owner said Start 3b, 28 November). One PR, after
-     #451.
+     salary advance; the owner said Start 3b, 28 November; built, #452).
+     One PR, after #451: #452.
+     - **Built as planned,** with these details settled while building:
+       the request keeps what its limits were measured against when it
+       was asked for, and the audit log has what they were when it was
+       approved; the step-up code is asked for before the request is read
+       again, so one withdrawn meanwhile is said to be once the code is
+       entered; a reason is up to 300 characters in the reject dialog,
+       as the table holds it; and the months are filled in as asked, in
+       the page's digits.
      - **The permission:** `salary_advances.approve`, Approve salary
        advances (code 97; the catalogue's version 18), in Payroll, at the
        company's scope, high-risk as it lends money, and never on one's
@@ -3535,3 +3543,7 @@ in the company's settings turns it on or off.
   transfer; the table only added to; whoever may approve told of one
   asked for, and whoever asked of the decision. Open: installments
   approved before step 4. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.5 step 3b built (#452): approving and rejecting a
+  salary advance on the Requests page, as planned. 58 controls, a flow of
+  47 checks in English and Arabic, and the full check clean. Still open
+  for the owner: installments approved before step 4.
