@@ -1679,6 +1679,10 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        entered; a reason is up to 300 characters in the reject dialog,
        as the table holds it; and the months are filled in as asked, in
        the page's digits.
+     - **From Codex's review:** a notification opens the Requests page on
+       the request's own tab and status, as every other kind's does: the
+       page looks it up among salary advances too, so a decision opens on
+       Mine, Done, and one asked for on To review, Waiting.
      - **The permission:** `salary_advances.approve`, Approve salary
        advances (code 97; the catalogue's version 18), in Payroll, at the
        company's scope, high-risk as it lends money, and never on one's
@@ -3547,3 +3551,5 @@ in the company's settings turns it on or off.
   salary advance on the Requests page, as planned. 58 controls, a flow of
   47 checks in English and Arabic, and the full check clean. Still open
   for the owner: installments approved before step 4.
+- **2026-11-28:** #452, from Codex's review: a salary advance's
+  notification opens the Requests page on its own tab and status.
