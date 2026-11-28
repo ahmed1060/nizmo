@@ -13,6 +13,7 @@ import {
     advanceCheck, approvalCheck, consentWords, largestInstallment, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
     type AdvanceApproval, type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type ApprovalCheck, type ApprovalClosed, type ApprovalDraft, type PayrollMonth,
 } from "@/lib/salary-advance"
+import { balanceOf, inCardOrder, type AdvanceBalance } from "@/lib/salary-advance-repay"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import { companyHasModule } from "./company-package"
@@ -37,8 +38,12 @@ import { AuditLogService } from "./audit-log.service"
 
 type Db = Prisma.TransactionClient | typeof prisma
 
-/** Waiting, or approved and being paid back: what "only one at a time" counts. */
-const OPEN = ["PENDING", "APPROVED"] as const
+/**
+ * Waiting, or approved and still being paid back: what "only one at a time"
+ * counts, with their installments among their other debts. Repaid, it isn't
+ * open (§7.5, step 4).
+ */
+const OPEN: Prisma.SalaryAdvanceWhereInput[] = [{ status: "PENDING" }, { status: "APPROVED", repaidAt: null }]
 
 /**
  * Refused, with what the dialog says of it: why none may be asked for or
@@ -111,7 +116,7 @@ export class SalaryAdvanceService {
         const debts = await db.debt.findMany({ where: { userId, companyId, status: "OUTSTANDING" }, select: { amount: true, recoveredAmount: true } })
         const owedMinor = debts.reduce((sum, d) => sum + toMinor(d.amount.toString()) - toMinor(d.recoveredAmount.toString()), 0)
         const open = await db.salaryAdvance.findMany({
-            where: { userId, status: { in: [...OPEN] }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+            where: { userId, OR: OPEN, ...(exceptId ? { id: { not: exceptId } } : {}) },
             orderBy: { createdAt: "desc" },
             select: { amount: true, months: true, status: true },
         })
@@ -343,5 +348,36 @@ export class SalaryAdvanceService {
                 details: { companyId: r.companyId, amount: r.amount.toFixed(2), months: r.months },
             })
         })
+    }
+
+    /**
+     * Their profile's card (LATER_CHANGES_PLAN.md §7.5, step 4; DESIGN.md
+     * §5.5, Paying back a salary advance): each approved one of their
+     * company's, with what's paid back, what's left and the next installment,
+     * due the payroll month after the company's last approved. Those being
+     * paid back first. Waiting ones are on the Requests page alone.
+     */
+    static async balance(userId: string): Promise<{ advances: AdvanceBalance[] }> {
+        const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
+        if (!person?.companyId || !person.company) return { advances: [] }
+        const rows = await prisma.salaryAdvance.findMany({
+            where: { userId, companyId: person.companyId, status: "APPROVED" },
+            select: { id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true },
+        })
+        if (rows.length === 0) return { advances: [] }
+        const last = await prisma.payrollRun.findFirst({
+            where: { companyId: person.companyId, status: { in: ["APPROVED", "PAID"] } },
+            orderBy: [{ year: "desc" }, { month: "desc" }],
+            select: { year: true, month: true },
+        })
+        const zone = person.company.timezone
+        return {
+            advances: inCardOrder(rows.map(r => balanceOf({
+                id: r.id, amountMinor: toMinor(r.amount.toString()), months: r.months, taken: r.installmentsPaid,
+                first: { year: r.firstYear, month: r.firstMonth },
+                // Decided exactly when approved, as the table holds it.
+                approvedOn: calendarDateStr(r.decidedAt!, zone),
+            }, last))),
+        }
     }
 }

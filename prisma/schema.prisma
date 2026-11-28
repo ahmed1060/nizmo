@@ -1775,6 +1775,11 @@ model SalaryAdvance {
   decidedAt          DateTime?
   decidedById        String?
   rejectionReason    String?
+  /// How many installments are taken, one a month as each month's payroll
+  /// is approved, and when the last was (§7.5, step 4); never more than its
+  /// months, and only on an approved one (the database holds it).
+  installmentsPaid   Int                 @default(0)
+  repaidAt           DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   user               User                @relation("SalaryAdvanceAsker", fields: [userId], references: [id], onDelete: Cascade)

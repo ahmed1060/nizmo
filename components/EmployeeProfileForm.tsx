@@ -24,6 +24,7 @@ import { RoleFields, type WaitingRole } from '@/components/profile/RoleFields'
 import { RoleRequestDialog, type AskRefusal } from '@/components/profile/RoleRequestDialog'
 import { WhatsAppCard } from '@/components/profile/WhatsAppCard'
 import PersonDeductionsCard from '@/components/profile/PersonDeductionsCard'
+import SalaryAdvancesCard from '@/components/profile/SalaryAdvancesCard'
 import { EndContractDialog } from './profile/EndContractDialog'
 import { ContractStartDialog } from './profile/ContractStartDialog'
 import { OwnerDialog } from './profile/OwnerDialog'
@@ -754,6 +755,9 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 {/* What's taken from their pay, wherever their salary is shown
                     (LATER_CHANGES_PLAN.md §7.12, step 9b, PR 442). */}
                 {access.salary && <PersonDeductionsCard userId={userId} own={own} change={false} />}
+                {/* Their salary advances, what's paid back and what's left, where
+                    their salary is shown too (LATER_CHANGES_PLAN.md §7.5, step 4). */}
+                {access.salary && <SalaryAdvancesCard userId={userId} />}
                 {asking && (
                     <RoleRequestDialog
                         name={name}
@@ -874,6 +878,9 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             {/* What's taken from their pay, changed by whoever may change their
                 salary and saved on its own (§7.12, step 9b, PR 442). */}
             {access.salary && <PersonDeductionsCard userId={userId} own={own} change={access.changeSalary} />}
+            {/* And their salary advances, as on their details: one's own profile
+                opens here (§7.5, step 4). */}
+            {access.salary && <SalaryAdvancesCard userId={userId} />}
             {/* Their WhatsApp number, for their clients, saved on its own
                 (CLIENT_PORTAL_PLAN.md §7, PR 340). */}
             {access.whatsapp && <WhatsAppCard userId={userId} saved={whatsappNumber} clients={accountantFor} />}

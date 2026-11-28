@@ -190,10 +190,10 @@ describe("a payslip's lines, in the page's language", () => {
 
     it("on the Payroll page and on the payslip both", () => {
         const payroll = stripComments(readFileSync("app/(dashboard)/dashboard/payroll/page.tsx", "utf8"))
-        expect(payroll).toContain("label: payslipLineLabel(line, t),")
+        expect(payroll).toContain("label: payslipLineLabel(line, t, locale),")
         // The payslip's earnings and its deductions both.
         const payslip = stripComments(readFileSync("app/(dashboard)/dashboard/documents/payslip/[id]/page.tsx", "utf8"))
-        expect(payslip.match(/<DocLine key=\{i\} label=\{payslipLineLabel\(l, t\)\}/g)).toHaveLength(2)
+        expect(payslip.match(/<DocLine key=\{i\} label=\{payslipLineLabel\(l, t, locale\)\}/g)).toHaveLength(2)
         // The payslip is sent where each line came from.
         const route = stripComments(readFileSync("app/api/payslips/[id]/route.ts", "utf8"))
         expect(route).toContain("source: l.source,")
