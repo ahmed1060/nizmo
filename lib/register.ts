@@ -20,6 +20,7 @@ import {
 import { payableWindows, undecidedDays, employedWholeMonth, type MonthTimeline } from "./employment"
 import { planRecovery, recoveryLabel, DEBT_RECOVERY_SOURCE, FULL_RECOVERY_PERCENT, type RecoverableDebt } from "./debt-recovery"
 import { deductionLines, type PayrollDeductionRule } from "./payroll-deductions"
+import { installmentLabel, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "./salary-advance-repay"
 
 /** A payslip line, plus where it came from, so a disputed figure is traceable. */
 export interface RegisterLine extends PayslipLine {
@@ -71,6 +72,12 @@ export interface PersonMonth {
      * and before a debt's recovery. Absent or empty takes nothing.
      */
     payrollDeductions?: PayrollDeductionRule[]
+    /**
+     * The installments of their salary advances this month takes
+     * (LATER_CHANGES_PLAN.md §7.5, step 4), each in full, after the payroll
+     * deductions and before a debt's recovery. Absent or empty takes none.
+     */
+    advanceInstallments?: AdvanceInstallment[]
     /** What this person still owes, for recovery out of this month's net. */
     debts?: RecoverableDebt[]
     /** The company's cap, as a percentage of net. Absent means the whole net. */
@@ -192,6 +199,25 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
     if (!person.exclusion && person.payrollDeductions?.length) {
         for (const line of deductionLines(totalPayslip(lines).netMinor, person.payrollDeductions)) {
             lines.push({ ...line, sortOrder: order++ })
+        }
+    }
+
+    // A salary advance's installments (LATER_CHANGES_PLAN.md §7.5, step 4):
+    // after the payroll deductions, as its limits were measured against the
+    // pay after them, and taken in full, the owner's choice (27 November).
+    // Unlike recovery it isn't capped by the net: more than is there floors
+    // the net at 0 and the rest is carried, as any deduction's excess is. Not
+    // from someone left out of the month, so the next month takes it.
+    if (!person.exclusion && person.advanceInstallments?.length) {
+        for (const installment of person.advanceInstallments) {
+            lines.push({
+                kind: "DEDUCTION",
+                label: installmentLabel(installment.number, installment.of),
+                amountMinor: installment.amountMinor,
+                source: SALARY_ADVANCE_SOURCE,
+                sourceId: installment.advanceId,
+                sortOrder: order++,
+            })
         }
     }
 

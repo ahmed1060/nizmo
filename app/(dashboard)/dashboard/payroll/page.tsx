@@ -785,7 +785,7 @@ export default function PayrollRegisterPage() {
                                         </>}
                                         label={t('payroll_lines_of').replace('{name}', entry.name)}
                                         lines={entry.lines.map(line => ({
-                                            label: payslipLineLabel(line, t),
+                                            label: payslipLineLabel(line, t, locale),
                                             // A deduction's sign as every other amount's on the page.
                                             value: line.kind === 'DEDUCTION' ? signedMoney(-line.amountMinor) : money(line.amountMinor),
                                         }))}

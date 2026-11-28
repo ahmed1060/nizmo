@@ -357,6 +357,9 @@ const SCREENS: Record<string, Screen> = {
             // shown, one's own too, as the route checks; saved by whoever may change their salary.
             "GET /api/users/[x]/payroll-deductions": ANYONE,
             "PUT /api/users/[x]/payroll-deductions": when("salary.edit", profile("changeSalary: can('salary.edit') && !own && paid && payroll,"), "change={access.changeSalary}"),
+            // Their salary advances, what's paid back and what's left (§7.5, step 4): read where their salary is shown,
+            // one's own too, as the route checks.
+            "GET /api/users/[x]/salary-advances": ANYONE,
         },
     },
     "cash-advances/[userId]": {

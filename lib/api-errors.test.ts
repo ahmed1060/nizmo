@@ -20,7 +20,11 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
 // INVALID_USERNAME_CODE: a code that isn't letters reaching lib/username.ts,
 // which the schemas keep from happening. USERNAME_CODE_UNAVAILABLE and
 // USERNAME_UNAVAILABLE: every code, or a hundred numbers in a row, taken.
-const FAULTS = new Set(["BUILT_IN_ROLE_MISSING", "FOLDER_INVALID", "INVALID_USERNAME_CODE", "USERNAME_CODE_UNAVAILABLE", "USERNAME_UNAVAILABLE"])
+// SALARY_ADVANCE_INSTALLMENT_CHANGED and _UNREADABLE: an approved month's
+// installment line that isn't the next one not taken, or not one Nizmo wrote,
+// which holding the salary advances while it's approved keeps from happening
+// (§7.5, step 4); the approval is undone.
+const FAULTS = new Set(["BUILT_IN_ROLE_MISSING", "FOLDER_INVALID", "INVALID_USERNAME_CODE", "USERNAME_CODE_UNAVAILABLE", "USERNAME_UNAVAILABLE", "SALARY_ADVANCE_INSTALLMENT_CHANGED", "SALARY_ADVANCE_INSTALLMENT_UNREADABLE"])
 
 describe("codes a service throws", () => {
     it("are each answered by a route, a shared answer, or the refusals map", async () => {

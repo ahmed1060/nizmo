@@ -2855,6 +2855,50 @@ These are built once, in the building-blocks PR, and every page uses them
   - Approving and rejecting are in the audit log, on the request: the
     terms approved, how it's paid, what was asked where it changed, and
     what the limits were measured against.
+- **Paying back a salary advance** (`LATER_CHANGES_PLAN.md` §7.5, step
+  4): from payslips, one installment a month, with what's left on their
+  profile.
+  - **On a payslip,** a line under Deductions, after the payroll
+    deductions and before a debt's recovery: "Salary advance, installment
+    3 of 6", in the payslip's language and digits, for that installment's
+    amount. Each is the amount over the months, down to the piastre, and
+    the last takes the rounding, as asking showed them. With more than one
+    being paid back, a line each, the one approved first first.
+  - **Taken in full,** whatever the month's pay, as the owner decided:
+    where it's more than what's left of the pay, the payslip pays 0, and
+    what it couldn't take is carried as a debt, as any deduction's excess
+    is, and taken back from later payslips by Payroll settings' share
+    taken for debts.
+  - **One a month, in order,** from the first installment's payroll month:
+    each month's payroll takes the next one not taken yet. A month that
+    takes none moves the rest on by a month, so none is missed and none is
+    taken twice: someone left out of the month, a month with no payslip
+    for them, or a month approved before paying back was built.
+  - **On the Payroll page,** a draft shows the line once the salary
+    advance is approved. Approving the month takes it: it's counted on the
+    salary advance, and the last one marks it repaid. A month approved
+    keeps the lines it was approved with.
+  - **Repaid,** it isn't open any more: with Only one at a time, another
+    can be asked for, and its installments aren't among their other debts.
+  - **On their profile,** a titled card, Salary advances, under Payroll
+    deductions, wherever their salary is shown: to whoever may see
+    salaries, and on one's own. Never an Admin's, whose pay isn't on the
+    profile. It's there only while they have one approved.
+    - Each approved one is a titled part, those being paid back first,
+      then those repaid, the latest approved first in each. Its title is
+      "Salary advance of 10,000.00 EGP", with a badge, "Being paid back"
+      or "Repaid".
+    - Its details: Approved on, "28 November 2026"; Paid back, "3,333.32
+      EGP, 2 of 6 installments"; and while it's being paid back, Left,
+      "6,666.68 EGP", and Next installment, "1,666.66 EGP, December 2026
+      payroll", the next payroll month not approved yet, from its first.
+    - In the page's language and digits. Waiting ones are on the Requests
+      page alone, as they may still change.
+  - **At a contract's end,** until step 5 asks whoever makes the final
+    settlement, what's left isn't taken by it: it stays on the salary
+    advance, shown on their profile.
+  - Approving a month's payroll keeps in the audit log how many
+    installments it took and how many salary advances it repaid.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are
@@ -4148,3 +4192,12 @@ changed:
   Whoever may approve is told of one asked for, and whoever asked of what
   was decided, without figures. The Salary advances card's note says it's
   approved on the Requests page (`LATER_CHANGES_PLAN.md` §7.5, step 3b).
+- **2026-11-28:** Paying back a salary advance (§5.5): a line on each
+  payslip under Deductions, after the payroll deductions and before a
+  debt's recovery, "Salary advance, installment 3 of 6", taken in full,
+  the excess carried as a debt as any deduction's is; one a month, in
+  order, a month that takes none moving the rest on. Approving the month
+  counts it, and the last marks it repaid. A card on their profile, Salary
+  advances, under Payroll deductions, shows each approved one: paid back,
+  what's left and the next installment (`LATER_CHANGES_PLAN.md` §7.5,
+  step 4).

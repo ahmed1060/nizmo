@@ -1717,7 +1717,51 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        step 4 straight after, and step 4 moving any installment whose
        payroll was approved without it to the next.
 4. **Paying back:** the payslip's line, and the balance on the employee's
-   page and one's own profile.
+   page and one's own profile (`DESIGN.md` §5.5, Paying back a salary
+   advance; the owner said Start step 4, 28 November; built, #453). One
+   PR, after #452: #453.
+   - **Built as planned,** with these details settled while building: the
+     card is on the profile's form too, as one's own profile opens there;
+     an approved month's installments are read from its payslips' lines,
+     whose English label keeps the numbers the page says in its language;
+     and the faults list names the two codes an approval undoes itself
+     with, a stale or unreadable installment line.
+   - **The payslip's line:** "Salary advance, installment 3 of 6", under
+     Deductions, after the payroll deductions, which the limits were
+     measured after, and before a debt's recovery, which stays last. Its
+     source is the salary advance, so the line is translated, and traced
+     back, by it. Not on a payslip of someone left out of the month.
+   - **Taken in full** (the owner, 27 November): a payslip whose pay is
+     less pays 0, and the rest is carried as a debt, as any deduction's
+     excess is. Nothing new: the payslip already floors at 0 and carries.
+   - **One a month, in order:** each month's payroll takes the next
+     installment not taken yet, from the first one's month. This answers
+     the owner's open point the suggested way: an installment whose month
+     was approved without it moves to the next, as does one of a month
+     that took none. Production had no salary advances and only
+     November's draft when this was built, so none was missed.
+   - **The table, only added to:** how many installments are taken, and
+     when it was repaid, on `SalaryAdvance`, with checks in the database:
+     never more than its months, only on an approved one, and repaid
+     exactly when all are taken. What's paid back is worked out from them,
+     as the installments are.
+   - **Approving the month** counts each installment line on the salary
+     advance, and the last marks it repaid, in its transaction. It holds
+     the company's salary advances being paid back first, in one order, so
+     two months approved at once can't take the same installment.
+   - **A month approved** shows on the Payroll page the installments it
+     was approved with, from its payslips, not the next ones: the page
+     works an approved month out again, and the count has moved on since.
+   - **Open:** a salary advance repaid isn't open any more, for Only one
+     at a time and their other debts. One being paid back still counts its
+     installments.
+   - **The balance:** a card on their profile, Salary advances, under
+     Payroll deductions, by its own route, asked what their salary is
+     asked: whoever may see salaries over them, and their own. Each
+     approved one with what's paid back, what's left and the next
+     installment.
+   - **At a contract's end:** nothing changes until step 5; the final
+     settlement doesn't take what's left yet.
 5. **Managing, and a contract's end:** settling early, moving an
    installment, and the final settlement's question, with the permission
    to manage.
@@ -3553,3 +3597,18 @@ in the company's settings turns it on or off.
   for the owner: installments approved before step 4.
 - **2026-11-28:** #452, from Codex's review: a salary advance's
   notification opens the Requests page on its own tab and status.
+- **2026-11-28:** #452 merged (16fb38c): approving and rejecting a
+  salary advance, after Codex's one finding was fixed. Step 4, paying
+  back, is next; the owner's answer on installments approved before it
+  is still open.
+- **2026-11-28:** §7.5, step 4 planned (the owner said Start step 4):
+  paying back from payslips, one installment a month in order, taken in
+  full, counted when the month is approved; a moved-on month answers the
+  owner's open point the suggested way. The balance on the profile.
+  `DESIGN.md` §5.5, Paying back a salary advance (75564902).
+- **2026-11-28:** #452 in production: the deploy READY on 16fb38c, CI on
+  main green, and no runtime errors. Its migration finished: the new
+  columns and the decision's check are there, and both built-in Admin
+  roles hold Approve salary advances. No salary advances yet.
+- **2026-11-28:** #453 opened: §7.5, step 4, paying back, built as
+  planned and checked (40 controls, 27 flows, the full check clean).
