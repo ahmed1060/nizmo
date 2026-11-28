@@ -3376,3 +3376,11 @@ the 24 previews started since 28 September were ended with the button.
   again once it has ended; a toast says when it couldn't, and the button
   can be pressed again. Starting a preview the same way, and the server
   clears it before its audit line. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.23 built: Exit preview, and starting a preview from
+  the company's roles, send the change to the session's route
+  themselves (`lib/session-update.ts`), look at the session that comes
+  back, and load the whole page again only once it's as asked; Exit
+  preview's toast says when it couldn't, and the button can be pressed
+  again. The server clears the preview before its audit line, and a
+  line that can't be written goes to the server's log. 21 controls, each
+  caught by a test.
