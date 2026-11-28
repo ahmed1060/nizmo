@@ -1559,6 +1559,15 @@ These are built once, in the building-blocks PR, and every page uses them
     access.
   - A preview says which role, at which company, and that nothing can be
     changed while it lasts, with Exit preview.
+    - Exit preview works whatever the page's copy of the session says,
+      and is shown working until the server has ended the preview. Then
+      the whole page loads again, at the company's settings, with the
+      Super Admin's own session. Starting a preview from the company's
+      roles does the same, onto the dashboard.
+    - If the server can't be reached or doesn't end it, the button stops
+      working and a toast says so: "Couldn't end the preview. Try
+      again." The note stays, as the preview does, and Exit preview can
+      be pressed again (`LATER_CHANGES_PLAN.md` §7.23).
 - **Card:** a level-1 panel with 12px corners, for things that aren't
   lists, such as settings sections. As the owner's mockup of a client's
   tax position draws it, everywhere (decided by the owner on 2026-11-20):
@@ -4050,3 +4059,8 @@ changed:
   of its own, Delete locations, beside Archive and restore locations, as
   the owner asked; each item is for whoever holds its own
   (`LATER_CHANGES_PLAN.md` §7.21).
+- **2026-11-28:** A note above the page (§5.5): Exit preview works
+  whatever the page's copy of the session says, loads the whole page
+  again once the preview has ended, and says so if it couldn't end it,
+  with the button ready to press again; starting a preview the same way
+  (`LATER_CHANGES_PLAN.md` §7.23).
