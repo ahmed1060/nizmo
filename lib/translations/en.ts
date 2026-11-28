@@ -4724,6 +4724,7 @@ export const en = {
         roles_preview: "Preview",
         preview_banner: "Previewing {role} at {company}. Read-only: nothing can be changed while previewing.",
         preview_exit: "Exit preview",
+        preview_exit_failed: "Couldn't end the preview. Try again.",
         step_up_minutes_label: "High-risk confirmation",
         step_up_minutes_hint: "Paying, approving payroll, waiving debts and other high-risk actions ask for an authenticator code unless one was entered within this many minutes. Counted from when the code was entered, per session.",
         high_risk_ask_label: "Ask for a code",

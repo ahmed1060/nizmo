@@ -815,8 +815,13 @@ export const authOptions: NextAuthOptions = {
             if (trigger === 'update' && session && 'previewRoleId' in session && token.role === 'SUPER_ADMIN' && token.sub) {
                 const { AuditLogService } = await import("./services/audit-log.service")
                 if (token.preview) {
-                    await AuditLogService.log('END_ROLE_PREVIEW', 'ROLE', token.preview.roleId, { superAdminId: token.sub, details: {} })
+                    // Ended first (LATER_CHANGES_PLAN.md §7.23): a line that
+                    // can't be written goes to the server's log, rather than
+                    // keeping the preview on.
+                    const ended = token.preview
                     token.preview = null
+                    await AuditLogService.log('END_ROLE_PREVIEW', 'ROLE', ended.roleId, { superAdminId: token.sub, details: {} })
+                        .catch(e => console.error("[AUTH] The end of a role preview couldn't be written to the audit log", e))
                 }
                 if (typeof session.previewRoleId === 'string') {
                     try {

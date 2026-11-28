@@ -114,12 +114,31 @@ describe("the company settings tabs", () => {
         const confirm = TABS.slice(TABS.indexOf("const leave = () => {"))
         expect(confirm.indexOf("if ('go' in next) return next.go()")).toBeGreaterThan(-1)
         expect(confirm.indexOf("if ('go' in next) return next.go()")).toBeLessThan(confirm.indexOf("setDirty(false)"))
-        // A failed update comes back without the preview: it says so and stays.
+        // A failed update comes back without the preview: it says so and
+        // stays. Sent itself since LATER_CHANGES_PLAN.md §7.23
+        // (lib/preview-exit.test.ts).
         const roles = readFileSync("components/CompanyRolesCard.tsx", "utf8")
-        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("router.refresh()"))
-        expect(preview).toContain("await update({ previewRoleId: role.id }).catch(() => null)")
-        expect(preview.indexOf("if (!session?.user?.preview) return showToast(t('error_generic'), 'error')")).toBeGreaterThan(-1)
-        expect(preview.indexOf("if (!session?.user?.preview)")).toBeLessThan(preview.indexOf("router.push('/dashboard')"))
+        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("replacePage('/dashboard')") + 40)
+        expect(preview).toContain("await postSessionUpdate({ previewRoleId: role.id })")
+        expect(preview.indexOf("if (!previewOn(session)) return showToast(t('error_generic'), 'error')")).toBeGreaterThan(-1)
+        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("replacePage('/dashboard')"))
+    })
+
+    it("don't ask a second time once Preview has started it: the page loads past the browser's own question (review on #451)", () => {
+        // Discarding keeps the guard on while Preview waits on the server,
+        // and the whole page loads again once it has started: the browser
+        // asked about the edits again, and staying kept a page with no note
+        // while the preview was on. Only once it has started
+        // (lib/preview-exit.test.ts).
+        const roles = readFileSync("components/CompanyRolesCard.tsx", "utf8")
+        const preview = roles.slice(roles.indexOf("const preview = async"), roles.indexOf("const save = async"))
+        expect(preview).toContain("replacePage('/dashboard')")
+        expect(preview).not.toContain("window.location")
+        expect(preview.indexOf("if (!previewOn(session))")).toBeLessThan(preview.indexOf("replacePage('/dashboard')"))
+        // The settings' own question listens as every other does, after replacePage's.
+        const unsaved = readFileSync("lib/useUnsavedChanges.tsx", "utf8")
+        expect(unsaved).toContain("window.addEventListener('beforeunload', warn)")
+        expect(unsaved).not.toMatch(/addEventListener\('beforeunload', warn, (true|\{)/)
     })
 
     describe("and before leaving the page by a link", () => {

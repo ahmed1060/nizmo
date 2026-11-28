@@ -2493,6 +2493,53 @@ or editing the location", showing the Edit location form.
    setting itself.
 4. With §7.21, in #450.
 
+### 7.23 Exit preview that always ends (Decided)
+
+The owner, 28 November: "some times when I preview a role I get stuck
+like this that I can not exit the preview", and, once the cause was
+found, "Start Exit preview fix first".
+
+**The cause:** the sign-in library (next-auth) checks the session in the
+background every 5 minutes. When a check fails, as on a phone waking
+with no network yet, the page's copy of the session is left empty and
+the checks stop. Its `update()` then does nothing: it sends nothing and
+says nothing. Exit preview called it without looking at what came back,
+so the preview stayed on, the note stayed, and the button kept working
+on every page until a reload. On the live database (read-only), 21 of
+the 24 previews started since 28 September were ended with the button.
+
+1. **Exit preview sends the change itself,** not through `update()`, so
+   the page's copy of the session doesn't matter: the form's token, then
+   the session's own route, as `update()` does. It looks at the session
+   that comes back, and only once it has no preview does the whole page
+   load again, at the company's settings, so every screen and the note
+   read the Super Admin's own session. Until then the button is shown
+   working.
+2. **When it can't:** the server not reached, or the session coming back
+   with the preview still on, the button stops working and a toast says
+   "Couldn't end the preview. Try again." The note stays, as the preview
+   does, and it can be pressed again (`DESIGN.md` §5.5).
+3. **Starting a preview** from the company's roles does the same, as it
+   called `update()` too: it already said when it failed, but could
+   never start one until a reload. Once started, the whole page loads
+   again, onto the dashboard.
+4. **The server ends it first:** the preview is cleared before the
+   audit line is written, and a line that can't be written is logged
+   to the server's log rather than keeping the preview on.
+5. The other places that refresh the session (two-step sign-in, a
+   confirmed email, one's photo and name) keep `update()`: what they
+   change is saved either way, and only the page's copy waits for a
+   reload. Not here.
+6. **No second question on the way** (Codex's review on #451): once the
+   server has started or ended the preview, the page loads again past
+   the browser's own question about unsaved edits. Starting one from the
+   company's roles with edits on another card asks first, in the page;
+   asked again by the browser, staying would have kept a page with no
+   note while the preview was on. And nothing can be saved in a preview,
+   so its edits have nothing to keep. When the server doesn't start or
+   end it, nothing changes: the page stays, and so does every question.
+7. One PR, after #450.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -3323,4 +3370,39 @@ or editing the location", showing the Edit location form.
   holding only one, the other isn't offered. Its migration gives it to
   every role and template holding locations.archive, the built-in
   Admin's among them, and the roles it changes reload once. 27 more
+  controls, each caught by a test.
+- **2026-11-28:** #450 merged (§7.21, §7.22): Delete for a location no
+  task has used, with a permission of its own, Delete locations, and a
+  location's check radius only in its own form, with the system's
+  distance as its default. Codex's review found nothing, at f2a674b and
+  again at 26bb0fd. Its migration gives Delete locations to whoever may
+  archive locations; production's check is next.
+- **2026-11-28:** §7.23 added at the owner's go: Exit preview that always
+  ends, or says why. It sends the change itself rather than through
+  next-auth's `update()`, which does nothing once a failed background
+  check has emptied the page's copy of the session; the whole page loads
+  again once it has ended; a toast says when it couldn't, and the button
+  can be pressed again. Starting a preview the same way, and the server
+  clears it before its audit line. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.23 built: Exit preview, and starting a preview from
+  the company's roles, send the change to the session's route
+  themselves (`lib/session-update.ts`), look at the session that comes
+  back, and load the whole page again only once it's as asked; Exit
+  preview's toast says when it couldn't, and the button can be pressed
+  again. The server clears the preview before its audit line, and a
+  line that can't be written goes to the server's log. 21 controls, each
+  caught by a test.
+- **2026-11-28:** #450 checked in production: its deploy is ready, the
+  checks on `main` passed, and no errors since. Its migration finished:
+  every role holding Archive and restore locations now holds Delete
+  locations too, at the company's scope; no template names either.
+- **2026-11-28:** §7.23 point 6 added from Codex's review on #451: once
+  a preview has started or ended, the whole page loads again without the
+  browser's own question about unsaved edits, which, after the page had
+  asked already, could keep the Super Admin on a page with no note while
+  the preview was on. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.23 point 6 built (f45d74f6): `lib/replace-page.ts`
+  listens as soon as the dashboard's shell loads, before every page's
+  own question about unsaved edits, and stops them only once a preview
+  has started or ended. When it didn't, every question stays. 11
   controls, each caught by a test.
