@@ -3401,3 +3401,8 @@ the 24 previews started since 28 September were ended with the button.
   browser's own question about unsaved edits, which, after the page had
   asked already, could keep the Super Admin on a page with no note while
   the preview was on. `DESIGN.md` first, in its own commit.
+- **2026-11-28:** §7.23 point 6 built (f45d74f6): `lib/replace-page.ts`
+  listens as soon as the dashboard's shell loads, before every page's
+  own question about unsaved edits, and stops them only once a preview
+  has started or ended. When it didn't, every question stays. 11
+  controls, each caught by a test.
