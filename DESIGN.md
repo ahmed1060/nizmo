@@ -1564,6 +1564,9 @@ These are built once, in the building-blocks PR, and every page uses them
       the whole page loads again, at the company's settings, with the
       Super Admin's own session. Starting a preview from the company's
       roles does the same, onto the dashboard.
+    - Neither asks again on the way: the browser's own question about
+      unsaved edits doesn't show. Preview has already asked about the
+      company's settings, and nothing can be saved in a preview.
     - If the server can't be reached or doesn't end it, the button stops
       working and a toast says so: "Couldn't end the preview. Try
       again." The note stays, as the preview does, and Exit preview can
@@ -4064,3 +4067,8 @@ changed:
   again once the preview has ended, and says so if it couldn't end it,
   with the button ready to press again; starting a preview the same way
   (`LATER_CHANGES_PLAN.md` §7.23).
+- **2026-11-28:** A note above the page (§5.5): once a preview has
+  started or ended, the whole page loads again without the browser's own
+  question about unsaved edits, as Preview has asked already and nothing
+  can be saved in a preview (`LATER_CHANGES_PLAN.md` §7.23, review on
+  #451).
