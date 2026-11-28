@@ -163,7 +163,8 @@ describe("the profile's card", () => {
 
     it("lists those being paid back first, then those repaid, the latest approved first in each", () => {
         const b = (id: string, approvedOn: string, repaid: boolean) => ({ id, approvedOn, repaid }) as AdvanceBalance
-        expect(inCardOrder([b("a", "2026-01-10", true), b("b", "2026-11-28", false), b("c", "2026-06-01", true), b("d", "2026-12-01", false)]).map(x => x.id))
+        // c, repaid, is the latest approved of all, and still comes after those being paid back.
+        expect(inCardOrder([b("a", "2026-01-10", true), b("b", "2026-11-28", false), b("c", "2026-12-15", true), b("d", "2026-12-01", false)]).map(x => x.id))
             .toEqual(["d", "b", "c", "a"])
     })
 
