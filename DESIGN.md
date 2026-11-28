@@ -2841,12 +2841,14 @@ These are built once, in the building-blocks PR, and every page uses them
     One withdrawn or decided meanwhile is said to be, and the page is
     drawn again.
   - **Told:** whoever may approve one is told when one is asked for, and
-    the bell opens it on To review: "Sara asked for a salary advance of
-    10,000.00 EGP." Whoever asked is told what was decided: "Your salary
-    advance of 10,000.00 EGP was approved: 6 installments from November
-    2026 payroll, paid in cash." (or "paid by bank transfer"), or "Your
-    salary advance of 10,000.00 EGP was rejected.", the reason in its
-    details.
+    the bell opens it on To review: "Sara asked for a salary advance."
+    Whoever asked is told what was decided, and the bell opens it on Mine:
+    "Your salary advance was approved, to be paid in cash. Its
+    installments are on the Requests page." (or "by bank transfer"), with
+    "Its months or first installment were changed." where they were; or
+    "Your salary advance was rejected.", with the reason where there is
+    one. A notification names no amount or month: it's read later in
+    either language, and its figures are on the request.
   - **Opened,** a decided one's details add when it was decided; approved,
     how it's paid, and, where it changed, what was asked; rejected, why,
     if someone said.
@@ -4144,5 +4146,5 @@ changed:
   how it's paid is picked, Cash or Bank transfer. Approving asks for the
   step-up code; rejecting asks first, with a reason if there is one.
   Whoever may approve is told of one asked for, and whoever asked of what
-  was decided. The Salary advances card's note says it's approved on the
-  Requests page (`LATER_CHANGES_PLAN.md` §7.5, step 3b).
+  was decided, without figures. The Salary advances card's note says it's
+  approved on the Requests page (`LATER_CHANGES_PLAN.md` §7.5, step 3b).
