@@ -3116,8 +3116,9 @@ These are built once, in the building-blocks PR, and every page uses them
     which is also seeing one's own costs; Approve expenses, for the team
     or the whole company; and Pay expenses, for the whole company, which
     moves money and is also adding one for someone else.
-  - **Add cost,** the Costs page header's main button, with a plus, for
-    whoever holds Add own expenses or Pay expenses. It opens a dialog,
+  - **Add cost,** the Costs page header's main button on the Expenses tab
+    and on My costs, with a plus, for whoever holds Add own expenses or Pay
+    expenses (Employee costs keeps Mark all as paid there). It opens a dialog,
     "Add cost", with under its title "Money someone spent for the company,
     to be paid back. It's approved first, then paid.":
     - **Who it's for,** a choice of two (§5.3), only for whoever holds
@@ -3136,9 +3137,9 @@ These are built once, in the building-blocks PR, and every page uses them
     - **What it was for,** up to 200 characters, needed, "As: Taxi to
       the tax office and back" in it.
     - **Receipt:** a button the width of the form, with a dashed edge,
-      "Add a photo or a PDF" and "Taken on the phone, or a file, up to 10
-      MB" (on a phone, "Take a photo of the receipt, or add a file"). Once
-      one is attached, its name and size, with Remove.
+      "Add a photo or a PDF" and "Taken on the phone, or a file, up to 4
+      MB", as much as an upload takes. Once one is attached, its name and
+      size, with Remove.
     - Under the receipt, where receipts are asked for: "A receipt is
       needed from 500.00 EGP. Send for approval waits for it." in
       waiting's text colour, at or over the amount and with none attached;
@@ -3151,9 +3152,11 @@ These are built once, in the building-blocks PR, and every page uses them
       the toast says "Sent for approval. Whoever approves expenses is
       told.", or "Sent for approval. Karim is told it was added for
       them.", and the row arrives at the top of the list (§8).
-  - **Ask for receipts,** in Company settings' General tab, a switch, off
-    as it starts. On, "A receipt is needed from" and an amount in EGP
-    under it, 0 for every expense. Whoever approves one sees its receipt
+  - **Ask for receipts,** in Company settings' General tab, for a company
+    with Costs: a choice of two (§5.3), as the tab's other cards are, "Don't
+    ask for receipts", as it starts, or "Ask for a receipt from an amount".
+    Asked, "A receipt is needed from (EGP)" and an amount under it, 0 for
+    every expense. Whoever approves one sees its receipt
     beside it.
   - **The Expenses tab,** the Costs page's fourth, after Custody, for
     whoever holds Approve expenses or Pay expenses, as far as their scope
@@ -4598,3 +4601,8 @@ changed:
   cost on the Costs page, the Expenses tab, Review with the receipt beside
   it, Reject with a reason, Pay back from custody, in cash or on the next
   payslip, Ask for receipts in Company settings, and My costs.
+- **2026-11-29:** Expenses (§5.5), as step 25a is built: Add cost is the
+  main button on the Expenses tab and My costs, not on Employee costs,
+  which keeps Mark all as paid; a receipt is up to 4 MB, as an upload
+  takes; and Ask for receipts is a choice of two, as the General tab's
+  other cards are, the building blocks having no switch.
