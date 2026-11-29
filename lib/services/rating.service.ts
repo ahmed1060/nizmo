@@ -184,7 +184,8 @@ export class RatingService {
             const shown = ratingShown(r, { viewerId: viewer.id, mayRate: may, detailsShown })
             return shown ? [{ userId: shown.userId, points: shown.points, tags: shown.tags, note: shown.note, createdAt: shown.createdAt.toISOString(), ratedBy: shown.ratedBy }] : []
         })
-        return { mayRate: rateNow, later, ratings }
+        // Rate later reminds someone in the company, so it isn't the Super Admin's (review on PR 457).
+        return { mayRate: rateNow, mayDefer: rateNow && viewer.role !== "SUPER_ADMIN", later, ratings }
     }
 
     /**
@@ -210,6 +211,10 @@ export class RatingService {
      * later gone. Inside the caller's transaction.
      */
     static async takeBack(tx: Prisma.TransactionClient, kind: WorkKind, id: string): Promise<void> {
+        // Held first, as rating holds it: a rating being given meanwhile is
+        // finished before its points are read, so they're taken back too, not
+        // left behind on work that's deleted or reverted (review on PR 457).
+        await heldWork(tx, kind, id)
         const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
         const ratings = await tx.workRating.findMany({ where, select: { userId: true, points: true } })
         for (const r of ratings) {

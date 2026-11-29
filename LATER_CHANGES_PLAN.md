@@ -2013,6 +2013,18 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
       others' tasks, and had no way to see what waited for them.
     - **Rate later after Rate now** folds the card into the note again;
       Rate now had kept it open.
+  - **Codex's second review on #457:**
+    - **An obligation waits for its rating only by being approved.** Sent
+      as waiting directly, it's refused ("Approve it instead"): it would
+      have waited with no rating due, and, once rated, been sent back
+      without its ratings taken back.
+    - **Taking ratings back holds the work first**, as rating does. A
+      rating given at the same moment as the work is deleted or reverted
+      finishes first, and is taken back with the rest, not left behind
+      with its points.
+    - **Rate later isn't offered to the Super Admin.** It reminds someone
+      in the company, so the button isn't on their card; the server
+      already refused it.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -4111,3 +4123,7 @@ owner to check, and `DESIGN.md` first, then the build.
   (archived, it keeps them); a rated task marked unpaid isn't reviewed
   again; what waits for one's rating is on one's own dashboard too; and
   Rate later after Rate now folds the card again. 8 controls.
+- **2026-11-29:** §7.6, Codex's second review on #457: an obligation
+  waits for its rating only by being approved; taking ratings back holds
+  the work first, so a rating given at that moment is taken back too; and
+  Rate later isn't on the Super Admin's card. 14 controls.

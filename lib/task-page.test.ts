@@ -92,7 +92,7 @@ describe("a task's page", () => {
         expect(await page(task({ status: "COMPLETED", ratingDue: true }))).not.toContain("<dt>points_label_plural</dt>")
         // Its rating at the top, as the server read it for this person.
         const awaiting = task({ status: "AWAITING_RATING", ratingDue: true })
-        expect(await page(awaiting, "manager", false, { mayRate: true, later: false, ratings: [] })).toContain("rating_card_title")
+        expect(await page(awaiting, "manager", false, { mayRate: true, mayDefer: true, later: false, ratings: [] })).toContain("rating_card_title")
         expect(await page(awaiting)).not.toContain("rating_card_title")
         expect(html).toContain("https://www.google.com/maps")
         expect(html).toContain("ui_opens_new_tab")

@@ -25,8 +25,10 @@ const shown = (fields: Partial<ShownRating> = {}): ShownRating => ({
     ratedBy: { firstName: "Hala", lastName: "Mostafa", firstNameAr: null, lastNameAr: null }, ...fields,
 })
 
-async function render(page: RatingPage | null, kind: "TASK" | "OBLIGATION" = "TASK") {
+// Rate later is offered with the card unless a test says otherwise.
+async function render(given: (Omit<RatingPage, "mayDefer"> & { mayDefer?: boolean }) | null, kind: "TASK" | "OBLIGATION" = "TASK") {
     const { default: WorkRating } = await import("@/components/rating/WorkRating")
+    const page: RatingPage | null = given && { mayDefer: given.mayRate, ...given }
     // Apostrophes and quotes as they're read, not as the markup escapes them.
     return renderToStaticMarkup(h(WorkRating, { kind, workId: "w1", people, page })).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
 }
@@ -56,6 +58,13 @@ describe("the rating card", () => {
         expect(html).toContain(en.rating_progress.replace("{n}", "0").replace("{total}", "2"))
         expect(await render({ mayRate: true, later: false, ratings: [] })).toMatch(/aria-disabled="true"[^>]*>[^<]*(<[^>]+>)*\s*Send ratings/)
         expect(html).toContain(en.rating_later)
+    })
+
+    it("doesn't offer Rate later to someone it isn't for, the Super Admin (review on PR 457)", async () => {
+        const html = text(await render({ mayRate: true, mayDefer: false, later: false, ratings: [] }))
+        expect(html).toContain(en.rating_card_title)
+        expect(html).toContain("Send ratings")
+        expect(html).not.toContain(en.rating_later)
     })
 
     it("folds into Rate later's note, with Rate now, once it's chosen", async () => {
@@ -156,8 +165,8 @@ describe("the card's wiring", () => {
     })
 
     it("folds again on Rate later after Rate now: what Rate now opened is let go once it's saved (review on PR 457)", () => {
-        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} onLater={() => setRateNow(false)} />")
-        expect(source).toMatch(/if \(!res\.ok\) \{ await refused\(res\); return \}\s*onLater\(\)\s*router\.refresh\(\)/)
+        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />")
+        expect(source).toMatch(/if \(!res\.ok\) \{ await refused\(res\); return \}\s*onLater\?\.\(\)\s*router\.refresh\(\)/)
     })
 
     it("draws the page again once sent, or refused as changed", () => {
