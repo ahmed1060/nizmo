@@ -854,6 +854,7 @@ until #382, retired in #386), `payroll.approve`, `payroll.mark_paid`,
 `debts.waive`, `employees.delete`, `employees.edit_contract_start`, `employees.set_owner`, `employees.end_contract`,
 `salary_advances.approve`, lending a salary advance (`LATER_CHANGES_PLAN.md` §7.5, step 3b),
 `salary_advances.manage`, settling one early or moving its next installment (step 5a),
+`expenses.pay`, paying back expenses and adding one for someone else (§7.25),
 `charges.collect`, marking a client's charges collected (`CLIENTS_PLAN.md`
 §6.6), `cash_advances.give`, giving and settling employees' cash
 advances (`CLIENTS_PLAN.md` §7.7), and `attendance.manage_terminals`,

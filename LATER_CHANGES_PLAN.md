@@ -4250,3 +4250,15 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   and rejecting carry the expense's last change as Review showed it, so one
   changed meanwhile isn't decided unseen. A receipt is on one task cost or
   one expense, never both, and the orphan sweep keeps expenses' receipts.
+- **2026-11-29:** §7.25, step 25a, the screens as built: the Costs page has
+  an Expenses tab, with a count of those waiting on its tab, for whoever
+  approves expenses or pays them back. It has search, a person and a status
+  filter, three totals (waiting, approved, and paid back this month), the
+  list, and Review. Whoever only adds their own sees My costs instead: their
+  expenses and their task costs, with Change and Withdraw on one still
+  waiting. Withdraw asks in place. Add cost is the header's main button on
+  both. Pay expenses brings "Myself" or "Someone else" in Add cost. Ask for
+  receipts is a card on the company's general settings, where cost names are
+  offered: no or yes, and from what amount. Until step 25b, "paid back this
+  month" counts by the day it was decided. A task cost now refuses a receipt
+  that's already on an expense, as an expense refuses one on a task cost.
