@@ -3056,6 +3056,41 @@ checked when the task is reviewed.
 **Then:** the owner checks the above, a mockup of Add cost, the Expenses
 tab and approving, and `DESIGN.md` first, then the build.
 
+### 7.26 The home page's overview, for whoever manages others (Done)
+
+The owner, 29 November: "the admins dashboard appears for all user,
+investigate and fix imediatly".
+
+**The cause:** the home page showed the Admin overview to anyone holding
+View tasks. On 28 November a company's Employee role was given View tasks
+for the company, so its employees could see its tasks, and from then on its
+12 employees had the overview instead of their own dashboard: the
+company's task totals, the whole company's bonuses and deductions, and
+Create new task, which they may not use. Its Team Leaders, given View tasks
+for the company but seeing only their team's people, had the whole
+company's bonuses and deductions too. Nothing was changed on the live
+database; it was read only, to find this.
+
+1. **The overview is for whoever manages others:** they hold View tasks,
+   and also Review tasks or View employees. Someone who may only view tasks
+   keeps their own dashboard: their tasks, their day off credit, their own
+   bonus and deductions.
+2. **Others' bonuses and deductions are their pay:** shown only with
+   Salary view, and only as far as it reaches, their team's for a team.
+   Before, they followed View tasks. The owner, asked whether they should go
+   with View employees, which a built-in Team Leader holds, or Salary view,
+   which it doesn't: "i'd rather it needed "Salary view"". So a built-in
+   Team Leader no longer sees their team's; on the live database only the
+   Admins hold Salary view.
+3. **Create new task** is shown only to someone who may create a task.
+4. **Someone's own dashboard opens their own tasks:** its progress, its
+   chart by status and View all link to their own tasks (`?view=my`), as
+   they count. Holding View tasks, they opened the company's or the team's
+   (Codex's review on #458).
+
+Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
+7 controls.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4095,3 +4130,15 @@ tab and approving, and `DESIGN.md` first, then the build.
   tile opens the team's obligations; and Rate later asked for just before
   the morning's run waits for the next morning's, by the company's day.
   20 controls.
+- **2026-11-29:** §7.26 added and done. The home page's overview was shown to
+  anyone holding View tasks, so a company that gave it to its Employee role
+  showed its employees the overview, with the whole company's bonuses and
+  deductions. It's now for whoever also reviews tasks or sees others; others'
+  pay goes with View employees, as far as it reaches; Create new task with
+  Create tasks.
+- **2026-11-29:** §7.26, the owner's choice: others' bonuses and deductions
+  on the home page need Salary view, as far as it reaches, not View
+  employees. A built-in Team Leader no longer sees their team's.
+- **2026-11-29:** §7.26, Codex's review on #458: someone's own dashboard
+  links its task numbers to their own tasks, which they count, not to
+  everyone's they may see.
