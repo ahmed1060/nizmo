@@ -2965,32 +2965,56 @@ checked when the task is reviewed.
 - **Add cost,** a button on the Costs page, for a cost with no task and
   no client. Kept on its own, not with a task's costs: it's never linked
   to a task, then or later.
+- **A person's own money,** spent and to be paid back. Not the company's
+  own costs, such as rent or a bill, with nobody to pay back: those would
+  be a feature of their own, later if wanted.
+- **For oneself only:** whoever adds one is the one paid back. Add cost
+  doesn't ask who it's for. (This replaces "and whoever pays costs, for
+  someone else", decided first.)
+- **What it asks:** the amount, the date, what it was for, and the
+  receipt.
 - **Approved first:** waiting for approval, then approved or rejected,
   then paid. A task's costs are checked when the task is reviewed; these
   are checked on their own, so nobody adds one and simply expects the
   money back.
-- **Paid from custody:** where the person holds custody, part or all of
-  it can come out of their custody, as a task's costs can.
-- **Or on the payslip:** an approved one can be added to the next
-  payslip instead of being paid in cash. A choice, not the only way.
-- **Who adds one:** everyone, for themselves; and whoever pays costs for
-  anyone, for someone else, so a manager can record what someone spent.
-- **Seeing one's own:** a permission of its own lets someone open the
-  Costs page with only their own costs on it.
+- **Paid back:** from their custody, part or all of it, as a task's costs
+  can be; in cash; or on the next payslip.
+- **A receipt above an amount:** in Company settings, "A receipt is
+  needed from: ___". Under it, none is needed; at it or over it, Send for
+  approval waits until a photo or a PDF of the receipt is attached, and
+  says so under the field. 0 is for every cost, empty for none. Whoever
+  approves it sees the receipt beside it.
+- **Seeing one's own:** a permission of its own opens the Costs page with
+  only their own costs on it.
 
-**Open, for the owner:**
-1. **A receipt above an amount:** a figure in the company's settings;
-   under it, no receipt is needed, and at it or over it, one is attached
-   before the cost can be sent for approval. 0 for always, empty for
-   never. Suggested.
-2. **Whose money:** a person's, spent and to be paid back (suggested, as
-   everything decided above is about it); a company's own, such as rent
-   or a bill, with nobody to pay back; or both, with a choice on Add cost.
-3. **Seeing one's own:** their task costs on the page too, or only these?
-   Both are suggested, as both are theirs.
+**Suggested, for the owner to check:**
+1. **On one's own costs page:** their task costs too, not only these, as
+   both are theirs.
+2. **Where:** a tab of its own in the Costs page's lists, Expenses, beside
+   Employee costs, Charged to clients and Custody.
+3. **The permissions,** each in the role editor's Costs:
+   - Add own expenses, which is also seeing one's own costs, given to
+     every role by its migration, so everyone can, until it's unticked;
+   - Approve expenses, for the team or the whole company, nobody
+     approving their own;
+   - Pay expenses, for the whole company, which moves money.
+   - The last two given to every role holding Pay task costs, at its
+     scope, by their migration, as rating was given (§7.6).
+4. **Before it's decided:** its owner may change it or withdraw it; once
+   approved or rejected, not.
+5. **Rejected:** with a reason, which its owner sees.
+6. **Told:** whoever may approve it, when one is sent; its owner, when it's
+   approved, rejected, or paid.
+7. **On the payslip:** added to the next month not approved yet, as a
+   line of its own, Expenses paid back, and marked paid once that month's
+   payroll is approved.
+8. **A contract's end:** one approved and not paid yet is paid on the
+   final settlement, as owed to them; one still waiting is decided first.
+9. **The amount and date:** more than 0, two decimals at most; the date
+   not in the future.
 
-**Then:** a mockup of Add cost, the list and approving, and `DESIGN.md`
-first, then the build.
+**Then:** the owner checks the above, a mockup of Add cost, the Expenses
+tab and approving, and `DESIGN.md` first, then the build.
 
 ## Not here
 
@@ -4011,3 +4035,7 @@ first, then the build.
   answers saved (approved first, paid from custody or on the payslip,
   added for oneself or by whoever pays costs, never linked to a task, a
   permission to see one's own on the Costs page), with three still open.
+- **2026-11-29:** A cost with no task (§7.25), more of the owner's
+  answers: a person's own money only, for oneself only (Add cost doesn't
+  ask who it's for), and a receipt needed from an amount the company
+  sets. The rest of the plan suggested, for the owner to check.
