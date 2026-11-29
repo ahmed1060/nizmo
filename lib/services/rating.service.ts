@@ -4,7 +4,8 @@ import { checkRatings, mayRate, ratingShown, monthOfRatings, type PersonRating, 
 import { noticeRow } from "@/lib/notice-row"
 import type { NoticeKey } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
-import { calendarParts, DEFAULT_TIME_ZONE } from "@/lib/time"
+import { calendarParts, startOfDayIn, DEFAULT_TIME_ZONE } from "@/lib/time"
+import { resolveTimeZone } from "@/lib/timezone"
 import type { Actor } from "@/lib/permissions/can"
 import { grantFor } from "@/lib/permissions/can"
 
@@ -101,14 +102,22 @@ export class RatingService {
     }
 
     /**
-     * The morning's reminders: each Rate later asked for before today's run
-     * is sent once, "A task is waiting for your rating: …", if it's still
-     * waiting; otherwise it's dropped. How many were sent.
+     * The morning's reminders: each Rate later asked for on an earlier day,
+     * the company's day, is sent once, "A task is waiting for your rating:
+     * …", if it's still waiting; otherwise it's dropped. How many were sent.
+     * One asked for today, even just before the run, waits for the next
+     * morning's, as the card says (review on PR 457).
      */
     static async remind(now = new Date()): Promise<number> {
-        const due = await prisma.ratingLater.findMany({
+        const settings = await prisma.systemSettings.findUnique({ where: { id: "default" }, select: { defaultTimezone: true } })
+        const company = { select: { timezone: true } } as const
+        const asked = await prisma.ratingLater.findMany({
             where: { createdAt: { lt: now } },
-            select: { id: true, userId: true, taskId: true, obligationId: true, task: { select: { status: true, title: true } }, obligation: { select: { status: true, title: true } } },
+            select: { id: true, userId: true, taskId: true, obligationId: true, createdAt: true, task: { select: { status: true, title: true, company } }, obligation: { select: { status: true, title: true, company } } },
+        })
+        const due = asked.filter(row => {
+            const zone = resolveTimeZone((row.task ?? row.obligation)?.company?.timezone, settings?.defaultTimezone)
+            return row.createdAt < startOfDayIn(now, zone)
         })
         let sent = 0
         for (const row of due) {

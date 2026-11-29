@@ -157,7 +157,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const waitingForRating = () => ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 })
     const ratingTiles = (waiting: { tasks: number; obligations: number }) => [
         ...(ratesTasks ? [{ label: t('rating_waiting_tasks'), value: num(waiting.tasks), href: tasksListHref({ status: 'AWAITING_RATING', teamOnly: tasksTeamOnly }) }] : []),
-        ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: '/dashboard/obligations?status=AWAITING_RATING' }] : []),
+        // Seen for a team, the list opens on one's own, never what waits for one's rating: the team's tab (review on PR 457).
+        ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=AWAITING_RATING' : '/dashboard/obligations?status=AWAITING_RATING' }] : []),
     ]
 
     const currentMonth = new Date().getMonth() + 1
