@@ -2982,9 +2982,12 @@ checked when the task is reviewed.
 - **A person's own money,** spent and to be paid back. Not the company's
   own costs, such as rent or a bill, with nobody to pay back: those would
   be a feature of their own, later if wanted.
-- **For oneself only:** whoever adds one is the one paid back. Add cost
-  doesn't ask who it's for. (This replaces "and whoever pays costs, for
-  someone else", decided first.)
+- **Who adds one:** whoever spent it, for themselves; and whoever pays
+  expenses, for someone else, who is then the one paid back. Add cost asks
+  who it's for only of those who may add one for someone else, with
+  themselves picked first. (For a while it read "for oneself only"; the
+  owner took that back the same day: "things mixed up for this you can
+  cancel this answer".)
 - **What it asks:** the amount, the date, what it was for, and the
   receipt.
 - **Approved first:** waiting for approval, then approved or rejected,
@@ -3009,16 +3012,21 @@ checked when the task is reviewed.
 3. **The permissions,** each in the role editor's Costs:
    - Add own expenses, which is also seeing one's own costs, given to
      every role by its migration, so everyone can, until it's unticked;
-   - Approve expenses, for the team or the whole company, nobody
-     approving their own;
-   - Pay expenses, for the whole company, which moves money.
-   - The last two given to every role holding Pay task costs, at its
-     scope, by their migration, as rating was given (§7.6).
-4. **Before it's decided:** its owner may change it or withdraw it; once
-   approved or rejected, not.
-5. **Rejected:** with a reason, which its owner sees.
-6. **Told:** whoever may approve it, when one is sent; its owner, when it's
-   approved, rejected, or paid.
+   - Approve expenses, for the team or the whole company;
+   - Pay expenses, for the whole company, which moves money, and is
+     also adding one for someone else.
+   - Approve expenses and Pay expenses given to every role holding Pay
+     task costs, at its scope, by their migration, as rating was given
+     (§7.6).
+   - Nobody approves one they added, or one that's theirs, so no one
+     person takes one from added to paid alone.
+4. **Before it's decided:** whoever added it may change it or withdraw
+   it; once approved or rejected, not.
+5. **Rejected:** with a reason, which whoever added it and whoever it's
+   for both see.
+6. **Told:** whoever may approve it, when one is sent; whoever it's for,
+   when someone else adds one for them, and when it's approved, rejected,
+   or paid.
 7. **On the payslip:** added to the next month not approved yet, as a
    line of its own, Expenses paid back, and marked paid once that month's
    payroll is approved.
@@ -4056,3 +4064,8 @@ tab and approving, and `DESIGN.md` first, then the build.
 - **2026-11-29:** Names, step 8m (§3.1): the Payroll page and the Costs
   page's three lists in the page's language, each name sent in Arabic
   too. The client's area and the names written from then on follow.
+- **2026-11-29:** A cost with no task (§7.25): who adds one back to the
+  owner's first answer, for themselves and, by whoever pays expenses, for
+  someone else. The suggestions follow it: nobody approves one they added,
+  whoever added it may change or withdraw it, and whoever it's for is told
+  when someone else adds one for them.
