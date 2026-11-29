@@ -1,0 +1,331 @@
+import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
+import { calendarDateStr } from "@/lib/time"
+import { can, grantFor } from "@/lib/permissions/can"
+import { holdersOf } from "@/lib/permissions/holders"
+import { personName } from "@/lib/names"
+import type { Locale } from "@/lib/translations"
+import {
+    EXPENSE_STATUSES, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded,
+    type ExpenseStatus,
+} from "@/lib/expenses"
+import { filterTimeZone } from "./filter-zone"
+import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
+import { AuditLogService } from "./audit-log.service"
+
+/**
+ * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md
+ * §5.5, Expenses): money someone spent of their own for the company, to be
+ * paid back. Adding one's own (Add own expenses), or one for someone else
+ * (Pay expenses); changing or withdrawing it while it waits, by whoever
+ * added it; approving or rejecting it once, as far as Approve expenses
+ * reaches, one's own included; and the lists. Paying back is step 25b's.
+ * Each is checked here by the rules the screen shows (lib/expenses.ts).
+ */
+
+/** Whoever acts: as the session has them. */
+export type ExpenseActor = { user: { id: string; role: string | null | undefined; companyId?: string | null; grants?: string | null; name?: string | null } }
+
+/** What Add cost and changing send. */
+export type ExpenseDraft = { amount: unknown; spentOn: unknown; purpose: unknown; receiptUrl?: unknown; forUserId?: unknown }
+
+/** One row of the Expenses tab, or of My costs. */
+export type ExpenseRow = {
+    id: string
+    userId: string
+    personName: string
+    addedById: string | null
+    addedByName: string | null
+    amount: string
+    spentOn: string
+    purpose: string
+    receiptUrl: string | null
+    status: ExpenseStatus
+    createdAt: string
+    updatedAt: string
+    decidedAt: string | null
+    decidedByName: string | null
+    rejectionReason: string | null
+    /** Whoever added it, while it waits. */
+    mayChange: boolean
+    /** Whoever may approve it, while it waits. */
+    mayDecide: boolean
+}
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+const isSuperAdmin = (actor: ExpenseActor) => actor.user.role === "SUPER_ADMIN"
+
+/** The id kept as who did it: a company person's, or none for the Super Admin, who is no User. */
+const personId = (actor: ExpenseActor) => (isSuperAdmin(actor) ? null : actor.user.id)
+
+/** Who's in the audit log as having done it. */
+const auditActor = (actor: ExpenseActor) => (isSuperAdmin(actor) ? { superAdminId: actor.user.id } : { userId: actor.user.id })
+
+/** A notification names someone by their first name, as a salary advance's does. */
+const firstNameOf = (u: { firstName: string } | null | undefined) => u?.firstName ?? ""
+
+const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
+
+/** What's typed, checked as the screen checks it; refused with the field's code. */
+async function checked(draft: ExpenseDraft, companyId: string, db: Db) {
+    const amount = amountOf(draft.amount)
+    if ("error" in amount) throw new Error(amount.error)
+    const today = calendarDateStr(new Date(), await filterTimeZone(companyId, db))
+    if (!dateAllowed(draft.spentOn, today)) throw new Error("EXPENSE_DATE_INVALID")
+    const purpose = purposeOf(draft.purpose)
+    if (!purpose) throw new Error("EXPENSE_PURPOSE_INVALID")
+    const receiptUrl = typeof draft.receiptUrl === "string" && draft.receiptUrl.trim() ? draft.receiptUrl.trim() : null
+    const company = await db.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true } })
+    if (!company) throw new Error("EXPENSE_PERSON_NOT_FOUND")
+    if (!receiptUrl && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, amount.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
+    return { amount: amount.amount, spentOn: draft.spentOn as string, purpose, receiptUrl }
+}
+
+/** The day kept for a DATE column. */
+const asDay = (day: string) => new Date(`${day}T00:00:00Z`)
+
+export class ExpenseService {
+    /**
+     * Adds one, waiting for approval: one's own, with Add own expenses (or
+     * Pay expenses, which is also adding one); or one for someone of the
+     * company with Pay expenses, who's told. Whoever may approve it is told,
+     * whoever added it left out.
+     */
+    static async add(actor: ExpenseActor, draft: ExpenseDraft): Promise<{ id: string }> {
+        const forSomeone = typeof draft.forUserId === "string" && draft.forUserId && draft.forUserId !== actor.user.id ? draft.forUserId : null
+        let person: { id: string; companyId: string; teamLeaderId: string | null; firstName: string }
+        if (forSomeone) {
+            if (!can(actor.user, "expenses.pay")) throw new Error("FORBIDDEN")
+            const found = await prisma.user.findUnique({ where: { id: forSomeone }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true } })
+            if (!found?.companyId || !can(actor.user, "expenses.pay", { companyId: found.companyId, userId: found.id, teamLeaderId: found.teamLeaderId })) throw new Error("EXPENSE_PERSON_NOT_FOUND")
+            person = { ...found, companyId: found.companyId }
+        } else {
+            if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
+            const own = { companyId: actor.user.companyId, userId: actor.user.id }
+            if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.pay", own)) throw new Error("FORBIDDEN")
+            const found = await prisma.user.findUnique({ where: { id: actor.user.id }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true } })
+            if (!found || found.companyId !== actor.user.companyId) throw new Error("FORBIDDEN")
+            person = { ...found, companyId: found.companyId }
+        }
+
+        const draftChecked = await checked(draft, person.companyId, prisma)
+        // A photo taken here for this company's receipts, asked of storage before anything is held.
+        if (draftChecked.receiptUrl) await checkReceipts([draftChecked.receiptUrl], person.companyId, isSuperAdmin(actor))
+
+        return prisma.$transaction(async tx => {
+            if (await receiptTaken(tx, draftChecked.receiptUrl ? [draftChecked.receiptUrl] : [])) throw new Error("COST_RECEIPT_INVALID")
+            const addedById = personId(actor)
+            const row = await tx.expense.create({
+                data: {
+                    companyId: person.companyId, userId: person.id, addedById,
+                    amount: new Prisma.Decimal(draftChecked.amount.toFixed(2)), spentOn: asDay(draftChecked.spentOn),
+                    purpose: draftChecked.purpose, receiptUrl: draftChecked.receiptUrl,
+                },
+                select: { id: true },
+            }).catch((e: { code?: string }) => {
+                // A receipt on another expense already is that one's (receiptUrl is unique).
+                throw e?.code === "P2002" ? new Error("COST_RECEIPT_INVALID") : e
+            })
+            await AuditLogService.log("ADD_EXPENSE", "EXPENSE", row.id, {
+                tx, ...auditActor(actor),
+                details: { companyId: person.companyId, forUserId: person.id, amount: draftChecked.amount.toFixed(2), date: draftChecked.spentOn, purpose: draftChecked.purpose, hasAttachment: !!draftChecked.receiptUrl },
+            })
+
+            const { NotificationService } = await import("./notification.service")
+            const leftOut = [person.id, ...(addedById ? [addedById] : [])]
+            if (forSomeone) {
+                const adder = addedById ? await tx.user.findUnique({ where: { id: addedById }, select: { firstName: true } }) : null
+                await NotificationService.notify(person.id, "EXPENSE_ADDED", { key: "notice_expense_added", params: { name: firstNameOf(adder) || (actor.user.name ?? "") } }, row.id, tx)
+            }
+            const approvers = await this.approversOf(tx, person, leftOut)
+            await NotificationService.notifyMany(approvers, "EXPENSE_SENT", { key: "notice_expense_sent", params: { name: person.firstName } }, row.id, tx)
+            return row
+        })
+    }
+
+    /**
+     * Whoever may approve this person's: the company's holders of Approve
+     * expenses or Pay expenses for the whole company, and their Team Leader
+     * where they hold it for their team. Never the Super Admin, who's told of
+     * no company's work.
+     */
+    private static async approversOf(db: Db, person: { companyId: string; teamLeaderId: string | null }, leftOut: string[]): Promise<string[]> {
+        const rows = await db.user.findMany({
+            where: {
+                companyId: person.companyId, id: { notIn: leftOut },
+                OR: [
+                    holdersOf("expenses.approve", "COMPANY"),
+                    holdersOf("expenses.pay", "COMPANY"),
+                    ...(person.teamLeaderId ? [{ id: person.teamLeaderId, ...holdersOf("expenses.approve", "TEAM") }] : []),
+                ],
+            },
+            select: { id: true },
+        })
+        return rows.map(r => r.id)
+    }
+
+    /** The expense, for whoever added it, while it may be theirs to change; not found to anyone else. */
+    private static async ownWaiting(db: Db, id: string, actor: ExpenseActor) {
+        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true } })
+        if (!r || !r.addedById || r.addedById !== personId(actor)) throw new Error("EXPENSE_NOT_FOUND")
+        if (!mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)) throw new Error("EXPENSE_ALREADY_DECIDED")
+        return r
+    }
+
+    /** Changes one while it waits, by whoever added it, checked as adding is. Who it's for stays. */
+    static async change(id: string, actor: ExpenseActor, draft: ExpenseDraft): Promise<void> {
+        const before = await this.ownWaiting(prisma, id, actor)
+        const next = await checked(draft, before.companyId, prisma)
+        const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
+        if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
+        await prisma.$transaction(async tx => {
+            if (newReceipt && await receiptTaken(tx, [newReceipt], { expenseId: id })) throw new Error("COST_RECEIPT_INVALID")
+            const { count } = await tx.expense.updateMany({
+                where: { id, status: "WAITING", addedById: before.addedById },
+                data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, receiptUrl: next.receiptUrl },
+            }).catch((e: { code?: string }) => {
+                throw e?.code === "P2002" ? new Error("COST_RECEIPT_INVALID") : e
+            })
+            if (count === 0) throw new Error("EXPENSE_ALREADY_DECIDED")
+            await AuditLogService.log("UPDATE_EXPENSE", "EXPENSE", id, {
+                tx, ...auditActor(actor),
+                details: { companyId: before.companyId, forUserId: before.userId, from: before.amount.toFixed(2), amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, hasAttachment: !!next.receiptUrl },
+            })
+        })
+        // The receipt it no longer has goes from storage.
+        if (before.receiptUrl && before.receiptUrl !== next.receiptUrl) await removeReceipts([before.receiptUrl], before.companyId)
+    }
+
+    /** Withdraws one while it waits, by whoever added it: it's gone, and the audit log keeps what it was. */
+    static async withdraw(id: string, actor: ExpenseActor): Promise<void> {
+        const before = await this.ownWaiting(prisma, id, actor)
+        await prisma.$transaction(async tx => {
+            const { count } = await tx.expense.deleteMany({ where: { id, status: "WAITING", addedById: before.addedById } })
+            if (count === 0) throw new Error("EXPENSE_ALREADY_DECIDED")
+            await AuditLogService.log("WITHDRAW_EXPENSE", "EXPENSE", id, {
+                tx, ...auditActor(actor),
+                details: { companyId: before.companyId, forUserId: before.userId, amount: before.amount.toFixed(2) },
+            })
+        })
+        if (before.receiptUrl) await removeReceipts([before.receiptUrl], before.companyId)
+    }
+
+    /**
+     * The expense, for whoever may decide it: Approve expenses as far as it
+     * reaches, one's own included. Not found to anyone else, so its being
+     * there isn't told.
+     */
+    private static async decidable(id: string, actor: ExpenseActor) {
+        const r = await prisma.expense.findUnique({
+            where: { id },
+            select: { id: true, companyId: true, userId: true, addedById: true, amount: true, user: { select: { teamLeaderId: true, firstName: true } } },
+        })
+        if (!r || !can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })) throw new Error("EXPENSE_NOT_FOUND")
+        return r
+    }
+
+    /**
+     * Decides one, once, while it waits, and as it was seen: `seenAt`, its
+     * last change as Review showed it, refuses one changed meanwhile, so
+     * nobody approves an amount they didn't see.
+     */
+    private static async decide(id: string, actor: ExpenseActor, decision: { status: "APPROVED" } | { status: "REJECTED"; reason: string }, seenAt?: string | null) {
+        const r = await this.decidable(id, actor)
+        const seen = seenAt ? new Date(seenAt) : null
+        await prisma.$transaction(async tx => {
+            const { count } = await tx.expense.updateMany({
+                where: { id, status: "WAITING", ...(seen && !Number.isNaN(seen.getTime()) && { updatedAt: seen }) },
+                data: {
+                    status: decision.status, decidedAt: new Date(), decidedById: personId(actor),
+                    rejectionReason: decision.status === "REJECTED" ? decision.reason : null,
+                },
+            })
+            if (count === 0) {
+                const now = await tx.expense.findUnique({ where: { id }, select: { status: true } })
+                throw new Error(!now ? "EXPENSE_NOT_FOUND" : now.status === "WAITING" ? "EXPENSE_CHANGED" : "EXPENSE_ALREADY_DECIDED")
+            }
+            const approved = decision.status === "APPROVED"
+            await AuditLogService.log(approved ? "APPROVE_EXPENSE" : "REJECT_EXPENSE", "EXPENSE", id, {
+                tx, ...auditActor(actor),
+                details: { companyId: r.companyId, forUserId: r.userId, amount: r.amount.toFixed(2), ...(approved ? {} : { reason: decision.reason }) },
+            })
+            // Whose it is; and, rejected, whoever added it for them too. Not whoever decided it.
+            const toTell = new Set([r.userId, ...(!approved && r.addedById ? [r.addedById] : [])])
+            toTell.delete(actor.user.id)
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(
+                [...toTell], "EXPENSE_RESULT",
+                approved ? { key: "notice_expense_approved" } : { key: "notice_expense_rejected", params: { reason: { key: "notice_reason_suffix", params: { reason: decision.reason } } } },
+                id, tx,
+            )
+        })
+    }
+
+    /** Approves one while it waits. */
+    static async approve(id: string, actor: ExpenseActor, seenAt?: string | null): Promise<void> {
+        await this.decide(id, actor, { status: "APPROVED" }, seenAt)
+    }
+
+    /** Rejects one while it waits, with why: needed, up to 300 characters. */
+    static async reject(id: string, actor: ExpenseActor, reason: unknown, seenAt?: string | null): Promise<void> {
+        const why = reasonOf(reason)
+        if (!why) throw new Error("EXPENSE_REASON_NEEDED")
+        await this.decide(id, actor, { status: "REJECTED", reason: why }, seenAt)
+    }
+
+    /**
+     * The Expenses tab's rows, as far as Approve expenses (or Pay expenses)
+     * reaches: the whole company, or a Team Leader's team and their own; or,
+     * with `mine`, My costs': only one's own, whoever added it. Newest first.
+     */
+    static async list(actor: ExpenseActor, options: { mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale }): Promise<ExpenseRow[]> {
+        const status = EXPENSE_STATUSES.find(s => s === options.status)
+        const locale: Locale = options.locale === "ar" ? "ar" : "en"
+        let where: Prisma.ExpenseWhereInput
+        if (options.mine) {
+            if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
+            const own = { companyId: actor.user.companyId, userId: actor.user.id }
+            if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.approve", own)) throw new Error("FORBIDDEN")
+            where = { companyId: actor.user.companyId, userId: actor.user.id }
+        } else {
+            const scope = [grantFor(actor.user, "expenses.pay"), grantFor(actor.user, "expenses.approve")]
+            if (scope.includes("ALL")) where = options.companyId ? { companyId: options.companyId } : {}
+            else if (!actor.user.companyId) throw new Error("FORBIDDEN")
+            else if (scope.includes("COMPANY")) where = { companyId: actor.user.companyId }
+            else if (scope.includes("TEAM")) where = { companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
+            else throw new Error("FORBIDDEN")
+        }
+        const rows = await prisma.expense.findMany({
+            where: { ...where, ...(status && { status }) },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 500,
+            select: {
+                id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, receiptUrl: true, status: true,
+                createdAt: true, updatedAt: true, decidedAt: true, rejectionReason: true, companyId: true,
+                user: { select: { ...NAME, teamLeaderId: true } },
+                addedBy: { select: NAME },
+                decidedBy: { select: NAME },
+            },
+        })
+        return rows.map(r => ({
+            id: r.id,
+            userId: r.userId,
+            personName: personName(r.user, locale),
+            addedById: r.addedById,
+            addedByName: r.addedBy ? personName(r.addedBy, locale) : null,
+            amount: r.amount.toFixed(2),
+            spentOn: r.spentOn.toISOString().slice(0, 10),
+            purpose: r.purpose,
+            receiptUrl: r.receiptUrl,
+            status: r.status,
+            createdAt: r.createdAt.toISOString(),
+            updatedAt: r.updatedAt.toISOString(),
+            decidedAt: r.decidedAt?.toISOString() ?? null,
+            decidedByName: r.decidedBy ? personName(r.decidedBy, locale) : null,
+            rejectionReason: r.rejectionReason,
+            mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
+            mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
+        }))
+    }
+}

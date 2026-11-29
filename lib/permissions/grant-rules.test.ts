@@ -57,8 +57,10 @@ describe("covers — you can only hand out what you hold", () => {
     it("but not a personal permission, which is no access over anybody: an Admin who may not ask for leave still gives a role that may", () => {
         expect(isPersonal("dayoff.request")).toBe(true)
         expect(covers({ "tasks.view": "COMPANY" }, { "tasks.view": "TEAM", "dayoff.request": "OWN" })).toBe(true)
-        // Nothing else is personal: every other grant is reach over somebody.
-        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["dayoff.request"])
+        // Nor adding one's own expenses (LATER_CHANGES_PLAN.md §7.25), and
+        // nothing else is personal: every other grant is reach over somebody.
+        expect(isPersonal("expenses.add_own")).toBe(true)
+        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["expenses.add_own", "dayoff.request"])
         // And a personal one is offered only at Own: it reaches nobody else.
         for (const p of ALL_PERMISSIONS.filter(isPersonal)) expect(PERMISSIONS[p].scopes, p).toEqual(["OWN"])
     })

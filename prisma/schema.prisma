@@ -362,6 +362,12 @@ model Company {
   /// What people see of their own ratings: their points with the tags and the note, or
   /// their points only (LATER_CHANGES_PLAN.md §7.6).
   ratingDetailsShown   Boolean                   @default(true)
+  /// Ask for receipts (LATER_CHANGES_PLAN.md §7.25): off as it starts. On, an
+  /// expense of this amount or more waits for its receipt; 0 for every one.
+  receiptsAsked        Boolean                   @default(false)
+  receiptFrom          Decimal                   @default(0) @db.Decimal(12, 2)
+  /// Costs with no task, spent by its people and paid back (§7.25).
+  expenses             Expense[]
   finalSettlements     FinalSettlement[]
   createdAt            DateTime                  @default(now())
   updatedAt            DateTime                  @updatedAt
@@ -640,6 +646,12 @@ model User {
   salaryAdvances             SalaryAdvance[]          @relation("SalaryAdvanceAsker")
   /// The salary advances they've approved or rejected (§7.5, step 3b, PR 452).
   salaryAdvancesDecided      SalaryAdvance[]          @relation("SalaryAdvanceDecider")
+  /// Their expenses, money they spent of their own to be paid back; those
+  /// they added, for themselves or someone else; and those they decided
+  /// (LATER_CHANGES_PLAN.md §7.25).
+  expenses                   Expense[]                @relation("ExpenseOwner")
+  expensesAdded              Expense[]                @relation("ExpenseAdder")
+  expensesDecided            Expense[]                @relation("ExpenseDecider")
   payslips                   Payslip[]
   finalSettlements           FinalSettlement[]
   debts                      Debt[]
@@ -1868,6 +1880,53 @@ model SalaryAdvance {
 
   @@index([companyId, status])
   @@index([userId, status])
+}
+
+/// A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent of
+/// their own for the company, to be paid back. No task's and no client's,
+/// and never linked to one. Approved or rejected first, then paid.
+model Expense {
+  id              String        @id @default(uuid())
+  companyId       String
+  /// Whose it is: who spent it, and who's paid back.
+  userId          String
+  /// Who added it: themselves, or whoever pays expenses for them. Null for
+  /// the Super Admin, who isn't one of the company's people, or once
+  /// they're gone; the audit log keeps who it was.
+  addedById       String?
+  amount          Decimal       @db.Decimal(12, 2)
+  /// The day it was spent, by the company's day: never after the day it was
+  /// added.
+  spentOn         DateTime      @db.Date
+  /// What it was for, up to 200 characters (the database holds it).
+  purpose         String
+  /// Its receipt, if attached: a file in the company's receipts folder, on
+  /// this expense only.
+  receiptUrl      String?       @unique
+  status          ExpenseStatus @default(WAITING)
+  /// When it was approved or rejected, and by whom (null for the Super
+  /// Admin); set exactly once it's decided. A rejected one always says why.
+  decidedAt       DateTime?
+  decidedById     String?
+  rejectionReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user            User          @relation("ExpenseOwner", fields: [userId], references: [id], onDelete: Cascade)
+  addedBy         User?         @relation("ExpenseAdder", fields: [addedById], references: [id], onDelete: SetNull)
+  decidedBy       User?         @relation("ExpenseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([userId, status])
+}
+
+/// Where an expense is up to (§7.25): waiting for approval, then approved or
+/// rejected, then paid. Withdrawn before it's decided, it's gone.
+enum ExpenseStatus {
+  WAITING
+  APPROVED
+  REJECTED
+  PAID
 }
 
 /// How an approved salary advance is paid out (§7.5, step 3b, PR 452).

@@ -24,7 +24,7 @@ import { ListService } from "./list.service"
 import { snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
-import { checkReceipts, removeReceipts } from "./cost-receipts"
+import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 
 /**
  * Where a task's check measures from (CLIENTS_PLAN.md §2.5): its location's
@@ -518,7 +518,9 @@ export class TaskService {
             }
 
             const task = await tx.task.update({ where: { id }, data: updateData })
-            // A receipt on another cost already is that cost's (receiptUrl is unique).
+            // A receipt on another cost already is that cost's (receiptUrl is
+            // unique), and one on an expense is that expense's (§7.25).
+            if (await receiptTaken(tx, rows.flatMap(r => r.receiptUrl ? [r.receiptUrl] : []))) throw new Error("COST_RECEIPT_INVALID")
             if (rows.length > 0) await tx.taskCost.createMany({ data: rows.map((r, i) => ({ ...r, fromAdvance: fromAdvance[i] })) }).catch((e: any) => {
                 throw e?.code === 'P2002' ? new Error("COST_RECEIPT_INVALID") : e
             })

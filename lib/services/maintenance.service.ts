@@ -186,6 +186,20 @@ export class MaintenanceService {
             after = rows[rows.length - 1].id
         }
 
+        // Expenses' receipts (LATER_CHANGES_PLAN.md §7.25), one an expense, in
+        // the same receipts folder as task costs': without this, the sweep
+        // would take one for unused.
+        for (let after: string | undefined; ;) {
+            const rows = await prisma.expense.findMany({
+                where: { receiptUrl: { not: null }, ...(after && { id: { gt: after } }) },
+                select: { id: true, receiptUrl: true },
+                orderBy: { id: 'asc' }, take: BATCH,
+            })
+            rows.forEach(r => add(r.receiptUrl))
+            if (rows.length < BATCH) break
+            after = rows[rows.length - 1].id
+        }
+
         // Cash advances' photos of their signed hand-overs (CLIENTS_PLAN.md §7.3), one an advance.
         for (let after: string | undefined; ;) {
             const rows = await prisma.cashAdvanceEntry.findMany({

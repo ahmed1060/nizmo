@@ -95,6 +95,23 @@ const GIVEN_AT_ITS_SCOPE = ["20270209000001_rate_permissions"].flatMap(name => {
     return given.map(([, permission, holding]) => ({ permission, holding }))
 })
 
+// And Expenses' (LATER_CHANGES_PLAN.md §7.25): Add own expenses to every
+// role, Approve expenses to every role holding Pay task costs at its scope,
+// and Pay expenses to those holding it for the whole company. Read out of its
+// SQL too, so a change there shows here.
+const EXPENSES = (() => {
+    const sql = readFileSync("prisma/migrations/20270210000001_expense_permissions/migration.sql", "utf8")
+    const toEvery = sql.match(/SELECT r\."id", '([a-z_.]+)', '(\w+)' FROM "Role" r/)
+    const atItsScope = sql.match(/SELECT g\."roleId", '([a-z_.]+)', g\."scope"\s+FROM "RoleGrant" g WHERE g\."permission" = '([a-z_.]+)'\n/)
+    const forCompany = sql.match(/SELECT g\."roleId", '([a-z_.]+)', g\."scope"\s+FROM "RoleGrant" g WHERE g\."permission" = '([a-z_.]+)' AND g\."scope" = 'COMPANY'/)
+    if (!toEvery || !atItsScope || !forCompany) throw new Error("the expense grants weren't found")
+    return {
+        toEvery: { permission: toEvery[1], scope: toEvery[2] },
+        atItsScope: { permission: atItsScope[1], holding: atItsScope[2] },
+        forCompany: { permission: forCompany[1], holding: forCompany[2] },
+    }
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -114,6 +131,12 @@ function seeded(): Record<string, Record<string, string>> {
     for (const grants of Object.values(out)) for (const { permission, holding } of GIVEN_AT_ITS_SCOPE) {
         const scope = scopeOf(grants, holding)
         if (scope) grants[permission] = scope
+    }
+    for (const grants of Object.values(out)) {
+        grants[EXPENSES.toEvery.permission] = EXPENSES.toEvery.scope
+        const scope = scopeOf(grants, EXPENSES.atItsScope.holding)
+        if (scope) grants[EXPENSES.atItsScope.permission] = scope
+        if (scopeOf(grants, EXPENSES.forCompany.holding) === "COMPANY") grants[EXPENSES.forCompany.permission] = "COMPANY"
     }
     return out
 }

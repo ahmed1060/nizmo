@@ -1,0 +1,327 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
+import { readFileSync, readdirSync } from "node:fs"
+import { Client } from "pg"
+import { withGrants } from "./permissions/test-actors"
+
+/**
+ * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md §5.5,
+ * Expenses), against a real Postgres built from the migrations, with made-up
+ * people: adding one's own, or one for someone else with Pay expenses; the
+ * receipt the company asks for; changing and withdrawing while it waits;
+ * approving and rejecting, once, as far as the approver's scope reaches; who's
+ * told; and whose each list shows.
+ */
+
+const ADMIN_URL = process.env.ROLES_TEST_DATABASE_URL
+const MIGRATIONS = readdirSync("prisma/migrations").filter(m => m !== "migration_lock.toml").sort((a, b) => (a === "0_init" ? -1 : b === "0_init" ? 1 : a.localeCompare(b)))
+const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
+
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co"
+const uploaded = (path: string) => `https://abc.supabase.co/storage/v1/object/public/app-assets/${path}`
+
+vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
+
+// Amal is the company's Admin, Tarek leads Ehab and Eman, Essam has no leader.
+const PEOPLE = `
+INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
+INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId") VALUES
+ ('a1', 'a1@x', 'p', 'Amal', 'One', 'ADMIN', 2026, 'a1', 'c1'),
+ ('t1', 't1@x', 'p', 'Tarek', 'One', 'TEAM_LEADER', 2026, 't1', 'c1'),
+ ('e1', 'e1@x', 'p', 'Ehab', 'One', 'EMPLOYEE', 2026, 'e1', 'c1'),
+ ('e2', 'e2@x', 'p', 'Eman', 'One', 'EMPLOYEE', 2026, 'e2', 'c1'),
+ ('e3', 'e3@x', 'p', 'Essam', 'One', 'EMPLOYEE', 2026, 'e3', 'c1'),
+ ('o1', 'o1@x', 'p', 'Omar', 'Two', 'ADMIN', 2026, 'o1', 'c2');
+UPDATE "User" SET "teamLeaderId" = 't1' WHERE id IN ('e1', 'e2');
+INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "updatedAt") VALUES ('sa', 'sa@x', 'p', 'Sam', 'Admin', 'sa', now());
+`
+
+const as = (id: string, role: string, companyId: string | null = "c1") => ({ user: withGrants({ id, role, companyId, name: `${role} ${id}` }) })
+const ADMIN = as("a1", "ADMIN")
+const LEADER = as("t1", "TEAM_LEADER")
+const EHAB = as("e1", "EMPLOYEE")
+const EMAN = as("e2", "EMPLOYEE")
+const ESSAM = as("e3", "EMPLOYEE")
+const OTHER_ADMIN = as("o1", "ADMIN", "c2")
+const SUPER = as("sa", "SUPER_ADMIN", null)
+const NOBODY = { user: { id: "e3", role: "EMPLOYEE", companyId: "c1", grants: "" } }
+
+const taxi = { amount: "180.00", spentOn: "2026-11-26", purpose: "Taxi to the tax office and back" }
+
+describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
+    const dbName = `expenses_test_${Date.now()}`
+    let db: Client
+    let Expenses: typeof import("@/lib/services/expense.service").ExpenseService
+    let prisma: typeof import("@/lib/prisma").prisma
+
+    const refusal = async (p: Promise<unknown>) => {
+        try {
+            await p
+        } catch (e) {
+            return (e as Error).message
+        }
+        throw new Error("Not refused")
+    }
+    const expenseOf = async (id: string) => (await db.query(`SELECT "userId", "addedById", amount::text, "spentOn"::text AS "spentOn", purpose, "receiptUrl", status::text, "decidedById", "rejectionReason" FROM "Expense" WHERE id = $1`, [id])).rows[0]
+    const told = async (relatedId: string) => (await db.query(`SELECT "userId", type, "messageKey" FROM "Notification" WHERE "relatedId" = $1 ORDER BY "userId", type`, [relatedId])).rows.map(r => `${r.userId} ${r.type} ${r.messageKey}`)
+    const logged = async (entityId: string) => (await db.query(`SELECT action, coalesce("userId", "superAdminId") AS "userId" FROM "AuditLog" WHERE "entityId" = $1 ORDER BY "createdAt", action`, [entityId])).rows.map(r => `${r.action} ${r.userId}`)
+    const asks = async (receiptsAsked: boolean, receiptFrom: number) => db.query(`UPDATE "Company" SET "receiptsAsked" = $1, "receiptFrom" = $2 WHERE id = 'c1'`, [receiptsAsked, receiptFrom])
+
+    beforeAll(async () => {
+        const a = new Client({ connectionString: ADMIN_URL })
+        await a.connect()
+        await a.query(`CREATE DATABASE ${dbName}`)
+        await a.end()
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        db = new Client({ connectionString: url.toString() })
+        await db.connect()
+        for (const m of MIGRATIONS) {
+            await db.query(sql(m))
+            if (m === "20260920000000_team_leader") await db.query(PEOPLE)
+        }
+        // Today, by the company's day, is after the made-up days below.
+        process.env.POSTGRES_PRISMA_URL = url.toString()
+        Expenses = (await import("@/lib/services/expense.service")).ExpenseService
+        prisma = (await import("@/lib/prisma")).prisma
+    }, 180_000)
+
+    afterAll(async () => {
+        await prisma?.$disconnect()
+        await db?.end()
+        const a = new Client({ connectionString: ADMIN_URL })
+        await a.connect()
+        await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+        await a.end()
+    })
+
+    describe("adding one", () => {
+        it("of one's own waits for approval, and whoever may approve it is told", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            expect(await expenseOf(id)).toMatchObject({ userId: "e1", addedById: "e1", amount: "180.00", spentOn: "2026-11-26", purpose: taxi.purpose, status: "WAITING", decidedById: null })
+            // The Admin for the company, and Ehab's Team Leader for their team; not Ehab.
+            expect(await told(id)).toEqual(["a1 EXPENSE_SENT notice_expense_sent", "t1 EXPENSE_SENT notice_expense_sent"])
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1"])
+        })
+
+        it("tells no Team Leader of someone not on their team, and not whoever sent it", async () => {
+            const { id } = await Expenses.add(ESSAM, { ...taxi, purpose: "Courier to Cedar Bakery" })
+            expect(await told(id)).toEqual(["a1 EXPENSE_SENT notice_expense_sent"])
+            const own = await Expenses.add(ADMIN, { ...taxi, purpose: "Printer paper" })
+            expect(await told(own.id)).toEqual([])
+        })
+
+        it("checks what the screen checks: the amount, the day and what it was for", async () => {
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, amount: "0" }))).toBe("EXPENSE_AMOUNT_NOT_POSITIVE")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, amount: "12.505" }))).toBe("EXPENSE_AMOUNT_PIASTRE")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, amount: "twelve" }))).toBe("EXPENSE_AMOUNT_NOT_NUMBER")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, spentOn: "2999-01-01" }))).toBe("EXPENSE_DATE_INVALID")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, spentOn: "2026-02-30" }))).toBe("EXPENSE_DATE_INVALID")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "   " }))).toBe("EXPENSE_PURPOSE_INVALID")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "x".repeat(201) }))).toBe("EXPENSE_PURPOSE_INVALID")
+        })
+
+        it("is refused to whoever may add none", async () => {
+            expect(await refusal(Expenses.add(NOBODY, taxi))).toBe("FORBIDDEN")
+            // The Super Admin spent nothing of their own for a company.
+            expect(await refusal(Expenses.add(SUPER, taxi))).toBe("FORBIDDEN")
+        })
+
+        it("for someone else needs Pay expenses, and tells them", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Train to the Alexandria branch", forUserId: "e2" })
+            expect(await expenseOf(id)).toMatchObject({ userId: "e2", addedById: "a1", status: "WAITING" })
+            // Eman, that it was added for them; Tarek, who approves for their team; not Amal, who added it.
+            expect(await told(id)).toEqual(["e2 EXPENSE_ADDED notice_expense_added", "t1 EXPENSE_SENT notice_expense_sent"])
+            expect(await refusal(Expenses.add(LEADER, { ...taxi, forUserId: "e1" }))).toBe("FORBIDDEN")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, forUserId: "e2" }))).toBe("FORBIDDEN")
+        })
+
+        it("for someone else is only for the company's own people", async () => {
+            expect(await refusal(Expenses.add(ADMIN, { ...taxi, forUserId: "o1" }))).toBe("EXPENSE_PERSON_NOT_FOUND")
+            expect(await refusal(Expenses.add(ADMIN, { ...taxi, forUserId: "nobody" }))).toBe("EXPENSE_PERSON_NOT_FOUND")
+        })
+
+        it("by the Super Admin, for someone, with nobody as who added it", async () => {
+            const { id } = await Expenses.add(SUPER, { ...taxi, purpose: "Stamps", forUserId: "e3" })
+            expect(await expenseOf(id)).toMatchObject({ userId: "e3", addedById: null })
+            expect(await logged(id)).toEqual(["ADD_EXPENSE sa"])
+        })
+    })
+
+    describe("a receipt", () => {
+        it("is kept with it, when it's one uploaded to the company's receipts", async () => {
+            const photo = uploaded("c1/receipts/10-taxi.jpg")
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: photo })
+            expect((await expenseOf(id)).receiptUrl).toBe(photo)
+        })
+
+        it("isn't taken from anywhere else, or from another company", async () => {
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c2/receipts/11-theirs.jpg") }))).toBe("COST_RECEIPT_INVALID")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, receiptUrl: "https://elsewhere.example/12.jpg" }))).toBe("COST_RECEIPT_INVALID")
+        })
+
+        it("is on one expense or one task cost only", async () => {
+            const photo = uploaded("c1/receipts/13-once.jpg")
+            await Expenses.add(EHAB, { ...taxi, receiptUrl: photo })
+            expect(await refusal(Expenses.add(EMAN, { ...taxi, receiptUrl: photo }))).toBe("COST_RECEIPT_INVALID")
+            const onCost = uploaded("c1/receipts/14-on-a-cost.jpg")
+            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k1', 'k1', 'Made up', 'IN_PROGRESS', now() + interval '3 days', 'c1', now())`)
+            await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "receiptUrl") VALUES ('tc1', 'k1', 'e1', 50, $1)`, [onCost])
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, receiptUrl: onCost }))).toBe("COST_RECEIPT_INVALID")
+        })
+
+        it("is needed at or over the company's amount, where it asks for receipts", async () => {
+            await asks(true, 500)
+            try {
+                expect(await refusal(Expenses.add(EHAB, { ...taxi, amount: "650" }))).toBe("EXPENSE_RECEIPT_NEEDED")
+                expect(await refusal(Expenses.add(EHAB, { ...taxi, amount: "500.00" }))).toBe("EXPENSE_RECEIPT_NEEDED")
+                const under = await Expenses.add(EHAB, { ...taxi, amount: "499.99" })
+                expect((await expenseOf(under.id)).status).toBe("WAITING")
+                const withOne = await Expenses.add(EHAB, { ...taxi, amount: "650", receiptUrl: uploaded("c1/receipts/15-hotel.pdf") })
+                expect((await expenseOf(withOne.id)).amount).toBe("650.00")
+            } finally {
+                await asks(false, 0)
+            }
+        })
+    })
+
+    describe("changing and withdrawing", () => {
+        it("by whoever added it, while it waits", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.change(id, EHAB, { ...taxi, amount: "190", purpose: "Taxi there and back, with the toll" })
+            expect(await expenseOf(id)).toMatchObject({ amount: "190.00", purpose: "Taxi there and back, with the toll", status: "WAITING" })
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "UPDATE_EXPENSE e1"])
+        })
+
+        it("checked as adding is", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            expect(await refusal(Expenses.change(id, EHAB, { ...taxi, amount: "-1" }))).toBe("EXPENSE_AMOUNT_NOT_POSITIVE")
+            await asks(true, 100)
+            try {
+                expect(await refusal(Expenses.change(id, EHAB, taxi))).toBe("EXPENSE_RECEIPT_NEEDED")
+            } finally {
+                await asks(false, 0)
+            }
+        })
+
+        it("may keep its own receipt", async () => {
+            const photo = uploaded("c1/receipts/16-keep.jpg")
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: photo })
+            await Expenses.change(id, EHAB, { ...taxi, amount: "200", receiptUrl: photo })
+            expect(await expenseOf(id)).toMatchObject({ amount: "200.00", receiptUrl: photo })
+        })
+
+        it("not by someone else, even whose it is or who may approve it", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, forUserId: "e1" })
+            expect(await refusal(Expenses.change(id, EHAB, taxi))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.withdraw(id, EHAB))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.withdraw(id, LEADER))).toBe("EXPENSE_NOT_FOUND")
+        })
+
+        it("withdrawn, it's gone, and the audit log keeps it", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.withdraw(id, EHAB)
+            expect(await expenseOf(id)).toBeUndefined()
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "WITHDRAW_EXPENSE e1"])
+        })
+
+        it("not once it's decided", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.approve(id, ADMIN)
+            expect(await refusal(Expenses.change(id, EHAB, taxi))).toBe("EXPENSE_ALREADY_DECIDED")
+            expect(await refusal(Expenses.withdraw(id, EHAB))).toBe("EXPENSE_ALREADY_DECIDED")
+        })
+    })
+
+    describe("deciding", () => {
+        it("approved, once, and whose it is is told", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.approve(id, ADMIN)
+            expect(await expenseOf(id)).toMatchObject({ status: "APPROVED", decidedById: "a1", rejectionReason: null })
+            expect(await told(id)).toContain("e1 EXPENSE_RESULT notice_expense_approved")
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "APPROVE_EXPENSE a1"])
+            expect(await refusal(Expenses.approve(id, ADMIN))).toBe("EXPENSE_ALREADY_DECIDED")
+            expect(await refusal(Expenses.reject(id, ADMIN, "Too late"))).toBe("EXPENSE_ALREADY_DECIDED")
+        })
+
+        it("rejected with a reason, needed and up to 300 characters, which whose it is and whoever added it are told", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Lunch with the client", forUserId: "e1" })
+            expect(await refusal(Expenses.reject(id, LEADER, "  "))).toBe("EXPENSE_REASON_NEEDED")
+            expect(await refusal(Expenses.reject(id, LEADER, "x".repeat(301)))).toBe("EXPENSE_REASON_NEEDED")
+            await Expenses.reject(id, LEADER, " Meals with clients go on the client's account. ")
+            expect(await expenseOf(id)).toMatchObject({ status: "REJECTED", decidedById: "t1", rejectionReason: "Meals with clients go on the client's account." })
+            expect(await told(id)).toEqual(expect.arrayContaining(["a1 EXPENSE_RESULT notice_expense_rejected", "e1 EXPENSE_RESULT notice_expense_rejected"]))
+            expect(await logged(id)).toEqual(["ADD_EXPENSE a1", "REJECT_EXPENSE t1"])
+        })
+
+        it("by a Team Leader for their team only", async () => {
+            const theirs = await Expenses.add(EMAN, taxi)
+            const notTheirs = await Expenses.add(ESSAM, taxi)
+            expect(await refusal(Expenses.approve(notTheirs.id, LEADER))).toBe("EXPENSE_NOT_FOUND")
+            await Expenses.approve(theirs.id, LEADER)
+            expect((await expenseOf(theirs.id)).status).toBe("APPROVED")
+        })
+
+        it("of one's own, by whoever may approve expenses, so it isn't left waiting", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Printer ink" })
+            await Expenses.approve(id, ADMIN)
+            expect(await expenseOf(id)).toMatchObject({ status: "APPROVED", decidedById: "a1" })
+        })
+
+        it("not by whoever may approve none, nor another company's", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            expect(await refusal(Expenses.approve(id, EMAN))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.approve(id, OTHER_ADMIN))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.approve("nothing", ADMIN))).toBe("EXPENSE_NOT_FOUND")
+        })
+
+        it("by the Super Admin, with nobody as who decided it", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.approve(id, SUPER)
+            expect(await expenseOf(id)).toMatchObject({ status: "APPROVED", decidedById: null })
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "APPROVE_EXPENSE sa"])
+        })
+
+        it("withdrawn meanwhile, it's no longer there to decide", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            await Expenses.withdraw(id, EHAB)
+            expect(await refusal(Expenses.approve(id, ADMIN))).toBe("EXPENSE_NOT_FOUND")
+        })
+    })
+
+    describe("the lists", () => {
+        it("the Expenses tab: the whole company for its Admin, newest first, with who added it", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Newest of all", forUserId: "e3" })
+            const rows = await Expenses.list(ADMIN, {})
+            expect(rows[0]).toMatchObject({ id, userId: "e3", personName: "Essam One", addedById: "a1", addedByName: "Amal One", status: "WAITING", amount: "180.00", purpose: "Newest of all", mayChange: true })
+            expect(new Set(rows.map(r => r.userId))).toEqual(new Set(["a1", "e1", "e2", "e3"]))
+        })
+
+        it("a Team Leader's: their team's and their own", async () => {
+            const own = await Expenses.add(LEADER, { ...taxi, purpose: "Their own" })
+            const rows = await Expenses.list(LEADER, {})
+            expect(new Set(rows.map(r => r.userId))).toEqual(new Set(["e1", "e2", "t1"]))
+            expect(rows.find(r => r.id === own.id)).toMatchObject({ mayChange: true })
+            expect(rows.find(r => r.userId === "e1")).toMatchObject({ mayChange: false })
+        })
+
+        it("My costs: only theirs, whoever added it", async () => {
+            const rows = await Expenses.list(EMAN, { mine: true })
+            expect(rows.length).toBeGreaterThan(0)
+            expect(rows.every(r => r.userId === "e2")).toBe(true)
+            // One added for them by someone else is theirs to see, not to change.
+            expect(rows.find(r => r.addedById === "a1")).toMatchObject({ mayChange: false })
+        })
+
+        it("by status, and only theirs for whoever approves none", async () => {
+            expect((await Expenses.list(ADMIN, { status: "APPROVED" })).every(r => r.status === "APPROVED")).toBe(true)
+            expect(await refusal(Expenses.list(EHAB, {}))).toBe("FORBIDDEN")
+            expect(await refusal(Expenses.list(NOBODY, { mine: true }))).toBe("FORBIDDEN")
+        })
+
+        it("never another company's", async () => {
+            expect(await Expenses.list(OTHER_ADMIN, {})).toEqual([])
+            expect((await Expenses.list(SUPER, { companyId: "c2" }))).toEqual([])
+            expect((await Expenses.list(SUPER, { companyId: "c1" })).length).toBeGreaterThan(0)
+        })
+    })
+})

@@ -24,6 +24,8 @@ describe("permission codes", () => {
         "tasks.delete": 20, "tasks.pay": 21, "tasks.penalize": 22,
         // Rating done work (LATER_CHANGES_PLAN.md §7.6).
         "tasks.rate": 99, "obligations.rate": 100,
+        // Expenses, a cost with no task (LATER_CHANGES_PLAN.md §7.25).
+        "expenses.add_own": 101, "expenses.approve": 102, "expenses.pay": 103,
         "obligations.view": 23, "records.view": 25, "records.contribute": 26,
         "records.edit": 27, "records.delete": 28, "clients.view": 29, "costs.view": 31,
         "dayoff.view": 32, "dayoff.approve": 33, "dayoff.adjust_credit": 34,

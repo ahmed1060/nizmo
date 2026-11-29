@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { supabase } from "@/lib/storage"
 import { ownFilePath } from "@/lib/record-files"
 import { RECEIPTS_FOLDER } from "@/lib/task-costs"
@@ -47,6 +48,21 @@ export async function uploadedHere(urls: readonly string[], companyId: string | 
     const storage = supabase.storage.from("app-assets")
     const stored = await Promise.all(paths.map(async path => (await storage.exists(path!)).data))
     return stored.every(found => found)
+}
+
+/**
+ * Whether any of these receipts is on a task cost or an expense already
+ * (LATER_CHANGES_PLAN.md §7.25): a receipt is on one cost or one expense,
+ * never both. Each table's unique receiptUrl holds to one of its own; this is
+ * what holds across the two. `except` is an expense being changed, whose own
+ * receipt it may keep.
+ */
+export async function receiptTaken(tx: Prisma.TransactionClient, urls: readonly string[], except?: { expenseId: string }): Promise<boolean> {
+    if (!urls.length) return false
+    const onCost = await tx.taskCost.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
+    if (onCost) return true
+    const onExpense = await tx.expense.findFirst({ where: { receiptUrl: { in: [...urls] }, ...(except && { id: { not: except.expenseId } }) }, select: { id: true } })
+    return !!onExpense
 }
 
 /**
