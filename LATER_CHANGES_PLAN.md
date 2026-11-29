@@ -2475,10 +2475,11 @@ installments (§7.9).
        took and what the settlement takes are alike. Otherwise as they
        are now.
      - **Changed while End contract was open,** ending is refused and
-       worked out again ("The payroll deductions changed…"): they're read
-       again holding the company, as saving them holds it, after the
-       months' locks and before the person's row, as a month's approval
-       holds them.
+       worked out again ("The payroll deductions changed…"): End contract
+       sends what they came to as it showed them, and they're read again
+       holding the company, as saving them holds it, after the months'
+       locks and before the person's row, as a month's approval holds
+       them, and compared with it.
      - **None for an owner that month** (§7.3), nor where the package has
        no Payroll: there's no salary to take them from.
      - **Settlements already made stay as they are.** None had been made
