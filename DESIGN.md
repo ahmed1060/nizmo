@@ -2582,6 +2582,69 @@ These are built once, in the building-blocks PR, and every page uses them
     obligations company-wide still doesn't decide their own.
   - Signed out while handing it in, what they'd added is saved as a
     draft, whatever their role.
+- **Rating finished work** (`LATER_CHANGES_PLAN.md` §7.6): points come
+  from a rating once the work is done, each person 1 to 10 for their part,
+  not from a figure typed when it's made.
+  - **The steps:** a task is Approved, then Paid, then Awaiting rating,
+    then Completed; one with no cost goes from approved to Awaiting rating.
+    An obligation is approved, then Awaiting rating, then Completed.
+    Awaiting rating is a status badge in waiting's colours, as Pending
+    confirmation is. Work approved or paid before ratings came in finishes
+    as it did, and keeps the points it gave.
+  - **No points typed:** Points leave New task, editing a task, the bulk
+    upload (its template has no Points column, and one in a file is
+    passed over), New obligation, and approving. The lists, their sort and
+    Home no longer show a task's or an obligation's points.
+  - **Who rates:** Rate tasks and Rate obligations, in the role editor
+    beside Review submitted tasks and Approve or reject obligations; held
+    for the team, their team's work. Nobody rates work they're on.
+  - **The card** is at the top of the page, for whoever may rate it, while
+    it's awaiting rating: "How did the work go?", and under it "Give each
+    person 1 to 10 points for their part. The task is completed once
+    everyone on it is rated, and a rating can't be changed once it's
+    sent." ("The obligation…" for one). Then, for each person on it, with
+    their name:
+    - **The scale:** ten radio buttons in a row, 44px tall, 1 to 10, with
+      Poor and Excellent under its ends. Picked, those up to it fill in
+      `--brand`, and above them the points, `--text-2xl` "8" with "/ 10"
+      in `--muted`, and their word: 1 and 2 Poor, 3 and 4 Fair, 5 and 6
+      Good, 7 and 8 Very good, 9 and 10 Excellent. Before one's picked,
+      "Not rated yet" in `--muted`.
+    - **Tags,** once points are picked, toggle buttons that stay pressed:
+      for 7 or more, "What went well?" (On time, Accurate, Clear notes,
+      Good with the client); below 7, "What could be better?" (Late,
+      Needed fixes, Missing notes, Unclear to the client). Changing the
+      points across 7 clears the ones picked.
+    - **The note:** "Note to {first name}", "What should they keep doing,
+      or do differently?" in it, and under it "Needed for 4 points or
+      fewer, so they know what to improve." or "Optional.".
+    - Under everyone, how many are rated ("1 of 2 rated"), Rate later, and
+      Send ratings, which waits until everyone has points and each note
+      needed is written. Pressed, it asks in place: "Send these ratings?",
+      "2 people will be told their points. A rating can't be changed once
+      it's sent.", with Go back and Send ratings.
+    - Sent, the toast says "Rated. The task is completed." and the page
+      shows the ratings.
+  - **Rate later** folds the card into a note in waiting's colours at the
+    top of the page, "This task is waiting for your rating. It stays at
+    the top here, and a reminder comes tomorrow morning.", with Rate now.
+    The next morning, a notification: "A task is waiting for your rating:
+    {title}." (an obligation the same), opening it.
+  - **Waiting for your rating:** Home tells whoever may rate how many are
+    waiting for them, "3 waiting for your rating", opening Tasks or
+    Obligations on Awaiting rating. Both lists' status filters have it.
+  - **The ratings,** on the page once it's completed: for each person, the
+    points "8 / 10" and their word, the ten segments filled up to them, a
+    pill in good's colours "+8 points", the tags and the note, and "Rated
+    by Hala Mostafa, 25 Nov". The person rated sees their own, told by a
+    notification, "Your work on a task was rated: 8 points."; whoever may
+    rate it sees everyone's.
+  - **What employees see:** in Company settings, a choice, "What people
+    see of their own ratings": "Their points, with the tags and the note"
+    (as it starts) or "Their points only".
+  - **This month,** on Home for someone rated this month: the month's
+    name, "46 points from 6", and the last few, each its title, ten small
+    segments and "+8".
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4383,3 +4446,8 @@ changed:
 - **2026-11-29:** Payroll deductions on a final settlement (§5.5):
   changed after End contract worked them out, ending is refused and the
   figures worked out again, as for attendance and salary advances.
+- **2026-11-29:** Rating finished work (§5.5), as the owner approved it on
+  the canvas: Awaiting rating between approved or paid and Completed; no
+  points typed; the rating card, Rate later and its reminder; Waiting for
+  your rating on Home; the ratings on the page; and what people see of
+  their own, a company's choice.
