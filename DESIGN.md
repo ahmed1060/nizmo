@@ -3172,8 +3172,10 @@ These are built once, in the building-blocks PR, and every page uses them
       under it in `--danger-text`, and a paid one's how and when in
       `--muted`), Date, Receipt (a link with the receipt's name, or "None"
       in `--muted`), Amount, Status, and at its end Review for one
-      waiting, Pay back for one approved, and View for the rest. On a
-      phone, list cards, the same.
+      waiting, Pay back for one approved, and View for the rest. One
+      still waiting that the viewer added has Change and Withdraw beside
+      Review too, as on My costs, Withdraw asking in place. On a phone,
+      list cards, the same.
     - **Statuses** (§5.5, Status badge): Waiting for approval in waiting's
       colours, Approved in the info colours, Rejected in danger's and Paid
       in good's.
@@ -4606,3 +4608,8 @@ changed:
   which keeps Mark all as paid; a receipt is up to 4 MB, as an upload
   takes; and Ask for receipts is a choice of two, as the General tab's
   other cards are, the building blocks having no switch.
+- **2026-11-29:** Expenses (§5.5), the owner's choice on #460: one still
+  waiting that the viewer added has Change and Withdraw on the Expenses
+  tab too, beside Review, as on My costs, so whoever approves expenses can
+  put right their own before it's decided. Approving one's own stays as
+  it is.

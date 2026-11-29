@@ -4262,3 +4262,8 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   offered: no or yes, and from what amount. Until step 25b, "paid back this
   month" counts by the day it was decided. A task cost now refuses a receipt
   that's already on an expense, as an expense refuses one on a task cost.
+- **2026-11-29:** §7.25, step 25a, the owner's choice on #460: on the
+  Expenses tab, one still waiting that the viewer added has Change and
+  Withdraw beside Review, as on My costs. The server let whoever added one
+  change or withdraw it already; the tab now offers it. Whoever may approve
+  expenses still may approve their own, as before.
