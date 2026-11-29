@@ -202,6 +202,18 @@ describe("the wiring", () => {
         expect(dialog()).toContain("...(advances && { salaryAdvances: advances }),")
     })
 
+    it("sends what's left as it showed it, and ending compares it holding them (Codex review on PR 455)", () => {
+        expect(dialog()).toContain("salaryAdvancesLeft: advancesLeft,")
+        expect(route()).toContain("salaryAdvancesLeft: typeof json?.salaryAdvancesLeft === 'number' && Number.isFinite(json.salaryAdvancesLeft) && json.salaryAdvancesLeft >= 0 ? toMinor(json.salaryAdvancesLeft) : null,")
+        const held = service().slice(service().indexOf('SELECT 1 FROM "User" WHERE id = ${input.userId} FOR NO KEY UPDATE'))
+        expect(held.indexOf("if ((input.salaryAdvancesLeft ?? 0) !== now.reduce((sum, a) => sum + a.leftMinor, 0)) throw new Error(\"SALARY_ADVANCES_CHANGED\")")).toBeGreaterThan(0)
+    })
+
+    it("holds the person as an update of their row does, so nothing that only points at them is waited for (Codex review on PR 455)", () => {
+        expect(service()).toContain('await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${input.userId} FOR NO KEY UPDATE`')
+        expect(service()).not.toContain('FROM "User" WHERE id = ${input.userId} FOR UPDATE')
+    })
+
     it("leaves the settlement busy only until it's worked out for the date and the answer picked (Codex review on PR 455)", () => {
         expect(dialog().split("stale={!!settled && settled.for !== keyOf(lastWorkingDay, advances)}").length).toBe(3)
         expect(dialog()).not.toContain("settled.for !== lastWorkingDay")

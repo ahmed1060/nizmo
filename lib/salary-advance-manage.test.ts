@@ -247,6 +247,16 @@ describe("the wiring", () => {
         }
     })
 
+    it("holds the person first, as an update of their row does, then the salary advance, as ending a contract does (Codex review on PR 455)", () => {
+        const hold = service().slice(service().indexOf("private static async hold("))
+        const person = hold.indexOf('await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`')
+        expect(person).toBeGreaterThan(0)
+        expect(person).toBeLessThan(hold.indexOf("${SELECT} WHERE id = ${id} FOR UPDATE"))
+        for (const name of ["settle", "move"]) {
+            expect(service().slice(service().indexOf(`static async ${name}(`)), name).toContain("await this.hold(tx, id, r.companyId, r.userId, input)")
+        }
+    })
+
     it("manages none for the Super Admin, none of one's own, and only an approved one of the company's", () => {
         expect(service()).toContain('if (!r || r.status !== "APPROVED" || session.user.role === "SUPER_ADMIN" || !can(session.user, "salary_advances.manage", { companyId: r.companyId, userId: r.userId })) {')
     })

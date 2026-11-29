@@ -5,7 +5,7 @@ import { EmploymentService } from "@/lib/services/employment.service"
 import { SettlementService } from "@/lib/services/settlement.service"
 import { verifyResourceAccess, personTarget } from "@/lib/security"
 import { can } from "@/lib/permissions/can"
-import { toMajor } from "@/lib/payroll"
+import { toMajor, toMinor } from "@/lib/payroll"
 import { calendarMonth } from "@/lib/time"
 import { prisma } from "@/lib/prisma"
 import { RoleAssignmentService } from "@/lib/services/role-assignment.service"
@@ -171,6 +171,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             reassignReportsTo,
             // What happens to what's left of their salary advances (§7.5, step 5b), checked by the service.
             salaryAdvances: typeof json?.salaryAdvances === 'string' && json.salaryAdvances.length <= 10 ? json.salaryAdvances : null,
+            // And what's left of them as End contract showed it, compared as it's recorded (Codex review on PR 455).
+            salaryAdvancesLeft: typeof json?.salaryAdvancesLeft === 'number' && Number.isFinite(json.salaryAdvancesLeft) && json.salaryAdvancesLeft >= 0 ? toMinor(json.salaryAdvancesLeft) : null,
         })
 
         return ApiResponse.success({

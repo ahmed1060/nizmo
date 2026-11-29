@@ -17,7 +17,8 @@ import { AuditLogService } from "./audit-log.service"
  * on one's own; the Super Admin manages none, as they approve none.
  *
  * Each is checked again after the step-up code, in one transaction holding
- * the salary advance, against what the dialog showed: the installments taken,
+ * the person, as ending their contract does, then the salary advance, against
+ * what the dialog showed: the installments taken,
  * how it's settled, and the payroll month its next is due in (Codex review on
  * PR 454). A month's approval holds the company's salary advances being paid
  * back first (SalaryAdvanceRepayService.hold), so the two take turns, and one
@@ -62,8 +63,14 @@ export class SalaryAdvanceManageService {
      * dialog showed it: as many taken, settled the same way or not at all,
      * and its next due in the same payroll month, or owed, with none due,
      * since their contract ended (§7.5, step 5b).
+     *
+     * The person first, as ending their contract holds them before their
+     * salary advances, so the two never wait on each other in a circle: held
+     * as an update of the row holds it, which doesn't wait for a month's
+     * approval writing what only points at them (Codex review on PR 455).
      */
-    private static async hold(tx: Prisma.TransactionClient, id: string, companyId: string, shown: Shown) {
+    private static async hold(tx: Prisma.TransactionClient, id: string, companyId: string, userId: string, shown: Shown) {
+        await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`
         const [now] = await tx.$queryRaw<Held[]>`${SELECT} WHERE id = ${id} FOR UPDATE`
         if (!now || now.status !== "APPROVED" || now.repaidAt || now.installmentsPaid !== shown.taken) throw new Error("SALARY_ADVANCE_CHANGED")
         // What's left as shown, which a later final settlement may have taken more of (Codex review on PR 455).
@@ -112,7 +119,7 @@ export class SalaryAdvanceManageService {
         const by = input.by as SettleWay
         await assertStepUp(session, "salary_advances.manage")
         await prisma.$transaction(async tx => {
-            const { now, owed, settled, left } = await this.hold(tx, id, r.companyId, input)
+            const { now, owed, settled, left } = await this.hold(tx, id, r.companyId, r.userId, input)
             if (settled) throw new Error("SALARY_ADVANCE_CHANGED")
             // Owed since their contract ended, no payroll takes it: it's received, or not at all (§7.5, step 5b).
             if (owed && by === "PAYROLL") throw new Error("SALARY_ADVANCE_SETTLE_INVALID")
@@ -148,7 +155,7 @@ export class SalaryAdvanceManageService {
         if (!to) throw new Error("SALARY_ADVANCE_MOVE_INVALID")
         await assertStepUp(session, "salary_advances.manage")
         await prisma.$transaction(async tx => {
-            const { now, last, first, moved, due: from, owed } = await this.hold(tx, id, r.companyId, input)
+            const { now, last, first, moved, due: from, owed } = await this.hold(tx, id, r.companyId, r.userId, input)
             // Owed since their contract ended, no payroll takes it, so there's no installment to move (§7.5, step 5b).
             if (owed) throw new Error("SALARY_ADVANCE_CHANGED")
             const advance = { taken: now.installmentsPaid, months: now.months, first, moved }

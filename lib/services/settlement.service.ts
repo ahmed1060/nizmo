@@ -371,6 +371,13 @@ export class SettlementService {
          * going. Asked of whoever ends it where there's any left.
          */
         salaryAdvances?: string | null
+        /**
+         * What's left of them as End contract showed it, in minor units, none
+         * if it showed none: ending is refused as changed unless it's what's
+         * left as it's recorded, so nobody's taken, or kept, with figures
+         * nobody saw (Codex review on PR 455).
+         */
+        salaryAdvancesLeft?: number | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -440,8 +447,11 @@ export class SettlementService {
             // step 5b), after the months' locks as a month's approval holds them: one an approval took an
             // installment of, or that was settled, meanwhile isn't settled with figures that aren't its own.
             // The person's row first, as asking for one and approving it hold it, so one approved while this
-            // was worked out is waited for and counted too (Codex review on PR 455).
-            await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${input.userId} FOR UPDATE`
+            // was worked out is waited for and counted too (Codex review on PR 455). Held as an update of the row
+            // holds it, waiting for those and for Settle early and Move, which hold it first too, but not for
+            // what only points at them: a month's approval holding their salary advances writes their payslip,
+            // and isn't waited on in a circle (Codex review on PR 455).
+            await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${input.userId} FOR NO KEY UPDATE`
             const held = preview.settles ? (await tx.$queryRaw<BeingPaid[]>`
                 SELECT id, amount, months, "installmentsPaid", "atEnd"::text AS "atEnd", "atEndTaken", "decidedAt" FROM "SalaryAdvance"
                 WHERE "userId" = ${input.userId} AND status = 'APPROVED' AND "repaidAt" IS NULL ORDER BY id FOR UPDATE`).sort(approvalOrder) : []
@@ -451,6 +461,9 @@ export class SettlementService {
                 if (now.length !== counted.length || now.some((a, i) => a.id !== counted[i].id || a.leftMinor !== counted[i].leftMinor)) {
                     throw new Error("SALARY_ADVANCES_CHANGED")
                 }
+                // And what's left as End contract showed it, the answer picked for it: one approved while it was
+                // open is in the settlement worked out here, not in the one confirmed (Codex review on PR 455).
+                if ((input.salaryAdvancesLeft ?? 0) !== now.reduce((sum, a) => sum + a.leftMinor, 0)) throw new Error("SALARY_ADVANCES_CHANGED")
             }
 
             if (rehome) {

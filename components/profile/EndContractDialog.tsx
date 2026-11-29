@@ -160,6 +160,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     lastWorkingDay,
                     reason: reason.trim() || undefined,
                     ...(advances && { salaryAdvances: advances }),
+                    // What's left of them as it's shown, so it's ended with the figures checked (Codex review on PR 455).
+                    salaryAdvancesLeft: advancesLeft,
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
             })

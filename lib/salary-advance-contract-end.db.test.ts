@@ -36,9 +36,13 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
  ('e7', 'e7@x', 'p', 'Emad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1'),
  ('e8', 'e8@x', 'p', 'Eyad', 'One', 'EMPLOYEE', 2026, 'e8', 'c1'),
  ('e9', 'e9@x', 'p', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e9', 'c1'),
- ('e10', 'e10@x', 'p', 'Ebtsam', 'One', 'EMPLOYEE', 2026, 'e10', 'c1');
+ ('e10', 'e10@x', 'p', 'Ebtsam', 'One', 'EMPLOYEE', 2026, 'e10', 'c1'),
+ ('e11', 'e11@x', 'p', 'Elham', 'One', 'EMPLOYEE', 2026, 'e11', 'c1'),
+ ('e12', 'e12@x', 'p', 'Ezzat', 'One', 'EMPLOYEE', 2026, 'e12', 'c1'),
+ ('e13', 'e13@x', 'p', 'Ekram', 'One', 'EMPLOYEE', 2026, 'e13', 'c1'),
+ ('e14', 'e14@x', 'p', 'Emtethal', 'One', 'EMPLOYEE', 2026, 'e14', 'c1');
 `
-const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"].map((id, i) => `
+const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14"].map((id, i) => `
 INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('h${i}', '${id}', 'HIRED', '2026-01-01T00:00:00Z');
 INSERT INTO "SalaryChange"(id, "userId", "monthlyAmount", "effectiveFrom") VALUES ('s${i}', '${id}', ${id === "e2" ? 310 : 9300}, '2026-01-01T00:00:00Z');`).join("\n")
 // Before the payday, so nothing of October was paid yet.
@@ -56,7 +60,25 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
     let Repay: typeof import("@/lib/services/salary-advance-repay.service").SalaryAdvanceRepayService
     let prisma: typeof import("@/lib/prisma").prisma
 
-    const end = (userId: string, salaryAdvances?: string) => Settlements.settleAndEnd({ userId, lastWorkingDay: LAST_DAY, createdById: "a1", actorRole: "ADMIN", actorName: "Amal One", salaryAdvances })
+    /**
+     * Ended as End contract ends it: the settlement worked out for the answer,
+     * then sent with what's left of their salary advances as it showed it, or
+     * as `shownLeft` says (Codex review on PR 455).
+     */
+    const end = async (userId: string, salaryAdvances?: string, shownLeft?: number) => {
+        const shown = await Settlements.preview(userId, LAST_DAY, salaryAdvances === "TAKE" || salaryAdvances === "KEEP" ? salaryAdvances : null)
+        const salaryAdvancesLeft = shownLeft ?? (shown.settles ? shown.salaryAdvances.leftMinor : 0)
+        return Settlements.settleAndEnd({ userId, lastWorkingDay: LAST_DAY, createdById: "a1", actorRole: "ADMIN", actorName: "Amal One", salaryAdvances, salaryAdvancesLeft })
+    }
+    /** Waits until another connection waits on a lock here, as long as `ms`; whether one did. */
+    const someoneWaits = async (ms = 8000) => {
+        for (const until = Date.now() + ms; Date.now() < until;) {
+            const { rows } = await db.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+            if (rows[0].n > 0) return true
+            await new Promise(resolve => setTimeout(resolve, 100))
+        }
+        return false
+    }
     const refusal = async (p: Promise<unknown>) => {
         try {
             await p
@@ -278,11 +300,99 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
     it("ended by a Super Admin, each salary advance's audit row names them as one (Codex review on PR 455)", async () => {
         await db.query(`INSERT INTO "SuperAdmin"(id, email, username, password, "firstName", "lastName", "updatedAt") VALUES ('root', 'root@x', 'root', 'p', 'Rania', 'Root', now())`)
         await advance("sa10", "e10", 900, 3, 1)
-        await Settlements.settleAndEnd({ userId: "e10", lastWorkingDay: LAST_DAY, createdById: "root", actorRole: "SUPER_ADMIN", actorName: "Rania Root", salaryAdvances: "KEEP" })
+        await Settlements.settleAndEnd({ userId: "e10", lastWorkingDay: LAST_DAY, createdById: "root", actorRole: "SUPER_ADMIN", actorName: "Rania Root", salaryAdvances: "KEEP", salaryAdvancesLeft: 60_000 })
         expect(await row("sa10")).toMatchObject({ atEnd: "KEPT" })
         const { rows } = await db.query(`SELECT "userId", "superAdminId" FROM "AuditLog" WHERE "entityId" = 'sa10' AND action = 'SALARY_ADVANCE_AT_CONTRACT_END'`)
         expect(rows).toEqual([{ userId: null, superAdminId: "root" }])
     })
+
+    it("refuses an ending with what's left of their salary advances not as End contract showed it, the answer picked (Codex review on PR 455)", async () => {
+        await advance("sa11", "e11", 900, 3, 0)
+        // End contract showed one, 900.00 left, and it's taken.
+        const shown = await Settlements.preview("e11", LAST_DAY, "TAKE")
+        if (!shown.settles) throw new Error("no settlement worked out")
+        expect(shown.salaryAdvances).toMatchObject({ leftMinor: 90_000, takenMinor: 90_000 })
+        // Another approved while it was open: what's taken would be 1,800.00, which nobody saw.
+        await advance("sa11b", "e11", 900, 3, 0, "2026-05-02T08:00:00Z")
+        expect(await refusal(end("e11", "TAKE", 90_000))).toBe("SALARY_ADVANCES_CHANGED")
+        expect(await refusal(end("e11", "KEEP", 90_000))).toBe("SALARY_ADVANCES_CHANGED")
+        // Nor ended with none said, as none shown.
+        expect(await refusal(Settlements.settleAndEnd({ userId: "e11", lastWorkingDay: LAST_DAY, createdById: "a1", actorRole: "ADMIN", actorName: "Amal One", salaryAdvances: "TAKE" }))).toBe("SALARY_ADVANCES_CHANGED")
+        expect(await settlementOf("e11")).toEqual([])
+        expect((await db.query(`SELECT 1 FROM "EmploymentEvent" WHERE "userId" = 'e11' AND type = 'CONTRACT_ENDED'`)).rowCount).toBe(0)
+        expect([await row("sa11"), await row("sa11b")]).toEqual([expect.objectContaining({ atEnd: null }), expect.objectContaining({ atEnd: null })])
+        // Worked out again, both are shown, and it's ended so.
+        await end("e11", "TAKE", 180_000)
+        expect(await settlementOf("e11")).toEqual([expect.objectContaining({ net: 6000, taken: 1800, owed: 0 })])
+    })
+
+    it("Settle early and Move hold the person first, as ending does, the salary advance only once they have it (Codex review on PR 455)", async () => {
+        await advance("sa12", "e12", 900, 3, 1)
+        const [shown] = await card("e12")
+        const state = { taken: 1, settled: null, due: payrollMonthKey(shown.next!), left: shown.leftMinor }
+        const to = payrollMonthKey(shown.moveTo[0])
+        let moved = false
+        let moving: Promise<void> | null = null
+        let waited = false
+        let advanceHeld = ""
+        await db.query("BEGIN")
+        try {
+            // Ending holds the person, then waits for their salary advances.
+            await db.query(`SELECT 1 FROM "User" WHERE id = 'e12' FOR NO KEY UPDATE`)
+            moving = Manage.move("sa12", admin, { to, ...state }).then(() => { moved = true })
+            waited = await someoneWaits()
+            // Move waits for the person, not holding the salary advance, which ending then has at once.
+            advanceHeld = await db.query(`SELECT 1 FROM "SalaryAdvance" WHERE id = 'sa12' FOR UPDATE NOWAIT`).then(() => "free", e => (e as Error).message)
+        } finally {
+            await db.query(advanceHeld === "free" ? "COMMIT" : "ROLLBACK")
+        }
+        expect({ waited, moved, advanceHeld }).toEqual({ waited: true, moved: false, advanceHeld: "free" })
+        await moving
+        expect(payrollMonthKey((await card("e12"))[0].next!)).toBe(to)
+    }, 30_000)
+
+    it("ending holds the person without waiting on what only points at them, so a month's approval holding their salary advances isn't waited on in a circle (Codex review on PR 455)", async () => {
+        await advance("sa13", "e13", 900, 3, 1)
+        let ending: Promise<unknown> | null = null
+        let waited = false
+        let wrote = ""
+        await db.query("BEGIN")
+        try {
+            // A month's approval holds the salary advances being paid back, then writes what points at their people.
+            await db.query(`SELECT 1 FROM "SalaryAdvance" WHERE id = 'sa13' FOR UPDATE`)
+            ending = end("e13", "KEEP")
+            waited = await someoneWaits()
+            wrote = await db.query(`INSERT INTO "Notification"(id, "userId", type, message) VALUES ('n13', 'e13', 'PAYSLIP', 'Your payslip is ready')`).then(() => "written", e => (e as Error).message)
+        } finally {
+            await db.query(wrote === "written" ? "COMMIT" : "ROLLBACK")
+        }
+        expect({ waited, wrote }).toEqual({ waited: true, wrote: "written" })
+        await ending
+        expect(await row("sa13")).toMatchObject({ atEnd: "KEPT" })
+    }, 30_000)
+
+    it("Move holds the person without waiting on what only points at them, so a month's approval holding the salary advance isn't waited on in a circle (Codex review on PR 455)", async () => {
+        await advance("sa14", "e14", 900, 3, 1)
+        const [shown] = await card("e14")
+        const state = { taken: 1, settled: null, due: payrollMonthKey(shown.next!), left: shown.leftMinor }
+        const to = payrollMonthKey(shown.moveTo[0])
+        let moving: Promise<void> | null = null
+        let waited = false
+        let wrote = ""
+        await db.query("BEGIN")
+        try {
+            // A month's approval holds the salary advances being paid back, then writes what points at their people.
+            await db.query(`SELECT 1 FROM "SalaryAdvance" WHERE id = 'sa14' FOR UPDATE`)
+            moving = Manage.move("sa14", admin, { to, ...state })
+            waited = await someoneWaits()
+            wrote = await db.query(`INSERT INTO "Notification"(id, "userId", type, message) VALUES ('n14', 'e14', 'PAYSLIP', 'Your payslip is ready')`).then(() => "written", e => (e as Error).message)
+        } finally {
+            await db.query(wrote === "written" ? "COMMIT" : "ROLLBACK")
+        }
+        expect({ waited, wrote }).toEqual({ waited: true, wrote: "written" })
+        await moving
+        expect(payrollMonthKey((await card("e14"))[0].next!)).toBe(to)
+    }, 30_000)
 
     it("refuses one changed while the settlement was worked out, and writes nothing", async () => {
         await advance("sa7", "e7", 900, 3, 0)
