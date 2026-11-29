@@ -3010,7 +3010,7 @@ in the company's settings turns it on or off.
 7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
    As meant, when the employee went straight to the client?
 
-### 7.25 A cost with no task (Proposed)
+### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
 user can add a cost that is not connected to any client with a button in
@@ -3086,8 +3086,47 @@ checked when the task is reviewed.
    the date today or before, as it's been spent already. Each said under
    its field as it's typed, and checked again by the server.
 
-**Then:** a mockup of Add cost, the Expenses tab and approving, for the
-owner to check, and `DESIGN.md` first, then the build.
+**The canvas,** approved by the owner on 29 November: Add cost on the
+Costs page, the Expenses tab, Review with the receipt beside it, Reject
+with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
+(Expenses) now says.
+
+**The permissions,** in the catalogue's Costs, version 21:
+- `expenses.add_own` (code 101), for the company: adding one's own and
+  seeing one's own costs. Its migration gives it to every role.
+- `expenses.approve` (code 102), for the team or the whole company:
+  approving and rejecting, one's own included, and seeing the Expenses tab
+  as far as it reaches.
+- `expenses.pay` (code 103), for the whole company: paying back, which
+  moves money, so high-risk, and adding one for someone else. It implies
+  `expenses.approve` for the company, as paying one means seeing it.
+- Their migration gives `expenses.approve` to every role holding
+  `tasks.pay`, at its scope, and `expenses.pay` to those holding it for the
+  whole company: Pay expenses is for the company only, so a role paying
+  its team's task costs approves its team's expenses and doesn't pay them.
+
+**The steps,** two PRs:
+1. **25a, an expense and its decision:**
+   - a table of expenses, with row-level security: whose it is, who added
+     it, the amount (more than 0, two decimals, a check of its own), the
+     date (not after the day it was added, by the company's day), what it
+     was for (up to 200 characters), the receipt (a file in the company's
+     receipts folder, on this expense only), its status (waiting,
+     approved, rejected, paid), who decided and when, and the reason;
+   - the company's Ask for receipts and its amount, new columns, off and
+     0;
+   - the three permissions and their migration;
+   - Add cost, the Expenses tab, Review (approve and reject), and My
+     costs, with changing and withdrawing one still waiting;
+   - who's told, and the audit log.
+2. **25b, paying it back:** from custody (part or all, the rest in cash),
+   in cash, or on the next payslip not approved yet, as a line of its own
+   marked paid once that payroll is approved; and at a contract's end,
+   one approved and not paid on the final settlement, one waiting decided
+   first.
+
+Each with its tests written first, a control for each rule, the flows on a
+scratch database with made-up people, and the web audit.
 
 ### 7.26 The home page's overview, for whoever manages others (Done)
 
@@ -4196,3 +4235,8 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 - **2026-11-29:** §7.26, Codex's review on #458: someone's own dashboard
   links its task numbers to their own tasks, which they count, not to
   everyone's they may see.
+- **2026-11-29:** §7.25 approved: the owner approved the canvas. Its
+  permissions (`expenses.add_own`, `expenses.approve`, `expenses.pay`, codes
+  101 to 103) and two steps, 25a (an expense and its decision) and 25b
+  (paying it back), are set out. Pay expenses is for the company only, so
+  its migration gives it only to roles paying task costs for the company.
