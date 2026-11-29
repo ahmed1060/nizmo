@@ -749,13 +749,15 @@ other filled in when one is typed, if that's possible.
      - the Payroll page: each person's row and what's named for it (their
        lines, their payslip, leaving them out), what changed since the
        last month, who still has days to decide, who couldn't be worked
-       out, the attendance days to settle, the debts and writing one off,
-       and whose payslips couldn't be issued;
+       out, the attendance days to settle, the days attendance changed
+       after payroll was approved, the debts and writing one off, and
+       whose payslips a send skipped or couldn't send;
      - the Costs page: Employee costs' person on each row, and the names
        of a cost shared by several; Charged to clients' client on each
        row, and the question that names it; Custody's holder on each row,
-       their history's heading, the client a part is held for, and the
-       dialogs that name them;
+       their history's heading, the client a part is held for, the
+       dialogs that name them, and the clients money may be given for,
+       in the page's order;
      - the server sends each name it joins in Arabic too (`nameAr`), and
        the page shows the one in its language (`nameIn`), or the one
        there is. What it writes down, in an email, a run kept or the
@@ -4087,3 +4089,6 @@ tab and approving, and `DESIGN.md` first, then the build.
   asked for only once the company turns it on; suggestions 1 to 8 agreed.
   The amount and date's checks, explained, and a bill the company paid
   itself, still open.
+- **2026-11-29:** Names, step 8m (§3.1), as built: the days attendance
+  changed after payroll was approved, whose payslips a send skipped, and
+  the clients custody may be given for, in the page's language too.
