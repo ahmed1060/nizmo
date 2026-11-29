@@ -10,7 +10,7 @@ import { withGrants } from "@/lib/permissions/test-actors"
  * were none (found by Codex on PR 117).
  */
 
-const state = { count: 0 }
+const state = { count: 0, asked: [] as { select?: Record<string, unknown> }[] }
 
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: withGrants({ id: "admin", role: "ADMIN", companyId: "c1" }) }) }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -19,7 +19,7 @@ vi.mock("@/app/(dashboard)/dashboard/costs/CostsClient", () => ({ default: () =>
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
-        task: { findMany: async () => [], count: async () => state.count },
+        task: { findMany: async (query: { select?: Record<string, unknown> }) => { state.asked.push(query); return [] }, count: async () => state.count },
         taskCost: { groupBy: async () => [] },
     },
 }))
@@ -45,5 +45,14 @@ describe("the Employee costs tab on a page that isn't there", () => {
         expect(await open({ page: "2" }, 12)).toBe("shown")
         expect(await open({ page: "1" }, 0)).toBe("shown")
         expect(await open({}, 12)).toBe("shown")
+    })
+})
+
+describe("the Employee costs tab's people", () => {
+    it("asks for each task's people in Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        state.asked = []
+        expect(await open({}, 1)).toBe("shown")
+        const listed = state.asked.find(q => q.select && "assignees" in q.select)
+        expect(listed?.select?.assignees).toEqual({ select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
     })
 })

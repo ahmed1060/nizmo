@@ -5,6 +5,7 @@ import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { teamMemberWhere } from "@/lib/team-scope"
 import { assertStepUp } from "@/lib/step-up"
 import { cents } from "@/lib/task-costs"
+import { nameInArabic } from "@/lib/names"
 import { calendarDateStr } from "@/lib/time"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { uploadedHere } from "@/lib/services/cost-receipts"
@@ -62,7 +63,8 @@ export type CashAdvanceFilters = {
 /** What a person records (§7.3, §7.4), as sent. */
 export type CashAdvanceInput = { kind?: unknown; amount?: unknown; date?: unknown; note?: unknown; photoUrl?: unknown; forTaskId?: unknown; forClientId?: unknown }
 
-const PERSON = { id: true, firstName: true, lastName: true, status: true, companyId: true, teamLeaderId: true, role: true } satisfies Prisma.UserSelect
+// In Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
+const PERSON = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, companyId: true, teamLeaderId: true, role: true } satisfies Prisma.UserSelect
 
 const ENTRY = {
     id: true, kind: true, amount: true, date: true, note: true, photoUrl: true, confirmedAt: true, recordedByName: true, createdAt: true,
@@ -72,7 +74,7 @@ const ENTRY = {
     task: { select: { id: true, title: true } },
     // What the money is for, while it's there (§7.9).
     forTask: { select: { id: true, title: true } },
-    forClient: { select: { id: true, name: true } },
+    forClient: { select: { id: true, name: true, nameAr: true } },
 } satisfies Prisma.CashAdvanceEntrySelect
 
 /**
@@ -134,7 +136,7 @@ async function heldFor(db: Db, companyId: string, userId: string) {
     if (!held.length) return []
     const [tasks, clients] = await Promise.all([
         db.task.findMany({ where: { id: { in: held.flatMap(p => p.forTaskId ? [p.forTaskId] : []) } }, select: { id: true, title: true } }),
-        db.client.findMany({ where: { id: { in: held.flatMap(p => p.forClientId ? [p.forClientId] : []) } }, select: { id: true, name: true } }),
+        db.client.findMany({ where: { id: { in: held.flatMap(p => p.forClientId ? [p.forClientId] : []) } }, select: { id: true, name: true, nameAr: true } }),
     ])
     return held
         .map(p => ({
@@ -302,7 +304,7 @@ export class CashAdvanceService {
         return {
             // The day an entry is recorded on as the form opens, and the last it may be: today where the company is.
             today: await todayIn(companyId),
-            data: people.map(p => ({ id: p.id, name: nameOf(p), atWork: (AT_WORK as readonly string[]).includes(p.status), ...of(p.id) })),
+            data: people.map(p => ({ id: p.id, name: nameOf(p), nameAr: nameInArabic(p), atWork: (AT_WORK as readonly string[]).includes(p.status), ...of(p.id) })),
             total: all.length,
             totalPages: Math.ceil(all.length / paging.limit),
             totals: {
@@ -336,7 +338,7 @@ export class CashAdvanceService {
         ])
         return {
             today: await todayIn(person.companyId),
-            person: { id: person.id, name: nameOf(person), atWork: (AT_WORK as readonly string[]).includes(person.status) },
+            person: { id: person.id, name: nameOf(person), nameAr: nameInArabic(person), atWork: (AT_WORK as readonly string[]).includes(person.status) },
             balance,
             // The running balance, and what of the rest is for each task and client (§7.9).
             running,
@@ -648,7 +650,7 @@ export class CashAdvanceService {
                 select: { id: true, title: true },
                 orderBy: [{ deadline: "asc" }, { title: "asc" }, { id: "asc" }],
             }),
-            prisma.client.findMany({ where: { companyId, archivedAt: null }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+            prisma.client.findMany({ where: { companyId, archivedAt: null }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
         ])
         return { tasks, clients }
     }

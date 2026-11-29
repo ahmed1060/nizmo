@@ -125,7 +125,7 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
         expect(mine.running).toBe(200)
         expect(mine.held).toEqual([
             { forTask: { id: "gate", title: "Fix the gate" }, forClient: null, amount: 500 },
-            { forTask: null, forClient: { id: "nile", name: "Nile Foods" }, amount: 100 },
+            { forTask: null, forClient: { id: "nile", name: "Nile Foods", nameAr: null }, amount: 100 },
         ])
         // Their own, on My cash advance, the same.
         expect((await Advances.person(ehab.user, "e1", PAGE)).held).toHaveLength(2)
@@ -233,10 +233,30 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
         const offered = await Advances.purposes(admin.user, "e1")
         // Soonest due first, then by title.
         expect(offered.tasks).toEqual([{ id: "yard", title: "Clean the yard" }, { id: "gate", title: "Fix the gate" }, { id: "dock", title: "Fix the dock" }])
-        expect(offered.clients).toEqual([{ id: "nile", name: "Nile Foods" }])
+        expect(offered.clients).toEqual([{ id: "nile", name: "Nile Foods", nameAr: null }])
         // Only for whoever may give them an advance.
         expect(await Advances.purposes(ehab.user, "e2").then(() => "offered", (e: Error) => e.message)).toBe("CASH_ADVANCE_NOT_FOUND")
         expect(await Advances.purposes(ehab.user, "e1").then(() => "offered", (e: Error) => e.message)).toBe("CASH_ADVANCE_NOT_FOUND")
+    })
+
+    it("names each holder and client in Arabic too, or none, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        await db.query(`UPDATE "User" SET "firstNameAr" = 'إيهاب', "lastNameAr" = 'واحد' WHERE id = 'e1'`)
+        await db.query(`UPDATE "Client" SET "nameAr" = 'النيل للأغذية' WHERE id = 'nile'`)
+        try {
+            await give("e1", 25, { forClientId: "nile" })
+            const rows = (await Advances.list(admin.user, {}, PAGE)).data
+            expect(rows.find(p => p.id === "e1")).toMatchObject({ name: "Ehab One", nameAr: "إيهاب واحد" })
+            // One with no Arabic name has none.
+            expect(rows.find(p => p.id === "e2")).toMatchObject({ name: "Eman One", nameAr: null })
+            const theirs = await advance("e1")
+            expect(theirs.person).toMatchObject({ name: "Ehab One", nameAr: "إيهاب واحد" })
+            expect(theirs.held.find(part => part.forClient)?.forClient).toEqual({ id: "nile", name: "Nile Foods", nameAr: "النيل للأغذية" })
+            expect(theirs.data.find(e => e.forClient)?.forClient).toEqual({ id: "nile", name: "Nile Foods", nameAr: "النيل للأغذية" })
+            expect((await Advances.purposes(admin.user, "e1")).clients).toEqual([{ id: "nile", name: "Nile Foods", nameAr: "النيل للأغذية" }])
+        } finally {
+            await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'e1'`)
+            await db.query(`UPDATE "Client" SET "nameAr" = NULL WHERE id = 'nile'`)
+        }
     })
 
     it("is refused by the database for a task and a client at once, or moved by nothing", async () => {

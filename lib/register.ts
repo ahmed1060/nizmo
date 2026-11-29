@@ -58,6 +58,8 @@ export const ATTENDANCE_SOURCE = "ATTENDANCE"
 export interface PersonMonth {
     userId: string
     name: string
+    /** Their name in Arabic, where they have one, for the page to name them in its language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    nameAr?: string | null
     timeline: MonthTimeline
     /** As ratesForMonth returns them: at least one, opening on day 1. */
     rates: RateChange[]
@@ -98,6 +100,8 @@ export interface PersonMonth {
 export interface RegisterEntry {
     userId: string
     name: string
+    /** In Arabic, or none: what the page shows on an Arabic page (§3.1, 8m). */
+    nameAr: string | null
     lines: RegisterLine[]
     totals: PayslipTotals
     daysPaid: number
@@ -259,6 +263,7 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
     return {
         userId: person.userId,
         name: person.name,
+        nameAr: person.nameAr ?? null,
         lines,
         totals: totalPayslip(lines),
         daysPaid,
@@ -283,6 +288,7 @@ function endOfMonthInstant(year: number, month: number): Date {
 export interface PendingDecision {
     userId: string
     name: string
+    nameAr: string | null
     undecidedDays: number
 }
 
@@ -320,13 +326,14 @@ export function buildRegister(people: PersonMonth[], year: number, month: number
         excludedCount: entries.length - included.length,
         pendingDecisions: entries
             .filter(e => !e.excluded && e.undecidedDays > 0)
-            .map(e => ({ userId: e.userId, name: e.name, undecidedDays: e.undecidedDays })),
+            .map(e => ({ userId: e.userId, name: e.name, nameAr: e.nameAr, undecidedDays: e.undecidedDays })),
     }
 }
 
 export interface PersonVariance {
     userId: string
     name: string
+    nameAr: string | null
     previousMinor: Minor | null
     currentMinor: Minor | null
     deltaMinor: Minor
@@ -355,7 +362,7 @@ export interface Variance {
  */
 export function variance(
     current: RegisterEntry[],
-    previous: { userId: string; name: string; netMinor: Minor }[],
+    previous: { userId: string; name: string; nameAr?: string | null; netMinor: Minor }[],
 ): Variance {
     const before = new Map(previous.map(p => [p.userId, p]))
     const after = new Map(current.filter(e => !e.excluded).map(e => [e.userId, e]))
@@ -370,6 +377,7 @@ export function variance(
         people.push({
             userId: entry.userId,
             name: entry.name,
+            nameAr: entry.nameAr,
             previousMinor,
             currentMinor,
             deltaMinor,
@@ -382,6 +390,7 @@ export function variance(
         people.push({
             userId: was.userId,
             name: was.name,
+            nameAr: was.nameAr ?? null,
             previousMinor: was.netMinor,
             currentMinor: null,
             deltaMinor: -was.netMinor,

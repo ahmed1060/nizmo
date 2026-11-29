@@ -54,6 +54,16 @@ describe("the days to settle before a month's payroll is approved", () => {
         expect(html).toContain(`${en.exc_punched}: <bdi>09:00–13:30</bdi>`)
     })
 
+    it("names each day's person in the page's language, their Arabic name where they have one (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        const named = days.map(d => ({ ...d, nameAr: "إيهاب واحد" }))
+        const html = await render("days", "ar", { days: named })
+        expect(html).toContain("إيهاب واحد")
+        expect(html).not.toContain("Ehab One")
+        // One with no Arabic name keeps the English; an English page has the English.
+        expect(await render("days", "ar")).toContain("Ehab One")
+        expect(await render("days", "en", { days: named })).toContain("Ehab One")
+    })
+
     it("in Arabic, its words, dates and digits", async () => {
         const html = await render("days", "ar")
         expect(html).toContain(ar.payroll_settle_msg)

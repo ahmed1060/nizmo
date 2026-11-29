@@ -4,6 +4,8 @@ import type { EntryKind } from '@/lib/cash-advances'
 export type AdvanceHolder = {
     id: string
     name: string
+    /** In Arabic, or none: named in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    nameAr?: string | null
     /** Not suspended, deleted or gone: an advance may be given. */
     atWork: boolean
     balance: number
@@ -29,7 +31,7 @@ export type AdvanceEntry = {
     task: { id: string; title: string } | null
     /** What the money is for, while it's there (§7.9). */
     forTask: { id: string; title: string } | null
-    forClient: { id: string; name: string } | null
+    forClient: AdvanceClient | null
     /** Taken from a task or a client since deleted: a Moved one (§7.9). */
     partGone: boolean
     /** Passed on with a transfer: who it went to, or came from (§7.9, 7h). */
@@ -37,10 +39,13 @@ export type AdvanceEntry = {
 }
 
 /** What a person holds for one task or one client (§7.9). */
-export type HeldFor = { forTask: { id: string; title: string } | null; forClient: { id: string; name: string } | null; amount: number }
+export type HeldFor = { forTask: { id: string; title: string } | null; forClient: AdvanceClient | null; amount: number }
+
+/** A client money is for, in English and in Arabic once it has one (LATER_CHANGES_PLAN.md §3.1, 8m). */
+export type AdvanceClient = { id: string; name: string; nameAr?: string | null }
 
 /** What the company owes someone for their costs, as Mark all as paid would pay it (§7.3). */
 export type Owed = { count: number; amount: number; digest: string }
 
-/** Whose advance a dialog records on, and what they hold. */
+/** Whose advance a dialog records on, named in the page's language, and what they hold. */
 export type AdvancePerson = { id: string; name: string; balance: number }

@@ -21,6 +21,8 @@ import { useArrivalsIn } from '@/components/useArrivals'
 import { dayLabel, refusalText, type EntryKind, type RecordedKind } from '@/lib/cash-advances'
 import type { TranslationKey } from '@/lib/translations'
 import { fill } from '@/components/attendance-calendar/fill'
+import { nameIn } from '@/lib/names'
+import { clientName } from '@/lib/client-list'
 import CashAdvanceDialog from './CashAdvanceDialog'
 import type { AdvanceEntry, HeldFor } from './types'
 
@@ -34,7 +36,8 @@ const KIND_LABEL: Record<EntryKind, TranslationKey> = {
 type Advance = {
     /** Today where the company is. */
     today: string
-    person: { id: string; name: string; atWork: boolean }
+    /** In English, and in Arabic or none: named in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    person: { id: string; name: string; nameAr?: string | null; atWork: boolean }
     balance: number
     /** The running balance, and what of the rest is for each task and client (CLIENTS_PLAN.md §7.9). */
     running: number
@@ -80,7 +83,8 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
     const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))}`
     const back = mine ? undefined : { href: '/dashboard/costs?tab=advances', label: t('costs_tab_advances') }
-    const title = mine ? t('my_cash_advance') : advance ? <bdi>{advance.person.name}</bdi> : t('costs_tab_advances')
+    const whose = advance ? nameIn(locale, { en: advance.person.name, ar: advance.person.nameAr }) : ''
+    const title = mine ? t('my_cash_advance') : advance ? <bdi>{whose}</bdi> : t('costs_tab_advances')
 
     /** Confirm receipt: "I received 1,000.00 EGP" (§7.3). */
     const confirm = async () => {
@@ -160,7 +164,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
     // What the money was for: a task or a client, while it's there (§7.9).
     const forName = (part: { forTask: AdvanceEntry['forTask']; forClient: AdvanceEntry['forClient'] }) =>
         part.forTask ? <Link href={`/dashboard/tasks/${encodeURIComponent(part.forTask.id)}`} prefetch={false} className="ui-item-link"><bdi>{part.forTask.title}</bdi></Link>
-            : part.forClient ? <bdi>{part.forClient.name}</bdi> : null
+            : part.forClient ? <bdi>{clientName(part.forClient, locale)}</bdi> : null
     // Not said where it's the entry's own task: a cost on the gate paid from the gate's money (§7.9).
     // A Moved entry whose task or client has since been deleted says so.
     const forPart = (e: AdvanceEntry) => e.partGone ? <span>{t('advances_for_gone')}</span>
@@ -172,7 +176,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
         && <span>{fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{e.counterpartName}</bdi> })}</span>
     // Whoever gives and settles their advances moves a part to the running balance; not on one's own.
     const canMove = advance.canGive && !mine
-    const partName = (part: HeldFor) => part.forTask?.title ?? part.forClient?.name ?? ''
+    const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
     const moveLabel = (part: HeldFor) => t('advances_move_label').replace('{amount}', money(part.amount)).replace('{name}', partName(part))
     // Its lines under what it is: its task, what it was for, its note, each with its icon.
     const lines = (e: AdvanceEntry) => [
@@ -267,7 +271,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
 
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: advance.person.id, name: advance.person.name, balance: advance.balance } : null}
+                    person={recording ? { id: advance.person.id, name: whose, balance: advance.balance } : null}
                     kind={recording ?? 'GIVEN'}
                     today={advance.today}
                     onClose={() => setRecording(null)}
@@ -279,7 +283,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
             <ConfirmDialog
                 open={!!moving}
                 title={t('advances_move_title')}
-                body={moving ? fill(t('advances_move_body'), { amount: money(moving.amount), name: <bdi>{partName(moving)}</bdi>, person: <bdi>{advance.person.name}</bdi> }) : ''}
+                body={moving ? fill(t('advances_move_body'), { amount: money(moving.amount), name: <bdi>{partName(moving)}</bdi>, person: <bdi>{whose}</bdi> }) : ''}
                 confirmLabel={fill(t('advances_move_button'), { amount: moving ? money(moving.amount) : '' })}
                 onConfirm={() => action.run('move', move)}
                 onCancel={() => setMoving(null)}

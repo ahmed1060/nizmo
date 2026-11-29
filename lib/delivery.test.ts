@@ -272,6 +272,19 @@ describe("the screen tells the truth about what has gone out", () => {
         expect(PAGE).toContain("payroll_issue_failed_some")
     })
 
+    it("names them in the page's language, their Arabic name where they have one (LATER_CHANGES_PLAN.md §3.1, 8m)", () => {
+        const issue = DELIVERY.slice(DELIVERY.indexOf("static async issueBatch"), DELIVERY.indexOf("static async resendSettlement"))
+        expect(issue).toContain("include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, email: true } } }")
+        expect(issue).toContain("skipped.push({ name, nameAr: nameInArabic(payslip.user) })")
+        expect(issue).toContain("failed.push({ name, nameAr: nameInArabic(payslip.user), error")
+        // The email itself is written as it was, in English.
+        expect(issue).toContain("this.payslipBody(name, ")
+        // Each kept in its own direction, and joined with an Arabic comma on an Arabic page.
+        expect(PAGE).toContain("const listed = (people: any[]) => people.map(p => `\\u2068${named(p)}\\u2069`).join(locale === 'ar' ? '، ' : ', ')")
+        expect(PAGE).toContain("t('payroll_issue_skipped').replace('{names}', listed(skipped))")
+        expect(PAGE).toContain("t('payroll_issue_failed_some').replace('{names}', listed(failed))")
+    })
+
     it("offers no send button before the month is approved", () => {
         // Each half's button is for whoever may do it (UI_PLAN.md §5 step 5).
         const card = PAGE.slice(PAGE.indexOf("payroll_delivery"), PAGE.indexOf("payroll_totals"))

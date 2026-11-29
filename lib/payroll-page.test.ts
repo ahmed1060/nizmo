@@ -625,3 +625,48 @@ describe("payday and when payroll closes, on the page (LATER_CHANGES_PLAN.md §7
         expect(over).toContain('<button type="button" class="ui-btn ui-btn-primary">Approve</button>')
     })
 })
+
+/**
+ * Each person in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m): the
+ * server sends each name in Arabic too, or none, beside the English, and an
+ * Arabic page shows the Arabic where there is one. Made-up people.
+ */
+describe("Payroll names each person in the page's language", () => {
+    const named = (name: string, nameAr: string | null) => ({ name, nameAr })
+    const totalsOf = { earningsMinor: 0, deductionsMinor: 0, netMinor: 0, carriedMinor: 0 }
+    const entries = [
+        { userId: "a", ...named("Mona Adel", "منى عادل"), lines: [], totals: totalsOf, daysPaid: 31, wholeMonth: true, undecidedDays: 0, excluded: false },
+        { userId: "z", ...named("Zeina Fouad", null), lines: [], totals: totalsOf, daysPaid: 31, wholeMonth: true, undecidedDays: 0, excluded: false },
+    ]
+    const review = view({
+        refused: [{ userId: "c", ...named("Hana Ali", "هناء علي"), reason: "No salary on record" }],
+        variance: { previousTotalMinor: 0, currentTotalMinor: 0, deltaMinor: 20000, people: [person({ userId: "d", ...named("Omar Saad", "عمر سعد") })] },
+        sinceDraft: { deltaMinor: 20000, people: [person({ userId: "e", ...named("Sara Nabil", "سارة نبيل") })] },
+        draftSavedAt: "2026-10-30T10:15:00Z",
+        debts: [{ id: "d1", userId: "f", ...named("Laila Hosny", "ليلى حسني"), amount: 3000, originalAmount: 5000, recoveredAmount: 2000, dueDate: "2026-11-24T22:00:00.000Z", dueDay: "2026-11-25", source: "PAYSLIP_CARRY" }],
+        attendance: { reachesPayroll: false, from: null, discrepanciesOpen: 0, byPerson: { a: { lateness: 5000, earlyLeave: 0, absence: 0, overtime: 0, missionAllowance: 0 } } },
+    }, { entries, pendingDecisions: [{ userId: "b", ...named("Karim Fathy", "كريم فتحي"), undecidedDays: 2 }] })
+
+    it("in Arabic: the people paid, the undecided, the refused, who changed, what's owed and its Write off", async () => {
+        const html = await page({ shows: review, locale: "ar", grants: ["payroll.approve", "debts.waive"] })
+        for (const name of ["منى عادل", "هناء علي", "عمر سعد", "سارة نبيل", "ليلى حسني", "كريم فتحي"]) expect(html, name).toContain(name)
+        for (const name of ["Mona Adel", "Hana Ali", "Omar Saad", "Sara Nabil", "Laila Hosny", "Karim Fathy"]) expect(html, name).not.toContain(name)
+        expect(html).toContain(`aria-label="${ar.payroll_debt_waive_title.replace("{name}", "ليلى حسني")}"`)
+        // Someone with no Arabic name yet keeps their English one.
+        expect(html).toContain("Zeina Fouad")
+    })
+
+    it("in Arabic: the person on each day of attendance changed after payroll", async () => {
+        const shows = view({ attendance: { reachesPayroll: true, from: "2026-09", discrepanciesOpen: 1, byPerson: {} } })
+        const open = [{ id: "d1", userId: "a", ...named("Mona Adel", "منى عادل"), date: "2026-09-14", paidStatus: "ABSENT", nowStatus: "PRESENT", differenceMinor: 12000, resolvedAt: null, resolution: null }]
+        const html = await page({ shows, locale: "ar", discrepancies: [{ data: { open, openCount: 1, nextCursor: null } }] })
+        expect(html).toContain("<bdi>منى عادل</bdi>")
+        expect(html).not.toContain("Mona Adel")
+    })
+
+    it("keeps the English on an English page", async () => {
+        const html = await page({ shows: review, grants: ["payroll.approve", "debts.waive"] })
+        for (const name of ["Mona Adel", "Hana Ali", "Omar Saad", "Sara Nabil", "Laila Hosny", "Karim Fathy"]) expect(html, name).toContain(name)
+        expect(html).not.toMatch(/[؀-ۿ]{3} [؀-ۿ]{3}/)
+    })
+})

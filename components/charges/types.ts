@@ -9,5 +9,6 @@ export type ChargeRow = {
     notCharged: boolean
     collectedAt: string | null
     createdAt: string
-    task: { id: string; title: string; client: { id: string; name: string } | null }
+    /** The client in English, and in Arabic once it has one, named in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    task: { id: string; title: string; client: { id: string; name: string; nameAr?: string | null } | null }
 }

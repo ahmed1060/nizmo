@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { isDateString, toDateString } from "@/lib/attendance/calendar"
 import { AuditLogService } from "./audit-log.service"
+import { nameInArabic } from "@/lib/names"
 
 /**
  * Attendance that changed after its month's payroll was approved
@@ -27,7 +28,7 @@ function parseCursor(cursor: string) {
     return { date: new Date(`${m[1]}T00:00:00Z`), id: m[2] }
 }
 
-type Row = Prisma.AttendanceDiscrepancyGetPayload<{ include: { user: { select: { firstName: true; lastName: true } } } }>
+type Row = Prisma.AttendanceDiscrepancyGetPayload<{ include: { user: { select: { firstName: true; lastName: true; firstNameAr: true; lastNameAr: true } } } }>
 const shape = ({ user, date, ...d }: Row) => {
     // How much more (positive) or less mission allowance the day would pay now than was paid
     // (§6.10, PR 289). Nothing on a difference recorded before the allowance was carried.
@@ -36,6 +37,8 @@ const shape = ({ user, date, ...d }: Row) => {
         ...d,
         date: toDateString(date),
         name: `${user.firstName} ${user.lastName}`.trim(),
+        // In Arabic too, or none, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
+        nameAr: nameInArabic(user),
         allowanceMinor,
         // What the person would be owed (positive) or would owe (negative) now.
         differenceMinor: (d.paidDeductionMinor - d.nowDeductionMinor) + (d.nowOvertimeMinor - d.paidOvertimeMinor) + allowanceMinor,
@@ -52,7 +55,7 @@ export class AttendanceDiscrepancyService {
     static async list(companyId: string, page: { after?: string | null; limit?: number } = {}) {
         const limit = page.limit ?? DISCREPANCY_PAGE
         const after = page.after ? parseCursor(page.after) : null
-        const include = { user: { select: { firstName: true, lastName: true } } } as const
+        const include = { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } } as const
         const [openRows, openCount, resolvedRows] = await Promise.all([
             prisma.attendanceDiscrepancy.findMany({
                 where: {

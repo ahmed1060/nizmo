@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client"
+import { nameInArabic } from "@/lib/names"
 import type { AttendanceMoney } from "@/lib/register"
 
 /**
@@ -77,7 +78,10 @@ export async function attendanceMoney(db: Db, companyId: string, period: Period,
 
 /** A day of the month that payroll waits on (§6.9, decision 14, PR 276). */
 export type DayToSettle = {
-    userId: string; name: string; date: string; status: "INCOMPLETE" | "TO_CONFIRM"
+    userId: string; name: string
+    /** In Arabic, or none, for the page to name them in its language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    nameAr: string | null
+    date: string; status: "INCOMPLETE" | "TO_CONFIRM"
     firstIn: string | null; lastOut: string | null
 }
 export type ToSettle = {
@@ -111,7 +115,7 @@ export async function daysToSettle(db: Db, companyId: string, period: Period, us
         where: waiting,
         orderBy: [{ date: "asc" }, { user: { firstName: "asc" } }, { userId: "asc" }],
         take,
-        select: { userId: true, date: true, status: true, firstInAt: true, lastOutAt: true, user: { select: { firstName: true, lastName: true } } },
+        select: { userId: true, date: true, status: true, firstInAt: true, lastOutAt: true, user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
     })
     const permissions = await db.permissionRequest.count({ where: { ...people, status: "PENDING" } })
     const missing = await db.missingPunchRequest.count({ where: { ...people, status: "PENDING" } })
@@ -126,6 +130,7 @@ export async function daysToSettle(db: Db, companyId: string, period: Period, us
         days: days.map(d => ({
             userId: d.userId,
             name: [d.user.firstName, d.user.lastName].filter(Boolean).join(" "),
+            nameAr: nameInArabic(d.user),
             date: d.date.toISOString().slice(0, 10),
             status: d.status as DayToSettle["status"],
             firstIn: d.firstInAt?.toISOString() ?? null,

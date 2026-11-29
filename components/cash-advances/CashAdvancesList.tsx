@@ -21,6 +21,7 @@ import { ActionStarts } from '@/lib/useBusyAction'
 import { useLive } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
 import { dayLabel, type RecordedKind } from '@/lib/cash-advances'
+import { nameIn } from '@/lib/names'
 import CashAdvanceDialog from './CashAdvanceDialog'
 import type { AdvanceHolder } from './types'
 
@@ -86,6 +87,8 @@ export default function CashAdvancesList() {
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
     const href = (h: AdvanceHolder) => `/dashboard/cash-advances/${encodeURIComponent(h.id)}`
+    // Each holder in the page's language, their Arabic name where they have one (LATER_CHANGES_PLAN.md §3.1, 8m).
+    const named = (h: AdvanceHolder) => nameIn(locale, { en: h.name, ar: h.nameAr })
     // Nobody gives or settles their own (§7.8); an advance goes only to someone at work.
     const mayGive = (h: AdvanceHolder) => can('cash_advances.give') && h.id !== viewer?.id
     const menu = (h: AdvanceHolder): MenuItem[] => [
@@ -96,12 +99,12 @@ export default function CashAdvancesList() {
     ]
     const actions = (h: AdvanceHolder) => (
         <span className="ui-row-actions">
-            <RowMenu label={t('ui_more_actions_for').replace('{name}', h.name)} tooltip={t('ui_more_actions')} items={menu(h)} />
+            <RowMenu label={t('ui_more_actions_for').replace('{name}', named(h))} tooltip={t('ui_more_actions')} items={menu(h)} />
         </span>
     )
     const person = (h: AdvanceHolder) => (
         <ItemTitle
-            title={<Link href={href(h)} prefetch={false} className="ui-item-link"><bdi>{h.name}</bdi></Link>}
+            title={<Link href={href(h)} prefetch={false} className="ui-item-link"><bdi>{named(h)}</bdi></Link>}
             detail={!h.atWork ? <StatusBadge tone="neutral">{t('advances_not_at_work_badge')}</StatusBadge> : undefined}
         />
     )
@@ -161,7 +164,7 @@ export default function CashAdvancesList() {
                         arrived={arrivals.arrived}
                         card={h => (
                             <ListCard
-                                title={<Link href={href(h)} prefetch={false} className="ui-item-link"><bdi>{h.name}</bdi></Link>}
+                                title={<Link href={href(h)} prefetch={false} className="ui-item-link"><bdi>{named(h)}</bdi></Link>}
                                 status={!h.atWork ? <StatusBadge tone="neutral">{t('advances_not_at_work_badge')}</StatusBadge> : undefined}
                                 details={[
                                     { icon: WalletIcon, text: <span>{t('advances_col_balance')}: <strong className="ui-num">{money(h.balance)}</strong></span> },
@@ -180,7 +183,7 @@ export default function CashAdvancesList() {
             {/* What's recorded here is the person's own change: not tinted. */}
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: recording.holder.id, name: recording.holder.name, balance: recording.holder.balance } : null}
+                    person={recording ? { id: recording.holder.id, name: named(recording.holder), balance: recording.holder.balance } : null}
                     kind={recording?.kind ?? 'GIVEN'}
                     today={result?.data?.today}
                     onClose={() => setRecording(null)}

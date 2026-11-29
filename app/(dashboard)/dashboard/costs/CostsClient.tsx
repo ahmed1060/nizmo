@@ -11,6 +11,7 @@ import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import { namedParts, payWording } from '@/lib/costs-total'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 import { countOf } from '@/lib/plural'
+import { personName } from '@/lib/names'
 import type { TranslationKey } from '@/lib/translations'
 import DateRangePicker from '@/components/DateRangePicker'
 import CostsHeader from '@/components/charges/CostsHeader'
@@ -47,7 +48,8 @@ type Entry = {
     status: string
     updatedAt: string
     displayCost: number
-    displayAssignee: { id: string | null; firstName: string; lastName: string }
+    /** Who it's theirs, or the task's people for no one's share, in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    displayAssignee: { id: string | null; name: string }
     /** What their cash advance paid of their costs on it (CLIENTS_PLAN.md §7.5). */
     fromAdvance?: number
 }
@@ -106,17 +108,23 @@ export default function CostsClient({ tabs, tasksWithCosts, total, page, totalPa
     // The people whose costs it can show.
     const employeeOptions = useEmployeeOptions()
 
+    // Each person in the page's language, their Arabic name where they have one.
+    const nameOf = (a: any) => personName(a, locale)
+    const whose = (task: any, uid: string) => {
+        const a = task.assignees?.find((p: any) => p.id === uid)
+        return { id: uid, name: a ? nameOf(a) : t('unknown_user') }
+    }
+    // A task has assignees, not an assignee: its own row names them all.
+    const theTask = (task: any) => ({ id: null, name: (task.assignees || []).map(nameOf).filter(Boolean).join(locale === 'ar' ? '، ' : ', ') || t('unknown_user') })
+
     const allCostEntries: Entry[] = tasksWithCosts.flatMap(task => {
         // With a cost name picked, each card is what's due of the costs of
         // that name: a person's on the task, or no one's (the task's own).
         if (listed.costNameId && Array.isArray(task.costs)) {
-            const names = (task.assignees || []).map((a: any) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean)
             return namedParts([task], listed.employeeId).map(part => ({
                 ...task,
                 displayCost: part.amount,
-                displayAssignee: part.userId
-                    ? task.assignees?.find((a: any) => a.id === part.userId) || { firstName: t('unknown_user'), lastName: '', id: part.userId }
-                    : { id: null, firstName: names.join(locale === 'ar' ? '، ' : ', ') || t('unknown_user'), lastName: '' },
+                displayAssignee: part.userId ? whose(task, part.userId) : theTask(task),
             }))
         }
         const mCosts = typeof task.memberCosts === 'string' ? JSON.parse(task.memberCosts) : (task.memberCosts || {})
@@ -128,7 +136,7 @@ export default function CostsClient({ tabs, tasksWithCosts, total, page, totalPa
         const shares = userCosts.filter(([uid, amount]) => shareOwed(amount, mPaymentStatus[uid])).map(([uid, amount]) => ({
             ...task,
             displayCost: Number(amount),
-            displayAssignee: task.assignees?.find((a: any) => a.id === uid) || { firstName: t('unknown_user'), lastName: '', id: uid },
+            displayAssignee: whose(task, uid),
             fromAdvance: Number(task.memberAdvance?.[uid] ?? 0),
         }))
 
@@ -138,11 +146,10 @@ export default function CostsClient({ tabs, tasksWithCosts, total, page, totalPa
         // assignees, not an assignee, so it names them all.
         const unallocated = unallocatedCost(task.totalCost, mCosts)
         if (unallocated <= 0) return shares
-        const names = (task.assignees || []).map((a: any) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean)
         return [...shares, {
             ...task,
             displayCost: unallocated,
-            displayAssignee: { id: null, firstName: names.join(locale === 'ar' ? '، ' : ', ') || t('unknown_user'), lastName: '' },
+            displayAssignee: theTask(task),
         }]
     })
 
@@ -169,7 +176,7 @@ export default function CostsClient({ tabs, tasksWithCosts, total, page, totalPa
     // share of the same task is paid.
     const shownOf = (e: Entry) => ({
         key: rowKey(e), title: e.title, status: e.status, cost: e.displayCost,
-        person: `${e.displayAssignee.firstName} ${e.displayAssignee.lastName}`, fromAdvance: listed.costNameId ? 0 : e.fromAdvance ?? 0,
+        person: e.displayAssignee.name, fromAdvance: listed.costNameId ? 0 : e.fromAdvance ?? 0,
     })
     const arrivals = useArrivals(['tasks', 'costs'], sortedEntries.map(shownOf), row => row.key)
 
@@ -234,7 +241,7 @@ export default function CostsClient({ tabs, tasksWithCosts, total, page, totalPa
     const num = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
     // What each amount is: the cost name the list is filtered by, or what's to pay back.
     const amountIs = listed.costNameId && costName ? costName : t('advances_to_pay_back')
-    const person = (e: Entry) => <bdi>{`${e.displayAssignee.firstName} ${e.displayAssignee.lastName}`.trim()}</bdi>
+    const person = (e: Entry) => <bdi>{e.displayAssignee.name}</bdi>
     const task = (e: Entry) => <Link href={`/dashboard/tasks/${e.id}`} prefetch={false} className="ui-item-link"><bdi>{e.title}</bdi></Link>
     const badge = (e: Entry) => <StatusBadge tone={taskStatusTone(e.status)}>{t(`status_${e.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
     // What their cash advance paid of it, never paid again (CLIENTS_PLAN.md §7.2).

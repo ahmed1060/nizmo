@@ -191,7 +191,7 @@ describe("the register is what somebody signs off", () => {
             HIRED, ev("SUSPENDED", local(2026, 9, 26)),
         ])
         const register = buildRegister([...people, undecided], 2026, 9)
-        expect(register.pendingDecisions).toEqual([{ userId: "d", name: "D", undecidedDays: 5 }])
+        expect(register.pendingDecisions).toEqual([{ userId: "d", name: "D", nameAr: null, undecidedDays: 5 }])
         // And the total still includes them: an unanswered question must not
         // silently become a deduction.
         expect(formatMinor(register.payableMinor)).toBe("90000.00")
@@ -199,6 +199,28 @@ describe("the register is what somebody signs off", () => {
 
     it("refuses a person with no salary in force rather than paying them zero", () => {
         expect(() => buildEntry(person({ rates: [] }))).toThrow(/No salary in effect/)
+    })
+})
+
+describe("each person named in Arabic too, for the page to name them in its language (LATER_CHANGES_PLAN.md §3.1, 8m)", () => {
+    it("keeps their name in Arabic on their entry, and none where they have none", () => {
+        expect(buildEntry(person({ userId: "m", name: "Mona Adel", nameAr: "منى عادل" }))).toMatchObject({ name: "Mona Adel", nameAr: "منى عادل" })
+        expect(buildEntry(person({ userId: "k", name: "Karim Fouad" })).nameAr).toBeNull()
+    })
+
+    it("names them in Arabic among those with days still to decide", () => {
+        const undecided = person({ userId: "d", name: "Dina Samy", nameAr: "دينا سامي" }, [HIRED, ev("SUSPENDED", local(2026, 9, 26))])
+        expect(buildRegister([undecided], 2026, 9).pendingDecisions).toEqual([{ userId: "d", name: "Dina Samy", nameAr: "دينا سامي", undecidedDays: 5 }])
+    })
+
+    it("names them in Arabic in what moved since last month, whoever's still there or gone", () => {
+        const entries = buildRegister([person({ userId: "m", name: "Mona Adel", nameAr: "منى عادل" })], 2026, 9).entries
+        const v = variance(entries, [
+            { userId: "m", name: "Mona Adel", nameAr: "منى عادل", netMinor: toMinor(30_000) },
+            { userId: "z", name: "Ziad Omar", nameAr: "زياد عمر", netMinor: toMinor(12_000) },
+            { userId: "y", name: "Yara Nabil", netMinor: toMinor(1_000) },
+        ])
+        expect(Object.fromEntries(v.people.map(p => [p.userId, p.nameAr]))).toEqual({ m: "منى عادل", z: "زياد عمر", y: null })
     })
 })
 

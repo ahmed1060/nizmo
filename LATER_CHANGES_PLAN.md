@@ -745,11 +745,27 @@ other filled in when one is typed, if that's possible.
      them; and the person a role request is for. The feed gives each
      name in Arabic too. Who decided a role request is a name written at
      the time, with the last step.
-   - **Then, by area,** one PR or more each:
-     payroll with the costs and charges lists, the
-     client's area, and last, names written from then on: notifications
-     and messages, who last changed a status, a cost's or a location's
-     author, and one's own name in the account menu.
+   - **8m. Payroll and the Costs page's lists (built on #457):**
+     - the Payroll page: each person's row and what's named for it (their
+       lines, their payslip, leaving them out), what changed since the
+       last month, who still has days to decide, who couldn't be worked
+       out, the attendance days to settle, the days attendance changed
+       after payroll was approved, the debts and writing one off, and
+       whose payslips a send skipped or couldn't send;
+     - the Costs page: Employee costs' person on each row, and the names
+       of a cost shared by several; Charged to clients' client on each
+       row, and the question that names it; Custody's holder on each row,
+       their history's heading, the client a part is held for, the
+       dialogs that name them, and the clients money may be given for,
+       in the page's order;
+     - the server sends each name it joins in Arabic too (`nameAr`), and
+       the page shows the one in its language (`nameIn`), or the one
+       there is. What it writes down, in an email, a run kept or the
+       audit log, is as before.
+   - **Then, by area,** one PR or more each: the client's area, and last,
+     names written from then on: notifications and messages, who last
+     changed a status, a cost's or a location's author, and one's own
+     name in the account menu.
 
 ## 4. A development database (Done)
 
@@ -3005,12 +3021,18 @@ checked when the task is reviewed.
 - **Add cost,** a button on the Costs page, for a cost with no task and
   no client. Kept on its own, not with a task's costs: it's never linked
   to a task, then or later.
-- **A person's own money,** spent and to be paid back. Not the company's
-  own costs, such as rent or a bill, with nobody to pay back: those would
-  be a feature of their own, later if wanted.
-- **For oneself only:** whoever adds one is the one paid back. Add cost
-  doesn't ask who it's for. (This replaces "and whoever pays costs, for
-  someone else", decided first.)
+- **A person's own money,** spent and to be paid back. The company's own
+  bills, such as rent, are added the same way by whoever paid them, and
+  they're paid back (the owner, 29 November: "it might be company's own
+  bills but if it is that then it will be added normally", and then "a":
+  someone paid it with their own money). A bill the company paid itself,
+  with nobody owed, isn't one of these.
+- **Who adds one:** whoever spent it, for themselves; and whoever pays
+  expenses, for someone else, who is then the one paid back. Add cost asks
+  who it's for only of those who may add one for someone else, with
+  themselves picked first. (For a while it read "for oneself only"; the
+  owner took that back the same day: "things mixed up for this you can
+  cancel this answer".)
 - **What it asks:** the amount, the date, what it was for, and the
   receipt.
 - **Approved first:** waiting for approval, then approved or rejected,
@@ -3019,15 +3041,17 @@ checked when the task is reviewed.
   money back.
 - **Paid back:** from their custody, part or all of it, as a task's costs
   can be; in cash; or on the next payslip.
-- **A receipt above an amount:** in Company settings, "A receipt is
-  needed from: ___". Under it, none is needed; at it or over it, Send for
-  approval waits until a photo or a PDF of the receipt is attached, and
-  says so under the field. 0 is for every cost, empty for none. Whoever
-  approves it sees the receipt beside it.
+- **A receipt above an amount, if the company wants it:** in Company
+  settings, a switch, "Ask for receipts", off as it starts. Turned on, "A
+  receipt is needed from: ___" applies: under it, none is needed; at it or
+  over it, Send for approval waits until a photo or a PDF of the receipt is
+  attached, and says so under the field. 0 is for every cost. Whoever
+  approves it sees the receipt beside it. (The owner: "i want this to be
+  optional and if enabled then this is applied".)
 - **Seeing one's own:** a permission of its own opens the Costs page with
   only their own costs on it.
 
-**Suggested, for the owner to check:**
+**Agreed by the owner too (29 November), from the suggestions:**
 1. **On one's own costs page:** their task costs too, not only these, as
    both are theirs.
 2. **Where:** a tab of its own in the Costs page's lists, Expenses, beside
@@ -3035,26 +3059,35 @@ checked when the task is reviewed.
 3. **The permissions,** each in the role editor's Costs:
    - Add own expenses, which is also seeing one's own costs, given to
      every role by its migration, so everyone can, until it's unticked;
-   - Approve expenses, for the team or the whole company, nobody
-     approving their own;
-   - Pay expenses, for the whole company, which moves money.
-   - The last two given to every role holding Pay task costs, at its
-     scope, by their migration, as rating was given (§7.6).
-4. **Before it's decided:** its owner may change it or withdraw it; once
-   approved or rejected, not.
-5. **Rejected:** with a reason, which its owner sees.
-6. **Told:** whoever may approve it, when one is sent; its owner, when it's
-   approved, rejected, or paid.
+   - Approve expenses, for the team or the whole company;
+   - Pay expenses, for the whole company, which moves money, and is
+     also adding one for someone else.
+   - Approve expenses and Pay expenses given to every role holding Pay
+     task costs, at its scope, by their migration, as rating was given
+     (§7.6).
+   - Whoever may approve expenses may approve their own too, so one
+     added by the only person who may approve isn't left waiting (the
+     owner: "that cost will be stuck"). The audit log says who approved
+     each, and whose it was.
+4. **Before it's decided:** whoever added it may change it or withdraw
+   it; once approved or rejected, not.
+5. **Rejected:** with a reason, which whoever added it and whoever it's
+   for both see.
+6. **Told:** whoever may approve it, when one is sent; whoever it's for,
+   when someone else adds one for them, and when it's approved, rejected,
+   or paid.
 7. **On the payslip:** added to the next month not approved yet, as a
    line of its own, Expenses paid back, and marked paid once that month's
    payroll is approved.
 8. **A contract's end:** one approved and not paid yet is paid on the
    final settlement, as owed to them; one still waiting is decided first.
-9. **The amount and date:** more than 0, two decimals at most; the date
-   not in the future.
+9. **The amount and date:** more than 0, as an expense is money spent,
+   not owed; two decimals at most, to the piastre (12.50, not 12.505);
+   the date today or before, as it's been spent already. Each said under
+   its field as it's typed, and checked again by the server.
 
-**Then:** the owner checks the above, a mockup of Add cost, the Expenses
-tab and approving, and `DESIGN.md` first, then the build.
+**Then:** a mockup of Add cost, the Expenses tab and approving, for the
+owner to check, and `DESIGN.md` first, then the build.
 
 ### 7.26 The home page's overview, for whoever manages others (Done)
 
@@ -4114,6 +4147,27 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   answers: a person's own money only, for oneself only (Add cost doesn't
   ask who it's for), and a receipt needed from an amount the company
   sets. The rest of the plan suggested, for the owner to check.
+- **2026-11-29:** Names, step 8m (§3.1): the Payroll page and the Costs
+  page's three lists in the page's language, each name sent in Arabic
+  too. The client's area and the names written from then on follow.
+- **2026-11-29:** A cost with no task (§7.25): who adds one back to the
+  owner's first answer, for themselves and, by whoever pays expenses, for
+  someone else. The suggestions follow it: nobody approves one they added,
+  whoever added it may change or withdraw it, and whoever it's for is told
+  when someone else adds one for them.
+- **2026-11-29:** A cost with no task (§7.25), the owner's answers to the
+  suggestions: the company's own bills are added the same way; receipts
+  asked for only once the company turns it on; suggestions 1 to 8 agreed.
+  The amount and date's checks, explained, and a bill the company paid
+  itself, still open.
+- **2026-11-29:** Names, step 8m (§3.1), as built: the days attendance
+  changed after payroll was approved, whose payslips a send skipped, and
+  the clients custody may be given for, in the page's language too.
+- **2026-11-29:** A cost with no task (§7.25), the last answers: the
+  amount and date's checks agreed; whoever may approve expenses may
+  approve their own too, so none is left waiting; a company bill is added
+  by whoever paid it and paid back to them, with no "paid by the company".
+  Nothing left open: a mockup next.
 - **2026-11-29:** §7.6, Codex's review on #457: a rated obligation moved
   back, rejected or approved again has its ratings and points taken back
   (archived, it keeps them); a rated task marked unpaid isn't reviewed

@@ -3,6 +3,7 @@ import { sendPlainEmail, type SendOutcome } from "@/lib/email"
 import { nextIssueBatch, ISSUE_BATCH_SIZE } from "@/lib/register"
 import { csvFile } from "@/lib/csv"
 import { deductionsOf, deductionWords } from "@/lib/payroll-deductions"
+import { nameInArabic } from "@/lib/names"
 
 /**
  * Getting the money out, and getting the documents to the people they are about.
@@ -100,7 +101,8 @@ export class PayrollDeliveryService {
                 company: { select: { name: true } },
                 payslips: {
                     orderBy: { createdAt: "asc" },
-                    include: { user: { select: { firstName: true, lastName: true, email: true } } },
+                    // In Arabic too, for the screen to name whom a send skipped or failed on (LATER_CHANGES_PLAN.md §3.1, 8m).
+                    include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, email: true } } },
                 },
             },
         })
@@ -114,8 +116,8 @@ export class PayrollDeliveryService {
         const monthLabel = `${new Date(Date.UTC(year, month - 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })} ${year}`
 
         let sent = 0
-        const skipped: string[] = []
-        const failed: { name: string; error: string }[] = []
+        const skipped: { name: string; nameAr: string | null }[] = []
+        const failed: { name: string; nameAr: string | null; error: string }[] = []
 
         for (const payslip of batch) {
             const name = `${payslip.user.firstName} ${payslip.user.lastName}`.trim()
@@ -135,13 +137,13 @@ export class PayrollDeliveryService {
                     })
                     sent++
                 } else {
-                    skipped.push(name)
+                    skipped.push({ name, nameAr: nameInArabic(payslip.user) })
                 }
             } catch (error: any) {
                 // One bad address must not stop the other twenty-four. It is
                 // named, and its payslip stays unsent so the next batch retries
                 // it.
-                failed.push({ name, error: error?.message ?? String(error) })
+                failed.push({ name, nameAr: nameInArabic(payslip.user), error: error?.message ?? String(error) })
             }
         }
 
