@@ -1820,9 +1820,45 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        month it's moved to, or all that's left.
      - **Told,** without figures, the bell opening their profile; and in
        the audit log, on the salary advance.
-   - **5b, a contract's end:** the final settlement's question, take
-     what's left now or keep the installments going, as decided above.
-     After 5a, once the owner says Start 5b.
+   - **5b, a contract's end** (`DESIGN.md` §5.5, A salary advance at a
+     contract's end; the owner said Start 5b, 29 November): the final
+     settlement's question, take what's left now or keep the installments
+     going, as decided above. One PR, after #454.
+     - **The owner's answers, 29 November:**
+       - kept going, what's left stays on the salary advance, owed since
+         their contract ended, and Settle early's received in cash or by
+         bank transfer marks it received; reinstated, payroll takes the
+         installments again;
+       - taken, but the settlement pays less than what's left: it takes
+         what it can, and the rest stays owed on the salary advance, as
+         one kept going;
+       - one question for all of a person's salary advances being paid
+         back.
+     - **In End contract,** where they have one being paid back and the
+       company has Payroll: under the settlement, what's left of them, and
+       a choice of two, Take it from the settlement or Keep the
+       installments going, none picked until one is. Picked, the
+       settlement is worked out again for it, the figure confirmed being
+       the figure recorded. The server refuses ending one without an
+       answer.
+     - **Taken:** after the debts the settlement already takes, in the
+       order they're approved, at most what's left of what it pays.
+       Taken in full, it's repaid; in part, the rest stays owed, and no
+       payroll takes it, reinstated or not. On the statement, a line
+       "Salary advances" before Payable, and in its email.
+     - **Kept:** nothing on it changes, so no payslip takes an
+       installment once they've left, and payroll takes them again if
+       they're reinstated.
+     - **Owed** (taken in part, or kept once they've left): the card says
+       so in place of the next installment, Settle early offers the two
+       received ways alone, and Move isn't offered.
+     - **The table, only added to:** on the salary advance, what a
+       contract's end picked, from which settlement, and what it took; on
+       the settlement, what it took of salary advances and what stays
+       owed.
+     - **Checked again** in the transaction ending the contract, holding
+       their salary advances: one changed meanwhile is refused, and the
+       settlement worked out again.
 
 ### 7.6 Rating finished work (Decided)
 
@@ -3695,3 +3731,8 @@ in the company's settings turns it on or off.
   is due in too; neither dialog stays open on one read again repaid; and
   asking counts all that's left of one settled by the next payroll among
   the other debts.
+- **2026-11-29:** §7.5 step 5b planned with the owner's answers: at a
+  contract's end, one question for all of a person's salary advances
+  being paid back, take what's left from the settlement or keep the
+  installments going; what isn't taken stays owed on the salary advance,
+  marked received with Settle early. One PR, after #454.
