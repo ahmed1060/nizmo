@@ -2979,9 +2979,11 @@ checked when the task is reviewed.
 - **Add cost,** a button on the Costs page, for a cost with no task and
   no client. Kept on its own, not with a task's costs: it's never linked
   to a task, then or later.
-- **A person's own money,** spent and to be paid back. Not the company's
-  own costs, such as rent or a bill, with nobody to pay back: those would
-  be a feature of their own, later if wanted.
+- **A person's own money,** spent and to be paid back. The company's own
+  bills, such as rent, are added the same way (the owner, 29 November: "it
+  might be company's own bills but if it is that then it will be added
+  normally"); whether one the company paid itself is asked for too is
+  still open, below.
 - **Who adds one:** whoever spent it, for themselves; and whoever pays
   expenses, for someone else, who is then the one paid back. Add cost asks
   who it's for only of those who may add one for someone else, with
@@ -2996,15 +2998,17 @@ checked when the task is reviewed.
   money back.
 - **Paid back:** from their custody, part or all of it, as a task's costs
   can be; in cash; or on the next payslip.
-- **A receipt above an amount:** in Company settings, "A receipt is
-  needed from: ___". Under it, none is needed; at it or over it, Send for
-  approval waits until a photo or a PDF of the receipt is attached, and
-  says so under the field. 0 is for every cost, empty for none. Whoever
-  approves it sees the receipt beside it.
+- **A receipt above an amount, if the company wants it:** in Company
+  settings, a switch, "Ask for receipts", off as it starts. Turned on, "A
+  receipt is needed from: ___" applies: under it, none is needed; at it or
+  over it, Send for approval waits until a photo or a PDF of the receipt is
+  attached, and says so under the field. 0 is for every cost. Whoever
+  approves it sees the receipt beside it. (The owner: "i want this to be
+  optional and if enabled then this is applied".)
 - **Seeing one's own:** a permission of its own opens the Costs page with
   only their own costs on it.
 
-**Suggested, for the owner to check:**
+**Agreed by the owner too (29 November), from the suggestions:**
 1. **On one's own costs page:** their task costs too, not only these, as
    both are theirs.
 2. **Where:** a tab of its own in the Costs page's lists, Expenses, beside
@@ -3032,8 +3036,17 @@ checked when the task is reviewed.
    payroll is approved.
 8. **A contract's end:** one approved and not paid yet is paid on the
    final settlement, as owed to them; one still waiting is decided first.
-9. **The amount and date:** more than 0, two decimals at most; the date
-   not in the future.
+
+**Still open, for the owner:**
+- **The amount and date** (explained on 29 November, waiting for the
+  owner's answer): more than 0, as an expense is money spent, not owed;
+  two decimals at most, to the piastre (12.50, not 12.505); the date today
+  or before, as it's been spent already. Each said under its field as it's
+  typed, and checked again by the server.
+- **A bill the company paid itself:** suggested, Add cost asks "Paid by:
+  me / the company". One paid by the company is approved and kept, and
+  never paid back, on a payslip or from custody. One paid by someone is
+  paid back as above.
 
 **Then:** the owner checks the above, a mockup of Add cost, the Expenses
 tab and approving, and `DESIGN.md` first, then the build.
@@ -4069,3 +4082,8 @@ tab and approving, and `DESIGN.md` first, then the build.
   someone else. The suggestions follow it: nobody approves one they added,
   whoever added it may change or withdraw it, and whoever it's for is told
   when someone else adds one for them.
+- **2026-11-29:** A cost with no task (§7.25), the owner's answers to the
+  suggestions: the company's own bills are added the same way; receipts
+  asked for only once the company turns it on; suggestions 1 to 8 agreed.
+  The amount and date's checks, explained, and a bill the company paid
+  itself, still open.
