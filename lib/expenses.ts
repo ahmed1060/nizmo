@@ -1,0 +1,125 @@
+import type { StatusTone } from "@/components/ui/StatusBadge"
+import type { TranslationKey } from "@/lib/translations"
+import { dayOf } from "@/lib/cash-advances"
+
+/**
+ * A cost with no task (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5,
+ * Expenses): money someone spent of their own for the company, to be paid
+ * back. Its rules, shared by Add cost, Review and the server, so each says
+ * the same and the server checks again what the screen said.
+ */
+
+export const EXPENSE_STATUSES = ["WAITING", "APPROVED", "REJECTED", "PAID"] as const
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number]
+
+/** What it was for: needed, up to this many characters. */
+export const EXPENSE_PURPOSE_MAX = 200
+
+/** Why it's rejected: needed, up to this many characters, as a salary advance's. */
+export const EXPENSE_REASON_MAX = 300
+
+/** The most an amount may be: what its column, 12 digits with 2 decimals, holds. */
+export const EXPENSE_AMOUNT_MAX = 9_999_999_999.99
+
+/** The upload route's folder for a receipt: the company's receipts, as a task cost's. */
+export const EXPENSE_RECEIPT_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.heic,.pdf"
+
+export type AmountRefusal = "EXPENSE_AMOUNT_NOT_NUMBER" | "EXPENSE_AMOUNT_NOT_POSITIVE" | "EXPENSE_AMOUNT_PIASTRE" | "EXPENSE_AMOUNT_TOO_LARGE"
+
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"
+
+/** Arabic digits and separators as an English page types them: "١٬٢٧٠٫٥" is "1270.5". */
+function latin(text: string): string {
+    return text
+        .replace(/[٠-٩]/g, d => String(ARABIC_DIGITS.indexOf(d)))
+        .replace(/٫/g, ".")
+        .replace(/[٬,\s]/g, "")
+}
+
+/**
+ * The amount typed, if it can be one: more than 0, as it's money spent, not
+ * owed; to the piastre, two decimals at most (12.50, not 12.505); and no more
+ * than its column holds. What's wrong otherwise, which the screen says under
+ * the field in the page's language.
+ */
+export function amountOf(raw: unknown): { amount: number } | { error: AmountRefusal } {
+    let text: string
+    if (typeof raw === "number") {
+        if (!Number.isFinite(raw)) return { error: "EXPENSE_AMOUNT_NOT_NUMBER" }
+        text = String(raw)
+    } else if (typeof raw === "string") {
+        text = latin(raw.trim())
+    } else {
+        return { error: "EXPENSE_AMOUNT_NOT_NUMBER" }
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(text)) return { error: "EXPENSE_AMOUNT_NOT_NUMBER" }
+    const amount = Number(text)
+    if (!(amount > 0)) return { error: "EXPENSE_AMOUNT_NOT_POSITIVE" }
+    if (/\.\d{3,}$/.test(text)) return { error: "EXPENSE_AMOUNT_PIASTRE" }
+    if (amount > EXPENSE_AMOUNT_MAX) return { error: "EXPENSE_AMOUNT_TOO_LARGE" }
+    return { amount }
+}
+
+/**
+ * Whether the day it was spent is allowed: a real day of the calendar, and
+ * today or before by the company's day, as it's been spent already. `today`
+ * is the company's day, "2026-11-29", worked out by the caller.
+ */
+export function dateAllowed(raw: unknown, today: string): boolean {
+    const day = dayOf(raw)
+    return !!day && day <= today
+}
+
+/** What it was for, trimmed, if it's there and not too long. */
+export function purposeOf(raw: unknown): string | null {
+    if (typeof raw !== "string") return null
+    const text = raw.trim()
+    return text && text.length <= EXPENSE_PURPOSE_MAX ? text : null
+}
+
+/** Why it's rejected, trimmed, if it's there and not too long: a rejection always says why. */
+export function reasonOf(raw: unknown): string | null {
+    if (typeof raw !== "string") return null
+    const text = raw.trim()
+    return text && text.length <= EXPENSE_REASON_MAX ? text : null
+}
+
+/** The company's Ask for receipts: off as it starts, and from what amount when on, 0 for every expense. */
+export interface ReceiptRule { receiptsAsked: boolean; receiptFrom: number }
+
+/** Whether an expense of this amount waits for its receipt before it's sent. */
+export function receiptNeeded(rule: ReceiptRule, amount: number): boolean {
+    return rule.receiptsAsked && amount >= rule.receiptFrom
+}
+
+/**
+ * What's said under the receipt, as the amount is typed (DESIGN.md §5.5,
+ * Expenses): needed and not attached, in waiting's colour; attached; or
+ * optional, under the company's amount or wherever receipts aren't asked
+ * for. With no amount yet, it's as under it.
+ */
+export function receiptHint(rule: ReceiptRule, amount: number | null, attached: boolean): { key: TranslationKey; tone: "waiting" | "muted" } {
+    if (!rule.receiptsAsked) return { key: "expenses_receipt_optional", tone: "muted" }
+    if (amount === null || !receiptNeeded(rule, amount)) return { key: "expenses_receipt_optional_under", tone: "muted" }
+    return attached ? { key: "expenses_receipt_attached", tone: "muted" } : { key: "expenses_receipt_needed", tone: "waiting" }
+}
+
+/** Whether this person may change or withdraw it: whoever added it, while it waits. Once it's decided, nobody. */
+export function mayChange(expense: { status: ExpenseStatus; addedById: string }, viewerId: string): boolean {
+    return expense.status === "WAITING" && expense.addedById === viewerId
+}
+
+const TONES: Record<ExpenseStatus, StatusTone> = { WAITING: "waiting", APPROVED: "progress", REJECTED: "problem", PAID: "good" }
+
+/** Its status badge's colours: waiting's, the info colours, danger's and good's. */
+export function statusTone(status: ExpenseStatus): StatusTone {
+    return TONES[status]
+}
+
+/** Its status in words. */
+export const STATUS_KEYS: Record<ExpenseStatus, TranslationKey> = {
+    WAITING: "expenses_status_waiting",
+    APPROVED: "expenses_status_approved",
+    REJECTED: "expenses_status_rejected",
+    PAID: "expenses_status_paid",
+}
