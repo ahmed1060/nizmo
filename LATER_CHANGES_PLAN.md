@@ -4267,3 +4267,25 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   Withdraw beside Review, as on My costs. The server let whoever added one
   change or withdraw it already; the tab now offers it. Whoever may approve
   expenses still may approve their own, as before.
+- **2026-11-29:** §7.25, step 25a, Codex's review on #460, seven findings:
+  - **Pages, not a cap.** The Expenses tab and My costs listed the newest
+    500 and filtered and summed only those. The list now comes a page of 50
+    at a time, with the person, status and search asked of the server, and
+    the totals summed over everything in reach; the person filter lists
+    everyone with an expense there. My costs' Task costs come a page at a
+    time too.
+  - **One receipt, one owner, at once too.** A task cost and an expense
+    sent at the same moment with the same receipt could both take it, the
+    two tables' own unique receipts not seeing each other. Both now take a
+    lock on the receipt before asking who has it, so the second waits and
+    is refused.
+  - **No HEIC.** The receipt picker offered HEIC, which uploads refuse; it
+    offers only what can be uploaded.
+  - **Costs' package.** The expenses' addresses are Costs', as the Costs
+    page is, so a company without Costs reaches none of them.
+  - **Paid from custody.** A task cost custody paid all of shows Paid on
+    My costs, not To be paid.
+  - **Review drawn again.** Changed meanwhile, Review shows the expense as
+    it is now, so it can be decided.
+  - **The Super Admin's Add cost.** With a company picked, the Super Admin
+    has Add cost on the Expenses tab, for someone of the company only.
