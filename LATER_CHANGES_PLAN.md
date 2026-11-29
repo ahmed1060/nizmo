@@ -3092,8 +3092,10 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
 (Expenses) now says.
 
 **The permissions,** in the catalogue's Costs, version 21:
-- `expenses.add_own` (code 101), for the company: adding one's own and
-  seeing one's own costs. Its migration gives it to every role.
+- `expenses.add_own` (code 101), for oneself only (Own), as Ask for leave
+  is: adding one's own and seeing one's own costs. It reaches nobody else,
+  so it isn't for the team or the company. Its migration gives it to every
+  role.
 - `expenses.approve` (code 102), for the team or the whole company:
   approving and rejecting, one's own included, and seeing the Expenses tab
   as far as it reaches.
@@ -4240,3 +4242,11 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   101 to 103) and two steps, 25a (an expense and its decision) and 25b
   (paying it back), are set out. Pay expenses is for the company only, so
   its migration gives it only to roles paying task costs for the company.
+- **2026-11-29:** §7.25, step 25a, as it's built: Add own expenses is for
+  oneself only (Own), as Ask for leave is, not for the company, and the
+  permissions above now say so. Withdrawing one takes it away, as "It can be
+  added again" says; the audit log keeps what it was. Whoever holds Pay
+  expenses may add their own too, as Add cost offers them Myself. Approving
+  and rejecting carry the expense's last change as Review showed it, so one
+  changed meanwhile isn't decided unseen. A receipt is on one task cost or
+  one expense, never both, and the orphan sweep keeps expenses' receipts.
