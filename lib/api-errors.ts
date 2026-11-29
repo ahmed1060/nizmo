@@ -12,6 +12,17 @@
  * route nor this map answers, other than the few listed there as faults.
  */
 export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; message: string }> = {
+    // Rating finished work (LATER_CHANGES_PLAN.md §7.6).
+    RATING_NOT_ALLOWED: { status: 403, message: "Only someone who may rate everyone on it, and isn't on it, can rate this." },
+    RATING_NOT_AWAITING: { status: 409, message: "It was rated meanwhile, or it changed. The page shows it as it is now." },
+    RATINGS_NOT_EVERYONE: { status: 400, message: "Rate each person on it, once." },
+    RATING_POINTS_INVALID: { status: 400, message: "Points are a whole number from 1 to 10." },
+    RATING_TAGS_INVALID: { status: 400, message: "Pick only the tags offered for those points." },
+    RATING_NOTE_NEEDED: { status: 400, message: "A note is needed for 4 points or fewer, so they know what to improve." },
+    RATING_NOTE_TOO_LONG: { status: 400, message: "A note can be at most 1,000 characters." },
+    RATING_LATER_NOT_OFFERED: { status: 403, message: "Rate later reminds someone in the company, so it isn't offered to the Super Admin." },
+    OBLIGATION_AWAITING_RATING: { status: 409, message: "This obligation is approved and waiting for its rating, so it can't be changed." },
+    OBLIGATION_RATED_BY_APPROVING: { status: 400, message: "An obligation waits for its rating once it's approved. Approve it instead." },
     // Answered by its route with the days it may be asked for (LATER_CHANGES_PLAN.md §7.4, 4a); this, where it isn't.
     DAY_OFF_OUT_OF_RANGE: { status: 400, message: "Leave can't be asked for on that day. Pick one of the days the calendar offers." },
     PERMISSION_OUT_OF_RANGE: { status: 400, message: "Permission hours can't be asked for on that day. Pick one of the days the calendar offers." },

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
 import { ar } from "./translations/ar"
 import { en } from "./translations/en"
+import type { RatingPage } from "./rating"
 
 /**
  * A task's page on the building blocks (UI_PLAN.md §5 step 5), as an
@@ -46,7 +47,7 @@ const task = (fields: object = {}) => ({
 })
 
 type Who = "manager" | "assignee" | "superAdmin" | "leader"
-async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestricted = false) {
+async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestricted = false, rating: RatingPage | null = null) {
     viewer.manager = who !== "assignee"
     viewer.reach = who === "leader" ? "TEAM" : "COMPANY"
     const { default: TaskDetailClient } = await import("@/app/(dashboard)/dashboard/tasks/[id]/client")
@@ -54,6 +55,7 @@ async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestrict
         task: t, now: NOW, isRestricted,
         userRole: who === "superAdmin" ? "SUPER_ADMIN" : who === "assignee" ? "EMPLOYEE" : "ADMIN",
         userId: who === "assignee" ? mona.id : "admin", creator: { firstName: "Hana", lastName: "Saad" }, currentUserName: "Hana Saad",
+        rating,
     }))
 }
 const header = (html: string) => html.slice(html.indexOf('class="ui-page-header"'), html.indexOf("</header>"))
@@ -77,17 +79,24 @@ describe("a task's page", () => {
         expect(header(await page(task()))).not.toContain("list_status_by")
     })
 
-    it("lists its details: where, for which client, who assigned it, its deadline, its points and who it's for", async () => {
+    it("lists its details: where, for which client, who assigned it, its deadline and who it's for, and its points only as the old way gave them", async () => {
         const html = await page(task({ place: { name: "Maadi branch", latitude: 29.96, longitude: 31.25, client: null } }))
         expect(html).toContain('class="ui-prose"')
         expect(html).toContain("The east gate sticks when it rains.")
-        for (const label of ["task_location", "client_label", "assigned_by", "deadline_label", "points_label_plural", "assignees_label"]) {
+        for (const label of ["task_location", "client_label", "assigned_by", "deadline_label", "assignees_label"]) {
             expect(html).toContain(`<dt>${label}</dt>`)
         }
+        // Points come from the rating; typed points are shown only for one approved before (LATER_CHANGES_PLAN.md §7.6).
+        expect(html).not.toContain("<dt>points_label_plural</dt>")
+        expect(await page(task({ status: "APPROVED", ratingDue: false }))).toContain("<dt>points_label_plural</dt>")
+        expect(await page(task({ status: "COMPLETED", ratingDue: true }))).not.toContain("<dt>points_label_plural</dt>")
+        // Its rating at the top, as the server read it for this person.
+        const awaiting = task({ status: "AWAITING_RATING", ratingDue: true })
+        expect(await page(awaiting, "manager", false, { mayRate: true, mayDefer: true, later: false, ratings: [] })).toContain("rating_card_title")
+        expect(await page(awaiting)).not.toContain("rating_card_title")
         expect(html).toContain("https://www.google.com/maps")
         expect(html).toContain("ui_opens_new_tab")
         expect(html).toContain("Al Noor")
-        expect(html).toContain("count_pts_other")
         expect(html).toContain("Mona Adel")
     })
 

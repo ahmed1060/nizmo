@@ -11,6 +11,8 @@ import { Button, Card, Details, Dialog, DueDate, EmptyState, FileChip, FileChips
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { countOf } from '@/lib/plural'
+import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
+import WorkRating from '@/components/rating/WorkRating'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
@@ -24,7 +26,7 @@ import { useDeadlineClock } from '@/lib/useDeadlineClock'
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
 /** Done with: nothing more is handed in, and an assignee who was deleted no longer matters. */
-const DECIDED = ['APPROVED', 'COMPLETED', 'REJECTED']
+const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Still being worked on, or handed in: open, so it can be moved to someone else. */
 const OPEN = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION']
 
@@ -63,7 +65,7 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown }: {
+export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -73,6 +75,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     /** Who assigned it, their names in both languages (PR 415); none for a Super Admin or before it was kept. */
     creator: PersonNames | null
     creatorUnknown: boolean
+    /** Its rating, as this person may see it (LATER_CHANGES_PLAN.md §7.6). */
+    rating?: RatingPage | null
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -93,7 +97,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     // Handing it in is for whoever it's assigned to, whatever their role: a
     // Team Leader or an Admin given one hands it in too (LATER_CHANGES_PLAN.md
     // §7.14, PR 438).
-    const working = !['PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED'].includes(obligation.status)
+    const working = !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(obligation.status)
     const ownRule = (permission: 'obligations.approve' | 'obligations.delete') => can(permission) && (scope(permission) === 'TEAM' || !isOnIt)
     const mayApproveThis = ownRule('obligations.approve')
     const mayDeleteThis = ownRule('obligations.delete')
@@ -361,7 +365,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
         ...(canEdit && OPEN.includes(obligation.status)
             ? [{ key: 'reassign', icon: UserSwitchIcon, label: t('reassign_button'), onSelect: () => setReassigning(true) }]
             : []),
-        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)
+        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setReverting(true) }]
             : []),
         ...(mayDeleteThis
@@ -389,6 +393,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                 )}
             />
 
+            {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
+            <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} />
+
             {/* Someone it's for was deleted: a manager settles it. */}
             {deleted.length > 0 && canEdit && !DECIDED.includes(obligation.status) && (
                 <Card title={t('assignee_deleted_alert')}>
@@ -412,7 +419,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                     { label: t('assigned_by'), value: creatorName ? <bdi>{creatorName}</bdi> : creatorUnknown ? t('assigned_by_unknown') : t('role_super_admin') },
                     { label: t('deadline_label'), value: <DueDate overdue={isOverdue}><SafeDate date={obligation.deadline} locale={locale} showTime /></DueDate> },
                     ...(recurrence ? [{ label: t('recurrence_label'), value: t(recurrence.labelKey as TranslationKey) }] : []),
-                    { label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') },
+                    // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
+                    ...(holdsTypedPoints(obligation.status, !!obligation.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> },
                 ]} />
             </Card>

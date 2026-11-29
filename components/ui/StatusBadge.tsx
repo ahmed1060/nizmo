@@ -17,6 +17,8 @@ export const TASK_STATUS_TONE: Record<string, StatusTone> = {
     IN_PROGRESS: 'progress',
     PENDING_CONFIRMATION: 'waiting',
     APPROVED: 'good',
+    // Waiting for its rating, as a submission waits for its review (§7.6).
+    AWAITING_RATING: 'waiting',
     COMPLETED: 'good',
     REJECTED: 'problem',
 }

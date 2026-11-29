@@ -5,6 +5,7 @@ import { verifyResourceAccess } from "@/lib/security"
 import AccessDenied from "@/components/AccessDenied"
 import { accountRefusal } from "@/lib/account-refusal"
 import ObligationDetailClient, { ObligationNotFound } from "./client"
+import { RatingService } from "@/lib/services/rating.service"
 
 export default async function ObligationDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -82,5 +83,7 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         userName={(session?.user as any)?.name || ''}
         creator={creator}
         creatorUnknown={creatorUnknown}
+        // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
+        rating={userId ? await RatingService.pageFor('OBLIGATION', obligation.id, session!.user as any) : null}
     />
 }

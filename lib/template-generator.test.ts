@@ -90,6 +90,14 @@ describe("the bulk-task template", () => {
         expect(tasks.getCell("D3").dataValidation).toMatchObject({ formulae: ["'المستخدمين'!$A$2:$A$3"] })
     })
 
+    it("keeps the Points column hidden and empty, so the columns after it stay where they were", async () => {
+        // Points come from rating finished work now (LATER_CHANGES_PLAN.md §7.6).
+        const tasks = (await generated("en")).getWorksheet("Tasks")!
+        expect(tasks.getColumn(7).hidden).toBe(true)
+        expect([tasks.getCell("G1").value, tasks.getCell("G2").value]).toEqual([null, null])
+        expect(tasks.getCell("H1").value).toBe("Location")
+    })
+
     it("lists the locations by name, each with its client, and the location each names in a hidden column", async () => {
         // CLIENTS_PLAN.md §2.7: the upload finds a row's location by this
         // column, never by matching the name.

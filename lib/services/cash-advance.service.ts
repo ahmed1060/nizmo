@@ -27,7 +27,7 @@ import {
  */
 
 /** A task decided: an advance isn't given for it any more (§7.9). */
-const DECIDED = ["APPROVED", "COMPLETED"] as const
+const DECIDED = ["APPROVED", "AWAITING_RATING", "COMPLETED"] as const
 
 /** Whose contract has ended: they hold no advance money, so what comes back to them is a debt (§7.3). */
 const GONE = "ARCHIVED"

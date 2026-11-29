@@ -27,11 +27,14 @@ import { accountRefusal } from "@/lib/account-refusal"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
+import { RatingService } from "@/lib/services/rating.service"
+import { filterTimeZone } from "@/lib/services/filter-zone"
+import { RatingSegments } from "@/components/rating/RatingSegments"
 
 export const dynamic = 'force-dynamic'
 
 /** Every task status, in the order a task moves through them. */
-const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED'] as const
+const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
 
 export default async function DashboardPage(props: { searchParams: Promise<{ company?: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -111,11 +114,53 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
+    // Someone's ratings this month, by their company's day (LATER_CHANGES_PLAN.md
+    // §7.6): the month's name, the points they add up to and from how many,
+    // and the last few, each its title, its ten segments and its points.
+    // Nothing for someone not rated this month.
+    const ratingsMonth = async () => {
+        // Rated work is tasks and obligations: none to rate without either.
+        if (!userId || userRole === 'SUPER_ADMIN' || !(has('TASKS') || has('OBLIGATIONS'))) return null
+        const month = await RatingService.monthFor(userId, await filterTimeZone(viewer.companyId))
+        if (month.count === 0) return null
+        const monthName = new Date(Date.UTC(month.year, month.month - 1, 1)).toLocaleDateString(numLocale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        return (
+            <Section title={t('rating_month_title')}>
+                <Rows label={t('rating_month_title')}>
+                    <Row title={monthName} end={<span>{t('rating_month_summary').replace('{points}', countOf(t, locale, month.points, 'points')).replace('{count}', num(month.count))}</span>} />
+                    {month.recent.map((r, i) => (
+                        <Row
+                            key={`${r.taskId ?? r.obligationId}-${i}`}
+                            href={r.taskId ? `/dashboard/tasks/${r.taskId}` : `/dashboard/obligations/${r.obligationId}`}
+                            title={r.title}
+                            end={<>
+                                <RatingSegments points={r.points} small />
+                                <span className="ui-badge ui-badge-good">{t('rating_points_gained').replace('{points}', countOf(t, locale, r.points, 'points'))}</span>
+                            </>}
+                        />
+                    ))}
+                </Rows>
+            </Section>
+        )
+    }
+
     let companyId: string | undefined = undefined
     if (searchParams.company) {
         const comp = await prisma.company.findUnique({ where: { name: searchParams.company } })
         if (comp) companyId = comp.id
     }
+
+    // How many wait for this person's rating, tasks and obligations they may
+    // rate (§7.6), on the overview or on their own dashboard: someone may rate
+    // an obligation without seeing others' tasks (review on PR 457).
+    const ratesTasks = tasks && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'tasks.rate')
+    const ratesObligations = has('OBLIGATIONS') && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'obligations.rate')
+    const waitingForRating = () => ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 })
+    const ratingTiles = (waiting: { tasks: number; obligations: number }) => [
+        ...(ratesTasks ? [{ label: t('rating_waiting_tasks'), value: num(waiting.tasks), href: tasksListHref({ status: 'AWAITING_RATING', teamOnly: tasksTeamOnly }) }] : []),
+        // Seen for a team, the list opens on one's own, never what waits for one's rating: the team's tab (review on PR 457).
+        ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=AWAITING_RATING' : '/dashboard/obligations?status=AWAITING_RATING' }] : []),
+    ]
 
     const currentMonth = new Date().getMonth() + 1
     const currentYear = new Date().getFullYear()
@@ -222,6 +267,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // each other, and the two counts it may not act on just resolve to 0
         // instead of skipping the query entirely when the role doesn't
         // apply, so the whole page can still await one Promise.all.
+        const [waiting, myRatings] = await Promise.all([waitingForRating(), ratingsMonth()])
         const [taskStats, salaryStats, overdueTasks, pendingDayOffRequests, pendingProfileRequests] = await Promise.all([
             // Optimized status counts using groupBy
             tasks ? prisma.task.groupBy({
@@ -246,7 +292,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             // Overdue: past deadline, not in a final state — same idea as the
             // employee "due today" list, but for this admin's whole team.
             tasks ? prisma.task.findMany({
-                where: { ...baseWhere, deadline: { lt: new Date() }, status: { notIn: ['COMPLETED', 'APPROVED'] } },
+                where: { ...baseWhere, deadline: { lt: new Date() }, status: { notIn: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] } },
                 orderBy: { deadline: 'asc' },
                 take: 5,
                 select: { id: true, title: true, deadline: true, status: true }
@@ -277,6 +323,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             ...(tasks ? [{ label: t('pending_task_reviews'), value: num(reviewTasks), href: tasksListHref({ status: 'PENDING_CONFIRMATION', teamOnly: tasksTeamOnly }) }] : []),
             ...(leave && can(viewer, 'dayoff.approve') ? [{ label: t('pending_day_off_requests'), value: num(pendingDayOffRequests), href: '/dashboard/requests?tab=review&kind=dayOff&show=waiting' }] : []),
             ...(can(viewer, 'profile_requests.review') ? [{ label: t('pending_profile_requests'), value: num(pendingProfileRequests), href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting' }] : []),
+            ...ratingTiles(waiting),
         ]
 
         return (
@@ -297,6 +344,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         <TotalTiles items={queues} />
                     </Section>
                 )}
+
+                {myRatings}
 
                 {tasks && <Columns>
                     <Section title={t('overdue_tasks')}>
@@ -336,6 +385,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // separate round trip to Postgres for each before it could render.
         // Running them together costs one round trip's worth of latency.
         const obligations = has('OBLIGATIONS')
+        const [waiting, myRatings] = await Promise.all([waitingForRating(), ratingsMonth()])
+        const toRate = ratingTiles(waiting)
         const [taskStats, currentUser, salaryRecord, myObligations, myLatestDayOffRequest, upcomingTasks] = await Promise.all([
             tasks ? prisma.task.groupBy({
                 where: {
@@ -381,7 +432,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         gte: today,
                         lt: weekFromNow
                     },
-                    status: { notIn: ['COMPLETED', 'APPROVED'] }
+                    status: { notIn: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] }
                 },
                 orderBy: { deadline: 'asc' },
                 include: {
@@ -409,6 +460,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     ] : []),
                 ]} />}
 
+                {toRate.length > 0 && (
+                    <Section title={t('needs_your_review')}>
+                        <TotalTiles items={toRate} />
+                    </Section>
+                )}
+
                 {(tasks || leave) && <Columns>
                     {tasks && <Section title={t('task_distribution')}>
                         {byStatus(taskStats as any, t('task_distribution'), true)}
@@ -417,6 +474,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         <DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" />
                     </Section>}
                 </Columns>}
+
+                {myRatings}
 
                 {tasks && <Section title={t('due_this_week')} action={<SectionLink href={tasksListHref({ teamOnly: tasksTeamOnly, mine: true })}>{t('view_all')}</SectionLink>}>
                     {upcomingTasks.length === 0 ? (
@@ -428,7 +487,6 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                     key={task.id}
                                     href={`/dashboard/tasks/${task.id}`}
                                     title={task.title}
-                                    detail={countOf(t, locale, task.difficulty ?? 0, 'pts')}
                                     end={<>
                                         {badge(task.status)}
                                         <DueDate>{new Date(task.deadline) < tomorrow ? t('today') : day(task.deadline, { weekday: 'short', day: 'numeric', month: 'short' })}</DueDate>
@@ -468,7 +526,6 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                         detail={`${t('due_by')} ${day(ob.deadline)}`}
                                         detailIcon={CalendarBlankIcon}
                                         end={<>
-                                            <span className="ui-chip">{countOf(t, locale, ob.difficulty ?? 0, 'pts')}</span>
                                             {badge(ob.status)}
                                         </>}
                                     />

@@ -23,7 +23,8 @@ import { Button, ButtonLink, Card, Choice, Field, Page, PageHeader, Select, Text
 const TITLE_MAX = 100
 const DESCRIPTION_MAX = 500
 /** Its fields in the order they're in, for the first one wrong to take the focus. */
-const FIELDS = ['title', 'description', 'clientId', 'assigneeIds', 'deadline', 'difficulty'] as const
+// No points: they come from the rating once it's done (LATER_CHANGES_PLAN.md §7.6).
+const FIELDS = ['title', 'description', 'clientId', 'assigneeIds', 'deadline'] as const
 const RECURRENCES = ['ONE_TIME', 'DAILY', 'WEEKLY', 'MONTHLY'] as const
 /** The server's refusals of its client, said under the select (LATER_CHANGES_PLAN.md §7.7, 7a). */
 const CLIENT_REFUSALS = ['CLIENT_NOT_FOUND', 'CROSS_COMPANY_CLIENT_FORBIDDEN', 'CLIENT_ARCHIVED']
@@ -39,7 +40,6 @@ export default function NewObligationPage() {
     const [clientPick, setClientPick] = useState<ClientPick>({ id: '', company: null })
     const [assigneeIds, setAssigneeIds] = useState<string[]>([])
     const [deadline, setDeadline] = useState('')
-    const [difficulty, setDifficulty] = useState('')
     const [recurrence, setRecurrence] = useState<(typeof RECURRENCES)[number]>('ONE_TIME')
     const [users, setUsers] = useState<any[]>([])
     // Employees, then team leaders, Admins and Super Admins, each by name, in
@@ -100,7 +100,7 @@ export default function NewObligationPage() {
 
     // Reloading or closing the tab with something typed asks first, as it
     // would lose it; not once it's being sent (Vercel's web interface audit).
-    const started = !!(title || description || clientId || assigneeIds.length || deadline || difficulty || recurrence !== 'ONE_TIME')
+    const started = !!(title || description || clientId || assigneeIds.length || deadline || recurrence !== 'ONE_TIME')
     useEffect(() => {
         if (!started || isSubmitting) return
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
@@ -130,9 +130,6 @@ export default function NewObligationPage() {
         if (!deadline) {
             errors.deadline = t('deadline_required')
         }
-        if (difficulty === '') {
-            errors.difficulty = t('points_required')
-        }
 
         const first = firstError(errors, FIELDS)
         if (first) {
@@ -154,7 +151,6 @@ export default function NewObligationPage() {
                     clientId: clientId || null,
                     assigneeIds,
                     deadline,
-                    difficulty: parseInt(difficulty) || 0,
                     recurrence,
                     attachments: []
                 }),
@@ -266,26 +262,6 @@ export default function NewObligationPage() {
                         onChange={setRecurrence}
                         options={RECURRENCES.map(r => ({ value: r, label: t(`recurrence_${r.toLowerCase()}` as 'recurrence_one_time') }))}
                     />
-                    <div id="field-difficulty">
-                        <Field label={t('difficulty')} hint={t('points_hint')} error={fieldErrors.difficulty || undefined}>{p => (
-                            <TextInput
-                                {...p}
-                                name="difficulty"
-                                autoComplete="off"
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
-                                max={10}
-                                value={difficulty}
-                                disabled={isSubmitting}
-                                onChange={e => {
-                                    const val = e.target.value
-                                    setDifficulty(val === '' ? '' : Math.min(Math.max(parseInt(val), 0), 10).toString())
-                                    clearError('difficulty')
-                                }}
-                            />
-                        )}</Field>
-                    </div>
 
                     {error && <p className="ui-error" role="alert">{error}</p>}
                     <div className="ui-form-actions">

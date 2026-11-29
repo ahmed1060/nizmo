@@ -67,7 +67,8 @@ describe("the Tasks list", () => {
         expect(html).toContain('class="ui-list-card"')
         expect(html).toContain('href="/dashboard/tasks/t1"')
         expect(html).toContain("Al Noor - Maadi branch")
-        expect(html).toContain("count_pts_other")
+        // No points: they come from the rating (LATER_CHANGES_PLAN.md §7.6).
+        expect(html).not.toContain("count_pts_other")
         expect(html).toContain("status_pending")
         // Not the old glass cards, nor their quick view.
         expect(html).not.toContain("glass-card")

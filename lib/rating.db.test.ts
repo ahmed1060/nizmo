@@ -1,0 +1,537 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
+import { readFileSync, readdirSync } from "node:fs"
+import { Client } from "pg"
+import { withGrants } from "./permissions/test-actors"
+
+/**
+ * Rating finished work (LATER_CHANGES_PLAN.md §7.6; DESIGN.md §5.5), against
+ * a real Postgres built from the migrations, with made-up people: work
+ * approved from now on waits for its rating, a rating gives each person their
+ * points once, and taking the work back takes them back.
+ */
+
+const ADMIN_URL = process.env.ROLES_TEST_DATABASE_URL
+const MIGRATIONS = readdirSync("prisma/migrations").filter(m => m !== "migration_lock.toml").sort((a, b) => (a === "0_init" ? -1 : b === "0_init" ? 1 : a.localeCompare(b)))
+const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
+
+vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
+
+// Amal is the company's Admin, Tarek leads Ehab and Eman, Essam has no leader.
+const PEOPLE = `
+INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
+INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId") VALUES
+ ('a1', 'a1@x', 'p', 'Amal', 'One', 'ADMIN', 2026, 'a1', 'c1'),
+ ('t1', 't1@x', 'p', 'Tarek', 'One', 'TEAM_LEADER', 2026, 't1', 'c1'),
+ ('e1', 'e1@x', 'p', 'Ehab', 'One', 'EMPLOYEE', 2026, 'e1', 'c1'),
+ ('e2', 'e2@x', 'p', 'Eman', 'One', 'EMPLOYEE', 2026, 'e2', 'c1'),
+ ('e3', 'e3@x', 'p', 'Essam', 'One', 'EMPLOYEE', 2026, 'e3', 'c1'),
+ ('o1', 'o1@x', 'p', 'Omar', 'Two', 'ADMIN', 2026, 'o1', 'c2');
+UPDATE "User" SET "teamLeaderId" = 't1' WHERE id IN ('e1', 'e2');
+INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "updatedAt") VALUES ('sa', 'sa@x', 'p', 'Sam', 'Admin', 'sa', now());
+`
+
+const as = (id: string, role: string, companyId = "c1") => ({ user: withGrants({ id, role, companyId, name: `${role} ${id}` }) })
+const ADMIN = as("a1", "ADMIN")
+const LEADER = as("t1", "TEAM_LEADER")
+const OTHER_ADMIN = as("o1", "ADMIN", "c2")
+const EMPLOYEE = as("e3", "EMPLOYEE")
+const good = (userId: string, points = 8) => ({ userId, points, tags: ["ON_TIME"], note: "" })
+
+describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
+    const dbName = `rating_test_${Date.now()}`
+    let db: Client
+    let dbUrl = ""
+    let Rating: typeof import("@/lib/services/rating.service").RatingService
+    let Tasks: typeof import("@/lib/services/task.service").TaskService
+    let Obligations: typeof import("@/lib/services/obligation.service").ObligationService
+    let stillToRecur: typeof import("@/lib/services/obligation.service").stillToRecur
+    let prisma: typeof import("@/lib/prisma").prisma
+
+    const refusal = async (p: Promise<unknown>) => {
+        try {
+            await p
+        } catch (e) {
+            return (e as Error).message
+        }
+        throw new Error("Not refused")
+    }
+    const points = async (...ids: string[]) => (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id = ANY($1) ORDER BY id`, [ids])).rows.map(r => `${r.id} ${r.p}`)
+    const taskOf = async (id: string) => (await db.query(`SELECT status::text, "ratingDue" AS due, "paymentStatus"::text AS paid FROM "Task" WHERE id = $1`, [id])).rows[0]
+    const obligationOf = async (id: string) => (await db.query(`SELECT status, "ratingDue" AS due FROM "Obligation" WHERE id = $1`, [id])).rows[0]
+    /** A task handed in by these people, its cost and typed points as given. */
+    const task = async (id: string, people: string[], { cost = 0, difficulty = 5, status = "PENDING_CONFIRMATION", ratingDue = false, companyId = "c1" } = {}) => {
+        const shares = Object.fromEntries(people.map(p => [p, cost / people.length]))
+        await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt", "totalCost", "memberCosts", difficulty, "ratingDue")
+            VALUES ($1, $1, 'Made up', $2::"TaskStatus", now() + interval '3 days', $3, now(), $4, $5, $6, $7)`, [id, status, companyId, cost, JSON.stringify(shares), difficulty, ratingDue])
+        for (const p of people) await db.query(`INSERT INTO "_MultipleAssignees"("A", "B") VALUES ($1, $2)`, [id, p])
+    }
+    const obligation = async (id: string, people: string[], { recurrence = "ONE_TIME", status = "PENDING_CONFIRMATION" } = {}) => {
+        await db.query(`INSERT INTO "Obligation"(id, title, description, recurrence, deadline, status, "companyId", "updatedAt", difficulty)
+            VALUES ($1, $1, 'Made up', $2, now() + interval '3 days', $3, 'c1', now(), 4)`, [id, recurrence, status])
+        for (const p of people) await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ($1, $2)`, [id, p])
+    }
+
+    beforeAll(async () => {
+        const a = new Client({ connectionString: ADMIN_URL })
+        await a.connect()
+        await a.query(`CREATE DATABASE ${dbName}`)
+        await a.end()
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        dbUrl = url.toString()
+        db = new Client({ connectionString: dbUrl })
+        await db.connect()
+        for (const m of MIGRATIONS) {
+            await db.query(sql(m))
+            if (m === "20260920000000_team_leader") await db.query(PEOPLE)
+        }
+        process.env.POSTGRES_PRISMA_URL = url.toString()
+        Rating = (await import("@/lib/services/rating.service")).RatingService
+        Tasks = (await import("@/lib/services/task.service")).TaskService
+        const obligations = await import("@/lib/services/obligation.service")
+        Obligations = obligations.ObligationService
+        stillToRecur = obligations.stillToRecur
+        prisma = (await import("@/lib/prisma")).prisma
+    }, 180_000)
+
+    afterAll(async () => {
+        await prisma?.$disconnect()
+        await db?.end()
+        const a = new Client({ connectionString: ADMIN_URL })
+        await a.connect()
+        await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+        await a.end()
+    })
+
+    describe("a task", () => {
+        it("approved with nothing to pay waits for its rating, with no points given yet", async () => {
+            await task("free", ["e1"], { difficulty: 5 })
+            const before = await points("e1")
+            await Tasks.review("free", ADMIN, { status: "APPROVED" })
+            expect(await taskOf("free")).toMatchObject({ status: "AWAITING_RATING", due: true })
+            expect(await points("e1")).toEqual(before)
+        })
+
+        it("approved with a cost is paid first, then waits for its rating", async () => {
+            await task("costly", ["e2"], { cost: 120 })
+            await Tasks.review("costly", ADMIN, { status: "APPROVED" })
+            expect(await taskOf("costly")).toMatchObject({ status: "APPROVED", due: true })
+            await Tasks.updatePayment("costly", ADMIN, { paymentStatus: "PAID" })
+            expect(await taskOf("costly")).toMatchObject({ status: "AWAITING_RATING", paid: "PAID" })
+        })
+
+        it("paid again while it's being rated, waits for that rating and stays completed (review on PR 457)", async () => {
+            await task("twice", ["e2"], { cost: 120 })
+            await Tasks.review("twice", ADMIN, { status: "APPROVED" })
+            await Tasks.updatePayment("twice", ADMIN, { paymentStatus: "PAID" })
+            // A rating that holds the task, completes it and hasn't finished yet.
+            const rater = new Client({ connectionString: dbUrl })
+            await rater.connect()
+            try {
+                await rater.query("BEGIN")
+                await rater.query(`SELECT 1 FROM "Task" WHERE id = 'twice' FOR UPDATE`)
+                await rater.query(`INSERT INTO "WorkRating"(id, "taskId", "userId", points, tags, "ratedById") VALUES ('wr-twice', 'twice', 'e2', 7, ARRAY['ON_TIME'], 'a1')`)
+                await rater.query(`UPDATE "Task" SET status = 'COMPLETED' WHERE id = 'twice'`)
+                let done = false
+                const paying = Tasks.updatePayment("twice", ADMIN, { paymentStatus: "PAID" }).then(() => { done = true })
+                await new Promise(r => setTimeout(r, 400))
+                expect(done).toBe(false)
+                await rater.query("COMMIT")
+                await paying
+            } finally {
+                await rater.end()
+            }
+            expect(await taskOf("twice")).toMatchObject({ status: "COMPLETED", paid: "PAID" })
+        })
+
+        it("approved before ratings came in finishes as Completed when paid, as it did", async () => {
+            await task("old", ["e3"], { cost: 50, status: "APPROVED", ratingDue: false })
+            await Tasks.updatePayment("old", ADMIN, { paymentStatus: "PAID" })
+            expect(await taskOf("old")).toMatchObject({ status: "COMPLETED", due: false })
+        })
+
+        it("approved before ratings came in and reviewed again, gives back the points it was given", async () => {
+            await task("again", ["e3"], { cost: 50, status: "APPROVED", ratingDue: false, difficulty: 5 })
+            const before = Number((await points("e3"))[0].split(" ")[1])
+            await Tasks.review("again", ADMIN, { status: "REJECTED" })
+            expect(await taskOf("again")).toMatchObject({ status: "REJECTED", due: false })
+            expect(Number((await points("e3"))[0].split(" ")[1])).toBe(before - 5)
+        })
+
+        it("rated, each person gets their points once, it's completed, and each is told", async () => {
+            await task("pair", ["e1", "e2"])
+            await Tasks.review("pair", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "pair", ADMIN)
+            const before = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            await Rating.rate("TASK", "pair", ADMIN, [good("e1", 9), { userId: "e2", points: 3, tags: ["LATE"], note: "Send the draft a day earlier." }])
+            const after = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            expect(after).toEqual([before[0] + 9, before[1] + 3])
+            expect(await taskOf("pair")).toMatchObject({ status: "COMPLETED" })
+            const ratings = (await db.query(`SELECT "userId", points, tags, note, "ratedById" FROM "WorkRating" WHERE "taskId" = 'pair' ORDER BY "userId"`)).rows
+            expect(ratings).toEqual([
+                { userId: "e1", points: 9, tags: ["ON_TIME"], note: null, ratedById: "a1" },
+                { userId: "e2", points: 3, tags: ["LATE"], note: "Send the draft a day earlier.", ratedById: "a1" },
+            ])
+            const told = (await db.query(`SELECT "userId", type, "messageParams" AS params FROM "Notification" WHERE "relatedId" = 'pair' AND type = 'TASK_RATED' ORDER BY "userId"`)).rows
+            expect(told.map(n => [n.userId, n.params.points.key])).toEqual([["e1", "rating_points_9"], ["e2", "rating_points_3"]])
+            // Rate later is done with, and so is its reminder.
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'pair'`)).rows[0].n).toBe(0)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "AuditLog" WHERE action = 'RATE_TASK' AND "entityId" = 'pair'`)).rows[0].n).toBe(1)
+        })
+
+        it("rated by the Super Admin, keeps no rater, as they aren't one of the company's people", async () => {
+            await task("root", ["e1"])
+            await Tasks.review("root", ADMIN, { status: "APPROVED" })
+            await Rating.rate("TASK", "root", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } } as never, [good("e1")])
+            expect((await db.query(`SELECT "ratedById" FROM "WorkRating" WHERE "taskId" = 'root'`)).rows).toEqual([{ ratedById: null }])
+            expect(await taskOf("root")).toMatchObject({ status: "COMPLETED" })
+            // Kept as the Super Admin's, in the audit log.
+            expect((await db.query(`SELECT "userId", "superAdminId" FROM "AuditLog" WHERE action = 'RATE_TASK' AND "entityId" = 'root'`)).rows).toEqual([{ userId: null, superAdminId: "sa" }])
+        })
+
+        it("is refused a rating not awaited, by someone who may not, or that leaves anyone out", async () => {
+            await task("open", ["e1"], { status: "IN_PROGRESS" })
+            expect(await refusal(Rating.rate("TASK", "open", ADMIN, [good("e1")]))).toBe("RATING_NOT_AWAITING")
+            await task("ready", ["e1", "e3"])
+            await Tasks.review("ready", ADMIN, { status: "APPROVED" })
+            expect(await refusal(Rating.rate("TASK", "ready", EMPLOYEE, [good("e1"), good("e3")]))).toBe("RATING_NOT_ALLOWED")
+            expect(await refusal(Rating.rate("TASK", "ready", OTHER_ADMIN, [good("e1"), good("e3")]))).toBe("RATING_NOT_ALLOWED")
+            // Essam isn't in Tarek's team.
+            expect(await refusal(Rating.rate("TASK", "ready", LEADER, [good("e1"), good("e3")]))).toBe("RATING_NOT_ALLOWED")
+            expect(await refusal(Rating.rate("TASK", "ready", ADMIN, [good("e1")]))).toBe("RATINGS_NOT_EVERYONE")
+            expect(await refusal(Rating.rate("TASK", "ready", ADMIN, [good("e1"), { userId: "e3", points: 2, tags: [], note: " " }]))).toBe("RATING_NOTE_NEEDED")
+            expect(await refusal(Rating.rate("TASK", "nope", ADMIN, []))).toBe("TASK_NOT_FOUND")
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "taskId" = 'ready'`)).rows[0].n).toBe(0)
+            expect(await taskOf("ready")).toMatchObject({ status: "AWAITING_RATING" })
+        })
+
+        it("is rated by their team's leader where everyone on it is in the team", async () => {
+            await task("team", ["e1", "e2"])
+            await Tasks.review("team", ADMIN, { status: "APPROVED" })
+            await Rating.rate("TASK", "team", LEADER, [good("e1"), good("e2")])
+            expect(await taskOf("team")).toMatchObject({ status: "COMPLETED" })
+        })
+
+        it("is rated once by two raters at the same moment: the second is told it changed", async () => {
+            await task("race", ["e1"])
+            await Tasks.review("race", ADMIN, { status: "APPROVED" })
+            const before = await points("e1")
+            const results = await Promise.allSettled([
+                Rating.rate("TASK", "race", ADMIN, [good("e1", 6 + 1)]),
+                Rating.rate("TASK", "race", LEADER, [good("e1", 10)]),
+            ])
+            expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1)
+            expect(results.map(r => r.status === "rejected" ? (r.reason as Error).message : "ok").sort()).toEqual(["RATING_NOT_AWAITING", "ok"])
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "taskId" = 'race'`)).rows[0].n).toBe(1)
+            const gained = Number((await points("e1"))[0].split(" ")[1]) - Number(before[0].split(" ")[1])
+            expect([7, 10]).toContain(gained)
+        })
+
+        it("rated, then marked unpaid, is still decided: it isn't reviewed again and keeps its points (review on PR 457)", async () => {
+            await task("unpaid", ["e2"], { cost: 90 })
+            await Tasks.review("unpaid", ADMIN, { status: "APPROVED" })
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PAID" })
+            await Rating.rate("TASK", "unpaid", ADMIN, [good("e2", 7)])
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PENDING_PAYMENT" })
+            expect(await taskOf("unpaid")).toMatchObject({ status: "APPROVED", due: true })
+            const rated = await points("e2")
+            expect(await refusal(Tasks.review("unpaid", ADMIN, { status: "REJECTED" }))).toBe("TASK_ALREADY_DECIDED")
+            expect(await refusal(Tasks.review("unpaid", ADMIN, { status: "APPROVED" }))).toBe("TASK_ALREADY_DECIDED")
+            expect(await points("e2")).toEqual(rated)
+            expect(await taskOf("unpaid")).toMatchObject({ status: "APPROVED", due: true })
+            // Paid again, it's completed, as it was.
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PAID" })
+            expect(await taskOf("unpaid")).toMatchObject({ status: "COMPLETED", due: true })
+        })
+
+        it("decided, isn't reviewed again", async () => {
+            expect(await refusal(Tasks.review("race", ADMIN, { status: "REJECTED" }))).toBe("TASK_ALREADY_DECIDED")
+            expect(await refusal(Tasks.review("free", ADMIN, { status: "APPROVED" }))).toBe("TASK_ALREADY_DECIDED")
+        })
+
+        it("reverted by the Super Admin, takes back the points its ratings gave", async () => {
+            const before = await points("e1", "e2")
+            await Tasks.revert("team", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            expect(await taskOf("team")).toMatchObject({ status: "IN_PROGRESS", due: false })
+            const after = await points("e1", "e2")
+            expect(after.map(r => Number(r.split(" ")[1]))).toEqual(before.map(r => Number(r.split(" ")[1]) - 8))
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "taskId" = 'team'`)).rows[0].n).toBe(0)
+        })
+
+        it("reverted while awaiting its rating, drops any Rate later", async () => {
+            await task("back", ["e1"])
+            await Tasks.review("back", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "back", ADMIN)
+            await Tasks.revert("back", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            expect(await taskOf("back")).toMatchObject({ status: "IN_PROGRESS", due: false })
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'back'`)).rows[0].n).toBe(0)
+        })
+
+        it("reverted, waits for a rating being given at that moment, and takes it back too (review on PR 457)", async () => {
+            await task("held", ["e3"])
+            await Tasks.review("held", ADMIN, { status: "APPROVED" })
+            const before = await points("e3")
+            // A rating that holds the task and hasn't finished yet.
+            const rater = new Client({ connectionString: dbUrl })
+            await rater.connect()
+            try {
+                await rater.query("BEGIN")
+                await rater.query(`SELECT 1 FROM "Task" WHERE id = 'held' FOR UPDATE`)
+                let done = false
+                const taking = Tasks.revert("held", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }).then(() => { done = true })
+                await new Promise(r => setTimeout(r, 400))
+                expect(done).toBe(false)
+                await rater.query(`INSERT INTO "WorkRating"(id, "taskId", "userId", points, tags, "ratedById") VALUES ('wr-held', 'held', 'e3', 7, ARRAY['ON_TIME'], 'a1')`)
+                await rater.query(`UPDATE "User" SET "totalDifficultyPoints" = "totalDifficultyPoints" + 7 WHERE id = 'e3'`)
+                await rater.query("COMMIT")
+                await taking
+            } finally {
+                await rater.end()
+            }
+            expect(await taskOf("held")).toMatchObject({ status: "IN_PROGRESS", due: false })
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "taskId" = 'held'`)).rows[0].n).toBe(0)
+            expect(await points("e3")).toEqual(before)
+        })
+
+        it("deleted, takes back the points its ratings gave", async () => {
+            await task("gone", ["e3"])
+            await Tasks.review("gone", ADMIN, { status: "APPROVED" })
+            const before = await points("e3")
+            await Rating.rate("TASK", "gone", ADMIN, [good("e3", 7)])
+            await Tasks.delete("gone", ADMIN)
+            expect(await points("e3")).toEqual(before)
+        })
+    })
+
+    describe("an obligation", () => {
+        it("approved waits for its rating, then rated is completed with each person's points", async () => {
+            await obligation("vat", ["e1"])
+            await Obligations.update("vat", { status: "APPROVED" }, ADMIN)
+            expect(await obligationOf("vat")).toEqual({ status: "AWAITING_RATING", due: true })
+            const before = await points("e1")
+            await Rating.rate("OBLIGATION", "vat", ADMIN, [good("e1", 6 + 2)])
+            expect(await obligationOf("vat")).toEqual({ status: "COMPLETED", due: true })
+            expect(Number((await points("e1"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) + 8)
+            expect((await db.query(`SELECT type FROM "Notification" WHERE "relatedId" = 'vat' AND "userId" = 'e1' AND type = 'OBLIGATION_RATED'`)).rows).toHaveLength(1)
+        })
+
+        it("waiting for its rating, is completed only by it, and its assignee can't complete it", async () => {
+            await obligation("lic", ["e3"])
+            await Obligations.update("lic", { status: "APPROVED" }, ADMIN)
+            expect(await refusal(Obligations.update("lic", { status: "COMPLETED" }, ADMIN))).toBe("OBLIGATION_AWAITING_RATING")
+            expect(await refusal(Obligations.update("lic", { status: "COMPLETED" }, EMPLOYEE))).toBe("ONLY_MANAGERS_DECIDE")
+        })
+
+        it("waits for its rating only by being approved, not when it's sent as waiting (review on PR 457)", async () => {
+            await obligation("skip", ["e3"])
+            expect(await refusal(Obligations.update("skip", { status: "AWAITING_RATING" }, ADMIN))).toBe("OBLIGATION_RATED_BY_APPROVING")
+            expect(await obligationOf("skip")).toEqual({ status: "PENDING_CONFIRMATION", due: false })
+            // Rated, it isn't sent back to waiting either: approving again does that.
+            await Obligations.update("skip", { status: "APPROVED" }, ADMIN)
+            await Rating.rate("OBLIGATION", "skip", ADMIN, [good("e3", 7)])
+            expect(await refusal(Obligations.update("skip", { status: "AWAITING_RATING" }, ADMIN))).toBe("OBLIGATION_RATED_BY_APPROVING")
+            expect(await obligationOf("skip")).toEqual({ status: "COMPLETED", due: true })
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "obligationId" = 'skip'`)).rows[0].n).toBe(1)
+        })
+
+        it("moved back once approved, isn't rated work any more", async () => {
+            await obligation("undo", ["e3"])
+            await Obligations.update("undo", { status: "APPROVED" }, ADMIN)
+            await Obligations.update("undo", { status: "IN_PROGRESS" }, ADMIN)
+            expect(await obligationOf("undo")).toEqual({ status: "IN_PROGRESS", due: false })
+        })
+
+        it("rated, then moved back or rejected, takes back the points its ratings gave (review on PR 457)", async () => {
+            for (const [id, to] of [["back", "IN_PROGRESS"], ["refused", "REJECTED"]] as const) {
+                await obligation(id, ["e3"])
+                await Obligations.update(id, { status: "APPROVED" }, ADMIN)
+                const before = await points("e3")
+                await Rating.rate("OBLIGATION", id, ADMIN, [good("e3", 7)])
+                await Obligations.update(id, { status: to }, ADMIN)
+                expect(await obligationOf(id)).toEqual({ status: to, due: false })
+                expect(await points("e3")).toEqual(before)
+                expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = $1`, [id])).rows).toHaveLength(0)
+            }
+        })
+
+        it("rated, then approved again, waits for a new rating with the old one's points taken back", async () => {
+            await obligation("again", ["e3"])
+            await Obligations.update("again", { status: "APPROVED" }, ADMIN)
+            const before = await points("e3")
+            await Rating.rate("OBLIGATION", "again", ADMIN, [good("e3", 7)])
+            await Obligations.update("again", { status: "APPROVED" }, ADMIN)
+            expect(await obligationOf("again")).toEqual({ status: "AWAITING_RATING", due: true })
+            expect(await points("e3")).toEqual(before)
+            await Rating.rate("OBLIGATION", "again", ADMIN, [good("e3", 8)])
+            expect(Number((await points("e3"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) + 8)
+        })
+
+        it("rated, then archived, keeps its points", async () => {
+            await obligation("kept", ["e3"])
+            await Obligations.update("kept", { status: "APPROVED" }, ADMIN)
+            await Rating.rate("OBLIGATION", "kept", ADMIN, [good("e3", 7)])
+            const rated = await points("e3")
+            await Obligations.update("kept", { status: "ARCHIVED" }, ADMIN)
+            expect(await points("e3")).toEqual(rated)
+            expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = 'kept'`)).rows).toHaveLength(1)
+        })
+
+        it("repeating, has its next one made once it's awaiting its rating, as once approved", async () => {
+            await obligation("monthly", ["e2"], { recurrence: "MONTHLY" })
+            await Obligations.update("monthly", { status: "APPROVED" }, ADMIN)
+            const due = await stillToRecur(prisma, { id: "monthly" })
+            expect(due.map(d => d.obl.id)).toEqual(["monthly"])
+        })
+
+        it("deleted, takes back the points its ratings gave", async () => {
+            await obligation("filed", ["e3"])
+            await Obligations.update("filed", { status: "APPROVED" }, ADMIN)
+            const before = await points("e3")
+            await Rating.rate("OBLIGATION", "filed", ADMIN, [good("e3", 9)])
+            await Obligations.delete("filed", ADMIN)
+            expect(await points("e3")).toEqual(before)
+        })
+
+        it("reverted, takes back the points its ratings gave", async () => {
+            const before = await points("e1")
+            await Obligations.revert("vat", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            expect(await obligationOf("vat")).toEqual({ status: "IN_PROGRESS", due: false })
+            expect(Number((await points("e1"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) - 8)
+        })
+    })
+
+    describe("Rate later", () => {
+        it("asks for one reminder the next morning, sent once while it's still waiting", async () => {
+            await task("later", ["e2"])
+            await Tasks.review("later", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "later", ADMIN)
+            await Rating.later("TASK", "later", ADMIN)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'later'`)).rows[0].n).toBe(1)
+            // Not before the run after it was asked for.
+            expect(await Rating.remind(new Date(Date.now() - 60_000))).toBe(0)
+            const tomorrow = new Date(Date.now() + 86_400_000)
+            // Two runs at once send it once.
+            const [one, two] = await Promise.all([Rating.remind(tomorrow), Rating.remind(tomorrow)])
+            expect(one + two).toBeGreaterThanOrEqual(1)
+            const reminded = (await db.query(`SELECT "messageParams" AS params FROM "Notification" WHERE "relatedId" = 'later' AND "userId" = 'a1' AND type = 'TASK_RATING_REMINDER'`)).rows
+            expect(reminded.map(r => r.params.title)).toEqual(["later"])
+            expect(await Rating.remind(tomorrow)).toBe(0)
+        })
+
+        it("asked for just before a morning's run, waits for the next morning's (review on PR 457)", async () => {
+            await task("early", ["e2"])
+            await Tasks.review("early", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "early", ADMIN)
+            await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-12-01T05:59:00Z' WHERE "taskId" = 'early'`)
+            const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'early' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
+            // That morning's run, a minute later: not yet, and still asked for.
+            await Rating.remind(new Date("2026-12-01T06:00:00Z"))
+            expect(await reminders()).toBe(0)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'early'`)).rows[0].n).toBe(1)
+            // The next morning's.
+            await Rating.remind(new Date("2026-12-02T06:00:00Z"))
+            expect(await reminders()).toBe(1)
+        })
+
+        it("counts the morning by the company's own day, not UTC's (review on PR 457)", async () => {
+            // The company's calendar is Cairo's, as a company's is unless it chose another.
+            expect((await db.query(`SELECT timezone FROM "Company" WHERE id = 'c1'`)).rows[0].timezone).toBe("Africa/Cairo")
+            await task("cairo", ["e2"])
+            await Tasks.review("cairo", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "cairo", ADMIN)
+            // 00:30 on 1 December in Cairo, still 30 November in UTC.
+            await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-11-30T22:30:00Z' WHERE "taskId" = 'cairo'`)
+            const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'cairo' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
+            await Rating.remind(new Date("2026-12-01T06:00:00Z"))
+            expect(await reminders()).toBe(0)
+            await Rating.remind(new Date("2026-12-02T06:00:00Z"))
+            expect(await reminders()).toBe(1)
+        })
+
+        it("is dropped, not sent, once it's rated meanwhile", async () => {
+            await task("meanwhile", ["e1"])
+            await Tasks.review("meanwhile", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "meanwhile", LEADER)
+            await db.query(`UPDATE "Task" SET status = 'COMPLETED' WHERE id = 'meanwhile'`)
+            await Rating.remind(new Date(Date.now() + 86_400_000))
+            expect((await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'meanwhile' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n).toBe(0)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'meanwhile'`)).rows[0].n).toBe(0)
+        })
+
+        it("isn't the Super Admin's, nor anyone's who may not rate it", async () => {
+            await task("asked", ["e1"])
+            await Tasks.review("asked", ADMIN, { status: "APPROVED" })
+            expect(await refusal(Rating.later("TASK", "asked", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } } as never))).toBe("RATING_LATER_NOT_OFFERED")
+            expect(await refusal(Rating.later("TASK", "asked", EMPLOYEE))).toBe("RATING_NOT_ALLOWED")
+        })
+    })
+
+    describe("what people see", () => {
+        it("is everyone's for whoever may rate it, one's own for the person rated, as the company shows it, and nobody else's", async () => {
+            const admin = await Rating.pageFor("TASK", "pair", ADMIN.user)
+            expect(admin?.ratings.map(r => [r.userId, r.points, r.note])).toEqual([["e1", 9, null], ["e2", 3, "Send the draft a day earlier."]])
+            expect(admin?.ratings[0].ratedBy).toMatchObject({ firstName: "Amal" })
+            expect(admin?.mayRate).toBe(false)
+            const eman = await Rating.pageFor("TASK", "pair", as("e2", "EMPLOYEE").user)
+            expect(eman?.ratings).toMatchObject([{ userId: "e2", points: 3, tags: ["LATE"], note: "Send the draft a day earlier." }])
+            await db.query(`UPDATE "Company" SET "ratingDetailsShown" = false WHERE id = 'c1'`)
+            try {
+                const only = await Rating.pageFor("TASK", "pair", as("e2", "EMPLOYEE").user)
+                expect(only?.ratings).toMatchObject([{ userId: "e2", points: 3, tags: [], note: null }])
+            } finally {
+                await db.query(`UPDATE "Company" SET "ratingDetailsShown" = true WHERE id = 'c1'`)
+            }
+            expect((await Rating.pageFor("TASK", "pair", EMPLOYEE.user))?.ratings).toEqual([])
+        })
+
+        it("says whoever may rate it now, and whether they chose Rate later", async () => {
+            const page = await Rating.pageFor("TASK", "asked", ADMIN.user)
+            expect(page).toMatchObject({ mayRate: true, later: false, ratings: [] })
+            await Rating.later("TASK", "asked", ADMIN)
+            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, later: true })
+            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, later: false })
+        })
+
+        it("offers Rate later to whoever may rate it now, but not the Super Admin (review on PR 457)", async () => {
+            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, mayDefer: true })
+            expect(await Rating.pageFor("TASK", "asked", { id: "sa", role: "SUPER_ADMIN" })).toMatchObject({ mayRate: true, mayDefer: false })
+            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, mayDefer: false })
+        })
+
+        it("counts what's waiting for each person's rating, only what they may rate", async () => {
+            const admin = await Rating.waitingFor(ADMIN.user)
+            const waiting = Number((await db.query(`SELECT count(*)::int AS n FROM "Task" WHERE status = 'AWAITING_RATING' AND "companyId" = 'c1'`)).rows[0].n)
+            expect(admin.tasks).toBe(waiting)
+            expect(admin.obligations).toBe(2)
+            // Tarek's team only: Ehab's and Eman's, not Essam's.
+            const leader = await Rating.waitingFor(LEADER.user)
+            expect(leader.tasks).toBeLessThan(admin.tasks)
+            expect(await Rating.waitingFor(EMPLOYEE.user)).toEqual({ tasks: 0, obligations: 0 })
+        })
+
+        it("adds up someone's month, by their company's day", async () => {
+            const month = await Rating.monthFor("e2", "Africa/Cairo")
+            expect(month.count).toBeGreaterThanOrEqual(1)
+            expect(month.recent[0]).toMatchObject({ title: expect.any(String), points: expect.any(Number) })
+            expect(month.points).toBe(month.recent.reduce((s, r) => s + r.points, 0))
+        })
+    })
+
+    describe("the table", () => {
+        it("keeps a rating to its rules whatever writes it", async () => {
+            const insert = (values: string) => db.query(`INSERT INTO "WorkRating"(id, "taskId", "obligationId", "userId", points, tags, note) VALUES ${values}`)
+            await expect(insert(`('x1', 'pair', NULL, 'e3', 0, '{}', 'Too low')`)).rejects.toThrow(/WorkRating_points/)
+            await expect(insert(`('x2', 'pair', NULL, 'e3', 11, '{}', NULL)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(insert(`('x3', 'pair', NULL, 'e3', 3, '{}', NULL)`)).rejects.toThrow(/WorkRating_note/)
+            await expect(insert(`('x9', 'pair', NULL, 'e3', 8, '{}', '${"x".repeat(1001)}')`)).rejects.toThrow(/WorkRating_note/)
+            await expect(insert(`('x10', 'pair', NULL, 'e3', 8, '{}', '')`)).rejects.toThrow(/WorkRating_note/)
+            await expect(insert(`('x4', 'pair', NULL, 'e3', 8, '{LATE}', NULL)`)).rejects.toThrow(/WorkRating_tags/)
+            await expect(insert(`('x5', 'pair', NULL, 'e3', 5, '{ON_TIME}', NULL)`)).rejects.toThrow(/WorkRating_tags/)
+            await expect(insert(`('x6', 'pair', 'vat', 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
+            await expect(insert(`('x7', NULL, NULL, 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
+            await expect(insert(`('x8', 'pair', NULL, 'e1', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_taskId_userId_key/)
+            const rls = (await db.query(`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('WorkRating', 'RatingLater') ORDER BY relname`)).rows
+            expect(rls).toEqual([{ relname: "RatingLater", relrowsecurity: true }, { relname: "WorkRating", relrowsecurity: true }])
+        })
+    })
+})

@@ -85,11 +85,10 @@ describe("reviewing a task", () => {
         expect((await review({ status: "COMPLETED", difficulty: 3 })).status).toBe(200)
     })
 
-    it("with a difficulty from 0 to 10, as a new task has", async () => {
-        expect((await review({ status: "COMPLETED", difficulty: -5 })).status).toBe(400)
-        expect((await review({ status: "COMPLETED", difficulty: 1000000 })).status).toBe(400)
-        expect((await review({ status: "COMPLETED", difficulty: "3" })).status).toBe(400)
-        expect((await review({ status: "COMPLETED", difficulty: 10 })).status).toBe(200)
+    // Points come from its rating once it's done (LATER_CHANGES_PLAN.md §7.6):
+    // a difficulty sent with a review is passed over, whatever it is.
+    it("with no points of its own: a difficulty sent is passed over", async () => {
+        for (const difficulty of [-5, 1000000, "3", 10]) expect((await review({ status: "COMPLETED", difficulty })).status).toBe(200)
     })
 })
 

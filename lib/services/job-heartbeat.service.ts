@@ -20,6 +20,7 @@ export const SCHEDULED_JOBS = [
     { job: "acting-roles", label: "Acting roles", everyHours: 24 },
     { job: "access-reviews", label: "Access reviews", everyHours: 24 },
     { job: "attendance", label: "Attendance days", everyHours: 24 },
+    { job: "ratings", label: "Rating reminders", everyHours: 24 },
     // Every five minutes, which Vercel's Hobby plan can't schedule: fired from
     // outside (mobile/README.md, "Reminders"), so it is late here until that is set up.
     { job: "check-in-reminder", label: "Check-in reminders", everyHours: 1, firedBy: "external" },

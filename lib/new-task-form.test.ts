@@ -51,17 +51,18 @@ describe("Create task", () => {
 
     it("labels every field, with how much of a title and description is used", async () => {
         const html = await form()
-        for (const label of ["title_label", "description_label", "assignees_label", "deadline_label", "difficulty"]) {
+        for (const label of ["title_label", "description_label", "assignees_label", "deadline_label"]) {
             expect(html).toMatch(new RegExp(`class="ui-label"[^>]*>${label}<`))
         }
         expect(html.match(/ui_characters_used/g)?.length).toBe(2)
-        expect(html).toContain("points_hint")
+        // No points: they come from the rating once it's done (LATER_CHANGES_PLAN.md §7.6).
+        expect(html).not.toContain("points_hint")
     })
 
     it("names its fields, keeps autofill out of them, and lets a description run in its own direction (web interface audit)", async () => {
         const html = await form()
         expect(html.match(/<textarea[^>]*name="description"[^>]*>/)?.[0]).toContain('dir="auto"')
-        expect(html.match(/<input[^>]*name="difficulty"[^>]*>/)?.[0]).toMatch(/autocomplete="off"/i)
+        expect(html).not.toMatch(/<input[^>]*name="difficulty"/)
     })
 
     it("picks the deadline from a field like the others", async () => {

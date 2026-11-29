@@ -1947,6 +1947,83 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
     or fewer.
   - **Shipped tonight with 9c and the names' last steps,** as stacked PRs
     (below, §7.8).
+- **The build** (one PR, built on 9c's, `DESIGN.md` first):
+  - **Kept:** a table of ratings, one row a person and a task or an
+    obligation: their points, the tags picked, the note, who rated and
+    when, held to the rules by checks of its own (1 to 10, a note for 4
+    or fewer, the tags that go with the points), row-level security on.
+  - **Which work is rated:** a task or an obligation approved from now on
+    is marked as rated work. Paid, a task marked so waits for its rating;
+    one approved before finishes as Completed, as it did. Points no longer
+    move with a status for rated work: they're added once, with the
+    ratings, and taken back if it's deleted or reverted.
+  - **The new status:** Awaiting rating, added to a task's statuses and to
+    an obligation's. A repeating obligation's next one is made once it's
+    awaiting rating, as once it's approved.
+  - **Permissions:** Rate tasks and Rate obligations, new codes; every
+    role holding Review submitted tasks, or Approve or reject
+    obligations, given them at the same scope by migration, and the role
+    templates naming those, as #439 did.
+  - **Rate later** keeps who chose it, for which work; a morning run sends
+    each their reminder once, if it's still waiting.
+  - **What people see:** a company setting, their points with the tags
+    and the note unless changed.
+  - **Found while building it** (`DESIGN.md` §5.5, 099ed504):
+    - **The Super Admin** may rate any work, as they may approve it. A
+      rating they give keeps no rater (they're not one of the company's
+      people) and reads "Rated on". Rate later is refused for them: the
+      reminder is a notification, which doesn't reach them.
+    - **An obligation's assignee** no longer marks it completed, which
+      the server still let them do though no screen offered it: it would
+      skip its approval and its rating. Awaiting its rating, only the
+      rating completes it.
+    - **The bulk template** keeps its Points column, hidden and empty, so
+      the columns after it stay where they were and a file made before is
+      read as it was, its points passed over.
+    - **Typed points** show on the page only for work approved before
+      ratings; rated work's points are its ratings.
+    - **A rating is refused** if the work has moved on, or someone else
+      rated it first, and the page is drawn again.
+  - **Codex's review on #457:**
+    - **A rated obligation moved back or rejected** isn't rated work any
+      more, and its ratings, with the points they gave, are taken back.
+      Approved again, it waits for a new rating, the old one taken back
+      first. Archived, it keeps them.
+    - **A rated task marked unpaid** is back to Approved but still
+      decided: it isn't reviewed again, which would have undone the
+      rating and left its points. Paid again, it's completed.
+    - **Waiting for your rating** is on someone's own dashboard too, under
+      Needs your review: someone may rate obligations without seeing
+      others' tasks, and had no way to see what waited for them.
+    - **Rate later after Rate now** folds the card into the note again;
+      Rate now had kept it open.
+  - **Codex's second review on #457:**
+    - **An obligation waits for its rating only by being approved.** Sent
+      as waiting directly, it's refused ("Approve it instead"): it would
+      have waited with no rating due, and, once rated, been sent back
+      without its ratings taken back.
+    - **Taking ratings back holds the work first**, as rating does. A
+      rating given at the same moment as the work is deleted or reverted
+      finishes first, and is taken back with the rest, not left behind
+      with its points.
+    - **Rate later isn't offered to the Super Admin.** It reminds someone
+      in the company, so the button isn't on their card; the server
+      already refused it.
+  - **Codex's third review on #457:**
+    - **Paying a task holds it first**, as Mark all as paid and rating do.
+      Paid again while it's being rated, it waits for the rating, then
+      stays completed; before, it went back to waiting for a rating that
+      could never be saved.
+    - **Someone added to the work while the card is open** gets an empty
+      draft, not rated yet, and Send ratings waits for them. Before, the
+      card broke.
+  - **Codex's fourth review on #457:**
+    - **A team's rating tile opens the team's obligations.** Seen for a
+      team, Obligations opens on one's own, which never wait for one's
+      rating; the tile now opens the team's tab.
+    - **Rate later waits for the next morning,** as the card says. One
+      asked for just before the 06:00 UTC run went out a minute later; now
+      only those asked for on an earlier day, the company's day, are sent.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -2916,6 +2993,68 @@ in the company's settings turns it on or off.
    those who work outside? Everyone is suggested to start with.
 7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
    As meant, when the employee went straight to the client?
+
+### 7.25 A cost with no task (Proposed)
+
+The owner, 29 November, brainstorming: "i want to add a feature that a
+user can add a cost that is not connected to any client with a button in
+the cost page". Today every cost is a task's: it's added on the task, and
+checked when the task is reviewed.
+
+**Decided by the owner (29 November):**
+- **Add cost,** a button on the Costs page, for a cost with no task and
+  no client. Kept on its own, not with a task's costs: it's never linked
+  to a task, then or later.
+- **A person's own money,** spent and to be paid back. Not the company's
+  own costs, such as rent or a bill, with nobody to pay back: those would
+  be a feature of their own, later if wanted.
+- **For oneself only:** whoever adds one is the one paid back. Add cost
+  doesn't ask who it's for. (This replaces "and whoever pays costs, for
+  someone else", decided first.)
+- **What it asks:** the amount, the date, what it was for, and the
+  receipt.
+- **Approved first:** waiting for approval, then approved or rejected,
+  then paid. A task's costs are checked when the task is reviewed; these
+  are checked on their own, so nobody adds one and simply expects the
+  money back.
+- **Paid back:** from their custody, part or all of it, as a task's costs
+  can be; in cash; or on the next payslip.
+- **A receipt above an amount:** in Company settings, "A receipt is
+  needed from: ___". Under it, none is needed; at it or over it, Send for
+  approval waits until a photo or a PDF of the receipt is attached, and
+  says so under the field. 0 is for every cost, empty for none. Whoever
+  approves it sees the receipt beside it.
+- **Seeing one's own:** a permission of its own opens the Costs page with
+  only their own costs on it.
+
+**Suggested, for the owner to check:**
+1. **On one's own costs page:** their task costs too, not only these, as
+   both are theirs.
+2. **Where:** a tab of its own in the Costs page's lists, Expenses, beside
+   Employee costs, Charged to clients and Custody.
+3. **The permissions,** each in the role editor's Costs:
+   - Add own expenses, which is also seeing one's own costs, given to
+     every role by its migration, so everyone can, until it's unticked;
+   - Approve expenses, for the team or the whole company, nobody
+     approving their own;
+   - Pay expenses, for the whole company, which moves money.
+   - The last two given to every role holding Pay task costs, at its
+     scope, by their migration, as rating was given (§7.6).
+4. **Before it's decided:** its owner may change it or withdraw it; once
+   approved or rejected, not.
+5. **Rejected:** with a reason, which its owner sees.
+6. **Told:** whoever may approve it, when one is sent; its owner, when it's
+   approved, rejected, or paid.
+7. **On the payslip:** added to the next month not approved yet, as a
+   line of its own, Expenses paid back, and marked paid once that month's
+   payroll is approved.
+8. **A contract's end:** one approved and not paid yet is paid on the
+   final settlement, as owed to them; one still waiting is decided first.
+9. **The amount and date:** more than 0, two decimals at most; the date
+   not in the future.
+
+**Then:** the owner checks the above, a mockup of Add cost, the Expenses
+tab and approving, and `DESIGN.md` first, then the build.
 
 ### 7.26 The home page's overview, for whoever manages others (Done)
 
@@ -3957,6 +4096,40 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   contract was open refuse the ending, to be worked out again. The
   company's deductions are read in an order that never changes, the id
   last.
+- **2026-11-29:** Rating finished work (§7.6): `DESIGN.md` written first
+  (9e88de35), and how it's built planned: a table of ratings held to its
+  rules, work approved from now on marked as rated, Awaiting rating as a
+  status, the two permissions given by migration, Rate later's reminder
+  from a morning run, and the company's setting.
+- **2026-11-29:** Rating finished work (§7.6), found while building it:
+  the Super Admin rates without Rate later; an obligation's assignee no
+  longer marks it completed; the bulk template's Points column hidden and
+  empty; typed points shown only for work approved before ratings; a
+  rating refused once the work has moved on.
+- **2026-11-29:** A cost with no task (§7.25), Proposed: the owner's
+  answers saved (approved first, paid from custody or on the payslip,
+  added for oneself or by whoever pays costs, never linked to a task, a
+  permission to see one's own on the Costs page), with three still open.
+- **2026-11-29:** A cost with no task (§7.25), more of the owner's
+  answers: a person's own money only, for oneself only (Add cost doesn't
+  ask who it's for), and a receipt needed from an amount the company
+  sets. The rest of the plan suggested, for the owner to check.
+- **2026-11-29:** §7.6, Codex's review on #457: a rated obligation moved
+  back, rejected or approved again has its ratings and points taken back
+  (archived, it keeps them); a rated task marked unpaid isn't reviewed
+  again; what waits for one's rating is on one's own dashboard too; and
+  Rate later after Rate now folds the card again. 8 controls.
+- **2026-11-29:** §7.6, Codex's second review on #457: an obligation
+  waits for its rating only by being approved; taking ratings back holds
+  the work first, so a rating given at that moment is taken back too; and
+  Rate later isn't on the Super Admin's card. 14 controls.
+- **2026-11-29:** §7.6, Codex's third review on #457: paying a task holds
+  it first, so paying again during a rating leaves it completed; and the
+  card takes in someone added to the work while it's open. 17 controls.
+- **2026-11-29:** §7.6, Codex's fourth review on #457: a team's rating
+  tile opens the team's obligations; and Rate later asked for just before
+  the morning's run waits for the next morning's, by the company's day.
+  20 controls.
 - **2026-11-29:** §7.26 added and done. The home page's overview was shown to
   anyone holding View tasks, so a company that gave it to its Employee role
   showed its employees the overview, with the whole company's bonuses and

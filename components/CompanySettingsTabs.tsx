@@ -18,6 +18,7 @@ import HighRiskCard from '@/components/HighRiskCard'
 import TerminalsSetupCard from '@/components/TerminalsSetupCard'
 import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
+import RatingsShownCard from '@/components/RatingsShownCard'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
@@ -77,6 +78,7 @@ export type CompanySettings = {
     terminalsDirectAllowed?: boolean
     /** Whether each person sees what's left of their own permission hours (LATER_CHANGES_PLAN.md §7.18). */
     permissionLeftShown?: boolean
+    ratingDetailsShown?: boolean
     moduleLabels: unknown
     moduleIcons: unknown
     logoUrl: string | null
@@ -194,6 +196,8 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                             superAdmin={superAdmin}
                             onSaved={onSaved}
                         />
+                        {/* What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6). */}
+                        <RatingsShownCard companyId={companyId} detailsShown={company.ratingDetailsShown !== false} readOnly={readOnly} onSaved={onSaved} />
                     </>
                 )}
 

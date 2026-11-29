@@ -8,6 +8,7 @@ import TaskDetailClient, { TaskNotFound } from "./client"
 import { can } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
 import type { CostRow } from '@/lib/task-costs'
+import { RatingService } from '@/lib/services/rating.service'
 
 export default async function TaskDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -112,5 +113,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         currentUserName={(session?.user as any)?.name}
         isRestricted={isRestricted}
         costNamesFromList={!!task.company?.costNamesFromListOnly}
+        // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
+        rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
     />
 }

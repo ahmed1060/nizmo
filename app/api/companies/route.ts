@@ -26,6 +26,8 @@ export const GET = withStandardHandler(async (req, session) => {
                 terminalsSetupByCompany: true, terminalsDirectAllowed: true,
                 // Whether each person sees what's left of their permission hours (LATER_CHANGES_PLAN.md §7.18).
                 permissionLeftShown: true,
+                // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
+                ratingDetailsShown: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
                 payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).

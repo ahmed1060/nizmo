@@ -31,7 +31,6 @@ type ObligationRow = {
     title: string
     status: string
     deadline: string | Date
-    difficulty: number
     /** ONE_TIME, DAILY, WEEKLY, MONTHLY or YEARLY. */
     recurrence?: string | null
     createdAt: string | Date
@@ -66,10 +65,10 @@ const SORTS = {
 type SortKey = keyof typeof SORTS
 
 /** In progress first, then waiting for review, then not started, then done. */
-const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'REJECTED', 'COMPLETED']
-const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED']
+const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'COMPLETED']
+const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses an obligation is decided in: past its deadline in any other, it's overdue. */
-const DECIDED = ['COMPLETED', 'APPROVED', 'REJECTED']
+const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
 const time = (d: string | Date) => new Date(d).getTime()
 
@@ -152,7 +151,6 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         ? t('list_status_by').replace('{name}', decidedByName(o.lastStatusUpdateBy))
         : null
     const due = (o: ObligationRow) => <DueDate overdue={overdue(o)}><SafeDate date={o.deadline} locale={locale} format="short" /></DueDate>
-    const points = (o: ObligationRow) => <span className="ui-chip">{countOf(t, locale, o.difficulty ?? 0, 'pts')}</span>
     // What's next for whoever it's for: starting it, going on with it.
     const action = (o: ObligationRow) => {
         const label = !mine(o) ? t('view_obligation') : o.status === 'PENDING' ? t('start_obligation') : o.status === 'IN_PROGRESS' ? t('continue_obligation') : t('open_obligation')
@@ -164,7 +162,6 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         { key: 'obligation', header: t('obligations_col_obligation'), cell: o => <ItemTitle title={title(o)} details={[...(client(o) ? [{ icon: StorefrontIcon, text: <bdi>{client(o)}</bdi> }] : []), ...(recurs(o) ? [{ icon: RepeatIcon, text: recurs(o) }] : [])]} /> },
         { key: 'who', header: t('assignees_label'), cell: who },
         { key: 'deadline', header: t('deadline_label'), cell: due },
-        { key: 'points', header: t('difficulty'), cell: points },
         {
             key: 'status', header: t('status_label'), cell: o => (
                 <>
@@ -250,7 +247,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                             ...(decidedBy(o) ? [{ icon: UserCheckIcon, text: <bdi>{decidedBy(o)}</bdi> }] : []),
                         ]}
                         // What's next is on a phone's card too, where the table isn't shown.
-                        foot={<>{due(o)}<span className="ui-row-actions">{points(o)}{action(o)}</span></>}
+                        foot={<>{due(o)}<span className="ui-row-actions">{action(o)}</span></>}
                     />
                 )}
                 footer={<Pager page={page} pageCount={totalPages} onPage={p => go({ page: String(p) })} summary={countOf(t, locale, total, 'obligations')} />}

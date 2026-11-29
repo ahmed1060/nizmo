@@ -85,6 +85,16 @@ const GIVEN_TO_HOLDERS = [
     return { permission: given[1], scope: given[2], holding: given[3] }
 })
 
+// And those giving one to every role holding another at the scope it holds
+// that at: Rate tasks to whoever reviews submitted tasks, Rate obligations to
+// whoever approves or rejects them (LATER_CHANGES_PLAN.md §7.6).
+const GIVEN_AT_ITS_SCOPE = ["20270209000001_rate_permissions"].flatMap(name => {
+    const sql = readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
+    const given = [...sql.matchAll(/SELECT g\."roleId", '([a-z_.]+)', g\."scope"\s+FROM "RoleGrant" g WHERE g\."permission" = '([a-z_.]+)'/g)]
+    if (given.length === 0) throw new Error(`${name}'s grants weren't found`)
+    return given.map(([, permission, holding]) => ({ permission, holding }))
+})
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -99,6 +109,12 @@ function seeded(): Record<string, Record<string, string>> {
     // where Manage locations was, as it ran first in production.
     const holds = (grants: Record<string, string>, holding: string) => !!grants[holding] || Object.keys(grants).some(old => (SPLIT_INTO[old] ?? []).includes(holding))
     for (const grants of Object.values(out)) for (const { permission, scope, holding } of GIVEN_TO_HOLDERS) if (holds(grants, holding)) grants[permission] = scope
+    // Its scope as held, itself or as the permission a split made it a part of.
+    const scopeOf = (grants: Record<string, string>, holding: string) => grants[holding] ?? Object.entries(grants).find(([old]) => (SPLIT_INTO[old] ?? []).includes(holding))?.[1]
+    for (const grants of Object.values(out)) for (const { permission, holding } of GIVEN_AT_ITS_SCOPE) {
+        const scope = scopeOf(grants, holding)
+        if (scope) grants[permission] = scope
+    }
     return out
 }
 

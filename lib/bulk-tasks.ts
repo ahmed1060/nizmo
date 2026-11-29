@@ -21,9 +21,6 @@ import type { TranslationKey } from './translations'
 /** The fewest characters a task's title and description take, as the server has it. */
 export const TASK_TITLE_MIN = 3
 export const TASK_DESCRIPTION_MIN = 10
-/** A task's difficulty is a whole number of points from 0 to this. */
-export const TASK_DIFFICULTY_MAX = 10
-
 export type BulkRow = {
     /** Its row in the file, to be found there, which also keys it in the list. */
     line: number
@@ -42,11 +39,10 @@ export type BulkRow = {
     deadline: string
     /** What the file had for its deadline when it wasn't a date, until one is picked. */
     unreadDeadline: string
-    difficulty: number
 }
 
-/** A row's fields, in the order its form has them. */
-export const BULK_FIELDS = ['title', 'description', 'client', 'location', 'assignees', 'deadline', 'difficulty'] as const
+/** A row's fields, in the order its form has them. No points: they come from the rating (LATER_CHANGES_PLAN.md §7.6). */
+export const BULK_FIELDS = ['title', 'description', 'client', 'location', 'assignees', 'deadline'] as const
 export type BulkField = typeof BULK_FIELDS[number]
 
 /** What's wrong, and what the file had where that helps find it. */
@@ -79,10 +75,6 @@ export function rowMistakes(row: BulkRow, places: BulkPlace[], now: number): Bul
     else if (!deadline) mistakes.deadline = { key: 'bulk_deadline_none' }
     else if (Number.isNaN(deadline.getTime())) mistakes.deadline = { key: 'bulk_deadline_unread', detail: row.deadline }
     else if (deadline < earliestDeadline(now)) mistakes.deadline = { key: 'bulk_deadline_soon' }
-
-    if (!Number.isInteger(row.difficulty) || row.difficulty < 0 || row.difficulty > TASK_DIFFICULTY_MAX) {
-        mistakes.difficulty = { key: 'bulk_difficulty_range' }
-    }
 
     return mistakes
 }
@@ -223,22 +215,18 @@ export function readDeadline(date: unknown, time: unknown): { deadline: string; 
     return { deadline: new Date(day.y, day.m - 1, day.d, at.h, at.min).toISOString(), unread: '' }
 }
 
-/** Its difficulty: empty is 0, and one in words is kept as no number, for the review to say. */
-function readPoints(cell: unknown): number {
-    if (empty(cell)) return 0
-    if (typeof cell === 'number') return cell
-    const written = cellText(String(cell))
-    return /^-?\d+$/.test(written) ? Number(written) : Number.NaN
-}
+/** The column that held a task's points, G, before they came from the rating (§7.6): passed over, in a file of either template. */
+const POINTS_COLUMN = 6
 
 /**
  * A row of the file, in the template's columns: title, description,
- * client, people, date, time, points, location. Its people are found by
+ * client, people, date, time, then the hidden column points were in, then
+ * location. Its people are found by
  * username, written as the template's list has them, "Name (username)", or
  * typed, several split by commas.
  */
 function readRow({ line, cells }: SheetRow, { people, clients, sheet, places }: ReadContext): BulkRow {
-    const [title, description, clientCell, peopleCell, date, time, points, locationCell] = cells
+    const [title, description, clientCell, peopleCell, date, time, , locationCell] = cells
     const usernames = text(peopleCell).split(',').map(piece => {
         const trimmed = piece.trim()
         const listed = /\(([^)]+)\)\s*$/.exec(trimmed)
@@ -271,7 +259,6 @@ function readRow({ line, cells }: SheetRow, { people, clients, sheet, places }: 
         unknownPeople,
         deadline,
         unreadDeadline: unread,
-        difficulty: readPoints(points),
     }
 }
 
@@ -281,7 +268,8 @@ function readRow({ line, cells }: SheetRow, { people, clients, sheet, places }: 
  * the review to say so: it was dropped with nothing said.
  */
 export function readRows(sheetRows: SheetRow[], context: ReadContext): { rows: BulkRow[] } | { problem: 'none' | 'too_many' } {
-    const filled = sheetRows.filter(r => r.line >= BULK_FIRST_ROW && r.cells.slice(0, 8).some(cell => !empty(cell)))
+    // A row with only points in it is as good as empty: they're passed over.
+    const filled = sheetRows.filter(r => r.line >= BULK_FIRST_ROW && r.cells.slice(0, 8).some((cell, i) => i !== POINTS_COLUMN && !empty(cell)))
     if (filled.length === 0) return { problem: 'none' }
     if (filled.length > BULK_MAX_ROWS) return { problem: 'too_many' }
     return { rows: filled.map(row => readRow(row, context)) }
@@ -304,7 +292,6 @@ export function rowToSend(row: BulkRow) {
         description: row.description,
         assigneeIds: row.assigneeIds,
         deadline: row.deadline,
-        difficulty: row.difficulty,
         clientId: row.clientId ?? undefined,
         locationId: row.locationId,
     }

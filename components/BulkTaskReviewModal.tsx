@@ -20,7 +20,7 @@ import { TASK_DESCRIPTION_MAX, TASK_TITLE_MAX } from '@/lib/new-task'
 import type { TranslationKey } from '@/lib/translations'
 import {
     createTasks, mistakesInOrder, rowMistakes, rowToSend, withClient, withDeadline, withLocation, withPeople, withoutUnknownPeople, withRowBack,
-    TASK_DIFFICULTY_MAX, type BulkField, type BulkMistake, type BulkMistakes, type BulkRow, type RemovedRow,
+    type BulkField, type BulkMistake, type BulkMistakes, type BulkRow, type RemovedRow,
 } from '@/lib/bulk-tasks'
 
 type Client = { id: string; name: string; nameAr?: string | null }
@@ -355,14 +355,6 @@ export function BulkRowFields({ row, onChange, people, onRetryPeople, retryingPe
             </div>
             <DateTimePicker label={t('deadline_label')} value={row.deadline} onChange={v => onChange(withDeadline(row, v))}
                 min={earliestDeadline(now).toISOString()} error={said('deadline')} />
-            <Field label={t('difficulty')} hint={t('points_hint')} error={said('difficulty')}>{p => (
-                <TextInput {...p} name="difficulty" type="number" inputMode="numeric" autoComplete="off" min={0} max={TASK_DIFFICULTY_MAX}
-                    value={Number.isNaN(row.difficulty) ? '' : String(row.difficulty)}
-                    onChange={e => {
-                        const typed = parseInt(e.target.value, 10)
-                        onChange({ ...row, difficulty: Number.isNaN(typed) ? Number.NaN : Math.min(Math.max(typed, 0), TASK_DIFFICULTY_MAX) })
-                    }} />
-            )}</Field>
         </div>
     )
 }

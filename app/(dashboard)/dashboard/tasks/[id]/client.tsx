@@ -29,6 +29,8 @@ import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { decidedByName } from '@/lib/decided-by'
 import { countOf } from '@/lib/plural'
+import { holdsTypedPoints, isApproved, type RatingPage } from '@/lib/rating'
+import WorkRating from '@/components/rating/WorkRating'
 import { locationLabel } from '@/lib/locations'
 import { parseTaskLocation } from '@/lib/task-place'
 import { googleMapsLink } from '@/lib/attendance/geo'
@@ -36,7 +38,7 @@ import { RECEIPT_ACCEPT, RECEIPTS_FOLDER } from '@/lib/task-costs'
 import type { TranslationKey } from '@/lib/translations'
 
 /** Done with: decided, and nothing more is handed in. */
-const DECIDED = ['APPROVED', 'COMPLETED', 'REJECTED']
+const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 
 // Transfer task's refusals over the cash advance money held for the task, in the page's language (CLIENTS_PLAN.md §7.9, 7h).
 const TRANSFER_REFUSALS: Record<string, TranslationKey> = {
@@ -63,7 +65,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -75,6 +77,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     isRestricted: boolean
     /** Its company names costs from the saved list only (CLIENTS_PLAN.md §6.9). */
     costNamesFromList?: boolean
+    /** Its rating, as this person may see it (LATER_CHANGES_PLAN.md §7.6). */
+    rating?: RatingPage | null
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
@@ -102,7 +106,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         titleEntryId: (src.titleEntryId ?? null) as string | null,
         description: src.description,
         deadline: src.deadline,
-        difficulty: src.difficulty,
         clientId: src.clientId ?? '',
         locationId: src.locationId ?? '',
     })
@@ -157,7 +160,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const [editFieldErrors, setEditFieldErrors] = useState({ title: '', description: '', locationId: '' })
     const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
     const [reviewAction, setReviewAction] = useState<'APPROVED' | 'REJECTED' | null>(null)
-    const [reviewDifficulty, setReviewDifficulty] = useState(initialTask.difficulty)
     const [submittingReview, setSubmittingReview] = useState(false)
     const [diffField, setDiffField] = useState<'title' | 'description' | null>(null)
     const [isEditedPersistent, setIsEditedPersistent] = useState(initialTask.isEdited)
@@ -178,7 +180,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         setTask(initialTask)
         setExistingAttachments(attachmentsOf(initialTask))
         if (!isEditing) setEditForm(editFormFrom(initialTask))
-        if (!isReviewModalOpen) setReviewDifficulty(initialTask.difficulty)
     })
 
     // Changed elsewhere, as by its being assigned, submitted or reviewed, it
@@ -435,7 +436,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             try {
                 // Only auto-save if employee interaction is active and not already submitted or finalized
                 const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
-                if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED'].includes(task.status)) {
+                if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
                     await handleUpload(true, true)
                 }
             } finally {
@@ -451,7 +452,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     }, [task.status, userRole, userId, note, costEntries, location, task.assignees, handleUpload, seesOthersTasks])
 
     const handleCaptureLocation = async () => {
-        if (['PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED'].includes(task.status)) {
+        if (['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
             showToast(t('cannot_edit_submitted_task'), 'error')
             return
         }
@@ -595,7 +596,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
     const handleApprove = () => {
         setReviewAction('APPROVED')
-        setReviewDifficulty(task.difficulty)
         setIsReviewModalOpen(true)
     }
 
@@ -604,17 +604,17 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         setIsReviewModalOpen(true)
     }
 
-    const submitReview = async (forcedStatus?: string, forcedDifficulty?: number) => {
+    // Approved, it's rated once done: no points are given here (LATER_CHANGES_PLAN.md §7.6).
+    const submitReview = async (forcedStatus?: string) => {
         if (submittingReview) return
         setSubmittingReview(true)
 
         const action = forcedStatus || reviewAction
-        const diff = forcedDifficulty !== undefined ? forcedDifficulty : reviewDifficulty
 
         try {
             const res = await fetch(`/api/tasks/${task.id}/review`, {
                 method: 'POST',
-                body: JSON.stringify({ action, difficulty: diff }),
+                body: JSON.stringify({ action }),
                 headers: { 'Content-Type': 'application/json' }
             })
 
@@ -685,15 +685,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
-    const isTransferredTask = () => {
-        try {
-            const logs = (Array.isArray(task.comments) ? task.comments : [])
-            return Array.isArray(logs) && logs.some((l: any) => l.type === 'TASK_TRANSFERRED')
-        } catch { return false }
-    }
-
     const handleEditClick = () => {
-        if (['APPROVED', 'COMPLETED', 'REJECTED'].includes(task.status)) {
+        if (['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
             showToast(t('cannot_edit_submitted_task'), 'error')
             return
         }
@@ -859,7 +852,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
         : undefined
     // Its costs, once it's done, are paid or waiting to be.
-    const owesCosts = task.totalCost !== undefined && task.totalCost > 0 && (task.status === 'APPROVED' || task.status === 'COMPLETED')
+    const owesCosts = task.totalCost !== undefined && task.totalCost > 0 && isApproved(task.status)
     const deleted = (task.assignees ?? []).filter((a: any) => a.status === 'DELETED')
     // Each in the page's language, or the one they have (PR 413).
     const names = (task.assignees ?? []).map((a: any) => personName(a, locale))
@@ -877,7 +870,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         ...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
             ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t('mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
             : []),
-        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'
+        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).
@@ -910,6 +903,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     )
                     : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}
             />
+
+            {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
+            <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} />
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
             {deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && (
@@ -957,7 +953,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     ...(task.client?.name && !place?.ofClient ? [{ label: t('client_label'), value: <bdi>{clientName(task.client, locale)}</bdi> }] : []),
                     { label: t('assigned_by'), value: creatorName ? <bdi>{creatorName}</bdi> : t('role_super_admin') },
                     { label: t('deadline_label'), value: <DueDate overdue={isOverdue}><SafeDate date={task.deadline} locale={locale} /></DueDate> },
-                    { label: t('points_label_plural'), value: countOf(t, locale, task.difficulty ?? 0, 'pts') },
+                    // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
+                    ...(holdsTypedPoints(task.status, !!task.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, task.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: names.length ? <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> : t('no_assignee') },
                 ]} />
             </Card>
@@ -1009,7 +1006,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     />
 
                     {/* What whoever it's for hands in, while they're working on it. */}
-                    {(!seesOthersTasks || isOnTask) && !['APPROVED', 'COMPLETED', 'PENDING_CONFIRMATION', 'REJECTED'].includes(task.status) && (
+                    {(!seesOthersTasks || isOnTask) && !['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'PENDING_CONFIRMATION', 'REJECTED'].includes(task.status) && (
                         <TaskSubmissionForm
                             pendingFiles={pendingFiles}
                             onAddFiles={handleFiles}
@@ -1042,7 +1039,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     )}
 
                     {/* Handed in or done with: whoever it's for is told where it stands. */}
-                    {(!seesOthersTasks || isOnTask) && ['PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED'].includes(task.status) && (
+                    {(!seesOthersTasks || isOnTask) && ['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status) && (
                         <Card>
                             <p className="ui-hint">{task.status === 'PENDING_CONFIRMATION' ? t('pending_confirmation_msg') : t('task_finalized_msg')}</p>
                         </Card>
@@ -1094,9 +1091,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 isReviewModalOpen={isReviewModalOpen}
                 setIsReviewModalOpen={setIsReviewModalOpen}
                 reviewAction={reviewAction}
-                isTransferredTask={isTransferredTask}
-                reviewDifficulty={reviewDifficulty}
-                setReviewDifficulty={setReviewDifficulty}
                 submittingReview={submittingReview}
                 onSubmitReview={() => submitReview()}
 

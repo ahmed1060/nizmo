@@ -32,6 +32,8 @@ enum UserStatus {
   ARCHIVED
 }
 
+/// AWAITING_RATING: approved, and paid where it had a cost, waiting for its
+/// rating (LATER_CHANGES_PLAN.md §7.6).
 enum TaskStatus {
   PENDING
   IN_PROGRESS
@@ -39,6 +41,7 @@ enum TaskStatus {
   APPROVED
   REJECTED
   COMPLETED
+  AWAITING_RATING
 }
 
 /// The saved lists a company keeps (CLIENTS_PLAN.md §5).
@@ -356,6 +359,9 @@ model Company {
   companyHolidays      CompanyHoliday[]
   holidayExclusions    CompanyHolidayExclusion[]
   publicHolidaysChanges PublicHolidaysChange[]
+  /// What people see of their own ratings: their points with the tags and the note, or
+  /// their points only (LATER_CHANGES_PLAN.md §7.6).
+  ratingDetailsShown   Boolean                   @default(true)
   finalSettlements     FinalSettlement[]
   createdAt            DateTime                  @default(now())
   updatedAt            DateTime                  @updatedAt
@@ -620,6 +626,10 @@ model User {
   tasks                      Task[]                  @relation("MultipleAssignees")
   obligations                Obligation[]            @relation("ObligationAssignees")
   createdObligations         Obligation[]            @relation("ObligationCreatedBy")
+  /// Their ratings for work they were on, and the ones they gave (LATER_CHANGES_PLAN.md §7.6).
+  ratingsReceived            WorkRating[]            @relation("RatingOf")
+  ratingsGiven               WorkRating[]            @relation("RatingBy")
+  ratingLater                RatingLater[]
   SalaryChange               SalaryChange[]
   EmploymentEvent            EmploymentEvent[]
   /// Each time they're an owner (LATER_CHANGES_PLAN.md §7.3, PR 426).
@@ -738,6 +748,8 @@ model Task {
   // (CLIENTS_PLAN.md §5); `title` keeps it as it was typed. None for one typed
   // without picking, and for every task from before the lists.
   titleEntryId        String?
+  /// Approved since ratings came in, so its points come from them (LATER_CHANGES_PLAN.md §7.6).
+  ratingDue           Boolean           @default(false)
   company             Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   client              Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
   place               Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -750,6 +762,9 @@ model Task {
   advanceEntries      CashAdvanceEntry[] @relation("AdvanceOnTask")
   /// Cash advance money given for it (§7.9).
   advancesFor         CashAdvanceEntry[] @relation("AdvanceForTask")
+  /// Each person's rating, once it's rated (LATER_CHANGES_PLAN.md §7.6).
+  ratings             WorkRating[]
+  ratingLater         RatingLater[]
 
   @@index([createdBy])
   @@index([companyId])
@@ -1038,11 +1053,53 @@ model Obligation {
   /// The client it's done for, optional, as a task's is (LATER_CHANGES_PLAN.md §7.7, 7a).
   clientId           String?
   client             Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  /// Approved since ratings came in, so its points come from them (LATER_CHANGES_PLAN.md §7.6).
+  ratingDue          Boolean              @default(false)
+  ratings            WorkRating[]
+  ratingLater        RatingLater[]
 
   @@index([status])
   @@index([companyId])
   @@index([createdAt])
   @@index([clientId])
+}
+
+/// One person's rating for their part in a task or an obligation (LATER_CHANGES_PLAN.md §7.6):
+/// 1 to 10 points, the tags that go with them, and a note, needed for 4 or fewer. Held to those
+/// by the table's checks; never changed once it's sent.
+model WorkRating {
+  id           String      @id @default(uuid())
+  taskId       String?
+  obligationId String?
+  userId       String
+  points       Int
+  tags         String[]    @default([])
+  note         String?
+  ratedById    String?
+  createdAt    DateTime    @default(now())
+  task         Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  obligation   Obligation? @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+  user         User        @relation("RatingOf", fields: [userId], references: [id], onDelete: Cascade)
+  ratedBy      User?       @relation("RatingBy", fields: [ratedById], references: [id], onDelete: SetNull)
+
+  @@unique([taskId, userId])
+  @@unique([obligationId, userId])
+  @@index([userId, createdAt])
+}
+
+/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6).
+model RatingLater {
+  id           String      @id @default(uuid())
+  userId       String
+  taskId       String?
+  obligationId String?
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task         Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  obligation   Obligation? @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
+  @@unique([userId, obligationId])
 }
 
 model SalaryRecord {

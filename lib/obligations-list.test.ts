@@ -69,7 +69,8 @@ describe("the Obligations list", () => {
         expect(html).toContain('href="/dashboard/obligations/o1"')
         expect(html).toContain("recurrence_yearly")
         expect(html).toContain("Mona Adel")
-        expect(html).toContain("count_pts_other")
+        // No points: they come from the rating (LATER_CHANGES_PLAN.md §7.6).
+        expect(html).not.toContain("count_pts_other")
         expect(html).toContain("status_pending")
         expect(html).not.toContain("title-button")
     })

@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Dialog, Field, TextInput } from '@/components/ui'
+import { Button, Dialog } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useBusyAction } from '@/lib/useBusyAction'
 
@@ -18,9 +18,6 @@ interface TaskConfirmModalsProps {
     isReviewModalOpen: boolean
     setIsReviewModalOpen: (v: boolean) => void
     reviewAction: 'APPROVED' | 'REJECTED' | null
-    isTransferredTask: () => boolean
-    reviewDifficulty: number
-    setReviewDifficulty: (v: number) => void
     submittingReview: boolean
     onSubmitReview: () => void
 
@@ -48,7 +45,7 @@ interface TaskConfirmModalsProps {
 
 export default function TaskConfirmModals({
     showDeleteConfirm, setShowDeleteConfirm, onDelete,
-    isReviewModalOpen, setIsReviewModalOpen, reviewAction, isTransferredTask, reviewDifficulty, setReviewDifficulty, submittingReview, onSubmitReview,
+    isReviewModalOpen, setIsReviewModalOpen, reviewAction, submittingReview, onSubmitReview,
     showSubmitConfirm, setShowSubmitConfirm, onConfirmSubmit,
     itemToDelete, setItemToDelete, onConfirmDeleteItem,
     locationToDelete, setLocationToDelete, onConfirmDeleteLocation,
@@ -57,7 +54,6 @@ export default function TaskConfirmModals({
     const { t } = useLanguage()
     const action = useBusyAction()
     const approving = reviewAction === 'APPROVED'
-    const transferred = isReviewModalOpen && isTransferredTask()
 
     return (
         <>
@@ -73,7 +69,7 @@ export default function TaskConfirmModals({
                 <p>{t('delete_task_warning')}</p>
             </Dialog>
 
-            {/* Approving gives it its points; one transferred has them checked first. */}
+            {/* Approving gives no points: the rating does, once it's done (LATER_CHANGES_PLAN.md §7.6). */}
             <Dialog
                 open={isReviewModalOpen}
                 onClose={() => setIsReviewModalOpen(false)}
@@ -86,11 +82,6 @@ export default function TaskConfirmModals({
                 </>}
             >
                 <p>{approving ? t('task_approve_body') : t('task_reject_body')}</p>
-                {transferred && (
-                    <Field label={t('points_label')} hint={t('task_transferred_points_hint')}>{p => (
-                        <TextInput {...p} type="number" inputMode="numeric" name="points" autoComplete="off" min={0} max={100} value={reviewDifficulty} onChange={e => setReviewDifficulty(parseInt(e.target.value) || 0)} />
-                    )}</Field>
-                )}
             </Dialog>
 
             <Dialog
