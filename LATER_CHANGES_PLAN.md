@@ -1968,6 +1968,22 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
     each their reminder once, if it's still waiting.
   - **What people see:** a company setting, their points with the tags
     and the note unless changed.
+  - **Found while building it** (`DESIGN.md` §5.5, 099ed504):
+    - **The Super Admin** may rate any work, as they may approve it. A
+      rating they give keeps no rater (they're not one of the company's
+      people) and reads "Rated on". Rate later is refused for them: the
+      reminder is a notification, which doesn't reach them.
+    - **An obligation's assignee** no longer marks it completed, which
+      the server still let them do though no screen offered it: it would
+      skip its approval and its rating. Awaiting its rating, only the
+      rating completes it.
+    - **The bulk template** keeps its Points column, hidden and empty, so
+      the columns after it stay where they were and a file made before is
+      read as it was, its points passed over.
+    - **Typed points** show on the page only for work approved before
+      ratings; rated work's points are its ratings.
+    - **A rating is refused** if the work has moved on, or someone else
+      rated it first, and the page is drawn again.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -3948,3 +3964,8 @@ in the company's settings turns it on or off.
   rules, work approved from now on marked as rated, Awaiting rating as a
   status, the two permissions given by migration, Rate later's reminder
   from a morning run, and the company's setting.
+- **2026-11-29:** Rating finished work (§7.6), found while building it:
+  the Super Admin rates without Rate later; an obligation's assignee no
+  longer marks it completed; the bulk template's Points column hidden and
+  empty; typed points shown only for work approved before ratings; a
+  rating refused once the work has moved on.
