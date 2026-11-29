@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
 import { serializeAccess, type Bundle } from "./features/bundles"
 import { withGrants } from "./permissions/test-actors"
+import { encodeGrants } from "./permissions/grants"
 
 /**
  * The dashboard, by what the company's package includes (DESIGN.md §5.5,
@@ -13,7 +14,7 @@ import { withGrants } from "./permissions/test-actors"
  * task in its header.
  */
 
-const state = vi.hoisted(() => ({ session: null as unknown, read: [] as string[] }))
+const state = vi.hoisted(() => ({ session: null as unknown, read: [] as string[], payWhere: null as unknown }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -33,7 +34,7 @@ vi.mock("@/lib/prisma", () => {
                 findMany: read("task.findMany", []),
             },
             salaryRecord: {
-                aggregate: read("salaryRecord.aggregate", { _sum: { bonusDays: 1, deductions: 2 } }),
+                aggregate: async (args: { where: unknown }) => { state.read.push("salaryRecord.aggregate"); state.payWhere = args.where; return { _sum: { bonusDays: 1, deductions: 2 } } },
                 findUnique: read("salaryRecord.findUnique", { bonusDays: 1, deductions: 2 }),
             },
             dayOffRequest: {
@@ -162,5 +163,50 @@ describe("one's own dashboard", () => {
         expect(html).toContain(section(en.credit_overview))
         expect(html).toContain(section(en.my_day_off_request))
         for (const read of ["task.groupBy", "task.findMany", "obligation.findMany"]) expect(state.read).not.toContain(read)
+    })
+})
+
+// A company may give any role a permission the home page reads (production,
+// 28 Nov): an Employee role given View tasks for the company was shown the
+// Admin overview, with the company's bonuses and deductions and Create new
+// task. The overview is for whoever manages others; each part of it asks for
+// its own permission.
+describe("a role the company changed", () => {
+    const custom = (role: Who, grants: Record<string, string>) => ({
+        user: { id: ids[role], role, companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) },
+    })
+
+    it("an Employee who may view the company's tasks still has their own dashboard", async () => {
+        const html = await home(custom("EMPLOYEE", { "tasks.view": "COMPANY", "records.view": "COMPANY", "dayoff.request": "OWN" }))
+        expect(html).not.toContain(en.admin_overview)
+        expect(html).toContain(en.hello_name.replace("{name}", "Amal"))
+        expect(html).not.toMatch(tile(en.team_bonuses))
+        expect(html).not.toMatch(tile(en.team_deductions))
+        expect(html).not.toContain('href="/dashboard/tasks/new"')
+        expect(state.read).not.toContain("salaryRecord.aggregate")
+        // Their own pay, as on anyone's own dashboard.
+        expect(html).toMatch(tile(en.bonus))
+    })
+
+    it("someone who reviews tasks has the overview, but Create new task only if they may create one", async () => {
+        const html = await home(custom("TEAM_LEADER", { "tasks.view": "TEAM", "tasks.review": "TEAM", "employees.view": "TEAM" }))
+        expect(html).toContain(en.team_performance)
+        expect(html).toMatch(tile(en.pending_task_reviews))
+        expect(html).not.toContain('href="/dashboard/tasks/new"')
+        const creator = await home(custom("TEAM_LEADER", { "tasks.view": "TEAM", "tasks.create": "TEAM", "locations.view": "COMPANY", "employees.view": "TEAM" }))
+        expect(creator).toContain('href="/dashboard/tasks/new"')
+    })
+
+    it("a Team Leader who may view the company's tasks sees only their team's bonuses and deductions", async () => {
+        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "TEAM" }))
+        expect(html).toMatch(tile(en.team_bonuses))
+        expect(state.payWhere).toEqual({ month: expect.any(Number), year: expect.any(Number), user: { companyId: "c1", OR: [{ teamLeaderId: "t1" }, { id: "t1" }] } })
+    })
+
+    it("someone who may view tasks but sees nobody else has no one's bonuses", async () => {
+        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "tasks.review": "COMPANY" }))
+        expect(html).toContain(en.admin_overview)
+        expect(html).not.toMatch(tile(en.team_bonuses))
+        expect(state.read).not.toContain("salaryRecord.aggregate")
     })
 })

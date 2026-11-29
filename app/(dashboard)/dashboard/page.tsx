@@ -121,7 +121,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     // The overview is for whoever sees others' tasks — company-wide or, for a
     // Team Leader, their team's. Everyone else gets their own dashboard below.
-    if (can(viewer, 'tasks.view')) {
+    // Holding View tasks alone isn't managing anyone: a company may give it to
+    // its Employee role so they see the company's tasks, and they keep their
+    // own dashboard (production, 28 Nov). The overview is for whoever reviews
+    // others' work or sees others in the company.
+    const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))
+    if (managesOthers) {
         // Super Admin System Overview (when no specific company is selected)
         if (userRole === 'SUPER_ADMIN' && !companyId) {
             // "Needs Attention" — the things a super admin would otherwise
@@ -200,6 +205,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // this role — the label was a promise the query did not keep, and the
         // numbers would otherwise disagree with the lists underneath them.
         const baseWhere: any = finalCompanyId ? { companyId: finalCompanyId } : {}
+        // Others' bonuses and deductions go with seeing those people, as far
+        // as they're seen: a role may view the company's tasks and only its
+        // team's people.
+        const teamPay = pay && can(viewer, 'employees.view')
         if (scopesToTeam(viewer, 'tasks.view')) and(baseWhere, assignedToTeamWhere(userId))
 
         // "Needs Your Review" — approval queues this person can act on: each
@@ -220,11 +229,11 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 _count: true
             }) : Promise.resolve([]),
             // Salary aggregates for the company
-            pay ? prisma.salaryRecord.aggregate({
+            teamPay ? prisma.salaryRecord.aggregate({
                 where: {
                     month: currentMonth,
                     year: currentYear,
-                    user: scopesToTeam(viewer, 'tasks.view')
+                    user: scopesToTeam(viewer, 'employees.view')
                         ? { companyId: finalCompanyId, ...teamMemberWhere(userId) }
                         : (finalCompanyId ? { companyId: finalCompanyId } : {})
                 },
@@ -253,9 +262,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const completedTasks = taskStats.find(s => s.status === 'COMPLETED')?._count || 0
         const reviewTasks = taskStats.find(s => s.status === 'PENDING_CONFIRMATION')?._count || 0
         const mayAdd = can(viewer, 'employees.create')
+        const mayCreateTask = tasks && can(viewer, 'tasks.create')
         const totals = [
             ...(tasks ? [{ label: t('task_completion'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
-            ...(pay ? [
+            ...(teamPay ? [
                 { label: t('team_bonuses'), value: days(Number(salaryStats?._sum.bonusDays || 0)), note: t('total_this_month') },
                 { label: t('team_deductions'), value: days(Number(salaryStats?._sum.deductions || 0)), note: t('total_this_month') },
             ] : []),
@@ -273,8 +283,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <PageHeader
                     title={tasksTeamOnly ? t('team_performance') : t('admin_overview')}
                     subtitle={t('dashboard_subtitle' as any)}
-                    action={tasks || mayAdd ? <>
-                        {tasks && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
+                    action={mayCreateTask || mayAdd ? <>
+                        {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                         {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
                     </> : undefined}
                 />
