@@ -2972,6 +2972,9 @@ These are built once, in the building-blocks PR, and every page uses them
     - Picked, the settlement is worked out again for it, and End contract
       waits for its figures, as it does for a date: the figure confirmed
       is the figure recorded.
+    - One approved while End contract is open, with none there before:
+      ending is refused, the settlement is worked out again, and the
+      choice shows, "Pick what happens to what's left." under it.
   - **What the settlement shows** (Document, above): taken, a line under
     what's taken from it, "Less: salary advances", after the debts, with
     To be paid after it, the one approved first taken first. Whatever
@@ -2983,11 +2986,16 @@ These are built once, in the building-blocks PR, and every page uses them
   - **On the salary advance:**
     - taken in full, it's repaid, and the card says "Taken by the final
       settlement", "6,666.68 EGP, on 30 November 2026", the last working
-      day;
+      day, Paid back counting what payslips took before it, as for one
+      settled early;
     - taken in part, the card says what it took, and what's left stays
       owed: no payroll takes any more of it, reinstated or not;
     - kept, nothing on it changes: no payslip takes an installment once
-      they've left, and reinstated, payroll takes them again.
+      they've left, and reinstated, payroll takes them again;
+    - settled by the next payroll before: kept, while payroll may take it,
+      before they've left or reinstated, it's still settled so, all
+      that's left taken in one line; taken, or kept once they've left, it
+      isn't the payroll's any more, and is marked received.
   - **Owed,** taken in part, or kept once they've left: its badge says
     "Owed", and in place of Next installment, "Owed", "Since their
     contract ended on 30 November 2026". Settle early offers the two
@@ -4325,3 +4333,8 @@ changed:
   advances"; each answer's hint once it's picked, as a choice's is; and
   Settle early saying what's left after the final settlement took part of
   it.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  review on #455 (§5.5): taken in full, Paid back counts what payslips
+  took before the final settlement did; one settled by the next payroll
+  and kept stays so while payroll may take it; and one approved while End
+  contract is open is asked about once ending is refused.
