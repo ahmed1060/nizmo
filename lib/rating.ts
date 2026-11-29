@@ -62,6 +62,15 @@ export function pickPoints(draft: RatingDraft, points: number): RatingDraft {
 }
 
 /** Whether the card may be sent: everyone has points, and each note needed is written, none too long. */
+/**
+ * Each person's draft, in their order: the one kept for them, or an empty one
+ * for someone the card didn't open with, added to the work since (review on
+ * PR 457).
+ */
+export function draftsFor(people: { id: string }[], drafts: Record<string, RatingDraft>): RatingDraft[] {
+    return people.map(p => drafts[p.id] ?? { points: null, tags: [], note: '' })
+}
+
 export function ratingsReady(drafts: RatingDraft[]): boolean {
     return drafts.length > 0 && drafts.every(d => {
         const note = d.note.trim()
