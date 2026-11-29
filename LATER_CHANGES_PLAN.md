@@ -1833,6 +1833,21 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        the payroll's any more, so it's marked received; and the
        settlement's figures are said without the currency, "Less: salary
        advances", as its lines are.
+     - **Codex's review on #455,** four findings, all fixed:
+       - **Settled by the next payroll, then kept:** while payroll may
+         still take it, before they've left or reinstated, it's still
+         shown and checked as settled so, as payroll takes all that's
+         left. Only taken, or kept once they've left, isn't it the
+         payroll's any more.
+       - **Taken in full, the installments payslips took are kept:** the
+         installment the final settlement took it from is kept on the
+         salary advance (a new column, in a migration of its own, only
+         added), so Paid back doesn't count what the settlement took too.
+       - **One approved while End contract is open:** ending is refused
+         as unanswered, and the settlement is worked out again, so the
+         question shows, with what's wrong under it.
+       - **The settlement's figures aren't left busy** once they're
+         worked out for the date and the answer picked.
      - **The owner's answers, 29 November:**
        - kept going, what's left stays on the salary advance, owed since
          their contract ended, and Settle early's received in cash or by
@@ -3751,3 +3766,12 @@ in the company's settings turns it on or off.
   the salary advance, marked received with Settle early. 75 controls, a
   flow of 37 checks in English and Arabic, and the full check clean. Its
   PR opens once #454 is merged.
+- **2026-11-29:** #454 in production: the deploy READY on 518e94df, CI on
+  main green, and no runtime errors. Its migration finished: how one was
+  settled and where its next installment was moved are there, and both
+  Admin roles hold Manage salary advances. No salary advances yet.
+- **2026-11-29:** Codex's four findings on #455 planned: one settled by
+  the next payroll and kept stays so while payroll may take it; taken in
+  full, the installments payslips took are kept; one approved while End
+  contract is open is asked about; and the settlement's figures aren't
+  left busy.
