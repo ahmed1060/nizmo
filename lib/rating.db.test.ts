@@ -418,6 +418,36 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect(await Rating.remind(tomorrow)).toBe(0)
         })
 
+        it("asked for just before a morning's run, waits for the next morning's (review on PR 457)", async () => {
+            await task("early", ["e2"])
+            await Tasks.review("early", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "early", ADMIN)
+            await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-12-01T05:59:00Z' WHERE "taskId" = 'early'`)
+            const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'early' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
+            // That morning's run, a minute later: not yet, and still asked for.
+            await Rating.remind(new Date("2026-12-01T06:00:00Z"))
+            expect(await reminders()).toBe(0)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'early'`)).rows[0].n).toBe(1)
+            // The next morning's.
+            await Rating.remind(new Date("2026-12-02T06:00:00Z"))
+            expect(await reminders()).toBe(1)
+        })
+
+        it("counts the morning by the company's own day, not UTC's (review on PR 457)", async () => {
+            // The company's calendar is Cairo's, as a company's is unless it chose another.
+            expect((await db.query(`SELECT timezone FROM "Company" WHERE id = 'c1'`)).rows[0].timezone).toBe("Africa/Cairo")
+            await task("cairo", ["e2"])
+            await Tasks.review("cairo", ADMIN, { status: "APPROVED" })
+            await Rating.later("TASK", "cairo", ADMIN)
+            // 00:30 on 1 December in Cairo, still 30 November in UTC.
+            await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-11-30T22:30:00Z' WHERE "taskId" = 'cairo'`)
+            const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'cairo' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
+            await Rating.remind(new Date("2026-12-01T06:00:00Z"))
+            expect(await reminders()).toBe(0)
+            await Rating.remind(new Date("2026-12-02T06:00:00Z"))
+            expect(await reminders()).toBe(1)
+        })
+
         it("is dropped, not sent, once it's rated meanwhile", async () => {
             await task("meanwhile", ["e1"])
             await Tasks.review("meanwhile", ADMIN, { status: "APPROVED" })
