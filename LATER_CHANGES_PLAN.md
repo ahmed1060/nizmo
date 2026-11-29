@@ -2845,6 +2845,33 @@ in the company's settings turns it on or off.
 7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
    As meant, when the employee went straight to the client?
 
+### 7.26 The home page's overview, for whoever manages others (Done)
+
+The owner, 29 November: "the admins dashboard appears for all user,
+investigate and fix imediatly".
+
+**The cause:** the home page showed the Admin overview to anyone holding
+View tasks. On 28 November a company's Employee role was given View tasks
+for the company, so its employees could see its tasks, and from then on its
+12 employees had the overview instead of their own dashboard: the
+company's task totals, the whole company's bonuses and deductions, and
+Create new task, which they may not use. Its Team Leaders, given View tasks
+for the company but seeing only their team's people, had the whole
+company's bonuses and deductions too. Nothing was changed on the live
+database; it was read only, to find this.
+
+1. **The overview is for whoever manages others:** they hold View tasks,
+   and also Review tasks or View employees. Someone who may only view tasks
+   keeps their own dashboard: their tasks, their day off credit, their own
+   bonus and deductions.
+2. **Others' bonuses and deductions go with seeing those people:** shown
+   only with View employees, and only as far as it reaches, their team's
+   for a team. Before, they followed View tasks.
+3. **Create new task** is shown only to someone who may create a task.
+
+Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
+7 controls.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -3825,3 +3852,9 @@ in the company's settings turns it on or off.
   Settle early and Move hold the person first, as ending does, both as an
   update of their row does, so neither waits in a circle with a month's
   approval. 107 controls, a flow of 56 checks, and the full check clean.
+- **2026-11-29:** §7.26 added and done. The home page's overview was shown to
+  anyone holding View tasks, so a company that gave it to its Employee role
+  showed its employees the overview, with the whole company's bonuses and
+  deductions. It's now for whoever also reviews tasks or sees others; others'
+  pay goes with View employees, as far as it reaches; Create new task with
+  Create tasks.
