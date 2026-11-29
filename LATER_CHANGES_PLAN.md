@@ -2442,9 +2442,10 @@ installments (§7.9).
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
    - **9c, a contract's final settlement** (decided by the owner on 29
-     November; to build, one PR, `DESIGN.md` first): the settlement takes
-     the payroll deductions a payslip would, by the days worked. Until
-     then it takes none, so it pays a leaver more than a payslip would.
+     November; built in one PR, `DESIGN.md` first, waiting to merge): the
+     settlement takes the payroll deductions a payslip would, by the days
+     worked. Before it, it took none, so it paid a leaver more than a
+     payslip would.
      Where the month's payslip was already paid, it also sets the pay for
      the days worked before deductions against what the payslip paid
      after them, so the deductions taken come back as owed to them.
@@ -2469,6 +2470,15 @@ installments (§7.9).
        added, in a migration of its own. End contract's figures, the
        statement and its email show them, each named as the payslip names
        it.
+     - **As the month was approved with,** where its payroll was
+       approved: the deductions kept with the run, so what a paid payslip
+       took and what the settlement takes are alike. Otherwise as they
+       are now.
+     - **Changed while End contract was open,** ending is refused and
+       worked out again ("The payroll deductions changed…"): they're read
+       again holding the company, as saving them holds it, after the
+       months' locks and before the person's row, as a month's approval
+       holds them.
      - **None for an owner that month** (§7.3), nor where the package has
        no Payroll: there's no salary to take them from.
      - **Settlements already made stay as they are.** None had been made
@@ -3903,3 +3913,11 @@ in the company's settings turns it on or off.
   on fe983f1d, CI on main green, no runtime errors, both its migrations
   finished, their columns and checks there, and no salary advance ended
   with a contract yet. Salary advances (§7.5) are done.
+- **2026-11-29:** 9c built (§7.12): a contract's final settlement takes
+  the payroll deductions, by the days worked, as the month was approved
+  with where it was, each kept with the settlement and shown in End
+  contract, on the statement and in its email. A month taken as paid is
+  taken as paid after its deductions. Deductions changed while End
+  contract was open refuse the ending, to be worked out again. The
+  company's deductions are read in an order that never changes, the id
+  last.
