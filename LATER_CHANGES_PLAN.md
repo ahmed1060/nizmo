@@ -2025,6 +2025,14 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
     - **Rate later isn't offered to the Super Admin.** It reminds someone
       in the company, so the button isn't on their card; the server
       already refused it.
+  - **Codex's third review on #457:**
+    - **Paying a task holds it first**, as Mark all as paid and rating do.
+      Paid again while it's being rated, it waits for the rating, then
+      stays completed; before, it went back to waiting for a rating that
+      could never be saved.
+    - **Someone added to the work while the card is open** gets an empty
+      draft, not rated yet, and Send ratings waits for them. Before, the
+      card broke.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -4127,3 +4135,6 @@ owner to check, and `DESIGN.md` first, then the build.
   waits for its rating only by being approved; taking ratings back holds
   the work first, so a rating given at that moment is taken back too; and
   Rate later isn't on the Super Admin's card. 14 controls.
+- **2026-11-29:** §7.6, Codex's third review on #457: paying a task holds
+  it first, so paying again during a rating leaves it completed; and the
+  card takes in someone added to the work while it's open. 17 controls.

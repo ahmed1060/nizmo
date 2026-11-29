@@ -1062,6 +1062,10 @@ export class TaskService {
         if (paymentStatus !== 'PAID' && paymentStatus !== 'PENDING_PAYMENT') throw new Error("INVALID_PAYMENT_STATUS")
 
         return await prisma.$transaction(async (tx) => {
+            // Held first, as Mark all as paid and rating hold it: a rating given
+            // meanwhile is finished before its count is read, so paying again
+            // doesn't send rated work back to waiting (review on PR 457).
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const task = await tx.task.findUnique({
                 where: { id },
                 include: { assignees: { select: { id: true, companyId: true, teamLeaderId: true } } }

@@ -120,6 +120,30 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect(await taskOf("costly")).toMatchObject({ status: "AWAITING_RATING", paid: "PAID" })
         })
 
+        it("paid again while it's being rated, waits for that rating and stays completed (review on PR 457)", async () => {
+            await task("twice", ["e2"], { cost: 120 })
+            await Tasks.review("twice", ADMIN, { status: "APPROVED" })
+            await Tasks.updatePayment("twice", ADMIN, { paymentStatus: "PAID" })
+            // A rating that holds the task, completes it and hasn't finished yet.
+            const rater = new Client({ connectionString: dbUrl })
+            await rater.connect()
+            try {
+                await rater.query("BEGIN")
+                await rater.query(`SELECT 1 FROM "Task" WHERE id = 'twice' FOR UPDATE`)
+                await rater.query(`INSERT INTO "WorkRating"(id, "taskId", "userId", points, tags, "ratedById") VALUES ('wr-twice', 'twice', 'e2', 7, ARRAY['ON_TIME'], 'a1')`)
+                await rater.query(`UPDATE "Task" SET status = 'COMPLETED' WHERE id = 'twice'`)
+                let done = false
+                const paying = Tasks.updatePayment("twice", ADMIN, { paymentStatus: "PAID" }).then(() => { done = true })
+                await new Promise(r => setTimeout(r, 400))
+                expect(done).toBe(false)
+                await rater.query("COMMIT")
+                await paying
+            } finally {
+                await rater.end()
+            }
+            expect(await taskOf("twice")).toMatchObject({ status: "COMPLETED", paid: "PAID" })
+        })
+
         it("approved before ratings came in finishes as Completed when paid, as it did", async () => {
             await task("old", ["e3"], { cost: 50, status: "APPROVED", ratingDue: false })
             await Tasks.updatePayment("old", ADMIN, { paymentStatus: "PAID" })

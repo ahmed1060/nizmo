@@ -67,6 +67,18 @@ describe("the rating card", () => {
         expect(html).not.toContain(en.rating_later)
     })
 
+    it("takes in someone added to the work while the card is open, not yet rated (review on PR 457)", async () => {
+        const { draftsFor, ratingsReady } = await import("./rating")
+        // Drafts made for the people it opened with; the page drawn again brings Karim too.
+        const drafts = draftsFor(people, { e1: { points: 8, tags: ["ON_TIME"], note: "" } })
+        expect(drafts).toEqual([{ points: 8, tags: ["ON_TIME"], note: "" }, { points: null, tags: [], note: "" }])
+        expect(ratingsReady(drafts)).toBe(false)
+        // The card reads each person's draft through it, never by their id alone.
+        const source = readFileSync("components/rating/WorkRating.tsx", "utf8")
+        expect(source).toContain("const current = draftsFor(people, drafts)")
+        expect(source).not.toMatch(/drafts\[p\.id\]/)
+    })
+
     it("folds into Rate later's note, with Rate now, once it's chosen", async () => {
         const html = await render({ mayRate: true, later: true, ratings: [] })
         expect(html).toContain(en.rating_later_note_task)
@@ -151,14 +163,14 @@ describe("the card's wiring", () => {
     const source = readFileSync("components/rating/WorkRating.tsx", "utf8")
     it("sends everyone's at once, to the work's own rating", () => {
         expect(source).toContain("fetch(`${BASE[kind]}/${workId}/rating`")
-        expect(source).toContain("ratings: people.map(p => ({ userId: p.id, points: drafts[p.id].points, tags: drafts[p.id].tags, note: drafts[p.id].note }))")
+        expect(source).toContain("ratings: people.map((p, i) => ({ userId: p.id, points: current[i].points, tags: current[i].tags, note: current[i].note }))")
         expect(source).toContain("fetch(`${BASE[kind]}/${workId}/rating/later`")
     })
 
     it("asks in place before sending, and only once it's ready", () => {
         expect(source).toContain("onClick={() => { if (ready) setConfirming(true) }}")
-        expect(source).toContain("const ready = ratingsReady(people.map(p => drafts[p.id]))")
-        expect(source).toContain("set(p.id, pickPoints(drafts[p.id], points))")
+        expect(source).toContain("const ready = ratingsReady(current)")
+        expect(source).toContain("set(p.id, pickPoints(draftOf(p.id), points))")
         // Go back gives the focus back to Send ratings.
         expect(source).toContain("onClick={() => { setConfirming(false); setBackFromAsking(true) }}")
         expect(source).toContain("autoFocus={backFromAsking}")

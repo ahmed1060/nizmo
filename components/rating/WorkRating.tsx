@@ -10,7 +10,7 @@ import { fill } from '@/components/attendance-calendar/fill'
 import { apiErrorText } from '@/lib/api-error-text'
 import { nameIn, personName, type PersonNames } from '@/lib/names'
 import { countOf } from '@/lib/plural'
-import { NOTE_MAX, noteNeeded, pickPoints, ratingRefused, ratingsReady, ratingWord, tagsFor, GOOD_FROM, type RatingDraft, type RatingPage, type ShownRating } from '@/lib/rating'
+import { NOTE_MAX, draftsFor, noteNeeded, pickPoints, ratingRefused, ratingsReady, ratingWord, tagsFor, GOOD_FROM, type RatingDraft, type RatingPage, type ShownRating } from '@/lib/rating'
 import type { TranslationKey } from '@/lib/translations'
 import { RatingSegments } from './RatingSegments'
 
@@ -89,9 +89,12 @@ function RatingCard({ kind, workId, people, onLater }: {
     const [backFromAsking, setBackFromAsking] = useState(false)
     const [busy, setBusy] = useState<'send' | 'later' | null>(null)
 
-    const set = (id: string, next: Partial<RatingDraft>) => setDrafts(d => ({ ...d, [id]: { ...d[id], ...next } }))
-    const rated = people.filter(p => drafts[p.id]?.points !== null).length
-    const ready = ratingsReady(people.map(p => drafts[p.id]))
+    // Whoever's on it now, drafts kept for those it opened with.
+    const current = draftsFor(people, drafts)
+    const draftOf = (id: string) => current[people.findIndex(p => p.id === id)]
+    const set = (id: string, next: Partial<RatingDraft>) => setDrafts(d => ({ ...d, [id]: { ...draftOf(id), ...next } }))
+    const rated = current.filter(d => d.points !== null).length
+    const ready = ratingsReady(current)
 
     const refused = async (res: Response) => {
         const body = await res.text()
@@ -108,7 +111,7 @@ function RatingCard({ kind, workId, people, onLater }: {
             const res = await fetch(`${BASE[kind]}/${workId}/rating`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ratings: people.map(p => ({ userId: p.id, points: drafts[p.id].points, tags: drafts[p.id].tags, note: drafts[p.id].note })) }),
+                body: JSON.stringify({ ratings: people.map((p, i) => ({ userId: p.id, points: current[i].points, tags: current[i].tags, note: current[i].note })) }),
             })
             if (!res.ok) { setConfirming(false); await refused(res); return }
             showToast(t(kind === 'TASK' ? 'rating_sent_task' : 'rating_sent_obligation'), 'success')
@@ -139,10 +142,10 @@ function RatingCard({ kind, workId, people, onLater }: {
             <p className="ui-card-note">{t(kind === 'TASK' ? 'rating_card_intro_task' : 'rating_card_intro_obligation')}</p>
             <ul className="ui-rating-people">
                 {people.map(p => (
-                    <PersonRating key={p.id} person={p} draft={drafts[p.id]} disabled={busy !== null}
+                    <PersonRating key={p.id} person={p} draft={draftOf(p.id)} disabled={busy !== null}
                         onPoints={points => {
                             // Across 7, the tags offered change, so those picked go.
-                            set(p.id, pickPoints(drafts[p.id], points))
+                            set(p.id, pickPoints(draftOf(p.id), points))
                             setConfirming(false)
                         }}
                         onTags={tags => set(p.id, { tags })}
