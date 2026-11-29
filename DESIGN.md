@@ -2934,8 +2934,9 @@ These are built once, in the building-blocks PR, and every page uses them
     before its first installment's month, without the month it's due in.
     Its hint: "The installments after it follow, one a month." Move is the
     main button. Moved back, a move is undone.
-  - The server checks it all again in one transaction holding the salary
-    advance, so it's done as shown or not at all. One whose installment
+  - The server checks it all again in one transaction holding the person,
+    as ending a contract does, then the salary advance, so it's done as
+    shown or not at all. One whose installment
     was taken meanwhile, or settled or moved, or whose month is no longer
     offered, or with less left than shown, is refused: the dialog says
     "This salary advance changed meanwhile." above the buttons, and the
@@ -3006,10 +3007,11 @@ These are built once, in the building-blocks PR, and every page uses them
     offered. Received in cash or by bank transfer, it's repaid.
   - **Checked again** as the contract ends, in the transaction that
     records it, holding the person, as asking and approving do, and their
-    salary advances: one whose installment was taken, or that was settled
-    or approved, meanwhile is refused, "Their salary advances changed
-    while this was worked out." above the buttons, and the settlement is
-    worked out again.
+    salary advances, against what's left of them as End contract showed
+    it: one whose installment was taken, or that was settled or approved,
+    meanwhile is refused, "Their salary advances changed while this was
+    worked out." above the buttons, and the settlement is worked out
+    again.
   - In the audit log, on each salary advance: at a contract's end, what
     was left, what the settlement took, what stays owed, and which was
     picked.
@@ -4346,3 +4348,8 @@ changed:
   the month they left in either; ending is checked again holding the
   person, so one approved meanwhile is refused as changed; and Settle
   early or Move is refused as changed where less is left than shown.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  third review on #455 (§5.5): ending is checked against what's left of
+  their salary advances as End contract showed it, so one approved while
+  it was open is refused as changed, the answer picked or not; and Settle
+  early or Move holds the person first, as ending a contract does.
