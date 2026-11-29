@@ -2937,8 +2937,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - The server checks it all again in one transaction holding the salary
     advance, so it's done as shown or not at all. One whose installment
     was taken meanwhile, or settled or moved, or whose month is no longer
-    offered, is refused: the dialog says "This salary advance changed
-    meanwhile." above the buttons, and the card is read again.
+    offered, or with less left than shown, is refused: the dialog says
+    "This salary advance changed meanwhile." above the buttons, and the
+    card is read again.
   - **What the card says of it:** settled and repaid, Paid back counts
     what payslips took before it was settled, and Settled early what was
     left: "6,666.68 EGP, received in cash on 28 November 2026", "received
@@ -2991,7 +2992,8 @@ These are built once, in the building-blocks PR, and every page uses them
     - taken in part, the card says what it took, and what's left stays
       owed: no payroll takes any more of it, reinstated or not;
     - kept, nothing on it changes: no payslip takes an installment once
-      they've left, and reinstated, payroll takes them again;
+      they've left, the month they left in included, and reinstated,
+      payroll takes them again;
     - settled by the next payroll before: kept, while payroll may take it,
       before they've left or reinstated, it's still settled so, all
       that's left taken in one line; taken, or kept once they've left, it
@@ -3003,10 +3005,11 @@ These are built once, in the building-blocks PR, and every page uses them
     after the final settlement.", and Move the next installment isn't
     offered. Received in cash or by bank transfer, it's repaid.
   - **Checked again** as the contract ends, in the transaction that
-    records it, holding their salary advances: one whose installment was
-    taken, or that was settled, meanwhile is refused, "Their salary
-    advances changed while this was worked out." above the buttons, and
-    the settlement is worked out again.
+    records it, holding the person, as asking and approving do, and their
+    salary advances: one whose installment was taken, or that was settled
+    or approved, meanwhile is refused, "Their salary advances changed
+    while this was worked out." above the buttons, and the settlement is
+    worked out again.
   - In the audit log, on each salary advance: at a contract's end, what
     was left, what the settlement took, what stays owed, and which was
     picked.
@@ -4338,3 +4341,8 @@ changed:
   took before the final settlement did; one settled by the next payroll
   and kept stays so while payroll may take it; and one approved while End
   contract is open is asked about once ending is refused.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  second review on #455 (§5.5): kept, no payslip takes an installment of
+  the month they left in either; ending is checked again holding the
+  person, so one approved meanwhile is refused as changed; and Settle
+  early or Move is refused as changed where less is left than shown.
