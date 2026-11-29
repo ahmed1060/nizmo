@@ -1956,6 +1956,10 @@ model FinalSettlement {
   /// Payable is the net less the debts and this.
   salaryAdvanceTakenAmount Decimal     @default(0) @db.Decimal(12, 2)
   salaryAdvanceOwedAmount  Decimal     @default(0) @db.Decimal(12, 2)
+  /// Each payroll deduction it took, as a payslip would for the days it pays
+  /// (LATER_CHANGES_PLAN.md §7.12, step 9c): its source, sourceId, label and
+  /// amount. An empty list for one made before, which took none.
+  payrollDeductions        Json        @default("[]")
   status              SettlementStatus @default(PENDING)
   /// Defaults to the settlement date and is editable when something else is
   /// agreed, so the list of what is outstanding is a queue rather than a pile.

@@ -1823,7 +1823,8 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    - **5b, a contract's end** (`DESIGN.md` §5.5, A salary advance at a
      contract's end; the owner said Start 5b, 29 November): the final
      settlement's question, take what's left now or keep the installments
-     going, as decided above. One PR, after #454; built.
+     going, as decided above. One PR, after #454; built, and merged as
+     #455 on 29 November.
      - **Built as planned,** with these details settled while building:
        what the settlements took is kept on the salary advance, so what's
        left is what its installments haven't paid back less that, and one
@@ -1930,6 +1931,22 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
   and points already given stay.
 - **The look:** the canvas above. DESIGN.md says how the scale looks
   first, in its own commit.
+- **Decided further (the owner, 29 November):**
+  - **Who rates:** every role holding Review submitted tasks is given Rate
+    tasks, and every role holding Approve or reject obligations is given
+    Rate obligations, at the same scope (the team, or the whole company),
+    by their migrations, so nothing changes until it's unticked, as
+    access reviews were (#439).
+  - **What employees see:** their points, with the tags and the note,
+    unless the company changes it, as the canvas draws it.
+  - **From the canvas:** the scale's words (1 to 2 Poor, 3 to 4 Fair, 5 to
+    6 Good, 7 to 8 Very good, 9 to 10 Excellent); the tags, What went
+    well? for 7 or more (On time, Accurate, Clear notes, Good with the
+    client) and What could be better? below it (Late, Needed fixes,
+    Missing notes, Unclear to the client); and a note needed for 4 points
+    or fewer.
+  - **Shipped tonight with 9c and the names' last steps,** as stacked PRs
+    (below, §7.8).
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -1995,11 +2012,21 @@ Built in two PRs:
 8. A salary change's payroll (§7.13), a fix found on 27 November.
 9. Payroll deductions (§7.12), then salary advances (§7.5), Custody's new
    name first, as an installment's limit is worked out on the net after
-   them.
+   them. Then a final settlement taking the payroll deductions (§7.12,
+   9c), decided on 29 November.
 10. Rating finished work (§7.6): DESIGN.md first, then tasks, then
    obligations.
 
 A step may take more than one PR.
+
+**Stacked, for one night's merging (the owner, 29 November):** 9c, then
+rating finished work (§7.6), then the names' last steps (§3.1), are built
+one after another and opened together, each on its own branch built on
+the one before: 9c on the usual branch, `claude/practical-curie-lec92x`,
+then `claude/practical-curie-lec92x-rating`, then
+`claude/practical-curie-lec92x-names`. Each PR is against the one before,
+so it shows only its own changes, and is pointed at main when the one
+before is merged. They're merged in that order, on the owner's word.
 
 ### 7.9 Open
 
@@ -2350,6 +2377,9 @@ installments (§7.9).
      asked for, counting the person's other debts, and blocked or warned
      of by the same setting as an installment's limit. The Payroll page
      also warns of a month over it. There's still no cap at payroll.
+   - **A contract's final settlement takes them too, by the days worked**
+     (the owner, 29 November): what a payslip would take for those days,
+     so a leaver isn't paid more than a payslip would pay. Step 9c below.
 4. **How it's built (planned), in steps of their own:**
    - **9a, the company's (#440, merged on 28 November):** a card of its own,
      Payroll deductions, on the Payroll tab (`DESIGN.md` §5.5), under
@@ -2411,8 +2441,49 @@ installments (§7.9).
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
-   - **Open:** whether a contract's final settlement takes them too. It
-     doesn't in 9a.
+   - **9c, a contract's final settlement** (decided by the owner on 29
+     November; built in one PR, `DESIGN.md` first, waiting to merge): the
+     settlement takes the payroll deductions a payslip would, by the days
+     worked. Before it, it took none, so it paid a leaver more than a
+     payslip would.
+     Where the month's payslip was already paid, it also sets the pay for
+     the days worked before deductions against what the payslip paid
+     after them, so the deductions taken come back as owed to them.
+     - **On the pay for the days it pays,** the attendance after the
+       leaving month's close included, as a payslip's are on the month's
+       pay before them:
+       - each percentage of that pay;
+       - each fixed amount by the days worked, as the salary is: its
+         month's amount for the days worked out of the month's days;
+       - the person's own figure where they have one, and none where
+         it's not applied to them (9b).
+     - **Never more than that pay:** a deduction isn't a debt, so it takes
+       the pay to 0 at most, as on a payslip.
+     - **Like with like:** where the month's payslip was already paid,
+       what it paid, after its deductions, is set against the pay for the
+       days worked after theirs. Where nothing can be read and the month
+       is taken as paid, it's taken as paid after its deductions too.
+     - **Then the debts, then the salary advances,** from what's left, as
+       now.
+     - **Kept with the settlement:** each deduction it took, named and with
+       its figure, so one changed later doesn't restate it; a column only
+       added, in a migration of its own. End contract's figures, the
+       statement and its email show them, each named as the payslip names
+       it.
+     - **As the month was approved with,** where its payroll was
+       approved: the deductions kept with the run, so what a paid payslip
+       took and what the settlement takes are alike. Otherwise as they
+       are now.
+     - **Changed while End contract was open,** ending is refused and
+       worked out again ("The payroll deductions changed…"): End contract
+       sends what they came to as it showed them, and they're read again
+       holding the company, as saving them holds it, after the months'
+       locks and before the person's row, as a month's approval holds
+       them, and compared with it.
+     - **None for an owner that month** (§7.3), nor where the package has
+       no Payroll: there's no salary to take them from.
+     - **Settlements already made stay as they are.** None had been made
+       in production by 29 November, and no company had a deduction set.
 
 ### 7.13 A salary change's payroll (Decided)
 
@@ -2448,8 +2519,9 @@ Found on 2026-11-27 from a November payslip whose salary was split at day
      refused (`SALARY_MONTH_PASSED`), and the page names the new months
      with neither picked (Codex review on #437).
 3. One PR, before payroll deductions (§7.8): #437, merged on 27
-   November. November's payroll is still to be recalculated, by the owner
-   pressing Recalculate on the Payroll page before approving it.
+   November. November's payroll was recalculated by the owner, with
+   Recalculate on the Payroll page, before approving it (said on 29
+   November).
 
 ### 7.14 Handing an obligation in (Decided)
 
@@ -3860,6 +3932,31 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   Settle early and Move hold the person first, as ending does, both as an
   update of their row does, so neither waits in a circle with a month's
   approval. 107 controls, a flow of 56 checks, and the full check clean.
+- **2026-11-29:** The owner recalculated November's payroll draft (§7.13),
+  so the two payslips paid at 0 are put right.
+- **2026-11-29:** The owner decided §7.12's open point: a contract's final
+  settlement takes the payroll deductions too, by the days worked, as a
+  payslip would for those days. Planned as step 9c, one PR, `DESIGN.md`
+  first, next in the order before rating finished work.
+- **2026-11-29:** The owner asked for 9c, rating finished work and the
+  names' last steps to be ready for merging tonight: stacked PRs, each on
+  its own branch built on the one before (§7.8). Rating decided further
+  (§7.6): Rate tasks and Rate obligations go to every role holding Review
+  submitted tasks or Approve or reject obligations, at the same scope, and
+  employees see their points with the tags and the note unless the
+  company changes it.
+- **2026-11-29:** #455 (§7.5, step 5b) in production: deployed and READY
+  on fe983f1d, CI on main green, no runtime errors, both its migrations
+  finished, their columns and checks there, and no salary advance ended
+  with a contract yet. Salary advances (§7.5) are done.
+- **2026-11-29:** 9c built (§7.12): a contract's final settlement takes
+  the payroll deductions, by the days worked, as the month was approved
+  with where it was, each kept with the settlement and shown in End
+  contract, on the statement and in its email. A month taken as paid is
+  taken as paid after its deductions. Deductions changed while End
+  contract was open refuse the ending, to be worked out again. The
+  company's deductions are read in an order that never changes, the id
+  last.
 - **2026-11-29:** §7.26 added and done. The home page's overview was shown to
   anyone holding View tasks, so a company that gave it to its Employee role
   showed its employees the overview, with the whole company's bonuses and

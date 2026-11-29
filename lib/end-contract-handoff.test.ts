@@ -66,6 +66,10 @@ vi.mock("@/lib/prisma", () => ({
                 // The person's row, held before their salary advances are read (§7.5, step 5b; Codex review on PR 455).
                 $executeRaw: async () => 1,
                 cashAdvanceEntry: { aggregate: async () => ({ _sum: { amount: null } }), groupBy: async () => [] },
+                // Their payroll deductions, read again holding the company (§7.12, step 9c): none here.
+                payrollRun: { findUnique: async () => null },
+                payrollDeduction: { findMany: async () => [] },
+                personDeduction: { findMany: async () => [] },
             })
         },
     },
@@ -76,6 +80,8 @@ const preview = {
     dueDate: PAST, debtAllocations: [], cashAdvanceHeldMinor: 0,
     // No salary advance being paid back (LATER_CHANGES_PLAN.md §7.5, step 5b).
     salaryAdvances: { way: null, leftMinor: 0, takenMinor: 0, owedMinor: 0, items: [] },
+    // No payroll deductions (§7.12, step 9c).
+    payrollDeductions: [], payrollDeductionRules: [], payrollDeductionsMinor: 0,
 }
 // Where the company's package has no Payroll: no settlement to work out (DESIGN.md §5.5, Dialog).
 const withoutPayroll = { settles: false, endsAt: PAST, timeZone: "Africa/Cairo", cashAdvanceHeldMinor: 50_000 }

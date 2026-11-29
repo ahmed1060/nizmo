@@ -2635,6 +2635,28 @@ These are built once, in the building-blocks PR, and every page uses them
     - Someone left out of the month has none, as nothing is paid.
   - **On the Payroll page,** a person's lines show them the same way, and
     the month's totals count them.
+  - **On a final settlement** (`LATER_CHANGES_PLAN.md` §7.12, step 9c),
+    they're taken as a payslip would take them for the days it pays, by
+    the days worked:
+    - each percentage of the pay for those days, the attendance after the
+      month's close included, and each fixed amount for the days worked
+      out of the month's days (300.00 a month, leaving on 20 October, is
+      193.55); their own figure where they have one, none where it's not
+      applied to them, and never more than that pay;
+    - where the month's payslip was already paid, what it paid is set
+      against the pay for the days worked after their deductions, so what
+      they were paid for days not worked is owed back, and no deduction
+      comes back to them;
+    - each one over 0 is a line of its own, with a minus sign, after what
+      was already paid and the attendance after the close, and before Net:
+      Income tax and Social insurance in the page's language, then the
+      company's own as it named them. In End contract's figures, on the
+      statement issued, and in its email, "Less income tax: 645.16";
+    - none for an owner that month, nor where the company has no Payroll;
+    - changed after End contract worked them out, ending is refused, "What
+      the settlement counts changed while it was worked out, and it's been
+      worked out again. Check it, then end the contract.", and the figures
+      are worked out again: the figures confirmed are the figures recorded.
 - **A person's payroll deductions** (`LATER_CHANGES_PLAN.md` §7.12): on
   their profile, under its card, wherever their salary is shown: to
   whoever may see salaries, and on one's own. Never an Admin's, whose pay
@@ -4353,3 +4375,11 @@ changed:
   their salary advances as End contract showed it, so one approved while
   it was open is refused as changed, the answer picked or not; and Settle
   early or Move holds the person first, as ending a contract does.
+- **2026-11-29:** Payroll deductions on a final settlement (§5.5, Payroll
+  deductions), as the owner decided: taken as a payslip would for the
+  days it pays, fixed amounts by the days worked, each a line of its own
+  before Net in End contract, on the statement and in its email, and set
+  like with like against a payslip already paid.
+- **2026-11-29:** Payroll deductions on a final settlement (§5.5):
+  changed after End contract worked them out, ending is refused and the
+  figures worked out again, as for attendance and salary advances.

@@ -177,6 +177,16 @@ describe("the settlement, before it's recorded", () => {
         expect(await figures({ settlement: { ...SETTLEMENT, paid: 0, net: 9000, direction: "COMPANY_OWES" } })).toContain(line(en.settlement_paid, "0.00"))
     })
 
+    it("takes each payroll deduction after what was paid, before the net, named as on a payslip (§7.12, step 9c)", async () => {
+        const payrollDeductions = [
+            // Named by where it came from, whatever it was stored as.
+            { source: "INCOME_TAX", label: "Tax", amount: 540 },
+            { source: "PAYROLL_DEDUCTION", label: "Union fee", amount: 180 },
+        ]
+        const html = await figures({ settlement: { ...SETTLEMENT, net: -1720, payrollDeductions } })
+        expect(html).toContain(`${line(en.settlement_paid, "−10,000.00")}${line(en.payslip_line_income_tax, "−540.00")}${line("Union fee", "−180.00")}${total(en.settlement_net, "1,720.00")}`)
+    })
+
     it("says who owes whom in the colour of what it means for them", async () => {
         expect(await figures()).toContain(note("problem", en.settlement_person_owes))
         expect(await figures({ settlement: { ...SETTLEMENT, net: 1000, direction: "COMPANY_OWES" } })).toContain(note("good", en.settlement_company_owes))

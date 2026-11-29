@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { sendPlainEmail, type SendOutcome } from "@/lib/email"
 import { nextIssueBatch, ISSUE_BATCH_SIZE } from "@/lib/register"
 import { csvFile } from "@/lib/csv"
+import { deductionsOf, deductionWords } from "@/lib/payroll-deductions"
 
 /**
  * Getting the money out, and getting the documents to the people they are about.
@@ -187,6 +188,8 @@ export class PayrollDeliveryService {
                 ``,
                 `Earned for the final month: ${Number(settlement.earnedAmount).toFixed(2)}`,
                 `Already paid for that month: ${Number(settlement.paidAmount).toFixed(2)}`,
+                // Each payroll deduction it took, by the days worked (LATER_CHANGES_PLAN.md §7.12, step 9c).
+                ...deductionsOf(settlement.payrollDeductions).map(l => `Less ${deductionWords(l)}: ${l.amount.toFixed(2)}`),
                 // Named, not silently netted. Somebody whose final payment is
                 // smaller than they expected is owed the line that explains it.
                 ...(recovered > 0 ? [`Less amounts you already owed: ${recovered.toFixed(2)}`] : []),

@@ -2,6 +2,7 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { managesCompany } from "@/lib/payroll-scope"
+import { deductionsOf } from "@/lib/payroll-deductions"
 
 /**
  * One final settlement, as the statement needs it.
@@ -45,6 +46,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         paid: Number(settlement.paidAmount),
         // Attendance after the leaving month's payroll closed, in the net (LATER_CHANGES_PLAN.md §7.10, PR 430).
         attendance: Number(settlement.attendanceAmount),
+        // Each payroll deduction it took, by the days worked, before the net (§7.12, step 9c).
+        payrollDeductions: deductionsOf(settlement.payrollDeductions),
         net,
         debtRecovered: Number(settlement.debtRecoveredAmount),
         // What it took of their salary advances, after the debts, and what stays owed on them (§7.5, step 5b).
