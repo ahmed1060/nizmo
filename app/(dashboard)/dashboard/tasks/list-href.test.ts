@@ -22,9 +22,15 @@ describe("a link to the tasks a dashboard number counts", () => {
         expect(tasksListHref({ teamOnly: false })).toBe("/dashboard/tasks")
     })
 
+    it("asks for one's own tasks where the number counts only theirs, whatever else they may see (review on PR 458)", () => {
+        expect(tasksListHref({ teamOnly: true, mine: true, status: "PENDING" })).toBe("/dashboard/tasks?view=my&status=PENDING")
+        expect(tasksListHref({ teamOnly: false, mine: true })).toBe("/dashboard/tasks?view=my")
+    })
+
     it("is every task link on the dashboard", () => {
-        expect(dashboard).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly })")
+        expect(dashboard).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine })")
         expect(dashboard).toContain("href: tasksListHref({ teamOnly: tasksTeamOnly })")
+        expect(dashboard).toContain("href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true })")
         expect(dashboard).toContain("href: tasksListHref({ status: 'PENDING_CONFIRMATION', teamOnly: tasksTeamOnly })")
         expect(dashboard).not.toMatch(/href: ['`]\/dashboard\/tasks[?'`]/)
         expect(dashboard).toContain("const tasksTeamOnly = grantFor(viewer, 'tasks.view') === 'TEAM'")
