@@ -47,7 +47,7 @@ export default function WorkRating({ kind, workId, people, page }: {
     const [rateNow, setRateNow] = useState(false)
     if (!page) return null
     const rating = page.mayRate && (!page.later || rateNow)
-        ? <RatingCard kind={kind} workId={workId} people={people} onLater={() => setRateNow(false)} />
+        ? <RatingCard kind={kind} workId={workId} people={people} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
         : page.mayRate && <LaterNote kind={kind} onRateNow={() => setRateNow(true)} />
     return (
         <>
@@ -73,8 +73,12 @@ function LaterNote({ kind, onRateNow }: { kind: Kind; onRateNow: () => void }) {
 /** The card: each person on it rated at once, then asked about in place before it's sent. */
 function RatingCard({ kind, workId, people, onLater }: {
     kind: Kind; workId: string; people: Person[]
-    /** Rate later saved: what Rate now opened is let go, so the card folds into the note again (review on PR 457). */
-    onLater: () => void
+    /**
+     * Rate later saved: what Rate now opened is let go, so the card folds into
+     * the note again. None where Rate later isn't theirs, the Super Admin's,
+     * and the button isn't offered (review on PR 457).
+     */
+    onLater?: () => void
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -121,7 +125,7 @@ function RatingCard({ kind, workId, people, onLater }: {
         try {
             const res = await fetch(`${BASE[kind]}/${workId}/rating/later`, { method: 'POST' })
             if (!res.ok) { await refused(res); return }
-            onLater()
+            onLater?.()
             router.refresh()
         } catch {
             showToast(t('error_generic'), 'error')
@@ -160,7 +164,7 @@ function RatingCard({ kind, workId, people, onLater }: {
                     : <>
                         <span className="ui-hint" aria-live="polite">{t('rating_progress').replace('{n}', num(rated, locale)).replace('{total}', num(people.length, locale))}</span>
                         <div className="ui-form-actions">
-                            <Button busy={busy === 'later'} disabled={busy !== null} onClick={() => { void later() }}>{t('rating_later')}</Button>
+                            {onLater && <Button busy={busy === 'later'} disabled={busy !== null} onClick={() => { void later() }}>{t('rating_later')}</Button>}
                             <Button variant="primary" aria-disabled={!ready || undefined} disabled={busy !== null} autoFocus={backFromAsking}
                                 onClick={() => { if (ready) setConfirming(true) }}>{t('rating_send')}</Button>
                         </div>

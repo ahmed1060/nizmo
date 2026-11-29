@@ -40,6 +40,7 @@ const good = (userId: string, points = 8) => ({ userId, points, tags: ["ON_TIME"
 describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
     const dbName = `rating_test_${Date.now()}`
     let db: Client
+    let dbUrl = ""
     let Rating: typeof import("@/lib/services/rating.service").RatingService
     let Tasks: typeof import("@/lib/services/task.service").TaskService
     let Obligations: typeof import("@/lib/services/obligation.service").ObligationService
@@ -77,7 +78,8 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         await a.end()
         const url = new URL(ADMIN_URL!)
         url.pathname = `/${dbName}`
-        db = new Client({ connectionString: url.toString() })
+        dbUrl = url.toString()
+        db = new Client({ connectionString: dbUrl })
         await db.connect()
         for (const m of MIGRATIONS) {
             await db.query(sql(m))
@@ -241,6 +243,32 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'back'`)).rows[0].n).toBe(0)
         })
 
+        it("reverted, waits for a rating being given at that moment, and takes it back too (review on PR 457)", async () => {
+            await task("held", ["e3"])
+            await Tasks.review("held", ADMIN, { status: "APPROVED" })
+            const before = await points("e3")
+            // A rating that holds the task and hasn't finished yet.
+            const rater = new Client({ connectionString: dbUrl })
+            await rater.connect()
+            try {
+                await rater.query("BEGIN")
+                await rater.query(`SELECT 1 FROM "Task" WHERE id = 'held' FOR UPDATE`)
+                let done = false
+                const taking = Tasks.revert("held", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }).then(() => { done = true })
+                await new Promise(r => setTimeout(r, 400))
+                expect(done).toBe(false)
+                await rater.query(`INSERT INTO "WorkRating"(id, "taskId", "userId", points, tags, "ratedById") VALUES ('wr-held', 'held', 'e3', 7, ARRAY['ON_TIME'], 'a1')`)
+                await rater.query(`UPDATE "User" SET "totalDifficultyPoints" = "totalDifficultyPoints" + 7 WHERE id = 'e3'`)
+                await rater.query("COMMIT")
+                await taking
+            } finally {
+                await rater.end()
+            }
+            expect(await taskOf("held")).toMatchObject({ status: "IN_PROGRESS", due: false })
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "taskId" = 'held'`)).rows[0].n).toBe(0)
+            expect(await points("e3")).toEqual(before)
+        })
+
         it("deleted, takes back the points its ratings gave", async () => {
             await task("gone", ["e3"])
             await Tasks.review("gone", ADMIN, { status: "APPROVED" })
@@ -268,6 +296,18 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await Obligations.update("lic", { status: "APPROVED" }, ADMIN)
             expect(await refusal(Obligations.update("lic", { status: "COMPLETED" }, ADMIN))).toBe("OBLIGATION_AWAITING_RATING")
             expect(await refusal(Obligations.update("lic", { status: "COMPLETED" }, EMPLOYEE))).toBe("ONLY_MANAGERS_DECIDE")
+        })
+
+        it("waits for its rating only by being approved, not when it's sent as waiting (review on PR 457)", async () => {
+            await obligation("skip", ["e3"])
+            expect(await refusal(Obligations.update("skip", { status: "AWAITING_RATING" }, ADMIN))).toBe("OBLIGATION_RATED_BY_APPROVING")
+            expect(await obligationOf("skip")).toEqual({ status: "PENDING_CONFIRMATION", due: false })
+            // Rated, it isn't sent back to waiting either: approving again does that.
+            await Obligations.update("skip", { status: "APPROVED" }, ADMIN)
+            await Rating.rate("OBLIGATION", "skip", ADMIN, [good("e3", 7)])
+            expect(await refusal(Obligations.update("skip", { status: "AWAITING_RATING" }, ADMIN))).toBe("OBLIGATION_RATED_BY_APPROVING")
+            expect(await obligationOf("skip")).toEqual({ status: "COMPLETED", due: true })
+            expect((await db.query(`SELECT count(*)::int AS n FROM "WorkRating" WHERE "obligationId" = 'skip'`)).rows[0].n).toBe(1)
         })
 
         it("moved back once approved, isn't rated work any more", async () => {
@@ -396,6 +436,12 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await Rating.later("TASK", "asked", ADMIN)
             expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, later: true })
             expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, later: false })
+        })
+
+        it("offers Rate later to whoever may rate it now, but not the Super Admin (review on PR 457)", async () => {
+            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, mayDefer: true })
+            expect(await Rating.pageFor("TASK", "asked", { id: "sa", role: "SUPER_ADMIN" })).toMatchObject({ mayRate: true, mayDefer: false })
+            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, mayDefer: false })
         })
 
         it("counts what's waiting for each person's rating, only what they may rate", async () => {

@@ -84,7 +84,7 @@ describe("an obligation's page", () => {
         expect(await page(obligation({ status: "COMPLETED", ratingDue: true }))).not.toContain("<dt>points_label_plural</dt>")
         // Its rating at the top, as the server read it for this person.
         const awaiting = obligation({ status: "AWAITING_RATING", ratingDue: true })
-        expect(await page(awaiting, "manager", { mayRate: true, later: false, ratings: [] })).toContain("rating_card_intro_obligation")
+        expect(await page(awaiting, "manager", { mayRate: true, mayDefer: true, later: false, ratings: [] })).toContain("rating_card_intro_obligation")
         expect(await page(awaiting)).not.toContain("rating_card_title")
         expect(html).toContain("Hana Saad")
         expect(html).toContain("recurrence_monthly")

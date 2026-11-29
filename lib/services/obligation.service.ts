@@ -186,6 +186,10 @@ export class ObligationService {
             }
             // Waiting for its rating, only the rating completes it.
             if (status === 'COMPLETED' && current.status === 'AWAITING_RATING') throw new Error("OBLIGATION_AWAITING_RATING")
+            // And it waits for one only by being approved, which makes it rated
+            // work: sent as waiting, it would wait with no rating due, and,
+            // rated, be sent back without its ratings taken back (review on PR 457).
+            if (status === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING') throw new Error("OBLIGATION_RATED_BY_APPROVING")
 
             // Anything else an assignee can't do — back to Pending, Archived —
             // is an editor's, as is moving along one somebody else holds.
