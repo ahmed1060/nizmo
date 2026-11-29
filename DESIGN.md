@@ -2590,14 +2590,21 @@ These are built once, in the building-blocks PR, and every page uses them
     An obligation is approved, then Awaiting rating, then Completed.
     Awaiting rating is a status badge in waiting's colours, as Pending
     confirmation is. Work approved or paid before ratings came in finishes
-    as it did, and keeps the points it gave.
+    as it did, and keeps the points it gave; its page still shows them,
+    under Points. Rated work's page doesn't: its points are its ratings.
   - **No points typed:** Points leave New task, editing a task, the bulk
-    upload (its template has no Points column, and one in a file is
+    upload (its template's Points column is hidden and empty, so the
+    columns after it stay where they were, and one filled in a file is
     passed over), New obligation, and approving. The lists, their sort and
     Home no longer show a task's or an obligation's points.
   - **Who rates:** Rate tasks and Rate obligations, in the role editor
     beside Review submitted tasks and Approve or reject obligations; held
     for the team, their team's work. Nobody rates work they're on.
+    - The Super Admin may rate any work. Their ratings read "Rated on 25
+      Nov", with no name, and Rate later isn't offered them, as a
+      reminder doesn't reach them.
+    - Whoever an obligation is assigned to hands it in; they don't mark it
+      completed. Only its rating completes it.
   - **The card** is at the top of the page, for whoever may rate it, while
     it's awaiting rating: "How did the work go?", and under it "Give each
     person 1 to 10 points for their part. The task is completed once
@@ -4451,3 +4458,8 @@ changed:
   points typed; the rating card, Rate later and its reminder; Waiting for
   your rating on Home; the ratings on the page; and what people see of
   their own, a company's choice.
+- **2026-11-29:** Rating finished work (§5.5), from the build: work
+  approved before ratings shows its typed points on its page, and rated
+  work doesn't; the bulk template's Points column hidden and empty; the
+  Super Admin's ratings read "Rated on", and Rate later isn't offered
+  them; an obligation's assignee doesn't mark it completed.
