@@ -19,14 +19,20 @@ const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co"
 const uploaded = (path: string) => `https://abc.supabase.co/storage/v1/object/public/app-assets/${path}`
 
-vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
+// What's taken out of storage, as the receipts an expense no longer has go.
+const removed = vi.hoisted(() => [] as string[])
+vi.mock("@/lib/storage", () => ({
+    supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async (paths: string[]) => { removed.push(...paths); return { data: [], error: null } } }) } },
+    uploadToCloud: async () => { throw new Error("no uploads here") },
+}))
 
-// Amal is the company's Admin, Tarek leads Ehab and Eman, Essam has no leader.
+// Amal is the company's Admin, Tarek leads Ehab and Eman, Tamer leads nobody, Essam has no leader.
 const PEOPLE = `
 INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
 INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId") VALUES
  ('a1', 'a1@x', 'p', 'Amal', 'One', 'ADMIN', 2026, 'a1', 'c1'),
  ('t1', 't1@x', 'p', 'Tarek', 'One', 'TEAM_LEADER', 2026, 't1', 'c1'),
+ ('t2', 't2@x', 'p', 'Tamer', 'One', 'TEAM_LEADER', 2026, 't2', 'c1'),
  ('e1', 'e1@x', 'p', 'Ehab', 'One', 'EMPLOYEE', 2026, 'e1', 'c1'),
  ('e2', 'e2@x', 'p', 'Eman', 'One', 'EMPLOYEE', 2026, 'e2', 'c1'),
  ('e3', 'e3@x', 'p', 'Essam', 'One', 'EMPLOYEE', 2026, 'e3', 'c1'),
@@ -43,6 +49,7 @@ const EMAN = as("e2", "EMPLOYEE")
 const ESSAM = as("e3", "EMPLOYEE")
 const OTHER_ADMIN = as("o1", "ADMIN", "c2")
 const SUPER = as("sa", "SUPER_ADMIN", null)
+const SUPER_IN_ONE = as("sa", "SUPER_ADMIN", "c1")
 const NOBODY = { user: { id: "e3", role: "EMPLOYEE", companyId: "c1", grants: "" } }
 
 const taxi = { amount: "180.00", spentOn: "2026-11-26", purpose: "Taxi to the tax office and back" }
@@ -120,10 +127,24 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "x".repeat(201) }))).toBe("EXPENSE_PURPOSE_INVALID")
         })
 
+        it("takes a day up to the company's today, not the server's", async () => {
+            // 23:30 on the 20th by the clock is the 21st in Cairo, where the company is.
+            vi.useFakeTimers({ toFake: ["Date"] })
+            vi.setSystemTime(new Date("2026-11-20T23:30:00Z"))
+            try {
+                const { id } = await Expenses.add(EHAB, { ...taxi, spentOn: "2026-11-21", purpose: "Late taxi home" })
+                expect((await expenseOf(id)).spentOn).toBe("2026-11-21")
+                expect(await refusal(Expenses.add(EHAB, { ...taxi, spentOn: "2026-11-22" }))).toBe("EXPENSE_DATE_INVALID")
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
         it("is refused to whoever may add none", async () => {
             expect(await refusal(Expenses.add(NOBODY, taxi))).toBe("FORBIDDEN")
-            // The Super Admin spent nothing of their own for a company.
+            // The Super Admin spent nothing of their own for a company, with one picked or not.
             expect(await refusal(Expenses.add(SUPER, taxi))).toBe("FORBIDDEN")
+            expect(await refusal(Expenses.add(SUPER_IN_ONE, taxi))).toBe("FORBIDDEN")
         })
 
         it("for someone else needs Pay expenses, and tells them", async () => {
@@ -203,11 +224,30 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             }
         })
 
-        it("may keep its own receipt", async () => {
+        it("may keep its own receipt, which stays in storage", async () => {
             const photo = uploaded("c1/receipts/16-keep.jpg")
             const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: photo })
+            removed.length = 0
             await Expenses.change(id, EHAB, { ...taxi, amount: "200", receiptUrl: photo })
             expect(await expenseOf(id)).toMatchObject({ amount: "200.00", receiptUrl: photo })
+            expect(removed).toEqual([])
+        })
+
+        it("with another receipt, the one it had goes from storage", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/17-first.jpg") })
+            removed.length = 0
+            await Expenses.change(id, EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/18-second.jpg") })
+            expect((await expenseOf(id)).receiptUrl).toBe(uploaded("c1/receipts/18-second.jpg"))
+            expect(removed).toEqual(["c1/receipts/17-first.jpg"])
+        })
+
+        it("isn't given a receipt that's on a task cost", async () => {
+            const onCost = uploaded("c1/receipts/19-on-a-cost.jpg")
+            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k2', 'k2', 'Made up', 'IN_PROGRESS', now() + interval '3 days', 'c1', now())`)
+            await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "receiptUrl") VALUES ('tc2', 'k2', 'e1', 40, $1)`, [onCost])
+            const { id } = await Expenses.add(EHAB, taxi)
+            expect(await refusal(Expenses.change(id, EHAB, { ...taxi, receiptUrl: onCost }))).toBe("COST_RECEIPT_INVALID")
+            expect((await expenseOf(id)).receiptUrl).toBeNull()
         })
 
         it("not by someone else, even whose it is or who may approve it", async () => {
@@ -217,10 +257,12 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(await refusal(Expenses.withdraw(id, LEADER))).toBe("EXPENSE_NOT_FOUND")
         })
 
-        it("withdrawn, it's gone, and the audit log keeps it", async () => {
-            const { id } = await Expenses.add(EHAB, taxi)
+        it("withdrawn, it's gone with its receipt, and the audit log keeps it", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/20-gone.jpg") })
+            removed.length = 0
             await Expenses.withdraw(id, EHAB)
             expect(await expenseOf(id)).toBeUndefined()
+            expect(removed).toEqual(["c1/receipts/20-gone.jpg"])
             expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "WITHDRAW_EXPENSE e1"])
         })
 
@@ -261,10 +303,29 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect((await expenseOf(theirs.id)).status).toBe("APPROVED")
         })
 
-        it("of one's own, by whoever may approve expenses, so it isn't left waiting", async () => {
+        it("of one's own, by whoever may approve expenses, so it isn't left waiting; they aren't told what they did", async () => {
             const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Printer ink" })
             await Expenses.approve(id, ADMIN)
             expect(await expenseOf(id)).toMatchObject({ status: "APPROVED", decidedById: "a1" })
+            expect((await told(id)).filter(t => t.includes("EXPENSE_RESULT"))).toEqual([])
+        })
+
+        it("rejected by whoever added it, only whose it is is told", async () => {
+            const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Added by mistake", forUserId: "e3" })
+            await Expenses.reject(id, ADMIN, "Added by mistake")
+            expect((await told(id)).filter(t => t.includes("EXPENSE_RESULT"))).toEqual(["e3 EXPENSE_RESULT notice_expense_rejected"])
+        })
+
+        it("changed since Review showed it, it isn't decided unseen", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            const seen = (await Expenses.list(ADMIN, {})).find(r => r.id === id)!.updatedAt
+            await Expenses.change(id, EHAB, { ...taxi, amount: "900" })
+            expect(await refusal(Expenses.approve(id, ADMIN, seen))).toBe("EXPENSE_CHANGED")
+            expect(await refusal(Expenses.reject(id, ADMIN, "Too much", seen))).toBe("EXPENSE_CHANGED")
+            expect((await expenseOf(id)).status).toBe("WAITING")
+            const now = (await Expenses.list(ADMIN, {})).find(r => r.id === id)!.updatedAt
+            await Expenses.approve(id, ADMIN, now)
+            expect((await expenseOf(id)).status).toBe("APPROVED")
         })
 
         it("not by whoever may approve none, nor another company's", async () => {
@@ -310,6 +371,16 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(rows.every(r => r.userId === "e2")).toBe(true)
             // One added for them by someone else is theirs to see, not to change.
             expect(rows.find(r => r.addedById === "a1")).toMatchObject({ mayChange: false })
+        })
+
+        it("offers deciding only one waiting, to whoever may decide it", async () => {
+            const rows = await Expenses.list(ADMIN, {})
+            expect(rows.filter(r => r.status === "WAITING").every(r => r.mayDecide)).toBe(true)
+            expect(rows.filter(r => r.status !== "WAITING").some(r => r.mayDecide)).toBe(false)
+            // Ehab's own, on My costs, waiting or not: Ehab may approve none.
+            const mine = await Expenses.list(EHAB, { mine: true })
+            expect(mine.some(r => r.status === "WAITING")).toBe(true)
+            expect(mine.some(r => r.mayDecide)).toBe(false)
         })
 
         it("by status, and only theirs for whoever approves none", async () => {

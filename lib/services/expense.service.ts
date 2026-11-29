@@ -157,7 +157,7 @@ export class ExpenseService {
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
-            if (newReceipt && await receiptTaken(tx, [newReceipt], { expenseId: id })) throw new Error("COST_RECEIPT_INVALID")
+            if (newReceipt && await receiptTaken(tx, [newReceipt])) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "WAITING", addedById: before.addedById },
                 data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, receiptUrl: next.receiptUrl },

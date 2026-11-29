@@ -125,6 +125,19 @@ describe.skipIf(!ADMIN_URL)("costs' receipts, in Postgres", () => {
         expect(await receipts("t1")).toEqual(before)
     })
 
+    it("refuses one already on an expense (§7.25), and saves nothing", async () => {
+        const before = await receipts("t1")
+        const onExpense = uploaded("c1/receipts/9-expense.jpg")
+        await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "receiptUrl", "updatedAt")
+            VALUES ('x1', 'c1', 'e1', 'e1', 30, '2026-11-01', 'Printer paper', $1, now())`, [onExpense])
+        try {
+            await expect(add(ehab, [{ amount: 30, description: "Paper", receiptUrl: onExpense }])).rejects.toMatchObject({ message: "COST_RECEIPT_INVALID" })
+            expect(await receipts("t1")).toEqual(before)
+        } finally {
+            await db.query(`DELETE FROM "Expense" WHERE id = 'x1'`)
+        }
+    })
+
     it("takes a Super Admin's own receipt", async () => {
         const photo = uploaded("platform/receipts/8-sa.jpg")
         await add(superAdmin, [{ amount: 15, description: "Parking", receiptUrl: photo }])
