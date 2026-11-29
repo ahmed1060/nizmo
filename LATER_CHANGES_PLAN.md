@@ -1848,6 +1848,17 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
          question shows, with what's wrong under it.
        - **The settlement's figures aren't left busy** once they're
          worked out for the date and the answer picked.
+     - **Codex's second review on #455,** four findings, all fixed:
+       - **Kept, no payslip takes an installment once they've left:**
+         payroll lists those who've left too, for the month they left in,
+         so its installments are read as owed there, as the card does.
+       - **Ending holds the person first,** as asking and approving do,
+         so one approved while it's worked out is refused as changed.
+       - **Settle early and Move compare what's left too,** so one a
+         later settlement took more of meanwhile is refused as changed.
+       - **A Super Admin ending a contract:** the audit row on each salary
+         advance names them as a Super Admin, not as a person in the
+         company, so ending one isn't refused by the database.
      - **The owner's answers, 29 November:**
        - kept going, what's left stays on the salary advance, owed since
          their contract ended, and Settle early's received in cash or by
@@ -3782,3 +3793,8 @@ in the company's settings turns it on or off.
   took; one approved while End contract is open is asked about; and the
   settlement's figures aren't left busy. 93 controls, a flow of 51 checks,
   and the full check clean.
+- **2026-11-29:** Codex's second review on #455 planned, four findings:
+  no payslip takes an installment of one kept once they've left; ending
+  holds the person first; managing compares what's left; and a Super
+  Admin's ending audited as theirs. The owner said merge 455; it's merged
+  once Codex's review is clean.
