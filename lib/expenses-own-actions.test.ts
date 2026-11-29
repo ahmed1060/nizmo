@@ -1,0 +1,81 @@
+import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest"
+import { createElement as h, type ReactElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { en } from "./translations/en"
+import type { ExpenseRow } from "./expenses"
+
+/**
+ * Change and Withdraw for one's own waiting expense (LATER_CHANGES_PLAN.md
+ * §7.25; DESIGN.md §5.5, Expenses): on My costs, and, by the owner's choice on
+ * PR 460, on the Expenses tab too, beside Review, so whoever approves expenses
+ * can put right their own before it's decided. Never on someone else's, nor
+ * on one decided. The server says which (mayChange); the screens follow it.
+ */
+
+const state = { rows: [] as ExpenseRow[] }
+
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => en[key as keyof typeof en] ?? key }) }))
+vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
+vi.mock("@/lib/useCan", () => ({ useViewer: () => ({ id: "a1", name: "Amal One", role: "ADMIN" }), useCan: () => ({ can: () => true }) }))
+vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (k: string) => k }) }))
+vi.mock("@/components/charges/CostsTabs", () => ({ default: () => null }))
+vi.mock("@/components/expenses/ExpenseDialog", () => ({ default: () => null }))
+vi.mock("@/components/expenses/ReviewDialog", () => ({ default: () => null }))
+vi.mock("@/components/expenses/shared", async importOriginal => ({
+    ...(await importOriginal<typeof import("@/components/expenses/shared")>()),
+    useExpenses: () => ({
+        url: "/api/expenses", failed: false, isLoading: false, isValidating: false, reload: () => {},
+        data: { rows: state.rows, taskCosts: [], rule: { receiptsAsked: false, receiptFrom: 0 }, today: "2026-11-29", people: [] },
+    }),
+}))
+
+const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
+    id: "x", userId: "a1", personName: "Amal One", addedById: "a1", addedByName: "Amal One", amount: "210.00", spentOn: "2026-11-28",
+    purpose: "Printer paper", receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z", updatedAt: "2026-11-28T10:00:00.000Z",
+    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: false, ...over,
+})
+// Each row is drawn twice, as the table's row and the phone's card, one shown.
+const count = (html: string, word: string) => html.split(`>${word}</`).length - 1
+
+let ExpensesTab: (p: { tabs: never[]; waiting: number; adds: boolean }) => ReactElement
+let MyCosts: () => ReactElement
+beforeAll(async () => {
+    ExpensesTab = (await import("@/components/expenses/ExpensesTab")).default as never
+    MyCosts = (await import("@/components/expenses/MyCosts")).default as never
+})
+beforeEach(() => { state.rows = [] })
+
+describe("the Expenses tab", () => {
+    it("offers Change and Withdraw beside Review on one's own waiting expense", () => {
+        state.rows = [row({ id: "own", mayChange: true, mayDecide: true })]
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
+        expect(count(html, en.expenses_change)).toBe(2)
+        expect(count(html, en.expenses_withdraw)).toBe(2)
+        expect(count(html, en.expenses_review)).toBe(2)
+    })
+
+    it("offers only Review on someone else's, and only View on one decided", () => {
+        state.rows = [
+            row({ id: "theirs", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", mayDecide: true }),
+            row({ id: "decided", status: "APPROVED" }),
+        ]
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
+        expect(count(html, en.expenses_change)).toBe(0)
+        expect(count(html, en.expenses_withdraw)).toBe(0)
+        expect(count(html, en.expenses_review)).toBe(2)
+        expect(count(html, en.expenses_view)).toBe(2)
+    })
+})
+
+describe("My costs", () => {
+    it("offers Change and Withdraw on one's own waiting expense, and neither on one added for them or decided", () => {
+        state.rows = [
+            row({ id: "own", mayChange: true }),
+            row({ id: "for-them", addedById: "t1", addedByName: "Tarek One" }),
+            row({ id: "decided", status: "REJECTED", rejectionReason: "Not a company cost" }),
+        ]
+        const html = renderToStaticMarkup(h(MyCosts))
+        expect(count(html, en.expenses_change)).toBe(2)
+        expect(count(html, en.expenses_withdraw)).toBe(2)
+    })
+})

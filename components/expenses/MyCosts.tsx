@@ -1,16 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarBlankIcon, HourglassIcon, PencilSimpleIcon, PlusIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { useToast } from '@/context/ToastContext'
 import { Button, DataList, EmptyState, ListCard, Page, PageHeader, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
 import { useViewer } from '@/lib/useCan'
 import { dayLabel } from '@/lib/cash-advances'
 import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/lib/expenses'
-import { useBusyAction } from '@/lib/useBusyAction'
 import ExpenseDialog from './ExpenseDialog'
-import { moneyIn, refusalWords, useExpenses, whyRejected } from './shared'
+import OwnActions from './OwnActions'
+import { moneyIn, useExpenses, whyRejected } from './shared'
 
 type Tab = 'expenses' | 'tasks'
 
@@ -24,29 +23,17 @@ type Tab = 'expenses' | 'tasks'
  */
 export default function MyCosts() {
     const { t, locale } = useLanguage()
-    const { showToast } = useToast()
     const viewer = useViewer()
     const money = moneyIn(locale, t('egp'))
     const { data, failed, isLoading, isValidating, reload } = useExpenses(true, false)
     const [tab, setTab] = useState<Tab>('expenses')
     const [adding, setAdding] = useState(false)
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
-    const [asking, setAsking] = useState<string | null>(null)
-    const action = useBusyAction()
 
     const rows = data?.rows ?? []
     const owed = rows.filter(r => r.status === 'WAITING' || r.status === 'APPROVED').reduce((a, r) => a + Number(r.amount), 0)
     const paid = rows.filter(r => r.status === 'PAID' && r.decidedAt?.slice(0, 7) === data?.today.slice(0, 7)).reduce((a, r) => a + Number(r.amount), 0)
     const viewerFor = { id: viewer?.id ?? '', name: viewer?.name ?? '' }
-
-    const withdraw = async (r: ExpenseRow) => {
-        const res = await fetch(`/api/expenses/${encodeURIComponent(r.id)}`, { method: 'DELETE' }).catch(() => null)
-        setAsking(null)
-        if (!res) { showToast(t('error_generic'), 'error'); return }
-        if (!res.ok) { showToast((await refusalWords(res, t)).text, 'error'); reload(); return }
-        showToast(t('expenses_withdrawn_toast'), 'success')
-        reload()
-    }
 
     const decided = (r: ExpenseRow) => r.decidedByName && r.decidedAt && (r.status === 'REJECTED' || r.status === 'APPROVED')
         ? t(r.status === 'REJECTED' ? 'expenses_rejected_by' : 'expenses_approved_by').replace('{name}', r.decidedByName).replace('{date}', dayLabel(r.decidedAt.slice(0, 10), locale))
@@ -61,25 +48,8 @@ export default function MyCosts() {
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
-    // Change and Withdraw, for one still waiting that they added; Withdraw asks in place. The
-    // table's row and the phone's card are both drawn, one shown, so each question has its own id.
-    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange && (asking === r.id
-        ? (
-            <div role="alertdialog" aria-labelledby={`withdraw-${place}-${r.id}`} className="ui-inline-confirm">
-                <strong id={`withdraw-${place}-${r.id}`}>{t('expenses_withdraw_question')}</strong>
-                <span className="ui-hint">{t('expenses_withdraw_hint')}</span>
-                <span className="ui-row-actions">
-                    <Button size="sm" onClick={() => setAsking(null)} disabled={action.running}>{t('expenses_keep')}</Button>
-                    <Button size="sm" variant="danger" busy={action.running} onClick={() => { void action.run('withdraw', () => withdraw(r)) }}>{t('expenses_withdraw')}</Button>
-                </span>
-            </div>
-        )
-        : (
-            <span className="ui-row-actions">
-                <Button size="sm" variant="quiet" icon={PencilSimpleIcon} onClick={() => setChanging(r)}>{t('expenses_change')}</Button>
-                <Button size="sm" variant="quiet" onClick={() => setAsking(r.id)}>{t('expenses_withdraw')}</Button>
-            </span>
-        ))
+    // Change and Withdraw, for one still waiting that they added.
+    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange ? <OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} /> : null
 
     const expenseColumns: Column<ExpenseRow>[] = [
         { key: 'purpose', header: t('expenses_col_purpose'), cell: what },
@@ -87,7 +57,7 @@ export default function MyCosts() {
         { key: 'receipt', header: t('expenses_col_receipt'), cell: receipt },
         { key: 'amount', header: t('expenses_col_amount'), align: 'end', cell: r => <strong className="ui-nowrap ui-num">{money(r.amount)}</strong> },
         { key: 'status', header: t('expenses_col_status'), cell: badge },
-        { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: r => actions(r, 'row') || null },
+        { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: r => actions(r, 'row') },
     ]
     const expenseCard = (r: ExpenseRow) => (
         <ListCard
@@ -99,7 +69,7 @@ export default function MyCosts() {
                 ...(decided(r) ? [{ icon: HourglassIcon, text: <span>{decided(r)}</span> }] : []),
                 ...(r.receiptUrl ? [{ icon: ReceiptIcon, text: receipt(r) }] : []),
             ]}
-            foot={actions(r, 'card') || undefined}
+            foot={actions(r, 'card') ?? undefined}
         />
     )
 

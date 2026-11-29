@@ -13,6 +13,7 @@ import { countOf } from '@/lib/plural'
 import { dayLabel } from '@/lib/cash-advances'
 import { EXPENSE_STATUSES, STATUS_KEYS, statusTone, type ExpenseRow, type ExpenseStatus } from '@/lib/expenses'
 import ExpenseDialog from './ExpenseDialog'
+import OwnActions from './OwnActions'
 import ReviewDialog from './ReviewDialog'
 import { moneyIn, useExpenses, whyRejected } from './shared'
 
@@ -23,8 +24,9 @@ const thisMonth = (iso: string | null, today: string) => !!iso && iso.slice(0, 7
  * The Costs page on its Expenses tab (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
  * §5.5, Expenses), for whoever approves expenses or pays them back, as far as
  * their scope reaches: the filters, the three totals, the list, and Review
- * for one waiting. Add cost, the header's main button, for whoever may add
- * one. Paying back is step 25b's.
+ * for one waiting, with Change and Withdraw beside it for one the viewer
+ * added. Add cost, the header's main button, for whoever may add one.
+ * Paying back is step 25b's.
  */
 export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[]; waiting: number; adds: boolean }) {
     const { t, locale } = useLanguage()
@@ -33,6 +35,8 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const money = moneyIn(locale, t('egp'))
     const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin)
     const [adding, setAdding] = useState(false)
+    // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
+    const [changing, setChanging] = useState<ExpenseRow | null>(null)
     const [reviewing, setReviewing] = useState<ExpenseRow | null>(null)
     const [search, setSearch] = useState('')
     const [status, setStatus] = useState<ExpenseStatus | 'all'>('all')
@@ -70,6 +74,10 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
             {t(r.mayDecide ? 'expenses_review' : 'expenses_view')}
         </Button>
     )
+    // Review or View, and for one still waiting that the viewer added, Change and Withdraw beside it.
+    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange
+        ? <span className="ui-row-actions"><OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} />{open(r)}</span>
+        : open(r)
 
     const columns: Column<ExpenseRow>[] = [
         { key: 'person', header: t('expenses_col_person'), cell: who },
@@ -78,7 +86,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
         { key: 'receipt', header: t('expenses_col_receipt'), cell: receipt },
         { key: 'amount', header: t('expenses_col_amount'), align: 'end', cell: r => <strong className="ui-nowrap ui-num">{money(r.amount)}</strong> },
         { key: 'status', header: t('expenses_col_status'), cell: badge },
-        { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: open },
+        { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: r => actions(r, 'row') },
     ]
 
     const empty = failed
@@ -140,7 +148,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                                             { icon: ReceiptIcon, text: receipt(r) },
                                             ...(r.addedById && r.addedById !== r.userId && r.addedByName ? [{ icon: UserIcon, text: <span>{t('expenses_added_by').replace('{name}', r.addedByName)}</span> }] : []),
                                         ]}
-                                        foot={open(r)}
+                                        foot={actions(r, 'card')}
                                     />
                                 )}
                                 empty={empty}
@@ -148,15 +156,15 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                         )}
                 </>}
 
-            {data && adding && (
+            {data && (adding || changing) && (
                 <ExpenseDialog
-                    open={adding}
-                    editing={null}
+                    open
+                    editing={changing}
                     rule={data.rule}
                     today={data.today}
-                    people={data.people}
+                    people={changing ? [] : data.people}
                     viewer={{ id: viewer?.id ?? '', name: viewerName }}
-                    onClose={() => setAdding(false)}
+                    onClose={() => { setAdding(false); setChanging(null) }}
                     onSaved={reload}
                 />
             )}
