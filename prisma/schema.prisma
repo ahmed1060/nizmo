@@ -1791,6 +1791,14 @@ model SalaryAdvance {
   /// before it. Never before its first installment's (the database holds it).
   movedYear          Int?
   movedMonth         Int?
+  /// What a contract's end picked for it (LATER_CHANGES_PLAN.md §7.5, step
+  /// 5b): taken by the final settlement, or its installments kept going.
+  /// With the settlement it was ended with and what the settlements took of
+  /// it, all three or none. Taken in part, the rest is owed and no payroll
+  /// takes it again; kept, payroll takes it as ever, reinstated.
+  atEnd              SalaryAdvanceAtEnd?
+  atEndSettlementId  String?
+  atEndTaken         Decimal?            @db.Decimal(12, 2)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   user               User                @relation("SalaryAdvanceAsker", fields: [userId], references: [id], onDelete: Cascade)
@@ -1808,6 +1816,12 @@ enum SalaryAdvancePayMethod {
 }
 
 /// How a salary advance was settled early (§7.5, step 5a, PR 454).
+/// What a contract's end picked for a salary advance being paid back (§7.5, step 5b).
+enum SalaryAdvanceAtEnd {
+  TAKEN
+  KEPT
+}
+
 enum SalaryAdvanceSettleBy {
   CASH
   BANK_TRANSFER
@@ -1933,6 +1947,11 @@ model FinalSettlement {
   /// so a settlement can never bill somebody on their way out. What it could
   /// not reach stays an OUTSTANDING debt — see I1.
   debtRecoveredAmount Decimal          @default(0) @db.Decimal(12, 2)
+  /// What it took of the person's salary advances being paid back, after the
+  /// debts, and what stays owed on them (LATER_CHANGES_PLAN.md §7.5, step 5b).
+  /// Payable is the net less the debts and this.
+  salaryAdvanceTakenAmount Decimal     @default(0) @db.Decimal(12, 2)
+  salaryAdvanceOwedAmount  Decimal     @default(0) @db.Decimal(12, 2)
   status              SettlementStatus @default(PENDING)
   /// Defaults to the settlement date and is editable when something else is
   /// agreed, so the list of what is outstanding is a queue rather than a pile.

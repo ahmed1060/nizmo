@@ -23,6 +23,11 @@ import { SETTLE_WAYS, settleCheck, type AdvanceBalance, type SettleWay } from '@
  * For whoever may manage them (step 5a, PR 454; DESIGN.md §5.5, Managing a
  * salary advance), each one being paid back can be settled early and have its
  * next installment moved, each checked again by the server.
+ *
+ * At a contract's end (step 5b; DESIGN.md §5.5, A salary advance at a
+ * contract's end), what the final settlement took of it, and, owed once their
+ * contract has ended, that it is, in place of the next installment: no payroll
+ * takes it, so it's marked received, and isn't moved.
  */
 export default function SalaryAdvancesCard({ userId }: { userId: string }) {
     const { t } = useLanguage()
@@ -64,19 +69,24 @@ function Advance({ advance: a, manage, reload }: { advance: AdvanceBalance; mana
                 .replace('{n}', digits(a.taken))
                 .replace('{count}', countOf(t, locale, a.months, 'installments')),
         },
+        // What the final settlement took of it, at a contract's end (step 5b).
+        ...(a.atEnd && a.atEnd.takenMinor > 0 ? [{
+            label: t('salary_advance_taken_at_end'),
+            value: t('salary_advance_taken_at_end_value').replace('{amount}', money(a.atEnd.takenMinor)).replace('{day}', dayLabel(a.atEnd.on, locale)),
+        }] : []),
         // Settled early and repaid: what was left, and how.
         ...(a.settled && a.repaid ? [{
             label: t('salary_advance_settled'),
             value: t(`salary_advance_settled_${a.settled.by}`).replace('{amount}', money(a.settled.amountMinor)).replace('{day}', dayLabel(a.settled.on, locale)),
         }] : []),
-        ...(a.next ? [
-            { label: t('salary_advance_left'), value: `${money(a.leftMinor)} ${t('egp')}` },
-            {
-                label: t('salary_advance_next'),
-                value: t(a.next.to ? 'salary_advance_next_rest_value' : 'salary_advance_next_value')
-                    .replace('{amount}', money(a.next.amountMinor)).replace('{month}', payrollMonthName(locale, a.next)),
-            },
-        ] : []),
+        ...(!a.repaid ? [{ label: t('salary_advance_left'), value: `${money(a.leftMinor)} ${t('egp')}` }] : []),
+        ...(a.next ? [{
+            label: t('salary_advance_next'),
+            value: t(a.next.to ? 'salary_advance_next_rest_value' : 'salary_advance_next_value')
+                .replace('{amount}', money(a.next.amountMinor)).replace('{month}', payrollMonthName(locale, a.next)),
+        }] : []),
+        // Owed since their contract ended, in place of the next installment: no payroll takes it (step 5b).
+        ...(a.owed && a.atEnd ? [{ label: t('salary_advance_owed'), value: t('salary_advance_owed_since').replace('{day}', dayLabel(a.atEnd.on, locale)) }] : []),
     ]
     const done = () => { setOpen(null); reload() }
     return (
@@ -86,7 +96,9 @@ function Advance({ advance: a, manage, reload }: { advance: AdvanceBalance; mana
                 {t('salary_advance_card_of').replace('{amount}', money(a.amountMinor))}{' '}
                 {a.repaid
                     ? <StatusBadge tone="good">{t('salary_advance_repaid')}</StatusBadge>
-                    : <StatusBadge tone="progress">{t('salary_advance_repaying')}</StatusBadge>}
+                    : a.owed
+                        ? <StatusBadge tone="waiting">{t('salary_advance_owed')}</StatusBadge>
+                        : <StatusBadge tone="progress">{t('salary_advance_repaying')}</StatusBadge>}
             </h3>
             <Details items={items} />
             {manage && !a.repaid && (
@@ -95,8 +107,9 @@ function Advance({ advance: a, manage, reload }: { advance: AdvanceBalance; mana
                     {a.moveTo.length > 0 && <Button size="sm" onClick={() => setOpen('move')}>{t('salary_advance_move_button')}</Button>}
                 </div>
             )}
-            {/* Only while something's due: read again repaid, as it may be meanwhile, neither stays open (Codex review on PR 454). */}
-            {open === 'settle' && a.next && <SettleDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
+            {/* Only while something's due: read again repaid, as it may be meanwhile, neither stays open (Codex review on PR 454).
+                Owed since their contract ended, it's still settled, received (step 5b). */}
+            {open === 'settle' && !a.repaid && <SettleDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
             {open === 'move' && a.next && <MoveDialog advance={a} onClose={() => setOpen(null)} onDone={done} />}
         </section>
     )
@@ -146,11 +159,15 @@ function SettleDialog({ advance: a, onClose, onDone }: { advance: AdvanceBalance
     const [by, setBy] = useState<SettleWay | ''>('')
     const [missing, setMissing] = useState(false)
     const { action, changed, send } = useManage(a, onDone, t('salary_advance_settled_ok'))
-    const next = a.next!
+    // By the next payroll only while a payroll would take it: owed since their contract ended, it's received (step 5b).
+    const next = a.owed ? null : a.next
+    const ways = SETTLE_WAYS.filter(w => w !== 'PAYROLL' || next)
     const money = (minor: number) => moneyText(minor, locale)
     const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
     const from = a.taken + 1
-    const left = (from < a.months ? t('salary_advance_settle_left').replace('{to}', digits(a.months)) : t('salary_advance_settle_left_one'))
+    // After a final settlement took part of it, what's left isn't whole installments any more (step 5b).
+    const left = (a.atEnd && a.atEnd.takenMinor > 0 ? t('salary_advance_settle_left_after_end')
+        : from < a.months ? t('salary_advance_settle_left').replace('{to}', digits(a.months)) : t('salary_advance_settle_left_one'))
         .replace('{amount}', money(a.leftMinor)).replace('{n}', digits(from)).replace('{m}', digits(a.months))
     const submit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -169,8 +186,8 @@ function SettleDialog({ advance: a, onClose, onDone }: { advance: AdvanceBalance
                 <Choice legend={t('salary_advance_settle_label')} name="settle-by" value={by}
                     onChange={v => { setBy(v as SettleWay); setMissing(false) }}
                     warning={missing ? t('salary_advance_settle_missing') : undefined}
-                    hint={by === 'PAYROLL' ? t('salary_advance_settle_payroll_hint').replace('{month}', payrollMonthName(locale, next)) : undefined}
-                    options={SETTLE_WAYS.map(w => ({ value: w, label: t(`salary_advance_settle_${w}`) }))} />
+                    hint={by === 'PAYROLL' && next ? t('salary_advance_settle_payroll_hint').replace('{month}', payrollMonthName(locale, next)) : undefined}
+                    options={ways.map(w => ({ value: w, label: t(`salary_advance_settle_${w}`) }))} />
                 {changed && <p className="ui-error" role="alert">{t('salary_advance_changed_meanwhile')}</p>}
                 <DialogActions>
                     <Button onClick={changed ? onDone : onClose}>{changed ? t('close') : t('cancel')}</Button>

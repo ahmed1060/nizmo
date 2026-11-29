@@ -72,6 +72,8 @@ vi.mock("@/lib/prisma", () => ({
 const preview = {
     settles: true, endsAt: PAST, earnedMinor: 0, paidMinor: 0, netMinor: 0, debtRecoveredMinor: 0,
     dueDate: PAST, debtAllocations: [], cashAdvanceHeldMinor: 0,
+    // No salary advance being paid back (LATER_CHANGES_PLAN.md §7.5, step 5b).
+    salaryAdvances: { way: null, leftMinor: 0, takenMinor: 0, owedMinor: 0, items: [] },
 }
 // Where the company's package has no Payroll: no settlement to work out (DESIGN.md §5.5, Dialog).
 const withoutPayroll = { settles: false, endsAt: PAST, timeZone: "Africa/Cairo", cashAdvanceHeldMinor: 50_000 }

@@ -19,6 +19,15 @@ import { CASH_ADVANCE_DEBT, CashAdvanceService } from "./cash-advance.service"
 import { PACKAGE_FACTS } from "./company-package"
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { ownerIn } from "@/lib/owners"
+import { advanceTakes, endCheck, leftOf, type EndWay } from "@/lib/salary-advance-repay"
+import { AuditLogService } from "./audit-log.service"
+
+/** A salary advance being paid back, as ending a contract reads it: what's left of it, the one approved first first (§7.5, step 5b). */
+type BeingPaid = { id: string; amount: Prisma.Decimal; months: number; installmentsPaid: number; atEnd: string | null; atEndTaken: Prisma.Decimal | null; decidedAt: Date | null }
+const leftOfRow = (r: BeingPaid) => leftOf({
+    amountMinor: toMinor(r.amount.toString()), months: r.months, taken: r.installmentsPaid, endTakenMinor: r.atEndTaken ? toMinor(r.atEndTaken.toString()) : 0,
+})
+const approvalOrder = (a: BeingPaid, b: BeingPaid) => (a.decidedAt?.getTime() ?? 0) - (b.decidedAt?.getTime() ?? 0) || a.id.localeCompare(b.id)
 
 /**
  * Producing the statement that ends an employment.
@@ -185,7 +194,7 @@ export class SettlementService {
      * nothing to read, and the answer says which of the two it used so the
      * document can stop carrying a blanket caveat.
      */
-    static async preview(userId: string, lastWorkingDay: string) {
+    static async preview(userId: string, lastWorkingDay: string, advances: EndWay | null = null) {
         const { companyId, payrollDay, timeZone, settles } = await this.policyFor(userId)
         const endsAt = endOfContractInstant(lastWorkingDay, timeZone)
         // What they still hold of a cash advance (CLIENTS_PLAN.md §7.3): a debt
@@ -259,6 +268,17 @@ export class SettlementService {
         ]
         const recovery = planFinalRecovery({ netMinor: Math.max(0, preview.netMinor), debts })
 
+        // Their salary advances being paid back (LATER_CHANGES_PLAN.md §7.5, step 5b): whoever ends the
+        // contract says whether the settlement takes what's left, after the debts, the one approved first
+        // first, or the installments are kept going. Until they say, it takes none.
+        const being = (await prisma.salaryAdvance.findMany({
+            where: { userId, status: "APPROVED", repaidAt: null },
+            select: { id: true, amount: true, months: true, installmentsPaid: true, atEnd: true, atEndTaken: true, decidedAt: true },
+        })).sort(approvalOrder).map(r => ({ id: r.id, leftMinor: leftOfRow(r) })).filter(a => a.leftMinor > 0)
+        const takes = advances === "TAKE" ? advanceTakes(Math.max(0, preview.netMinor) - recovery.totalMinor, being) : being.map(a => ({ id: a.id, takenMinor: 0 }))
+        const advanceLeftMinor = being.reduce((sum, a) => sum + a.leftMinor, 0)
+        const advanceTakenMinor = takes.reduce((sum, a) => sum + a.takenMinor, 0)
+
         return {
             settles: true as const,
             ...preview,
@@ -289,8 +309,16 @@ export class SettlementService {
             debtsOutstandingMinor: debts.reduce((sum, d) => sum + d.outstandingMinor, 0),
             debtRecoveredMinor: recovery.totalMinor,
             debtAllocations: recovery.allocations,
-            /** What actually gets paid once the debts are taken. Never below zero. */
-            payableMinor: Math.max(0, preview.netMinor) - recovery.totalMinor,
+            /** What's left of their salary advances being paid back, what it takes of each as answered, and what stays owed. */
+            salaryAdvances: {
+                way: advances,
+                leftMinor: advanceLeftMinor,
+                takenMinor: advanceTakenMinor,
+                owedMinor: advanceLeftMinor - advanceTakenMinor,
+                items: being.map((a, i) => ({ id: a.id, leftMinor: a.leftMinor, takenMinor: takes[i].takenMinor })),
+            },
+            /** What actually gets paid once the debts, and what it takes of their salary advances, are taken. Never below zero. */
+            payableMinor: Math.max(0, preview.netMinor) - recovery.totalMinor - advanceTakenMinor,
         }
     }
 
@@ -337,6 +365,12 @@ export class SettlementService {
          * unassigned, an id to move them. See TeamHandOff.
          */
         reassignReportsTo?: string | null
+        /**
+         * What happens to what's left of their salary advances being paid back
+         * (§7.5, step 5b): taken by the settlement, or the installments kept
+         * going. Asked of whoever ends it where there's any left.
+         */
+        salaryAdvances?: string | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -349,9 +383,12 @@ export class SettlementService {
             const { AttendanceEngineService } = await import("./attendance-engine.service")
             await AttendanceEngineService.recomputeMonth(measuredIn, input.lastWorkingDay.slice(0, 7), [input.userId])
         }
-        const preview = await this.preview(input.userId, input.lastWorkingDay)
+        const way = endCheck(input.salaryAdvances) ? null : input.salaryAdvances as EndWay
+        const preview = await this.preview(input.userId, input.lastWorkingDay, way)
         const { companyId } = await this.policyFor(input.userId)
         if (!companyId) throw new Error("USER_HAS_NO_COMPANY")
+        // What's left of their salary advances is asked about, never assumed (§7.5, step 5b).
+        if (preview.settles && preview.salaryAdvances.leftMinor > 0 && !way) throw new Error("SALARY_ADVANCES_UNANSWERED")
 
         // Ending a leader's contract takes them away from their team as surely
         // as demoting them does, and used to skip the question entirely: the
@@ -399,6 +436,20 @@ export class SettlementService {
                 }
             }
 
+            // Their salary advances being paid back, held and read again as the settlement counted them (§7.5,
+            // step 5b), after the months' locks as a month's approval holds them: one an approval took an
+            // installment of, or that was settled, meanwhile isn't settled with figures that aren't its own.
+            const held = preview.settles ? (await tx.$queryRaw<BeingPaid[]>`
+                SELECT id, amount, months, "installmentsPaid", "atEnd"::text AS "atEnd", "atEndTaken", "decidedAt" FROM "SalaryAdvance"
+                WHERE "userId" = ${input.userId} AND status = 'APPROVED' AND "repaidAt" IS NULL ORDER BY id FOR UPDATE`).sort(approvalOrder) : []
+            if (preview.settles) {
+                const now = held.map(r => ({ id: r.id, leftMinor: leftOfRow(r) })).filter(a => a.leftMinor > 0)
+                const counted = preview.salaryAdvances.items
+                if (now.length !== counted.length || now.some((a, i) => a.id !== counted[i].id || a.leftMinor !== counted[i].leftMinor)) {
+                    throw new Error("SALARY_ADVANCES_CHANGED")
+                }
+            }
+
             if (rehome) {
                 await TeamHandOff.apply(tx, input.userId, rehome, {
                     id: input.createdById ?? input.userId,
@@ -426,6 +477,8 @@ export class SettlementService {
                     netAmount: toMajor(preview.netMinor),
                     attendanceAmount: toMajor(preview.attendanceMinor),
                     debtRecoveredAmount: toMajor(preview.debtRecoveredMinor),
+                    salaryAdvanceTakenAmount: toMajor(preview.salaryAdvances.takenMinor),
+                    salaryAdvanceOwedAmount: toMajor(preview.salaryAdvances.owedMinor),
                     dueDate: preview.dueDate,
                     reason: input.reason ?? null,
                     createdById: input.createdById ?? null,
@@ -469,6 +522,31 @@ export class SettlementService {
                             status: "SETTLED",
                             settledAt: new Date(),
                         }),
+                    },
+                })
+            }
+
+            // Each salary advance as answered (§7.5, step 5b). Taken, what the settlement took is kept on it, and
+            // in full it's repaid; in part, or once taken before, the rest is owed and no payroll takes it again.
+            // Kept, nothing changes but the answer: no payslip takes an installment once they've left.
+            for (const item of preview.salaryAdvances.items) {
+                const row = held.find(r => r.id === item.id)!
+                const before = row.atEndTaken ? toMinor(row.atEndTaken.toString()) : 0
+                const repaid = way === "TAKE" && item.takenMinor >= item.leftMinor
+                const atEnd = way === "TAKE" || row.atEnd === "TAKEN" ? "TAKEN" : "KEPT"
+                await tx.salaryAdvance.update({
+                    where: { id: item.id },
+                    data: {
+                        atEnd, atEndSettlementId: settlement.id, atEndTaken: toMajor(before + item.takenMinor),
+                        ...(repaid ? { installmentsPaid: row.months, repaidAt: new Date() } : {}),
+                    },
+                })
+                await AuditLogService.log("SALARY_ADVANCE_AT_CONTRACT_END", "SALARY_ADVANCE", item.id, {
+                    tx, userId: input.createdById ?? undefined,
+                    details: {
+                        companyId, amount: row.amount.toFixed(2), months: row.months, left: toMajor(item.leftMinor).toFixed(2),
+                        takenBySettlement: toMajor(item.takenMinor).toFixed(2), owed: toMajor(item.leftMinor - item.takenMinor).toFixed(2),
+                        atContractEnd: way, settlementId: settlement.id,
                     },
                 })
             }

@@ -263,7 +263,8 @@ describe("the wiring", () => {
     })
 
     it("opens either dialog only while something's due, and sends back what it showed (Codex review on PR 454)", () => {
-        expect(cardFile()).toContain("{open === 'settle' && a.next && <SettleDialog ")
+        // Settle early, while one isn't repaid: owed since their contract ended, it's still received (§7.5, step 5b).
+        expect(cardFile()).toContain("{open === 'settle' && !a.repaid && <SettleDialog ")
         expect(cardFile()).toContain("{open === 'move' && a.next && <MoveDialog ")
         expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),")
         for (const route of ["settle", "move"]) {

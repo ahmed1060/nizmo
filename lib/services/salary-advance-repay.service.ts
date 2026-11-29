@@ -37,7 +37,7 @@ export class SalaryAdvanceRepayService {
             orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
             select: {
                 id: true, userId: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true,
-                movedYear: true, movedMonth: true, settleBy: true,
+                movedYear: true, movedMonth: true, settleBy: true, atEnd: true,
             },
         })
         const due: { userId: string; installment: AdvanceInstallment }[] = []
@@ -47,6 +47,8 @@ export class SalaryAdvanceRepayService {
                 first: { year: r.firstYear, month: r.firstMonth },
                 moved: r.movedYear !== null && r.movedMonth !== null ? { year: r.movedYear, month: r.movedMonth } : null,
                 rest: r.settleBy === "PAYROLL",
+                // Taken by a final settlement, in full or in part: what's left is owed, and no payroll takes it (§7.5, step 5b).
+                stopped: r.atEnd === "TAKEN",
             }, { year, month })
             if (installment) due.push({ userId: r.userId, installment })
         }

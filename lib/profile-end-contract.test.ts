@@ -126,7 +126,8 @@ describe("ending a contract", () => {
         expect(html).toContain(`<p class="ui-hint">${esc(en.loading)}</p>`)
         expect(html).toContain(`<div class="ui-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary">${esc(en.cancel)}</button><button type="submit" class="ui-btn ui-btn-danger" disabled="">${esc(en.end_contract_confirm)}</button></div>`)
         const src = DIALOG()
-        expect(src).toContain("const current = shown?.for === lastWorkingDay ? shown : null")
+        // The date's own, and what's picked for their salary advances (LATER_CHANGES_PLAN.md §7.5, step 5b).
+        expect(src).toContain("const current = shown?.for === keyOf(lastWorkingDay, advances) ? shown : null")
         // Nor once it didn't load, with what it said and Try again above it.
         expect(src).toContain("const unavailable = !!current && 'failed' in current")
         expect(src).toContain("disabled={loading || unavailable}")

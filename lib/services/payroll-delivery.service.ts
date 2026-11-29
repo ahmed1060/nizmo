@@ -166,7 +166,10 @@ export class PayrollDeliveryService {
         // settlement. Two answers to one question, in the one channel that
         // reaches the person directly rather than waiting to be opened.
         const recovered = Number(settlement.debtRecoveredAmount)
-        const payable = net - recovered
+        // And what it took of their salary advances, after the debts (§7.5, step 5b).
+        const advances = Number(settlement.salaryAdvanceTakenAmount)
+        const owed = Number(settlement.salaryAdvanceOwedAmount)
+        const payable = net - recovered - advances
 
         const direction = payable > 0
             ? `The company owes you ${payable.toFixed(2)}.`
@@ -187,7 +190,9 @@ export class PayrollDeliveryService {
                 // Named, not silently netted. Somebody whose final payment is
                 // smaller than they expected is owed the line that explains it.
                 ...(recovered > 0 ? [`Less amounts you already owed: ${recovered.toFixed(2)}`] : []),
+                ...(advances > 0 ? [`Less your salary advances: ${advances.toFixed(2)}`] : []),
                 direction,
+                ...(owed > 0 ? [`${owed.toFixed(2)} of your salary advances stays owed.`] : []),
                 ``,
                 settlement.company.name,
             ].join("\n"),

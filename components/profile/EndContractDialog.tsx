@@ -5,13 +5,17 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import DatePickerSingle from '@/components/DatePickerSingle'
-import { Button, Dialog, DialogActions, DocGroup, DocLine, DocNote, DocTotal, Field, TextArea } from '@/components/ui'
+import { Button, Choice, Dialog, DialogActions, DocGroup, DocLine, DocNote, DocTotal, Field, TextArea } from '@/components/ui'
 import { apiErrorText } from '@/lib/api-error-text'
 import { accessEndsNow, dayLabel, endContractRefusal, handoffRefusal, lastDayErrors, TEAM_LEADERS, undecidedDays, type Ending, type Settlement } from '@/lib/end-contract'
 import { countOf } from '@/lib/plural'
 import { fetcher, fetchRetrying } from '@/lib/swr-fetcher'
+import { END_WAYS, endCheck, type EndWay } from '@/lib/salary-advance-repay'
 import type { TranslationKey } from '@/lib/translations'
 import { TeamHandOffDialog, type Leader, type Person } from './TeamHandOffDialog'
+
+/** What it's worked out for: the date, and what's picked for their salary advances, if anything yet. */
+const keyOf = (lastWorkingDay: string, advances: EndWay | '') => `${lastWorkingDay}|${advances}`
 
 /** What the dialog has for a date: what ending would record, why it can't be worked out, or that it didn't load. */
 type Shown =
@@ -65,14 +69,17 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
+    const money = (n: number) => new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
     const ending = status !== 'ARCHIVED'
     const form = useRef<HTMLFormElement>(null)
     const [lastWorkingDay, setLastWorkingDay] = useState(today)
+    // What happens to what's left of their salary advances (LATER_CHANGES_PLAN.md §7.5, step 5b): none picked until one is.
+    const [advances, setAdvances] = useState<EndWay | ''>('')
     const [reason, setReason] = useState('')
     const [shown, setShown] = useState<Shown | null>(null)
     // Asked for again, after a settlement that didn't load.
     const [attempt, setAttempt] = useState(0)
-    const [errors, setErrors] = useState<{ lastWorkingDay?: string }>({})
+    const [errors, setErrors] = useState<{ lastWorkingDay?: string; salaryAdvances?: string }>({})
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     // Set when the server says they still lead a team: who's in it, for the hand-off to ask about.
@@ -89,28 +96,30 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
         let cancelled = false
         // Debounced: a date typed in changes as each part is, and each would
         // be a settlement worked out.
+        const key = keyOf(lastWorkingDay, advances)
         const timer = setTimeout(async () => {
             try {
-                const res = await fetchRetrying(`/api/users/${encodeURIComponent(userId)}/employment?lastWorkingDay=${encodeURIComponent(lastWorkingDay)}`)
+                // Worked out for what's picked for their salary advances too, so the figures are the ones recorded.
+                const res = await fetchRetrying(`/api/users/${encodeURIComponent(userId)}/employment?lastWorkingDay=${encodeURIComponent(lastWorkingDay)}${advances ? `&salaryAdvances=${advances}` : ''}`)
                 const body = await res.json().catch(() => null)
                 if (cancelled) return
                 if (res.ok) {
-                    setShown({ for: lastWorkingDay, settlement: body.data.preview, undecided: undecidedDays(body.data.timeline) })
+                    setShown({ for: key, settlement: body.data.preview, undecided: undecidedDays(body.data.timeline) })
                     return
                 }
                 // About the date, such as a month they had no salary in: said under it.
                 const refused = endContractRefusal(body)
-                setShown(refused && refused !== 'quiet' && refused.field ? { for: lastWorkingDay, refused: refused.key } : { for: lastWorkingDay, failed: true })
+                setShown(refused && refused !== 'quiet' && refused.field === 'lastWorkingDay' ? { for: key, refused: refused.key } : { for: key, failed: true })
             } catch {
-                if (!cancelled) setShown({ for: lastWorkingDay, failed: true })
+                if (!cancelled) setShown({ for: key, failed: true })
             }
         }, 350)
         return () => { cancelled = true; clearTimeout(timer) }
-    }, [userId, lastWorkingDay, ending, attempt])
+    }, [userId, lastWorkingDay, advances, ending, attempt])
 
     // What's on screen is the date's own: worked out for it, not for the one
     // before. Until it is, End contract waits.
-    const current = shown?.for === lastWorkingDay ? shown : null
+    const current = shown?.for === keyOf(lastWorkingDay, advances) ? shown : null
     const loading = ending && !!lastWorkingDay && !current
     // Nor once it didn't load: what it said, and Try again, are above it.
     const unavailable = !!current && 'failed' in current
@@ -120,6 +129,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
     // A statement, as the date's answer has it; the package's until one is in.
     const statement = preview ? preview.settles : settles
     const refusedDate = current && 'refused' in current ? t(current.refused) : undefined
+    // What's left of their salary advances being paid back, asked about where there's any (§7.5, step 5b).
+    const advancesLeft = preview?.settles ? (preview.salaryAdvances?.left ?? 0) : 0
     const retry = () => { setShown(null); setAttempt(n => n + 1) }
 
     /**
@@ -139,6 +150,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     action: 'END_CONTRACT',
                     lastWorkingDay,
                     reason: reason.trim() || undefined,
+                    ...(advances && { salaryAdvances: advances }),
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
             })
@@ -201,6 +213,13 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                 if (refusedDate) focusFirstWrong(form.current)
                 return
             }
+            // And with what happens to what's left of their salary advances picked.
+            const missing = advancesLeft > 0 ? endCheck(advances) : null
+            if (missing) {
+                setErrors({ salaryAdvances: t(missing) })
+                requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('input[name="salary-advances"]')?.focus())
+                return
+            }
         }
         void send()
     }
@@ -229,6 +248,16 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                                     failed={unavailable}
                                     onRetry={retry}
                                 />)}
+                            {advancesLeft > 0 && !refusedDate && (
+                                <div className="ui-form">
+                                    <p className="ui-prose">{t('end_contract_advances_left').replace('{amount}', money(advancesLeft))}</p>
+                                    <Choice legend={t('end_contract_advances_legend')} name="salary-advances" value={advances}
+                                        onChange={v => { setAdvances(v as EndWay); setErrors(e => ({ ...e, salaryAdvances: undefined })); setError(null) }}
+                                        warning={errors.salaryAdvances}
+                                        hint={advances ? t(`end_contract_advances_${advances}_hint`) : undefined}
+                                        options={END_WAYS.map(w => ({ value: w, label: t(`end_contract_advances_${w}`) }))} />
+                                </div>
+                            )}
                             <Field label={t('end_contract_reason')}>{p => (
                                 <TextArea {...p} name="reason" dir="auto" rows={2} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} />
                             )}</Field>
@@ -330,6 +359,9 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
     } else {
         const held = settlement.cashAdvanceHeld ?? 0
         const remains = settlement.debtsOutstanding - settlement.debtRecovered
+        // What it takes of their salary advances, as picked, and what stays owed on them (§7.5, step 5b).
+        const advancesTaken = settlement.salaryAdvances?.taken ?? 0
+        const advancesOwed = settlement.salaryAdvances?.way ? settlement.salaryAdvances.owed : 0
         // Chosen from the sign, in one place, so the words and the figure can't disagree.
         const verdict = {
             COMPANY_OWES: { text: t('settlement_company_owes'), tone: 'good' as const },
@@ -348,15 +380,18 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
             </DocGroup>
             {/* What can't be taken out of the settlement stays a debt, said
                 before the contract ends, not found on the statement after. */}
-            {settlement.debtsOutstanding > 0 && (
+            {(settlement.debtsOutstanding > 0 || advancesTaken > 0) && (
                 <DocGroup>
                     {/* Their cash advance, said before it becomes a debt (CLIENTS_PLAN.md §7.3). */}
                     {held > 0 && <p className="ui-hint">{t('settlement_advance_to_debt').replace('{amount}', money(held))}</p>}
-                    <DocLine label={t('settlement_debt_recovered')} amount={money(settlement.debtRecovered)} minus={settlement.debtRecovered !== 0} />
+                    {settlement.debtsOutstanding > 0 && <DocLine label={t('settlement_debt_recovered')} amount={money(settlement.debtRecovered)} minus={settlement.debtRecovered !== 0} />}
+                    {/* After the debts, as picked (§7.5, step 5b). */}
+                    {advancesTaken > 0 && <DocLine label={t('settlement_salary_advances')} amount={money(advancesTaken)} minus />}
                     <DocTotal label={t('settlement_payable')} amount={money(settlement.payable)} />
                 </DocGroup>
             )}
             {remains > 0 && <DocNote tone="waiting">{t('settlement_debt_remains').replace('{amount}', money(remains))}</DocNote>}
+            {advancesOwed > 0 && <DocNote tone="waiting">{t('settlement_advances_owed').replace('{amount}', money(advancesOwed))}</DocNote>}
             <DocNote tone={verdict.tone}>{verdict.text}</DocNote>
             {/* Said only when it's true. A month whose payroll isn't paid yet
                 is the one to act on, so it isn't a quiet line as the other two. */}

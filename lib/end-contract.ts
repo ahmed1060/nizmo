@@ -24,6 +24,12 @@ export type Settlement = {
     /** What they still hold of a cash advance, which becomes a debt; in debtsOutstanding too. */
     cashAdvanceHeld?: number
     payable: number
+    /**
+     * What's left of their salary advances being paid back, what the
+     * settlement takes of it as picked, and what stays owed (LATER_CHANGES_PLAN.md
+     * §7.5, step 5b). Nothing taken until it's picked.
+     */
+    salaryAdvances?: { way: 'TAKE' | 'KEEP' | null; left: number; taken: number; owed: number }
 }
 
 /**
@@ -68,7 +74,7 @@ export function lastDayErrors({ lastWorkingDay }: { lastWorkingDay: string }): {
  * `reload`: what the settlement counts changed meanwhile, so it's worked out
  * again for the figures to check (Codex review on PR 430).
  */
-export type EndContractRefusal = { field?: 'lastWorkingDay'; key: TranslationKey; reload?: true }
+export type EndContractRefusal = { field?: 'lastWorkingDay' | 'salaryAdvances'; key: TranslationKey; reload?: true }
 
 const REFUSED: Record<string, EndContractRefusal> = {
     // A date it can't read, which the calendar never sends: one is asked for.
@@ -81,6 +87,9 @@ const REFUSED: Record<string, EndContractRefusal> = {
     // When payroll closes, or their attendance after it, changed while it was worked out (Codex review on PR 430).
     PAYROLL_PERIOD_CHANGED: { key: 'end_contract_changed', reload: true },
     ATTENDANCE_CHANGED: { key: 'end_contract_changed', reload: true },
+    // What's left of their salary advances, asked about and never assumed, or changed meanwhile (§7.5, step 5b).
+    SALARY_ADVANCES_UNANSWERED: { field: 'salaryAdvances', key: 'end_contract_advances_missing' },
+    SALARY_ADVANCES_CHANGED: { key: 'end_contract_advances_changed', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },
     USER_HAS_NO_COMPANY: { key: 'end_contract_no_company' },

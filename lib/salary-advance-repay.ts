@@ -69,7 +69,11 @@ const indexOf = (m: PayrollMonth) => m.year * 12 + m.month - 1
  * its next installment is moved to, if it was, and whether it's settled early
  * by payroll (§7.5, step 5a, PR 454).
  */
-export type Repaying = { id: string; amountMinor: Minor; months: number; taken: number; first: PayrollMonth; moved?: PayrollMonth | null; rest?: boolean }
+export type Repaying = {
+    id: string; amountMinor: Minor; months: number; taken: number; first: PayrollMonth; moved?: PayrollMonth | null; rest?: boolean
+    /** Taken by a final settlement, in full or in part: no payroll takes any more of it (§7.5, step 5b). */
+    stopped?: boolean
+}
 
 /** No installment is taken before it: the month its next was moved to, or its first. */
 const fromMonth = (advance: Pick<Repaying, "first" | "moved">) => advance.moved ?? advance.first
@@ -82,6 +86,7 @@ const fromMonth = (advance: Pick<Repaying, "first" | "moved">) => advance.moved 
  * leaves it for the next. Settled early by payroll, it's all that's left.
  */
 export function dueInstallment(advance: Repaying, month: PayrollMonth): AdvanceInstallment | null {
+    if (advance.stopped) return null
     if (indexOf(month) < indexOf(fromMonth(advance))) return null
     if (advance.taken >= advance.months) return null
     const number = advance.taken + 1
@@ -96,7 +101,9 @@ export function dueInstallment(advance: Repaying, month: PayrollMonth): AdvanceI
  * is asked for or approved: its largest installment, or, settled early by the
  * next payroll, all that's left (§7.5, step 5a, PR 454; Codex review).
  */
-export function monthlyTake(advance: { amountMinor: Minor; months: number; taken: number; rest: boolean }): Minor {
+export function monthlyTake(advance: { amountMinor: Minor; months: number; taken: number; rest: boolean; stopped?: boolean }): Minor {
+    // Taken by a final settlement, what's left is owed, and no payroll takes it (§7.5, step 5b).
+    if (advance.stopped) return 0
     return advance.rest ? advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) : largestInstallment(advance.amountMinor, advance.months)
 }
 
@@ -137,6 +144,55 @@ export function nextPayrollMonth(first: PayrollMonth, lastApproved: PayrollMonth
     return indexOf(after) > indexOf(first) ? after : first
 }
 
+/**
+ * What a contract's end may do with what's left of a person's salary
+ * advances being paid back, one answer for all of them (§7.5, step 5b): take
+ * it from the final settlement, or keep the installments going.
+ */
+export const END_WAYS = ["TAKE", "KEEP"] as const
+export type EndWay = typeof END_WAYS[number]
+
+/** What's wrong with the answer, as said under its choice; null where it's one of the two. */
+export const endCheck = (way: string | null | undefined): "end_contract_advances_missing" | null =>
+    (END_WAYS as readonly string[]).includes(way ?? "") ? null : "end_contract_advances_missing"
+
+/** What's left of one: what its installments haven't paid back, less what final settlements took of it. */
+export function leftOf(advance: { amountMinor: Minor; months: number; taken: number; endTakenMinor?: Minor }): Minor {
+    if (advance.taken >= advance.months) return 0
+    return Math.max(0, advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) - (advance.endTakenMinor ?? 0))
+}
+
+/**
+ * What a final settlement takes of each, in the order given (the one approved
+ * first first), out of what it pays once the debts are taken: at most what's
+ * left of each, and never more than there is.
+ */
+export function advanceTakes(availableMinor: Minor, advances: { id: string; leftMinor: Minor }[]): { id: string; takenMinor: Minor }[] {
+    let remaining = Math.max(0, availableMinor)
+    return advances.map(a => {
+        const takenMinor = Math.min(Math.max(0, a.leftMinor), remaining)
+        remaining -= takenMinor
+        return { id: a.id, takenMinor }
+    })
+}
+
+/** What a contract's end picked for one, as the card shows it: what the final settlement took, and its last working day. */
+export type AtEnd = { way: "TAKEN" | "KEPT"; takenMinor: Minor; on: string }
+
+/**
+ * Owed: taken by a final settlement in part, or kept once their contract has
+ * ended. No payroll takes it, and it's marked received (§7.5, step 5b).
+ */
+export const isOwed = (advance: { repaid: boolean; atEnd: Pick<AtEnd, "way"> | null; ended: boolean }) =>
+    !advance.repaid && !!advance.atEnd && (advance.atEnd.way === "TAKEN" || advance.ended)
+
+/**
+ * How it's settled, as the card shows it: one settled by the next payroll and
+ * then by a contract's end isn't the payroll's to take any more, so it's shown
+ * as not settled, and may be marked received (§7.5, step 5b).
+ */
+export const shownSettleBy = (settleBy: string | null, atEnd: string | null) => settleBy === "PAYROLL" && atEnd ? null : settleBy
+
 /** How one was settled early, as kept: how, the day, and the installment it settled from. */
 export type Settled = { by: SettleWay; on: string; from: number }
 
@@ -157,8 +213,12 @@ export type AdvanceBalance = {
     next: (PayrollMonth & { number: number; to?: number; amountMinor: Minor }) | null
     /** Settled early: how, the day, and what was left when it was. */
     settled: { by: SettleWay; on: string; amountMinor: Minor } | null
-    /** The payroll months its next installment may be moved to; none once repaid. */
+    /** The payroll months its next installment may be moved to; none once repaid, nor while it's owed. */
     moveTo: PayrollMonth[]
+    /** What a contract's end picked for it, if one did (§7.5, step 5b). */
+    atEnd: AtEnd | null
+    /** Owed since their contract ended: no payroll takes it, and it's marked received. */
+    owed: boolean
 }
 
 /**
@@ -166,12 +226,16 @@ export type AdvanceBalance = {
  * salary advance. Settled early, what payslips took before it was, and what
  * was left then (§7.5, step 5a, PR 454).
  */
-export function balanceOf(advance: Repaying & { approvedOn: string; settled?: Settled | null }, lastApproved: PayrollMonth | null): AdvanceBalance {
-    const settled = advance.settled ?? null
+export function balanceOf(advance: Repaying & { approvedOn: string; settled?: Settled | null; atEnd?: AtEnd | null; ended?: boolean }, lastApproved: PayrollMonth | null): AdvanceBalance {
+    const atEnd = advance.atEnd ?? null
+    // Settled by the next payroll and then by a contract's end, the payroll's isn't how any more (§7.5, step 5b).
+    const settled = advance.settled && shownSettleBy(advance.settled.by, atEnd?.way ?? null) ? advance.settled : null
     const repaid = advance.taken >= advance.months
+    const owed = isOwed({ repaid, atEnd, ended: advance.ended === true })
     const before = settled ? settled.from - 1 : Math.min(advance.taken, advance.months)
     const paidMinor = paidBack(advance.amountMinor, advance.months, before)
-    const due = repaid ? null : nextPayrollMonth(fromMonth(advance), lastApproved)
+    const takenAtEnd = atEnd?.takenMinor ?? 0
+    const due = repaid || owed ? null : nextPayrollMonth(fromMonth(advance), lastApproved)
     const installment = due && dueInstallment({ ...advance, rest: settled?.by === "PAYROLL" }, due)
     return {
         id: advance.id,
@@ -179,12 +243,14 @@ export function balanceOf(advance: Repaying & { approvedOn: string; settled?: Se
         months: advance.months,
         taken: before,
         paidMinor,
-        leftMinor: repaid ? 0 : advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken),
+        leftMinor: repaid ? 0 : leftOf({ ...advance, endTakenMinor: takenAtEnd }),
         approvedOn: advance.approvedOn,
         repaid,
         next: due && installment && { ...due, number: installment.number, ...(installment.to ? { to: installment.to } : {}), amountMinor: installment.amountMinor },
-        settled: settled && { by: settled.by, on: settled.on, amountMinor: advance.amountMinor - paidMinor },
-        moveTo: moveMonths(advance, lastApproved),
+        settled: settled && { by: settled.by, on: settled.on, amountMinor: advance.amountMinor - paidMinor - takenAtEnd },
+        moveTo: owed ? [] : moveMonths(advance, lastApproved),
+        atEnd,
+        owed,
     }
 }
 

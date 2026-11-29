@@ -118,11 +118,13 @@ export class SalaryAdvanceService {
         const open = await db.salaryAdvance.findMany({
             where: { userId, OR: OPEN, ...(exceptId ? { id: { not: exceptId } } : {}) },
             orderBy: { createdAt: "desc" },
-            select: { amount: true, months: true, status: true, installmentsPaid: true, settleBy: true },
+            select: { amount: true, months: true, status: true, installmentsPaid: true, settleBy: true, atEnd: true },
         })
         // Settled early by the next payroll, all that's left is a month's (§7.5, step 5a, PR 454).
         const installmentsMinor = open.reduce((sum, a) => sum + monthlyTake({
             amountMinor: toMinor(a.amount.toString()), months: a.months, taken: a.installmentsPaid, rest: a.settleBy === "PAYROLL",
+            // Taken by a final settlement, no payroll takes what's left (§7.5, step 5b).
+            stopped: a.atEnd === "TAKEN",
         }), 0)
         const otherDebtsMinor = otherDebtsOf({ owedMinor, netMinor, recoveryPercent: person.company.debtRecoveryPercent, installmentsMinor })
 
@@ -363,16 +365,22 @@ export class SalaryAdvanceService {
      * being paid back first. Waiting ones are on the Requests page alone.
      */
     static async balance(userId: string): Promise<{ advances: AdvanceBalance[] }> {
-        const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
+        const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, status: true, company: { select: { timezone: true } } } })
         if (!person?.companyId || !person.company) return { advances: [] }
         const rows = await prisma.salaryAdvance.findMany({
             where: { userId, companyId: person.companyId, status: "APPROVED" },
             select: {
                 id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true,
                 movedYear: true, movedMonth: true, settleBy: true, settledAt: true, settledFrom: true,
+                atEnd: true, atEndTaken: true, atEndSettlementId: true,
             },
         })
         if (rows.length === 0) return { advances: [] }
+        // The last working day of the settlements a contract's end decided them with (§7.5, step 5b).
+        const endIds = [...new Set(rows.map(r => r.atEndSettlementId).filter((id): id is string => !!id))]
+        const ends = new Map((endIds.length > 0
+            ? await prisma.finalSettlement.findMany({ where: { id: { in: endIds } }, select: { id: true, lastWorkingDay: true } })
+            : []).map(s => [s.id, s.lastWorkingDay]))
         const last = await prisma.payrollRun.findFirst({
             where: { companyId: person.companyId, status: { in: ["APPROVED", "PAID"] } },
             orderBy: [{ year: "desc" }, { month: "desc" }],
@@ -387,6 +395,11 @@ export class SalaryAdvanceService {
                 // Decided exactly when approved, and settled all at once, as the table holds them.
                 approvedOn: calendarDateStr(r.decidedAt!, zone),
                 settled: r.settleBy ? { by: r.settleBy, on: calendarDateStr(r.settledAt!, zone), from: r.settledFrom! } : null,
+                // What a contract's end picked, and its last working day; owed once their contract has ended.
+                atEnd: r.atEnd && r.atEndSettlementId && ends.has(r.atEndSettlementId) ? {
+                    way: r.atEnd, takenMinor: toMinor(r.atEndTaken!.toString()), on: calendarDateStr(ends.get(r.atEndSettlementId)!, zone),
+                } : null,
+                ended: person.status === "ARCHIVED",
             }, last))),
         }
     }
