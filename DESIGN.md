@@ -2959,26 +2959,27 @@ These are built once, in the building-blocks PR, and every page uses them
   installments going. What isn't taken stays owed on the salary advance,
   marked received on their profile.
   - **In End contract,** where they have one being paid back and ending
-    records a settlement: under the settlement, what's left, "6,666.68 EGP
-    is left of their salary advances.", then a choice of two (§5.3), "What
-    happens to it", one for all of them. None is picked until one is; End
-    contract says "Pick what happens to what's left." under it otherwise,
-    and focuses the first.
-    - **Take it from the settlement,** its hint: "The settlement takes
-      what it can, after their debts. What it can't stays owed on the
-      salary advance."
-    - **Keep the installments going,** its hint: "No payslip takes them
-      once they've left, so it stays owed on their profile until it's
-      marked received."
+    records a settlement: under the settlement, what's left, "6,666.68 is
+    left of their salary advances.", without the currency, as the
+    settlement's figures are, then a choice of two (§5.3), "What happens to
+    it", one for all of them. None is picked until one is; End contract
+    says "Pick what happens to what's left." under it otherwise, and
+    focuses the first. Picked, its hint says what it does:
+    - **Take it from the settlement:** "The settlement takes what it can,
+      after their debts. What it can't stays owed on the salary advance."
+    - **Keep the installments going:** "No payslip takes them once they've
+      left, so it stays owed on their profile until it's marked received."
     - Picked, the settlement is worked out again for it, and End contract
       waits for its figures, as it does for a date: the figure confirmed
       is the figure recorded.
   - **What the settlement shows** (Document, above): taken, a line under
-    what's taken from it, "Salary advances", after the debts, with
-    Payable after it, the one approved first taken first. Whatever stays
-    owed, taken in part or kept, a note waiting on someone: "1,666.68 EGP
-    of their salary advances stays owed, on their profile." The statement
-    issued has the same line and note, and its email the same payable.
+    what's taken from it, "Less: salary advances", after the debts, with
+    To be paid after it, the one approved first taken first. Whatever
+    stays owed, taken in part or kept, a note waiting on someone:
+    "1,666.68 of their salary advances stays owed, on their profile, until
+    it's marked received." The statement issued has the same, to whoever
+    it's issued to, "Less: your salary advances" and "1,666.68 of your
+    salary advances stays owed.", and its email the same payable.
   - **On the salary advance:**
     - taken in full, it's repaid, and the card says "Taken by the final
       settlement", "6,666.68 EGP, on 30 November 2026", the last working
@@ -2988,10 +2989,11 @@ These are built once, in the building-blocks PR, and every page uses them
     - kept, nothing on it changes: no payslip takes an installment once
       they've left, and reinstated, payroll takes them again.
   - **Owed,** taken in part, or kept once they've left: its badge says
-    "Owed", and in place of Next installment, "Owed", "since their
+    "Owed", and in place of Next installment, "Owed", "Since their
     contract ended on 30 November 2026". Settle early offers the two
-    received ways alone, and Move the next installment isn't offered.
-    Received in cash or by bank transfer, it's repaid.
+    received ways alone, saying, taken in part, "1,666.68 EGP is left,
+    after the final settlement.", and Move the next installment isn't
+    offered. Received in cash or by bank transfer, it's repaid.
   - **Checked again** as the contract ends, in the transaction that
     records it, holding their salary advances: one whose installment was
     taken, or that was settled, meanwhile is refused, "Their salary
@@ -4317,3 +4319,9 @@ changed:
   the salary advance, "Owed" on their profile, and is marked received
   with Settle early's two received ways (`LATER_CHANGES_PLAN.md` §7.5,
   step 5b).
+- **2026-11-29:** A salary advance at a contract's end, as built: the
+  settlement's figures without the currency, as its lines are, its line
+  "Less: salary advances" and the statement's "Less: your salary
+  advances"; each answer's hint once it's picked, as a choice's is; and
+  Settle early saying what's left after the final settlement took part of
+  it.
