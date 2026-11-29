@@ -118,7 +118,7 @@ export default function ReviewDialog({ expense, viewerId, onClose, onDecided }: 
                                     {isPhoto(expense.receiptUrl)
                                         // A receipt from the company's own storage, of any size: shown as it is, not resized by Next.
                                         // eslint-disable-next-line @next/next/no-img-element
-                                        ? <img src={expense.receiptUrl} alt={t('expenses_receipt')} />
+                                        ? <img src={expense.receiptUrl} alt={t('expenses_receipt')} width={640} height={480} />
                                         : <span className="ui-expense-receipt-file">{t('expenses_receipt')}</span>}
                                     <figcaption>
                                         <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer">
@@ -132,10 +132,10 @@ export default function ReviewDialog({ expense, viewerId, onClose, onDecided }: 
                             <p className="ui-expense-amount ui-num">{money(expense.amount)}</p>
                             <Details items={[
                                 { label: t('expenses_date'), value: dayLabel(expense.spentOn, locale) },
-                                { label: t('expenses_purpose'), value: expense.purpose },
+                                { label: t('expenses_purpose'), value: <bdi>{expense.purpose}</bdi> },
                                 { label: t('expenses_who_for'), value: <bdi>{expense.personName}</bdi> },
                                 { label: t('expenses_who_added'), value: <bdi>{expense.addedByName ?? expense.personName}</bdi> },
-                                ...(expense.rejectionReason ? [{ label: t('expenses_reject_reason'), value: <span className="ui-error">{expense.rejectionReason}</span> }] : []),
+                                ...(expense.rejectionReason ? [{ label: t('expenses_reject_reason'), value: <bdi className="ui-error">{expense.rejectionReason}</bdi> }] : []),
                             ]} />
                             {deciding && own && <p className="ui-hint">{t('expenses_own_note')}</p>}
                         </div>

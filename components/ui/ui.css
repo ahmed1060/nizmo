@@ -8205,6 +8205,7 @@ a.ui-notice:focus-visible {
 .ui-expense-receipt img {
   display: block;
   inline-size: 100%;
+  block-size: auto;
   max-block-size: 420px;
   object-fit: contain;
   border-radius: var(--radius-field);

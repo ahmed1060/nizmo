@@ -5150,6 +5150,8 @@ export const en = {
         my_costs_task_paid: "Paid",
         my_costs_task_to_pay: "To be paid",
         my_costs_from_custody: "From custody: {amount}",
+        my_costs_col_task: "Task",
+        my_costs_col_from_custody: "From custody",
         my_costs_no_task_costs: "No costs on tasks yet.",
         expenses_add: "Add cost",
         expenses_add_hint: "Money someone spent for the company, to be paid back. It's approved first, then paid.",

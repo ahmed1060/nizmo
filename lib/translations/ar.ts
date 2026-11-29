@@ -5124,6 +5124,8 @@ export const ar = {
         my_costs_task_paid: "مدفوع",
         my_costs_task_to_pay: "لم يُدفع بعد",
         my_costs_from_custody: "من العهدة: {amount}",
+        my_costs_col_task: "المهمة",
+        my_costs_col_from_custody: "من العهدة",
         my_costs_no_task_costs: "لا توجد تكاليف على المهام بعد.",
         expenses_add: "إضافة تكلفة",
         expenses_add_hint: "مبلغ أنفقه شخص من ماله للشركة، ليُرد إليه. يُعتمد أولاً ثم يُدفع.",

@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment, createElement, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
@@ -60,4 +61,10 @@ export async function refusalWords(res: Response, t: (key: TranslationKey) => st
     const code = body?.code ?? null
     const key = code ? REFUSAL_KEYS[code] : undefined
     return { code, text: key ? t(key) : body?.error || t('error_generic') }
+}
+
+/** "Why: {reason}", the reason kept apart from the words around it, as it may be in the other language. */
+export function whyRejected(t: (key: TranslationKey) => string, reason: string): ReactNode {
+    const [before, after = ''] = t('expenses_why').split('{reason}')
+    return createElement(Fragment, null, before, createElement('bdi', null, reason), after)
 }

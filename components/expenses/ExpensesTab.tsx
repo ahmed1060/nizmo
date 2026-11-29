@@ -14,7 +14,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { EXPENSE_STATUSES, STATUS_KEYS, statusTone, type ExpenseRow, type ExpenseStatus } from '@/lib/expenses'
 import ExpenseDialog from './ExpenseDialog'
 import ReviewDialog from './ReviewDialog'
-import { moneyIn, useExpenses } from './shared'
+import { moneyIn, useExpenses, whyRejected } from './shared'
 
 /** Whether a day is in this month, by the company's today ("2026-11-29"). */
 const thisMonth = (iso: string | null, today: string) => !!iso && iso.slice(0, 7) === today.slice(0, 7)
@@ -59,8 +59,8 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
         />
     )
     const what = (r: ExpenseRow) => <>
-        <span>{r.purpose}</span>
-        {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{t('expenses_why').replace('{reason}', r.rejectionReason)}</div>}
+        <span><bdi>{r.purpose}</bdi></span>
+        {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
