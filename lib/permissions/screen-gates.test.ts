@@ -77,7 +77,7 @@ const GATES: Gate[] = [
     { what: "a client's page: add a record", file: D + "clients/[id]/page.tsx", uses: "can('records.contribute') && <Button", before: () => true, now: p => p.can("records.contribute") },
     // Its tabs: Employee costs for paying them, Charged to clients for seeing charges (CLIENTS_PLAN.md §6.4).
     // And Cash advances, for seeing them, in a company that uses them (§7.5).
-    { what: "costs page: open", file: D + "costs/page.tsx", uses: "if (!pays && !seesCharges && !seesAdvances)", before: managers, now: p => p.can("tasks.pay") || p.can("charges.view") || p.can("cash_advances.view") },
+    { what: "costs page: open", file: D + "costs/page.tsx", uses: "if (!pays && !seesCharges && !seesAdvances && !seesExpenses)", before: managers, now: p => p.can("tasks.pay") || p.can("charges.view") || p.can("cash_advances.view") || p.can("expenses.approve") || p.can("expenses.pay") },
     { what: "costs: pay everything", file: D + "costs/CostsClient.tsx", uses: "companyWide('tasks.pay') && total > 0", before: admins, now: p => p.companyWide("tasks.pay") },
 
     // --- Requests and name changes ---------------------------------------------

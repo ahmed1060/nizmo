@@ -35,6 +35,8 @@ vi.mock("@/lib/prisma", () => ({
             findMany: async ({ where }: any) => { state.where = where; return [] },
             count: async () => 0,
         },
+        // Expenses waiting, counted on the Costs page's tabs (LATER_CHANGES_PLAN.md §7.25): none here.
+        expense: { count: async () => 0 },
     },
 }))
 

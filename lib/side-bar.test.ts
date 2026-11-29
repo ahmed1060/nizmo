@@ -62,7 +62,8 @@ describe("the side bar", () => {
     it("opens Costs to whoever sees cash advances, where they're used", () => {
         const sees = (cashAdvances: boolean) => {
             const p = permissionsOf(withGrants({ id: "u1", role: "EMPLOYEE", companyId: "c1" }) as any)
-            const can = (permission: string) => permission === "cash_advances.view" || p.can(permission as any)
+            // Not their own expenses, which open Costs on their own (below).
+            const can = (permission: string) => permission === "cash_advances.view" || (permission !== "expenses.add_own" && p.can(permission as any))
             return shape({ ...viewer("EMPLOYEE"), can, cashAdvances }).join(" ")
         }
         expect(sees(true)).toContain("money: costs")
@@ -74,9 +75,15 @@ describe("the side bar", () => {
         expect(shape(viewer("TEAM_LEADER")).join(" ")).not.toContain("savedLists")
     })
 
+    it("opens Costs to whoever adds their own expenses, as My costs (LATER_CHANGES_PLAN.md §7.25)", () => {
+        expect(shape(viewer("EMPLOYEE"))).toContain("money: costs")
+    })
+
     it("hides a group an employee can see nothing in, and puts their own attendance under Me", () => {
-        const groups = shape(viewer("EMPLOYEE"))
-        expect(groups.find(g => g.startsWith("money"))).toBeUndefined()
+        const employee = viewer("EMPLOYEE")
+        const groups = shape(employee)
+        // Without their own expenses, nothing of Money is theirs.
+        expect(shape({ ...employee, can: (p: any) => p !== "expenses.add_own" && employee.can(p) }).find(g => g.startsWith("money"))).toBeUndefined()
         expect(groups).toContain("me: myAttendance, myPayslips")
         // Records are everyone's to read; the Clients list isn't.
         expect(groups).toContain("clients: records")
