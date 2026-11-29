@@ -197,10 +197,21 @@ describe("a role the company changed", () => {
         expect(creator).toContain('href="/dashboard/tasks/new"')
     })
 
-    it("a Team Leader who may view the company's tasks sees only their team's bonuses and deductions", async () => {
-        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "TEAM" }))
+    it("someone who may view the company's tasks and people, but only their team's salaries, sees only their team's bonuses and deductions", async () => {
+        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "COMPANY", "salary.view": "TEAM" }))
         expect(html).toMatch(tile(en.team_bonuses))
         expect(state.payWhere).toEqual({ month: expect.any(Number), year: expect.any(Number), user: { companyId: "c1", OR: [{ teamLeaderId: "t1" }, { id: "t1" }] } })
+    })
+
+    it("someone who sees others but not their salaries has no one's bonuses (the owner, 29 Nov)", async () => {
+        for (const session of [at("TEAM_LEADER"), custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "COMPANY" })]) {
+            const html = await home(session)
+            // Still the overview: only the pay tiles go.
+            expect(html.includes(en.team_performance) || html.includes(en.admin_overview)).toBe(true)
+            expect(html).not.toMatch(tile(en.team_bonuses))
+            expect(html).not.toMatch(tile(en.team_deductions))
+            expect(state.read).not.toContain("salaryRecord.aggregate")
+        }
     })
 
     it("someone who may view tasks but sees nobody else has no one's bonuses", async () => {

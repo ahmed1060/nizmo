@@ -205,10 +205,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // this role — the label was a promise the query did not keep, and the
         // numbers would otherwise disagree with the lists underneath them.
         const baseWhere: any = finalCompanyId ? { companyId: finalCompanyId } : {}
-        // Others' bonuses and deductions go with seeing those people, as far
-        // as they're seen: a role may view the company's tasks and only its
-        // team's people.
-        const teamPay = pay && can(viewer, 'employees.view')
+        // Others' bonuses and deductions are their pay: shown with Salary
+        // view, as far as it reaches (the owner, 29 Nov). A role may view the
+        // company's tasks and only its team's salaries, or none.
+        const teamPay = pay && can(viewer, 'salary.view')
         if (scopesToTeam(viewer, 'tasks.view')) and(baseWhere, assignedToTeamWhere(userId))
 
         // "Needs Your Review" — approval queues this person can act on: each
@@ -233,7 +233,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 where: {
                     month: currentMonth,
                     year: currentYear,
-                    user: scopesToTeam(viewer, 'employees.view')
+                    user: scopesToTeam(viewer, 'salary.view')
                         ? { companyId: finalCompanyId, ...teamMemberWhere(userId) }
                         : (finalCompanyId ? { companyId: finalCompanyId } : {})
                 },

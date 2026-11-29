@@ -97,7 +97,8 @@ const GATES: Gate[] = [
     { what: "dashboard: overview", file: D + "page.tsx", uses: "const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))", before: managers, now: overview },
     { what: "dashboard: team title", file: D + "page.tsx", uses: "grantFor(viewer, 'tasks.view') === 'TEAM'", before: r => r === "TEAM_LEADER", now: p => p.scope("tasks.view") === "TEAM" },
     { what: "dashboard: add employee (in the overview)", file: D + "page.tsx", uses: "const mayAdd = can(viewer, 'employees.create')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => overview(p) && p.can("employees.create") },
-    { what: "dashboard: others' bonuses and deductions (in the overview)", file: D + "page.tsx", uses: "const teamPay = pay && can(viewer, 'employees.view')", before: managers, now: p => overview(p) && p.can("employees.view") },
+    // A built-in Team Leader, who holds no Salary view, no longer sees their team's: they're pay (the owner, 29 Nov).
+    { what: "dashboard: others' bonuses and deductions (in the overview)", file: D + "page.tsx", uses: "const teamPay = pay && can(viewer, 'salary.view')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => overview(p) && p.can("salary.view") },
     { what: "dashboard: create new task (in the overview)", file: D + "page.tsx", uses: "const mayCreateTask = tasks && can(viewer, 'tasks.create')", before: managers, now: p => overview(p) && p.can("tasks.create") },
 
     // --- Day off and payroll ---------------------------------------------------
