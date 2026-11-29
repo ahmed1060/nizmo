@@ -155,6 +155,11 @@ describe("the card's wiring", () => {
         expect(source).toContain("autoFocus={backFromAsking}")
     })
 
+    it("folds again on Rate later after Rate now: what Rate now opened is let go once it's saved (review on PR 457)", () => {
+        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} onLater={() => setRateNow(false)} />")
+        expect(source).toMatch(/if \(!res\.ok\) \{ await refused\(res\); return \}\s*onLater\(\)\s*router\.refresh\(\)/)
+    })
+
     it("draws the page again once sent, or refused as changed", () => {
         expect(source).toContain("if (reload) router.refresh()")
         expect(source.match(/router\.refresh\(\)/g)?.length).toBeGreaterThanOrEqual(3)

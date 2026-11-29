@@ -201,6 +201,23 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect([7, 10]).toContain(gained)
         })
 
+        it("rated, then marked unpaid, is still decided: it isn't reviewed again and keeps its points (review on PR 457)", async () => {
+            await task("unpaid", ["e2"], { cost: 90 })
+            await Tasks.review("unpaid", ADMIN, { status: "APPROVED" })
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PAID" })
+            await Rating.rate("TASK", "unpaid", ADMIN, [good("e2", 7)])
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PENDING_PAYMENT" })
+            expect(await taskOf("unpaid")).toMatchObject({ status: "APPROVED", due: true })
+            const rated = await points("e2")
+            expect(await refusal(Tasks.review("unpaid", ADMIN, { status: "REJECTED" }))).toBe("TASK_ALREADY_DECIDED")
+            expect(await refusal(Tasks.review("unpaid", ADMIN, { status: "APPROVED" }))).toBe("TASK_ALREADY_DECIDED")
+            expect(await points("e2")).toEqual(rated)
+            expect(await taskOf("unpaid")).toMatchObject({ status: "APPROVED", due: true })
+            // Paid again, it's completed, as it was.
+            await Tasks.updatePayment("unpaid", ADMIN, { paymentStatus: "PAID" })
+            expect(await taskOf("unpaid")).toMatchObject({ status: "COMPLETED", due: true })
+        })
+
         it("decided, isn't reviewed again", async () => {
             expect(await refusal(Tasks.review("race", ADMIN, { status: "REJECTED" }))).toBe("TASK_ALREADY_DECIDED")
             expect(await refusal(Tasks.review("free", ADMIN, { status: "APPROVED" }))).toBe("TASK_ALREADY_DECIDED")
@@ -258,6 +275,41 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await Obligations.update("undo", { status: "APPROVED" }, ADMIN)
             await Obligations.update("undo", { status: "IN_PROGRESS" }, ADMIN)
             expect(await obligationOf("undo")).toEqual({ status: "IN_PROGRESS", due: false })
+        })
+
+        it("rated, then moved back or rejected, takes back the points its ratings gave (review on PR 457)", async () => {
+            for (const [id, to] of [["back", "IN_PROGRESS"], ["refused", "REJECTED"]] as const) {
+                await obligation(id, ["e3"])
+                await Obligations.update(id, { status: "APPROVED" }, ADMIN)
+                const before = await points("e3")
+                await Rating.rate("OBLIGATION", id, ADMIN, [good("e3", 7)])
+                await Obligations.update(id, { status: to }, ADMIN)
+                expect(await obligationOf(id)).toEqual({ status: to, due: false })
+                expect(await points("e3")).toEqual(before)
+                expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = $1`, [id])).rows).toHaveLength(0)
+            }
+        })
+
+        it("rated, then approved again, waits for a new rating with the old one's points taken back", async () => {
+            await obligation("again", ["e3"])
+            await Obligations.update("again", { status: "APPROVED" }, ADMIN)
+            const before = await points("e3")
+            await Rating.rate("OBLIGATION", "again", ADMIN, [good("e3", 7)])
+            await Obligations.update("again", { status: "APPROVED" }, ADMIN)
+            expect(await obligationOf("again")).toEqual({ status: "AWAITING_RATING", due: true })
+            expect(await points("e3")).toEqual(before)
+            await Rating.rate("OBLIGATION", "again", ADMIN, [good("e3", 8)])
+            expect(Number((await points("e3"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) + 8)
+        })
+
+        it("rated, then archived, keeps its points", async () => {
+            await obligation("kept", ["e3"])
+            await Obligations.update("kept", { status: "APPROVED" }, ADMIN)
+            await Rating.rate("OBLIGATION", "kept", ADMIN, [good("e3", 7)])
+            const rated = await points("e3")
+            await Obligations.update("kept", { status: "ARCHIVED" }, ADMIN)
+            expect(await points("e3")).toEqual(rated)
+            expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = 'kept'`)).rows).toHaveLength(1)
         })
 
         it("repeating, has its next one made once it's awaiting its rating, as once approved", async () => {

@@ -233,6 +233,13 @@ export class ObligationService {
             const newRatingDue = status === 'APPROVED' ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
+            // Rated work that's moved back or rejected isn't rated work any more,
+            // and approved again it waits for a new rating: either way the
+            // ratings it had, and the points they gave, are taken back (review
+            // on PR 457). Archived, it keeps them.
+            if (current.ratingDue && newStatus && (newRatingDue === false || (newStatus === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING'))) {
+                await RatingService.takeBack(tx, 'OBLIGATION', id)
+            }
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
