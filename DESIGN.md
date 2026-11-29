@@ -2652,7 +2652,11 @@ These are built once, in the building-blocks PR, and every page uses them
       Income tax and Social insurance in the page's language, then the
       company's own as it named them. In End contract's figures, on the
       statement issued, and in its email, "Less income tax: 645.16";
-    - none for an owner that month, nor where the company has no Payroll.
+    - none for an owner that month, nor where the company has no Payroll;
+    - changed after End contract worked them out, ending is refused, "What
+      the settlement counts changed while it was worked out, and it's been
+      worked out again. Check it, then end the contract.", and the figures
+      are worked out again: the figures confirmed are the figures recorded.
 - **A person's payroll deductions** (`LATER_CHANGES_PLAN.md` §7.12): on
   their profile, under its card, wherever their salary is shown: to
   whoever may see salaries, and on one's own. Never an Admin's, whose pay
@@ -4376,3 +4380,6 @@ changed:
   days it pays, fixed amounts by the days worked, each a line of its own
   before Net in End contract, on the statement and in its email, and set
   like with like against a payslip already paid.
+- **2026-11-29:** Payroll deductions on a final settlement (§5.5):
+  changed after End contract worked them out, ending is refused and the
+  figures worked out again, as for attendance and salary advances.
