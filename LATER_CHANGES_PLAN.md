@@ -1947,6 +1947,27 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
     or fewer.
   - **Shipped tonight with 9c and the names' last steps,** as stacked PRs
     (below, §7.8).
+- **The build** (one PR, built on 9c's, `DESIGN.md` first):
+  - **Kept:** a table of ratings, one row a person and a task or an
+    obligation: their points, the tags picked, the note, who rated and
+    when, held to the rules by checks of its own (1 to 10, a note for 4
+    or fewer, the tags that go with the points), row-level security on.
+  - **Which work is rated:** a task or an obligation approved from now on
+    is marked as rated work. Paid, a task marked so waits for its rating;
+    one approved before finishes as Completed, as it did. Points no longer
+    move with a status for rated work: they're added once, with the
+    ratings, and taken back if it's deleted or reverted.
+  - **The new status:** Awaiting rating, added to a task's statuses and to
+    an obligation's. A repeating obligation's next one is made once it's
+    awaiting rating, as once it's approved.
+  - **Permissions:** Rate tasks and Rate obligations, new codes; every
+    role holding Review submitted tasks, or Approve or reject
+    obligations, given them at the same scope by migration, and the role
+    templates naming those, as #439 did.
+  - **Rate later** keeps who chose it, for which work; a morning run sends
+    each their reminder once, if it's still waiting.
+  - **What people see:** a company setting, their points with the tags
+    and the note unless changed.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -3922,3 +3943,8 @@ in the company's settings turns it on or off.
   contract was open refuse the ending, to be worked out again. The
   company's deductions are read in an order that never changes, the id
   last.
+- **2026-11-29:** Rating finished work (§7.6): `DESIGN.md` written first
+  (9e88de35), and how it's built planned: a table of ratings held to its
+  rules, work approved from now on marked as rated, Awaiting rating as a
+  status, the two permissions given by migration, Rate later's reminder
+  from a morning run, and the company's setting.
