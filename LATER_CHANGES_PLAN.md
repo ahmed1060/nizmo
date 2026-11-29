@@ -1823,7 +1823,8 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    - **5b, a contract's end** (`DESIGN.md` §5.5, A salary advance at a
      contract's end; the owner said Start 5b, 29 November): the final
      settlement's question, take what's left now or keep the installments
-     going, as decided above. One PR, after #454; built.
+     going, as decided above. One PR, after #454; built, and merged as
+     #455 on 29 November.
      - **Built as planned,** with these details settled while building:
        what the settlements took is kept on the salary advance, so what's
        left is what its installments haven't paid back less that, and one
@@ -3898,3 +3899,7 @@ in the company's settings turns it on or off.
   submitted tasks or Approve or reject obligations, at the same scope, and
   employees see their points with the tags and the note unless the
   company changes it.
+- **2026-11-29:** #455 (§7.5, step 5b) in production: deployed and READY
+  on fe983f1d, CI on main green, no runtime errors, both its migrations
+  finished, their columns and checks there, and no salary advance ended
+  with a contract yet. Salary advances (§7.5) are done.
