@@ -1995,7 +1995,8 @@ Built in two PRs:
 8. A salary change's payroll (§7.13), a fix found on 27 November.
 9. Payroll deductions (§7.12), then salary advances (§7.5), Custody's new
    name first, as an installment's limit is worked out on the net after
-   them.
+   them. Then a final settlement taking the payroll deductions (§7.12,
+   9c), decided on 29 November.
 10. Rating finished work (§7.6): DESIGN.md first, then tasks, then
    obligations.
 
@@ -2350,6 +2351,9 @@ installments (§7.9).
      asked for, counting the person's other debts, and blocked or warned
      of by the same setting as an installment's limit. The Payroll page
      also warns of a month over it. There's still no cap at payroll.
+   - **A contract's final settlement takes them too, by the days worked**
+     (the owner, 29 November): what a payslip would take for those days,
+     so a leaver isn't paid more than a payslip would pay. Step 9c below.
 4. **How it's built (planned), in steps of their own:**
    - **9a, the company's (#440, merged on 28 November):** a card of its own,
      Payroll deductions, on the Payroll tab (`DESIGN.md` §5.5), under
@@ -2411,8 +2415,38 @@ installments (§7.9).
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
-   - **Open:** whether a contract's final settlement takes them too. It
-     doesn't in 9a.
+   - **9c, a contract's final settlement** (decided by the owner on 29
+     November; to build, one PR, `DESIGN.md` first): the settlement takes
+     the payroll deductions a payslip would, by the days worked. Until
+     then it takes none, so it pays a leaver more than a payslip would.
+     Where the month's payslip was already paid, it also sets the pay for
+     the days worked before deductions against what the payslip paid
+     after them, so the deductions taken come back as owed to them.
+     - **On the pay for the days it pays,** the attendance after the
+       leaving month's close included, as a payslip's are on the month's
+       pay before them:
+       - each percentage of that pay;
+       - each fixed amount by the days worked, as the salary is: its
+         month's amount for the days worked out of the month's days;
+       - the person's own figure where they have one, and none where
+         it's not applied to them (9b).
+     - **Never more than that pay:** a deduction isn't a debt, so it takes
+       the pay to 0 at most, as on a payslip.
+     - **Like with like:** where the month's payslip was already paid,
+       what it paid, after its deductions, is set against the pay for the
+       days worked after theirs. Where nothing can be read and the month
+       is taken as paid, it's taken as paid after its deductions too.
+     - **Then the debts, then the salary advances,** from what's left, as
+       now.
+     - **Kept with the settlement:** each deduction it took, named and with
+       its figure, so one changed later doesn't restate it; a column only
+       added, in a migration of its own. End contract's figures, the
+       statement and its email show them, each named as the payslip names
+       it.
+     - **None for an owner that month** (§7.3), nor where the package has
+       no Payroll: there's no salary to take them from.
+     - **Settlements already made stay as they are.** None had been made
+       in production by 29 November, and no company had a deduction set.
 
 ### 7.13 A salary change's payroll (Decided)
 
@@ -3828,3 +3862,7 @@ in the company's settings turns it on or off.
   approval. 107 controls, a flow of 56 checks, and the full check clean.
 - **2026-11-29:** The owner recalculated November's payroll draft (§7.13),
   so the two payslips paid at 0 are put right.
+- **2026-11-29:** The owner decided §7.12's open point: a contract's final
+  settlement takes the payroll deductions too, by the days worked, as a
+  payslip would for those days. Planned as step 9c, one PR, `DESIGN.md`
+  first, next in the order before rating finished work.
