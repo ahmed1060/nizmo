@@ -2954,6 +2954,44 @@ in the company's settings turns it on or off.
 7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
    As meant, when the employee went straight to the client?
 
+### 7.25 A cost with no task (Proposed)
+
+The owner, 29 November, brainstorming: "i want to add a feature that a
+user can add a cost that is not connected to any client with a button in
+the cost page". Today every cost is a task's: it's added on the task, and
+checked when the task is reviewed.
+
+**Decided by the owner (29 November):**
+- **Add cost,** a button on the Costs page, for a cost with no task and
+  no client. Kept on its own, not with a task's costs: it's never linked
+  to a task, then or later.
+- **Approved first:** waiting for approval, then approved or rejected,
+  then paid. A task's costs are checked when the task is reviewed; these
+  are checked on their own, so nobody adds one and simply expects the
+  money back.
+- **Paid from custody:** where the person holds custody, part or all of
+  it can come out of their custody, as a task's costs can.
+- **Or on the payslip:** an approved one can be added to the next
+  payslip instead of being paid in cash. A choice, not the only way.
+- **Who adds one:** everyone, for themselves; and whoever pays costs for
+  anyone, for someone else, so a manager can record what someone spent.
+- **Seeing one's own:** a permission of its own lets someone open the
+  Costs page with only their own costs on it.
+
+**Open, for the owner:**
+1. **A receipt above an amount:** a figure in the company's settings;
+   under it, no receipt is needed, and at it or over it, one is attached
+   before the cost can be sent for approval. 0 for always, empty for
+   never. Suggested.
+2. **Whose money:** a person's, spent and to be paid back (suggested, as
+   everything decided above is about it); a company's own, such as rent
+   or a bill, with nobody to pay back; or both, with a choice on Add cost.
+3. **Seeing one's own:** their task costs on the page too, or only these?
+   Both are suggested, as both are theirs.
+
+**Then:** a mockup of Add cost, the list and approving, and `DESIGN.md`
+first, then the build.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -3969,3 +4007,7 @@ in the company's settings turns it on or off.
   longer marks it completed; the bulk template's Points column hidden and
   empty; typed points shown only for work approved before ratings; a
   rating refused once the work has moved on.
+- **2026-11-29:** A cost with no task (§7.25), Proposed: the owner's
+  answers saved (approved first, paid from custody or on the payslip,
+  added for oneself or by whoever pays costs, never linked to a task, a
+  permission to see one's own on the Costs page), with three still open.
