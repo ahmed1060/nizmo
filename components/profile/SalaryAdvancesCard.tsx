@@ -133,7 +133,7 @@ function useManage(advance: AdvanceBalance, onDone: () => void, done: string) {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 // What the dialog showed, which the server compares with it now.
-                body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),
+                body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '', left: advance.leftMinor }),
             })
             if (!res.ok) {
                 const answer = await res.json().catch(() => ({}))

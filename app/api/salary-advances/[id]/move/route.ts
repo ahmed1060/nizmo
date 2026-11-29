@@ -18,6 +18,8 @@ export const POST = withStandardHandler(async (_req, session, json, context) => 
     const taken = typeof body.taken === "number" && Number.isInteger(body.taken) ? body.taken : -1
     const due = typeof body.due === "string" && body.due.length <= 7 ? body.due : ""
     const settled = typeof body.settled === "string" && body.settled.length <= 20 ? body.settled : null
-    await SalaryAdvanceManageService.move(id, session, { to: typeof body.to === "string" && body.to.length <= 7 ? body.to : "", taken, due, settled })
+    // What's left, as the dialog showed it (Codex review on PR 455).
+    const left = typeof body.left === "number" && Number.isSafeInteger(body.left) ? body.left : -1
+    await SalaryAdvanceManageService.move(id, session, { to: typeof body.to === "string" && body.to.length <= 7 ? body.to : "", taken, due, settled, left })
     return ApiResponse.success({ moved: true })
 })

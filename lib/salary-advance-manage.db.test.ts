@@ -47,7 +47,7 @@ describe.skipIf(!ADMIN_URL)("managing a salary advance, in Postgres", () => {
     /** What the card shows of it now, as its dialogs send it back. */
     const shown = async (id: string): Promise<Shown> => {
         const a = (await card()).find(x => x.id === id)
-        return { taken: a?.taken ?? 0, settled: a?.settled?.by ?? null, due: a?.next ? payrollMonthKey(a.next) : "" }
+        return { taken: a?.taken ?? 0, settled: a?.settled?.by ?? null, due: a?.next ? payrollMonthKey(a.next) : "", left: a?.leftMinor ?? 0 }
     }
     /** As a dialog sends it: what the card shows now, with the installments taken given, or all it showed earlier (`seen`). */
     const settle = async (id: string, by: string, taken: number, session = as("amir"), seen?: Shown) =>
@@ -232,7 +232,7 @@ describe.skipIf(!ADMIN_URL)("managing a salary advance, in Postgres", () => {
         it("refuses one repaid meanwhile", async () => {
             await advance("sa1", 600, 3, [2026, 10], { installmentsPaid: 3, repaidAt: "2026-11-15T10:00:00Z" })
             // Even sent as though all else were as shown.
-            const seen = { taken: 3, settled: null, due: "2026-10" }
+            const seen = { taken: 3, settled: null, due: "2026-10", left: 0 }
             expect((await refusal(settle("sa1", "CASH", 3, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
             expect((await refusal(move("sa1", "2027-01", 3, as("amir"), seen))).message).toBe("SALARY_ADVANCE_CHANGED")
         })

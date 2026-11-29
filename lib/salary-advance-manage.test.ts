@@ -266,12 +266,14 @@ describe("the wiring", () => {
         // Settle early, while one isn't repaid: owed since their contract ended, it's still received (§7.5, step 5b).
         expect(cardFile()).toContain("{open === 'settle' && !a.repaid && <SettleDialog ")
         expect(cardFile()).toContain("{open === 'move' && a.next && <MoveDialog ")
-        expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),")
+        // And what's left, which a later final settlement may take more of (Codex review on PR 455).
+        expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '', left: advance.leftMinor }),")
         for (const route of ["settle", "move"]) {
             const file = code(`app/api/salary-advances/[id]/${route}/route.ts`)
             expect(file, route).toContain('const due = typeof body.due === "string" && body.due.length <= 7 ? body.due : ""')
             expect(file, route).toContain('const settled = typeof body.settled === "string" && body.settled.length <= 20 ? body.settled : null')
-            expect(file, route).toContain("taken, due, settled })")
+            expect(file, route).toContain('const left = typeof body.left === "number" && Number.isSafeInteger(body.left) ? body.left : -1')
+            expect(file, route).toContain("taken, due, settled, left })")
         }
     })
 

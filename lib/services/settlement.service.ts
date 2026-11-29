@@ -439,6 +439,9 @@ export class SettlementService {
             // Their salary advances being paid back, held and read again as the settlement counted them (§7.5,
             // step 5b), after the months' locks as a month's approval holds them: one an approval took an
             // installment of, or that was settled, meanwhile isn't settled with figures that aren't its own.
+            // The person's row first, as asking for one and approving it hold it, so one approved while this
+            // was worked out is waited for and counted too (Codex review on PR 455).
+            await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${input.userId} FOR UPDATE`
             const held = preview.settles ? (await tx.$queryRaw<BeingPaid[]>`
                 SELECT id, amount, months, "installmentsPaid", "atEnd"::text AS "atEnd", "atEndTaken", "decidedAt" FROM "SalaryAdvance"
                 WHERE "userId" = ${input.userId} AND status = 'APPROVED' AND "repaidAt" IS NULL ORDER BY id FOR UPDATE`).sort(approvalOrder) : []
@@ -545,8 +548,11 @@ export class SettlementService {
                         ...(repaid ? { installmentsPaid: row.months, repaidAt: new Date() } : {}),
                     },
                 })
+                // A Super Admin's is theirs, not a person's in the company's (Codex review on PR 455).
                 await AuditLogService.log("SALARY_ADVANCE_AT_CONTRACT_END", "SALARY_ADVANCE", item.id, {
-                    tx, userId: input.createdById ?? undefined,
+                    tx,
+                    userId: input.actorRole === "SUPER_ADMIN" ? null : input.createdById ?? null,
+                    superAdminId: input.actorRole === "SUPER_ADMIN" ? input.createdById ?? null : null,
                     details: {
                         companyId, amount: row.amount.toFixed(2), months: row.months, left: toMajor(item.leftMinor).toFixed(2),
                         takenBySettlement: toMajor(item.takenMinor).toFixed(2), owed: toMajor(item.leftMinor - item.takenMinor).toFixed(2),

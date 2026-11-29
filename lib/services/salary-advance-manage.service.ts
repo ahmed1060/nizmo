@@ -31,7 +31,7 @@ type Db = Prisma.TransactionClient | typeof prisma
 type Manager = { user: { id: string; role: string | null | undefined; companyId?: string | null; grants?: string | null; mfaEnabled?: boolean | null; stepUpAt?: number | null } }
 
 /** What the dialog showed of it: the installments taken, how it's settled, if it is, and the payroll month its next is due in. */
-export type Shown = { taken: number; settled: string | null; due: string }
+export type Shown = { taken: number; settled: string | null; due: string; left: number }
 
 /** The salary advance as the transaction holds it. */
 type Held = {
@@ -66,6 +66,12 @@ export class SalaryAdvanceManageService {
     private static async hold(tx: Prisma.TransactionClient, id: string, companyId: string, shown: Shown) {
         const [now] = await tx.$queryRaw<Held[]>`${SELECT} WHERE id = ${id} FOR UPDATE`
         if (!now || now.status !== "APPROVED" || now.repaidAt || now.installmentsPaid !== shown.taken) throw new Error("SALARY_ADVANCE_CHANGED")
+        // What's left as shown, which a later final settlement may have taken more of (Codex review on PR 455).
+        const left = leftOf({
+            amountMinor: toMinor(now.amount.toString()), months: now.months, taken: now.installmentsPaid,
+            endTakenMinor: now.atEndTaken ? toMinor(now.atEndTaken.toString()) : 0,
+        })
+        if (left !== shown.left) throw new Error("SALARY_ADVANCE_CHANGED")
         // How it's settled as the card shows it, kept while payroll may take it, still by payroll (Codex review on PR 455).
         const person = await tx.user.findUnique({ where: { id: now.userId }, select: { status: true } })
         const ended = person?.status === "ARCHIVED"
@@ -77,7 +83,7 @@ export class SalaryAdvanceManageService {
         const moved = now.movedYear !== null && now.movedMonth !== null ? { year: now.movedYear, month: now.movedMonth } : null
         const due = nextPayrollMonth(moved ?? first, last)
         if ((owed ? "" : payrollMonthKey(due)) !== shown.due) throw new Error("SALARY_ADVANCE_CHANGED")
-        return { now, last, first, moved, due, owed, settled }
+        return { now, last, first, moved, due, owed, settled, left }
     }
 
     /** The company's last approved payroll month, read in the transaction holding the salary advance. */
@@ -106,7 +112,7 @@ export class SalaryAdvanceManageService {
         const by = input.by as SettleWay
         await assertStepUp(session, "salary_advances.manage")
         await prisma.$transaction(async tx => {
-            const { now, owed, settled } = await this.hold(tx, id, r.companyId, input)
+            const { now, owed, settled, left } = await this.hold(tx, id, r.companyId, input)
             if (settled) throw new Error("SALARY_ADVANCE_CHANGED")
             // Owed since their contract ended, no payroll takes it: it's received, or not at all (§7.5, step 5b).
             if (owed && by === "PAYROLL") throw new Error("SALARY_ADVANCE_SETTLE_INVALID")
@@ -120,12 +126,11 @@ export class SalaryAdvanceManageService {
                 },
             })
             await this.tell(tx, r.userId, id, "notice_salary_advance_settled")
-            const amountMinor = toMinor(now.amount.toString())
             await AuditLogService.log("SETTLE_SALARY_ADVANCE", "SALARY_ADVANCE", id, {
                 tx, userId: session.user.id,
                 details: {
                     companyId: r.companyId, amount: now.amount.toFixed(2), months: now.months, fromInstallment: now.installmentsPaid + 1,
-                    left: (leftOf({ amountMinor, months: now.months, taken: now.installmentsPaid, endTakenMinor: now.atEndTaken ? toMinor(now.atEndTaken.toString()) : 0 }) / 100).toFixed(2), settledBy: by,
+                    left: (left / 100).toFixed(2), settledBy: by,
                 },
             })
         })

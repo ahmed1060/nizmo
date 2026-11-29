@@ -63,6 +63,8 @@ vi.mock("@/lib/prisma", () => ({
                 // Their cash advance, held while it's read (CLIENTS_PLAN.md §7.3),
                 // and what of it is for tasks or clients (§7.9): none here.
                 $queryRaw: async () => [],
+                // The person's row, held before their salary advances are read (§7.5, step 5b; Codex review on PR 455).
+                $executeRaw: async () => 1,
                 cashAdvanceEntry: { aggregate: async () => ({ _sum: { amount: null } }), groupBy: async () => [] },
             })
         },

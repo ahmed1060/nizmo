@@ -34,9 +34,11 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
  ('e5', 'e5@x', 'p', 'Ezz', 'One', 'EMPLOYEE', 2026, 'e5', 'c1'),
  ('e6', 'e6@x', 'p', 'Eid', 'One', 'EMPLOYEE', 2026, 'e6', 'c1'),
  ('e7', 'e7@x', 'p', 'Emad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1'),
- ('e8', 'e8@x', 'p', 'Eyad', 'One', 'EMPLOYEE', 2026, 'e8', 'c1');
+ ('e8', 'e8@x', 'p', 'Eyad', 'One', 'EMPLOYEE', 2026, 'e8', 'c1'),
+ ('e9', 'e9@x', 'p', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e9', 'c1'),
+ ('e10', 'e10@x', 'p', 'Ebtsam', 'One', 'EMPLOYEE', 2026, 'e10', 'c1');
 `
-const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"].map((id, i) => `
+const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"].map((id, i) => `
 INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('h${i}', '${id}', 'HIRED', '2026-01-01T00:00:00Z');
 INSERT INTO "SalaryChange"(id, "userId", "monthlyAmount", "effectiveFrom") VALUES ('s${i}', '${id}', ${id === "e2" ? 310 : 9300}, '2026-01-01T00:00:00Z');`).join("\n")
 // Before the payday, so nothing of October was paid yet.
@@ -165,7 +167,13 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         expect((await Advances.offer("e2"))?.otherDebtsMinor).toBe(0)
         await db.query(`UPDATE "User" SET status = 'ARCHIVED' WHERE id = 'e2'`)
         // Received, not by a payroll; and not moved.
-        const shownState = { taken: 0, settled: null, due: "" }
+        const shownState = { taken: 0, settled: null, due: "", left: 40_000 }
+        // A later final settlement took more meanwhile: less is left than shown (Codex review on PR 455).
+        await db.query(`UPDATE "SalaryAdvance" SET "atEndTaken" = 300 WHERE id = 'sa2'`)
+        expect(await refusal(Manage.settle("sa2", admin, { by: "CASH", ...shownState }))).toBe("SALARY_ADVANCE_CHANGED")
+        expect(await refusal(Manage.move("sa2", admin, { to: "2027-01", ...shownState, left: 30_000 }))).toBe("SALARY_ADVANCE_CHANGED")
+        expect(await row("sa2")).toMatchObject({ installmentsPaid: 0, repaidAt: null, atEndTaken: 300 })
+        await db.query(`UPDATE "SalaryAdvance" SET "atEndTaken" = 200 WHERE id = 'sa2'`)
         expect(await refusal(Manage.settle("sa2", admin, { by: "PAYROLL", ...shownState }))).toBe("SALARY_ADVANCE_SETTLE_INVALID")
         expect(await refusal(Manage.move("sa2", admin, { to: "2027-01", ...shownState }))).toBe("SALARY_ADVANCE_CHANGED")
         await Manage.settle("sa2", admin, { by: "CASH", ...shownState })
@@ -193,7 +201,10 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         expect(await row("sa4")).toMatchObject({ installmentsPaid: 1, repaidAt: null, atEnd: "KEPT", atEndTaken: 0, atEndSettlementId: settlement!.id, atEndFrom: null })
         expect((await card("e4"))[0]).toMatchObject({ owed: true, next: null, moveTo: [], leftMinor: 60_000, atEnd: { way: "KEPT", takenMinor: 0, on: LAST_DAY } })
         // Owed, Settle early's payroll isn't offered, and the server refuses it.
-        expect(await refusal(Manage.settle("sa4", admin, { by: "PAYROLL", taken: 1, settled: null, due: "" }))).toBe("SALARY_ADVANCE_SETTLE_INVALID")
+        expect(await refusal(Manage.settle("sa4", admin, { by: "PAYROLL", taken: 1, settled: null, due: "", left: 60_000 }))).toBe("SALARY_ADVANCE_SETTLE_INVALID")
+        // Nor does payroll, which lists those who left that month too (Codex review on PR 455).
+        expect((await Repay.dueIn("c1", 2026, 10)).get("e4")).toBeUndefined()
+        expect((await Repay.dueIn("c1", 2026, 11)).get("e4")).toBeUndefined()
         // Reinstated, it's being paid back by payroll again.
         await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e4'`)
         expect((await card("e4"))[0]).toMatchObject({ owed: false, next: expect.objectContaining({ number: 2 }) })
@@ -217,7 +228,7 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         expect(await row("sa6")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 6000, repaidAt: null, atEndFrom: 1 })
         const [shown] = await card("e6")
         expect(shown).toMatchObject({ owed: true, settled: null, leftMinor: 300_000 })
-        await Manage.settle("sa6", admin, { by: "BANK_TRANSFER", taken: 0, settled: null, due: "" })
+        await Manage.settle("sa6", admin, { by: "BANK_TRANSFER", taken: 0, settled: null, due: "", left: 300_000 })
         expect((await card("e6"))[0]).toMatchObject({ repaid: true, settled: { by: "BANK_TRANSFER", amountMinor: 300_000 } })
     })
 
@@ -225,8 +236,9 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         await advance("sa8", "e8", 900, 3, 1)
         await db.query(`UPDATE "SalaryAdvance" SET "settleBy" = 'PAYROLL', "settledAt" = now(), "settledFrom" = 2 WHERE id = 'sa8'`)
         await end("e8", "KEEP")
-        // Left, it's owed, and not the payroll's.
+        // Left, it's owed, and not the payroll's: no payslip takes all that's left (Codex review on PR 455).
         expect((await card("e8"))[0]).toMatchObject({ owed: true, settled: null, next: null })
+        expect((await Repay.dueIn("c1", 2026, 10)).get("e8")).toBeUndefined()
         // Reinstated, payroll takes all that's left in one line, and the card says so, as before.
         await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e8'`)
         const [shown] = await card("e8")
@@ -234,11 +246,42 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         expect((await Repay.dueIn("c1", 2026, 11)).get("e8")).toEqual([expect.objectContaining({ advanceId: "sa8", number: 2, to: 3 })])
         // Managed as shown: not settled again, and its month may still be moved.
         const due = payrollMonthKey(shown.next!)
-        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: null, due }))).toBe("SALARY_ADVANCE_CHANGED")
-        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: "PAYROLL", due }))).toBe("SALARY_ADVANCE_CHANGED")
+        const left = shown.leftMinor
+        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: null, due, left }))).toBe("SALARY_ADVANCE_CHANGED")
+        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: "PAYROLL", due, left }))).toBe("SALARY_ADVANCE_CHANGED")
         const to = payrollMonthKey(shown.moveTo[0])
-        await Manage.move("sa8", admin, { to, taken: 1, settled: "PAYROLL", due })
+        await Manage.move("sa8", admin, { to, taken: 1, settled: "PAYROLL", due, left })
         expect((await card("e8"))[0]).toMatchObject({ settled: { by: "PAYROLL" }, next: { number: 2, to: 3 } })
+    })
+
+    it("waits for an approval holding the person, and refuses the one approved meanwhile as changed (Codex review on PR 455)", async () => {
+        await advance("sa9", "e9", 900, 3, 0)
+        await db.query(`UPDATE "SalaryAdvance" SET status = 'PENDING', "decidedAt" = NULL, "decidedById" = NULL, "payMethod" = NULL WHERE id = 'sa9'`)
+        await db.query("BEGIN")
+        let ending: Promise<string> | null = null
+        try {
+            // Approving holds the person's row, then approves it.
+            await db.query(`SELECT 1 FROM "User" WHERE id = 'e9' FOR UPDATE`)
+            await db.query(`UPDATE "SalaryAdvance" SET status = 'APPROVED', "decidedAt" = '2026-03-02T08:00:00Z', "decidedById" = 'a1', "payMethod" = 'CASH' WHERE id = 'sa9'`)
+            // Worked out before it was approved: nothing to ask about.
+            ending = refusal(end("e9"))
+            await new Promise(resolve => setTimeout(resolve, 1500))
+        } finally {
+            await db.query("COMMIT")
+        }
+        expect(await ending).toBe("SALARY_ADVANCES_CHANGED")
+        expect(await settlementOf("e9")).toEqual([])
+        expect((await db.query(`SELECT 1 FROM "EmploymentEvent" WHERE "userId" = 'e9' AND type = 'CONTRACT_ENDED'`)).rowCount).toBe(0)
+        expect(await row("sa9")).toMatchObject({ atEnd: null })
+    })
+
+    it("ended by a Super Admin, each salary advance's audit row names them as one (Codex review on PR 455)", async () => {
+        await db.query(`INSERT INTO "SuperAdmin"(id, email, username, password, "firstName", "lastName", "updatedAt") VALUES ('root', 'root@x', 'root', 'p', 'Rania', 'Root', now())`)
+        await advance("sa10", "e10", 900, 3, 1)
+        await Settlements.settleAndEnd({ userId: "e10", lastWorkingDay: LAST_DAY, createdById: "root", actorRole: "SUPER_ADMIN", actorName: "Rania Root", salaryAdvances: "KEEP" })
+        expect(await row("sa10")).toMatchObject({ atEnd: "KEPT" })
+        const { rows } = await db.query(`SELECT "userId", "superAdminId" FROM "AuditLog" WHERE "entityId" = 'sa10' AND action = 'SALARY_ADVANCE_AT_CONTRACT_END'`)
+        expect(rows).toEqual([{ userId: null, superAdminId: "root" }])
     })
 
     it("refuses one changed while the settlement was worked out, and writes nothing", async () => {
