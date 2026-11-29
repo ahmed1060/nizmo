@@ -528,7 +528,10 @@ export class SettlementService {
 
             // Each salary advance as answered (§7.5, step 5b). Taken, what the settlement took is kept on it, and
             // in full it's repaid; in part, or once taken before, the rest is owed and no payroll takes it again.
-            // Kept, nothing changes but the answer: no payslip takes an installment once they've left.
+            // Taken, the installment it took it from is kept, so the card counts only what payslips took as
+            // paid back by them (Codex review on PR 455): the same however often it's ended, as no payroll
+            // takes one taken. Kept, nothing changes but the answer: no payslip takes an installment once
+            // they've left.
             for (const item of preview.salaryAdvances.items) {
                 const row = held.find(r => r.id === item.id)!
                 const before = row.atEndTaken ? toMinor(row.atEndTaken.toString()) : 0
@@ -538,6 +541,7 @@ export class SettlementService {
                     where: { id: item.id },
                     data: {
                         atEnd, atEndSettlementId: settlement.id, atEndTaken: toMajor(before + item.takenMinor),
+                        atEndFrom: atEnd === "TAKEN" ? row.installmentsPaid + 1 : null,
                         ...(repaid ? { installmentsPaid: row.months, repaidAt: new Date() } : {}),
                     },
                 })

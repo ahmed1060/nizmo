@@ -67,12 +67,17 @@ describe("one taken by a final settlement, or kept", () => {
         expect(isOwed({ repaid: false, atEnd: null, ended: true })).toBe(false)
     })
 
-    it("settled by the next payroll and then by a contract's end, isn't the payroll's any more", () => {
-        expect(shownSettleBy("PAYROLL", "TAKEN")).toBeNull()
-        expect(shownSettleBy("PAYROLL", "KEPT")).toBeNull()
-        expect(shownSettleBy("PAYROLL", null)).toBe("PAYROLL")
-        expect(shownSettleBy("CASH", "TAKEN")).toBe("CASH")
-        expect(shownSettleBy(null, "TAKEN")).toBeNull()
+    it("settled by the next payroll, taken, or kept once they've left, isn't the payroll's any more", () => {
+        expect(shownSettleBy("PAYROLL", "TAKEN", false)).toBeNull()
+        expect(shownSettleBy("PAYROLL", "TAKEN", true)).toBeNull()
+        expect(shownSettleBy("PAYROLL", "KEPT", true)).toBeNull()
+        expect(shownSettleBy("PAYROLL", null, true)).toBe("PAYROLL")
+        expect(shownSettleBy("CASH", "TAKEN", true)).toBe("CASH")
+        expect(shownSettleBy(null, "TAKEN", true)).toBeNull()
+    })
+
+    it("settled by the next payroll and kept, it's still so while payroll may take it, before they've left or reinstated (Codex review on PR 455)", () => {
+        expect(shownSettleBy("PAYROLL", "KEPT", false)).toBe("PAYROLL")
     })
 })
 
@@ -89,12 +94,28 @@ describe("the profile's card", () => {
         expect(b).toMatchObject({ repaid: true, owed: false, leftMinor: 0, next: null, atEnd: { way: "TAKEN", takenMinor: 200_000 } })
     })
 
+    it("taken in full: Paid back counts what payslips took before the settlement did, not what it took too (Codex review on PR 455)", () => {
+        const b = balanceOf({ ...advance, taken: 3, approvedOn: "2026-03-02", atEnd: { ...taken, takenMinor: 200_000, from: 2 }, ended: true }, month(2026, 10))
+        expect(b).toMatchObject({ repaid: true, taken: 1, paidMinor: 100_000, atEnd: { way: "TAKEN", takenMinor: 200_000, from: 2 } })
+        // Received after it took part, Settled early's installment says.
+        const received = balanceOf({ ...advance, taken: 3, approvedOn: "2026-03-02", settled: { by: "CASH", on: "2026-11-01", from: 2 }, atEnd: { ...taken, from: 2 }, ended: true }, month(2026, 10))
+        expect(received).toMatchObject({ taken: 1, paidMinor: 100_000, settled: { by: "CASH", amountMinor: 150_000 } })
+    })
+
     it("kept: owed once their contract has ended, and paid back as ever before it, or reinstated", () => {
         const kept = { way: "KEPT" as const, takenMinor: 0, on: "2026-10-20" }
         expect(balanceOf({ ...advance, approvedOn: "2026-03-02", atEnd: kept, ended: true }, month(2026, 10))).toMatchObject({ owed: true, next: null, moveTo: [], leftMinor: 200_000 })
         const working = balanceOf({ ...advance, approvedOn: "2026-03-02", atEnd: kept, ended: false }, month(2026, 10))
         expect(working).toMatchObject({ owed: false, next: { year: 2026, month: 11, number: 2 } })
         expect(working.moveTo.length).toBe(11)
+    })
+
+    it("kept and settled by the next payroll: still settled so, all that's left next, until they've left (Codex review on PR 455)", () => {
+        const kept = { way: "KEPT" as const, takenMinor: 0, on: "2026-10-20" }
+        const one = { ...advance, approvedOn: "2026-03-02", settled: { by: "PAYROLL" as const, on: "2026-10-01", from: 2 }, atEnd: kept }
+        const working = balanceOf({ ...one, ended: false }, month(2026, 10))
+        expect(working).toMatchObject({ owed: false, settled: { by: "PAYROLL", amountMinor: 200_000 }, next: { year: 2026, month: 11, number: 2, to: 3, amountMinor: 200_000 } })
+        expect(balanceOf({ ...one, ended: true }, month(2026, 10))).toMatchObject({ owed: true, settled: null, next: null })
     })
 
     it("settled by the next payroll before the contract ended: not shown as settled, and what was left counts the settlement's", () => {
@@ -107,7 +128,8 @@ describe("the profile's card", () => {
 
 describe("the refusals", () => {
     it("say under the choice that it's to be picked, and work the settlement out again when they changed", () => {
-        expect(endContractRefusal({ code: "SALARY_ADVANCES_UNANSWERED" })).toEqual({ field: "salaryAdvances", key: "end_contract_advances_missing" })
+        // Worked out again too, for one approved while End contract was open (Codex review on PR 455).
+        expect(endContractRefusal({ code: "SALARY_ADVANCES_UNANSWERED" })).toEqual({ field: "salaryAdvances", key: "end_contract_advances_missing", reload: true })
         expect(endContractRefusal({ code: "SALARY_ADVANCES_CHANGED" })).toEqual({ key: "end_contract_advances_changed", reload: true })
     })
 })
@@ -178,6 +200,19 @@ describe("the wiring", () => {
         expect(dialog()).toContain("${advances ? `&salaryAdvances=${advances}` : ''}")
         expect(dialog()).toContain("}, [userId, lastWorkingDay, advances, ending, attempt])")
         expect(dialog()).toContain("...(advances && { salaryAdvances: advances }),")
+    })
+
+    it("leaves the settlement busy only until it's worked out for the date and the answer picked (Codex review on PR 455)", () => {
+        expect(dialog().split("stale={!!settled && settled.for !== keyOf(lastWorkingDay, advances)}").length).toBe(3)
+        expect(dialog()).not.toContain("settled.for !== lastWorkingDay")
+    })
+
+    it("refused as unanswered, works the settlement out again, and focuses the question once it shows (Codex review on PR 455)", () => {
+        const send = dialog().slice(dialog().indexOf("const refused = endContractRefusal(answer)"))
+        expect(send.indexOf("if (refused?.reload) retry()")).toBeGreaterThan(-1)
+        expect(send.indexOf("if (refused?.reload) retry()")).toBeLessThan(send.indexOf("if (refused?.field) {"))
+        expect(dialog()).toContain("if (refused.field === 'salaryAdvances') focusAdvances.current = true")
+        expect(dialog()).toContain("if (!focusAdvances.current || advancesLeft === 0) return")
     })
 
     it("shows what it takes after the debts, and what stays owed", () => {

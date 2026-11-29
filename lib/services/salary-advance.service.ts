@@ -372,7 +372,7 @@ export class SalaryAdvanceService {
             select: {
                 id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true,
                 movedYear: true, movedMonth: true, settleBy: true, settledAt: true, settledFrom: true,
-                atEnd: true, atEndTaken: true, atEndSettlementId: true,
+                atEnd: true, atEndTaken: true, atEndSettlementId: true, atEndFrom: true,
             },
         })
         if (rows.length === 0) return { advances: [] }
@@ -398,6 +398,7 @@ export class SalaryAdvanceService {
                 // What a contract's end picked, and its last working day; owed once their contract has ended.
                 atEnd: r.atEnd && r.atEndSettlementId && ends.has(r.atEndSettlementId) ? {
                     way: r.atEnd, takenMinor: toMinor(r.atEndTaken!.toString()), on: calendarDateStr(ends.get(r.atEndSettlementId)!, zone),
+                    from: r.atEndFrom,
                 } : null,
                 ended: person.status === "ARCHIVED",
             }, last))),

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { payrollMonthKey } from "@/lib/salary-advance"
 
 /**
  * A salary advance at a contract's end (LATER_CHANGES_PLAN.md §7.5, step 5b;
@@ -32,9 +33,10 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
  ('e4', 'e4@x', 'p', 'Enas', 'One', 'EMPLOYEE', 2026, 'e4', 'c1'),
  ('e5', 'e5@x', 'p', 'Ezz', 'One', 'EMPLOYEE', 2026, 'e5', 'c1'),
  ('e6', 'e6@x', 'p', 'Eid', 'One', 'EMPLOYEE', 2026, 'e6', 'c1'),
- ('e7', 'e7@x', 'p', 'Emad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1');
+ ('e7', 'e7@x', 'p', 'Emad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1'),
+ ('e8', 'e8@x', 'p', 'Eyad', 'One', 'EMPLOYEE', 2026, 'e8', 'c1');
 `
-const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7"].map((id, i) => `
+const SALARIES = ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"].map((id, i) => `
 INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('h${i}', '${id}', 'HIRED', '2026-01-01T00:00:00Z');
 INSERT INTO "SalaryChange"(id, "userId", "monthlyAmount", "effectiveFrom") VALUES ('s${i}', '${id}', ${id === "e2" ? 310 : 9300}, '2026-01-01T00:00:00Z');`).join("\n")
 // Before the payday, so nothing of October was paid yet.
@@ -67,7 +69,7 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
          VALUES ($1, 'c1', $2, $3, $4, 2026, 4, 'APPROVED', 9300, 9300, 0, 'Agreed', 'en', '2026-03-01T08:00:00Z', now(), 'CASH', $5, 'a1', $6)`,
         [id, userId, amount, months, decided, taken])
     const row = async (id: string) => (await db.query(
-        `SELECT "installmentsPaid", "repaidAt", "atEnd"::text AS "atEnd", "atEndTaken"::float AS "atEndTaken", "atEndSettlementId" FROM "SalaryAdvance" WHERE id = $1`, [id])).rows[0]
+        `SELECT "installmentsPaid", "repaidAt", "atEnd"::text AS "atEnd", "atEndTaken"::float AS "atEndTaken", "atEndSettlementId", "atEndFrom" FROM "SalaryAdvance" WHERE id = $1`, [id])).rows[0]
     const settlementOf = async (userId: string) => (await db.query(
         `SELECT id, "netAmount"::float AS net, "debtRecoveredAmount"::float AS debts, "salaryAdvanceTakenAmount"::float AS taken, "salaryAdvanceOwedAmount"::float AS owed FROM "FinalSettlement" WHERE "userId" = $1`, [userId])).rows
     const card = async (userId: string) => (await Advances.balance(userId)).advances
@@ -132,11 +134,12 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         const { settlement } = await end("e1", "TAKE")
         expect(await settlementOf("e1")).toEqual([{ id: settlement!.id, net: 6000, debts: 0, taken: 2000, owed: 0 }])
         const after = await row("sa1")
-        expect(after).toMatchObject({ installmentsPaid: 3, atEnd: "TAKEN", atEndTaken: 2000, atEndSettlementId: settlement!.id })
+        // The installment it took from kept, so Paid back counts what payslips took before it (Codex review on PR 455).
+        expect(after).toMatchObject({ installmentsPaid: 3, atEnd: "TAKEN", atEndTaken: 2000, atEndSettlementId: settlement!.id, atEndFrom: 2 })
         expect(after.repaidAt).not.toBeNull()
         expect(await card("e1")).toEqual([expect.objectContaining({
-            id: "sa1", repaid: true, owed: false, leftMinor: 0, next: null, moveTo: [],
-            atEnd: { way: "TAKEN", takenMinor: 200_000, on: LAST_DAY },
+            id: "sa1", repaid: true, owed: false, leftMinor: 0, next: null, moveTo: [], taken: 1, paidMinor: 100_000,
+            atEnd: { way: "TAKEN", takenMinor: 200_000, on: LAST_DAY, from: 2 },
         })])
         const { rows } = await db.query(`SELECT action, "userId", details FROM "AuditLog" WHERE "entityId" = 'sa1'`)
         expect(rows).toEqual([{
@@ -150,7 +153,7 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         await advance("sa2", "e2", 600, 3, 0)
         await end("e2", "TAKE")
         expect(await settlementOf("e2")).toEqual([expect.objectContaining({ net: 200, taken: 200, owed: 400 })])
-        expect(await row("sa2")).toMatchObject({ installmentsPaid: 0, repaidAt: null, atEnd: "TAKEN", atEndTaken: 200 })
+        expect(await row("sa2")).toMatchObject({ installmentsPaid: 0, repaidAt: null, atEnd: "TAKEN", atEndTaken: 200, atEndFrom: 1 })
         const [shown] = await card("e2")
         expect(shown).toMatchObject({ repaid: false, owed: true, leftMinor: 40_000, next: null, moveTo: [], settled: null, atEnd: { way: "TAKEN", takenMinor: 20_000 } })
         // No payroll takes it, even were they reinstated.
@@ -179,15 +182,15 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         await end("e3", "TAKE")
         // 6,000.00: the debt's 3,000.00, then 2,000.00 of the first, and 1,000.00 of the later.
         expect(await settlementOf("e3")).toEqual([expect.objectContaining({ net: 6000, debts: 3000, taken: 3000, owed: 1000 })])
-        expect(await row("first")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 2000, installmentsPaid: 2 })
-        expect(await row("later")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 1000, installmentsPaid: 0, repaidAt: null })
+        expect(await row("first")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 2000, installmentsPaid: 2, atEndFrom: 1 })
+        expect(await row("later")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 1000, installmentsPaid: 0, repaidAt: null, atEndFrom: 1 })
     })
 
     it("kept, nothing on it changes but the answer: owed once they've left, and paid back by payroll again if they're reinstated", async () => {
         await advance("sa4", "e4", 900, 3, 1)
         const { settlement } = await end("e4", "KEEP")
         expect(await settlementOf("e4")).toEqual([expect.objectContaining({ net: 6000, taken: 0, owed: 600 })])
-        expect(await row("sa4")).toMatchObject({ installmentsPaid: 1, repaidAt: null, atEnd: "KEPT", atEndTaken: 0, atEndSettlementId: settlement!.id })
+        expect(await row("sa4")).toMatchObject({ installmentsPaid: 1, repaidAt: null, atEnd: "KEPT", atEndTaken: 0, atEndSettlementId: settlement!.id, atEndFrom: null })
         expect((await card("e4"))[0]).toMatchObject({ owed: true, next: null, moveTo: [], leftMinor: 60_000, atEnd: { way: "KEPT", takenMinor: 0, on: LAST_DAY } })
         // Owed, Settle early's payroll isn't offered, and the server refuses it.
         expect(await refusal(Manage.settle("sa4", admin, { by: "PAYROLL", taken: 1, settled: null, due: "" }))).toBe("SALARY_ADVANCE_SETTLE_INVALID")
@@ -202,7 +205,7 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         await advance("sa5", "e5", 900, 3, 0)
         await db.query(`UPDATE "SalaryAdvance" SET "atEnd" = 'TAKEN', "atEndSettlementId" = 'before', "atEndTaken" = 100 WHERE id = 'sa5'`)
         const { settlement } = await end("e5", "KEEP")
-        expect(await row("sa5")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 100, atEndSettlementId: settlement!.id, repaidAt: null })
+        expect(await row("sa5")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 100, atEndSettlementId: settlement!.id, repaidAt: null, atEndFrom: 1 })
         expect(await settlementOf("e5")).toEqual([expect.objectContaining({ taken: 0, owed: 800 })])
     })
 
@@ -211,11 +214,31 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         await db.query(`UPDATE "SalaryAdvance" SET "settleBy" = 'PAYROLL', "settledAt" = now(), "settledFrom" = 1 WHERE id = 'sa6'`)
         await end("e6", "TAKE")
         // 6,000.00 of the 9,000.00 taken.
-        expect(await row("sa6")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 6000, repaidAt: null })
+        expect(await row("sa6")).toMatchObject({ atEnd: "TAKEN", atEndTaken: 6000, repaidAt: null, atEndFrom: 1 })
         const [shown] = await card("e6")
         expect(shown).toMatchObject({ owed: true, settled: null, leftMinor: 300_000 })
         await Manage.settle("sa6", admin, { by: "BANK_TRANSFER", taken: 0, settled: null, due: "" })
         expect((await card("e6"))[0]).toMatchObject({ repaid: true, settled: { by: "BANK_TRANSFER", amountMinor: 300_000 } })
+    })
+
+    it("settled by the next payroll and kept, it's still settled so while payroll may take it, reinstated (Codex review on PR 455)", async () => {
+        await advance("sa8", "e8", 900, 3, 1)
+        await db.query(`UPDATE "SalaryAdvance" SET "settleBy" = 'PAYROLL', "settledAt" = now(), "settledFrom" = 2 WHERE id = 'sa8'`)
+        await end("e8", "KEEP")
+        // Left, it's owed, and not the payroll's.
+        expect((await card("e8"))[0]).toMatchObject({ owed: true, settled: null, next: null })
+        // Reinstated, payroll takes all that's left in one line, and the card says so, as before.
+        await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e8'`)
+        const [shown] = await card("e8")
+        expect(shown).toMatchObject({ owed: false, settled: { by: "PAYROLL", amountMinor: 60_000 }, next: { number: 2, to: 3, amountMinor: 60_000 } })
+        expect((await Repay.dueIn("c1", 2026, 11)).get("e8")).toEqual([expect.objectContaining({ advanceId: "sa8", number: 2, to: 3 })])
+        // Managed as shown: not settled again, and its month may still be moved.
+        const due = payrollMonthKey(shown.next!)
+        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: null, due }))).toBe("SALARY_ADVANCE_CHANGED")
+        expect(await refusal(Manage.settle("sa8", admin, { by: "CASH", taken: 1, settled: "PAYROLL", due }))).toBe("SALARY_ADVANCE_CHANGED")
+        const to = payrollMonthKey(shown.moveTo[0])
+        await Manage.move("sa8", admin, { to, taken: 1, settled: "PAYROLL", due })
+        expect((await card("e8"))[0]).toMatchObject({ settled: { by: "PAYROLL" }, next: { number: 2, to: 3 } })
     })
 
     it("refuses one changed while the settlement was worked out, and writes nothing", async () => {
@@ -252,6 +275,11 @@ describe.skipIf(!ADMIN_URL)("a salary advance at a contract's end, in Postgres",
         expect(await broken(`"atEnd" = 'KEPT', "atEndSettlementId" = 'x', "atEndTaken" = -1`)).toMatch(/SalaryAdvance_at_end/)
         expect(await broken(`"atEnd" = 'KEPT', "atEndSettlementId" = 'x', "atEndTaken" = 0, status = 'PENDING'`)).toMatch(/SalaryAdvance_at_end/)
         expect(await broken(`"atEnd" = 'KEPT', "atEndSettlementId" = 'x', "atEndTaken" = 900`)).toBe("kept")
+        // The installment a settlement took it from: only on one taken, and within its months (Codex review on PR 455).
+        expect(await broken(`"atEndFrom" = 1`)).toMatch(/SalaryAdvance_at_end_from/)
+        expect(await broken(`"atEnd" = 'TAKEN', "atEndFrom" = 0`)).toMatch(/SalaryAdvance_at_end_from/)
+        expect(await broken(`"atEnd" = 'TAKEN', "atEndFrom" = 4`)).toMatch(/SalaryAdvance_at_end_from/)
+        expect(await broken(`"atEnd" = 'TAKEN', "atEndFrom" = 3`)).toBe("kept")
         const settlementBroken = async (set: string) => {
             try {
                 await db.query(`UPDATE "FinalSettlement" SET ${set} WHERE "userId" = 'e4'`)

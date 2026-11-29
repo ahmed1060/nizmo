@@ -72,7 +72,8 @@ export function lastDayErrors({ lastWorkingDay }: { lastWorkingDay: string }): {
 /**
  * Said under the date where it's about it, above the buttons otherwise.
  * `reload`: what the settlement counts changed meanwhile, so it's worked out
- * again for the figures to check (Codex review on PR 430).
+ * again for the figures to check (Codex review on PR 430), and for what it's
+ * to ask (Codex review on PR 455).
  */
 export type EndContractRefusal = { field?: 'lastWorkingDay' | 'salaryAdvances'; key: TranslationKey; reload?: true }
 
@@ -88,7 +89,8 @@ const REFUSED: Record<string, EndContractRefusal> = {
     PAYROLL_PERIOD_CHANGED: { key: 'end_contract_changed', reload: true },
     ATTENDANCE_CHANGED: { key: 'end_contract_changed', reload: true },
     // What's left of their salary advances, asked about and never assumed, or changed meanwhile (§7.5, step 5b).
-    SALARY_ADVANCES_UNANSWERED: { field: 'salaryAdvances', key: 'end_contract_advances_missing' },
+    // Unanswered, worked out again: one approved while End contract was open is asked about (Codex review on PR 455).
+    SALARY_ADVANCES_UNANSWERED: { field: 'salaryAdvances', key: 'end_contract_advances_missing', reload: true },
     SALARY_ADVANCES_CHANGED: { key: 'end_contract_advances_changed', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },

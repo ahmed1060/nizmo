@@ -65,17 +65,19 @@ export class SalaryAdvanceManageService {
      */
     private static async hold(tx: Prisma.TransactionClient, id: string, companyId: string, shown: Shown) {
         const [now] = await tx.$queryRaw<Held[]>`${SELECT} WHERE id = ${id} FOR UPDATE`
-        if (!now || now.status !== "APPROVED" || now.repaidAt || now.installmentsPaid !== shown.taken || shownSettleBy(now.settleBy, now.atEnd) !== shown.settled) {
-            throw new Error("SALARY_ADVANCE_CHANGED")
-        }
+        if (!now || now.status !== "APPROVED" || now.repaidAt || now.installmentsPaid !== shown.taken) throw new Error("SALARY_ADVANCE_CHANGED")
+        // How it's settled as the card shows it, kept while payroll may take it, still by payroll (Codex review on PR 455).
         const person = await tx.user.findUnique({ where: { id: now.userId }, select: { status: true } })
-        const owed = isOwed({ repaid: false, atEnd: now.atEnd ? { way: now.atEnd as "TAKEN" | "KEPT" } : null, ended: person?.status === "ARCHIVED" })
+        const ended = person?.status === "ARCHIVED"
+        const settled = shownSettleBy(now.settleBy, now.atEnd, ended)
+        if (settled !== shown.settled) throw new Error("SALARY_ADVANCE_CHANGED")
+        const owed = isOwed({ repaid: false, atEnd: now.atEnd ? { way: now.atEnd as "TAKEN" | "KEPT" } : null, ended })
         const last = await this.lastApproved(tx, companyId)
         const first = { year: now.firstYear, month: now.firstMonth }
         const moved = now.movedYear !== null && now.movedMonth !== null ? { year: now.movedYear, month: now.movedMonth } : null
         const due = nextPayrollMonth(moved ?? first, last)
         if ((owed ? "" : payrollMonthKey(due)) !== shown.due) throw new Error("SALARY_ADVANCE_CHANGED")
-        return { now, last, first, moved, due, owed }
+        return { now, last, first, moved, due, owed, settled }
     }
 
     /** The company's last approved payroll month, read in the transaction holding the salary advance. */
@@ -104,8 +106,8 @@ export class SalaryAdvanceManageService {
         const by = input.by as SettleWay
         await assertStepUp(session, "salary_advances.manage")
         await prisma.$transaction(async tx => {
-            const { now, owed } = await this.hold(tx, id, r.companyId, input)
-            if (shownSettleBy(now.settleBy, now.atEnd)) throw new Error("SALARY_ADVANCE_CHANGED")
+            const { now, owed, settled } = await this.hold(tx, id, r.companyId, input)
+            if (settled) throw new Error("SALARY_ADVANCE_CHANGED")
             // Owed since their contract ended, no payroll takes it: it's received, or not at all (§7.5, step 5b).
             if (owed && by === "PAYROLL") throw new Error("SALARY_ADVANCE_SETTLE_INVALID")
             const at = new Date()

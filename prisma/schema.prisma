@@ -1799,6 +1799,10 @@ model SalaryAdvance {
   atEnd              SalaryAdvanceAtEnd?
   atEndSettlementId  String?
   atEndTaken         Decimal?            @db.Decimal(12, 2)
+  /// The installment a final settlement took it from: payslips took the ones
+  /// before it (Codex review on PR 455). Only on one taken; none on one taken
+  /// before it was kept.
+  atEndFrom          Int?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   user               User                @relation("SalaryAdvanceAsker", fields: [userId], references: [id], onDelete: Cascade)

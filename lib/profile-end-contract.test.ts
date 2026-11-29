@@ -271,8 +271,8 @@ describe("what's wrong, in the reader's language", () => {
         // And what it counts changed meanwhile (Codex review on PR 430): worked out again, to check first.
         expect(en.end_contract_changed).toBe("What the settlement counts changed while it was worked out, and it's been worked out again. Check it, then end the contract.")
         expect(ar.end_contract_changed).toBe("تغيّر ما تحتسبه التسوية أثناء حسابها، وأُعيد حسابها. يُرجى مراجعتها، ثم إنهاء العقد.")
-        // Worked out again as it's said, so End contract waits for the new figures.
-        expect(readFileSync("components/profile/EndContractDialog.tsx", "utf8")).toContain("if (refused.reload) retry()")
+        // Worked out again as it's said, so End contract waits for the new figures; for a field's refusal too (Codex review on PR 455).
+        expect(readFileSync("components/profile/EndContractDialog.tsx", "utf8")).toContain("if (refused?.reload) retry()")
     })
 
     it("is answered by the server with its code beside its words", async () => {

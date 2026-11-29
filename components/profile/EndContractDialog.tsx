@@ -132,6 +132,15 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
     // What's left of their salary advances being paid back, asked about where there's any (§7.5, step 5b).
     const advancesLeft = preview?.settles ? (preview.salaryAdvances?.left ?? 0) : 0
     const retry = () => { setShown(null); setAttempt(n => n + 1) }
+    // Refused as unanswered, for one approved while it was open: the question
+    // shows once the settlement is worked out again, and has the focus, as it
+    // has when nothing's picked (Codex review on PR 455).
+    const focusAdvances = useRef(false)
+    useEffect(() => {
+        if (!focusAdvances.current || advancesLeft === 0) return
+        focusAdvances.current = false
+        form.current?.querySelector<HTMLElement>('input[name="salary-advances"]')?.focus()
+    }, [advancesLeft])
 
     /**
      * Ends the contract, or reinstates it. `reassignTo` is the hand-off's
@@ -178,12 +187,14 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
             setHandoff(null)
             const refused = endContractRefusal(answer)
             if (refused === 'quiet') return null
+            // Worked out again, so End contract waits for the figures to check (Codex review on PR 430), and asks
+            // what it's to ask, about one approved meanwhile (Codex review on PR 455).
+            if (refused?.reload) retry()
             if (refused?.field) {
                 setErrors({ [refused.field]: t(refused.key) })
-                focusFirstWrong(form.current)
+                if (refused.field === 'salaryAdvances') focusAdvances.current = true
+                else focusFirstWrong(form.current)
             } else if (refused) {
-                // Worked out again, so End contract waits for the figures to check (Codex review on PR 430).
-                if (refused.reload) retry()
                 setError(t(refused.key))
             } else {
                 setError(apiErrorText(text, t('error_generic')))
@@ -238,13 +249,13 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                                 ? <SettlementPreview
                                     settlement={preview?.settles ? preview : null}
                                     undecided={settled?.undecided ?? 0}
-                                    stale={!!settled && settled.for !== lastWorkingDay}
+                                    stale={!!settled && settled.for !== keyOf(lastWorkingDay, advances)}
                                     failed={unavailable}
                                     onRetry={retry}
                                 />
                                 : <WithoutSettlement
                                     held={preview && !preview.settles ? preview.cashAdvanceHeld : null}
-                                    stale={!!settled && settled.for !== lastWorkingDay}
+                                    stale={!!settled && settled.for !== keyOf(lastWorkingDay, advances)}
                                     failed={unavailable}
                                     onRetry={retry}
                                 />)}

@@ -176,8 +176,13 @@ export function advanceTakes(availableMinor: Minor, advances: { id: string; left
     })
 }
 
-/** What a contract's end picked for one, as the card shows it: what the final settlement took, and its last working day. */
-export type AtEnd = { way: "TAKEN" | "KEPT"; takenMinor: Minor; on: string }
+/**
+ * What a contract's end picked for one, as the card shows it: what the final
+ * settlement took, its last working day, and the installment it took it from,
+ * payslips having taken the ones before (Codex review on PR 455); none kept,
+ * nor on one taken before that was kept.
+ */
+export type AtEnd = { way: "TAKEN" | "KEPT"; takenMinor: Minor; on: string; from?: number | null }
 
 /**
  * Owed: taken by a final settlement in part, or kept once their contract has
@@ -187,11 +192,15 @@ export const isOwed = (advance: { repaid: boolean; atEnd: Pick<AtEnd, "way"> | n
     !advance.repaid && !!advance.atEnd && (advance.atEnd.way === "TAKEN" || advance.ended)
 
 /**
- * How it's settled, as the card shows it: one settled by the next payroll and
- * then by a contract's end isn't the payroll's to take any more, so it's shown
- * as not settled, and may be marked received (§7.5, step 5b).
+ * How it's settled, as the card shows it and managing checks it: one settled
+ * by the next payroll and then taken by a final settlement, or kept once
+ * their contract has ended, isn't the payroll's to take any more, so it's
+ * shown as not settled, and may be marked received (§7.5, step 5b). Kept
+ * while payroll may still take it, before they've left or reinstated, it's
+ * still settled so, as payroll takes all that's left (Codex review on PR 455).
  */
-export const shownSettleBy = (settleBy: string | null, atEnd: string | null) => settleBy === "PAYROLL" && atEnd ? null : settleBy
+export const shownSettleBy = (settleBy: string | null, atEnd: string | null, ended: boolean) =>
+    settleBy === "PAYROLL" && (atEnd === "TAKEN" || (atEnd === "KEPT" && ended)) ? null : settleBy
 
 /** How one was settled early, as kept: how, the day, and the installment it settled from. */
 export type Settled = { by: SettleWay; on: string; from: number }
@@ -228,11 +237,12 @@ export type AdvanceBalance = {
  */
 export function balanceOf(advance: Repaying & { approvedOn: string; settled?: Settled | null; atEnd?: AtEnd | null; ended?: boolean }, lastApproved: PayrollMonth | null): AdvanceBalance {
     const atEnd = advance.atEnd ?? null
-    // Settled by the next payroll and then by a contract's end, the payroll's isn't how any more (§7.5, step 5b).
-    const settled = advance.settled && shownSettleBy(advance.settled.by, atEnd?.way ?? null) ? advance.settled : null
+    // Settled by the next payroll and then taken, or kept once they've left, the payroll's isn't how any more (§7.5, step 5b).
+    const settled = advance.settled && shownSettleBy(advance.settled.by, atEnd?.way ?? null, advance.ended === true) ? advance.settled : null
     const repaid = advance.taken >= advance.months
     const owed = isOwed({ repaid, atEnd, ended: advance.ended === true })
-    const before = settled ? settled.from - 1 : Math.min(advance.taken, advance.months)
+    // What payslips took: before it was settled early, or before a final settlement took it (Codex review on PR 455).
+    const before = settled ? settled.from - 1 : atEnd?.from ? atEnd.from - 1 : Math.min(advance.taken, advance.months)
     const paidMinor = paidBack(advance.amountMinor, advance.months, before)
     const takenAtEnd = atEnd?.takenMinor ?? 0
     const due = repaid || owed ? null : nextPayrollMonth(fromMonth(advance), lastApproved)
