@@ -186,6 +186,16 @@ describe("a role the company changed", () => {
         expect(state.read).not.toContain("salaryRecord.aggregate")
         // Their own pay, as on anyone's own dashboard.
         expect(html).toMatch(tile(en.bonus))
+        // What it counts is their own tasks, and so is what it opens (review on PR 458).
+        const tasksLinks = [...html.matchAll(/href="(\/dashboard\/tasks[^"]*)"/g)].map(m => m[1].replace(/&amp;/g, "&"))
+        expect(tasksLinks.length).toBeGreaterThan(0)
+        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?view=my(&|$)/)
+    })
+
+    it("an overview's task links still open the tasks it counts", async () => {
+        const html = await home(at("ADMIN"))
+        expect(html).toContain('href="/dashboard/tasks?status=PENDING_CONFIRMATION"')
+        expect(html).not.toContain("view=my")
     })
 
     it("someone who reviews tasks has the overview, but Create new task only if they may create one", async () => {

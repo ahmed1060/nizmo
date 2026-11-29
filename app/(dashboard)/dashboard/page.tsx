@@ -88,7 +88,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const badge = (status: string) => <StatusBadge tone={taskStatusTone(status)}>{statusWord(status)}</StatusBadge>
     // Tasks by status as a donut: every status, in the order a task moves
     // through them, each with its word, count and share, linking to those tasks.
-    const byStatus = (counts: { status: string; _count: number }[], label: string) => {
+    // On someone's own dashboard (`mine`), each status opens their own tasks in it.
+    const byStatus = (counts: { status: string; _count: number }[], label: string, mine = false) => {
         const count = (status: string) => counts.find(c => c.status === status)?._count ?? 0
         const all = counts.reduce((acc, c) => acc + c._count, 0)
         return (
@@ -101,7 +102,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     count: num(count(status)),
                     share: percent(count(status), all),
                     tone: taskStatusTone(status),
-                    href: tasksListHref({ status, teamOnly: tasksTeamOnly }),
+                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine }),
                 }))}
                 total={num(all)}
                 totalLabel={t('total_label')}
@@ -401,7 +402,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <PageHeader title={t('hello_name').replace('{name}', (session?.user as any)?.firstName ?? '')} subtitle={t('dashboard_subtitle' as any)} />
 
                 {(tasks || pay) && <TotalTiles items={[
-                    ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
+                    ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
                     ...(pay ? [
                         { label: t('bonus'), value: days(Number(salaryRecord?.bonusDays || 0)), note: t('extra_earnings') },
                         { label: t('payroll_deductions'), value: days(Number(salaryRecord?.deductions || 0)), note: t('total_lost_days') },
@@ -410,14 +411,14 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
                 {(tasks || leave) && <Columns>
                     {tasks && <Section title={t('task_distribution')}>
-                        {byStatus(taskStats as any, t('task_distribution'))}
+                        {byStatus(taskStats as any, t('task_distribution'), true)}
                     </Section>}
                     {leave && <Section title={t('credit_overview')}>
                         <DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" />
                     </Section>}
                 </Columns>}
 
-                {tasks && <Section title={t('due_this_week')} action={<SectionLink href="/dashboard/tasks">{t('view_all')}</SectionLink>}>
+                {tasks && <Section title={t('due_this_week')} action={<SectionLink href={tasksListHref({ teamOnly: tasksTeamOnly, mine: true })}>{t('view_all')}</SectionLink>}>
                     {upcomingTasks.length === 0 ? (
                         <Panel><EmptyState icon={CheckCircleIcon} title={t('no_pending_tasks_week')} /></Panel>
                     ) : (
