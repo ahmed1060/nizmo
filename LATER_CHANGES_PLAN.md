@@ -3775,3 +3775,10 @@ in the company's settings turns it on or off.
   full, the installments payslips took are kept; one approved while End
   contract is open is asked about; and the settlement's figures aren't
   left busy.
+- **2026-11-29:** Codex's four findings on #455 fixed (842a226c): one
+  settled by the next payroll and kept stays so while payroll may take it;
+  taken in full, the installment the final settlement took it from is kept
+  (a new migration, only added), so Paid back counts only what payslips
+  took; one approved while End contract is open is asked about; and the
+  settlement's figures aren't left busy. 93 controls, a flow of 51 checks,
+  and the full check clean.
