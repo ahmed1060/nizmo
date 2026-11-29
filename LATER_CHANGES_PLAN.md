@@ -3798,3 +3798,9 @@ in the company's settings turns it on or off.
   holds the person first; managing compares what's left; and a Super
   Admin's ending audited as theirs. The owner said merge 455; it's merged
   once Codex's review is clean.
+- **2026-11-29:** Codex's second review on #455 fixed (f85e54e9): payroll
+  takes no installment of one kept once they've left, the month they left
+  in included; ending holds the person first, so one approved meanwhile is
+  refused as changed; Settle early and Move compare what's left; and a
+  Super Admin's ending is audited as theirs. 101 controls, a flow of 51
+  checks, and the full check clean.
