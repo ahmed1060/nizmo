@@ -5,7 +5,7 @@ import { EmploymentService } from "@/lib/services/employment.service"
 import { SettlementService } from "@/lib/services/settlement.service"
 import { verifyResourceAccess, personTarget } from "@/lib/security"
 import { can } from "@/lib/permissions/can"
-import { toMajor } from "@/lib/payroll"
+import { toMajor, toMinor } from "@/lib/payroll"
 import { calendarMonth } from "@/lib/time"
 import { prisma } from "@/lib/prisma"
 import { RoleAssignmentService } from "@/lib/services/role-assignment.service"
@@ -29,6 +29,9 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
     const userId = params.id
     const { searchParams } = new URL(req.url)
     const lastWorkingDay = searchParams.get('lastWorkingDay')
+    // What happens to what's left of their salary advances, as picked so far (§7.5, step 5b).
+    const advances = searchParams.get('salaryAdvances')
+    const salaryAdvances = advances === 'TAKE' || advances === 'KEEP' ? advances : null
 
     // The employment record is the HR record, seen by those who edit people —
     // not employees.view, which a Team Leader holds for their team. Asking for
@@ -53,7 +56,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
     }
 
     try {
-        const preview = await SettlementService.preview(userId, lastWorkingDay)
+        const preview = await SettlementService.preview(userId, lastWorkingDay, salaryAdvances)
         // Where the company's package has no Payroll there's no settlement:
         // what they still hold of a cash advance, which stays on it, is all
         // there is to say (DESIGN.md §5.5, Dialog).
@@ -76,6 +79,13 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
                 payable: toMajor(preview.payableMinor),
+                // What's left of their salary advances, what it takes as picked, and what stays owed (§7.5, step 5b).
+                salaryAdvances: {
+                    way: preview.salaryAdvances.way,
+                    left: toMajor(preview.salaryAdvances.leftMinor),
+                    taken: toMajor(preview.salaryAdvances.takenMinor),
+                    owed: toMajor(preview.salaryAdvances.owedMinor),
+                },
             },
         })
     } catch (error: any) {
@@ -159,6 +169,10 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             actorRole: session.user.role,
             actorName: session.user.name,
             reassignReportsTo,
+            // What happens to what's left of their salary advances (§7.5, step 5b), checked by the service.
+            salaryAdvances: typeof json?.salaryAdvances === 'string' && json.salaryAdvances.length <= 10 ? json.salaryAdvances : null,
+            // And what's left of them as End contract showed it, compared as it's recorded (Codex review on PR 455).
+            salaryAdvancesLeft: typeof json?.salaryAdvancesLeft === 'number' && Number.isFinite(json.salaryAdvancesLeft) && json.salaryAdvancesLeft >= 0 ? toMinor(json.salaryAdvancesLeft) : null,
         })
 
         return ApiResponse.success({
@@ -202,6 +216,14 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         // Or their attendance after it, read again under the months' locks (Codex review on PR 430).
         if (message === "ATTENDANCE_CHANGED") {
             return ApiResponse.refused(409, "Their attendance after payroll closed changed while this was worked out. Try again.", "ATTENDANCE_CHANGED")
+        }
+        // What's left of their salary advances, never assumed (§7.5, step 5b).
+        if (message === "SALARY_ADVANCES_UNANSWERED") {
+            return ApiResponse.refused(400, "Say what happens to what's left of their salary advances.", "SALARY_ADVANCES_UNANSWERED")
+        }
+        // Or they changed while it was worked out: an installment taken, or one settled.
+        if (message === "SALARY_ADVANCES_CHANGED") {
+            return ApiResponse.refused(409, "Their salary advances changed while this was worked out. Try again.", "SALARY_ADVANCES_CHANGED")
         }
         if (message === "USER_HAS_NO_COMPANY") {
             return ApiResponse.refused(400, "This account belongs to no company, so there is nobody to settle with.", "USER_HAS_NO_COMPANY")

@@ -47,10 +47,13 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         attendance: Number(settlement.attendanceAmount),
         net,
         debtRecovered: Number(settlement.debtRecoveredAmount),
+        // What it took of their salary advances, after the debts, and what stays owed on them (§7.5, step 5b).
+        salaryAdvancesTaken: Number(settlement.salaryAdvanceTakenAmount),
+        salaryAdvancesOwed: Number(settlement.salaryAdvanceOwedAmount),
         // What actually moves. Kept separate from net so the document's own
         // arithmetic — earned, less paid, is net — still adds up in front of
         // the person reading it.
-        payable: net - Number(settlement.debtRecoveredAmount),
+        payable: net - Number(settlement.debtRecoveredAmount) - Number(settlement.salaryAdvanceTakenAmount),
         // Derived here, once, rather than in each place that renders it. A
         // statement whose figure and whose wording could disagree is the one
         // thing this document must never be.

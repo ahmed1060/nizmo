@@ -2894,9 +2894,9 @@ These are built once, in the building-blocks PR, and every page uses them
       payroll", the next payroll month not approved yet, from its first.
     - In the page's language and digits. Waiting ones are on the Requests
       page alone, as they may still change.
-  - **At a contract's end,** until step 5b asks whoever makes the final
-    settlement, what's left isn't taken by it: it stays on the salary
-    advance, shown on their profile.
+  - **At a contract's end,** the final settlement asks whoever makes it
+    whether to take what's left or keep the installments going (A salary
+    advance at a contract's end, below).
   - Approving a month's payroll keeps in the audit log how many
     installments it took and how many salary advances it repaid.
 - **Managing a salary advance** (`LATER_CHANGES_PLAN.md` §7.5, step 5a):
@@ -2934,11 +2934,13 @@ These are built once, in the building-blocks PR, and every page uses them
     before its first installment's month, without the month it's due in.
     Its hint: "The installments after it follow, one a month." Move is the
     main button. Moved back, a move is undone.
-  - The server checks it all again in one transaction holding the salary
-    advance, so it's done as shown or not at all. One whose installment
+  - The server checks it all again in one transaction holding the person,
+    as ending a contract does, then the salary advance, so it's done as
+    shown or not at all. One whose installment
     was taken meanwhile, or settled or moved, or whose month is no longer
-    offered, is refused: the dialog says "This salary advance changed
-    meanwhile." above the buttons, and the card is read again.
+    offered, or with less left than shown, is refused: the dialog says
+    "This salary advance changed meanwhile." above the buttons, and the
+    card is read again.
   - **What the card says of it:** settled and repaid, Paid back counts
     what payslips took before it was settled, and Settled early what was
     left: "6,666.68 EGP, received in cash on 28 November 2026", "received
@@ -2952,6 +2954,67 @@ These are built once, in the building-blocks PR, and every page uses them
   - In the audit log, on the salary advance: settled, what was left, from
     which installment, and how; moved, which installment, from which
     payroll month and to which.
+- **A salary advance at a contract's end** (`LATER_CHANGES_PLAN.md` §7.5,
+  step 5b; the owner's answers of 29 November): ending a contract asks
+  whoever ends it what happens to what's left of the person's salary
+  advances being paid back, take it from the settlement or keep the
+  installments going. What isn't taken stays owed on the salary advance,
+  marked received on their profile.
+  - **In End contract,** where they have one being paid back and ending
+    records a settlement: under the settlement, what's left, "6,666.68 is
+    left of their salary advances.", without the currency, as the
+    settlement's figures are, then a choice of two (§5.3), "What happens to
+    it", one for all of them. None is picked until one is; End contract
+    says "Pick what happens to what's left." under it otherwise, and
+    focuses the first. Picked, its hint says what it does:
+    - **Take it from the settlement:** "The settlement takes what it can,
+      after their debts. What it can't stays owed on the salary advance."
+    - **Keep the installments going:** "No payslip takes them once they've
+      left, so it stays owed on their profile until it's marked received."
+    - Picked, the settlement is worked out again for it, and End contract
+      waits for its figures, as it does for a date: the figure confirmed
+      is the figure recorded.
+    - One approved while End contract is open, with none there before:
+      ending is refused, the settlement is worked out again, and the
+      choice shows, "Pick what happens to what's left." under it.
+  - **What the settlement shows** (Document, above): taken, a line under
+    what's taken from it, "Less: salary advances", after the debts, with
+    To be paid after it, the one approved first taken first. Whatever
+    stays owed, taken in part or kept, a note waiting on someone:
+    "1,666.68 of their salary advances stays owed, on their profile, until
+    it's marked received." The statement issued has the same, to whoever
+    it's issued to, "Less: your salary advances" and "1,666.68 of your
+    salary advances stays owed.", and its email the same payable.
+  - **On the salary advance:**
+    - taken in full, it's repaid, and the card says "Taken by the final
+      settlement", "6,666.68 EGP, on 30 November 2026", the last working
+      day, Paid back counting what payslips took before it, as for one
+      settled early;
+    - taken in part, the card says what it took, and what's left stays
+      owed: no payroll takes any more of it, reinstated or not;
+    - kept, nothing on it changes: no payslip takes an installment once
+      they've left, the month they left in included, and reinstated,
+      payroll takes them again;
+    - settled by the next payroll before: kept, while payroll may take it,
+      before they've left or reinstated, it's still settled so, all
+      that's left taken in one line; taken, or kept once they've left, it
+      isn't the payroll's any more, and is marked received.
+  - **Owed,** taken in part, or kept once they've left: its badge says
+    "Owed", and in place of Next installment, "Owed", "Since their
+    contract ended on 30 November 2026". Settle early offers the two
+    received ways alone, saying, taken in part, "1,666.68 EGP is left,
+    after the final settlement.", and Move the next installment isn't
+    offered. Received in cash or by bank transfer, it's repaid.
+  - **Checked again** as the contract ends, in the transaction that
+    records it, holding the person, as asking and approving do, and their
+    salary advances, against what's left of them as End contract showed
+    it: one whose installment was taken, or that was settled or approved,
+    meanwhile is refused, "Their salary advances changed while this was
+    worked out." above the buttons, and the settlement is worked out
+    again.
+  - In the audit log, on each salary advance: at a contract's end, what
+    was left, what the settlement took, what stays owed, and which was
+    picked.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are
@@ -4262,3 +4325,31 @@ changed:
   the installments after it following, one a month. Both ask for the
   step-up code, and whoever's it is is told (`LATER_CHANGES_PLAN.md`
   §7.5, step 5a).
+- **2026-11-29:** A salary advance at a contract's end (§5.5): ending a
+  contract asks once for all of the person's salary advances being paid
+  back, take what's left from the settlement or keep the installments
+  going. What the settlement can't take, or what's kept, stays owed on
+  the salary advance, "Owed" on their profile, and is marked received
+  with Settle early's two received ways (`LATER_CHANGES_PLAN.md` §7.5,
+  step 5b).
+- **2026-11-29:** A salary advance at a contract's end, as built: the
+  settlement's figures without the currency, as its lines are, its line
+  "Less: salary advances" and the statement's "Less: your salary
+  advances"; each answer's hint once it's picked, as a choice's is; and
+  Settle early saying what's left after the final settlement took part of
+  it.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  review on #455 (§5.5): taken in full, Paid back counts what payslips
+  took before the final settlement did; one settled by the next payroll
+  and kept stays so while payroll may take it; and one approved while End
+  contract is open is asked about once ending is refused.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  second review on #455 (§5.5): kept, no payslip takes an installment of
+  the month they left in either; ending is checked again holding the
+  person, so one approved meanwhile is refused as changed; and Settle
+  early or Move is refused as changed where less is left than shown.
+- **2026-11-29:** A salary advance at a contract's end, after Codex's
+  third review on #455 (§5.5): ending is checked against what's left of
+  their salary advances as End contract showed it, so one approved while
+  it was open is refused as changed, the answer picked or not; and Settle
+  early or Move holds the person first, as ending a contract does.

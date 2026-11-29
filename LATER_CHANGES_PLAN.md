@@ -1820,9 +1820,90 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        month it's moved to, or all that's left.
      - **Told,** without figures, the bell opening their profile; and in
        the audit log, on the salary advance.
-   - **5b, a contract's end:** the final settlement's question, take
-     what's left now or keep the installments going, as decided above.
-     After 5a, once the owner says Start 5b.
+   - **5b, a contract's end** (`DESIGN.md` §5.5, A salary advance at a
+     contract's end; the owner said Start 5b, 29 November): the final
+     settlement's question, take what's left now or keep the installments
+     going, as decided above. One PR, after #454; built.
+     - **Built as planned,** with these details settled while building:
+       what the settlements took is kept on the salary advance, so what's
+       left is what its installments haven't paid back less that, and one
+       taken once stays taken, ended again; the payroll no longer takes
+       one taken, even reinstated, nor counts it among a month's debts;
+       one settled by the next payroll and then by a contract's end isn't
+       the payroll's any more, so it's marked received; and the
+       settlement's figures are said without the currency, "Less: salary
+       advances", as its lines are.
+     - **Codex's review on #455,** four findings, all fixed:
+       - **Settled by the next payroll, then kept:** while payroll may
+         still take it, before they've left or reinstated, it's still
+         shown and checked as settled so, as payroll takes all that's
+         left. Only taken, or kept once they've left, isn't it the
+         payroll's any more.
+       - **Taken in full, the installments payslips took are kept:** the
+         installment the final settlement took it from is kept on the
+         salary advance (a new column, in a migration of its own, only
+         added), so Paid back doesn't count what the settlement took too.
+       - **One approved while End contract is open:** ending is refused
+         as unanswered, and the settlement is worked out again, so the
+         question shows, with what's wrong under it.
+       - **The settlement's figures aren't left busy** once they're
+         worked out for the date and the answer picked.
+     - **Codex's second review on #455,** four findings, all fixed:
+       - **Kept, no payslip takes an installment once they've left:**
+         payroll lists those who've left too, for the month they left in,
+         so its installments are read as owed there, as the card does.
+       - **Ending holds the person first,** as asking and approving do,
+         so one approved while it's worked out is refused as changed.
+       - **Settle early and Move compare what's left too,** so one a
+         later settlement took more of meanwhile is refused as changed.
+       - **A Super Admin ending a contract:** the audit row on each salary
+         advance names them as a Super Admin, not as a person in the
+         company, so ending one isn't refused by the database.
+     - **Codex's third review on #455,** two findings, both fixed:
+       - **Ending compares what End contract showed:** it sends what's
+         left of their salary advances as shown, and ending compares it,
+         holding them, with what's left now, so one approved while it
+         was open is refused as changed, the answer picked or not, and
+         never taken with figures nobody saw.
+       - **Settle early and Move hold the person first,** then the salary
+         advance, as ending a contract does, so the two never wait on
+         each other: one waits for the other, and is refused as changed
+         where it changed.
+     - **The owner's answers, 29 November:**
+       - kept going, what's left stays on the salary advance, owed since
+         their contract ended, and Settle early's received in cash or by
+         bank transfer marks it received; reinstated, payroll takes the
+         installments again;
+       - taken, but the settlement pays less than what's left: it takes
+         what it can, and the rest stays owed on the salary advance, as
+         one kept going;
+       - one question for all of a person's salary advances being paid
+         back.
+     - **In End contract,** where they have one being paid back and the
+       company has Payroll: under the settlement, what's left of them, and
+       a choice of two, Take it from the settlement or Keep the
+       installments going, none picked until one is. Picked, the
+       settlement is worked out again for it, the figure confirmed being
+       the figure recorded. The server refuses ending one without an
+       answer.
+     - **Taken:** after the debts the settlement already takes, in the
+       order they're approved, at most what's left of what it pays.
+       Taken in full, it's repaid; in part, the rest stays owed, and no
+       payroll takes it, reinstated or not. On the statement, a line
+       "Salary advances" before Payable, and in its email.
+     - **Kept:** nothing on it changes, so no payslip takes an
+       installment once they've left, and payroll takes them again if
+       they're reinstated.
+     - **Owed** (taken in part, or kept once they've left): the card says
+       so in place of the next installment, Settle early offers the two
+       received ways alone, and Move isn't offered.
+     - **The table, only added to:** on the salary advance, what a
+       contract's end picked, from which settlement, and what it took; on
+       the settlement, what it took of salary advances and what stays
+       owed.
+     - **Checked again** in the transaction ending the contract, holding
+       their salary advances: one changed meanwhile is refused, and the
+       settlement worked out again.
 
 ### 7.6 Rating finished work (Decided)
 
@@ -3695,3 +3776,52 @@ in the company's settings turns it on or off.
   is due in too; neither dialog stays open on one read again repaid; and
   asking counts all that's left of one settled by the next payroll among
   the other debts.
+- **2026-11-29:** §7.5 step 5b planned with the owner's answers: at a
+  contract's end, one question for all of a person's salary advances
+  being paid back, take what's left from the settlement or keep the
+  installments going; what isn't taken stays owed on the salary advance,
+  marked received with Settle early. One PR, after #454.
+- **2026-11-29:** §7.5 step 5b built: at a contract's end, take what's left
+  of a person's salary advances from the final settlement, after their
+  debts, or keep the installments going; what isn't taken stays owed on
+  the salary advance, marked received with Settle early. 75 controls, a
+  flow of 37 checks in English and Arabic, and the full check clean. Its
+  PR opens once #454 is merged.
+- **2026-11-29:** #454 in production: the deploy READY on 518e94df, CI on
+  main green, and no runtime errors. Its migration finished: how one was
+  settled and where its next installment was moved are there, and both
+  Admin roles hold Manage salary advances. No salary advances yet.
+- **2026-11-29:** Codex's four findings on #455 planned: one settled by
+  the next payroll and kept stays so while payroll may take it; taken in
+  full, the installments payslips took are kept; one approved while End
+  contract is open is asked about; and the settlement's figures aren't
+  left busy.
+- **2026-11-29:** Codex's four findings on #455 fixed (842a226c): one
+  settled by the next payroll and kept stays so while payroll may take it;
+  taken in full, the installment the final settlement took it from is kept
+  (a new migration, only added), so Paid back counts only what payslips
+  took; one approved while End contract is open is asked about; and the
+  settlement's figures aren't left busy. 93 controls, a flow of 51 checks,
+  and the full check clean.
+- **2026-11-29:** Codex's second review on #455 planned, four findings:
+  no payslip takes an installment of one kept once they've left; ending
+  holds the person first; managing compares what's left; and a Super
+  Admin's ending audited as theirs. The owner said merge 455; it's merged
+  once Codex's review is clean.
+- **2026-11-29:** Codex's second review on #455 fixed (f85e54e9): payroll
+  takes no installment of one kept once they've left, the month they left
+  in included; ending holds the person first, so one approved meanwhile is
+  refused as changed; Settle early and Move compare what's left; and a
+  Super Admin's ending is audited as theirs. 101 controls, a flow of 51
+  checks, and the full check clean.
+- **2026-11-29:** Codex's third review on #455 planned, two findings:
+  ending compares what's left of their salary advances with what End
+  contract showed; and Settle early and Move hold the person first, as
+  ending does. The owner said merge 455; it's merged once Codex's review
+  is clean.
+- **2026-11-29:** Codex's third review on #455 fixed (7af8eed6): ending
+  compares what's left of their salary advances with what End contract
+  showed, so one approved while it was open is refused as changed; and
+  Settle early and Move hold the person first, as ending does, both as an
+  update of their row does, so neither waits in a circle with a month's
+  approval. 107 controls, a flow of 56 checks, and the full check clean.

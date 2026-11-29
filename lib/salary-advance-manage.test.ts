@@ -247,6 +247,16 @@ describe("the wiring", () => {
         }
     })
 
+    it("holds the person first, as an update of their row does, then the salary advance, as ending a contract does (Codex review on PR 455)", () => {
+        const hold = service().slice(service().indexOf("private static async hold("))
+        const person = hold.indexOf('await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`')
+        expect(person).toBeGreaterThan(0)
+        expect(person).toBeLessThan(hold.indexOf("${SELECT} WHERE id = ${id} FOR UPDATE"))
+        for (const name of ["settle", "move"]) {
+            expect(service().slice(service().indexOf(`static async ${name}(`)), name).toContain("await this.hold(tx, id, r.companyId, r.userId, input)")
+        }
+    })
+
     it("manages none for the Super Admin, none of one's own, and only an approved one of the company's", () => {
         expect(service()).toContain('if (!r || r.status !== "APPROVED" || session.user.role === "SUPER_ADMIN" || !can(session.user, "salary_advances.manage", { companyId: r.companyId, userId: r.userId })) {')
     })
@@ -263,14 +273,17 @@ describe("the wiring", () => {
     })
 
     it("opens either dialog only while something's due, and sends back what it showed (Codex review on PR 454)", () => {
-        expect(cardFile()).toContain("{open === 'settle' && a.next && <SettleDialog ")
+        // Settle early, while one isn't repaid: owed since their contract ended, it's still received (§7.5, step 5b).
+        expect(cardFile()).toContain("{open === 'settle' && !a.repaid && <SettleDialog ")
         expect(cardFile()).toContain("{open === 'move' && a.next && <MoveDialog ")
-        expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '' }),")
+        // And what's left, which a later final settlement may take more of (Codex review on PR 455).
+        expect(cardFile()).toContain("body: JSON.stringify({ ...body, taken: advance.taken, settled: advance.settled?.by ?? null, due: advance.next ? payrollMonthKey(advance.next) : '', left: advance.leftMinor }),")
         for (const route of ["settle", "move"]) {
             const file = code(`app/api/salary-advances/[id]/${route}/route.ts`)
             expect(file, route).toContain('const due = typeof body.due === "string" && body.due.length <= 7 ? body.due : ""')
             expect(file, route).toContain('const settled = typeof body.settled === "string" && body.settled.length <= 20 ? body.settled : null')
-            expect(file, route).toContain("taken, due, settled })")
+            expect(file, route).toContain('const left = typeof body.left === "number" && Number.isSafeInteger(body.left) ? body.left : -1')
+            expect(file, route).toContain("taken, due, settled, left })")
         }
     })
 

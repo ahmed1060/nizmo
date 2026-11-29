@@ -34,6 +34,9 @@ type Doc = {
     paid: number
     net: number
     debtRecovered: number
+    /** What it took of their salary advances, and what stays owed on them (LATER_CHANGES_PLAN.md §7.5, step 5b). */
+    salaryAdvancesTaken?: number
+    salaryAdvancesOwed?: number
     payable: number
     direction: 'COMPANY_OWES' | 'PERSON_OWES' | 'SETTLED'
     status: string
@@ -140,12 +143,15 @@ export default function SettlementDocumentPage() {
                     owed. Below the net rather than inside it, so "earned less paid
                     is net" still reads correctly, and shown only when there is
                     something to show. */}
-                {doc.debtRecovered > 0 && (
+                {(doc.debtRecovered > 0 || !!doc.salaryAdvancesTaken) && (
                     <DocGroup>
-                        <DocLine label={t('doc_debt_recovered')} amount={money(doc.debtRecovered)} minus />
+                        {doc.debtRecovered > 0 && <DocLine label={t('doc_debt_recovered')} amount={money(doc.debtRecovered)} minus />}
+                        {/* After the debts, as whoever ended the contract picked (§7.5, step 5b). */}
+                        {!!doc.salaryAdvancesTaken && <DocLine label={t('doc_salary_advances')} amount={money(doc.salaryAdvancesTaken)} minus />}
                         <DocTotal label={t('doc_payable')} amount={money(doc.payable)} />
                     </DocGroup>
                 )}
+                {!!doc.salaryAdvancesOwed && <DocNote tone="waiting">{t('doc_salary_advances_owed').replace('{amount}', money(doc.salaryAdvancesOwed))}</DocNote>}
 
                 <DocNote tone={verdict.tone}>{verdict.text}</DocNote>
 

@@ -126,7 +126,8 @@ describe("ending a contract", () => {
         expect(html).toContain(`<p class="ui-hint">${esc(en.loading)}</p>`)
         expect(html).toContain(`<div class="ui-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary">${esc(en.cancel)}</button><button type="submit" class="ui-btn ui-btn-danger" disabled="">${esc(en.end_contract_confirm)}</button></div>`)
         const src = DIALOG()
-        expect(src).toContain("const current = shown?.for === lastWorkingDay ? shown : null")
+        // The date's own, and what's picked for their salary advances (LATER_CHANGES_PLAN.md §7.5, step 5b).
+        expect(src).toContain("const current = shown?.for === keyOf(lastWorkingDay, advances) ? shown : null")
         // Nor once it didn't load, with what it said and Try again above it.
         expect(src).toContain("const unavailable = !!current && 'failed' in current")
         expect(src).toContain("disabled={loading || unavailable}")
@@ -270,8 +271,8 @@ describe("what's wrong, in the reader's language", () => {
         // And what it counts changed meanwhile (Codex review on PR 430): worked out again, to check first.
         expect(en.end_contract_changed).toBe("What the settlement counts changed while it was worked out, and it's been worked out again. Check it, then end the contract.")
         expect(ar.end_contract_changed).toBe("تغيّر ما تحتسبه التسوية أثناء حسابها، وأُعيد حسابها. يُرجى مراجعتها، ثم إنهاء العقد.")
-        // Worked out again as it's said, so End contract waits for the new figures.
-        expect(readFileSync("components/profile/EndContractDialog.tsx", "utf8")).toContain("if (refused.reload) retry()")
+        // Worked out again as it's said, so End contract waits for the new figures; for a field's refusal too (Codex review on PR 455).
+        expect(readFileSync("components/profile/EndContractDialog.tsx", "utf8")).toContain("if (refused?.reload) retry()")
     })
 
     it("is answered by the server with its code beside its words", async () => {

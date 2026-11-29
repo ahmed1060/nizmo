@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { toMinor } from "@/lib/payroll"
-import { dueInstallment, installmentOfLabel, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "@/lib/salary-advance-repay"
+import { dueInstallment, installmentOfLabel, isOwed, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "@/lib/salary-advance-repay"
 
 /**
  * Paying back a salary advance (LATER_CHANGES_PLAN.md §7.5, step 4; DESIGN.md
@@ -37,7 +37,7 @@ export class SalaryAdvanceRepayService {
             orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
             select: {
                 id: true, userId: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true,
-                movedYear: true, movedMonth: true, settleBy: true,
+                movedYear: true, movedMonth: true, settleBy: true, atEnd: true, user: { select: { status: true } },
             },
         })
         const due: { userId: string; installment: AdvanceInstallment }[] = []
@@ -47,6 +47,10 @@ export class SalaryAdvanceRepayService {
                 first: { year: r.firstYear, month: r.firstMonth },
                 moved: r.movedYear !== null && r.movedMonth !== null ? { year: r.movedYear, month: r.movedMonth } : null,
                 rest: r.settleBy === "PAYROLL",
+                // Owed, as the card says: taken by a final settlement, in full or in part, or kept once their contract
+                // has ended. No payroll takes it, the month they left in included, as payroll lists them for it
+                // (§7.5, step 5b; Codex review on PR 455).
+                stopped: isOwed({ repaid: false, atEnd: r.atEnd ? { way: r.atEnd } : null, ended: r.user.status === "ARCHIVED" }),
             }, { year, month })
             if (installment) due.push({ userId: r.userId, installment })
         }
