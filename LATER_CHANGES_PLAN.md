@@ -1823,7 +1823,16 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
    - **5b, a contract's end** (`DESIGN.md` §5.5, A salary advance at a
      contract's end; the owner said Start 5b, 29 November): the final
      settlement's question, take what's left now or keep the installments
-     going, as decided above. One PR, after #454.
+     going, as decided above. One PR, after #454; built.
+     - **Built as planned,** with these details settled while building:
+       what the settlements took is kept on the salary advance, so what's
+       left is what its installments haven't paid back less that, and one
+       taken once stays taken, ended again; the payroll no longer takes
+       one taken, even reinstated, nor counts it among a month's debts;
+       one settled by the next payroll and then by a contract's end isn't
+       the payroll's any more, so it's marked received; and the
+       settlement's figures are said without the currency, "Less: salary
+       advances", as its lines are.
      - **The owner's answers, 29 November:**
        - kept going, what's left stays on the salary advance, owed since
          their contract ended, and Settle early's received in cash or by
@@ -3736,3 +3745,9 @@ in the company's settings turns it on or off.
   being paid back, take what's left from the settlement or keep the
   installments going; what isn't taken stays owed on the salary advance,
   marked received with Settle early. One PR, after #454.
+- **2026-11-29:** §7.5 step 5b built: at a contract's end, take what's left
+  of a person's salary advances from the final settlement, after their
+  debts, or keep the installments going; what isn't taken stays owed on
+  the salary advance, marked received with Settle early. 75 controls, a
+  flow of 37 checks in English and Arabic, and the full check clean. Its
+  PR opens once #454 is merged.
