@@ -271,7 +271,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, ratingDetailsShown } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, ratingDetailsShown, receiptsAsked, receiptFrom } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -366,6 +366,9 @@ export class CompanyService {
             ...(permissionLeftShown !== undefined && { permissionLeftShown }),
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
+            // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
+            ...(receiptsAsked !== undefined && { receiptsAsked }),
+            ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
         }
         // Switching cash advances off waits for any advance being recorded,
         // and is refused while anyone holds advance money (§7.6).
@@ -472,6 +475,12 @@ export class CompanyService {
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }
+        }
+        if (receiptsAsked !== undefined && receiptsAsked !== existing.receiptsAsked) {
+            changes.receiptsAsked = { old: existing.receiptsAsked, new: receiptsAsked }
+        }
+        if (receiptFrom !== undefined && receiptFrom.toFixed(2) !== existing.receiptFrom.toFixed(2)) {
+            changes.receiptFrom = { old: existing.receiptFrom.toFixed(2), new: receiptFrom.toFixed(2) }
         }
 
         if (Object.keys(changes).length > 0) {

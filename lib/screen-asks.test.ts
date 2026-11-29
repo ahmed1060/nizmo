@@ -100,6 +100,9 @@ const ADVANCE_MANAGES: Gate[] = [
     "{manage && !a.repaid && (",
 ]
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
+// An expense's Change and Withdraw, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25).
+const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
+const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
 const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")
@@ -689,8 +692,9 @@ const SCREENS: Record<string, Screen> = {
         },
     },
     "costs": {
-        // Its tabs: Employee costs, Charged to clients and Cash advances (lib/side-bar.ts).
-        opens: ["tasks.pay", "charges.view", "cash_advances.view"],
+        // Its tabs: Employee costs, Charged to clients, Cash advances and Expenses (lib/side-bar.ts),
+        // or My costs for whoever adds only their own (LATER_CHANGES_PLAN.md §7.25).
+        opens: ["tasks.pay", "charges.view", "cash_advances.view", "expenses.add_own", "expenses.approve", "expenses.pay"],
         asks: {
             // Paying, from Employee costs, or with an advance given, where the server says what's owed only to whoever pays.
             "POST /api/tasks/payment/bulk": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
@@ -712,6 +716,17 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/lists": ANYONE,
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
+            // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
+            "GET /api/expenses": { ...when(["expenses.add_own", "expenses.approve", "expenses.pay"],
+                "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
+                "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />"), routeChecks: "lib/services/expense.service.ts" },
+            "POST /api/expenses": { ...when(["expenses.add_own", "expenses.pay"],
+                "const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')"), routeChecks: "lib/services/expense.service.ts" },
+            // Changing or withdrawing one, offered where the server says whoever added it may, while it waits.
+            "PATCH /api/expenses/[x]": { ...when("expenses.add_own", "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />", EXPENSE_CHANGES), routeChecks: "lib/services/expense.service.ts" },
+            "DELETE /api/expenses/[x]": { ...when("expenses.add_own", "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />", EXPENSE_CHANGES), routeChecks: "lib/services/expense.service.ts" },
+            // Deciding one, offered where the server says Approve expenses reaches it.
+            "POST /api/expenses/[x]/decision": { ...when("expenses.approve", EXPENSE_DECIDES), routeChecks: "lib/services/expense.service.ts" },
         },
     },
     "clients": {

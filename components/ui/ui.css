@@ -1225,6 +1225,16 @@
   font-weight: 600;
   white-space: nowrap;
 }
+/* A hint that something waits on whoever's typing, such as a receipt an
+   expense needs before it's sent (LATER_CHANGES_PLAN.md §7.25): in waiting's
+   text colour. */
+.ui-hint-waiting {
+  color: var(--status-waiting-fg);
+}
+/* A radio's second line, under its label, such as Myself's name. */
+.ui-choice-line {
+  display: block;
+}
 /* A checkbox with a line under it saying what it means: the line starts
    where the checkbox's label does. */
 .ui-choice-hint {
@@ -5146,6 +5156,13 @@ a.ui-row:focus-visible {
   background: var(--brand-tint);
   color: var(--brand-text);
 }
+/* Some waiting on someone, such as the Costs page's expenses waiting for
+   approval (LATER_CHANGES_PLAN.md §7.25): in waiting's colours, on its tab
+   or not. */
+.ui-tab .ui-tab-count-waiting {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-fg);
+}
 
 /* ── Total tiles (§5.5) ── */
 .ui-tiles {
@@ -8119,3 +8136,115 @@ a.ui-notice:focus-visible {
   block-size: 6px;
 }
 /* end of rating finished work */
+
+/* ── Expenses (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5, Expenses) ── */
+/* Review: wider than a form, for the receipt beside its details. */
+.ui-dialog.ui-expense-dialog {
+  width: min(100%, 760px);
+}
+/* Where it's up to: Sent, then Approved or Rejected, then Paid, its status at the end. */
+.ui-expense-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ui-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.ui-steps-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-steps-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+}
+.ui-steps-item[data-state="done"] {
+  color: var(--text-strong);
+}
+.ui-steps-item[data-state="done"] .ui-steps-mark {
+  background: var(--status-good-bg);
+  color: var(--status-good-fg);
+  border-color: transparent;
+}
+.ui-steps-item[data-state="failed"] {
+  color: var(--status-problem-fg);
+}
+.ui-steps-item[data-state="failed"] .ui-steps-mark {
+  background: var(--status-problem-bg);
+  color: var(--status-problem-fg);
+  border-color: transparent;
+}
+/* The receipt on the start side, as large as it fits; its details beside it. */
+.ui-expense-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.ui-expense-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+.ui-expense-receipt img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 420px;
+  object-fit: contain;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--rule);
+  background: var(--panel);
+}
+.ui-expense-receipt-file,
+.ui-expense-receipt-none {
+  display: grid;
+  place-items: center;
+  min-block-size: 160px;
+  border-radius: var(--radius-field);
+  border: 1px dashed var(--rule);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ui-expense-receipt figcaption {
+  font-size: var(--text-sm);
+}
+.ui-expense-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ui-expense-amount {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+/* On a phone, the receipt above its details. */
+@media (max-width: 640px) {
+  .ui-expense-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* My costs' Withdraw, asked in place, in the card's foot. */
+.ui-inline-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--rule);
+}

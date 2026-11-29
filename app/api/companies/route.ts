@@ -28,6 +28,8 @@ export const GET = withStandardHandler(async (req, session) => {
                 permissionLeftShown: true,
                 // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
                 ratingDetailsShown: true,
+                // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
+                receiptsAsked: true, receiptFrom: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
                 payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).
@@ -53,6 +55,8 @@ export const GET = withStandardHandler(async (req, session) => {
             costNamesOffered: hasModule(resolveBundles(company.package), "COSTS"),
             costNamesSaved: await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } }),
             terminalsOffered: hasBundle(resolveBundles(company.package), "ATTENDANCE_TERMINALS"),
+            // A number, as the card types it, not the column's decimal (LATER_CHANGES_PLAN.md §7.25).
+            receiptFrom: Number(company.receiptFrom),
         })
     }
 

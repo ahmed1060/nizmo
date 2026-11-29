@@ -7,7 +7,7 @@ import { personName } from "@/lib/names"
 import type { Locale } from "@/lib/translations"
 import {
     EXPENSE_STATUSES, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded,
-    type ExpenseStatus,
+    type ExpenseRow, type OwnTaskCost,
 } from "@/lib/expenses"
 import { filterTimeZone } from "./filter-zone"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
@@ -28,29 +28,6 @@ export type ExpenseActor = { user: { id: string; role: string | null | undefined
 
 /** What Add cost and changing send. */
 export type ExpenseDraft = { amount: unknown; spentOn: unknown; purpose: unknown; receiptUrl?: unknown; forUserId?: unknown }
-
-/** One row of the Expenses tab, or of My costs. */
-export type ExpenseRow = {
-    id: string
-    userId: string
-    personName: string
-    addedById: string | null
-    addedByName: string | null
-    amount: string
-    spentOn: string
-    purpose: string
-    receiptUrl: string | null
-    status: ExpenseStatus
-    createdAt: string
-    updatedAt: string
-    decidedAt: string | null
-    decidedByName: string | null
-    rejectionReason: string | null
-    /** Whoever added it, while it waits. */
-    mayChange: boolean
-    /** Whoever may approve it, while it waits. */
-    mayDecide: boolean
-}
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -275,6 +252,61 @@ export class ExpenseService {
     }
 
     /**
+     * My costs' Task costs (DESIGN.md §5.5, My costs): one's own costs on
+     * tasks, newest first, each with its task, what custody paid of it and
+     * whether its share is paid. Only one's own, and none for the Super Admin.
+     */
+    static async ownTaskCosts(actor: ExpenseActor): Promise<OwnTaskCost[]> {
+        if (isSuperAdmin(actor) || !actor.user.companyId) return []
+        const rows = await prisma.taskCost.findMany({
+            where: { authorId: actor.user.id, task: { companyId: actor.user.companyId } },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 200,
+            select: { id: true, amount: true, fromAdvance: true, description: true, createdAt: true, task: { select: { id: true, title: true, memberPaymentStatus: true } } },
+        })
+        return rows.map(r => {
+            const paid = (r.task.memberPaymentStatus as Record<string, string> | null)?.[actor.user.id] === "PAID"
+            return {
+                id: r.id, taskId: r.task.id, taskTitle: r.task.title, description: r.description,
+                amount: r.amount.toFixed(2), fromAdvance: r.fromAdvance.toFixed(2), paid, createdAt: r.createdAt.toISOString(),
+            }
+        })
+    }
+
+    /**
+     * Whose expenses this person's list reaches: with `mine`, only their own,
+     * for whoever may add or approve their own; else as far as Approve
+     * expenses (or Pay expenses) reaches, the whole company or a Team
+     * Leader's team and their own; the Super Admin, the company named.
+     * Refused with FORBIDDEN where it reaches none. The list and the tab's
+     * count of those waiting read the same.
+     */
+    private static reach(actor: ExpenseActor, options: { mine?: boolean; companyId?: string | null }): Prisma.ExpenseWhereInput {
+        if (options.mine) {
+            if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
+            const own = { companyId: actor.user.companyId, userId: actor.user.id }
+            if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.approve", own)) throw new Error("FORBIDDEN")
+            return { companyId: actor.user.companyId, userId: actor.user.id }
+        }
+        const scope = [grantFor(actor.user, "expenses.pay"), grantFor(actor.user, "expenses.approve")]
+        if (scope.includes("ALL")) return options.companyId ? { companyId: options.companyId } : {}
+        if (!actor.user.companyId) throw new Error("FORBIDDEN")
+        if (scope.includes("COMPANY")) return { companyId: actor.user.companyId }
+        if (scope.includes("TEAM")) return { companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
+        throw new Error("FORBIDDEN")
+    }
+
+    /** How many wait for approval in this person's Expenses tab: the count beside its name. None where it reaches none. */
+    static async waitingCount(actor: ExpenseActor, companyId?: string | null): Promise<number> {
+        try {
+            return await prisma.expense.count({ where: { ...this.reach(actor, { companyId }), status: "WAITING" } })
+        } catch (e) {
+            if ((e as Error).message === "FORBIDDEN") return 0
+            throw e
+        }
+    }
+
+    /**
      * The Expenses tab's rows, as far as Approve expenses (or Pay expenses)
      * reaches: the whole company, or a Team Leader's team and their own; or,
      * with `mine`, My costs': only one's own, whoever added it. Newest first.
@@ -282,20 +314,7 @@ export class ExpenseService {
     static async list(actor: ExpenseActor, options: { mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale }): Promise<ExpenseRow[]> {
         const status = EXPENSE_STATUSES.find(s => s === options.status)
         const locale: Locale = options.locale === "ar" ? "ar" : "en"
-        let where: Prisma.ExpenseWhereInput
-        if (options.mine) {
-            if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
-            const own = { companyId: actor.user.companyId, userId: actor.user.id }
-            if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.approve", own)) throw new Error("FORBIDDEN")
-            where = { companyId: actor.user.companyId, userId: actor.user.id }
-        } else {
-            const scope = [grantFor(actor.user, "expenses.pay"), grantFor(actor.user, "expenses.approve")]
-            if (scope.includes("ALL")) where = options.companyId ? { companyId: options.companyId } : {}
-            else if (!actor.user.companyId) throw new Error("FORBIDDEN")
-            else if (scope.includes("COMPANY")) where = { companyId: actor.user.companyId }
-            else if (scope.includes("TEAM")) where = { companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
-            else throw new Error("FORBIDDEN")
-        }
+        const where = this.reach(actor, options)
         const rows = await prisma.expense.findMany({
             where: { ...where, ...(status && { status }) },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],

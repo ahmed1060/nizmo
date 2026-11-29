@@ -123,3 +123,38 @@ export const STATUS_KEYS: Record<ExpenseStatus, TranslationKey> = {
     REJECTED: "expenses_status_rejected",
     PAID: "expenses_status_paid",
 }
+
+/** One row of the Expenses tab, or of My costs. */
+export type ExpenseRow = {
+    id: string
+    userId: string
+    personName: string
+    addedById: string | null
+    addedByName: string | null
+    amount: string
+    spentOn: string
+    purpose: string
+    receiptUrl: string | null
+    status: ExpenseStatus
+    createdAt: string
+    updatedAt: string
+    decidedAt: string | null
+    decidedByName: string | null
+    rejectionReason: string | null
+    /** Whoever added it, while it waits. */
+    mayChange: boolean
+    /** Whoever may approve it, while it waits. */
+    mayDecide: boolean
+}
+
+/** One of one's own costs on a task, on My costs' Task costs. */
+export type OwnTaskCost = {
+    id: string
+    taskId: string
+    taskTitle: string
+    description: string | null
+    amount: string
+    fromAdvance: string
+    paid: boolean
+    createdAt: string
+}

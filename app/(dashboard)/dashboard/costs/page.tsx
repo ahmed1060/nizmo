@@ -15,6 +15,9 @@ import ChargesTab from '@/components/charges/ChargesTab'
 import CashAdvancesTab from '@/components/cash-advances/CashAdvancesTab'
 import { CashAdvanceService } from '@/lib/services/cash-advance.service'
 import { askedPage, pageRedirect } from '@/lib/list-page'
+import ExpensesTab from '@/components/expenses/ExpensesTab'
+import MyCosts from '@/components/expenses/MyCosts'
+import { ExpenseService } from '@/lib/services/expense.service'
 
 export default async function CostsPage(props: { searchParams: Promise<{
         company?: string,
@@ -49,14 +52,22 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const pays = can(session.user as any, 'tasks.pay')
     const seesCharges = can(session.user as any, 'charges.view')
     const seesAdvances = can(session.user as any, 'cash_advances.view') && await CashAdvanceService.usedBy(session.user as any)
-    if (!pays && !seesCharges && !seesAdvances) {
+    // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or
+    // pays them back; Add cost for whoever adds their own or pays them back;
+    // and, for whoever adds only their own and sees none of the rest, My costs.
+    const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')
+    const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')
+    if (!pays && !seesCharges && !seesAdvances && !seesExpenses) {
+        if (can(session.user as any, 'expenses.add_own')) return <MyCosts />
         redirect('/dashboard')
     }
-    const shown: CostsTab[] = [...(pays ? ['employee' as const] : []), ...(seesCharges ? ['charges' as const] : []), ...(seesAdvances ? ['advances' as const] : [])]
+    const shown: CostsTab[] = [...(pays ? ['employee' as const] : []), ...(seesCharges ? ['charges' as const] : []), ...(seesAdvances ? ['advances' as const] : []), ...(seesExpenses ? ['expenses' as const] : [])]
     const tab = shown.find(x => x !== 'employee' && x === searchParams.tab) ?? shown[0]
-    if (tab === 'charges') return <ChargesTab tabs={shown} />
-    if (tab === 'advances') return <CashAdvancesTab tabs={shown} />
-    const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} /> : null
+    const waiting = seesExpenses ? await ExpenseService.waitingCount(session as any, searchParams.company) : 0
+    if (tab === 'charges') return <ChargesTab tabs={shown} waiting={waiting} />
+    if (tab === 'advances') return <CashAdvancesTab tabs={shown} waiting={waiting} />
+    if (tab === 'expenses') return <ExpensesTab tabs={shown} waiting={waiting} adds={addsExpenses} />
+    const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} waiting={waiting} /> : null
 
     const { asked, page } = askedPage(searchParams.page)
     const limit = parseInt(searchParams.limit || '10')
