@@ -745,11 +745,25 @@ other filled in when one is typed, if that's possible.
      them; and the person a role request is for. The feed gives each
      name in Arabic too. Who decided a role request is a name written at
      the time, with the last step.
-   - **Then, by area,** one PR or more each:
-     payroll with the costs and charges lists, the
-     client's area, and last, names written from then on: notifications
-     and messages, who last changed a status, a cost's or a location's
-     author, and one's own name in the account menu.
+   - **8m. Payroll and the Costs page's lists (built on #457):**
+     - the Payroll page: each person's row and what's named for it (their
+       lines, their payslip, leaving them out), what changed since the
+       last month, who still has days to decide, who couldn't be worked
+       out, the attendance days to settle, the debts and writing one off,
+       and whose payslips couldn't be issued;
+     - the Costs page: Employee costs' person on each row, and the names
+       of a cost shared by several; Charged to clients' client on each
+       row, and the question that names it; Custody's holder on each row,
+       their history's heading, the client a part is held for, and the
+       dialogs that name them;
+     - the server sends each name it joins in Arabic too (`nameAr`), and
+       the page shows the one in its language (`nameIn`), or the one
+       there is. What it writes down, in an email, a run kept or the
+       audit log, is as before.
+   - **Then, by area,** one PR or more each: the client's area, and last,
+     names written from then on: notifications and messages, who last
+     changed a status, a cost's or a location's author, and one's own
+     name in the account menu.
 
 ## 4. A development database (Done)
 
@@ -4039,3 +4053,6 @@ tab and approving, and `DESIGN.md` first, then the build.
   answers: a person's own money only, for oneself only (Add cost doesn't
   ask who it's for), and a receipt needed from an amount the company
   sets. The rest of the plan suggested, for the owner to check.
+- **2026-11-29:** Names, step 8m (§3.1): the Payroll page and the Costs
+  page's three lists in the page's language, each name sent in Arabic
+  too. The client's area and the names written from then on follow.
