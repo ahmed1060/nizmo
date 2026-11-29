@@ -271,7 +271,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, ratingDetailsShown } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -364,6 +364,8 @@ export class CompanyService {
             // Whether its terminals may send their scans straight to Nizmo (§17.8, PR 295).
             ...(terminalsDirectAllowed !== undefined && { terminalsDirectAllowed }),
             ...(permissionLeftShown !== undefined && { permissionLeftShown }),
+            // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
+            ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
         }
         // Switching cash advances off waits for any advance being recorded,
         // and is refused while anyone holds advance money (§7.6).
@@ -467,6 +469,9 @@ export class CompanyService {
         }
         if (permissionLeftShown !== undefined && permissionLeftShown !== existing.permissionLeftShown) {
             changes.permissionLeftShown = { old: existing.permissionLeftShown, new: permissionLeftShown }
+        }
+        if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
+            changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }
         }
 
         if (Object.keys(changes).length > 0) {

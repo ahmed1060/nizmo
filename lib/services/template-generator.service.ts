@@ -43,7 +43,7 @@ const LAST_DATA_ROW = BULK_FIRST_ROW + BULK_MAX_ROWS - 1
  * Location column after its own. Its own column order needs to match what
  * the upload reads (readRows, in lib/bulk-tasks.ts): Title,
  * Description, Client Name, Employee Name, Deadline Date, Deadline Time,
- * Difficulty; then Location, added here.
+ * Difficulty, emptied and hidden here; then Location, added here.
  */
 export async function generateBulkTaskTemplate(baseBuffer: Buffer, locale: Locale, users: TemplateUser[], clients: TemplateClient[], locations: TemplateLocation[] = []): Promise<Buffer> {
     const dict = locale === 'ar' ? ar : en
@@ -107,6 +107,13 @@ export async function generateBulkTaskTemplate(baseBuffer: Buffer, locale: Local
     // heading, and its instruction where the base file has a row of them,
     // each styled as the column before it. A cell the base file fills
     // itself is left as it is.
+    // No Points column: a task's points come from its rating once it's done
+    // (LATER_CHANGES_PLAN.md §7.6). The base file's G is emptied and hidden,
+    // so every column after it stays where the upload reads it, and a file
+    // from the template before is read alike, its points passed over.
+    for (const row of [1, 2]) mainSheet.getCell(`G${row}`).value = null
+    mainSheet.getColumn(7).hidden = true
+
     for (const row of [1, 2]) {
         const cell = mainSheet.getCell(`H${row}`)
         if (cell.value !== null && cell.value !== undefined && cell.value !== '') continue

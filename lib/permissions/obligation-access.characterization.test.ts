@@ -53,7 +53,8 @@ const ON_OBLIGATION: [string, string, (o: string) => Promise<Response>][] = [
 /** Observed. Columns: Super Admin, Admin (c1), Admin (c2), Team Leader (leads emp), Employee (emp). */
 const EXPECTED: Record<string, Record<string, Row>> = {
     "o-emp": {
-        "mark completed":      [200, 200, 403, 200, 200],
+        // Not its assignee's since ratings came in: it's approved, then rated (LATER_CHANGES_PLAN.md §7.6).
+        "mark completed":      [200, 200, 403, 200, 403],
         "approve":             [200, 200, 403, 200, 403],
         "reassign":            [200, 200, 403, 403, 200],   // leader: 'loner' is outside the team; employee: ignored
         "delete":              [200, 200, 403, 200, 403],

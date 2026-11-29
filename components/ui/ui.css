@@ -7921,3 +7921,201 @@ a.ui-notice:focus-visible {
   gap: var(--space-1);
 }
 /* end of status counts */
+
+/* ── Rating finished work (§5.5) ──
+   Each person on it, one under the other: the scale's ten radio buttons in
+   a row, those up to the points picked filled, the ends named under it; then
+   the tags for the points, toggles that stay pressed; then the note. */
+.ui-rating-people {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-rating-person {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-rating-person:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.ui-rating-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-rating-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.ui-rating-points {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-of {
+  color: var(--muted);
+}
+.ui-rating-word {
+  margin-inline-start: var(--space-1);
+  font-weight: 500;
+}
+.ui-rating-scale {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-rating-steps {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.ui-rating-step {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+.ui-rating-step:hover {
+  border-color: var(--brand);
+  color: var(--ink);
+}
+.ui-rating-step[data-filled] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+.ui-rating-step:has(:focus-visible) {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+.ui-rating-scale:disabled .ui-rating-step {
+  cursor: default;
+  opacity: 0.6;
+}
+.ui-rating-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.ui-rating-tags {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ui-rating-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-rating-tag {
+  min-block-size: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+.ui-rating-tag:hover {
+  color: var(--ink);
+}
+.ui-rating-tag[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+.ui-rating-tag:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 1px;
+}
+.ui-rating-tag:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* Under a finger, a tag is a finger's size. */
+@media (pointer: coarse) {
+  .ui-rating-tag {
+    min-block-size: 44px;
+  }
+}
+/* How many are rated on the start side, Rate later and Send on the end. */
+.ui-rating-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-rating-actions .ui-form-actions {
+  margin: 0;
+}
+.ui-rating-confirm {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+}
+.ui-rating-confirm p {
+  margin: 0;
+}
+/* Once rated: the ten segments and the points they gave. */
+.ui-rating-shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-rating-segments {
+  display: inline-grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+  inline-size: min(100%, 200px);
+}
+.ui-rating-segments > span {
+  block-size: 8px;
+  border-radius: 2px;
+  background: var(--status-neutral-bg);
+}
+.ui-rating-segments > span[data-filled] {
+  background: var(--brand);
+}
+.ui-rating-segments[data-small] {
+  inline-size: 80px;
+}
+.ui-rating-segments[data-small] > span {
+  block-size: 6px;
+}
+/* end of rating finished work */

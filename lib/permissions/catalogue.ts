@@ -143,6 +143,8 @@ export const PERMISSIONS = {
     "tasks.delete":             { code: 20, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: CANNOT_BE_UNDONE },
     "tasks.pay":                { code: 21, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: MOVES_MONEY },
     "tasks.penalize":           { code: 22, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: "Affects pay" },
+    // Rating a task's people once it's done, which gives their points (LATER_CHANGES_PLAN.md §7.6).
+    "tasks.rate":               { code: 99, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     // The company's saved lists of cost names and task titles (CLIENTS_PLAN.md
     // §5.7): adding a name to one, as "+ Add" does, and changing them, split
     // from lists.manage by what is done (LATER_CHANGES_PLAN.md §2, PR 379):
@@ -164,6 +166,8 @@ export const PERMISSIONS = {
     "obligations.edit":         { code: 76, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.approve":      { code: 77, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.delete":       { code: 78, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
+    // Rating an obligation's people once it's done, as tasks.rate (LATER_CHANGES_PLAN.md §7.6).
+    "obligations.rate":         { code: 100, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // A client's records (CLIENTS_PLAN.md §0.2) are a shared notebook as much
     // as a register, so adding to them is its own right, apart from renaming
     // and deleting what is there.
@@ -425,8 +429,12 @@ export type Permission = keyof typeof PERMISSIONS
  *
  * 19: salary_advances.manage (code 98, LATER_CHANGES_PLAN.md §7.5, step 5a,
  * PR 454), the same way.
+ *
+ * 20: tasks.rate and obligations.rate (codes 99 and 100, LATER_CHANGES_PLAN.md
+ * §7.6), which their own migration gives every role holding tasks.review, or
+ * obligations.approve, at the same scope.
  */
-export const CATALOGUE_VERSION = 19
+export const CATALOGUE_VERSION = 20
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

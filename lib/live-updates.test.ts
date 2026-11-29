@@ -785,7 +785,6 @@ describe("the screens that are drawn again", () => {
         const page = read("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
         expect(page).toContain("useLive('tasks', () => router.refresh())")
         expect(page).toContain("if (!isEditing) setEditForm(editFormFrom(initialTask))")
-        expect(page).toContain("if (!isReviewModalOpen) setReviewDifficulty(initialTask.difficulty)")
     })
 
     // Kept while the dialog was open, its old assignees and files were sent

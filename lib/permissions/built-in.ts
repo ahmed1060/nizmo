@@ -102,6 +102,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "tasks.delete": "COMPANY",
         "tasks.pay": "COMPANY",
         "tasks.penalize": "COMPANY",
+        // And rates their company's done tasks (LATER_CHANGES_PLAN.md §7.6).
+        "tasks.rate": "COMPANY",
 
         // Obligations: an Admin adds, reassigns and moves along, decides and
         // deletes their company's, split from obligations.manage since PR 367.
@@ -111,6 +113,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "obligations.edit": "COMPANY",
         "obligations.approve": "COMPANY",
         "obligations.delete": "COMPANY",
+        "obligations.rate": "COMPANY",
 
         // Requests: an Admin sees and decides their company's, decides
         // name changes, and resets performance points. Deleting a completed
@@ -249,6 +252,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "tasks.delete": "TEAM",
         "tasks.pay": "TEAM",
         "tasks.penalize": "TEAM",
+        // And rates their team's done tasks (LATER_CHANGES_PLAN.md §7.6).
+        "tasks.rate": "TEAM",
 
         // Obligations, for their team, each part of obligations.manage (PR 367).
         // Company-wide-only acts — removing other people's attachments —
@@ -258,6 +263,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "obligations.edit": "TEAM",
         "obligations.approve": "TEAM",
         "obligations.delete": "TEAM",
+        "obligations.rate": "TEAM",
 
         // Requests raised by their team.
         "requests.view": "TEAM",

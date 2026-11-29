@@ -33,7 +33,7 @@ import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
 import { DownloadSimpleIcon, FileXlsIcon, IdentificationCardIcon, UploadSimpleIcon } from '@phosphor-icons/react/ssr'
-import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
+import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea } from '@/components/ui'
 
 const NO_CLIENTS: any[] = []
 
@@ -76,7 +76,6 @@ export default function NewTaskPage() {
     const [description, setDescription] = useState('')
     const [assigneeIds, setAssigneeIds] = useState<string[]>([])
     const [deadline, setDeadline] = useState('')
-    const [difficulty, setDifficulty] = useState('')
     const [place, setPlace] = useState<TaskPlace>({ clientId: '', locationId: '' })
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false)
     const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false)
@@ -121,7 +120,7 @@ export default function NewTaskPage() {
 
     // Reloading or closing the tab with something typed asks first, as it
     // would lose it; not once it's being sent (Vercel's web interface audit).
-    const started = !!(title || description || assigneeIds.length || deadline || difficulty || place.clientId || place.locationId)
+    const started = !!(title || description || assigneeIds.length || deadline || place.clientId || place.locationId)
     useEffect(() => {
         if (!started || isSubmitting) return
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
@@ -153,9 +152,6 @@ export default function NewTaskPage() {
         if (!deadline) {
             errors.deadline = t('deadline_required')
         }
-        if (difficulty === '') {
-            errors.difficulty = t('points_required')
-        }
 
         const first = firstError(errors, TASK_FIELDS)
         if (first) {
@@ -177,7 +173,6 @@ export default function NewTaskPage() {
                     description,
                     assigneeIds,
                     deadline,
-                    difficulty: parseInt(difficulty) || 0,
                     clientId: place.clientId || undefined,
                     locationId: place.locationId,
                     attachments: []
@@ -351,27 +346,6 @@ export default function NewTaskPage() {
                             error={fieldErrors.deadline || undefined}
                         />
                     </div>
-                    <div id="field-difficulty">
-                        <Field label={t('difficulty')} hint={t('points_hint')} error={fieldErrors.difficulty || undefined}>{p => (
-                            <TextInput
-                                {...p}
-                                name="difficulty"
-                                autoComplete="off"
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
-                                max={10}
-                                value={difficulty}
-                                disabled={isSubmitting}
-                                onChange={e => {
-                                    const val = e.target.value
-                                    setDifficulty(val === '' ? '' : Math.min(Math.max(parseInt(val), 0), 10).toString())
-                                    clearError('difficulty')
-                                }}
-                            />
-                        )}</Field>
-                    </div>
-
                     {error && <p className="ui-error" role="alert">{error}</p>}
                     <div className="ui-form-actions">
                         <Button type="submit" variant="primary" busy={isSubmitting}>

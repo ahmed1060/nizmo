@@ -50,7 +50,7 @@ const clients = [{ id: "k1", name: "Acme" }, { id: "k2", name: "Nile Works" }]
 function row(over: Partial<BulkRow> = {}): BulkRow {
     return {
         line: 3, title: "Fix the door", description: "The side door sticks when it rains", clientId: "k1", unknownClient: "",
-        locationId: "hq", locationText: "", assigneeIds: ["e1"], unknownPeople: [], deadline: LATER, unreadDeadline: "", difficulty: 2,
+        locationId: "hq", locationText: "", assigneeIds: ["e1"], unknownPeople: [], deadline: LATER, unreadDeadline: "",
         ...over,
     }
 }
@@ -143,16 +143,6 @@ describe("a row's mistakes", () => {
         expect(rowMistakes(fourHours, places, NOW + 2 * HOUR)).toEqual({ deadline: { key: "bulk_deadline_soon" } })
     })
 
-    // The old review checked it, and showed it nowhere: the row was left
-    // out with nothing said.
-    it("says a difficulty that isn't a whole number from 0 to 10", async () => {
-        const { rowMistakes } = await import("@/lib/bulk-tasks")
-        for (const difficulty of [11, -1, 1.5, Number.NaN]) {
-            expect(rowMistakes(row({ difficulty }), places, NOW), String(difficulty)).toEqual({ difficulty: { key: "bulk_difficulty_range" } })
-        }
-        for (const difficulty of [0, 10]) expect(rowMistakes(row({ difficulty }), places, NOW)).toEqual({})
-    })
-
     it("says what's wrong with its location, with what the file had while it's still the row's", async () => {
         const { rowMistakes, withLocation, withClient } = await import("@/lib/bulk-tasks")
         expect(rowMistakes(row({ locationId: null, locationText: "Port gaet" }), places, NOW)).toEqual({ location: { key: "bulk_location_not_in_list", detail: "Port gaet" } })
@@ -168,15 +158,15 @@ describe("a row's mistakes", () => {
 
     it("lists a row's mistakes in the order its fields are in", async () => {
         const { mistakesInOrder } = await import("@/lib/bulk-tasks")
-        expect(mistakesInOrder({ difficulty: { key: "bulk_difficulty_range" }, title: { key: "bulk_title_short" }, location: { key: "bulk_location_required" } }).map(m => m.field))
-            .toEqual(["title", "location", "difficulty"])
+        expect(mistakesInOrder({ deadline: { key: "bulk_deadline_none" }, title: { key: "bulk_title_short" }, location: { key: "bulk_location_required" } }).map(m => m.field))
+            .toEqual(["title", "location", "deadline"])
     })
 })
 
 describe("what's sent", () => {
     it("is each row without mistakes, as the server takes a task", async () => {
         const { rowToSend } = await import("@/lib/bulk-tasks")
-        expect(rowToSend(row())).toEqual({ title: "Fix the door", description: "The side door sticks when it rains", assigneeIds: ["e1"], deadline: LATER, difficulty: 2, clientId: "k1", locationId: "hq" })
+        expect(rowToSend(row())).toEqual({ title: "Fix the door", description: "The side door sticks when it rains", assigneeIds: ["e1"], deadline: LATER, clientId: "k1", locationId: "hq" })
         expect(rowToSend(row({ clientId: null, locationId: "port" })).clientId).toBeUndefined()
     })
 
@@ -236,15 +226,15 @@ describe("the review window", () => {
     })
 
     it("marks a row with mistakes, and says them under its title", async () => {
-        const html = await review([row(), row({ line: 4, title: "ab", difficulty: 11 })])
+        const html = await review([row(), row({ line: 4, title: "ab", assigneeIds: [] })])
         expect(html).toContain('<tr data-key="3">')
         expect(html).toContain('<tr data-key="4" data-tone="problem">')
         expect(html).toContain('<li data-key="4" data-tone="problem">')
         const list = html.match(/<ul class="ui-row-mistakes"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? ""
         expect(list).toContain(`aria-label="${esc(en.bulk_mistakes.replace("{n}", "4"))}"`)
         expect(list).toContain(esc(en.bulk_title_short))
-        expect(list).toContain(esc(en.bulk_difficulty_range))
-        expect(list.indexOf(esc(en.bulk_title_short))).toBeLessThan(list.indexOf(esc(en.bulk_difficulty_range)))
+        expect(list).toContain(esc(en.bulk_assignees_none))
+        expect(list.indexOf(esc(en.bulk_title_short))).toBeLessThan(list.indexOf(esc(en.bulk_assignees_none)))
         // What the file had, kept apart from the sentence's direction.
         expect(await review([row({ unknownPeople: ["ali.h"] })])).toContain(esc(said("bulk_assignees_unknown", "ali.h")))
     })
@@ -287,14 +277,15 @@ describe("the review window", () => {
 describe("a row's fields", () => {
     it("are the form's, in its order, each with its label", async () => {
         const html = await fields(row())
-        const labels = [en.title_label, en.description_label, en.location_client, en.task_location, en.assignees_label, en.deadline_label, en.difficulty]
+        // No points: they come from the rating (LATER_CHANGES_PLAN.md §7.6).
+        const labels = [en.title_label, en.description_label, en.location_client, en.task_location, en.assignees_label, en.deadline_label]
         const at = labels.map(label => html.indexOf(`>${esc(label)}</`))
         for (const [i, label] of labels.entries()) expect(at[i], label).toBeGreaterThan(-1)
         expect([...at].sort((a, b) => a - b)).toEqual(at)
         expect(field(html, en.title_label).control).toMatch(/^<input[^>]*value="Fix the door"/)
         expect(html).toContain(esc(en.ui_characters_used.replace("{used}", "12").replace("{max}", "100")))
         expect(field(html, en.description_label).control).toMatch(/^<textarea/)
-        expect(field(html, en.difficulty).control).toMatch(/type="number"[^>]*min="0" max="10"[^>]*value="2"/)
+        expect(html).not.toContain(`>${esc(en.difficulty)}</`)
     })
 
     it("says what's wrong under each field, tied to it, for a screen reader to read with it", async () => {
@@ -304,9 +295,6 @@ describe("a row's fields", () => {
         const place = field(await fields(row({ locationId: null, locationText: "Port gaet" })), en.task_location)
         expect(place.control).toContain('aria-invalid="true"')
         expect(place.note).toBe(esc(said("bulk_location_not_in_list", "Port gaet")))
-        const difficulty = field(await fields(row({ difficulty: 11 })), en.difficulty)
-        expect(difficulty.control).toContain('value="11"')
-        expect(difficulty.note).toBe(esc(en.bulk_difficulty_range))
     })
 
     it("names its selects for what they hold", async () => {
@@ -407,7 +395,7 @@ describe("its words", () => {
         "bulk_edit_row", "bulk_remove_row", "bulk_edit_title", "bulk_no_title", "bulk_no_one", "bulk_none_yet", "bulk_mistakes", "bulk_create_n", "create_tasks",
         "bulk_created", "bulk_created_some", "bulk_create_failed", "bulk_removed", "bulk_undo", "bulk_title_short", "bulk_title_long", "bulk_description_short",
         "bulk_description_long", "bulk_client_unknown", "bulk_client_not_found", "bulk_assignees_none", "bulk_assignees_unknown",
-        "bulk_ignore_usernames", "bulk_deadline_none", "bulk_deadline_unread", "bulk_deadline_soon", "bulk_difficulty_range",
+        "bulk_ignore_usernames", "bulk_deadline_none", "bulk_deadline_unread", "bulk_deadline_soon",
         "bulk_location_required", "bulk_location_not_in_list", "bulk_location_other_client", "bulk_location_needs_pin", "bulk_location_hint",
         "task_location_choose"] as const
 
@@ -432,7 +420,7 @@ describe("its words", () => {
     it("no longer keep the old window's own", () => {
         for (const key of ["rows_with_errors", "skipped_status", "missing_title", "add_assignee", "remove_assignee", "delete_row", "all_users_added",
             "invalid_username", "bulk_create_success", "invalid_client_name", "missing_deadline", "title_too_short", "title_too_long", "desc_too_short",
-            "desc_too_long", "invalid_difficulty"]) {
+            "desc_too_long", "invalid_difficulty", "bulk_difficulty_range"]) {
             expect(en, key).not.toHaveProperty(key)
             expect(ar, key).not.toHaveProperty(key)
         }

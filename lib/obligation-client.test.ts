@@ -113,7 +113,7 @@ describe("an obligation's client, as it's asked for", () => {
 
     it("is sent, none as null, and a refusal is said under it, which takes the focus", () => {
         const source = read(FORM)
-        expect(source).toContain("const FIELDS = ['title', 'description', 'clientId', 'assigneeIds', 'deadline', 'difficulty'] as const")
+        expect(source).toContain("const FIELDS = ['title', 'description', 'clientId', 'assigneeIds', 'deadline'] as const")
         expect(source).toContain("clientId: clientId || null,")
         expect(source).toContain("if (CLIENT_REFUSALS.includes(data.code)) {")
         expect(source).toContain("setFieldErrors({ clientId: t('obligation_client_refused') })")

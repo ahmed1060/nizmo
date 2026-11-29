@@ -37,7 +37,6 @@ type TaskRow = {
     title: string
     status: string
     deadline: string | Date
-    difficulty: number
     createdAt: string | Date
     updatedAt: string | Date
     /** Who approved, completed or rejected it. */
@@ -67,16 +66,14 @@ const SORTS = {
     smart_asc: 'list_sort_smart',
     deadline_asc: 'list_sort_deadline_soonest',
     deadline_desc: 'list_sort_deadline_latest',
-    difficulty_desc: 'list_sort_hardest',
-    difficulty_asc: 'list_sort_easiest',
     createdAt_desc: 'list_sort_newest',
     createdAt_asc: 'list_sort_oldest',
 } as const satisfies Record<string, TranslationKey>
 type SortKey = keyof typeof SORTS
 
 /** In progress first, then waiting for review, then not started, then done. */
-const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'REJECTED', 'COMPLETED']
-const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'COMPLETED', 'REJECTED']
+const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'COMPLETED']
+const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses that a task past its deadline is overdue in. */
 const OPEN = ['PENDING', 'IN_PROGRESS']
 
@@ -140,7 +137,6 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
             // Then the most recently changed first.
             ? (ACTIVE_FIRST.indexOf(a.status) - ACTIVE_FIRST.indexOf(b.status)) || (time(b.updatedAt) - time(a.updatedAt))
             : sortBy === 'deadline' ? time(a.deadline) - time(b.deadline)
-                : sortBy === 'difficulty' ? (a.difficulty || 0) - (b.difficulty || 0)
                     : time(a.createdAt) - time(b.createdAt)
         return sortOrder === 'asc' || sortBy === 'smart' ? comparison : -comparison
     })
@@ -186,11 +182,10 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     const title = (task: TaskRow) => <Link href={`/dashboard/tasks/${task.id}`} prefetch={false} className="ui-item-link"><bdi>{task.title}</bdi></Link>
     const badge = (task: TaskRow) => <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
     // Who approved, completed or rejected it.
-    const decidedBy = (task: TaskRow) => ['APPROVED', 'COMPLETED', 'REJECTED'].includes(task.status) && task.lastStatusUpdateBy
+    const decidedBy = (task: TaskRow) => ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status) && task.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
         : null
     const due = (task: TaskRow) => <DueDate overdue={overdue(task)}><SafeDate date={task.deadline} locale={locale} format="short" /></DueDate>
-    const points = (task: TaskRow) => <span className="ui-chip">{countOf(t, locale, task.difficulty ?? 0, 'pts')}</span>
     // What's next for whoever it's for: starting it, going on with it.
     const action = (task: TaskRow) => {
         const label = !mine(task) ? t('view_task') : task.status === 'PENDING' ? t('start_task') : task.status === 'IN_PROGRESS' ? t('continue_task') : t('open_task')
@@ -209,7 +204,6 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
             ),
         },
         { key: 'deadline', header: t('deadline_label'), cell: due },
-        { key: 'points', header: t('difficulty'), cell: points },
         {
             key: 'status', header: t('status_label'), cell: task => (
                 <>
@@ -298,7 +292,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         ]}
                         // What's next is on a phone's card too, where the
                         // table isn't shown (found by Codex on PR 118).
-                        foot={<>{due(task)}<span className="ui-row-actions">{points(task)}{action(task)}</span></>}
+                        foot={<>{due(task)}<span className="ui-row-actions">{action(task)}</span></>}
                     />
                 )}
                 footer={<Pager page={page} pageCount={totalPages} onPage={p => go({ page: String(p) })} summary={countOf(t, locale, total, 'tasks')} />}

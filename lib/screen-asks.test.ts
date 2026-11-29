@@ -147,6 +147,14 @@ const terminals: Ask = { when: ["attendance.manage_terminals"], routeChecks: TER
 const portal: Ask = { when: ["client_messages.manage"], gates: CLIENT_PORTAL_TAB }
 
 /** Check-in's (PR 393): it imports one dialog from attendance's Requests tab, asking for a permission when late. */
+// Rating finished work (LATER_CHANGES_PLAN.md §7.6): the server gives the card
+// only to whoever may rate it now, and the routes are RatingService's to check.
+const RATING_GATES = [
+    { in: "lib/services/rating.service.ts", code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
+    { in: "lib/services/rating.service.ts", code: 'const rateNow = may && work.status === "AWAITING_RATING"' },
+]
+const RATE_TASK: Ask = { when: ["tasks.rate"], routeChecks: "lib/services/rating.service.ts", gates: RATING_GATES }
+const RATE_OBLIGATION: Ask = { when: ["obligations.rate"], routeChecks: "lib/services/rating.service.ts", gates: RATING_GATES }
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 
 const SCREENS: Record<string, Screen> = {
@@ -190,7 +198,12 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
                 "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
-            "POST /api/tasks/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
+            "POST /api/tasks/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
+            // Rating it (LATER_CHANGES_PLAN.md §7.6): the card is for whoever may rate it, as the server says on the page.
+            "POST /api/tasks/[x]/rating": RATE_TASK,
+            "POST /api/tasks/[x]/rating/later": RATE_TASK,
+            "POST /api/obligations/[x]/rating": notHere('<WorkRating kind="TASK"'),
+            "POST /api/obligations/[x]/rating/later": notHere('<WorkRating kind="TASK"'),
             // Its place, when its details are edited.
             "GET /api/clients": when("clients.view", ...TASK_PLACE_CLIENTS),
             "GET /api/locations": when("locations.view", TASK_PLACE_LOCATIONS),
@@ -225,7 +238,12 @@ const SCREENS: Record<string, Screen> = {
             // Who to hand it on to, when someone it was handed to is gone.
             "GET /api/assignees": { when: ["obligations.edit"], routeChecks: ASSIGNEES,
                 gates: ["const canEdit = can('obligations.edit')", "{deleted.length > 0 && canEdit && !DECIDED.includes(obligation.status) && ("] },
-            "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
+            "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
+            // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
+            "POST /api/obligations/[x]/rating": RATE_OBLIGATION,
+            "POST /api/obligations/[x]/rating/later": RATE_OBLIGATION,
+            "POST /api/tasks/[x]/rating": notHere('<WorkRating kind="OBLIGATION"'),
+            "POST /api/tasks/[x]/rating/later": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/upload": ANYONE,
         },
     },

@@ -44,6 +44,9 @@ vi.mock("@/lib/prisma", () => {
             obligation: { findMany: read("obligation.findMany", []) },
             user: { findUnique: read("user.findUnique", { dayOffCredit: 15, baseDayOffCredit: 21 }) },
             company: { findUnique: read("company.findUnique", null) },
+            systemSettings: { findUnique: read("systemSettings.findUnique", null) },
+            // Ratings this month (LATER_CHANGES_PLAN.md §7.6): none.
+            workRating: { findMany: read("workRating.findMany", []) },
         },
     }
 })
@@ -115,6 +118,8 @@ describe("the overview, for whoever sees others' tasks", () => {
         expect(html).toMatch(tile(en.pending_profile_requests))
         expect(state.read).not.toContain("task.groupBy")
         expect(state.read).not.toContain("task.findMany")
+        // Nor ratings, which are of tasks and obligations (LATER_CHANGES_PLAN.md §7.6).
+        expect(state.read).not.toContain("workRating.findMany")
     })
 
     it("leaves out a queue section with nothing left in it", async () => {

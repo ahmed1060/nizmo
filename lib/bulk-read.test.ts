@@ -120,7 +120,7 @@ describe("the file's rows", () => {
         expect(result.rows.map(r => [r.line, r.title])).toEqual([[3, "Fix the door"], [5, "Paint the gate"]])
         expect(result.rows[0]).toEqual({
             line: 3, title: "Fix the door", description: "The side door sticks when it rains", clientId: "k1", unknownClient: "",
-            locationId: "hq", locationText: "", assigneeIds: ["e1"], unknownPeople: [], deadline: local(2026, 11, 11, 10, 30), unreadDeadline: "", difficulty: 2,
+            locationId: "hq", locationText: "", assigneeIds: ["e1"], unknownPeople: [], deadline: local(2026, 11, 11, 10, 30), unreadDeadline: "",
         })
     })
 
@@ -149,12 +149,18 @@ describe("the file's rows", () => {
         ])
     })
 
-    // A difficulty in words was taken as 0.
-    it("reads its difficulty as a number, empty as 0, and one in words as a mistake", async () => {
+    // Points come from the rating once it's done (LATER_CHANGES_PLAN.md §7.6):
+    // a file from the template before, with points in G, is read alike.
+    it("passes over the points a file from the template before has, and a row with nothing else in it", async () => {
         const { readRows } = await import("@/lib/bulk-tasks")
-        const result = readRows([3, "4", "", "high", " 7 ", "٣"].map((points, i) => ({ line: 3 + i, cells: cells({ 6: points }) })), ctx)
+        const result = readRows([
+            { line: 3, cells: cells({ 6: 3 }) },
+            { line: 4, cells: [, , , , , , "high"] },
+        ], ctx)
         if (!("rows" in result)) throw new Error("no rows")
-        expect(result.rows.map(r => r.difficulty)).toEqual([3, 4, 0, Number.NaN, 7, 3])
+        expect(result.rows).toHaveLength(1)
+        expect(result.rows[0]).not.toHaveProperty("difficulty")
+        expect(result.rows[0].locationId).toBe("hq")
     })
 
     it("are said to be too many over 50, or none, rather than read", async () => {

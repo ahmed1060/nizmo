@@ -69,6 +69,9 @@ const TASK_ROUTES: Record<string, "returns a task" | "no task in the response"> 
     "app/api/tasks/[id]/items/route.ts": "no task in the response",
     "app/api/tasks/[id]/locations/route.ts": "no task in the response",
     "app/api/tasks/[id]/transfer/route.ts": "no task in the response",
+    // Rating it (LATER_CHANGES_PLAN.md §7.6): the ratings, or that it's to be rated later.
+    "app/api/tasks/[id]/rating/route.ts": "no task in the response",
+    "app/api/tasks/[id]/rating/later/route.ts": "no task in the response",
     "app/api/tasks/bulk/route.ts": "no task in the response",
     "app/api/tasks/payment/bulk/route.ts": "no task in the response",
 }

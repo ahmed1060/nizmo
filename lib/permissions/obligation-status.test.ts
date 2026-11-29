@@ -33,7 +33,8 @@ describe("an obligation's status", () => {
 
     it("is moved along by its assignee, and nothing more", async () => {
         as("employee")
-        expect((await set("COMPLETED")).status).toBe(200)
+        // Handed in, not completed: it's approved, then rated (LATER_CHANGES_PLAN.md §7.6).
+        expect((await set("COMPLETED")).status).toBe(403)
         expect((await set("PENDING_CONFIRMATION")).status).toBe(200)
         expect((await set("ARCHIVED")).status).toBe(403)
         expect((await set("PENDING")).status).toBe(403)

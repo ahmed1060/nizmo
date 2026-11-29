@@ -39,9 +39,11 @@ describe("Add obligation", () => {
 
     it("labels every field, with how much of a title and description is used", async () => {
         const html = await form()
-        for (const label of ["title_label", "description_label", "assignees_label", "deadline_label", "recurrence_label", "difficulty"]) {
+        for (const label of ["title_label", "description_label", "assignees_label", "deadline_label", "recurrence_label"]) {
             expect(html).toMatch(new RegExp(`class="ui-label"[^>]*>${label}<`))
         }
+        // No points: they come from the rating once it's done (LATER_CHANGES_PLAN.md §7.6).
+        expect(html).not.toMatch(/class="ui-label"[^>]*>difficulty</)
         expect(html.match(/ui_characters_used/g)?.length).toBe(2)
         expect(html).toContain('class="ui-input ui-date-trigger"')
     })
@@ -52,7 +54,7 @@ describe("Add obligation", () => {
         expect(input("title")).toMatch(/autocomplete="off"/i)
         expect(input("title")).toContain('dir="auto"')
         expect(input("description")).toContain('dir="auto"')
-        expect(input("difficulty")).toMatch(/autocomplete="off"/i)
+        expect(input("difficulty")).toBe("")
     })
 
     it("picks how often it recurs from radio buttons, one time to begin with", async () => {

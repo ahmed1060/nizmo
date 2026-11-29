@@ -9,7 +9,7 @@ import { useBusyAction } from '@/lib/useBusyAction'
 import { locationLabel } from '@/lib/locations'
 import { personName } from '@/lib/names'
 import { clientName } from '@/lib/client-list'
-import { Button, Dialog, DialogActions, Field, NamePicker, TextArea, TextInput } from '@/components/ui'
+import { Button, Dialog, DialogActions, Field, NamePicker, TextArea } from '@/components/ui'
 import { useListNames } from '@/components/lists/useListNames'
 
 // A task's edit window, a dialog of the building blocks. Its form's values
@@ -26,7 +26,6 @@ interface TaskEditDetailsModalProps {
         clientId: string
         locationId: string
         deadline: string
-        difficulty: number
     }
     setEditForm: (form: any) => void
     editFieldErrors: { title: string, description: string, locationId: string }
@@ -91,10 +90,6 @@ export default function TaskEditDetailsModal({ isOpen, onClose, onSubmit, editFo
                 </div>
                 {/* At least 3 hours out, as the server needs (TaskService.updateDetails), as Create task's is. */}
                 <DateTimePicker label={t('deadline_label')} value={editForm.deadline} onChange={v => setEditForm({ ...editForm, deadline: v })} min={earliestDeadline(now).toISOString()} />
-                <Field label={t('difficulty')} hint={t('points_hint')}>{p => (
-                    <TextInput {...p} type="number" inputMode="numeric" name="difficulty" autoComplete="off" min={0} max={10} value={editForm.difficulty}
-                        onChange={e => setEditForm({ ...editForm, difficulty: parseInt(e.target.value) || 0 })} />
-                )}</Field>
                 <DialogActions>
                     <Button onClick={onClose}>{t('cancel')}</Button>
                     <Button type="submit" variant="primary" disabled={action.running} busy={action.is('save')}>{t('save_changes_button')}</Button>

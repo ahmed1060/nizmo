@@ -36,7 +36,7 @@ export type CompanySettingsTab = {
 export const COMPANY_SETTINGS_TABS = [
     {
         key: "general", labelKey: "settings_tab_general", adminEligible: true,
-        fields: ["autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesOn", "costNamesFromListOnly", "confirmHighRisk"],
+        fields: ["autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesOn", "costNamesFromListOnly", "confirmHighRisk", "ratingDetailsShown"],
         // Cash advances (CLIENTS_PLAN.md §7.6): the Super Admin allows them,
         // and the company's Admin switches them off and on again.
         superAdminOnly: ["cashAdvancesAllowed"],
@@ -44,6 +44,8 @@ export const COMPANY_SETTINGS_TABS = [
         // company's own Admin switches it, as it's the company's way of working.
         // The high-risk confirmation (ROLES_PLAN.md §6.15): its Admin turns
         // it off for the company, where it's on for every company.
+        // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6):
+        // the company's choice, as its way of working.
     },
     // The logo has its own endpoint (app/api/companies/logo), which asks the
     // same question of this entry. The brand colour is saved here

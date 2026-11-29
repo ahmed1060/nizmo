@@ -153,7 +153,8 @@ describe("the profile's card", () => {
 describe("the permission", () => {
     it("is Manage salary advances, code 98, for the company, high-risk as it moves money, never on one's own", () => {
         expect(PERMISSIONS["salary_advances.manage"]).toEqual({ code: 98, module: "PAYROLL", scopes: ["COMPANY"], highRisk: PERMISSIONS["salary_advances.approve"].highRisk, notOnOwn: true })
-        expect(CATALOGUE_VERSION).toBe(19)
+        // 20 since tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6).
+        expect(CATALOGUE_VERSION).toBe(20)
         expect(tEn("perm_salary_advances_manage" as TranslationKey)).toBe("Manage salary advances")
         expect(tAr("perm_salary_advances_manage" as TranslationKey)).toBe("إدارة سُلف الراتب")
     })

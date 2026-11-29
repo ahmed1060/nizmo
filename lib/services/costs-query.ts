@@ -90,7 +90,7 @@ export async function pendingCostsWhere(
 
     const where = {
         AND: [
-            { OR: [{ status: "APPROVED" }, { status: "COMPLETED" }, { status: "REJECTED" }] },
+            { OR: [{ status: "APPROVED" }, { status: "AWAITING_RATING" }, { status: "COMPLETED" }, { status: "REJECTED" }] },
             { totalCost: { gt: 0 } },
             { paymentStatus: "PENDING_PAYMENT" },
         ] as any[],

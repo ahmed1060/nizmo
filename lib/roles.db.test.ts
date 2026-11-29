@@ -148,12 +148,20 @@ const asParts = (rows: { permission: string; scope: string }[]) => {
 /**
  * And what a migration after the split gives whoever holds one of its parts:
  * Delete locations, to whoever holds Archive and restore locations (PR 450,
- * LOCATION_DELETE_GRANTED).
+ * LOCATION_DELETE_GRANTED); Rate tasks and Rate obligations, to whoever holds
+ * Review submitted tasks or Approve or reject obligations, at its scope
+ * (LATER_CHANGES_PLAN.md §7.6, RATE_GRANTED).
  */
-const withLaterGrants = (rows: { permission: string; scope: string }[]) =>
-    rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
+const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
+    const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
-        : rows
+        : [...rows]
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"]]) {
+        const held = out.find(r => r.permission === holding)
+        if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
+    }
+    return out
+}
 // User.whatsappNumber, which every read of a person's whole row now carries
 // (CLIENT_PORTAL_PLAN.md §7, step 9a, PR 340).
 const WHATSAPP_NUMBER = "20270111000000_user_whatsapp_number"
@@ -192,6 +200,14 @@ const LOCATION_DELETE_GRANTED = "20270202000000_location_delete_permission"
 const SALARY_ADVANCE_APPROVE_GRANTED = "20270203000000_salary_advance_approve"
 // Managing salary advances, the same way (§7.5, step 5a, PR 454).
 const SALARY_ADVANCE_MANAGE_GRANTED = "20270205000000_salary_advance_manage"
+// Rating finished work: the company's setting, with its default, and the
+// ratings' tables (LATER_CHANGES_PLAN.md §7.6).
+const WORK_RATINGS = "20270209000000_work_ratings"
+// Rate tasks and Rate obligations, given to every role and template holding
+// Review submitted tasks, or Approve or reject obligations, at that scope (§7.6).
+// Not run with the others: Approve or reject obligations is a part the split
+// (SPLIT_GRANTED) wrote, as Delete locations' is.
+const RATE_GRANTED = "20270209000001_rate_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
 // companies there before it, as none was when it came (CLIENT_PORTAL_PLAN.md
@@ -285,6 +301,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(PERMISSION_LEFT))
         await db.query(grantOnly(SALARY_ADVANCE_APPROVE_GRANTED))
         await db.query(grantOnly(SALARY_ADVANCE_MANAGE_GRANTED))
+        await db.query(sql(WORK_RATINGS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -1483,6 +1500,45 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             } finally {
                 await db.query(`DELETE FROM "Role" WHERE id IN ('r-archives', 'r-edits')`)
                 await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-archives', 't-edits')`)
+            }
+        })
+
+        it("Rate tasks and Rate obligations are given to every role and template that decides the work, at its scope, once, by their migration (§7.6)", async () => {
+            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role" WHERE "companyId" = 'c1'`)).rows.map(r => [r.id, r.version]))
+            const scopeOf = async (builtIn: string, permission: string) => (await db.query(`SELECT g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."companyId" = 'c1' AND r."builtIn" = $1 AND g.permission = $2`, [builtIn, permission])).rows.map(r => r.scope)
+            try {
+                // After the split, which wrote Approve or reject obligations where Manage obligations was.
+                await db.query(sql(SPLIT_GRANTED))
+                await db.query(sql(RATE_GRANTED))
+                // At the scope each decides it at: the whole company's for the Admin, the team's for the Team Leader.
+                expect(await scopeOf("ADMIN", "tasks.rate")).toEqual(await scopeOf("ADMIN", "tasks.review"))
+                expect(await scopeOf("ADMIN", "tasks.rate")).toEqual(["COMPANY"])
+                expect(await scopeOf("TEAM_LEADER", "tasks.rate")).toEqual(["TEAM"])
+                expect(await scopeOf("ADMIN", "obligations.rate")).toEqual(await scopeOf("ADMIN", "obligations.approve"))
+                expect(await scopeOf("EMPLOYEE", "tasks.rate")).toEqual([])
+                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-reviews', 'c1', 'Reviews work', 'EMPLOYEE', now()), ('r-sees', 'c1', 'Sees work', 'EMPLOYEE', now())`)
+                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-reviews', 'tasks.view', 'TEAM'), ('r-reviews', 'tasks.review', 'TEAM'), ('r-reviews', 'obligations.view', 'COMPANY'), ('r-reviews', 'obligations.approve', 'COMPANY'), ('r-sees', 'tasks.view', 'COMPANY')`)
+                await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES
+                    ('t-reviews', 'Reviews work (test)', 'EMPLOYEE', '[{"permission":"tasks.view","scope":"TEAM"},{"permission":"tasks.review","scope":"TEAM"}]', now()),
+                    ('t-sees', 'Sees work (test)', 'EMPLOYEE', '[{"permission":"tasks.view","scope":"COMPANY"}]', now())`)
+                const was = await versions()
+                await db.query(sql(RATE_GRANTED))
+                const grants = async (role: string) => (await db.query(`SELECT permission, scope FROM "RoleGrant" WHERE "roleId" = $1 ORDER BY permission`, [role])).rows
+                expect(await grants("r-reviews")).toEqual(expect.arrayContaining([{ permission: "tasks.rate", scope: "TEAM" }, { permission: "obligations.rate", scope: "COMPANY" }]))
+                expect(await grants("r-sees")).not.toContainEqual(expect.objectContaining({ permission: "tasks.rate" }))
+                const template = async (id: string) => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = $1`, [id])).rows[0].grants
+                expect(await template("t-reviews")).toContainEqual({ permission: "tasks.rate", scope: "TEAM" })
+                expect(await template("t-sees")).not.toContainEqual(expect.objectContaining({ permission: "tasks.rate" }))
+                // Only the role it changed reloads: the built-in ones had them already.
+                const now = await versions()
+                expect(Object.keys(now).filter(id => now[id] !== was[id])).toEqual(["r-reviews"])
+                // Run again, it changes nothing.
+                await db.query(sql(RATE_GRANTED))
+                expect(await versions()).toEqual(now)
+                expect((await template("t-reviews")).filter((g: { permission: string }) => g.permission === "tasks.rate")).toHaveLength(1)
+            } finally {
+                await db.query(`DELETE FROM "Role" WHERE id IN ('r-reviews', 'r-sees')`)
+                await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-reviews', 't-sees')`)
             }
         })
     })

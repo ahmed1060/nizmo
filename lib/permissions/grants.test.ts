@@ -22,6 +22,8 @@ describe("permission codes", () => {
         "profile_requests.review": 11, "requests.view": 12, "requests.review": 13, "requests.reset_points": 14,
         "tasks.view": 15, "tasks.create": 16, "tasks.edit": 17, "tasks.transfer": 18, "tasks.review": 19,
         "tasks.delete": 20, "tasks.pay": 21, "tasks.penalize": 22,
+        // Rating done work (LATER_CHANGES_PLAN.md §7.6).
+        "tasks.rate": 99, "obligations.rate": 100,
         "obligations.view": 23, "records.view": 25, "records.contribute": 26,
         "records.edit": 27, "records.delete": 28, "clients.view": 29, "costs.view": 31,
         "dayoff.view": 32, "dayoff.approve": 33, "dayoff.adjust_credit": 34,

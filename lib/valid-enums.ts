@@ -13,6 +13,7 @@ export const VALID_TASK_STATUSES: TaskStatus[] = [
     'APPROVED',
     'REJECTED',
     'COMPLETED',
+    'AWAITING_RATING',
 ]
 
 export const VALID_TASK_PAYMENT_STATUSES: TaskPaymentStatus[] = ['PENDING_PAYMENT', 'PAID']

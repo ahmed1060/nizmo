@@ -3,6 +3,8 @@ import { noticeRow } from "@/lib/notice-row"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { scopesToTeam } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
+import { holdsTypedPoints } from "@/lib/rating"
+import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
@@ -30,9 +32,13 @@ const REASSIGN_CODES = {
 } as const
 
 /** Every status an obligation can be in (the column is free text). */
-const OBLIGATION_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'APPROVED', 'REJECTED', 'ARCHIVED']
-/** The ones an assignee moves their own obligation to, as the screens offer. */
-const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED']
+const OBLIGATION_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'ARCHIVED']
+/**
+ * The ones an assignee moves their own obligation to, as the screens offer.
+ * Not Completed: that's for its rating once it's approved (LATER_CHANGES_PLAN.md
+ * §7.6), or an editor settling one whose person was deleted.
+ */
+const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 
 /**
  * Repeating obligations, finished, whose next one isn't made yet, each with
@@ -46,7 +52,8 @@ const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED']
  */
 export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput) {
     const finished = await db.obligation.findMany({
-        where: { ...where, recurrence: { not: 'ONE_TIME' }, status: { in: ['COMPLETED', 'APPROVED'] } },
+        // Approved, waiting for its rating or not (§7.6): the next one doesn't wait for it.
+        where: { ...where, recurrence: { not: 'ONE_TIME' }, status: { in: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] } },
         include: { assignees: { select: { id: true } } },
         orderBy: { createdAt: 'asc' },
     })
@@ -172,13 +179,17 @@ export class ObligationService {
             // assignee may move their own obligation along — in progress,
             // completed — but deciding whether it was done is not theirs: this
             // used to let an Employee approve their own.
-            if (status && (['APPROVED', 'REJECTED'].includes(status) || current.status === 'APPROVED') && !isApprover) {
+            // Approved, waiting for its rating or rated, it stays an approver's (§7.6).
+            const decided = current.status === 'APPROVED' || current.status === 'AWAITING_RATING' || (current.ratingDue && current.status === 'COMPLETED')
+            if (status && (['APPROVED', 'REJECTED'].includes(status) || decided) && !isApprover) {
                 throw new Error("ONLY_MANAGERS_DECIDE")
             }
+            // Waiting for its rating, only the rating completes it.
+            if (status === 'COMPLETED' && current.status === 'AWAITING_RATING') throw new Error("OBLIGATION_AWAITING_RATING")
 
             // Anything else an assignee can't do — back to Pending, Archived —
             // is an editor's, as is moving along one somebody else holds.
-            if (status && !['APPROVED', 'REJECTED'].includes(status) && current.status !== 'APPROVED'
+            if (status && !['APPROVED', 'REJECTED'].includes(status) && !decided
                 && !isEditor && !(isAssignee && ASSIGNEE_STATUSES.includes(status))) {
                 throw new Error("ONLY_MANAGERS_DECIDE")
             }
@@ -216,10 +227,15 @@ export class ObligationService {
                 finalAttachments = [...finalAttachments, ...newAttachments]
             }
 
-            // 4. Update Data Preparation
+            // 4. Update Data Preparation. Approved, it's rated work, and waits for
+            // its rating (§7.6); rejected, or moved back, it isn't.
+            const newStatus = status === 'APPROVED' ? 'AWAITING_RATING' : status
+            const newRatingDue = status === 'APPROVED' ? true
+                : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
+                : current.ratingDue
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
-                ...(status && { status }),
+                ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
                 ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` })
             }
 
@@ -249,10 +265,10 @@ export class ObligationService {
                 include: { assignees: { select: { id: true } } }
             })
 
-            // 5. Point Delta Logic
-            const hasPoints = (s: string) => ['APPROVED', 'COMPLETED'].includes(s)
-            const oldHasPoints = hasPoints(current.status)
-            const newHasPoints = hasPoints(status || current.status)
+            // 5. Point Delta Logic: only the old way's typed points move with its
+            // status. Rated work's come from its ratings (§7.6).
+            const oldHasPoints = holdsTypedPoints(current.status, current.ratingDue)
+            const newHasPoints = newStatus ? holdsTypedPoints(newStatus, newRatingDue) : oldHasPoints
 
             if (!oldHasPoints && newHasPoints) {
                 for (const a of updated.assignees) {
@@ -298,7 +314,7 @@ export class ObligationService {
         return await prisma.$transaction(async (tx) => {
             const obligation = await tx.obligation.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true }
+                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true }
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
@@ -317,8 +333,9 @@ export class ObligationService {
             const isSelfAssigned = obligation.assignees.some((a: any) => a.id === userId)
             if (canCompanyWide(session.user, "obligations.delete") && isSelfAssigned) throw new Error("ADMIN_CANNOT_DELETE_SELF_OBLIGATION")
 
-            // Point deduction
-            if (['APPROVED', 'COMPLETED'].includes(obligation.status)) {
+            // Point deduction: its typed points by the old way, its ratings' for rated work (§7.6).
+            if (obligation.ratingDue) await RatingService.takeBack(tx, 'OBLIGATION', id)
+            if (holdsTypedPoints(obligation.status, obligation.ratingDue)) {
                 for (const a of obligation.assignees) {
                     await tx.user.update({
                         where: { id: a.id },
@@ -380,17 +397,19 @@ export class ObligationService {
                     throw new Error("ACCESS_DENIED")
                 }
             }
-            if (!['APPROVED', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)) {
+            if (!['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)) {
                 throw new Error(`CANNOT_REVERT_STATUS_${obligation.status}`)
             }
 
-            const hadPoints = ['APPROVED', 'COMPLETED'].includes(obligation.status)
-            const pointDeduction = hadPoints ? obligation.difficulty : 0
+            // The points it gave go back: by the old way, its typed points; rated work, each rating's (§7.6).
+            const pointDeduction = holdsTypedPoints(obligation.status, obligation.ratingDue) ? obligation.difficulty : 0
+            if (obligation.ratingDue) await RatingService.takeBack(tx, 'OBLIGATION', id)
 
             const updatedObligation = await tx.obligation.update({
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
+                    ratingDue: false,
                     lastStatusUpdateBy: `SUPER_ADMIN ${userName}`
                 }
             })
