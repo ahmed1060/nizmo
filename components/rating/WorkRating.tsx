@@ -47,7 +47,7 @@ export default function WorkRating({ kind, workId, people, page }: {
     const [rateNow, setRateNow] = useState(false)
     if (!page) return null
     const rating = page.mayRate && (!page.later || rateNow)
-        ? <RatingCard kind={kind} workId={workId} people={people} />
+        ? <RatingCard kind={kind} workId={workId} people={people} onLater={() => setRateNow(false)} />
         : page.mayRate && <LaterNote kind={kind} onRateNow={() => setRateNow(true)} />
     return (
         <>
@@ -71,7 +71,11 @@ function LaterNote({ kind, onRateNow }: { kind: Kind; onRateNow: () => void }) {
 }
 
 /** The card: each person on it rated at once, then asked about in place before it's sent. */
-function RatingCard({ kind, workId, people }: { kind: Kind; workId: string; people: Person[] }) {
+function RatingCard({ kind, workId, people, onLater }: {
+    kind: Kind; workId: string; people: Person[]
+    /** Rate later saved: what Rate now opened is let go, so the card folds into the note again (review on PR 457). */
+    onLater: () => void
+}) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const router = useRouter()
@@ -117,6 +121,7 @@ function RatingCard({ kind, workId, people }: { kind: Kind; workId: string; peop
         try {
             const res = await fetch(`${BASE[kind]}/${workId}/rating/later`, { method: 'POST' })
             if (!res.ok) { await refused(res); return }
+            onLater()
             router.refresh()
         } catch {
             showToast(t('error_generic'), 'error')

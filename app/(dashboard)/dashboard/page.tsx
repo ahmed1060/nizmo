@@ -149,6 +149,17 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         if (comp) companyId = comp.id
     }
 
+    // How many wait for this person's rating, tasks and obligations they may
+    // rate (§7.6), on the overview or on their own dashboard: someone may rate
+    // an obligation without seeing others' tasks (review on PR 457).
+    const ratesTasks = tasks && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'tasks.rate')
+    const ratesObligations = has('OBLIGATIONS') && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'obligations.rate')
+    const waitingForRating = () => ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 })
+    const ratingTiles = (waiting: { tasks: number; obligations: number }) => [
+        ...(ratesTasks ? [{ label: t('rating_waiting_tasks'), value: num(waiting.tasks), href: tasksListHref({ status: 'AWAITING_RATING', teamOnly: tasksTeamOnly }) }] : []),
+        ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: '/dashboard/obligations?status=AWAITING_RATING' }] : []),
+    ]
+
     const currentMonth = new Date().getMonth() + 1
     const currentYear = new Date().getFullYear()
 
@@ -245,13 +256,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // each other, and the two counts it may not act on just resolve to 0
         // instead of skipping the query entirely when the role doesn't
         // apply, so the whole page can still await one Promise.all.
-        // How many wait for this person's rating, tasks and obligations they may rate (§7.6).
-        const ratesTasks = tasks && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'tasks.rate')
-        const ratesObligations = has('OBLIGATIONS') && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'obligations.rate')
-        const [waiting, myRatings] = await Promise.all([
-            ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 }),
-            ratingsMonth(),
-        ])
+        const [waiting, myRatings] = await Promise.all([waitingForRating(), ratingsMonth()])
         const [taskStats, salaryStats, overdueTasks, pendingDayOffRequests, pendingProfileRequests] = await Promise.all([
             // Optimized status counts using groupBy
             tasks ? prisma.task.groupBy({
@@ -306,8 +311,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             ...(tasks ? [{ label: t('pending_task_reviews'), value: num(reviewTasks), href: tasksListHref({ status: 'PENDING_CONFIRMATION', teamOnly: tasksTeamOnly }) }] : []),
             ...(leave && can(viewer, 'dayoff.approve') ? [{ label: t('pending_day_off_requests'), value: num(pendingDayOffRequests), href: '/dashboard/requests?tab=review&kind=dayOff&show=waiting' }] : []),
             ...(can(viewer, 'profile_requests.review') ? [{ label: t('pending_profile_requests'), value: num(pendingProfileRequests), href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting' }] : []),
-            ...(ratesTasks ? [{ label: t('rating_waiting_tasks'), value: num(waiting.tasks), href: tasksListHref({ status: 'AWAITING_RATING', teamOnly: tasksTeamOnly }) }] : []),
-            ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: '/dashboard/obligations?status=AWAITING_RATING' }] : []),
+            ...ratingTiles(waiting),
         ]
 
         return (
@@ -369,7 +373,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // separate round trip to Postgres for each before it could render.
         // Running them together costs one round trip's worth of latency.
         const obligations = has('OBLIGATIONS')
-        const myRatings = await ratingsMonth()
+        const [waiting, myRatings] = await Promise.all([waitingForRating(), ratingsMonth()])
+        const toRate = ratingTiles(waiting)
         const [taskStats, currentUser, salaryRecord, myObligations, myLatestDayOffRequest, upcomingTasks] = await Promise.all([
             tasks ? prisma.task.groupBy({
                 where: {
@@ -442,6 +447,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         { label: t('payroll_deductions'), value: days(Number(salaryRecord?.deductions || 0)), note: t('total_lost_days') },
                     ] : []),
                 ]} />}
+
+                {toRate.length > 0 && (
+                    <Section title={t('needs_your_review')}>
+                        <TotalTiles items={toRate} />
+                    </Section>
+                )}
 
                 {(tasks || leave) && <Columns>
                     {tasks && <Section title={t('task_distribution')}>

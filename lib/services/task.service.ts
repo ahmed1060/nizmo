@@ -557,6 +557,10 @@ export class TaskService {
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             // Waiting for its rating, or rated, it's decided: what's left is the rating (LATER_CHANGES_PLAN.md §7.6).
             if (oldTask.status === 'AWAITING_RATING' || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
+            // Rated, it stays decided when its payment is marked pending again and
+            // it's back to Approved: reviewing it again would undo the rating and
+            // leave its points (review on PR 457).
+            if (oldTask.ratingDue && (await tx.workRating.count({ where: { taskId: id } })) > 0) throw new Error("TASK_ALREADY_DECIDED")
 
             // Security: Company Isolation
             if (userRole !== 'SUPER_ADMIN') {
