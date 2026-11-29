@@ -2017,6 +2017,13 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
     - **Someone added to the work while the card is open** gets an empty
       draft, not rated yet, and Send ratings waits for them. Before, the
       card broke.
+  - **Codex's fourth review on #457:**
+    - **A team's rating tile opens the team's obligations.** Seen for a
+      team, Obligations opens on one's own, which never wait for one's
+      rating; the tile now opens the team's tab.
+    - **Rate later waits for the next morning,** as the card says. One
+      asked for just before the 06:00 UTC run went out a minute later; now
+      only those asked for on an earlier day, the company's day, are sent.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -4084,3 +4091,7 @@ tab and approving, and `DESIGN.md` first, then the build.
 - **2026-11-29:** §7.6, Codex's third review on #457: paying a task holds
   it first, so paying again during a rating leaves it completed; and the
   card takes in someone added to the work while it's open. 17 controls.
+- **2026-11-29:** §7.6, Codex's fourth review on #457: a team's rating
+  tile opens the team's obligations; and Rate later asked for just before
+  the morning's run waits for the next morning's, by the company's day.
+  20 controls.
