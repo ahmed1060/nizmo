@@ -219,6 +219,11 @@ describe.skipIf(!ADMIN_URL)("attendance in payroll, in Postgres", () => {
         expect(await Engine.recomputeMonth("c1", "2026-09")).toMatchObject({ locked: true, discrepancies: 1 })
         const [d] = (await Discrepancies.list("c1")).open
         expect(d).toMatchObject({ userId: "e1", date: "2026-09-08", paidDeductionMinor: 31000, nowDeductionMinor: 0, paidStatus: "ABSENT", nowStatus: "LEAVE", differenceMinor: 31000, resolvedAt: null })
+        // Its person in Arabic too, or none, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
+        expect(d).toMatchObject({ name: "Ehab One", nameAr: null })
+        await db.query(`UPDATE "User" SET "firstNameAr" = 'إيهاب', "lastNameAr" = 'واحد' WHERE id = 'e1'`)
+        expect((await Discrepancies.list("c1")).open[0]).toMatchObject({ name: "Ehab One", nameAr: "إيهاب واحد" })
+        await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'e1'`)
         // Listed on the register even once attendance has stopped reaching payroll (review on #16).
         await db.query(`UPDATE "Company" SET "attendancePayrollFrom" = NULL WHERE id = 'c1'`)
         expect((await Payroll.view("c1", 2026, 9)).attendance.discrepanciesOpen).toBe(1)

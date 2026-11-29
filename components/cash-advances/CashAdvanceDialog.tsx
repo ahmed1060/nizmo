@@ -7,14 +7,15 @@ import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker, Select, TextArea, TextInput } from '@/components/ui'
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, heldPartKey, partsToPick, refusalText, signedAmount, todayHere, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, heldPartKey, partsToPick, refusalText, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
+import { clientName } from '@/lib/client-list'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { useLive } from '@/components/LiveUpdates'
 import type { TranslationKey } from '@/lib/translations'
 import { fetcher } from '@/lib/swr-fetcher'
-import type { AdvancePerson, HeldFor, Owed } from './types'
+import type { AdvanceClient, AdvancePerson, HeldFor, Owed } from './types'
 
 const TITLE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give_title', RETURNED: 'advances_return_title', CORRECTION: 'advances_correct_title' }
 const SAVE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give', RETURNED: 'advances_record_return', CORRECTION: 'advances_save_correction' }
@@ -72,11 +73,13 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     useLive('advances', () => { void refreshAbout() })
     const owed = kind === 'GIVEN' ? about?.data?.owed ?? null : null
     const held = about?.data?.held ?? []
-    const { data: offered } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: { id: string; name: string }[] } }>(
+    const { data: offered } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
         person && kind === 'GIVEN' ? `/api/cash-advances/${encodeURIComponent(person.id)}/purposes` : null, fetcher)
+    // A part by its task's title or its client's name, in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
+    const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
     const choices = forKind === 'task'
         ? (offered?.data?.tasks ?? []).map(task => ({ value: task.id, label: task.title }))
-        : (offered?.data?.clients ?? []).map(client => ({ value: client.id, label: client.name }))
+        : clientChoices(offered?.data?.clients ?? [], locale)
 
     useAdjustOnChange([person?.id, kind], () => {
         setAmount(''); setDirection('add'); setDate(today); setNote(''); setPhoto(null); setUploaded(null); setPayOwed('no')
@@ -89,7 +92,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     // As the server says now, once it's answered: the list's row may be older.
     const balance = kind === 'GIVEN' ? about?.data?.balance ?? person?.balance ?? 0 : picked ? picked.amount : about?.data?.running ?? person?.balance ?? 0
     const balanceLabel = kind === 'GIVEN' || parts.length === 0 ? t('advances_col_balance')
-        : picked ? t('advances_for_name').replace('{name}', picked.forTask?.title ?? picked.forClient?.name ?? '') : t('advances_running')
+        : picked ? t('advances_for_name').replace('{name}', partName(picked)) : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
     const after = signed === null ? null : balanceAfter(balance, signed)
@@ -180,7 +183,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                         <Select {...p} name="from" value={from} onChange={e => { setFrom(e.target.value); setChosen(parts.find(part => heldPartKey(part) === e.target.value) ?? null) }} options={[
                             { value: '', label: `${t('advances_running')}: ${money(about?.data?.running ?? 0)}` },
                             // The name isolated, so a name in the other script keeps its place beside the amount.
-                            ...parts.map(part => ({ value: heldPartKey(part), label: `\u2068${part.forTask?.title ?? part.forClient?.name ?? ''}\u2069: ${money(part.amount)}` })),
+                            ...parts.map(part => ({ value: heldPartKey(part), label: `\u2068${partName(part)}\u2069: ${money(part.amount)}` })),
                         ]} />
                     )}</Field>
                 )}

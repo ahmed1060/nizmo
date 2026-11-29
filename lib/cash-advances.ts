@@ -1,5 +1,6 @@
 import { cents } from "@/lib/task-costs"
-import type { TranslationKey } from "@/lib/translations"
+import type { Locale, TranslationKey } from "@/lib/translations"
+import { nameIn, namedInOrder } from "@/lib/names"
 
 /**
  * Cash advances (CLIENTS_PLAN.md §7), as the Cash advances tab, My cash
@@ -157,4 +158,13 @@ export function dayLabel(day: string, locale: string): string {
     const date = new Date(`${day}T00:00:00Z`)
     if (Number.isNaN(date.getTime())) return day
     return date.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+}
+
+/**
+ * The clients money may be given for, as the dialog offers them: each in the
+ * page's language, an Arabic page's in Arabic order (LATER_CHANGES_PLAN.md
+ * §3.1, 8m).
+ */
+export function clientChoices(clients: readonly { id: string; name: string; nameAr?: string | null }[], locale: Locale): { value: string; label: string }[] {
+    return namedInOrder(clients, locale).map(c => ({ value: c.id, label: nameIn(locale, { en: c.name, ar: c.nameAr }) }))
 }

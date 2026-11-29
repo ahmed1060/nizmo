@@ -19,6 +19,7 @@ import {
 import { useClientOptions } from '@/components/locations/useClientOptions'
 import { chargeState, collectWording, confirmationOf, type ChargeStatus, type CollectConfirmation } from '@/lib/charges'
 import { statementHref } from '@/lib/client-statement'
+import { clientName } from '@/lib/client-list'
 import { cents } from '@/lib/task-costs'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { useCan } from '@/lib/useCan'
@@ -225,8 +226,8 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
     const client = (c: ChargeRow) => c.task.client
         // Its page shows whoever sees charges its charges, at least.
         ? (can('clients.view') || can('records.view') || can('charges.view')
-            ? <Link href={`/dashboard/clients/${c.task.client.id}`} prefetch={false} className="ui-item-link"><bdi>{c.task.client.name}</bdi></Link>
-            : <bdi>{c.task.client.name}</bdi>)
+            ? <Link href={`/dashboard/clients/${c.task.client.id}`} prefetch={false} className="ui-item-link"><bdi>{clientName(c.task.client, locale)}</bdi></Link>
+            : <bdi>{clientName(c.task.client, locale)}</bdi>)
         : null
     const receipt = (c: ChargeRow) => c.receiptUrl && <FileChip name={t('cost_receipt')} href={c.receiptUrl} />
     const totalOf = (c: ChargeRow) => cents(c.amount + c.serviceFee)
@@ -328,7 +329,7 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
             <ConfirmDialog
                 open={!!uncollecting}
                 title={t('charges_uncollect_title').replace('{name}', uncollecting ? name(uncollecting) : '')}
-                body={t('charges_uncollect_question').replace('{client}', uncollecting?.task.client?.name ?? onPage?.name ?? '')}
+                body={t('charges_uncollect_question').replace('{client}', (uncollecting?.task.client ? clientName(uncollecting.task.client, locale) : onPage?.name) ?? '')}
                 confirmLabel={t('charges_mark_uncollected')}
                 onConfirm={uncollect}
                 onCancel={() => setUncollecting(null)}

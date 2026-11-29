@@ -17,6 +17,7 @@ import { PersonDeductionService } from "./person-deduction.service"
 import { deductionsKept, peopleKept, peopleStored, rulesFor, type PayrollDeductionRule, type PersonDeductionSetting } from "@/lib/payroll-deductions"
 import { calendarDateStr, startOfDayIn, startOfMonthIn } from "@/lib/time"
 import { notOwnerIn } from "@/lib/owners"
+import { nameInArabic } from "@/lib/names"
 import { resolveTimeZone } from "@/lib/timezone"
 import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, type ApprovalRefusal } from "@/lib/approval"
 
@@ -88,7 +89,7 @@ export class PayrollRunService {
                 // An owner that month has no payslip at all (LATER_CHANGES_PLAN.md §7.3, PR 426).
                 ...notOwnerIn(month),
             },
-            select: { id: true, firstName: true, lastName: true },
+            select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
             orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
         })
     }
@@ -156,10 +157,12 @@ export class PayrollRunService {
         }
 
         const entries: PersonMonth[] = []
-        const refused: { userId: string; name: string; reason: string }[] = []
+        const refused: { userId: string; name: string; nameAr: string | null; reason: string }[] = []
 
         for (const user of people) {
             const name = `${user.firstName} ${user.lastName}`.trim()
+            // In Arabic too, for the page to name them in its language (LATER_CHANGES_PLAN.md §3.1, 8m).
+            const nameAr = nameInArabic(user)
             const [events, changes, adjustments] = await Promise.all([
                 prisma.employmentEvent.findMany({
                     where: { userId: user.id },
@@ -194,6 +197,7 @@ export class PayrollRunService {
                 entries.push({
                     userId: user.id,
                     name,
+                    nameAr,
                     timeline,
                     rates: ratesForMonth(
                         changes.map(c => ({
@@ -222,7 +226,7 @@ export class PayrollRunService {
                 // One person with no salary history must not stop the other
                 // fifty being paid. They are named instead, on the register,
                 // where somebody can fix it.
-                refused.push({ userId: user.id, name, reason: error?.message ?? String(error) })
+                refused.push({ userId: user.id, name, nameAr, reason: error?.message ?? String(error) })
             }
         }
 
@@ -246,7 +250,7 @@ export class PayrollRunService {
             include: {
                 payslips: {
                     where: { excluded: false },
-                    include: { user: { select: { firstName: true, lastName: true } } },
+                    include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
                 },
             },
         })
@@ -255,6 +259,7 @@ export class PayrollRunService {
         return run.payslips.map(p => ({
             userId: p.userId,
             name: `${p.user.firstName} ${p.user.lastName}`.trim(),
+            nameAr: nameInArabic(p.user),
             netMinor: toMinor(p.netAmount.toString()),
         }))
     }
@@ -286,7 +291,7 @@ export class PayrollRunService {
             prisma.debt.findMany({
                 where: { companyId, status: "OUTSTANDING" },
                 orderBy: { dueDate: "asc" },
-                include: { user: { select: { firstName: true, lastName: true } } },
+                include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
             }),
             // Note: `amount` and "still owed" stopped being the same number when
             // recovery arrived — see the mapping below.
@@ -383,6 +388,7 @@ export class PayrollRunService {
                 id: d.id,
                 userId: d.userId,
                 name: `${d.user.firstName} ${d.user.lastName}`.trim(),
+                nameAr: nameInArabic(d.user),
                 amount: Number(d.amount) - Number(d.recoveredAmount),
                 originalAmount: Number(d.amount),
                 recoveredAmount: Number(d.recoveredAmount),

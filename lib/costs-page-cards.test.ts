@@ -13,13 +13,14 @@ import { renderToStaticMarkup } from "react-dom/server"
  */
 
 const address = { query: "" }
+const lang = vi.hoisted(() => ({ locale: "en" as "en" | "ar" }))
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: () => {}, refresh: () => {} }),
     useSearchParams: () => new URLSearchParams(address.query),
     // The tab tints what someone else changed, told apart by its address (REALTIME_PLAN.md, part 4b).
     usePathname: () => "/dashboard/costs",
 }))
-vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: lang.locale, t: (key: string) => key }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: () => "Costs" }) }))
 vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: () => true, companyWide: () => true }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
@@ -101,6 +102,43 @@ describe("the Costs page's cards", () => {
         // Not each whole share, nor Mona's Diesel, her share being paid.
         expect(html).not.toContain("180.00")
         expect(html).not.toContain("20.00")
+    })
+})
+
+/**
+ * Each person in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m): on an
+ * Arabic page, a share's person and the names of a task's own row are in
+ * Arabic where they have it, and in English where they don't yet.
+ */
+describe("the Costs page's names, in Arabic", () => {
+    const aliAr = { ...ali, firstNameAr: "علي", lastNameAr: "حسن" }
+    async function inArabic(tasks: object[], query = "", costName: string | null = null) {
+        lang.locale = "ar"
+        try { return await costsPage(tasks, query, costName) } finally { lang.locale = "en" }
+    }
+
+    it("names each share's person in Arabic, and one with no Arabic name in English", async () => {
+        const html = await inArabic([task({ assignees: [aliAr, mona], memberCosts: { u1: 100, u2: 200 }, memberPaymentStatus: {} })])
+        expect(html).toContain("علي حسن")
+        expect(html).not.toContain("Ali Hassan")
+        expect(html).toContain("Mona Adel")
+    })
+
+    it("names a task's own row by its people in Arabic, with the Arabic comma", async () => {
+        expect(await inArabic([task({ assignees: [aliAr, mona] })])).toContain("علي حسن، Mona Adel")
+    })
+
+    it("names them in Arabic with a cost name picked too", async () => {
+        const html = await inArabic([task({ assignees: [aliAr, mona], memberCosts: { u1: 40 }, memberPaymentStatus: {}, costs: [{ authorId: "u1", amount: 40 }, { authorId: null, amount: 10 }] })], "costNameId=n1", "Diesel")
+        expect(html).toContain("علي حسن")
+        expect(html).toContain("علي حسن، Mona Adel")
+        expect(html).not.toContain("Ali Hassan")
+    })
+
+    it("keeps English names on an English page", async () => {
+        const html = await costsPage([task({ assignees: [aliAr, mona] })])
+        expect(html).toContain("Ali Hassan, Mona Adel")
+        expect(html).not.toContain("علي")
     })
 })
 

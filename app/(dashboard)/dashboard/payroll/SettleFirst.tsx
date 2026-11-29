@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Row, StatusBadge } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import type { TranslationKey } from '@/lib/translations'
+import { nameIn } from '@/lib/names'
 
 /**
  * What Payroll's Approve shows while days of the month wait to be settled
@@ -15,7 +16,10 @@ import type { TranslationKey } from '@/lib/translations'
  */
 
 export type DayToSettle = {
-    userId: string; name: string; date: string; status: 'INCOMPLETE' | 'TO_CONFIRM'
+    userId: string; name: string
+    /** In Arabic, or none: named in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    nameAr?: string | null
+    date: string; status: 'INCOMPLETE' | 'TO_CONFIRM'
     /** The scans, as the day's wall time written as UTC, as attendance keeps them. */
     firstIn: string | null; lastOut: string | null
 }
@@ -37,14 +41,14 @@ function useWords() {
     const digits = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const num = (n: number) => n.toLocaleString(digits)
     return {
-        t, num,
+        t, num, locale,
         date: (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(digits, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }),
         clock: (at: string) => at.slice(11, 16).replace(/\d/g, c => num(Number(c))),
     }
 }
 
 export function DaysToSettle({ settle, year, month }: { settle: ToSettle; year: number; month: number }) {
-    const { t, num, date, clock } = useWords()
+    const { t, num, date, clock, locale } = useWords()
     // What's left over past the list, of each kind, opening its own (review on PR 276).
     const more = (['INCOMPLETE', 'TO_CONFIRM'] as const)
         .map(status => ({ status, n: settle.byStatus[status] - settle.days.filter(d => d.status === status).length }))
@@ -56,7 +60,7 @@ export function DaysToSettle({ settle, year, month }: { settle: ToSettle; year: 
             <ul className="ui-rows" aria-label={t('payroll_settle_title')}>
                 {settle.days.map(d => (
                     <Row key={`${d.userId}:${d.date}`} href={exceptions(year, month, kindOf(d), Number(d.date.slice(8, 10)))}
-                        title={d.name} detail={date(d.date)}
+                        title={nameIn(locale, { en: d.name, ar: d.nameAr })} detail={date(d.date)}
                         note={scans(d) ? <>{t('exc_punched')}: <bdi>{scans(d)}</bdi></> : null}
                         end={<StatusBadge tone="waiting">{t(WAITS_ON[d.status])}</StatusBadge>} />
                 ))}

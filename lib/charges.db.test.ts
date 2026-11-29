@@ -155,6 +155,18 @@ describe.skipIf(!ADMIN_URL)("client charges, in Postgres", () => {
         expect((await listed(admin, { status: "nonsense" }))!.ids).toEqual(["x1", "x2"])
     })
 
+    it("sends each row's client in Arabic too, or none, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        const rows = async () => (await prisma.taskCost.findMany({ where: { id: "x1" }, select: charges.CHARGE_ROW }))[0].task.client
+        expect(await rows()).toMatchObject({ nameAr: null })
+        const client = (await prisma.taskCost.findUnique({ where: { id: "x1" }, select: { task: { select: { clientId: true } } } }))!.task.clientId!
+        await prisma.client.update({ where: { id: client }, data: { nameAr: "النور" } })
+        try {
+            expect(await rows()).toMatchObject({ id: client, nameAr: "النور" })
+        } finally {
+            await prisma.client.update({ where: { id: client }, data: { nameAr: null } })
+        }
+    })
+
     it("filters by client, the day it was added and what it says", async () => {
         expect((await listed(admin, { status: "all", clientId: "delta" }))!.ids).toEqual(["x3", "x4"])
         expect((await listed(admin, { status: "all", dateFrom: "2026-10-21", dateTo: "2026-10-22" }))!.ids).toEqual(["x2", "x3", "x4"])

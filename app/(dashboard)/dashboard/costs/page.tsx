@@ -86,10 +86,13 @@ export default async function CostsPage(props: { searchParams: Promise<{
                 status: true,
                 updatedAt: true,
                 assignees: {
+                    // In Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
                     select: {
                         id: true,
                         firstName: true,
-                        lastName: true
+                        lastName: true,
+                        firstNameAr: true,
+                        lastNameAr: true,
                     }
                 },
                 ...namedCosts,

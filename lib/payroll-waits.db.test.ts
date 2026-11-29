@@ -111,11 +111,29 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
             count: 2,
             byStatus: { INCOMPLETE: 1, TO_CONFIRM: 1 },
             days: [
-                { userId: "e1", name: "Ehab One", date: "2026-10-04", status: "INCOMPLETE", firstIn: "2026-10-04T09:40:00.000Z", lastOut: null },
-                { userId: "e1", name: "Ehab One", date: "2026-10-05", status: "TO_CONFIRM", firstIn: "2026-10-05T09:00:00.000Z", lastOut: "2026-10-05T13:30:00.000Z" },
+                { userId: "e1", name: "Ehab One", nameAr: null, date: "2026-10-04", status: "INCOMPLETE", firstIn: "2026-10-04T09:40:00.000Z", lastOut: null },
+                { userId: "e1", name: "Ehab One", nameAr: null, date: "2026-10-05", status: "TO_CONFIRM", firstIn: "2026-10-05T09:00:00.000Z", lastOut: "2026-10-05T13:30:00.000Z" },
             ],
             requests: { permissions: 1, missing: 1, overtime: 1, missions: 0 },
         })
+    })
+
+    it("names each day's person, and each on the register, in Arabic too, or none (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        await db.query(`UPDATE "User" SET "firstNameAr" = 'إيهاب', "lastNameAr" = 'واحد' WHERE id = 'e1'`)
+        // Nadia was hired, with no salary on record, so payroll can't work her out.
+        await db.query(`INSERT INTO "User"(id, email, password, "firstName", "lastName", "firstNameAr", "lastNameAr", role, "roleId", "lastDayOffResetYear", username, "companyId") SELECT 'n1', 'n1@x', 'p', 'Nadia', 'New', 'نادية', 'جديدة', 'EMPLOYEE', id, 2026, 'n1', 'c1' FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'`)
+        await db.query(`INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('h-n1', 'n1', 'HIRED', '2026-01-01T00:00:00Z')`)
+        try {
+            const view = await Payroll.view("c1", 2026, 10)
+            expect(view.toSettle?.days.map(d => d.nameAr)).toEqual(["إيهاب واحد", "إيهاب واحد"])
+            expect(view.register.entries.find(x => x.userId === "e1")).toMatchObject({ name: "Ehab One", nameAr: "إيهاب واحد" })
+            expect(view.register.entries.find(x => x.userId === "a1")).toMatchObject({ name: "Amal One", nameAr: null })
+            expect(view.refused).toEqual([expect.objectContaining({ userId: "n1", name: "Nadia New", nameAr: "نادية جديدة" })])
+        } finally {
+            await db.query(`DELETE FROM "EmploymentEvent" WHERE id = 'h-n1'`)
+            await db.query(`DELETE FROM "User" WHERE id = 'n1'`)
+            await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'e1'`)
+        }
     })
 
     it("refuses to approve while they wait, naming whose they are, and changes nothing", async () => {
@@ -184,5 +202,23 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
         expect((await day("2026-09-30")).status).toBe("INCOMPLETE")
         expect((await Payroll.view("c1", 2026, 9)).toSettle).toBeNull()
         expect(await Payroll.approve("c1", 2026, 9, SESSION)).toEqual({ runId: expect.any(String) })
+    })
+
+    it("names who left since last month, and who owes, in Arabic too, or none (LATER_CHANGES_PLAN.md §3.1, 8m)", async () => {
+        // Gamal was paid in October and has gone since; Ehab owes.
+        await db.query(`INSERT INTO "User"(id, email, password, "firstName", "lastName", "firstNameAr", "lastNameAr", role, "roleId", "lastDayOffResetYear", username, "companyId", status) SELECT 'g1', 'g1@x', 'p', 'Gamal', 'Gone', 'جمال', 'راحل', 'EMPLOYEE', id, 2026, 'g1', 'c1', 'DELETED' FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'`)
+        await db.query(`INSERT INTO "Payslip"(id, "payrollRunId", "userId", "netAmount", "daysPaid", "updatedAt") SELECT 'gone-slip', id, 'g1', 500, 31, now() FROM "PayrollRun" WHERE "companyId" = 'c1' AND year = 2026 AND month = 10`)
+        await db.query(`INSERT INTO "Debt"(id, "userId", "companyId", amount, source, "dueDate", "updatedAt") VALUES ('owed', 'e1', 'c1', 100, 'PAYSLIP_CARRY', '2026-11-25', now())`)
+        await db.query(`UPDATE "User" SET "firstNameAr" = 'إيهاب', "lastNameAr" = 'واحد' WHERE id = 'e1'`)
+        try {
+            const view = await Payroll.view("c1", 2026, 11)
+            expect(view.variance?.people.find(p => p.userId === "g1")).toMatchObject({ kind: "GONE", name: "Gamal Gone", nameAr: "جمال راحل" })
+            expect(view.debts).toEqual([expect.objectContaining({ userId: "e1", name: "Ehab One", nameAr: "إيهاب واحد" })])
+        } finally {
+            await db.query(`DELETE FROM "Debt" WHERE id = 'owed'`)
+            await db.query(`DELETE FROM "Payslip" WHERE id = 'gone-slip'`)
+            await db.query(`DELETE FROM "User" WHERE id = 'g1'`)
+            await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'e1'`)
+        }
     })
 })

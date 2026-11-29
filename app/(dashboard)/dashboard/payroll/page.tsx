@@ -19,6 +19,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { addressWithPeriod, periodFromAddress, yearsAround } from '@/lib/period-address'
 import type { TranslationKey } from '@/lib/translations'
 import { payslipLineLabel } from '@/lib/payslip-line-label'
+import { nameIn } from '@/lib/names'
 import { DaysToSettle, UndecidedRequests, type ToSettle } from './SettleFirst'
 import { ChangePaydayDialog } from './ChangePaydayDialog'
 
@@ -40,13 +41,15 @@ const NO_REQUESTS: ToSettle['requests'] = { permissions: 0, missing: 0, overtime
  */
 
 type Line = { kind: 'EARNING' | 'DEDUCTION'; label: string; amountMinor: number; source: string; sourceId?: string | null }
-type Debt = { id: string; userId: string; name: string; amount: number; originalAmount: number; recoveredAmount: number; dueDate: string; dueDay: string; source: string }
+type Debt = { id: string; userId: string; name: string; nameAr?: string | null; amount: number; originalAmount: number; recoveredAmount: number; dueDate: string; dueDay: string; source: string }
 /** The mission allowance (ATTENDANCE_PLAN.md §6.10, PR 288) is absent from a server still on the code before it. */
 type AttendanceMoney = { lateness: number; earlyLeave: number; absence: number; overtime: number; missionAllowance?: number }
-type Discrepancy = { id: string; userId: string; name: string; date: string; paidStatus: string; nowStatus: string | null; differenceMinor: number; allowanceMinor?: number; resolvedAt: string | null; resolution: string | null }
+type Discrepancy = { id: string; userId: string; name: string; nameAr?: string | null; date: string; paidStatus: string; nowStatus: string | null; differenceMinor: number; allowanceMinor?: number; resolvedAt: string | null; resolution: string | null }
 type Entry = {
     userId: string
     name: string
+    /** In Arabic, or none: each name is shown in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m). */
+    nameAr?: string | null
     lines: Line[]
     totals: { earningsMinor: number; deductionsMinor: number; netMinor: number; carriedMinor: number }
     daysPaid: number
@@ -56,7 +59,7 @@ type Entry = {
     exclusionReason?: string
 }
 type PersonVariance = {
-    userId: string; name: string
+    userId: string; name: string; nameAr?: string | null
     previousMinor: number | null; currentMinor: number | null
     deltaMinor: number; kind: 'NEW' | 'GONE' | 'CHANGED' | 'SAME'
 }
@@ -85,9 +88,9 @@ type View = {
         carriedMinor: number
         includedCount: number
         excludedCount: number
-        pendingDecisions: { userId: string; name: string; undecidedDays: number }[]
+        pendingDecisions: { userId: string; name: string; nameAr?: string | null; undecidedDays: number }[]
     }
-    refused: { userId: string; name: string; reason: string }[]
+    refused: { userId: string; name: string; nameAr?: string | null; reason: string }[]
     variance: { previousTotalMinor: number; currentTotalMinor: number; deltaMinor: number; people: PersonVariance[] } | null
     sinceDraft: { deltaMinor: number; people: PersonVariance[] } | null
     draftSavedAt: string | null
@@ -107,6 +110,10 @@ const STATUS_TONE: Record<View['status'], StatusTone> = { DRAFT: 'neutral', APPR
 
 export default function PayrollRegisterPage() {
     const { t, locale } = useLanguage()
+    // A person in the page's language, or in the one they have (LATER_CHANGES_PLAN.md §3.1, 8m).
+    const named = (person: { name: string; nameAr?: string | null }) => nameIn(locale, { en: person.name, ar: person.nameAr })
+    // Several in a sentence, each kept in its own direction, joined as the page's language joins them.
+    const listed = (people: any[]) => people.map(p => `\u2068${named(p)}\u2069`).join(locale === 'ar' ? '، ' : ', ')
     const { showToast } = useToast()
     const { data: session } = useSession()
     const isRtl = locale === 'ar'
@@ -343,8 +350,8 @@ export default function PayrollRegisterPage() {
             // retried, and a screen that showed only "24 sent" would leave
             // somebody to discover the difference from the person who never
             // got theirs.
-            if (skipped?.length) showToast(t('payroll_issue_skipped').replace('{names}', skipped.join(', ')), 'error')
-            if (failed?.length) showToast(t('payroll_issue_failed_some').replace('{names}', failed.map((f: any) => f.name).join(', ')), 'error')
+            if (skipped?.length) showToast(t('payroll_issue_skipped').replace('{names}', listed(skipped)), 'error')
+            if (failed?.length) showToast(t('payroll_issue_failed_some').replace('{names}', listed(failed)), 'error')
             load()
         } catch {
             showToast(t('payroll_issue_failed'), 'error')
@@ -435,7 +442,7 @@ export default function PayrollRegisterPage() {
     const dryRun = view?.attendance && !view.attendance.reachesPayroll
         ? Object.entries(view.attendance.byPerson)
             // What it would add is the overtime and the mission allowance (PR 288).
-            .map(([userId, m]) => ({ userId, name: register?.entries.find(e => e.userId === userId)?.name ?? '', ...m, deductions: m.lateness + m.earlyLeave + m.absence, additions: m.overtime + (m.missionAllowance ?? 0) }))
+            .map(([userId, m]) => { const entry = register?.entries.find(e => e.userId === userId); return { userId, name: entry?.name ?? '', nameAr: entry?.nameAr, ...m, deductions: m.lateness + m.earlyLeave + m.absence, additions: m.overtime + (m.missionAllowance ?? 0) } })
             .filter(r => r.name && (r.deductions > 0 || r.additions > 0))
         : []
     const dryAllowance = dryRun.reduce((s, r) => s + (r.missionAllowance ?? 0), 0)
@@ -623,7 +630,7 @@ export default function PayrollRegisterPage() {
                             // supplies them; a row only the draft had has none,
                             // and says so rather than showing blank, which says
                             // what "Gone" would too.
-                            <Row key={p.userId} title={p.name || t('payroll_since_draft_gone')} detail={p.name ? t(`payroll_variance_${p.kind}` as TranslationKey) : undefined} end={<span className="ui-num">{signedMoney(p.deltaMinor)}</span>} />
+                            <Row key={p.userId} title={p.name ? named(p) : t('payroll_since_draft_gone')} detail={p.name ? t(`payroll_variance_${p.kind}` as TranslationKey) : undefined} end={<span className="ui-num">{signedMoney(p.deltaMinor)}</span>} />
                         ))}
                     </ul>
                 </Card>
@@ -642,7 +649,7 @@ export default function PayrollRegisterPage() {
                         <>
                             <ul className="ui-rows" aria-label={t('payroll_variance')}>
                                 {varied.slice(0, VARIANCE_SHOWN).map(p => (
-                                    <Row key={p.userId} title={p.name} detail={t(`payroll_variance_${p.kind}` as TranslationKey)} end={<span className="ui-num">{signedMoney(p.deltaMinor)}</span>} />
+                                    <Row key={p.userId} title={named(p)} detail={t(`payroll_variance_${p.kind}` as TranslationKey)} end={<span className="ui-num">{signedMoney(p.deltaMinor)}</span>} />
                                 ))}
                             </ul>
                             {varied.length > VARIANCE_SHOWN && <p className="ui-card-note">{t('payroll_variance_more').replace('{n}', count(varied.length - VARIANCE_SHOWN))}</p>}
@@ -656,7 +663,7 @@ export default function PayrollRegisterPage() {
                     <p>{t('payroll_pending_decisions_msg')}</p>
                     <ul className="ui-rows" aria-label={t('payroll_pending_decisions')}>
                         {register.pendingDecisions.map(p => (
-                            <Row key={p.userId} title={p.name} end={t('payroll_undecided_days').replace('{n}', count(p.undecidedDays))} />
+                            <Row key={p.userId} title={named(p)} end={t('payroll_undecided_days').replace('{n}', count(p.undecidedDays))} />
                         ))}
                     </ul>
                     {/* The acknowledgement lives here, with the names it is
@@ -676,7 +683,7 @@ export default function PayrollRegisterPage() {
                 <Card tone="problem" title={t('payroll_refused')}>
                     <p>{t('payroll_refused_msg')}</p>
                     <ul className="ui-rows" aria-label={t('payroll_refused')}>
-                        {view.refused.map(r => <Row key={r.userId} title={r.name} detail={r.reason} />)}
+                        {view.refused.map(r => <Row key={r.userId} title={named(r)} detail={r.reason} />)}
                     </ul>
                 </Card>
             )}
@@ -698,7 +705,7 @@ export default function PayrollRegisterPage() {
                     {dryAllowance > 0 && <p>{t('attpay_dry_allowance').replace('{amount}', money(dryAllowance))}</p>}
                     <ul className="ui-rows" aria-label={t('attpay_dry_title')}>
                         {dryRun.map(r => (
-                            <Row key={r.userId} title={r.name} end={(
+                            <Row key={r.userId} title={named(r)} end={(
                                 <span className="ui-num">
                                     {[r.deductions > 0 ? `−${money(r.deductions)}` : null, r.additions > 0 ? `+${money(r.additions)}` : null].filter(Boolean).join(' · ')}
                                 </span>
@@ -719,7 +726,7 @@ export default function PayrollRegisterPage() {
                         {discrepancies.map(d => (
                             <Row
                                 key={d.id}
-                                title={<>{dayLabel(d.date, locale)} · <bdi>{d.name}</bdi></>}
+                                title={<>{dayLabel(d.date, locale)} · <bdi>{named(d)}</bdi></>}
                                 // The arrow points the way the page reads.
                                 detail={`${t(`audit_value_${d.paidStatus}` as TranslationKey)} ${isRtl ? '←' : '→'} ${d.nowStatus ? t(`audit_value_${d.nowStatus}` as TranslationKey) : '—'}`}
                                 // How much of the difference is mission allowance (PR 289): a rest day inside a
@@ -730,7 +737,7 @@ export default function PayrollRegisterPage() {
                                         {d.differenceMinor > 0 ? t('attpay_owed_to').replace('{amount}', money(d.differenceMinor)) : t('attpay_owed_by').replace('{amount}', money(-d.differenceMinor))}
                                     </span>
                                     {/* Named for its row, so a screen reader tells one from the next. */}
-                                    {canPrepare && <Button size="sm" aria-label={t('attpay_resolve_for').replace('{what}', `${dayLabel(d.date, locale)} · ${d.name}`)} onClick={() => openResolve(d)}>{t('attpay_resolve')}</Button>}
+                                    {canPrepare && <Button size="sm" aria-label={t('attpay_resolve_for').replace('{what}', `${dayLabel(d.date, locale)} · ${named(d)}`)} onClick={() => openResolve(d)}>{t('attpay_resolve')}</Button>}
                                 </>}
                             />
                         ))}
@@ -766,7 +773,7 @@ export default function PayrollRegisterPage() {
                                         onToggle={() => setOpen(open === entry.userId ? null : entry.userId)}
                                         // Excluded says so in words, with why,
                                         // rather than fading the row out.
-                                        title={<>{entry.name}{entry.excluded && <StatusBadge tone="neutral">{t('payroll_excluded')}</StatusBadge>}</>}
+                                        title={<>{named(entry)}{entry.excluded && <StatusBadge tone="neutral">{t('payroll_excluded')}</StatusBadge>}</>}
                                         detail={[
                                             t('payroll_days_paid_n').replace('{n}', count(entry.daysPaid)),
                                             entry.undecidedDays > 0 ? t('payroll_undecided_days').replace('{n}', count(entry.undecidedDays)) : null,
@@ -774,7 +781,7 @@ export default function PayrollRegisterPage() {
                                         ].filter(Boolean).join(' · ')}
                                         end={<>
                                             {payslipId && (
-                                                <Link className="ui-row-link" aria-label={t('payroll_payslip_for').replace('{name}', entry.name)} href={`/dashboard/documents/payslip/${payslipId}`}>
+                                                <Link className="ui-row-link" aria-label={t('payroll_payslip_for').replace('{name}', named(entry))} href={`/dashboard/documents/payslip/${payslipId}`}>
                                                     {t('payroll_view_payslip')}
                                                 </Link>
                                             )}
@@ -783,7 +790,7 @@ export default function PayrollRegisterPage() {
                                                 <span className="ui-row-carried">{t('payroll_carried_amount').replace('{amount}', money(entry.totals.carriedMinor))}</span>
                                             )}
                                         </>}
-                                        label={t('payroll_lines_of').replace('{name}', entry.name)}
+                                        label={t('payroll_lines_of').replace('{name}', named(entry))}
                                         lines={entry.lines.map(line => ({
                                             label: payslipLineLabel(line, t, locale),
                                             // A deduction's sign as every other amount's on the page.
@@ -811,7 +818,7 @@ export default function PayrollRegisterPage() {
             >
                 {confirming?.kind === 'resolve' && (
                     <p>
-                        {dayLabel(confirming.discrepancy.date, locale)} · <bdi>{confirming.discrepancy.name}</bdi>
+                        {dayLabel(confirming.discrepancy.date, locale)} · <bdi>{named(confirming.discrepancy)}</bdi>
                     </p>
                 )}
                 <Field label={t('attpay_resolution')} hint={t('attpay_resolve_hint')} error={resolutionMissing ? t('attpay_resolution_required') : undefined}>{p => (
@@ -858,7 +865,7 @@ export default function PayrollRegisterPage() {
             <Dialog
                 open={confirming?.kind === 'waive'}
                 onClose={closeConfirm}
-                title={confirming?.kind === 'waive' ? t('payroll_debt_waive_title').replace('{name}', confirming.debt.name) : ''}
+                title={confirming?.kind === 'waive' ? t('payroll_debt_waive_title').replace('{name}', named(confirming.debt)) : ''}
                 actions={<>
                     <Button onClick={closeConfirm} disabled={action.running}>{t('cancel')}</Button>
                     <Button variant="danger" onClick={() => { if (confirming?.kind === 'waive') void action.run('waive', () => waive(confirming.debt)) }} disabled={action.running} busy={action.is('waive')}>
@@ -887,7 +894,7 @@ export default function PayrollRegisterPage() {
                             {view.debts.map(d => (
                                 <Row
                                     key={d.id}
-                                    title={d.name}
+                                    title={named(d)}
                                     // What's been recovered only where some has:
                                     // on a debt nothing has been taken from, the
                                     // original is what's left, and saying it
@@ -902,7 +909,7 @@ export default function PayrollRegisterPage() {
                                         <span className="ui-num">{money(Math.round(d.amount * 100))}</span>
                                         {/* Named for its person, so a screen reader tells one row's from the next. */}
                                         {canWaive && (
-                                            <Button size="sm" aria-label={t('payroll_debt_waive_title').replace('{name}', d.name)} onClick={() => openWriteOff(d)} disabled={action.running}>
+                                            <Button size="sm" aria-label={t('payroll_debt_waive_title').replace('{name}', named(d))} onClick={() => openWriteOff(d)} disabled={action.running}>
                                                 {t('payroll_debt_waive')}
                                             </Button>
                                         )}
