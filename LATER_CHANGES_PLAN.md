@@ -1930,6 +1930,22 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
   and points already given stay.
 - **The look:** the canvas above. DESIGN.md says how the scale looks
   first, in its own commit.
+- **Decided further (the owner, 29 November):**
+  - **Who rates:** every role holding Review submitted tasks is given Rate
+    tasks, and every role holding Approve or reject obligations is given
+    Rate obligations, at the same scope (the team, or the whole company),
+    by their migrations, so nothing changes until it's unticked, as
+    access reviews were (#439).
+  - **What employees see:** their points, with the tags and the note,
+    unless the company changes it, as the canvas draws it.
+  - **From the canvas:** the scale's words (1 to 2 Poor, 3 to 4 Fair, 5 to
+    6 Good, 7 to 8 Very good, 9 to 10 Excellent); the tags, What went
+    well? for 7 or more (On time, Accurate, Clear notes, Good with the
+    client) and What could be better? below it (Late, Needed fixes,
+    Missing notes, Unclear to the client); and a note needed for 4 points
+    or fewer.
+  - **Shipped tonight with 9c and the names' last steps,** as stacked PRs
+    (below, §7.8).
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -2001,6 +2017,15 @@ Built in two PRs:
    obligations.
 
 A step may take more than one PR.
+
+**Stacked, for one night's merging (the owner, 29 November):** 9c, then
+rating finished work (§7.6), then the names' last steps (§3.1), are built
+one after another and opened together, each on its own branch built on
+the one before: 9c on the usual branch, `claude/practical-curie-lec92x`,
+then `claude/practical-curie-lec92x-rating`, then
+`claude/practical-curie-lec92x-names`. Each PR is against the one before,
+so it shows only its own changes, and is pointed at main when the one
+before is merged. They're merged in that order, on the owner's word.
 
 ### 7.9 Open
 
@@ -3866,3 +3891,10 @@ in the company's settings turns it on or off.
   settlement takes the payroll deductions too, by the days worked, as a
   payslip would for those days. Planned as step 9c, one PR, `DESIGN.md`
   first, next in the order before rating finished work.
+- **2026-11-29:** The owner asked for 9c, rating finished work and the
+  names' last steps to be ready for merging tonight: stacked PRs, each on
+  its own branch built on the one before (§7.8). Rating decided further
+  (§7.6): Rate tasks and Rate obligations go to every role holding Review
+  submitted tasks or Approve or reject obligations, at the same scope, and
+  employees see their points with the tags and the note unless the
+  company changes it.
