@@ -1859,6 +1859,16 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        - **A Super Admin ending a contract:** the audit row on each salary
          advance names them as a Super Admin, not as a person in the
          company, so ending one isn't refused by the database.
+     - **Codex's third review on #455,** two findings, both fixed:
+       - **Ending compares what End contract showed:** it sends what's
+         left of their salary advances as shown, and ending compares it,
+         holding them, with what's left now, so one approved while it
+         was open is refused as changed, the answer picked or not, and
+         never taken with figures nobody saw.
+       - **Settle early and Move hold the person first,** then the salary
+         advance, as ending a contract does, so the two never wait on
+         each other: one waits for the other, and is refused as changed
+         where it changed.
      - **The owner's answers, 29 November:**
        - kept going, what's left stays on the salary advance, owed since
          their contract ended, and Settle early's received in cash or by
@@ -3804,3 +3814,8 @@ in the company's settings turns it on or off.
   refused as changed; Settle early and Move compare what's left; and a
   Super Admin's ending is audited as theirs. 101 controls, a flow of 51
   checks, and the full check clean.
+- **2026-11-29:** Codex's third review on #455 planned, two findings:
+  ending compares what's left of their salary advances with what End
+  contract showed; and Settle early and Move hold the person first, as
+  ending does. The owner said merge 455; it's merged once Codex's review
+  is clean.
