@@ -2864,9 +2864,13 @@ database; it was read only, to find this.
    and also Review tasks or View employees. Someone who may only view tasks
    keeps their own dashboard: their tasks, their day off credit, their own
    bonus and deductions.
-2. **Others' bonuses and deductions go with seeing those people:** shown
-   only with View employees, and only as far as it reaches, their team's
-   for a team. Before, they followed View tasks.
+2. **Others' bonuses and deductions are their pay:** shown only with
+   Salary view, and only as far as it reaches, their team's for a team.
+   Before, they followed View tasks. The owner, asked whether they should go
+   with View employees, which a built-in Team Leader holds, or Salary view,
+   which it doesn't: "i'd rather it needed "Salary view"". So a built-in
+   Team Leader no longer sees their team's; on the live database only the
+   Admins hold Salary view.
 3. **Create new task** is shown only to someone who may create a task.
 
 Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
@@ -3858,3 +3862,6 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   deductions. It's now for whoever also reviews tasks or sees others; others'
   pay goes with View employees, as far as it reaches; Create new task with
   Create tasks.
+- **2026-11-29:** §7.26, the owner's choice: others' bonuses and deductions
+  on the home page need Salary view, as far as it reaches, not View
+  employees. A built-in Team Leader no longer sees their team's.
