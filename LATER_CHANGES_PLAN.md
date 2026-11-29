@@ -1984,6 +1984,19 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
       ratings; rated work's points are its ratings.
     - **A rating is refused** if the work has moved on, or someone else
       rated it first, and the page is drawn again.
+  - **Codex's review on #457:**
+    - **A rated obligation moved back or rejected** isn't rated work any
+      more, and its ratings, with the points they gave, are taken back.
+      Approved again, it waits for a new rating, the old one taken back
+      first. Archived, it keeps them.
+    - **A rated task marked unpaid** is back to Approved but still
+      decided: it isn't reviewed again, which would have undone the
+      rating and left its points. Paid again, it's completed.
+    - **Waiting for your rating** is on someone's own dashboard too, under
+      Needs your review: someone may rate obligations without seeing
+      others' tasks, and had no way to see what waited for them.
+    - **Rate later after Rate now** folds the card into the note again;
+      Rate now had kept it open.
 
 ### 7.7 Obligations with a client (Decided)
 
@@ -4039,3 +4052,8 @@ tab and approving, and `DESIGN.md` first, then the build.
   answers: a person's own money only, for oneself only (Add cost doesn't
   ask who it's for), and a receipt needed from an amount the company
   sets. The rest of the plan suggested, for the owner to check.
+- **2026-11-29:** §7.6, Codex's review on #457: a rated obligation moved
+  back, rejected or approved again has its ratings and points taken back
+  (archived, it keeps them); a rated task marked unpaid isn't reviewed
+  again; what waits for one's rating is on one's own dashboard too; and
+  Rate later after Rate now folds the card again. 8 controls.
