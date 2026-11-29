@@ -2448,8 +2448,9 @@ Found on 2026-11-27 from a November payslip whose salary was split at day
      refused (`SALARY_MONTH_PASSED`), and the page names the new months
      with neither picked (Codex review on #437).
 3. One PR, before payroll deductions (§7.8): #437, merged on 27
-   November. November's payroll is still to be recalculated, by the owner
-   pressing Recalculate on the Payroll page before approving it.
+   November. November's payroll was recalculated by the owner, with
+   Recalculate on the Payroll page, before approving it (said on 29
+   November).
 
 ### 7.14 Handing an obligation in (Decided)
 
@@ -3825,3 +3826,5 @@ in the company's settings turns it on or off.
   Settle early and Move hold the person first, as ending does, both as an
   update of their row does, so neither waits in a circle with a month's
   approval. 107 controls, a flow of 56 checks, and the full check clean.
+- **2026-11-29:** The owner recalculated November's payroll draft (§7.13),
+  so the two payslips paid at 0 are put right.
