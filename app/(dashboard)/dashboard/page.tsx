@@ -91,7 +91,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const badge = (status: string) => <StatusBadge tone={taskStatusTone(status)}>{statusWord(status)}</StatusBadge>
     // Tasks by status as a donut: every status, in the order a task moves
     // through them, each with its word, count and share, linking to those tasks.
-    const byStatus = (counts: { status: string; _count: number }[], label: string) => {
+    // On someone's own dashboard (`mine`), each status opens their own tasks in it.
+    const byStatus = (counts: { status: string; _count: number }[], label: string, mine = false) => {
         const count = (status: string) => counts.find(c => c.status === status)?._count ?? 0
         const all = counts.reduce((acc, c) => acc + c._count, 0)
         return (
@@ -104,7 +105,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     count: num(count(status)),
                     share: percent(count(status), all),
                     tone: taskStatusTone(status),
-                    href: tasksListHref({ status, teamOnly: tasksTeamOnly }),
+                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine }),
                 }))}
                 total={num(all)}
                 totalLabel={t('total_label')}
@@ -166,7 +167,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     // The overview is for whoever sees others' tasks — company-wide or, for a
     // Team Leader, their team's. Everyone else gets their own dashboard below.
-    if (can(viewer, 'tasks.view')) {
+    // Holding View tasks alone isn't managing anyone: a company may give it to
+    // its Employee role so they see the company's tasks, and they keep their
+    // own dashboard (production, 28 Nov). The overview is for whoever reviews
+    // others' work or sees others in the company.
+    const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))
+    if (managesOthers) {
         // Super Admin System Overview (when no specific company is selected)
         if (userRole === 'SUPER_ADMIN' && !companyId) {
             // "Needs Attention" — the things a super admin would otherwise
@@ -245,6 +251,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // this role — the label was a promise the query did not keep, and the
         // numbers would otherwise disagree with the lists underneath them.
         const baseWhere: any = finalCompanyId ? { companyId: finalCompanyId } : {}
+        // Others' bonuses and deductions are their pay: shown with Salary
+        // view, as far as it reaches (the owner, 29 Nov). A role may view the
+        // company's tasks and only its team's salaries, or none.
+        const teamPay = pay && can(viewer, 'salary.view')
         if (scopesToTeam(viewer, 'tasks.view')) and(baseWhere, assignedToTeamWhere(userId))
 
         // "Needs Your Review" — approval queues this person can act on: each
@@ -266,11 +276,11 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 _count: true
             }) : Promise.resolve([]),
             // Salary aggregates for the company
-            pay ? prisma.salaryRecord.aggregate({
+            teamPay ? prisma.salaryRecord.aggregate({
                 where: {
                     month: currentMonth,
                     year: currentYear,
-                    user: scopesToTeam(viewer, 'tasks.view')
+                    user: scopesToTeam(viewer, 'salary.view')
                         ? { companyId: finalCompanyId, ...teamMemberWhere(userId) }
                         : (finalCompanyId ? { companyId: finalCompanyId } : {})
                 },
@@ -299,9 +309,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const completedTasks = taskStats.find(s => s.status === 'COMPLETED')?._count || 0
         const reviewTasks = taskStats.find(s => s.status === 'PENDING_CONFIRMATION')?._count || 0
         const mayAdd = can(viewer, 'employees.create')
+        const mayCreateTask = tasks && can(viewer, 'tasks.create')
         const totals = [
             ...(tasks ? [{ label: t('task_completion'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
-            ...(pay ? [
+            ...(teamPay ? [
                 { label: t('team_bonuses'), value: days(Number(salaryStats?._sum.bonusDays || 0)), note: t('total_this_month') },
                 { label: t('team_deductions'), value: days(Number(salaryStats?._sum.deductions || 0)), note: t('total_this_month') },
             ] : []),
@@ -320,8 +331,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <PageHeader
                     title={tasksTeamOnly ? t('team_performance') : t('admin_overview')}
                     subtitle={t('dashboard_subtitle' as any)}
-                    action={tasks || mayAdd ? <>
-                        {tasks && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
+                    action={mayCreateTask || mayAdd ? <>
+                        {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                         {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
                     </> : undefined}
                 />
@@ -442,7 +453,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <PageHeader title={t('hello_name').replace('{name}', (session?.user as any)?.firstName ?? '')} subtitle={t('dashboard_subtitle' as any)} />
 
                 {(tasks || pay) && <TotalTiles items={[
-                    ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
+                    ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
                     ...(pay ? [
                         { label: t('bonus'), value: days(Number(salaryRecord?.bonusDays || 0)), note: t('extra_earnings') },
                         { label: t('payroll_deductions'), value: days(Number(salaryRecord?.deductions || 0)), note: t('total_lost_days') },
@@ -457,7 +468,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
                 {(tasks || leave) && <Columns>
                     {tasks && <Section title={t('task_distribution')}>
-                        {byStatus(taskStats as any, t('task_distribution'))}
+                        {byStatus(taskStats as any, t('task_distribution'), true)}
                     </Section>}
                     {leave && <Section title={t('credit_overview')}>
                         <DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" />
@@ -466,7 +477,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
                 {myRatings}
 
-                {tasks && <Section title={t('due_this_week')} action={<SectionLink href="/dashboard/tasks">{t('view_all')}</SectionLink>}>
+                {tasks && <Section title={t('due_this_week')} action={<SectionLink href={tasksListHref({ teamOnly: tasksTeamOnly, mine: true })}>{t('view_all')}</SectionLink>}>
                     {upcomingTasks.length === 0 ? (
                         <Panel><EmptyState icon={CheckCircleIcon} title={t('no_pending_tasks_week')} /></Panel>
                     ) : (
