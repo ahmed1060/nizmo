@@ -49,6 +49,8 @@ const LATER = [
     "prisma/migrations/20270123000000_owner_periods/migration.sql",
     // The built-in Admin role's salary_advances.approve, with what approving keeps (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
     "prisma/migrations/20270203000000_salary_advance_approve/migration.sql",
+    // The built-in Admin role's salary_advances.manage, with what managing keeps (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
+    "prisma/migrations/20270205000000_salary_advance_manage/migration.sql",
 ].map(path => readFileSync(path, "utf8"))
 
 // A later one that renames permissions: clients.* became records.*, for the

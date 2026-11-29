@@ -38,6 +38,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type.includes("OBLIGATION")) return `/dashboard/obligations?highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).
     if (type.includes("DAY_OFF")) return `/dashboard/requests?kind=dayOff&highlight=${id}`
+    // Settled early or its next installment moved: their own profile, where its card is (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
+    if (type === "SALARY_ADVANCE_MANAGED") return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}` : null
     // Asked for, or decided (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): before REQUEST, which SALARY_ADVANCE_REQUEST contains.
     if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
     // Their own pay history; a Super Admin has none.

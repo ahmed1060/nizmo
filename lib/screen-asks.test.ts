@@ -94,6 +94,11 @@ const TASK_PLACE_NO_EDIT = notHere("forTask={{ clientId: value.clientId || null,
 const FEED = "lib/requests/feed.ts"
 const feed = (code: string): Gate => ({ in: FEED, code })
 // A salary advance's Approve and Reject, for whoever approves them in its company (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
+/** A salary advance's card offers Settle early and Move the next installment where its route says its viewer may manage (§7.5, step 5a, PR 454). */
+const ADVANCE_MANAGES: Gate[] = [
+    { in: "app/api/users/[id]/salary-advances/route.ts", code: 'const manage = session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: person.companyId, userId: person.id })' },
+    "{manage && !a.repaid && (",
+]
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
@@ -360,6 +365,10 @@ const SCREENS: Record<string, Screen> = {
             // Their salary advances, what's paid back and what's left (§7.5, step 4): read where their salary is shown,
             // one's own too, as the route checks.
             "GET /api/users/[x]/salary-advances": ANYONE,
+            // Settling one early and moving its next installment (§7.5, step 5a, PR 454): its buttons for whoever the
+            // card's route says may manage, which the service asks again.
+            "POST /api/salary-advances/[x]/settle": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: ADVANCE_MANAGES },
+            "POST /api/salary-advances/[x]/move": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: ADVANCE_MANAGES },
         },
     },
     "cash-advances/[userId]": {

@@ -30,6 +30,8 @@ describe("permission codes", () => {
         "payroll.mark_paid": 42, "debts.view": 44, "debts.waive": 45,
         // Lending a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
         "salary_advances.approve": 97,
+        // Settling early and moving an installment (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
+        "salary_advances.manage": 98,
         "settings.view": 46, "settings.edit": 47, "audit.view": 48,
         "locations.view": 55, "locations.edit": 79, "locations.archive": 80, "locations.create": 81,
         // Deleting a location, a permission of its own (LATER_CHANGES_PLAN.md §7.21, PR 450).

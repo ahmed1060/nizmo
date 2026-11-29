@@ -1764,7 +1764,65 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
      settlement doesn't take what's left yet.
 5. **Managing, and a contract's end:** settling early, moving an
    installment, and the final settlement's question, with the permission
-   to manage.
+   to manage. In two PRs, as the owner answered on 28 November:
+   - **5a, managing** (`DESIGN.md` §5.5, Managing a salary advance; the
+     owner said Start step 5, 28 November; built, #454): settling early
+     and moving the next installment, on the Salary advances card of the
+     person's profile. One PR, after #453: #454.
+     - **Built as planned,** with these details settled while building:
+       received, all its installments are counted and it's repaid, so
+       whatever reads "repaid" treats it so, and the card tells payslips
+       and settling apart by the installment it settled from; by payroll,
+       it's a flag, so moving it moves that month too; a line for all
+       that's left is counted only on one settled so; and the card's route
+       says whether its viewer may manage, the service checking again.
+     - **The permission:** `salary_advances.manage`, Manage salary
+       advances (code 98), high-risk as it moves money, so the step-up
+       code is asked for; never on one's own, and the Super Admin manages
+       none, as they approve none. Given to the built-in Admin role, and
+       by the migration to the Admin roles already there, as approving
+       was (#452).
+     - **Settle early,** either way, picked each time (the owner, 28
+       November): received in cash or by bank transfer, repaid at once;
+       or taken by the next payroll, the next month that takes an
+       installment taking all that's left instead, in one line, "Salary
+       advance, installments 3 to 6 of 6", and approving it marking it
+       repaid. Settled, it isn't offered again; one settled by the next
+       payroll can still have its month moved.
+     - **Move the next installment,** later only (the owner, 28
+       November): any of the 12 payroll months from the first it may be
+       taken in, which is the month after the company's last approved
+       payroll and never before its first installment's month, without
+       the one it's due in. The installments after it follow, one a
+       month, as they already do. Moved back, a move is undone.
+     - **The table, only added to:** how it was settled (in cash, by bank
+       transfer, or by payroll), when, and from which installment; and
+       the payroll month its next installment is moved to. Checks in the
+       database: settled all at once or not at all, only an approved one,
+       a received one repaid; moved with a month of 1 to 12.
+     - **Each checked again** after the step-up code, in one transaction
+       holding the salary advance: refused as changed meanwhile where an
+       installment was taken, it was settled or moved, or the month isn't
+       offered now. A month's approval holds the company's salary
+       advances being paid back first, so the two take turns.
+       - **Against all the dialog showed** (Codex's review on #454): the
+         installments taken, how it's settled, if it is, and the payroll
+         month its next is due in, the dialog sending them back. So one
+         settled by the next payroll, or moved, meanwhile isn't moved or
+         settled as if it weren't; nor one whose month was approved
+         without taking it.
+       - **Read again repaid,** neither dialog stays open.
+     - **Asking counts all that's left** of one settled by the next
+       payroll among the other debts it weighs, as that month takes it
+       (Codex's review on #454).
+     - **The card** says what payslips took before it was settled, and,
+       under Settled early, what was left and how; Next installment, the
+       month it's moved to, or all that's left.
+     - **Told,** without figures, the bell opening their profile; and in
+       the audit log, on the salary advance.
+   - **5b, a contract's end:** the final settlement's question, take
+     what's left now or keep the installments going, as decided above.
+     After 5a, once the owner says Start 5b.
 
 ### 7.6 Rating finished work (Decided)
 
@@ -3612,3 +3670,28 @@ in the company's settings turns it on or off.
   roles hold Approve salary advances. No salary advances yet.
 - **2026-11-28:** #453 opened: §7.5, step 4, paying back, built as
   planned and checked (40 controls, 27 flows, the full check clean).
+- **2026-11-28:** #453 merged (1b9e2b94): paying back a salary advance
+  from payslips, and the balance on the profile. Codex's review found
+  nothing at 6fe477c. Step 5, managing one and a contract's end, is next
+  once the owner asks. Production's check is next.
+- **2026-11-28:** §7.5, step 5 planned (the owner said Start step 5), in
+  two PRs as the owner answered: 5a, managing, now; 5b, a contract's end,
+  after it. Settling early either way, picked each time: received in
+  cash or by bank transfer, or taken by the next payroll in one line.
+  Moving the next installment to a later payroll month only. `DESIGN.md`
+  §5.5, Managing a salary advance (baf6ffe2).
+- **2026-11-28:** #453 in production: the deploy READY on 1b9e2b94, CI on
+  main green, and no runtime errors. Its migration finished: how many
+  installments are taken and when it was repaid are there, with the check
+  that holds them. No salary advances yet, and no payroll month approved.
+- **2026-11-28:** §7.5 step 5a built (#454): settling a salary advance
+  early, received or by the next payroll, and moving its next
+  installment to a later payroll month, on the profile's card, with
+  Manage salary advances. 57 controls, a flow of 46 checks in English and
+  Arabic, and the full check clean. 5b, a contract's end, is next once
+  the owner asks.
+- **2026-11-28:** Codex's three findings on #454 fixed: managing is checked
+  against all the dialog showed, how it's settled and the month its next
+  is due in too; neither dialog stays open on one read again repaid; and
+  asking counts all that's left of one settled by the next payroll among
+  the other debts.

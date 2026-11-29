@@ -154,6 +154,8 @@ describe("the profile's card", () => {
         expect(balanceOf({ ...repaying, taken: 2 }, { year: 2026, month: 12 })).toEqual({
             id: "sa1", amountMinor: toMinor(10_000.01), months: 6, taken: 2, paidMinor: 333332, leftMinor: toMinor(10_000.01) - 333332,
             approvedOn: "2026-11-28", repaid: false, next: { year: 2027, month: 1, number: 3, amountMinor: 166666 },
+            // Settling early and moving the next installment (§7.5, step 5a): lib/salary-advance-manage.test.ts.
+            settled: null, moveTo: expect.any(Array),
         })
     })
 

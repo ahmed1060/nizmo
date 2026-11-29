@@ -10,10 +10,10 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { assertStepUp } from "@/lib/step-up"
 import { optional } from "@/lib/notice"
 import {
-    advanceCheck, approvalCheck, consentWords, largestInstallment, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
+    advanceCheck, approvalCheck, consentWords, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
     type AdvanceApproval, type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type ApprovalCheck, type ApprovalClosed, type ApprovalDraft, type PayrollMonth,
 } from "@/lib/salary-advance"
-import { balanceOf, inCardOrder, type AdvanceBalance } from "@/lib/salary-advance-repay"
+import { balanceOf, inCardOrder, monthlyTake, type AdvanceBalance } from "@/lib/salary-advance-repay"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import { companyHasModule } from "./company-package"
@@ -118,9 +118,12 @@ export class SalaryAdvanceService {
         const open = await db.salaryAdvance.findMany({
             where: { userId, OR: OPEN, ...(exceptId ? { id: { not: exceptId } } : {}) },
             orderBy: { createdAt: "desc" },
-            select: { amount: true, months: true, status: true },
+            select: { amount: true, months: true, status: true, installmentsPaid: true, settleBy: true },
         })
-        const installmentsMinor = open.reduce((sum, a) => sum + largestInstallment(toMinor(a.amount.toString()), a.months), 0)
+        // Settled early by the next payroll, all that's left is a month's (§7.5, step 5a, PR 454).
+        const installmentsMinor = open.reduce((sum, a) => sum + monthlyTake({
+            amountMinor: toMinor(a.amount.toString()), months: a.months, taken: a.installmentsPaid, rest: a.settleBy === "PAYROLL",
+        }), 0)
         const otherDebtsMinor = otherDebtsOf({ owedMinor, netMinor, recoveryPercent: person.company.debtRecoveryPercent, installmentsMinor })
 
         // The months worked first count from the contract's start: their first hiring.
@@ -354,15 +357,20 @@ export class SalaryAdvanceService {
      * Their profile's card (LATER_CHANGES_PLAN.md §7.5, step 4; DESIGN.md
      * §5.5, Paying back a salary advance): each approved one of their
      * company's, with what's paid back, what's left and the next installment,
-     * due the payroll month after the company's last approved. Those being
-     * paid back first. Waiting ones are on the Requests page alone.
+     * due the payroll month after the company's last approved, or the one
+     * it's moved to. Settled early, how and when, and what was left; and the
+     * months its next installment may be moved to (step 5a, PR 454). Those
+     * being paid back first. Waiting ones are on the Requests page alone.
      */
     static async balance(userId: string): Promise<{ advances: AdvanceBalance[] }> {
         const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
         if (!person?.companyId || !person.company) return { advances: [] }
         const rows = await prisma.salaryAdvance.findMany({
             where: { userId, companyId: person.companyId, status: "APPROVED" },
-            select: { id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true },
+            select: {
+                id: true, amount: true, months: true, firstYear: true, firstMonth: true, installmentsPaid: true, decidedAt: true,
+                movedYear: true, movedMonth: true, settleBy: true, settledAt: true, settledFrom: true,
+            },
         })
         if (rows.length === 0) return { advances: [] }
         const last = await prisma.payrollRun.findFirst({
@@ -375,8 +383,10 @@ export class SalaryAdvanceService {
             advances: inCardOrder(rows.map(r => balanceOf({
                 id: r.id, amountMinor: toMinor(r.amount.toString()), months: r.months, taken: r.installmentsPaid,
                 first: { year: r.firstYear, month: r.firstMonth },
-                // Decided exactly when approved, as the table holds it.
+                moved: r.movedYear !== null && r.movedMonth !== null ? { year: r.movedYear, month: r.movedMonth } : null,
+                // Decided exactly when approved, and settled all at once, as the table holds them.
                 approvedOn: calendarDateStr(r.decidedAt!, zone),
+                settled: r.settleBy ? { by: r.settleBy, on: calendarDateStr(r.settledAt!, zone), from: r.settledFrom! } : null,
             }, last))),
         }
     }

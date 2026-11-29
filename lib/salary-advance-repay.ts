@@ -12,7 +12,7 @@
  */
 
 import type { Minor } from "./payroll"
-import type { PayrollMonth } from "./salary-advance"
+import { largestInstallment, type PayrollMonth } from "./salary-advance"
 
 /** How a payslip line is traced back to the salary advance it pays back. */
 export const SALARY_ADVANCE_SOURCE = "SALARY_ADVANCE"
@@ -29,40 +29,102 @@ export function paidBack(amountMinor: Minor, months: number, taken: number): Min
     return Math.floor(amountMinor / months) * Math.max(0, taken)
 }
 
-/** An installment a payslip takes: which salary advance's, which one of how many, and how much. */
-export type AdvanceInstallment = { advanceId: string; number: number; of: number; amountMinor: Minor }
+/**
+ * An installment a payslip takes: which salary advance's, which one of how
+ * many, and how much. Settled early by payroll, it's all that's left, from
+ * `number` to `to` (§7.5, step 5a, PR 454).
+ */
+export type AdvanceInstallment = { advanceId: string; number: number; to?: number; of: number; amountMinor: Minor }
 
 /**
  * Its line's label as the payslip keeps it, in English, as every line's is:
  * the payslip says it in its own language by its source (lib/payslip-line-label.ts),
  * reading the numbers back from it.
  */
-export const installmentLabel = (number: number, of: number) => `Salary advance, installment ${number} of ${of}`
+export const installmentLabel = (number: number, of: number, to = number) => to > number
+    ? `Salary advance, installments ${number} to ${to} of ${of}`
+    : `Salary advance, installment ${number} of ${of}`
 
-/** The numbers back from a kept label, or null for one that isn't an installment's. */
-export function installmentOfLabel(label: string): { number: number; of: number } | null {
-    const m = /^Salary advance, installment (\d+) of (\d+)$/.exec(label)
-    if (!m) return null
-    const number = Number(m[1]), of = Number(m[2])
-    return number >= 1 && number <= of ? { number, of } : null
+/**
+ * The numbers back from a kept label, or null for one that isn't an
+ * installment's: one installment, or, settled early by payroll, those from
+ * `number` to `to`.
+ */
+export function installmentOfLabel(label: string): { number: number; to?: number; of: number } | null {
+    const one = /^Salary advance, installment (\d+) of (\d+)$/.exec(label)
+    if (one) {
+        const number = Number(one[1]), of = Number(one[2])
+        return number >= 1 && number <= of ? { number, of } : null
+    }
+    const rest = /^Salary advance, installments (\d+) to (\d+) of (\d+)$/.exec(label)
+    if (!rest) return null
+    const number = Number(rest[1]), to = Number(rest[2]), of = Number(rest[3])
+    return number >= 1 && number < to && to <= of ? { number, to, of } : null
 }
 
 const indexOf = (m: PayrollMonth) => m.year * 12 + m.month - 1
 
-/** A salary advance being paid back, as a month's payroll reads it. */
-export type Repaying = { id: string; amountMinor: Minor; months: number; taken: number; first: PayrollMonth }
+/**
+ * A salary advance being paid back, as a month's payroll reads it: the month
+ * its next installment is moved to, if it was, and whether it's settled early
+ * by payroll (§7.5, step 5a, PR 454).
+ */
+export type Repaying = { id: string; amountMinor: Minor; months: number; taken: number; first: PayrollMonth; moved?: PayrollMonth | null; rest?: boolean }
+
+/** No installment is taken before it: the month its next was moved to, or its first. */
+const fromMonth = (advance: Pick<Repaying, "first" | "moved">) => advance.moved ?? advance.first
 
 /**
  * The installment a month's payroll takes of one salary advance: the next one
- * not taken yet, from its first month. None before its first month, and none
- * once all are taken. A month that took none, such as one they were left out
- * of, or one approved before paying back was built, leaves it for the next.
+ * not taken yet, from its first month, or the month its next was moved to.
+ * None before then, and none once all are taken. A month that took none, such
+ * as one they were left out of, or one approved before paying back was built,
+ * leaves it for the next. Settled early by payroll, it's all that's left.
  */
 export function dueInstallment(advance: Repaying, month: PayrollMonth): AdvanceInstallment | null {
-    if (indexOf(month) < indexOf(advance.first)) return null
+    if (indexOf(month) < indexOf(fromMonth(advance))) return null
     if (advance.taken >= advance.months) return null
     const number = advance.taken + 1
+    if (advance.rest && number < advance.months) {
+        return { advanceId: advance.id, number, to: advance.months, of: advance.months, amountMinor: advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) }
+    }
     return { advanceId: advance.id, number, of: advance.months, amountMinor: installmentAmount(advance.amountMinor, advance.months, number) }
+}
+
+/**
+ * What a month takes of one still open, among their other debts when another
+ * is asked for or approved: its largest installment, or, settled early by the
+ * next payroll, all that's left (§7.5, step 5a, PR 454; Codex review).
+ */
+export function monthlyTake(advance: { amountMinor: Minor; months: number; taken: number; rest: boolean }): Minor {
+    return advance.rest ? advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken) : largestInstallment(advance.amountMinor, advance.months)
+}
+
+/** How a salary advance may be settled early: received, or by the next payroll (§7.5, step 5a, PR 454). */
+export const SETTLE_WAYS = ["CASH", "BANK_TRANSFER", "PAYROLL"] as const
+export type SettleWay = typeof SETTLE_WAYS[number]
+
+/** What's wrong with how it's settled, as said under its choice; null where it's one of the three. */
+export const settleCheck = (by: string): "salary_advance_settle_missing" | null =>
+    (SETTLE_WAYS as readonly string[]).includes(by) ? null : "salary_advance_settle_missing"
+
+const plus = (m: PayrollMonth, n: number): PayrollMonth => {
+    const i = indexOf(m) + n
+    return { year: Math.floor(i / 12), month: (i % 12) + 1 }
+}
+
+/**
+ * The payroll months its next installment may be moved to (§7.5, step 5a,
+ * PR 454): the 12 from the first it may be taken in, which is the month after
+ * the company's last approved payroll and never before its first
+ * installment's, without the one it's due in. Moved back, a move is undone.
+ * None once it's repaid.
+ */
+export function moveMonths(advance: Pick<Repaying, "taken" | "months" | "first" | "moved">, lastApproved: PayrollMonth | null): PayrollMonth[] {
+    if (advance.taken >= advance.months) return []
+    const from = nextPayrollMonth(advance.first, lastApproved)
+    const due = indexOf(nextPayrollMonth(fromMonth(advance), lastApproved))
+    return Array.from({ length: 12 }, (_, n) => plus(from, n)).filter(m => indexOf(m) !== due)
 }
 
 /**
@@ -75,36 +137,54 @@ export function nextPayrollMonth(first: PayrollMonth, lastApproved: PayrollMonth
     return indexOf(after) > indexOf(first) ? after : first
 }
 
+/** How one was settled early, as kept: how, the day, and the installment it settled from. */
+export type Settled = { by: SettleWay; on: string; from: number }
+
 /** One approved salary advance as their profile's card shows it. */
 export type AdvanceBalance = {
     id: string
     amountMinor: Minor
     months: number
+    /** The installments payslips took; settled early, those before it was. */
     taken: number
+    /** What they came to. */
     paidMinor: Minor
     leftMinor: Minor
     /** The calendar day it was approved, in the company's calendar: "2026-11-28". */
     approvedOn: string
     repaid: boolean
-    /** While it's being paid back: the next installment, and the payroll month it's due in. */
-    next: (PayrollMonth & { number: number; amountMinor: Minor }) | null
+    /** While it's being paid back: the next installment, and the payroll month it's due in; all that's left, from `number` to `to`, settled by payroll. */
+    next: (PayrollMonth & { number: number; to?: number; amountMinor: Minor }) | null
+    /** Settled early: how, the day, and what was left when it was. */
+    settled: { by: SettleWay; on: string; amountMinor: Minor } | null
+    /** The payroll months its next installment may be moved to; none once repaid. */
+    moveTo: PayrollMonth[]
 }
 
-/** What's paid back, what's left and the next installment of one approved salary advance. */
-export function balanceOf(advance: Repaying & { approvedOn: string }, lastApproved: PayrollMonth | null): AdvanceBalance {
-    const paidMinor = paidBack(advance.amountMinor, advance.months, advance.taken)
+/**
+ * What's paid back, what's left and the next installment of one approved
+ * salary advance. Settled early, what payslips took before it was, and what
+ * was left then (§7.5, step 5a, PR 454).
+ */
+export function balanceOf(advance: Repaying & { approvedOn: string; settled?: Settled | null }, lastApproved: PayrollMonth | null): AdvanceBalance {
+    const settled = advance.settled ?? null
     const repaid = advance.taken >= advance.months
-    const due = repaid ? null : nextPayrollMonth(advance.first, lastApproved)
+    const before = settled ? settled.from - 1 : Math.min(advance.taken, advance.months)
+    const paidMinor = paidBack(advance.amountMinor, advance.months, before)
+    const due = repaid ? null : nextPayrollMonth(fromMonth(advance), lastApproved)
+    const installment = due && dueInstallment({ ...advance, rest: settled?.by === "PAYROLL" }, due)
     return {
         id: advance.id,
         amountMinor: advance.amountMinor,
         months: advance.months,
-        taken: Math.min(advance.taken, advance.months),
+        taken: before,
         paidMinor,
-        leftMinor: advance.amountMinor - paidMinor,
+        leftMinor: repaid ? 0 : advance.amountMinor - paidBack(advance.amountMinor, advance.months, advance.taken),
         approvedOn: advance.approvedOn,
         repaid,
-        next: due && { ...due, number: advance.taken + 1, amountMinor: installmentAmount(advance.amountMinor, advance.months, advance.taken + 1) },
+        next: due && installment && { ...due, number: installment.number, ...(installment.to ? { to: installment.to } : {}), amountMinor: installment.amountMinor },
+        settled: settled && { by: settled.by, on: settled.on, amountMinor: advance.amountMinor - paidMinor },
+        moveTo: moveMonths(advance, lastApproved),
     }
 }
 

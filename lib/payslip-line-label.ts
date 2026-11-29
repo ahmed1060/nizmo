@@ -6,7 +6,8 @@ import { installmentOfLabel, SALARY_ADVANCE_SOURCE } from "@/lib/salary-advance-
  * What a payslip line is called, in the page's language, where Nizmo named
  * it: attendance's lines by their category, and income tax and social
  * insurance (LATER_CHANGES_PLAN.md §7.12, PR 440), and a salary advance's
- * installment, its numbers in the page's digits (§7.5, step 4). Everything
+ * installment, its numbers in the page's digits (§7.5, step 4), or, settled
+ * early by payroll, the installments from and to it took (step 5a, PR 454). Everything
  * else as it was stored, which for a company's own deduction is the name it
  * gave it.
  */
@@ -19,6 +20,7 @@ export function payslipLineLabel(
         const of = installmentOfLabel(line.label)
         if (!of) return line.label
         const digits = (n: number) => n.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")
+        if (of.to) return t("payslip_line_salary_advance_rest").replace("{n}", digits(of.number)).replace("{to}", digits(of.to)).replace("{m}", digits(of.of)) || line.label
         return t("payslip_line_salary_advance").replace("{n}", digits(of.number)).replace("{m}", digits(of.of)) || line.label
     }
     if (line.source === "ATTENDANCE" && line.sourceId) return t(`attpay_line_${line.sourceId}` as TranslationKey) || line.label

@@ -207,12 +207,13 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
     // pay after them, and taken in full, the owner's choice (27 November).
     // Unlike recovery it isn't capped by the net: more than is there floors
     // the net at 0 and the rest is carried, as any deduction's excess is. Not
-    // from someone left out of the month, so the next month takes it.
+    // from someone left out of the month, so the next month takes it. Settled
+    // early by payroll (step 5a, PR 454), it's one line for all that's left.
     if (!person.exclusion && person.advanceInstallments?.length) {
         for (const installment of person.advanceInstallments) {
             lines.push({
                 kind: "DEDUCTION",
-                label: installmentLabel(installment.number, installment.of),
+                label: installmentLabel(installment.number, installment.of, installment.to),
                 amountMinor: installment.amountMinor,
                 source: SALARY_ADVANCE_SOURCE,
                 sourceId: installment.advanceId,
