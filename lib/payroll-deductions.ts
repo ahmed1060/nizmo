@@ -116,6 +116,35 @@ export function deductionLines(baseMinor: Minor, rules: PayrollDeductionRule[]):
     return lines
 }
 
+/**
+ * A deduction a final settlement took (LATER_CHANGES_PLAN.md §7.12, step 9c),
+ * as it's kept with it: where it came from, its English label as a payslip
+ * line's is, and the amount in major units.
+ */
+export interface KeptDeduction {
+    source: string
+    sourceId: string
+    label: string
+    amount: number
+}
+
+/** What a settlement kept, as stored with it: none for one made before. */
+export function deductionsOf(stored: unknown): KeptDeduction[] {
+    if (!Array.isArray(stored)) return []
+    return stored.filter((d): d is KeptDeduction =>
+        !!d
+        && typeof (d as KeptDeduction).source === "string"
+        && typeof (d as KeptDeduction).sourceId === "string"
+        && typeof (d as KeptDeduction).label === "string"
+        && typeof (d as KeptDeduction).amount === "number")
+        .map(d => ({ source: d.source, sourceId: d.sourceId, label: d.label, amount: d.amount }))
+}
+
+/** A deduction in an email's words: income tax and social insurance as words, the company's own as it named them. */
+export function deductionWords(line: { source: string; label: string }): string {
+    return line.source === PAYROLL_DEDUCTION_SOURCES.OTHER ? line.label : line.label.toLowerCase()
+}
+
 /** One of the company's own, as the card holds it: what's typed. */
 export interface DeductionDraft {
     id?: string

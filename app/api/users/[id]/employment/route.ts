@@ -79,6 +79,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
                 payable: toMajor(preview.payableMinor),
+                // Each payroll deduction it takes, named as on a payslip (§7.12, step 9c).
+                payrollDeductions: preview.payrollDeductions.map(l => ({ source: l.source, label: l.label, amount: toMajor(l.amountMinor) })),
                 // What's left of their salary advances, what it takes as picked, and what stays owed (§7.5, step 5b).
                 salaryAdvances: {
                     way: preview.salaryAdvances.way,
@@ -173,6 +175,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             salaryAdvances: typeof json?.salaryAdvances === 'string' && json.salaryAdvances.length <= 10 ? json.salaryAdvances : null,
             // And what's left of them as End contract showed it, compared as it's recorded (Codex review on PR 455).
             salaryAdvancesLeft: typeof json?.salaryAdvancesLeft === 'number' && Number.isFinite(json.salaryAdvancesLeft) && json.salaryAdvancesLeft >= 0 ? toMinor(json.salaryAdvancesLeft) : null,
+            // What its payroll deductions came to as End contract showed them, compared as they're read (§7.12, step 9c).
+            payrollDeductionsShown: typeof json?.payrollDeductionsShown === 'number' && Number.isFinite(json.payrollDeductionsShown) && json.payrollDeductionsShown >= 0 ? toMinor(json.payrollDeductionsShown) : null,
         })
 
         return ApiResponse.success({
@@ -224,6 +228,10 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         // Or they changed while it was worked out: an installment taken, or one settled.
         if (message === "SALARY_ADVANCES_CHANGED") {
             return ApiResponse.refused(409, "Their salary advances changed while this was worked out. Try again.", "SALARY_ADVANCES_CHANGED")
+        }
+        // Their payroll deductions changed while it was worked out (§7.12, step 9c).
+        if (message === "PAYROLL_DEDUCTIONS_CHANGED") {
+            return ApiResponse.refused(409, "The payroll deductions changed while this was worked out. Try again.", "PAYROLL_DEDUCTIONS_CHANGED")
         }
         if (message === "USER_HAS_NO_COMPANY") {
             return ApiResponse.refused(400, "This account belongs to no company, so there is nobody to settle with.", "USER_HAS_NO_COMPANY")

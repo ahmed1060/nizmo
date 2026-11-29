@@ -35,6 +35,7 @@ const PAYSLIP = {
 const SETTLEMENT = {
     person: { firstName: "Rami", lastName: "Nabil", email: "r@x.test" }, company, lastWorkingDay: "2026-10-15", dueDate: "2026-10-22",
     earned: 6000, paid: 2000, net: 4000, debtRecovered: 500, payable: 3500, direction: "COMPANY_OWES", status: "ISSUED", reason: "Resigned", emailedAt: null,
+    payrollDeductions: [],
 }
 const refused = (status: number) => ({ error: Object.assign(new Error("Request failed"), { status, info: { error: status === 500 ? "Database unavailable" : "Not found" } }) })
 const amount = (n: number, locale = "en-EG") => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -186,6 +187,22 @@ describe("a settlement statement", () => {
         expect(doc).toContain(`<span>${en.doc_debt_recovered}</span><bdi class="ui-doc-amount">−${amount(500)}</bdi>`)
         expect(doc).toContain(`<div class="ui-doc-line ui-doc-total"><span>${en.doc_payable}</span><bdi class="ui-doc-amount">${amount(3500)}</bdi></div>`)
         expect(doc).toContain(`${en.doc_reason}: Resigned`)
+    })
+
+    it("takes each payroll deduction before the net, named as on a payslip (§7.12, step 9c)", async () => {
+        const payrollDeductions = [
+            { source: "INCOME_TAX", sourceId: "tax", label: "Income tax", amount: 600 },
+            { source: "PAYROLL_DEDUCTION", sourceId: "union", label: "Union fee", amount: 200 },
+        ]
+        const doc = sheet(await settlement({ shown: { data: { data: { ...SETTLEMENT, payrollDeductions } } } }))
+        expect(doc).toContain(`<span>${en.payslip_line_income_tax}</span><bdi class="ui-doc-amount">−${amount(600)}</bdi>`)
+        expect(doc).toContain(`<span>Union fee</span><bdi class="ui-doc-amount">−${amount(200)}</bdi>`)
+        expect(doc.indexOf("Union fee")).toBeGreaterThan(doc.indexOf(en.doc_already_paid))
+        expect(doc.indexOf("Union fee")).toBeLessThan(doc.indexOf(`<span>${en.doc_net}</span>`))
+        const arabic = sheet(await settlement({ shown: { data: { data: { ...SETTLEMENT, payrollDeductions } } }, locale: "ar" }))
+        expect(arabic).toContain(`<span>${ar.payslip_line_income_tax}</span><bdi class="ui-doc-amount">−${amount(600, "ar-EG")}</bdi>`)
+        // None taken, none shown.
+        expect(sheet(await settlement())).not.toContain(en.payslip_line_income_tax)
     })
 
     it("says who owes whom in words, in the colour of what it means for the person", async () => {

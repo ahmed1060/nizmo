@@ -8,6 +8,7 @@ import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
 import { personName, type PersonNames } from '@/lib/names'
+import { payslipLineLabel } from '@/lib/payslip-line-label'
 import { useToast } from '@/context/ToastContext'
 import { useCan } from '@/lib/useCan'
 
@@ -31,6 +32,8 @@ type Doc = {
     earned: number
     /** Attendance after the leaving month's payroll closed (LATER_CHANGES_PLAN.md §7.10, PR 430). */
     attendance?: number
+    /** Each payroll deduction it took, by the days worked (LATER_CHANGES_PLAN.md §7.12, step 9c). */
+    payrollDeductions: { source: string; sourceId: string; label: string; amount: number }[]
     paid: number
     net: number
     debtRecovered: number
@@ -136,6 +139,8 @@ export default function SettlementDocumentPage() {
                     <DocLine label={t('doc_already_paid')} amount={money(doc.paid)} minus={doc.paid !== 0} />
                     {/* The days after the leaving month's payroll closed, which that month didn't count (PR 430). */}
                     {!!doc.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(doc.attendance))} minus={doc.attendance < 0} />}
+                    {/* Each payroll deduction it took, by the days worked, named as on a payslip (§7.12, step 9c). */}
+                    {doc.payrollDeductions.map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                     <DocTotal label={t('doc_net')} amount={money(doc.net)} />
                 </DocGroup>
 

@@ -21,6 +21,9 @@ import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { ownerIn } from "@/lib/owners"
 import { advanceTakes, endCheck, leftOf, type EndWay } from "@/lib/salary-advance-repay"
 import { AuditLogService } from "./audit-log.service"
+import { deductionLines, deductionsKept, peopleKept, rulesFor, type PayrollDeductionRule } from "@/lib/payroll-deductions"
+import { PayrollDeductionService } from "./payroll-deduction.service"
+import { PersonDeductionService } from "./person-deduction.service"
 
 /** A salary advance being paid back, as ending a contract reads it: what's left of it, the one approved first first (§7.5, step 5b). */
 type BeingPaid = { id: string; amount: Prisma.Decimal; months: number; installmentsPaid: number; atEnd: string | null; atEndTaken: Prisma.Decimal | null; decidedAt: Date | null }
@@ -226,10 +229,15 @@ export class SettlementService {
         const periods = await prisma.ownerPeriod.findMany({ where: { userId }, select: { id: true, startsAt: true, endsAt: true } })
         const owner = ownerIn(periods, `${year}-${String(month).padStart(2, "0")}`)
         const paid = owner ? { source: "OWNER" as const } : await this.paidForMonth(userId, year, month)
-        // The inference, kept for the two cases where nothing can be read.
-        const assumedMinor = paidDays === 0
+        // Their payroll deductions for the month, as a payslip for it takes them (LATER_CHANGES_PLAN.md §7.12,
+        // step 9c): none for an owner's month, with no salary to take them from.
+        const payrollDeductions = owner || !companyId ? [] : await this.deductionsFor(companyId, userId, year, month)
+        // The inference, kept for the two cases where nothing can be read: paid as a payslip pays, after its
+        // deductions, so none of them comes back to them (step 9c).
+        const assumedGrossMinor = paidDays === 0
             ? 0
             : valueDaysIn(year, month, paidDays, rates[rates.length - 1].monthlyMinor)
+        const assumedMinor = assumedGrossMinor - deductionLines(assumedGrossMinor, payrollDeductions).reduce((sum, l) => sum + l.amountMinor, 0)
         const paidMinor = paid.source === "PAYSLIP" ? paid.minor : assumedMinor
 
         // Attendance after the leaving month's payroll closes (LATER_CHANGES_PLAN.md
@@ -246,7 +254,7 @@ export class SettlementService {
         // no settlement (Codex review on PR 430).
         const leavingClose = companyId ? (await PayrollPeriodService.periodOf(prisma, companyId, leaving.year, leaving.month)).to : null
         const attendanceMinor = counted?.minor ?? 0
-        const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor })
+        const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions })
 
         // I1: the settlement is the last moment either side can be made whole,
         // and it was the one moment the system did not look. A leaver owing
@@ -301,6 +309,8 @@ export class SettlementService {
             // should resolve before signing anything. Or none of them: an
             // owner's month, with no salary to settle.
             paidSource: paid.source,
+            /** The deductions it was worked out with, read again holding the company as it's made (step 9c). */
+            payrollDeductionRules: payrollDeductions,
             dueDate,
             /** What they still hold of a cash advance, which becomes a debt; in debtsOutstandingMinor too. */
             cashAdvanceHeldMinor: heldMinor,
@@ -320,6 +330,21 @@ export class SettlementService {
             /** What actually gets paid once the debts, and what it takes of their salary advances, are taken. Never below zero. */
             payableMinor: Math.max(0, preview.netMinor) - recovery.totalMinor - advanceTakenMinor,
         }
+    }
+
+    /**
+     * Their payroll deductions for a month, as its payslip takes them
+     * (LATER_CHANGES_PLAN.md §7.12, step 9c): as the month was approved with,
+     * where it was, so what a paid payslip took and what the settlement takes
+     * are alike; otherwise as they are, their own in the company's place.
+     */
+    private static async deductionsFor(companyId: string, userId: string, year: number, month: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<PayrollDeductionRule[]> {
+        const run = await db.payrollRun.findUnique({
+            where: { companyId_month_year: { companyId, month, year } },
+            select: { status: true, payrollDeductions: true, personDeductions: true },
+        })
+        if (run && run.status !== "DRAFT") return rulesFor(deductionsKept(run.payrollDeductions), peopleKept(run.personDeductions).get(userId))
+        return rulesFor(await PayrollDeductionService.rules(companyId, db), (await PersonDeductionService.settings(companyId, db)).get(userId))
     }
 
     /** Everything this person still owes, as the recovery planner needs it. */
@@ -378,6 +403,13 @@ export class SettlementService {
          * nobody saw (Codex review on PR 455).
          */
         salaryAdvancesLeft?: number | null
+        /**
+         * What its payroll deductions came to as End contract showed them, in
+         * minor units, none if it showed none (LATER_CHANGES_PLAN.md §7.12,
+         * step 9c): ending is refused as changed unless it's what they come to
+         * as they're read, holding the company.
+         */
+        payrollDeductionsShown?: number | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -443,6 +475,18 @@ export class SettlementService {
                 }
             }
 
+            // Their payroll deductions read again holding the company (LATER_CHANGES_PLAN.md §7.12, step 9c), as
+            // saving them holds it: changed while this was worked out, it's worked out again. Shared, as a
+            // month's approval holds it, after the months' locks and before the person's row.
+            if (preview.settles) {
+                await tx.$executeRaw`SELECT 1 FROM "Company" WHERE id = ${companyId} FOR SHARE`
+                const now = await this.deductionsFor(companyId, input.userId, preview.year, preview.month, tx)
+                if (JSON.stringify(now) !== JSON.stringify(preview.payrollDeductionRules)) throw new Error("PAYROLL_DEDUCTIONS_CHANGED")
+                // And as End contract showed them: worked out afresh here, a change since would otherwise end it
+                // with figures nobody saw.
+                if ((input.payrollDeductionsShown ?? 0) !== preview.payrollDeductionsMinor) throw new Error("PAYROLL_DEDUCTIONS_CHANGED")
+            }
+
             // Their salary advances being paid back, held and read again as the settlement counted them (§7.5,
             // step 5b), after the months' locks as a month's approval holds them: one an approval took an
             // installment of, or that was settled, meanwhile isn't settled with figures that aren't its own.
@@ -495,6 +539,8 @@ export class SettlementService {
                     debtRecoveredAmount: toMajor(preview.debtRecoveredMinor),
                     salaryAdvanceTakenAmount: toMajor(preview.salaryAdvances.takenMinor),
                     salaryAdvanceOwedAmount: toMajor(preview.salaryAdvances.owedMinor),
+                    // Each payroll deduction it took, kept as it was taken (§7.12, step 9c).
+                    payrollDeductions: preview.payrollDeductions.map(l => ({ source: l.source, sourceId: l.sourceId, label: l.label, amount: toMajor(l.amountMinor) })),
                     dueDate: preview.dueDate,
                     reason: input.reason ?? null,
                     createdById: input.createdById ?? null,

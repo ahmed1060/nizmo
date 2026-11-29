@@ -37,7 +37,9 @@ export class PayrollDeductionService {
     static async rules(companyId: string, db: Prisma.TransactionClient = prisma): Promise<PayrollDeductionRule[]> {
         const rows = await db.payrollDeduction.findMany({
             where: { companyId },
-            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            // The id last, so two saved together always come back alike: a final settlement reads them again
+            // holding the company and compares (LATER_CHANGES_PLAN.md §7.12, step 9c).
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         })
         return rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, basis: r.basis, value: Number(r.value), sortOrder: r.sortOrder }))
     }

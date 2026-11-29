@@ -10,6 +10,7 @@ import { apiErrorText } from '@/lib/api-error-text'
 import { accessEndsNow, dayLabel, endContractRefusal, handoffRefusal, lastDayErrors, TEAM_LEADERS, undecidedDays, type Ending, type Settlement } from '@/lib/end-contract'
 import { countOf } from '@/lib/plural'
 import { fetcher, fetchRetrying } from '@/lib/swr-fetcher'
+import { payslipLineLabel } from '@/lib/payslip-line-label'
 import { END_WAYS, endCheck, type EndWay } from '@/lib/salary-advance-repay'
 import type { TranslationKey } from '@/lib/translations'
 import { TeamHandOffDialog, type Leader, type Person } from './TeamHandOffDialog'
@@ -131,6 +132,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
     const refusedDate = current && 'refused' in current ? t(current.refused) : undefined
     // What's left of their salary advances being paid back, asked about where there's any (§7.5, step 5b).
     const advancesLeft = preview?.settles ? (preview.salaryAdvances?.left ?? 0) : 0
+    // What its payroll deductions come to as they're shown (§7.12, step 9c).
+    const deductionsShown = preview?.settles ? (preview.payrollDeductions ?? []).reduce((sum, l) => sum + l.amount, 0) : 0
     const retry = () => { setShown(null); setAttempt(n => n + 1) }
     // Refused as unanswered, for one approved while it was open: the question
     // shows once the settlement is worked out again, and has the focus, as it
@@ -162,6 +165,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     ...(advances && { salaryAdvances: advances }),
                     // What's left of them as it's shown, so it's ended with the figures checked (Codex review on PR 455).
                     salaryAdvancesLeft: advancesLeft,
+                    // And its payroll deductions, so it's ended with the figures shown (§7.12, step 9c).
+                    payrollDeductionsShown: deductionsShown,
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
             })
@@ -389,6 +394,8 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
                 <DocLine label={t('settlement_paid')} amount={money(settlement.paid)} minus={settlement.paid !== 0} />
                 {/* The days after the leaving month's payroll closed, which that month doesn't count (LATER_CHANGES_PLAN.md §7.10, PR 430). */}
                 {!!settlement.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(settlement.attendance))} minus={settlement.attendance < 0} />}
+                {/* Their payroll deductions, by the days worked, named as on a payslip (§7.12, step 9c). */}
+                {(settlement.payrollDeductions ?? []).map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                 <DocTotal label={t('settlement_net')} amount={money(settlement.net)} />
             </DocGroup>
             {/* What can't be taken out of the settlement stays a debt, said

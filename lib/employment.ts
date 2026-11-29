@@ -2,10 +2,14 @@ import { calendarParts, startOfMonthIn, startOfDayIn, DEFAULT_TIME_ZONE } from "
 import {
     daysInMonth,
     splitMonth,
+    toMajor,
+    toMinor,
+    valueDaysIn,
     valueSegment,
     type Minor,
     type RateChange,
 } from "./payroll"
+import { deductionLines, type DeductionLine, type PayrollDeductionRule } from "./payroll-deductions"
 
 /**
  * Whether somebody was employed, and whether they were working, across a month.
@@ -376,6 +380,13 @@ export interface SettlementPreview {
     paidMinor: Minor
     /** Attendance after the leaving month's payroll closed: overtime and allowances less deductions (PR 430). */
     attendanceMinor: Minor
+    /**
+     * The payroll deductions a payslip would take for the days it pays, by the
+     * days worked (LATER_CHANGES_PLAN.md §7.12, step 9c), each a line, and
+     * what they come to.
+     */
+    payrollDeductions: DeductionLine[]
+    payrollDeductionsMinor: Minor
     /** Positive: the company owes. Negative: the person owes. */
     netMinor: Minor
     direction: SettlementDirection
@@ -418,6 +429,14 @@ export function previewSettlement(input: {
      * paid in, so the settlement counts them.
      */
     attendanceMinor?: Minor
+    /**
+     * Their payroll deductions for the month (LATER_CHANGES_PLAN.md §7.12,
+     * step 9c), their own figures in the company's place: taken as a payslip
+     * would for the days it pays, each percentage of their pay, attendance
+     * after the close included, and each fixed amount by the days worked.
+     * Against a payslip already paid, after its own, so none comes back.
+     */
+    payrollDeductions?: PayrollDeductionRule[]
 }): SettlementPreview {
     const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE
     const { year, month } = calendarParts(input.endsAt, timeZone)
@@ -446,7 +465,14 @@ export function previewSettlement(input: {
 
     const paidMinor = input.owner ? 0 : input.paidMinor ?? 0
     const attendanceMinor = input.owner ? 0 : input.attendanceMinor ?? 0
-    const netMinor = earnedMinor - paidMinor + attendanceMinor
+    // A fixed amount for the days worked out of the month's days, as the salary is. None from an owner's month,
+    // with no pay to take them from.
+    const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"
+        ? { ...rule, value: toMajor(valueDaysIn(year, month, daysWorked, toMinor(rule.value))) }
+        : rule)
+    const payrollDeductions = deductionLines(earnedMinor + attendanceMinor, rules)
+    const payrollDeductionsMinor = payrollDeductions.reduce((sum, line) => sum + line.amountMinor, 0)
+    const netMinor = earnedMinor - paidMinor + attendanceMinor - payrollDeductionsMinor
 
     return {
         year,
@@ -456,6 +482,8 @@ export function previewSettlement(input: {
         earnedMinor,
         paidMinor,
         attendanceMinor,
+        payrollDeductions,
+        payrollDeductionsMinor,
         netMinor,
         direction: netMinor > 0 ? "COMPANY_OWES" : netMinor < 0 ? "PERSON_OWES" : "SETTLED",
     }

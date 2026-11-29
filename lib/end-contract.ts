@@ -30,6 +30,8 @@ export type Settlement = {
      * §7.5, step 5b). Nothing taken until it's picked.
      */
     salaryAdvances?: { way: 'TAKE' | 'KEEP' | null; left: number; taken: number; owed: number }
+    /** Each payroll deduction it takes, by the days worked, before the net (LATER_CHANGES_PLAN.md §7.12, step 9c). */
+    payrollDeductions?: { source: string; label: string; amount: number }[]
 }
 
 /**
@@ -92,6 +94,8 @@ const REFUSED: Record<string, EndContractRefusal> = {
     // Unanswered, worked out again: one approved while End contract was open is asked about (Codex review on PR 455).
     SALARY_ADVANCES_UNANSWERED: { field: 'salaryAdvances', key: 'end_contract_advances_missing', reload: true },
     SALARY_ADVANCES_CHANGED: { key: 'end_contract_advances_changed', reload: true },
+    // Or their payroll deductions (§7.12, step 9c).
+    PAYROLL_DEDUCTIONS_CHANGED: { key: 'end_contract_changed', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },
     USER_HAS_NO_COMPANY: { key: 'end_contract_no_company' },
