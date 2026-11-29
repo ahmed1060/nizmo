@@ -47,6 +47,8 @@ const managers = (r: Role) => ["ADMIN", "SUPER_ADMIN", "TEAM_LEADER"].includes(r
 const admins = (r: Role) => ["ADMIN", "SUPER_ADMIN"].includes(r)
 
 const D = "app/(dashboard)/dashboard/"
+/** Who has the home page's overview: View tasks, and Review tasks or View employees (LATER_CHANGES_PLAN.md §7.26). */
+const overview = (p: Can) => p.can("tasks.view") && (p.can("tasks.review") || p.can("employees.view"))
 const TASK = D + "tasks/[id]/client.tsx"
 const OBL = D + "obligations/[id]/client.tsx"
 // What a person's profile shows and changes, for its view and its form (PRs 192 and 193).
@@ -92,9 +94,12 @@ const GATES: Gate[] = [
     { what: "sidebar: employees", file: "lib/side-bar.ts", uses: "employees: 'employees.view'", before: managers, now: p => p.can("employees.view") },
     { what: "sidebar: clients", file: "lib/side-bar.ts", uses: "clients: 'clients.view'", before: managers, now: p => p.can("clients.view") },
     { what: "sidebar: payroll", file: "lib/side-bar.ts", uses: "case 'payroll': return v.can('payroll.view')", before: admins, now: p => p.can("payroll.view") },
-    { what: "dashboard: overview", file: D + "page.tsx", uses: "if (can(viewer, 'tasks.view'))", before: managers, now: p => p.can("tasks.view") },
+    { what: "dashboard: overview", file: D + "page.tsx", uses: "const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))", before: managers, now: overview },
     { what: "dashboard: team title", file: D + "page.tsx", uses: "grantFor(viewer, 'tasks.view') === 'TEAM'", before: r => r === "TEAM_LEADER", now: p => p.scope("tasks.view") === "TEAM" },
-    { what: "dashboard: add employee (in the overview)", file: D + "page.tsx", uses: "const mayAdd = can(viewer, 'employees.create')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => p.can("tasks.view") && p.can("employees.create") },
+    { what: "dashboard: add employee (in the overview)", file: D + "page.tsx", uses: "const mayAdd = can(viewer, 'employees.create')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => overview(p) && p.can("employees.create") },
+    // A built-in Team Leader, who holds no Salary view, no longer sees their team's: they're pay (the owner, 29 Nov).
+    { what: "dashboard: others' bonuses and deductions (in the overview)", file: D + "page.tsx", uses: "const teamPay = pay && can(viewer, 'salary.view')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => overview(p) && p.can("salary.view") },
+    { what: "dashboard: create new task (in the overview)", file: D + "page.tsx", uses: "const mayCreateTask = tasks && can(viewer, 'tasks.create')", before: managers, now: p => overview(p) && p.can("tasks.create") },
 
     // --- Day off and payroll ---------------------------------------------------
     // On the one Requests page since UI_PLAN.md §2.3, part 2d: To review has
