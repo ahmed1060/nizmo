@@ -2872,6 +2872,10 @@ database; it was read only, to find this.
    Team Leader no longer sees their team's; on the live database only the
    Admins hold Salary view.
 3. **Create new task** is shown only to someone who may create a task.
+4. **Someone's own dashboard opens their own tasks:** its progress, its
+   chart by status and View all link to their own tasks (`?view=my`), as
+   they count. Holding View tasks, they opened the company's or the team's
+   (Codex's review on #458).
 
 Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 7 controls.
@@ -3865,3 +3869,6 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 - **2026-11-29:** §7.26, the owner's choice: others' bonuses and deductions
   on the home page need Salary view, as far as it reaches, not View
   employees. A built-in Team Leader no longer sees their team's.
+- **2026-11-29:** §7.26, Codex's review on #458: someone's own dashboard
+  links its task numbers to their own tasks, which they count, not to
+  everyone's they may see.
