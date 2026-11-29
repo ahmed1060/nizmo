@@ -2982,10 +2982,11 @@ checked when the task is reviewed.
   no client. Kept on its own, not with a task's costs: it's never linked
   to a task, then or later.
 - **A person's own money,** spent and to be paid back. The company's own
-  bills, such as rent, are added the same way (the owner, 29 November: "it
-  might be company's own bills but if it is that then it will be added
-  normally"); whether one the company paid itself is asked for too is
-  still open, below.
+  bills, such as rent, are added the same way by whoever paid them, and
+  they're paid back (the owner, 29 November: "it might be company's own
+  bills but if it is that then it will be added normally", and then "a":
+  someone paid it with their own money). A bill the company paid itself,
+  with nobody owed, isn't one of these.
 - **Who adds one:** whoever spent it, for themselves; and whoever pays
   expenses, for someone else, who is then the one paid back. Add cost asks
   who it's for only of those who may add one for someone else, with
@@ -3024,8 +3025,10 @@ checked when the task is reviewed.
    - Approve expenses and Pay expenses given to every role holding Pay
      task costs, at its scope, by their migration, as rating was given
      (§7.6).
-   - Nobody approves one they added, or one that's theirs, so no one
-     person takes one from added to paid alone.
+   - Whoever may approve expenses may approve their own too, so one
+     added by the only person who may approve isn't left waiting (the
+     owner: "that cost will be stuck"). The audit log says who approved
+     each, and whose it was.
 4. **Before it's decided:** whoever added it may change it or withdraw
    it; once approved or rejected, not.
 5. **Rejected:** with a reason, which whoever added it and whoever it's
@@ -3038,20 +3041,13 @@ checked when the task is reviewed.
    payroll is approved.
 8. **A contract's end:** one approved and not paid yet is paid on the
    final settlement, as owed to them; one still waiting is decided first.
+9. **The amount and date:** more than 0, as an expense is money spent,
+   not owed; two decimals at most, to the piastre (12.50, not 12.505);
+   the date today or before, as it's been spent already. Each said under
+   its field as it's typed, and checked again by the server.
 
-**Still open, for the owner:**
-- **The amount and date** (explained on 29 November, waiting for the
-  owner's answer): more than 0, as an expense is money spent, not owed;
-  two decimals at most, to the piastre (12.50, not 12.505); the date today
-  or before, as it's been spent already. Each said under its field as it's
-  typed, and checked again by the server.
-- **A bill the company paid itself:** suggested, Add cost asks "Paid by:
-  me / the company". One paid by the company is approved and kept, and
-  never paid back, on a payslip or from custody. One paid by someone is
-  paid back as above.
-
-**Then:** the owner checks the above, a mockup of Add cost, the Expenses
-tab and approving, and `DESIGN.md` first, then the build.
+**Then:** a mockup of Add cost, the Expenses tab and approving, for the
+owner to check, and `DESIGN.md` first, then the build.
 
 ## Not here
 
@@ -4092,3 +4088,8 @@ tab and approving, and `DESIGN.md` first, then the build.
 - **2026-11-29:** Names, step 8m (§3.1), as built: the days attendance
   changed after payroll was approved, whose payslips a send skipped, and
   the clients custody may be given for, in the page's language too.
+- **2026-11-29:** A cost with no task (§7.25), the last answers: the
+  amount and date's checks agreed; whoever may approve expenses may
+  approve their own too, so none is left waiting; a company bill is added
+  by whoever paid it and paid back to them, with no "paid by the company".
+  Nothing left open: a mockup next.
