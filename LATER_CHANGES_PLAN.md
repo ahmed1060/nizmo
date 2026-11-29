@@ -3819,3 +3819,9 @@ in the company's settings turns it on or off.
   contract showed; and Settle early and Move hold the person first, as
   ending does. The owner said merge 455; it's merged once Codex's review
   is clean.
+- **2026-11-29:** Codex's third review on #455 fixed (7af8eed6): ending
+  compares what's left of their salary advances with what End contract
+  showed, so one approved while it was open is refused as changed; and
+  Settle early and Move hold the person first, as ending does, both as an
+  update of their row does, so neither waits in a circle with a month's
+  approval. 107 controls, a flow of 56 checks, and the full check clean.
