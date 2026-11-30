@@ -4386,3 +4386,12 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     Pay back showed it skipped the check that it hadn't changed meanwhile.
     It's now needed: without it, or with one that isn't a time, it's
     refused as changed meanwhile.
+- **2026-11-30:** §7.25, step 25b-1, Codex's second pass on #462, two more
+  findings:
+  - **A code, as every payment asks.** Pay expenses is high-risk, so paying
+    one back asks for a recent authenticator code, as giving custody,
+    collecting a charge or settling a salary advance does.
+  - **What they hold, or that it couldn't be loaded.** Pay back no longer
+    takes a failed load of what they hold as holding none, which hid From
+    their custody: it says what they hold couldn't be loaded, with Try
+    again, and nothing can be paid until it has.
