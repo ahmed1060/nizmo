@@ -348,7 +348,7 @@ export const en = {
         cost_names_settings_title: "Cost names",
         cost_names_settings_hint: "What a cost can be called when it's added to a task or as an expense.",
         cost_names_list_only_label: "Only names from the saved list",
-        cost_names_list_only_hint: "When on, a cost's or an expense's name is picked from the saved list, or typed as the list has it, so a client's statement and the expenses add up under the same names. When off, any name can be typed.",
+        cost_names_list_only_hint: "When on, a cost's or an expense's name is picked from the saved list, or typed as the list has it, so a client's statement and the expenses add up under the same names. When off, any name can be typed, and one typed as a saved name is counted under it.",
         cost_names_on_list: "{names} on the saved list.",
         cost_names_none_saved: "The saved list has no cost names yet, so this can't be turned on.",
         saved_lists_title: "Saved lists",

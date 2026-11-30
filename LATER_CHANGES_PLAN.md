@@ -4346,3 +4346,13 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     Employee costs, but neither approves nor pays expenses, had no My costs
     at all: My costs only stood in for the whole page. They now have My
     costs as a tab of its own, last, and an expense's notification opens it.
+- **2026-11-30:** §7.25, the small fix for task costs the owner agreed, its
+  own PR stacked on #460: a task cost's name typed as a saved Cost name,
+  capitals and spaces aside, is linked to it and takes its spelling where
+  the company doesn't keep cost names to its list too, as an expense's
+  is, so Saved lists counts it and the statement adds it up under it. One
+  picked and typed over, typed as no saved name, as a pattern or as an
+  archived name stays as typed, with no name, and is never refused with
+  the switch off. Costs added before stay as they are. The setting's hint
+  says so: "When off, any name can be typed, and one typed as a saved
+  name is counted under it."

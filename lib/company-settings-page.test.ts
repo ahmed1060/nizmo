@@ -240,3 +240,10 @@ describe("nothing of the old frame is left", () => {
         expect(readFileSync("components/cash-advances/CashAdvancesCard.tsx", "utf8")).not.toContain("ConfirmModal")
     })
 })
+
+describe("the Cost names switch's hint (the owner, PR 460)", () => {
+    it("says a name typed as a saved one is counted under it with the switch off, in both languages", () => {
+        expect(en.cost_names_list_only_hint).toContain("When off, any name can be typed, and one typed as a saved name is counted under it.")
+        expect(ar.cost_names_list_only_hint).toContain("وعند الإيقاف، يمكن كتابة أي اسم، ويُحسب الاسم المكتوب كما هو في القائمة تحت ذلك الاسم.")
+    })
+})

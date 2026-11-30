@@ -376,6 +376,29 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
             await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 3, description: "Taxi home" }] } as any)
             expect((await db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND amount = 3`, [taskId])).rows).toEqual([{ description: "Taxi home", nameEntryId: null }])
         })
+
+        it("links a cost's name typed as a saved one where the company doesn't keep to the list, as an expense's is (the owner, PR 460)", async () => {
+            const train = await idOf("TRAIN")
+            const at = (amount: number) => db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND amount = $2`, [taskId, amount]).then(r => r.rows)
+            // Off: typed as the list has it, capitals and spaces aside, it's that name, in its words.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 11, description: "  train " }] } as any)
+            expect(await at(11)).toEqual([{ description: "TRAIN", nameEntryId: train }])
+            // Picked and then typed over, or typed as no saved name, it's kept as typed, with no name.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 12, description: "Train fare", nameEntryId: train }, { amount: 13, description: "Parking" }] } as any)
+            expect(await at(12)).toEqual([{ description: "Train fare", nameEntryId: null }])
+            expect(await at(13)).toEqual([{ description: "Parking", nameEntryId: null }])
+            // Typed as a pattern, it's not the name; typed as another list's name, neither.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 14, description: "TRAI_" }, { amount: 15, description: "Fix the door" }] } as any)
+            expect([...(await at(14)), ...(await at(15))]).toEqual([{ description: "TRAI_", nameEntryId: null }, { description: "Fix the door", nameEntryId: null }])
+            // Archived, a saved name isn't one to link to: kept as typed, and not refused.
+            await Lists.setArchived(admin, { id: train, archived: true })
+            try {
+                await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 16, description: "train" }] } as any)
+                expect(await at(16)).toEqual([{ description: "train", nameEntryId: null }])
+            } finally {
+                await Lists.setArchived(admin, { id: train, archived: false })
+            }
+        })
     })
 
     describe("filters by a saved name (5c)", () => {
