@@ -3357,7 +3357,7 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Nothing there:** where the release can't be read, the label isn't
     drawn, rather than showing a wrong number.
   - **What's new, switched off:** System settings has a switch, "Show
-    What's new", on unless the Super Admin turns it off, for all of Nizmo
+    what's new", on unless the Super Admin turns it off, for all of Nizmo
     and the sign-in page alike. Off, the dialog keeps the version, the day
     and the code, and leaves What's new out; the label and its tip stay as
     they are. It sits on its own card in the branding section, beside the

@@ -3151,7 +3151,7 @@ the dialog.
 
 **Switching What's new off:** the owner, 30 November: "I want in the option
 of the system to be able to allow enable/disable showing what is new". A
-switch on System settings, "Show What's new", on by default, for all of
+switch on System settings, "Show what's new", on by default, for all of
 Nizmo, as the owner picked over one for each company: the sign-in page has
 no company. Off, only What's new is left out of the dialog; the label, its
 tip, the version, the day and the code stay, as the owner picked. A column
