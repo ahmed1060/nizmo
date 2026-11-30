@@ -3010,7 +3010,7 @@ in the company's settings turns it on or off.
 7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
    As meant, when the employee went straight to the client?
 
-### 7.25 A cost with no task (Proposed)
+### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
 user can add a cost that is not connected to any client with a button in
@@ -3086,8 +3086,62 @@ checked when the task is reviewed.
    the date today or before, as it's been spent already. Each said under
    its field as it's typed, and checked again by the server.
 
-**Then:** a mockup of Add cost, the Expenses tab and approving, for the
-owner to check, and `DESIGN.md` first, then the build.
+**The canvas,** approved by the owner on 29 November: Add cost on the
+Costs page, the Expenses tab, Review with the receipt beside it, Reject
+with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
+(Expenses) now says.
+
+**The permissions,** in the catalogue's Costs, version 21:
+- `expenses.add_own` (code 101), for oneself only (Own), as Ask for leave
+  is: adding one's own and seeing one's own costs. It reaches nobody else,
+  so it isn't for the team or the company. Its migration gives it to every
+  role.
+- `expenses.approve` (code 102), for the team or the whole company:
+  approving and rejecting, one's own included, and seeing the Expenses tab
+  as far as it reaches.
+- `expenses.pay` (code 103), for the whole company: paying back, which
+  moves money, so high-risk, and adding one for someone else. It implies
+  `expenses.approve` for the company, as paying one means seeing it.
+- Their migration gives `expenses.approve` to every role holding
+  `tasks.pay`, at its scope, and `expenses.pay` to those holding it for the
+  whole company: Pay expenses is for the company only, so a role paying
+  its team's task costs approves its team's expenses and doesn't pay them.
+
+**The steps,** two PRs:
+1. **25a, an expense and its decision:**
+   - a table of expenses, with row-level security: whose it is, who added
+     it, the amount (more than 0, two decimals, a check of its own), the
+     date (not after the day it was added, by the company's day), what it
+     was for (up to 200 characters), the receipt (a file in the company's
+     receipts folder, on this expense only), its status (waiting,
+     approved, rejected, paid), who decided and when, and the reason;
+   - the company's Ask for receipts and its amount, new columns, off and
+     0;
+   - the three permissions and their migration;
+   - Add cost, the Expenses tab, Review (approve and reject), and My
+     costs, with changing and withdrawing one still waiting;
+   - an expense's cost name from the company's saved Cost names, as a
+     task cost's, with optional details; the Cost name filter on the
+     Expenses tab; Saved lists counting and merging expenses too (the
+     owner, 30 November);
+   - who's told, and the audit log.
+2. **25b, paying it back:** from custody (part or all, the rest in cash),
+   in cash, or on the next payslip not approved yet, as a line of its own
+   marked paid once that payroll is approved; and at a contract's end,
+   one approved and not paid on the final settlement, one waiting decided
+   first.
+3. **25c, the expenses report** (the owner, 30 November), after 25b: an
+   Expenses statement like a client's statement, for a period, with the
+   totals per cost name and each expense under its name, to print or save
+   as a PDF; and the same as an Excel sheet. Its own mockup first.
+
+Apart from these, a small fix for task costs (the owner agreed, 30
+November): a cost name typed as a saved one is linked to it even where the
+company doesn't keep cost names to its list, as an expense's is, so the
+client's statement and the filters count it. Its own PR, after #460.
+
+Each with its tests written first, a control for each rule, the flows on a
+scratch database with made-up people, and the web audit.
 
 ### 7.26 The home page's overview, for whoever manages others (Done)
 
@@ -4196,3 +4250,99 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 - **2026-11-29:** §7.26, Codex's review on #458: someone's own dashboard
   links its task numbers to their own tasks, which they count, not to
   everyone's they may see.
+- **2026-11-29:** §7.25 approved: the owner approved the canvas. Its
+  permissions (`expenses.add_own`, `expenses.approve`, `expenses.pay`, codes
+  101 to 103) and two steps, 25a (an expense and its decision) and 25b
+  (paying it back), are set out. Pay expenses is for the company only, so
+  its migration gives it only to roles paying task costs for the company.
+- **2026-11-29:** §7.25, step 25a, as it's built: Add own expenses is for
+  oneself only (Own), as Ask for leave is, not for the company, and the
+  permissions above now say so. Withdrawing one takes it away, as "It can be
+  added again" says; the audit log keeps what it was. Whoever holds Pay
+  expenses may add their own too, as Add cost offers them Myself. Approving
+  and rejecting carry the expense's last change as Review showed it, so one
+  changed meanwhile isn't decided unseen. A receipt is on one task cost or
+  one expense, never both, and the orphan sweep keeps expenses' receipts.
+- **2026-11-29:** §7.25, step 25a, the screens as built: the Costs page has
+  an Expenses tab, with a count of those waiting on its tab, for whoever
+  approves expenses or pays them back. It has search, a person and a status
+  filter, three totals (waiting, approved, and paid back this month), the
+  list, and Review. Whoever only adds their own sees My costs instead: their
+  expenses and their task costs, with Change and Withdraw on one still
+  waiting. Withdraw asks in place. Add cost is the header's main button on
+  both. Pay expenses brings "Myself" or "Someone else" in Add cost. Ask for
+  receipts is a card on the company's general settings, where cost names are
+  offered: no or yes, and from what amount. Until step 25b, "paid back this
+  month" counts by the day it was decided. A task cost now refuses a receipt
+  that's already on an expense, as an expense refuses one on a task cost.
+- **2026-11-29:** §7.25, step 25a, the owner's choice on #460: on the
+  Expenses tab, one still waiting that the viewer added has Change and
+  Withdraw beside Review, as on My costs. The server let whoever added one
+  change or withdraw it already; the tab now offers it. Whoever may approve
+  expenses still may approve their own, as before.
+- **2026-11-29:** §7.25, step 25a, Codex's review on #460, seven findings:
+  - **Pages, not a cap.** The Expenses tab and My costs listed the newest
+    500 and filtered and summed only those. The list now comes a page of 50
+    at a time, with the person, status and search asked of the server, and
+    the totals summed over everything in reach; the person filter lists
+    everyone with an expense there. My costs' Task costs come a page at a
+    time too.
+  - **One receipt, one owner, at once too.** A task cost and an expense
+    sent at the same moment with the same receipt could both take it, the
+    two tables' own unique receipts not seeing each other. Both now take a
+    lock on the receipt before asking who has it, so the second waits and
+    is refused.
+  - **No HEIC.** The receipt picker offered HEIC, which uploads refuse; it
+    offers only what can be uploaded.
+  - **Costs' package.** The expenses' addresses are Costs', as the Costs
+    page is, so a company without Costs reaches none of them.
+  - **Paid from custody.** A task cost custody paid all of shows Paid on
+    My costs, not To be paid.
+  - **Review drawn again.** Changed meanwhile, Review shows the expense as
+    it is now, so it can be decided.
+  - **The Super Admin's Add cost.** With a company picked, the Super Admin
+    has Add cost on the Expenses tab, for someone of the company only.
+- **2026-11-30:** §7.25, the owner's choices on #460, from the approved
+  mockup: an expense is named from the company's saved Cost names, as a
+  task cost is, with optional details. Where the company keeps cost names
+  to its list, the name is one of the list's; otherwise a typed name that
+  is a saved one is linked to it all the same. The Expenses tab filters by
+  cost name. Saved lists' Used counts expenses too, split in brackets for
+  cost names, and merging moves them. Added: 25c, the expenses report (a
+  statement like a client's, and Excel), after 25b; and linking typed task
+  cost names, its own PR after #460.
+- **2026-11-30:** §7.25, step 25a, Codex's second review on #460, two
+  findings:
+  - **Changed in two windows at once.** Two changes of one waiting expense
+    sent together could both be kept, the second putting back a receipt
+    the first had taken out of storage. A change now keeps to the expense
+    as it was read, and as Change showed it, else it's refused as changed
+    meanwhile, and nothing leaves storage; withdrawing too.
+  - **The waiting count.** The Expenses tab's count of those waiting stayed
+    as the page came after one was decided, added or withdrawn. The list
+    now brings the count with it, and the tab shows that one.
+- **2026-11-30:** §7.25, 25a, an expense's cost name, as built on #460:
+  - **The audit log** keeps the cost name and its details as text, not the
+    saved name's id, so an entry reads the same after the name is renamed.
+  - **The Super Admin's Cost name filter**, with no company picked, keeps
+    only the company the saved name belongs to, though another company's
+    expense is typed the same.
+  - **Saved lists' Used** shows "0 times", with no brackets, for a cost name
+    not used yet, and a task title keeps its "N times".
+  - **Add cost** checks the name and builds what it sends in two small
+    functions in `lib/expenses.ts` (`nameToSend`, `expenseBody`), and the
+    list's query in `expensesParams`, so each is tested without a browser.
+- **2026-11-30:** §7.25, step 25a, Codex's third review on #460, two
+  findings:
+  - **A receipt deleted under a new claim.** Withdrawing an expense, or
+    changing its receipt, deletes the old file once it's saved; a task cost
+    or an expense sent meanwhile with that file could pass its checks, then
+    claim it after the withdrawal, and lose the file. Deleting now takes
+    the receipt's lock, and deletes only where no cost or expense holds it
+    by then; claiming one checks, under that lock, that the file is still
+    there. Whichever goes first, the other sees it.
+  - **An expense's notification for someone with no Expenses tab.** Whoever
+    adds their own expenses and also sees Charged to clients, Custody or
+    Employee costs, but neither approves nor pays expenses, had no My costs
+    at all: My costs only stood in for the whole page. They now have My
+    costs as a tab of its own, last, and an expense's notification opens it.

@@ -154,11 +154,13 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
                 "ADMIN clients.delete", "ADMIN clients.edit", "null clients.delete", "null clients.edit",
             ].sort())
             const { rows: [employeeRole] } = await db.query(`SELECT version FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'`)
-            // Once for the renaming, once more for 5b's lists.add (CLIENTS_PLAN.md §5.10), and
-            // once for 2b's dayoff.request (UI_PLAN.md §2.3).
-            expect(employeeRole.version).toBe(4)
+            // Once for the renaming, once more for 5b's lists.add (CLIENTS_PLAN.md §5.10),
+            // once for 2b's dayoff.request (UI_PLAN.md §2.3), and once for expenses.add_own
+            // (LATER_CHANGES_PLAN.md §7.25).
+            expect(employeeRole.version).toBe(5)
             const { rows: [template] } = await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't'`)
-            expect(template.grants).toEqual([{ permission: "tasks.view", scope: "TEAM" }, { permission: "records.delete", scope: "COMPANY" }])
+            // With Add own expenses, which a later migration gives every template (LATER_CHANGES_PLAN.md §7.25).
+            expect(template.grants).toEqual([{ permission: "tasks.view", scope: "TEAM" }, { permission: "records.delete", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" }])
         })
 
         it("moves a company's own name and icon for the section to Records", async () => {
@@ -169,15 +171,16 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             const grants = async (where: string) => (await db.query(`SELECT r.id, g.permission, g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE ${where} ORDER BY 1, 2`)).rows.map(r => `${r.permission} ${r.scope}`)
             expect(await grants(`g.permission LIKE 'vendors.%'`)).toEqual([])
             // With Add list names, which 5b gives every role (CLIENTS_PLAN.md §5.10), and Ask
-            // for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3).
+            // for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3), and Add
+            // own expenses, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25).
             // And clients.manage written as its parts since PR 385.
-            expect(await grants(`r.id = 'r-0b'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY", "dayoff.request OWN", "lists.add COMPANY", "tasks.view TEAM"])
+            expect(await grants(`r.id = 'r-0b'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY", "dayoff.request OWN", "expenses.add_own OWN", "lists.add COMPANY", "tasks.view TEAM"])
             // The built-in roles the roles migration seeded with vendors.*.
             expect(await grants(`r."companyId" = 'c1' AND r."builtIn" = 'ADMIN' AND g.permission LIKE 'clients.%'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY"])
             const { rows: [template] } = await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't-0b'`)
             expect([...template.grants].sort((a: { permission: string }, b: { permission: string }) => a.permission.localeCompare(b.permission))).toEqual([
                 { permission: "clients.create", scope: "COMPANY" }, { permission: "clients.delete", scope: "COMPANY" }, { permission: "clients.edit", scope: "COMPANY" },
-                { permission: "clients.view", scope: "COMPANY" }, { permission: "tasks.view", scope: "TEAM" },
+                { permission: "clients.view", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" }, { permission: "tasks.view", scope: "TEAM" },
             ])
         })
 

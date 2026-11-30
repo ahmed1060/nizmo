@@ -19,6 +19,7 @@ import TerminalsSetupCard from '@/components/TerminalsSetupCard'
 import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
+import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
@@ -79,6 +80,9 @@ export type CompanySettings = {
     /** Whether each person sees what's left of their own permission hours (LATER_CHANGES_PLAN.md §7.18). */
     permissionLeftShown?: boolean
     ratingDetailsShown?: boolean
+    /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
+    receiptsAsked?: boolean
+    receiptFrom?: number
     moduleLabels: unknown
     moduleIcons: unknown
     logoUrl: string | null
@@ -198,6 +202,8 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         />
                         {/* What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6). */}
                         <RatingsShownCard companyId={companyId} detailsShown={company.ratingDetailsShown !== false} readOnly={readOnly} onSaved={onSaved} />
+                        {/* Ask for receipts, for a company with Costs (LATER_CHANGES_PLAN.md §7.25). */}
+                        {company.costNamesOffered && <ReceiptsAskedCard companyId={companyId} asked={!!company.receiptsAsked} from={company.receiptFrom ?? 0} readOnly={readOnly} onSaved={onSaved} />}
                     </>
                 )}
 

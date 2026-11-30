@@ -24,6 +24,7 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     ['/api/lists', 'TASKS'],            // the saved lists of cost names and task titles (CLIENTS_PLAN.md §5)
     ['/api/charges', 'COSTS'],          // a task's costs as its client's charges, as their Costs tab is (CLIENTS_PLAN.md §6)
     ['/api/cash-advances', 'COSTS'],    // employees' cash advances, which pay task costs, as their Costs tab is (CLIENTS_PLAN.md §7)
+    ['/api/expenses', 'COSTS'],         // costs with no task, as their Expenses tab and My costs are (LATER_CHANGES_PLAN.md §7.25)
 
     // --- HR ---
     ['/api/day-off-requests', 'DAY_OFF'],

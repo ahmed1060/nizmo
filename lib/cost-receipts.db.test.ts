@@ -125,6 +125,19 @@ describe.skipIf(!ADMIN_URL)("costs' receipts, in Postgres", () => {
         expect(await receipts("t1")).toEqual(before)
     })
 
+    it("refuses one already on an expense (§7.25), and saves nothing", async () => {
+        const before = await receipts("t1")
+        const onExpense = uploaded("c1/receipts/9-expense.jpg")
+        await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "receiptUrl", "updatedAt")
+            VALUES ('x1', 'c1', 'e1', 'e1', 30, '2026-11-01', 'Printer paper', $1, now())`, [onExpense])
+        try {
+            await expect(add(ehab, [{ amount: 30, description: "Paper", receiptUrl: onExpense }])).rejects.toMatchObject({ message: "COST_RECEIPT_INVALID" })
+            expect(await receipts("t1")).toEqual(before)
+        } finally {
+            await db.query(`DELETE FROM "Expense" WHERE id = 'x1'`)
+        }
+    })
+
     it("takes a Super Admin's own receipt", async () => {
         const photo = uploaded("platform/receipts/8-sa.jpg")
         await add(superAdmin, [{ amount: 15, description: "Parking", receiptUrl: photo }])
@@ -146,6 +159,69 @@ describe.skipIf(!ADMIN_URL)("costs' receipts, in Postgres", () => {
         await add(ehab, [{ amount: 300, description: "Paint", receiptUrl: uploaded("c1/receipts/9-paint.jpg") }], "t2")
         await Tasks.delete("t2", admin)
         expect(storage.removed).toEqual(["c1/receipts/9-paint.jpg"])
+    })
+
+    it("removes a receipt only where nothing holds it by then, and waits for a claim being saved (Codex on PR 460)", async () => {
+        const { removeReceipts, receiptLockKey } = await import("@/lib/services/cost-receipts")
+        // Held by a cost by the time it's removed: kept.
+        const held = uploaded("c1/receipts/20-held.jpg")
+        await add(ehab, [{ amount: 15, description: "Held", receiptUrl: held }])
+        await removeReceipts([held], "c1")
+        expect(storage.removed).toEqual([])
+        expect(storage.stored.has("c1/receipts/20-held.jpg")).toBe(true)
+        // Held by nothing: removed.
+        const loose = uploaded("c1/receipts/21-loose.jpg")
+        await removeReceipts([loose], "c1")
+        expect(storage.removed).toEqual(["c1/receipts/21-loose.jpg"])
+        // Claimed while it's being removed: the removal waits for the claim's
+        // lock, then finds it held, and keeps it.
+        const claimed = uploaded("c1/receipts/22-claimed.jpg")
+        const url = new URL(process.env.POSTGRES_PRISMA_URL!)
+        const other = new Client({ connectionString: url.toString() })
+        await other.connect()
+        try {
+            await other.query("BEGIN")
+            await other.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [receiptLockKey(claimed)])
+            const removing = removeReceipts([claimed], "c1")
+            await new Promise(r => setTimeout(r, 300))
+            await other.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, description, "receiptUrl") VALUES ('claim-1', 't1', 'e1', 9, 'Claimed', $1)`, [claimed])
+            await other.query("COMMIT")
+            await removing
+            expect(storage.removed).toEqual(["c1/receipts/21-loose.jpg"])
+            expect(storage.stored.has("c1/receipts/22-claimed.jpg")).toBe(true)
+        } finally {
+            await other.end()
+            await db.query(`DELETE FROM "TaskCost" WHERE id = 'claim-1'`)
+        }
+    })
+
+    it("refuses a receipt that's gone from storage by the time it's claimed (Codex on PR 460)", async () => {
+        const { receiptTaken } = await import("@/lib/services/cost-receipts")
+        const { prisma } = await import("@/lib/prisma")
+        const here = uploaded("c1/receipts/23-here.jpg")
+        expect(await prisma.$transaction(tx => receiptTaken(tx, [here], "c1"))).toBe(false)
+        storage.stored.delete("c1/receipts/23-here.jpg")
+        expect(await prisma.$transaction(tx => receiptTaken(tx, [here], "c1"))).toBe(true)
+    })
+
+    it("waits for a removal underway before claiming a receipt, and then refuses it (Codex on PR 460)", async () => {
+        const { receiptTaken, receiptLockKey } = await import("@/lib/services/cost-receipts")
+        const { prisma } = await import("@/lib/prisma")
+        const going = uploaded("c1/receipts/24-going.jpg")
+        const other = new Client({ connectionString: new URL(process.env.POSTGRES_PRISMA_URL!).toString() })
+        await other.connect()
+        try {
+            // Being removed: its lock taken, the file not yet gone.
+            await other.query("BEGIN")
+            await other.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [receiptLockKey(going)])
+            const claiming = prisma.$transaction(tx => receiptTaken(tx, [going], "c1"))
+            await new Promise(r => setTimeout(r, 300))
+            storage.stored.delete("c1/receipts/24-going.jpg")
+            await other.query("COMMIT")
+            expect(await claiming).toBe(true)
+        } finally {
+            await other.end()
+        }
     })
 
     it("is counted in use by the orphan sweep", async () => {

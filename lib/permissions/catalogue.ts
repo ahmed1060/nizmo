@@ -221,6 +221,16 @@ export const PERMISSIONS = {
     // (§7.8).
     "cash_advances.view":       { code: 63, module: "COSTS", scopes: TEAM_OR_COMPANY },
     "cash_advances.give":       { code: 64, module: "COSTS", scopes: COMPANY, implies: ["cash_advances.view"], highRisk: MOVES_MONEY, notOnOwn: true },
+    // A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent
+    // of their own for the company, to be paid back. Adding one's own, which
+    // is also seeing one's own costs, only ever one's own, as asking for
+    // leave is; approving and rejecting them, one's own too, so one added by
+    // the only one who may approve isn't left waiting; and paying them back,
+    // which moves money and is also adding one for someone else, for the
+    // whole company only.
+    "expenses.add_own":         { code: 101, module: "COSTS", scopes: OWN, personal: true },
+    "expenses.approve":         { code: 102, module: "COSTS", scopes: TEAM_OR_COMPANY },
+    "expenses.pay":             { code: 103, module: "COSTS", scopes: COMPANY, implies: ["expenses.approve"], highRisk: MOVES_MONEY },
 
     // --- Client portal (CLIENT_PORTAL_PLAN.md §9) ----------------------------
     // A client's tax position: what it owes on the Tax Authority's portal,
@@ -433,8 +443,13 @@ export type Permission = keyof typeof PERMISSIONS
  * 20: tasks.rate and obligations.rate (codes 99 and 100, LATER_CHANGES_PLAN.md
  * §7.6), which their own migration gives every role holding tasks.review, or
  * obligations.approve, at the same scope.
+ *
+ * 21: expenses.add_own, expenses.approve and expenses.pay (codes 101 to 103,
+ * LATER_CHANGES_PLAN.md §7.25), which their own migration gives: Add own
+ * expenses to every role, Approve expenses to every role holding tasks.pay at
+ * its scope, and Pay expenses to those holding it for the whole company.
  */
-export const CATALOGUE_VERSION = 20
+export const CATALOGUE_VERSION = 21
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

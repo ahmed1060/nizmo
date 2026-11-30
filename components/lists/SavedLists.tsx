@@ -21,7 +21,8 @@ import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 
-type Name = { id: string; name: string; archived: boolean; uses: number }
+/** `split`: a cost name's uses, on task costs and on expenses (PR 460); a task title has none. */
+type Name = { id: string; name: string; archived: boolean; uses: number; split?: { costs: number; expenses: number } }
 
 /**
  * A company's saved lists, to manage (CLIENTS_PLAN.md §5.6): its cost names
@@ -97,9 +98,19 @@ export default function SavedLists({ adding, onAddingChange }: {
         </span>
     )
     const badge = (n: Name) => n.archived && <StatusBadge tone="neutral">{t('lists_archived_badge')}</StatusBadge>
+    // A cost name's uses, with the task costs and the expenses in brackets, each only when there's one (PR 460).
+    const used = (n: Name) => {
+        if (!n.split || n.uses === 0) return countOf(t, locale, n.uses, 'times')
+        const costs = countOf(t, locale, n.split.costs, 'task_costs')
+        const expenses = countOf(t, locale, n.split.expenses, 'expenses')
+        const brackets = n.split.costs > 0 && n.split.expenses > 0
+            ? t('lists_uses_split').replace('{costs}', costs).replace('{expenses}', expenses)
+            : t('lists_uses_part').replace('{part}', n.split.expenses > 0 ? expenses : costs)
+        return <>{n.uses.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')} <span className="ui-hint">{brackets}</span></>
+    }
     const columns: Column<Name>[] = [
         { key: 'name', header: t('lists_col_name'), cell: n => <ItemTitle title={<><bdi>{n.name}</bdi>{badge(n)}</>} /> },
-        { key: 'uses', header: t('lists_col_uses'), cell: n => countOf(t, locale, n.uses, 'times') },
+        { key: 'uses', header: t('lists_col_uses'), cell: used },
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: actions },
     ]
 
@@ -143,7 +154,7 @@ export default function SavedLists({ adding, onAddingChange }: {
                             <ListCard
                                 title={<bdi>{n.name}</bdi>}
                                 status={badge(n) || undefined}
-                                details={[{ icon: ListBulletsIcon, text: countOf(t, locale, n.uses, 'times') }]}
+                                details={[{ icon: ListBulletsIcon, text: used(n) }]}
                                 foot={actions(n)}
                             />
                         )}

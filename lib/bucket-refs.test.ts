@@ -153,7 +153,7 @@ describe("the reference set covers every column that can hold a bucket path", ()
         }
     )
 
-    it("gathers all eight known sources by name", () => {
+    it("gathers all nine known sources by name", () => {
         // A hard floor independent of the heuristic.
         for (const source of [
             "prisma.user.findMany",
@@ -162,6 +162,7 @@ describe("the reference set covers every column that can hold a bucket path", ()
             "prisma.task.findMany",
             "prisma.taskCost.findMany",
             "prisma.cashAdvanceEntry.findMany",
+            "prisma.expense.findMany",
             "prisma.obligation.findMany",
             "prisma.clientRecord.findMany",
         ]) {

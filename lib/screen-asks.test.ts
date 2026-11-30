@@ -68,6 +68,8 @@ type Screen = { opens: Permission[] | "anyone"; asks: Record<string, Ask> }
 const ANYONE = "anyone" as const
 const needs = (...permissions: Permission[]): Ask => ({ needs: permissions })
 const when = (permission: Permission | Permission[], ...gates: Gate[]): Ask => ({ when: [permission].flat(), gates })
+/** The same, for a route that checks in a service file. */
+const whenIn = (routeChecks: string, permission: Permission | Permission[], ...gates: Gate[]): Ask => ({ when: [permission].flat(), gates, routeChecks })
 const superAdmin = (...gates: Gate[]): Ask => ({ superAdmin: gates })
 /** In a component the screen uses, but never sent from this screen, for the reason quoted. */
 const notHere = (...gates: Gate[]): Ask => ({ notHere: gates })
@@ -100,6 +102,10 @@ const ADVANCE_MANAGES: Gate[] = [
     "{manage && !a.repaid && (",
 ]
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
+// An expense's Change and Withdraw, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25).
+const EXPENSES = "lib/services/expense.service.ts"
+const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
+const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
 const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")
@@ -689,8 +695,9 @@ const SCREENS: Record<string, Screen> = {
         },
     },
     "costs": {
-        // Its tabs: Employee costs, Charged to clients and Cash advances (lib/side-bar.ts).
-        opens: ["tasks.pay", "charges.view", "cash_advances.view"],
+        // Its tabs: Employee costs, Charged to clients, Cash advances and Expenses (lib/side-bar.ts),
+        // or My costs for whoever adds only their own (LATER_CHANGES_PLAN.md §7.25).
+        opens: ["tasks.pay", "charges.view", "cash_advances.view", "expenses.add_own", "expenses.approve", "expenses.pay"],
         asks: {
             // Paying, from Employee costs, or with an advance given, where the server says what's owed only to whoever pays.
             "POST /api/tasks/payment/bulk": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
@@ -710,8 +717,21 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/locations": when("locations.view", ...PLACE_FILTERS),
             "GET /api/users": when("employees.view", "const asks = on && can('employees.view')"),
             "GET /api/lists": ANYONE,
+            // An expense's cost name, added to the saved list from its picker (PR 460).
+            "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
+            // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
+            "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
+                "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
+                "addsOwn: can(session.user as any, 'expenses.add_own')"),
+            "POST /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.pay"],
+                "const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')"),
+            // Changing or withdrawing one, offered where the server says whoever added it may, while it waits.
+            "PATCH /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
+            "DELETE /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
+            // Deciding one, offered where the server says Approve expenses reaches it.
+            "POST /api/expenses/[x]/decision": whenIn(EXPENSES, "expenses.approve", EXPENSE_DECIDES),
         },
     },
     "clients": {

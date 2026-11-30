@@ -199,6 +199,11 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // are by step 7's third PR, once this release's role editor is live.
         "cash_advances.view": "COMPANY",
         "cash_advances.give": "COMPANY",
+        // Expenses, a cost with no task (LATER_CHANGES_PLAN.md §7.25): an
+        // Admin adds their own, and approves and pays back their company's.
+        "expenses.add_own": "OWN",
+        "expenses.approve": "COMPANY",
+        "expenses.pay": "COMPANY",
 
         // Settings: the company's own settings, but only the tabs the Super
         // Admin chooses to show it, and none until they switch that on
@@ -289,6 +294,10 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "charges.view": "TEAM",
         // Their team's cash advances, and their own, to see (§7.7).
         "cash_advances.view": "TEAM",
+        // Their own expenses, and their team's to approve, as they pay their
+        // team's task costs (LATER_CHANGES_PLAN.md §7.25).
+        "expenses.add_own": "OWN",
+        "expenses.approve": "TEAM",
         // They ask for leave of their own, as they did before it was a
         // permission (UI_PLAN.md §2.3, part 2a).
         "dayoff.request": "OWN",
@@ -301,6 +310,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "lists.add": "COMPANY",
         // And asks for leave of their own (UI_PLAN.md §2.3, part 2a).
         "dayoff.request": "OWN",
+        // And adds their own expenses, to be paid back (LATER_CHANGES_PLAN.md §7.25).
+        "expenses.add_own": "OWN",
     },
 }
 

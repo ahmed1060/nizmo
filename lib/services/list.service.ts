@@ -57,7 +57,12 @@ function audit(session: Session) {
 export const SUGGESTION_LIMIT = 8
 
 export type ListName = { id: string; name: string }
-export type ManagedName = ListName & { archived: boolean; uses: number }
+export type ManagedName = ListName & {
+    archived: boolean
+    uses: number
+    /** A cost name's uses, task costs' and expenses' (PR 460); none for a task title. */
+    split?: { costs: number; expenses: number }
+}
 
 /** One of the company's names, held while it changes, or "not found". */
 async function held(tx: Tx, session: Session, id: unknown) {
@@ -101,10 +106,15 @@ export class ListService {
         allowAny(session, companyId)
         const rows = await prisma.listEntry.findMany({
             where: { companyId, kind },
-            select: { id: true, name: true, archivedAt: true, _count: { select: { tasks: true, costs: true } } },
+            select: { id: true, name: true, archivedAt: true, _count: { select: { tasks: true, costs: true, expenses: true } } },
             orderBy: [{ name: "asc" }, { id: "asc" }],
         })
-        return rows.map(r => ({ id: r.id, name: r.name, archived: r.archivedAt !== null, uses: r._count.tasks + r._count.costs }))
+        // A cost name is used by task costs and expenses, and says how many of each (PR 460).
+        return rows.map(r => ({
+            id: r.id, name: r.name, archived: r.archivedAt !== null,
+            uses: r._count.tasks + r._count.costs + r._count.expenses,
+            ...(kind === "COST_NAME" ? { split: { costs: r._count.costs, expenses: r._count.expenses } } : {}),
+        }))
     }
 
     /**
@@ -189,8 +199,10 @@ export class ListService {
             allow(session, "lists.merge", from.companyId)
             const tasks = await tx.task.updateMany({ where: { titleEntryId: from.id }, data: { titleEntryId: into.id } })
             const costs = await tx.taskCost.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
+            // Its expenses follow it too (LATER_CHANGES_PLAN.md §7.25, PR 460).
+            const expenses = await tx.expense.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             await tx.listEntry.delete({ where: { id: from.id } })
-            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count } } })
+            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count } } })
             return { id: into.id, name: into.name }
         })
     }

@@ -3107,6 +3107,169 @@ These are built once, in the building-blocks PR, and every page uses them
   - In the audit log, on each salary advance: at a contract's end, what
     was left, what the settlement took, what stays owed, and which was
     picked.
+- **Expenses** (`LATER_CHANGES_PLAN.md` §7.25): money someone spent of
+  their own for the company, to be paid back. It's no task's and no
+  client's, and it's never linked to one, then or later. A bill the company
+  paid itself, with nobody owed, isn't one. The owner approved the canvas
+  on 29 November.
+  - **The permissions,** in the role editor's Costs: Add own expenses,
+    which is also seeing one's own costs; Approve expenses, for the team
+    or the whole company; and Pay expenses, for the whole company, which
+    moves money and is also adding one for someone else.
+  - **Add cost,** the Costs page header's main button on the Expenses tab
+    and on My costs, with a plus, for whoever holds Add own expenses or Pay
+    expenses (Employee costs keeps Mark all as paid there). It opens a dialog,
+    "Add cost", with under its title "Money someone spent for the company,
+    to be paid back. It's approved first, then paid.":
+    - **Who it's for,** a choice of two (§5.3), only for whoever holds
+      Pay expenses: Myself, picked first, with their name under it, and
+      Someone else, "Who paid it with their own money". Someone else adds
+      Person, a pick of the company's people, "They're told it was added
+      for them, and they're the one paid back." Everyone else adds their
+      own, and isn't asked. The Super Admin, with a company picked, adds
+      for someone of it only: Person, with no choice of two.
+    - **Amount (EGP):** more than 0, to the piastre. "More than 0, to the
+      piastre, as 12.50." under it, and as it's typed, what's wrong in its
+      place, in `--danger-text`: "More than 0, as it's money spent.",
+      "Two decimals at most, to the piastre: 12.50, not 12.505." or "A
+      number, as 12.50."
+    - **Date:** today or before, by the company's day, "Today or before,
+      as it's been spent already." under it.
+    - **Cost name,** needed, up to 200 characters: the name picker
+      (§5.3) on the company's saved Cost names, as a task's cost has, with
+      "A name from the saved list, as a task's costs are named, so reports
+      add them up together." under it. Where the company keeps cost names
+      to its list, it's one of the list's, as on a task (above); a name
+      not on it is refused under the field. Otherwise any name may be
+      typed, and one typed as a saved name is, capitals and the spaces
+      around it aside, that name, linked to it, so reports count it.
+    - **Details,** optional, up to 200 characters, "As: to the tax office
+      and back" in it.
+    - **Receipt:** a button the width of the form, with a dashed edge,
+      "Add a photo or a PDF" and "Taken on the phone, or a file, up to 4
+      MB", as much as an upload takes, and only the formats it takes (a
+      photo as JPG, PNG, GIF or WebP, or a PDF; no HEIC). Once one is
+      attached, its name and size, with Remove.
+    - Under the receipt, where receipts are asked for: "A receipt is
+      needed from 500.00 EGP. Send for approval waits for it." in
+      waiting's text colour, at or over the amount and with none attached;
+      "Needed from 500.00 EGP, and attached." once it is; and "Optional
+      under 500.00 EGP." below it. Where receipts aren't asked for,
+      "Optional.".
+    - Cancel, and Send for approval, the main button. It stays focusable
+      while it waits, with `aria-disabled`, until the amount, the date and
+      what it was for are right and a receipt needed is attached. Sent,
+      the toast says "Sent for approval. Whoever approves expenses is
+      told.", or "Sent for approval. Karim is told it was added for
+      them.", and the row arrives at the top of the list (§8).
+  - **Ask for receipts,** in Company settings' General tab, for a company
+    with Costs: a choice of two (§5.3), as the tab's other cards are, "Don't
+    ask for receipts", as it starts, or "Ask for a receipt from an amount".
+    Asked, "A receipt is needed from (EGP)" and an amount under it, 0 for
+    every expense. Whoever approves one sees its receipt
+    beside it.
+  - **The Expenses tab,** the Costs page's fourth, after Custody, for
+    whoever holds Approve expenses or Pay expenses, as far as their scope
+    reaches. While some wait, a count beside its name, a pill in
+    waiting's colours. On it:
+    - **Filters:** Search expenses (the cost name, the details and whose
+      it is), Person, Cost name (the company's saved Cost names, archived
+      ones too, as on Employee costs; one picked counts what was picked as
+      it or typed as it), Status (Waiting for approval, Approved,
+      Rejected, Paid, or all), the dates, and the sort.
+    - **Totals** (§5.5, Total tiles): Waiting for approval, Approved, to
+      pay back, and Paid back this month, each its amount and how many,
+      "2 expenses".
+    - **The list:** Person (with "Added by Hala Mostafa" under it when
+      someone else added it), Cost name (the details under it in
+      `--muted`, a rejected one's reason
+      under it in `--danger-text`, and a paid one's how and when in
+      `--muted`), Date, Receipt (a link with the receipt's name, or "None"
+      in `--muted`), Amount, Status, and at its end Review for one
+      waiting, Pay back for one approved, and View for the rest. One
+      still waiting that the viewer added has Change and Withdraw beside
+      Review too, as on My costs, Withdraw asking in place. On a phone,
+      list cards, the same.
+    - **Pages:** 50 at a time, newest first, with the pager under the list
+      (§5.4). The search, Person and Status are asked of the server, so
+      they find any in reach, not only the page's; the totals are of
+      everything Person and the search keep, whatever the status; and
+      Person lists everyone with one in reach.
+    - **Statuses** (§5.5, Status badge): Waiting for approval in waiting's
+      colours, Approved in the info colours, Rejected in danger's and Paid
+      in good's.
+  - **Review** opens "Expense from Mona Adel":
+    - under the title, where it's up to, Sent, then Approved (or Rejected,
+      marked with a cross in danger's colours), then Paid, with its status
+      badge at the end;
+    - the receipt, on the start side, as large as it fits, a photo or a
+      PDF's first page, with its name and "Open full size" under it; none
+      attached, "No receipt" in its place;
+    - beside it, the amount, large, the date, the cost name and its
+      details, who it's
+      for, and who added it ("Mona Adel, for themselves", or "Hala
+      Mostafa, for Karim"); a rejected one's reason too.
+    - Whoever may approve expenses may approve their own, so one added by
+      the only one who may isn't left waiting. On their own, a line says
+      so: "It's your own. You may approve it, as you approve expenses, and
+      the audit log says it was yours."
+    - Close, Reject and Approve, the main button. Reject adds "Why it's
+      rejected", needed, up to 300 characters, "Needed. Mona sees it with
+      the expense, and so does whoever added it." under it, and the
+      buttons become Close and Reject expense, in danger's colours, which
+      waits for the reason. Approved, "Approved. Mona is told."; rejected,
+      "Rejected. Mona is told, with the reason."
+    - Decided or withdrawn meanwhile, the dialog says so above its
+      buttons, and the list is drawn again. Changed meanwhile, the dialog
+      shows it as it is now, so it can be decided.
+  - **Pay back** opens "Pay back 6,000.00 EGP to Karim Saeed", with what
+    it was for and the date under it, and "How it's paid back", a choice
+    of three (§5.3):
+    - From their custody, "Karim holds 2,500.00 EGP in custody." Picked,
+      From custody (EGP), up to what they hold and the amount, and "The
+      rest, in cash" beside it, worked out; "Up to what they hold. Part or
+      all of it, as a task's costs can be paid." under them. Holding
+      none, it isn't offered.
+    - In cash, "Paid now, and marked paid."
+    - On the next payslip, "Added to November's payslip as Expenses paid
+      back. Marked paid once November's payroll is approved.": the next
+      month not approved yet. Only where the company has Payroll.
+    - Cancel, and Pay back (Add to the payslip for the payslip), the main
+      button. Paid, "Paid back. Karim is told."
+  - **On a payslip,** a line of its own with the additions, Expenses paid
+    back, for what was added to it, in the payslip's language. Approving
+    that month's payroll marks each paid.
+  - **At a contract's end,** one approved and not paid yet is paid on the
+    final settlement, a line of its own, Expenses paid back, as owed to
+    them. One still waiting is decided first: End contract says so, "Mona
+    has an expense waiting for approval. It's decided before the contract
+    ends.", and opens it.
+  - **My costs,** the Costs page for whoever holds Add own expenses and
+    nothing more there: "Only yours: your task costs and the expenses you
+    added." under the title, two tabs, Task costs and Expenses, both only
+    theirs, totals of what's waiting or approved and what was paid back
+    this month, and Add cost.
+    - Whoever also sees another of the Costs page's tabs (Charged to
+      clients, Custody or Employee costs) but not Expenses has My costs as
+      a tab of its own beside them, last, under the Costs page's header;
+      an expense's notification opens it there (Codex on PR 460).
+    - One waiting may be changed or withdrawn by whoever added it.
+      Withdraw asks in place, "Withdraw this expense?", "It's taken back
+      before anyone decides. It can be added again.", with Keep it and
+      Withdraw. Once it's decided, neither.
+    - Each list 50 at a time, with the pager; the totals are of all of
+      them. A task cost custody paid all of is Paid.
+    - A rejected one shows why, in danger's colours, "Why: …", and who
+      rejected it and when.
+  - **Told:** whoever may approve one, when one is sent, "Mona sent an
+    expense for approval."; whoever it's for, when someone else adds one
+    for them, "Hala added an expense for you, to be paid back."; and when
+    theirs is approved, "Your expense was approved.", rejected, "Your
+    expense was rejected.", with the reason, or paid, "Your expense was
+    paid back.". The bell opens it. A notification names no amount: its
+    figures are on the expense.
+  - In the audit log: sent, changed, withdrawn, approved, rejected (with
+    the reason) and paid (and how), each with whose it is and who did it.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are
@@ -4463,3 +4626,32 @@ changed:
   work doesn't; the bulk template's Points column hidden and empty; the
   Super Admin's ratings read "Rated on", and Rate later isn't offered
   them; an obligation's assignee doesn't mark it completed.
+- **2026-11-29:** Expenses (§5.5), as the owner approved the canvas: Add
+  cost on the Costs page, the Expenses tab, Review with the receipt beside
+  it, Reject with a reason, Pay back from custody, in cash or on the next
+  payslip, Ask for receipts in Company settings, and My costs.
+- **2026-11-29:** Expenses (§5.5), as step 25a is built: Add cost is the
+  main button on the Expenses tab and My costs, not on Employee costs,
+  which keeps Mark all as paid; a receipt is up to 4 MB, as an upload
+  takes; and Ask for receipts is a choice of two, as the General tab's
+  other cards are, the building blocks having no switch.
+- **2026-11-29:** Expenses (§5.5), the owner's choice on #460: one still
+  waiting that the viewer added has Change and Withdraw on the Expenses
+  tab too, beside Review, as on My costs, so whoever approves expenses can
+  put right their own before it's decided. Approving one's own stays as
+  it is.
+- **2026-11-30:** Expenses (§5.5), Codex's review on #460: the Expenses
+  tab and My costs come 50 at a time, filtered, searched and summed by the
+  server; Person lists everyone in reach; Review shows one changed
+  meanwhile as it is now; the receipt offers only what an upload takes;
+  the Super Admin has Add cost, for someone of the company only; and a
+  task cost custody paid all of is Paid on My costs.
+- **2026-11-30:** Expenses (§5.5), the owner's choice on #460, from the
+  approved mockup: an expense is named as a task's cost is, from the
+  company's saved Cost names, with optional details. Where the company
+  keeps cost names to its list, the name is one of the list's; otherwise
+  one typed as a saved name is linked to it all the same. The Expenses tab
+  filters by cost name, its totals with it. Saved lists' Used counts
+  expenses too, split in brackets for cost names ("27 times (19 task
+  costs, 8 expenses)"), and merging two names moves their expenses. The
+  Cost names card says expenses too.
