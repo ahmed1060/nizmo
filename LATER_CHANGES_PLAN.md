@@ -4491,3 +4491,10 @@ over it is refused.
   - **Approving the month** marks each it took paid, that day, and tells
     whose it is, "Your expense was paid back."; the audit log counts them. An
     approved month shows the line as it was approved.
+- **2026-12-01:** §7.25, step 25b-2, Codex's review on #465, one finding:
+  - **Added while a month is approved.** Add to the payslip and approving
+    payroll take one lock of the company's, so one waits for the other: one
+    added just as its month is approved then sees it approved and goes to
+    the month after, never to a month already approved without it. And one
+    a later month paid, its own having passed it on, keeps the month that
+    paid it, so the list names the payslip it was on.
