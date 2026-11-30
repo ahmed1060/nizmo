@@ -3328,6 +3328,35 @@ These are built once, in the building-blocks PR, and every page uses them
   - Printed, the document is all there is: black on white, without the
     page around it, from dark mode too.
 
+- **The version label** (`LATER_CHANGES_PLAN.md` §7.27; the mock-up the
+  owner approved on 30 November, places A and C): which release of Nizmo
+  is running, for anyone to read out when something's wrong.
+  - **Where:** at the bottom of the side bar, under the privacy policy and
+    the terms of service, for everyone signed in, on every page and in the
+    phone's drawer (A); and on the sign-in page, under the sign-in box,
+    before anyone has signed in (C).
+  - **What it says:** "Version 1.56", in `--muted` at `--text-xs`, like the
+    legal links beside it. In Arabic «الإصدار ١٫٥٦», in Arabic digits. The
+    first release of a version is just "Version 1".
+  - **How it counts:** the number after the dot counts each release to
+    production by itself; nobody types it. Each production release is
+    recorded the first time it runs, with its code and the day it was
+    built. The version before the dot is set in the code, and when it goes
+    up the count after the dot starts again: Version 2, 2.1, 2.2.
+  - **On hover, or when it has focus:** a tip with the day it was released
+    and its short code, the commit that went live: "Released 30 Nov 2026,
+    code 6de03be". The code stays in Latin letters in Arabic.
+  - **On click, or Enter:** a dialog titled with the version, the day it
+    was released and its code under it, then What's new, newest first,
+    each with its day. What's new is written in plain words in both
+    languages with each change people can see; fixes nobody notices aren't
+    listed.
+  - **Not production:** on a preview or a computer it reads "Preview", with
+    the code and the day it was built in its tip and dialog, so a preview
+    is never mistaken for a release.
+  - **Nothing there:** where the release can't be read, the label isn't
+    drawn, rather than showing a wrong number.
+
 ---
 
 ## 6. Icons
@@ -4463,3 +4492,7 @@ changed:
   work doesn't; the bulk template's Points column hidden and empty; the
   Super Admin's ratings read "Rated on", and Rate later isn't offered
   them; an obligation's assignee doesn't mark it completed.
+- **2026-11-30:** The version label (§5.5), as the owner approved it: at
+  the bottom of the side bar and under the sign-in box, counting each
+  production release by itself, with its day and code on hover and
+  What's new on click.

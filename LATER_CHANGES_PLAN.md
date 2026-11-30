@@ -3124,6 +3124,38 @@ database; it was read only, to find this.
 Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 7 controls.
 
+### 7.27 The version label (Decided)
+
+The owner, 30 November: "lets show the named release for the client but as
+(Version 1, version 1.56 and so on) knowing that we currently are in v1 and
+on hovering show the release date and a short code … and when clicking on
+it a pop up page appears with the release date and a short code under it
+the What's new". From the mock-up, the owner picked A, the bottom of the
+side bar, and C, under the sign-in box. DESIGN.md §5.5 has how it looks.
+
+**How the number counts, by itself:**
+- Each production release is recorded the first time the app runs it: its
+  commit, the day it was built, and the version before the dot. A table of
+  its own, `Release`, with RLS on and nothing for anyone else to read.
+- The number after the dot is how many releases of that version came
+  before it: the first is "Version 1", the next "Version 1.1".
+- The version before the dot is a constant in the code. Raising it starts
+  the count again.
+- A preview or a computer records nothing and reads "Preview".
+- The day comes from the build itself, and the code is the commit's first
+  seven characters, so neither can be typed wrong.
+
+**What's new:** a list in the code, each entry's day and its words in
+English and Arabic, added with each change people can see. Newest first in
+the dialog.
+
+**Who sees it:** anyone, signed in or not. It reads the version, the day
+and the code, nothing about any company, so it needs no permission.
+
+**Steps:** one PR. The table and recording a release, the label in the
+side bar and on the sign-in page, its tip and its dialog, and What's new
+with this week's changes.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4196,3 +4228,6 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 - **2026-11-29:** §7.26, Codex's review on #458: someone's own dashboard
   links its task numbers to their own tasks, which they count, not to
   everyone's they may see.
+- **2026-11-30:** §7.27, the version label, Decided: the owner picked the
+  bottom of the side bar and under the sign-in box. Each production release
+  counts up after the dot by itself, recorded the first time it runs.
