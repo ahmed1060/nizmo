@@ -4395,3 +4395,10 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     takes a failed load of what they hold as holding none, which hid From
     their custody: it says what they hold couldn't be loaded, with Try
     again, and nothing can be paid until it has.
+- **2026-11-30:** §7.25, step 25b-1, Codex's third pass on #462, one more
+  finding:
+  - **Each opening loads afresh.** Pay back stays on the page between
+    openings, so closing it and opening the same expense again kept the last
+    offer, and a failed load then still let it be paid with that one. Now
+    closing forgets the offer, Try again drops it too, and nothing can be paid
+    until what they hold has loaded for this opening.
