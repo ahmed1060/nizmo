@@ -3149,6 +3149,15 @@ side bar, and C, under the sign-in box. DESIGN.md §5.5 has how it looks.
 English and Arabic, added with each change people can see. Newest first in
 the dialog.
 
+**Switching What's new off:** the owner, 30 November: "I want in the option
+of the system to be able to allow enable/disable showing what is new". A
+switch on System settings, "Show What's new", on by default, for all of
+Nizmo, as the owner picked over one for each company: the sign-in page has
+no company. Off, only What's new is left out of the dialog; the label, its
+tip, the version, the day and the code stay, as the owner picked. A column
+on `SystemSettings`, kept in the audit log like the others, and given with
+the release by `GET /api/version`.
+
 **Who sees it:** anyone, signed in or not. It reads the version, the day
 and the code, nothing about any company, so it needs no permission.
 
@@ -4231,3 +4240,6 @@ with this week's changes.
 - **2026-11-30:** §7.27, the version label, Decided: the owner picked the
   bottom of the side bar and under the sign-in box. Each production release
   counts up after the dot by itself, recorded the first time it runs.
+- **2026-11-30:** §7.27, the owner asked for a switch: "Show What's new" on
+  System settings, for all of Nizmo; off, the dialog leaves What's new out
+  and keeps the version, its day and code.
