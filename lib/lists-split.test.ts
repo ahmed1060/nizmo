@@ -38,7 +38,7 @@ let written: Record<string, unknown>[] = []
 const listEntry = {
     findUnique: async ({ where }: any) => (ENTRIES[where.id] ? { ...ENTRIES[where.id] } : null),
     findUniqueOrThrow: async ({ where }: any) => ({ ...ENTRIES[where.id] }),
-    findMany: async () => Object.values(ENTRIES).map(e => ({ id: e.id, name: e.name, archivedAt: e.archivedAt, _count: { tasks: 0, costs: 0 } })),
+    findMany: async () => Object.values(ENTRIES).map(e => ({ id: e.id, name: e.name, archivedAt: e.archivedAt, _count: { tasks: 0, costs: 0, expenses: 0 } })),
     update: async ({ where, data }: any) => { written.push({ id: where.id, ...data }); return { id: where.id, name: data.name ?? ENTRIES[where.id].name } },
     delete: async ({ where }: any) => { written.push({ deleted: where.id }); return ENTRIES[where.id] },
     create: async ({ data }: any) => { written.push({ added: data.name }); return { id: "new", name: data.name } },
@@ -46,7 +46,7 @@ const listEntry = {
 const prismaMock: any = new Proxy({}, {
     get(_t, prop: string) {
         if (prop === "listEntry") return listEntry
-        if (prop === "task" || prop === "taskCost") return { updateMany: async () => ({ count: 0 }) }
+        if (prop === "task" || prop === "taskCost" || prop === "expense") return { updateMany: async () => ({ count: 0 }) }
         if (prop === "auditLog") return { create: async () => ({}) }
         if (prop === "$transaction") return async (fn: any) => (typeof fn === "function" ? fn(prismaMock) : Promise.all(fn))
         if (prop === "$queryRaw") return async (sql: TemplateStringsArray, ...values: any[]) => {

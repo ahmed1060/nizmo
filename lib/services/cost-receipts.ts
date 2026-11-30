@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client"
 import { supabase } from "@/lib/storage"
+import { prisma } from "@/lib/prisma"
 import { ownFilePath } from "@/lib/record-files"
 import { RECEIPTS_FOLDER } from "@/lib/task-costs"
 
@@ -49,18 +51,71 @@ export async function uploadedHere(urls: readonly string[], companyId: string | 
     return stored.every(found => found)
 }
 
+/** The lock a receipt's cost or expense takes while it's saved, one for each receipt (PR 460). */
+export const receiptLockKey = (url: string) => `cost-receipt:${url}`
+
+/** Takes each receipt's lock till the transaction ends, in one order, so two never wait on each other. */
+async function lockReceipts(tx: Prisma.TransactionClient, urls: readonly string[]) {
+    for (const url of [...new Set(urls)].sort()) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${receiptLockKey(url)}))::text`
+    }
+}
+
+/** Whether a task cost or an expense holds any of these receipts. */
+async function heldBy(tx: Prisma.TransactionClient, urls: readonly string[]): Promise<boolean> {
+    const onCost = await tx.taskCost.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
+    if (onCost) return true
+    const onExpense = await tx.expense.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
+    return !!onExpense
+}
+
 /**
- * Removes receipts from storage once their costs are gone. Best effort, as a
- * task's photos are: one storage refuses is left for the orphan sweep.
+ * Whether any of these receipts can't be taken (LATER_CHANGES_PLAN.md
+ * §7.25): on a task cost or an expense already, as a receipt is on one cost
+ * or one expense, never both; or gone from storage. Each table's unique
+ * receiptUrl holds to one of its own; this is what holds across the two.
+ * Each receipt's lock is taken first, till the transaction ends, so a task
+ * cost and an expense sent at once with it wait for each other and the
+ * second is refused (Codex on PR 460). Under that lock it's asked again
+ * whether the file is still stored, as a receipt an expense let go of is
+ * removed under the same lock: whichever goes first, the other sees it
+ * (Codex on PR 460). An expense changed keeping its receipt isn't asked
+ * about it.
+ */
+export async function receiptTaken(tx: Prisma.TransactionClient, urls: readonly string[], companyId: string | null): Promise<boolean> {
+    if (!urls.length) return false
+    await lockReceipts(tx, urls)
+    if (await heldBy(tx, urls)) return true
+    if (!supabase) return false
+    const storage = supabase.storage.from("app-assets")
+    const stored = await Promise.all(urls.map(async url => {
+        const path = receiptPath(url, companyId)
+        return !!path && (await storage.exists(path)).data
+    }))
+    return !stored.every(found => found)
+}
+
+/**
+ * Removes receipts from storage once their costs are gone. Each under its
+ * lock, and only where no task cost or expense holds it by then: one being
+ * claimed meanwhile is waited for, and kept (Codex on PR 460). Best effort,
+ * as a task's photos are: one storage refuses is left for the orphan sweep.
  */
 export async function removeReceipts(urls: readonly (string | null)[], companyId: string | null): Promise<void> {
-    const paths = urls.map(url => url ? receiptPath(url, companyId) : null).filter((path): path is string => !!path)
-    if (!paths.length || !supabase) return
-    try {
-        // A refused removal comes back as an error, not thrown.
-        const { error } = await supabase.storage.from("app-assets").remove(paths)
-        if (error) throw error
-    } catch (error) {
-        console.error("Cost receipt cleanup failed:", error)
+    const kept = [...new Set(urls.filter((url): url is string => !!url && !!receiptPath(url, companyId)))].sort()
+    if (!kept.length || !supabase) return
+    const storage = supabase.storage.from("app-assets")
+    for (const url of kept) {
+        try {
+            await prisma.$transaction(async tx => {
+                await lockReceipts(tx, [url])
+                if (await heldBy(tx, [url])) return
+                // A refused removal comes back as an error, not thrown.
+                const { error } = await storage.remove([receiptPath(url, companyId)!])
+                if (error) throw error
+            })
+        } catch (error) {
+            console.error("Cost receipt cleanup failed:", error)
+        }
     }
 }

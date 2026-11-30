@@ -153,6 +153,9 @@ export const updateCompanySchema = z.object({
     permissionLeftShown: z.boolean().optional(),
     // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
     ratingDetailsShown: z.boolean().optional(),
+    // Ask for receipts, and from what amount in EGP: 0 for every expense (LATER_CHANGES_PLAN.md §7.25).
+    receiptsAsked: z.boolean().optional(),
+    receiptFrom: z.number().min(0).max(9_999_999_999.99).refine(n => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, "Two decimals at most.").optional(),
 
     // Trial extension, in days, added on top of whichever preset was chosen.
     // A delta rather than a new total: "give them another week" is how the

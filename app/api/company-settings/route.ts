@@ -42,6 +42,8 @@ export const GET = withStandardHandler(async (req, session) => {
             permissionLeftShown: true,
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true,
+            // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
+            receiptsAsked: true, receiptFrom: true,
         },
     })
     if (!company) return ApiResponse.notFound("Company not found")
@@ -64,6 +66,8 @@ export const GET = withStandardHandler(async (req, session) => {
         // The high-risk confirmation (ROLES_PLAN.md §6.15): off for every
         // company, its own switch has nothing to turn.
         shown.confirmHighRiskForAll = (await SystemSettingsService.get()).confirmHighRisk
+        // Ask for receipts' amount, a number, as the card types it (LATER_CHANGES_PLAN.md §7.25).
+        shown.receiptFrom = Number(company.receiptFrom)
     }
     // Whether the company has fingerprint terminals to set up, for the
     // Super Admin's switch on the Attendance tab (ATTENDANCE_PLAN.md §17.10).

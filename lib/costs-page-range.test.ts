@@ -21,6 +21,8 @@ vi.mock("@/lib/prisma", () => ({
         company: { findUnique: async () => null },
         task: { findMany: async (query: { select?: Record<string, unknown> }) => { state.asked.push(query); return [] }, count: async () => state.count },
         taskCost: { groupBy: async () => [] },
+        // The Expenses tab's count of those waiting (LATER_CHANGES_PLAN.md §7.25).
+        expense: { count: async () => 0 },
     },
 }))
 

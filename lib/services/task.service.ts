@@ -24,7 +24,7 @@ import { ListService } from "./list.service"
 import { snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
-import { checkReceipts, removeReceipts } from "./cost-receipts"
+import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 
 /**
  * Where a task's check measures from (CLIENTS_PLAN.md §2.5): its location's
@@ -450,13 +450,18 @@ export class TaskService {
                 // Its name as typed, and the name it was picked as (CLIENTS_PLAN.md §5.5).
                 let nameEntryId = await ListService.picked(tx, c.nameEntryId, c.description, { companyId: currentTask.companyId, kind: "COST_NAME" })
                 let description = c.description
-                if (listOnly && !nameEntryId) {
+                if (!nameEntryId) {
                     // Typed as one of the list's, capitals and spaces aside, it's that
-                    // name, in its words; else it isn't on the list, and nothing is added.
+                    // name, in its words, with the switch off too, as an expense's is
+                    // (the owner, PR 460). Else, where the company keeps to the list,
+                    // it isn't on it, and nothing is added; where not, it's kept as typed.
                     const named = description ? await ListService.named(tx, description, { companyId: currentTask.companyId, kind: "COST_NAME" }) : null
-                    if (!named) throw new Error("COST_NAME_NOT_ON_LIST")
-                    nameEntryId = named.id
-                    description = named.name
+                    if (named) {
+                        nameEntryId = named.id
+                        description = named.name
+                    } else if (listOnly) {
+                        throw new Error("COST_NAME_NOT_ON_LIST")
+                    }
                 }
                 rows.push({ id: randomUUID(), taskId: id, authorId: userId, authorName: session.user.name ?? null, amount: c.amount, description, nameEntryId, receiptUrl: c.receiptUrl, createdAt: addedAt })
             }
@@ -518,7 +523,9 @@ export class TaskService {
             }
 
             const task = await tx.task.update({ where: { id }, data: updateData })
-            // A receipt on another cost already is that cost's (receiptUrl is unique).
+            // A receipt on another cost already is that cost's (receiptUrl is
+            // unique), and one on an expense is that expense's (§7.25).
+            if (await receiptTaken(tx, rows.flatMap(r => r.receiptUrl ? [r.receiptUrl] : []), currentTask.companyId)) throw new Error("COST_RECEIPT_INVALID")
             if (rows.length > 0) await tx.taskCost.createMany({ data: rows.map((r, i) => ({ ...r, fromAdvance: fromAdvance[i] })) }).catch((e: any) => {
                 throw e?.code === 'P2002' ? new Error("COST_RECEIPT_INVALID") : e
             })

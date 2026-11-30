@@ -29,6 +29,8 @@ export type AdvanceEntry = {
     createdAt: string
     /** A Spent one's task, while it's there (§7.4). */
     task: { id: string; title: string } | null
+    /** A Spent one's expense, paid back from custody (LATER_CHANGES_PLAN.md §7.25, 25b-1). */
+    expense?: { id: string; purpose: string } | null
     /** What the money is for, while it's there (§7.9). */
     forTask: { id: string; title: string } | null
     forClient: AdvanceClient | null

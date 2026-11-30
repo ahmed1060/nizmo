@@ -42,6 +42,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type === "SALARY_ADVANCE_MANAGED") return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}` : null
     // Asked for, or decided (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): before REQUEST, which SALARY_ADVANCE_REQUEST contains.
     if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
+    // Sent, added for them, or decided (LATER_CHANGES_PLAN.md §7.25): the Costs page's Expenses, or My costs' for whose it is.
+    if (type.startsWith("EXPENSE")) return `/dashboard/costs?tab=expenses&highlight=${id}`
     // Their own pay history; a Super Admin has none.
     if (type.includes("BONUS") || type.includes("DEDUCTION")) return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}/history?highlight=${id}` : null
     // A decision on one's name change, on the one Requests page (part 5a).

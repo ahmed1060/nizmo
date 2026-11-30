@@ -160,8 +160,11 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
         case 'savedLists': return v.can('lists.rename') || v.can('lists.merge') || v.can('lists.archive')
         // Its tabs: Employee costs, for whoever pays them, Charged to
         // clients, for whoever sees charges (CLIENTS_PLAN.md §6.4), and Cash
-        // advances, for whoever sees them where they're used (§7.5).
+        // advances, for whoever sees them where they're used (§7.5); and
+        // Expenses, or My costs for whoever adds only their own
+        // (LATER_CHANGES_PLAN.md §7.25).
         case 'costs': return v.can('tasks.pay') || v.can('charges.view') || (v.cashAdvances && v.can('cash_advances.view'))
+            || v.can('expenses.add_own') || v.can('expenses.approve') || v.can('expenses.pay')
     }
     if (key in PAGES) return v.superAdmin
     const permission = MODULE_PERMISSION[key as ModuleKey]

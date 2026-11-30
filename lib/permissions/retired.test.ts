@@ -55,8 +55,8 @@ describe("the catalogue", () => {
     })
 
     it("stays at its version: every session since each split holds the parts, never the old ones", () => {
-        // Raised since, for employees.edit_contract_start (PR 425), employees.set_owner (PR 426), employees.review_access (PR 439), locations.delete (PR 450), salary_advances.approve (PR 452), salary_advances.manage (PR 454), and tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6), permissions of their own.
-        expect(CATALOGUE_VERSION).toBe(20)
+        // Raised since, for employees.edit_contract_start (PR 425), employees.set_owner (PR 426), employees.review_access (PR 439), locations.delete (PR 450), salary_advances.approve (PR 452), salary_advances.manage (PR 454), tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6), and expenses.add_own, expenses.approve and expenses.pay (§7.25), permissions of their own.
+        expect(CATALOGUE_VERSION).toBe(21)
     })
 
     it("seeds no built-in role with one", () => {

@@ -83,7 +83,8 @@ describe.skipIf(!ADMIN_URL)("Ask for leave for the companies already there, in P
 
     it("gives every one of a company's own roles it, whatever its base, and keeps what they held", async () => {
         expect((await asking()).filter(r => !r.builtIn).map(r => r.id).sort()).toEqual(["own-deputy", "own-desk", "own-hr", "own-stores"])
-        const held = (await db.query(`SELECT "roleId", permission FROM "RoleGrant" WHERE "roleId" IN ('own-desk', 'own-hr') AND permission <> 'dayoff.request' ORDER BY 1`)).rows
+        // Not Add own expenses either, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25).
+        const held = (await db.query(`SELECT "roleId", permission FROM "RoleGrant" WHERE "roleId" IN ('own-desk', 'own-hr') AND permission NOT IN ('dayoff.request', 'expenses.add_own') ORDER BY 1`)).rows
         expect(held).toEqual([{ roleId: "own-desk", permission: "tasks.view" }, { roleId: "own-hr", permission: "dayoff.view" }])
     })
 

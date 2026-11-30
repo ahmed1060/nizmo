@@ -93,6 +93,16 @@ export function costNamed(name: FilterName): Record<string, unknown> {
     return { OR: [{ nameEntryId: name.id }, { description: typedAs(name.name) }] }
 }
 
+/**
+ * The expenses a cost name filter counts (LATER_CHANGES_PLAN.md §7.25, PR
+ * 460): picked as the name, or typed the same, ignoring capitals, as a task
+ * cost's; in the name's company, and none for a name its viewer's hasn't.
+ */
+export function expenseNamed(name: FilterName | null): Record<string, unknown> {
+    if (!name) return NOTHING
+    return { companyId: name.companyId, OR: [{ nameEntryId: name.id }, { purpose: typedAs(name.name) }] }
+}
+
 /** The tasks with a cost a cost name filter counts, in the name's company. */
 export function withCostNamed(name: FilterName | null): Record<string, unknown> {
     if (!name) return NOTHING

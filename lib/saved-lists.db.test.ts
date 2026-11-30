@@ -155,12 +155,15 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
 
         it("gives a company's own roles Add list names, as Everyone has it, and keeps what they held", async () => {
             const own = (await db.query(`SELECT "roleId", permission, scope FROM "RoleGrant" WHERE "roleId" LIKE 'own-%' ORDER BY "roleId", permission`)).rows
-            // And Ask for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3).
+            // And Ask for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3),
+            // and Add own expenses, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25).
             expect(own).toEqual([
                 { roleId: "own-desk", permission: "dayoff.request", scope: "OWN" },
+                { roleId: "own-desk", permission: "expenses.add_own", scope: "OWN" },
                 { roleId: "own-desk", permission: "lists.add", scope: "COMPANY" },
                 { roleId: "own-desk", permission: "tasks.view", scope: "TEAM" },
                 { roleId: "own-stores", permission: "dayoff.request", scope: "OWN" },
+                { roleId: "own-stores", permission: "expenses.add_own", scope: "OWN" },
                 { roleId: "own-stores", permission: "lists.add", scope: "COMPANY" },
             ])
         })
@@ -313,13 +316,20 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
             await expect(Lists.merge(admin, { id: transport, into: transport })).rejects.toMatchObject({ message: "LIST_MERGE_SELF" })
             await expect(Lists.merge(admin, { id: transport, into: await idOf("Fix the door") })).rejects.toMatchObject({ message: "LIST_NAME_NOT_FOUND" })
             await expect(Lists.merge(employee, { id: transport, into: train })).rejects.toMatchObject({ message: "LIST_NAME_FORBIDDEN" })
+            // An expense named Transport too (LATER_CHANGES_PLAN.md §7.25, the owner's choice on PR 460).
+            await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "nameEntryId", "updatedAt") VALUES ('x-transport', 'c1', 'e1', 'e1', 30, '2026-11-20', 'Transport', $1, now())`, [transport])
+            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === transport)).toMatchObject({ uses: 2, split: { costs: 1, expenses: 1 } })
             expect(await Lists.merge(admin, { id: transport, into: train })).toEqual({ id: train, name: "TRAIN" })
             const rows = (await db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND "nameEntryId" IS NOT NULL`, [taskId])).rows
             expect(rows).toEqual([{ description: "transport", nameEntryId: train }])
+            expect((await db.query(`SELECT purpose, "nameEntryId" FROM "Expense" WHERE id = 'x-transport'`)).rows).toEqual([{ purpose: "Transport", nameEntryId: train }])
             expect(await names("COST_NAME")).not.toContain("Transport")
-            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === train)).toMatchObject({ uses: 1 })
+            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === train)).toMatchObject({ uses: 2, split: { costs: 1, expenses: 1 } })
+            // A task title's uses aren't split: tasks are all it has.
+            expect((await Lists.list(admin, { kind: "TASK_TITLE" })).every(n => !("split" in n))).toBe(true)
             const [log] = (await db.query(`SELECT details FROM "AuditLog" WHERE action = 'MERGE_LIST_NAMES'`)).rows
-            expect(log.details).toEqual({ name: "Transport", into: "TRAIN", uses: 1 })
+            expect(log.details).toEqual({ name: "Transport", into: "TRAIN", uses: 2 })
+            await db.query(`DELETE FROM "Expense" WHERE id = 'x-transport'`)
         })
 
         it("keeps a cost's name to the saved list where the company says so: picked, or typed as one of it", async () => {
@@ -365,6 +375,29 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
             // Off, a typed name is kept as typed, as before.
             await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 3, description: "Taxi home" }] } as any)
             expect((await db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND amount = 3`, [taskId])).rows).toEqual([{ description: "Taxi home", nameEntryId: null }])
+        })
+
+        it("links a cost's name typed as a saved one where the company doesn't keep to the list, as an expense's is (the owner, PR 460)", async () => {
+            const train = await idOf("TRAIN")
+            const at = (amount: number) => db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND amount = $2`, [taskId, amount]).then(r => r.rows)
+            // Off: typed as the list has it, capitals and spaces aside, it's that name, in its words.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 11, description: "  train " }] } as any)
+            expect(await at(11)).toEqual([{ description: "TRAIN", nameEntryId: train }])
+            // Picked and then typed over, or typed as no saved name, it's kept as typed, with no name.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 12, description: "Train fare", nameEntryId: train }, { amount: 13, description: "Parking" }] } as any)
+            expect(await at(12)).toEqual([{ description: "Train fare", nameEntryId: null }])
+            expect(await at(13)).toEqual([{ description: "Parking", nameEntryId: null }])
+            // Typed as a pattern, it's not the name; typed as another list's name, neither.
+            await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 14, description: "TRAI_" }, { amount: 15, description: "Fix the door" }] } as any)
+            expect([...(await at(14)), ...(await at(15))]).toEqual([{ description: "TRAI_", nameEntryId: null }, { description: "Fix the door", nameEntryId: null }])
+            // Archived, a saved name isn't one to link to: kept as typed, and not refused.
+            await Lists.setArchived(admin, { id: train, archived: true })
+            try {
+                await Tasks.submit(taskId, "e1", employee, { isDraft: true, costs: [{ amount: 16, description: "train" }] } as any)
+                expect(await at(16)).toEqual([{ description: "train", nameEntryId: null }])
+            } finally {
+                await Lists.setArchived(admin, { id: train, archived: false })
+            }
         })
     })
 
