@@ -3126,7 +3126,8 @@ These are built once, in the building-blocks PR, and every page uses them
       Someone else, "Who paid it with their own money". Someone else adds
       Person, a pick of the company's people, "They're told it was added
       for them, and they're the one paid back." Everyone else adds their
-      own, and isn't asked.
+      own, and isn't asked. The Super Admin, with a company picked, adds
+      for someone of it only: Person, with no choice of two.
     - **Amount (EGP):** more than 0, to the piastre. "More than 0, to the
       piastre, as 12.50." under it, and as it's typed, what's wrong in its
       place, in `--danger-text`: "More than 0, as it's money spent.",
@@ -3138,8 +3139,9 @@ These are built once, in the building-blocks PR, and every page uses them
       the tax office and back" in it.
     - **Receipt:** a button the width of the form, with a dashed edge,
       "Add a photo or a PDF" and "Taken on the phone, or a file, up to 4
-      MB", as much as an upload takes. Once one is attached, its name and
-      size, with Remove.
+      MB", as much as an upload takes, and only the formats it takes (a
+      photo as JPG, PNG, GIF or WebP, or a PDF; no HEIC). Once one is
+      attached, its name and size, with Remove.
     - Under the receipt, where receipts are asked for: "A receipt is
       needed from 500.00 EGP. Send for approval waits for it." in
       waiting's text colour, at or over the amount and with none attached;
@@ -3176,6 +3178,11 @@ These are built once, in the building-blocks PR, and every page uses them
       still waiting that the viewer added has Change and Withdraw beside
       Review too, as on My costs, Withdraw asking in place. On a phone,
       list cards, the same.
+    - **Pages:** 50 at a time, newest first, with the pager under the list
+      (§5.4). The search, Person and Status are asked of the server, so
+      they find any in reach, not only the page's; the totals are of
+      everything Person and the search keep, whatever the status; and
+      Person lists everyone with one in reach.
     - **Statuses** (§5.5, Status badge): Waiting for approval in waiting's
       colours, Approved in the info colours, Rejected in danger's and Paid
       in good's.
@@ -3200,7 +3207,8 @@ These are built once, in the building-blocks PR, and every page uses them
       waits for the reason. Approved, "Approved. Mona is told."; rejected,
       "Rejected. Mona is told, with the reason."
     - Decided or withdrawn meanwhile, the dialog says so above its
-      buttons, and the list is drawn again.
+      buttons, and the list is drawn again. Changed meanwhile, the dialog
+      shows it as it is now, so it can be decided.
   - **Pay back** opens "Pay back 6,000.00 EGP to Karim Saeed", with what
     it was for and the date under it, and "How it's paid back", a choice
     of three (§5.3):
@@ -3232,6 +3240,8 @@ These are built once, in the building-blocks PR, and every page uses them
       Withdraw asks in place, "Withdraw this expense?", "It's taken back
       before anyone decides. It can be added again.", with Keep it and
       Withdraw. Once it's decided, neither.
+    - Each list 50 at a time, with the pager; the totals are of all of
+      them. A task cost custody paid all of is Paid.
     - A rejected one shows why, in danger's colours, "Why: …", and who
       rejected it and when.
   - **Told:** whoever may approve one, when one is sent, "Mona sent an
@@ -4613,3 +4623,9 @@ changed:
   tab too, beside Review, as on My costs, so whoever approves expenses can
   put right their own before it's decided. Approving one's own stays as
   it is.
+- **2026-11-30:** Expenses (§5.5), Codex's review on #460: the Expenses
+  tab and My costs come 50 at a time, filtered, searched and summed by the
+  server; Person lists everyone in reach; Review shows one changed
+  meanwhile as it is now; the receipt offers only what an upload takes;
+  the Super Admin has Add cost, for someone of the company only; and a
+  task cost custody paid all of is Paid on My costs.
