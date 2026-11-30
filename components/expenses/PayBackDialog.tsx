@@ -1,0 +1,148 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/context/ToastContext'
+import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
+import { custodyPartOf, type ExpenseRow } from '@/lib/expenses'
+import { dayLabel } from '@/lib/cash-advances'
+import { useBusyAction } from '@/lib/useBusyAction'
+import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
+
+type Way = 'CUSTODY' | 'CASH'
+
+/** What Pay back offers for one: custody, and how much its owner holds for nothing in particular. */
+type Offer = { custody: boolean; held: number }
+
+/**
+ * Pay back (LATER_CHANGES_PLAN.md §7.25, 25b-1; DESIGN.md §5.5, Expenses):
+ * "Pay back 6,000.00 EGP to Karim Saeed", with what it was for and the date,
+ * and how it's paid back. From their custody, where the company uses cash
+ * advances and they hold some: part or all of it, up to what they hold and
+ * the amount, the rest in cash, worked out. Or in cash. Paid, whose it is is
+ * told. Paid, changed or gone meanwhile, it says so above the buttons, and the
+ * list is drawn again.
+ */
+export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
+    expense: ExpenseRow | null
+    viewerId: string
+    onClose: () => void
+    onPaid: () => void
+}) {
+    const { t, locale } = useLanguage()
+    const { showToast } = useToast()
+    const money = moneyIn(locale, t('egp'))
+    const action = useBusyAction()
+    const busy = action.running
+    const [offer, setOffer] = useState<Offer | null>(null)
+    const [way, setWay] = useState<Way>('CASH')
+    const [typed, setTyped] = useState('')
+    const [note, setNote] = useState<string | null>(null)
+    const [shown, setShown] = useState<string | null>(null)
+
+    // A new one opened starts afresh.
+    if (expense && shown !== expense.id) {
+        setShown(expense.id)
+        setOffer(null)
+        setWay('CASH')
+        setTyped('')
+        setNote(null)
+    }
+
+    // What they hold, asked once it's open: custody first where there's some, all of it up to the amount.
+    useEffect(() => {
+        if (!expense) return
+        let live = true
+        fetch(`/api/expenses/${encodeURIComponent(expense.id)}/pay`)
+            .then(res => (res.ok ? res.json() : null))
+            .catch(() => null)
+            .then((body: { data?: Offer } | null) => {
+                if (!live) return
+                const found = body?.data ?? { custody: false, held: 0 }
+                setOffer(found)
+                if (found.custody) {
+                    setWay('CUSTODY')
+                    setTyped(Math.min(found.held, Number(expense.amount)).toFixed(2))
+                }
+            })
+        return () => { live = false }
+    }, [expense])
+
+    const close = () => { if (!busy) onClose() }
+    const amount = Number(expense?.amount ?? 0)
+    const part = way === 'CUSTODY' && offer ? custodyPartOf(typed, amount, offer.held) : null
+    const ready = !!offer && (way === 'CASH' || part !== null)
+    const rest = part === null ? null : Math.round((amount - part) * 100) / 100
+    const first = (name: string) => name.split(' ')[0] || name
+
+    const pay = async () => {
+        if (!expense || !ready) return
+        setNote(null)
+        const res = await fetch(`/api/expenses/${encodeURIComponent(expense.id)}/pay`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ way, fromCustody: way === 'CUSTODY' ? part : undefined, seenAt: expense.updatedAt }),
+        }).catch(() => null)
+        if (!res) { showToast(t('error_generic'), 'error'); return }
+        if (!res.ok) {
+            const { code, text } = await refusalWords(res, t)
+            if (code && REFUSAL_KEYS[code]) { setNote(text); onPaid(); return }
+            showToast(text, 'error')
+            return
+        }
+        showToast(expense.userId === viewerId ? t('expenses_paid_own_toast') : t('expenses_paid_toast').replace('{name}', first(expense.personName)), 'success')
+        onPaid()
+        onClose()
+    }
+
+    return (
+        <Dialog
+            open={!!expense}
+            onClose={close}
+            title={t('expenses_pay_title').replace('{amount}', money(amount)).replace('{name}', expense?.personName ?? '')}
+            actions={<>
+                {note && <p className="ui-dialog-note" role="alert">{note}</p>}
+                <Button onClick={close} disabled={busy}>{t('cancel')}</Button>
+                <Button variant="primary" busy={busy} aria-disabled={!ready || undefined}
+                    onClick={() => { if (ready) void action.run('pay', pay) }}>
+                    {t('expenses_pay_confirm')}
+                </Button>
+            </>}
+        >
+            {expense && (
+                <div className="ui-dialog-body">
+                    <p className="ui-hint"><bdi>{expense.purpose}</bdi>{' '}<span className="ui-nowrap">{dayLabel(expense.spentOn, locale)}</span></p>
+                    {!offer
+                        ? <p className="ui-hint" role="status">{t('expenses_pay_loading')}</p>
+                        : <>
+                            <Choice<Way>
+                                legend={t('expenses_pay_how')}
+                                name="pay-way"
+                                value={way}
+                                onChange={setWay}
+                                options={[
+                                    ...(offer.custody ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
+                                    { value: 'CASH' as const, label: t('expenses_pay_way_CASH') },
+                                ]}
+                                hint={way === 'CUSTODY'
+                                    ? t('expenses_pay_holds').replace('{name}', first(expense.personName)).replace('{amount}', money(offer.held))
+                                    : t('expenses_pay_cash_hint')}
+                            />
+                            {way === 'CUSTODY' && (
+                                <div className="ui-field-row ui-field-row-top">
+                                    <Field label={t('expenses_pay_from_custody')} hint={t('expenses_pay_custody_hint')}
+                                        error={typed && part === null ? t('expenses_err_custody_invalid') : undefined}>{p => (
+                                        <TextInput {...p} name="fromCustody" autoComplete="off" inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} />
+                                    )}</Field>
+                                    <div className="ui-field">
+                                        <span className="ui-label">{t('expenses_pay_rest_cash')}</span>
+                                        <strong className="ui-num" aria-live="polite">{rest === null ? '—' : money(rest)}</strong>
+                                    </div>
+                                </div>
+                            )}
+                        </>}
+                </div>
+            )}
+        </Dialog>
+    )
+}

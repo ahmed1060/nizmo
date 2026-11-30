@@ -62,6 +62,20 @@ export function amountOf(raw: unknown): { amount: number } | { error: AmountRefu
 }
 
 /**
+ * What custody pays of an expense being paid back (25b-1), as typed: more
+ * than nothing, no more than the expense nor than what's held, to the
+ * piastre; null otherwise. Arabic digits are read as Latin ones. The rest is
+ * paid in cash. `held` is left out where the server checks it under its lock.
+ */
+export function custodyPartOf(raw: unknown, amount: number, held = Infinity): number | null {
+    const text = typeof raw === "number" ? (Number.isFinite(raw) ? String(raw) : "") : typeof raw === "string" ? latin(raw.trim()) : ""
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+    const cents = Math.round(Number(text) * 100)
+    if (cents <= 0 || cents > Math.round(amount * 100) || cents > Math.round(held * 100)) return null
+    return cents / 100
+}
+
+/**
  * Whether the day it was spent is allowed: a real day of the calendar, and
  * today or before by the company's day, as it's been spent already. `today`
  * is the company's day, "2026-11-29", worked out by the caller.
@@ -165,6 +179,15 @@ export type ExpenseRow = {
     mayChange: boolean
     /** Whoever may approve it, while it waits. */
     mayDecide: boolean
+    /** Whoever may pay it back, once it's approved (25b-1). */
+    mayPay: boolean
+    /** Paid back: how, what custody paid of it, when and by whom. */
+    payWay: "CUSTODY" | "CASH" | "PAYSLIP" | null
+    fromCustody: string | null
+    paidAt: string | null
+    /** The day it was paid back, by the company's clock. */
+    paidOn: string | null
+    paidByName: string | null
 }
 
 /** One of one's own costs on a task, on My costs' Task costs. */

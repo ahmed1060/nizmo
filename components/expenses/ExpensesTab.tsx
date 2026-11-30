@@ -17,7 +17,8 @@ import { EXPENSE_STATUSES, STATUS_KEYS, latest, statusTone, type ExpenseRow, typ
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
 import ReviewDialog from './ReviewDialog'
-import { costNameOf, moneyIn, useExpenses, whyRejected } from './shared'
+import PayBackDialog from './PayBackDialog'
+import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 
@@ -28,8 +29,9 @@ import { useNameFilter } from '@/components/lists/useNameFilter'
  * for one waiting, with Change and Withdraw beside it for one the viewer
  * added. Add cost, the header's main button, for whoever may add one; the
  * Super Admin, with a company picked, for someone of it. A page at a time,
- * filtered, searched and summed by the server (Codex on PR 460). Paying
- * back is step 25b's.
+ * filtered, searched and summed by the server (Codex on PR 460). Pay back
+ * for one approved, for whoever pays expenses back, and a paid one says how
+ * and when (25b-1).
  */
 export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[]; waiting: number; adds: boolean }) {
     const { t, locale } = useLanguage()
@@ -50,6 +52,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
     const [reviewing, setReviewing] = useState<ExpenseRow | null>(null)
+    const [paying, setPaying] = useState<ExpenseRow | null>(null)
 
     // The search is sent once typing pauses, not on every key.
     useEffect(() => {
@@ -58,7 +61,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
         return () => clearTimeout(timer)
     }, [query, search])
     const pages = data?.pages ?? 1
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setPerson(''); setCostName(''); setReviewing(null); setChanging(null); setAdding(false) })
+    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setPerson(''); setCostName(''); setReviewing(null); setPaying(null); setChanging(null); setAdding(false) })
     useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
 
     const rows = data?.rows ?? []
@@ -66,6 +69,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPerson(''); setCostName(''); setPage(1) }
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
+    const paid = latest(paying, rows)
     const viewerName = (viewer as { name?: string } | null)?.name ?? ''
 
     const badge = (r: ExpenseRow) => <StatusBadge tone={statusTone(r.status)}>{t(STATUS_KEYS[r.status])}</StatusBadge>
@@ -78,15 +82,19 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const what = (r: ExpenseRow) => <>
         {costNameOf(r)}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
+        {r.status === 'PAID' && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
-    const open = (r: ExpenseRow) => (
-        <Button size="sm" variant={r.mayDecide ? 'primary' : 'secondary'} onClick={() => setReviewing(r)}>
-            {t(r.mayDecide ? 'expenses_review' : 'expenses_view')}
-        </Button>
-    )
+    // Review for one waiting, Pay back for one approved, View for the rest.
+    const open = (r: ExpenseRow) => r.mayPay
+        ? <Button size="sm" variant="primary" onClick={() => setPaying(r)}>{t('expenses_pay_back')}</Button>
+        : (
+            <Button size="sm" variant={r.mayDecide ? 'primary' : 'secondary'} onClick={() => setReviewing(r)}>
+                {t(r.mayDecide ? 'expenses_review' : 'expenses_view')}
+            </Button>
+        )
     // Review or View, and for one still waiting that the viewer added, Change and Withdraw beside it.
     const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange
         ? <span className="ui-row-actions"><OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} />{open(r)}</span>
@@ -187,6 +195,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                 />
             )}
             <ReviewDialog expense={reviewed} viewerId={viewer?.id ?? ''} onClose={() => setReviewing(null)} onDecided={reload} />
+            <PayBackDialog expense={paid} viewerId={viewer?.id ?? ''} onClose={() => setPaying(null)} onPaid={reload} />
         </Page>
     )
 }

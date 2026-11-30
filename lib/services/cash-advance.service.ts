@@ -72,6 +72,8 @@ const ENTRY = {
     counterpartName: true,
     // A Spent one's task, while it's there (§7.4).
     task: { select: { id: true, title: true } },
+    // A Spent one's expense, paid back from custody (LATER_CHANGES_PLAN.md §7.25, 25b-1).
+    expense: { select: { id: true, purpose: true } },
     // What the money is for, while it's there (§7.9).
     forTask: { select: { id: true, title: true } },
     forClient: { select: { id: true, name: true, nameAr: true } },
@@ -524,6 +526,48 @@ export class CashAdvanceService {
                 taken.push({ ...part, amount: take })
             })
             return taken
+        })
+    }
+
+    /**
+     * What a person holds for no task and no client, their running balance
+     * (§7.9), which an expense may be paid back from (LATER_CHANGES_PLAN.md
+     * §7.25, 25b): money held for a task or a client is for that one. Null
+     * where the company doesn't use cash advances, or for a Super Admin.
+     */
+    static async freeToSpend(companyId: string, userId: string, db: Db = prisma): Promise<number | null> {
+        const company = await db.company.findUnique({ where: { id: companyId }, select: { cashAdvancesAllowed: true, cashAdvancesOn: true } })
+        if (!cashAdvancesInUse(company)) return null
+        return Math.max(0, await partOf(db, companyId, userId, { taskId: null, clientId: null }))
+    }
+
+    /**
+     * Pays an expense back from its owner's running balance (§7.25, 25b), in
+     * the expense's own transaction: holds the company and their advance as
+     * spending for a cost does, refuses more than they hold then, and records
+     * a Spent entry naming the expense. Refused where the company doesn't use
+     * cash advances.
+     */
+    static async spendOnExpense(
+        tx: Prisma.TransactionClient,
+        companyId: string,
+        userId: string,
+        amount: number,
+        expenseId: string,
+        by: Mover,
+    ) {
+        await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR KEY SHARE`
+        const company = await tx.company.findUnique({ where: { id: companyId }, select: { cashAdvancesAllowed: true, cashAdvancesOn: true } })
+        if (!cashAdvancesInUse(company)) throw new Error("EXPENSE_CUSTODY_OFF")
+        const running = { taskId: null, clientId: null }
+        await holdParts(tx, [running])
+        await CashAdvanceService.lockPerson(tx, userId)
+        if (cents(amount) > await partOf(tx, companyId, userId, running)) throw new Error("EXPENSE_CUSTODY_NOT_HELD")
+        await tx.cashAdvanceEntry.create({
+            data: {
+                companyId, userId, kind: "SPENT", amount: cents(-amount), date: new Date(`${await todayIn(companyId, tx)}T00:00:00Z`),
+                expenseId, forTaskId: null, forClientId: null, recordedById: by.id, recordedByName: by.name ?? null,
+            },
         })
     }
 

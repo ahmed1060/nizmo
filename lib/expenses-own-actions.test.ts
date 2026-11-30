@@ -43,7 +43,7 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
 const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "a1", personName: "Amal One", addedById: "a1", addedByName: "Amal One", amount: "210.00", spentOn: "2026-11-28",
     purpose: "Printer paper", nameEntryId: null, details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z", updatedAt: "2026-11-28T10:00:00.000Z",
-    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: false, ...over,
+    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: false, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, ...over,
 })
 // Each row is drawn twice, as the table's row and the phone's card, one shown.
 const count = (html: string, word: string) => html.split(`>${word}</`).length - 1

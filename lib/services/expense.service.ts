@@ -6,7 +6,7 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { personName } from "@/lib/names"
 import type { Locale } from "@/lib/translations"
 import {
-    EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, dateAllowed, detailsOf, mayChange, purposeOf, reasonOf, receiptNeeded,
+    EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, custodyPartOf, dateAllowed, detailsOf, mayChange, purposeOf, reasonOf, receiptNeeded,
     type ExpensePage, type ExpenseTotal, type OwnTaskCostPage,
 } from "@/lib/expenses"
 import { filterTimeZone } from "./filter-zone"
@@ -14,6 +14,7 @@ import { ListService } from "./list.service"
 import { expenseNamed } from "@/lib/saved-lists"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
+import { CashAdvanceService } from "./cash-advance.service"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md
@@ -21,7 +22,8 @@ import { AuditLogService } from "./audit-log.service"
  * paid back. Adding one's own (Add own expenses), or one for someone else
  * (Pay expenses); changing or withdrawing it while it waits, by whoever
  * added it; approving or rejecting it once, as far as Approve expenses
- * reaches, one's own included; and the lists. Paying back is step 25b's.
+ * reaches, one's own included; paying it back, in cash or from custody
+ * (25b-1); and the lists.
  * Each is checked here by the rules the screen shows (lib/expenses.ts).
  */
 
@@ -292,6 +294,75 @@ export class ExpenseService {
     }
 
     /**
+     * The expense, for whoever may pay it back: Pay expenses as far as it
+     * reaches, the Super Admin's in a company too. Not found to whoever sees
+     * none of it, and refused to whoever sees it, by Approve expenses, but
+     * may not pay it.
+     */
+    private static async payable(id: string, actor: ExpenseActor) {
+        const r = await prisma.expense.findUnique({
+            where: { id },
+            select: { id: true, companyId: true, userId: true, amount: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true } } },
+        })
+        const scope = r && { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }
+        if (!r || !scope || (!can(actor.user, "expenses.pay", scope) && !can(actor.user, "expenses.approve", scope))) throw new Error("EXPENSE_NOT_FOUND")
+        if (!can(actor.user, "expenses.pay", scope)) throw new Error("FORBIDDEN")
+        return r
+    }
+
+    /**
+     * What Pay back offers for one (DESIGN.md §5.5, Pay back): custody, where
+     * the company uses cash advances and its owner holds some for nothing in
+     * particular, and how much.
+     */
+    static async payBackFor(id: string, actor: ExpenseActor): Promise<{ custody: boolean; held: number }> {
+        const r = await this.payable(id, actor)
+        const held = await CashAdvanceService.freeToSpend(r.companyId, r.userId)
+        return held && held > 0 ? { custody: true, held } : { custody: false, held: 0 }
+    }
+
+    /**
+     * Pays one back, once, while it's approved, and as it was seen (`seenAt`,
+     * its last change as Pay back showed it): in cash, or from its owner's
+     * custody, part or all of it, the rest in cash (LATER_CHANGES_PLAN.md
+     * §7.25, 25b-1). Custody is their running balance only, never more than
+     * they hold then, a Spent entry naming the expense. Whose it is is told,
+     * unless they paid it themselves.
+     */
+    static async payBack(id: string, actor: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt?: string | null }): Promise<void> {
+        const r = await this.payable(id, actor)
+        if (how.way !== "CASH" && how.way !== "CUSTODY") throw new Error("EXPENSE_PAY_WAY_INVALID")
+        const fromCustody = how.way === "CUSTODY" ? custodyPartOf(how.fromCustody, Number(r.amount)) : null
+        if (how.way === "CUSTODY" && fromCustody === null) throw new Error("EXPENSE_CUSTODY_INVALID")
+        const seen = how.seenAt ? new Date(how.seenAt) : null
+        await prisma.$transaction(async tx => {
+            const { count } = await tx.expense.updateMany({
+                where: { id, status: "APPROVED", ...(seen && !Number.isNaN(seen.getTime()) && { updatedAt: seen }) },
+                data: {
+                    status: "PAID", payWay: how.way as "CASH" | "CUSTODY", paidAt: new Date(), paidById: personId(actor),
+                    fromCustody: fromCustody === null ? null : new Prisma.Decimal(fromCustody.toFixed(2)),
+                },
+            })
+            if (count === 0) {
+                const now = await tx.expense.findUnique({ where: { id }, select: { status: true } })
+                throw new Error(!now ? "EXPENSE_NOT_FOUND" : now.status === "PAID" ? "EXPENSE_ALREADY_PAID" : now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED")
+            }
+            if (fromCustody !== null) {
+                await CashAdvanceService.spendOnExpense(tx, r.companyId, r.userId, fromCustody, id, { id: actor.user.id, name: actor.user.name ?? null })
+            }
+            const inCash = Math.round((Number(r.amount) - (fromCustody ?? 0)) * 100) / 100
+            await AuditLogService.log("PAY_EXPENSE", "EXPENSE", id, {
+                tx, ...auditActor(actor),
+                details: { companyId: r.companyId, forUserId: r.userId, amount: r.amount.toFixed(2), way: how.way, fromCustody: (fromCustody ?? 0).toFixed(2), inCash: inCash.toFixed(2) },
+            })
+            if (r.userId !== actor.user.id) {
+                const { NotificationService } = await import("./notification.service")
+                await NotificationService.notifyMany([r.userId], "EXPENSE_RESULT", { key: "notice_expense_paid" }, id, tx)
+            }
+        })
+    }
+
+    /**
      * My costs' Task costs (DESIGN.md §5.5, My costs): one's own costs on
      * tasks, newest first, a page at a time, each with its task, what custody
      * paid of it and whether it's paid: by custody in full, or its share
@@ -402,8 +473,8 @@ export class ExpenseService {
             prisma.expense.count({ where }),
             totalOf({ status: "WAITING" }),
             totalOf({ status: "APPROVED" }),
-            // Paid back this month by the day it was decided, until step 25b keeps the day it's paid.
-            totalOf({ status: "PAID", decidedAt: { gte: monthStart } }),
+            // Paid back this month, by the day it was paid (25b).
+            totalOf({ status: "PAID", paidAt: { gte: monthStart } }),
             prisma.expense.findMany({ where: reach, distinct: ["userId"], take: 1000, select: { userId: true, user: { select: NAME } } }),
             // The tab's count, whatever the filters: drawn again with the list (Codex on PR 460).
             prisma.expense.count({ where: { AND: [reach, { status: "WAITING" }] } }),
@@ -417,9 +488,11 @@ export class ExpenseService {
             select: {
                 id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, nameEntryId: true, details: true, receiptUrl: true, status: true,
                 createdAt: true, updatedAt: true, decidedAt: true, rejectionReason: true, companyId: true,
+                payWay: true, fromCustody: true, paidAt: true,
                 user: { select: { ...NAME, teamLeaderId: true } },
                 addedBy: { select: NAME },
                 decidedBy: { select: NAME },
+                paidBy: { select: NAME },
             },
         })
         return {
@@ -448,6 +521,12 @@ export class ExpenseService {
                 rejectionReason: r.rejectionReason,
                 mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
                 mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
+                mayPay: r.status === "APPROVED" && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
+                payWay: r.payWay,
+                fromCustody: r.fromCustody?.toFixed(2) ?? null,
+                paidAt: r.paidAt?.toISOString() ?? null,
+                paidOn: r.paidAt ? calendarDateStr(r.paidAt, zone) : null,
+                paidByName: r.paidBy ? personName(r.paidBy, locale) : null,
             })),
         }
     }

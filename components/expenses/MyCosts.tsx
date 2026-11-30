@@ -13,7 +13,7 @@ import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
-import { costNameOf, moneyIn, useExpenses, whyRejected } from './shared'
+import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared'
 
 type Tab = 'expenses' | 'tasks'
 
@@ -58,6 +58,7 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
         {costNameOf(r)}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
         {decided(r) && <div className="ui-hint">{decided(r)}</div>}
+        {r.status === 'PAID' && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>

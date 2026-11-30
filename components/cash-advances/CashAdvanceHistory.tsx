@@ -156,9 +156,11 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
     const status = (e: AdvanceEntry) => e.kind !== 'GIVEN' && !passedHere(e) ? null
         : e.confirmedAt ? <StatusBadge tone="good">{t('advances_confirmed')}</StatusBadge>
             : <StatusBadge tone="waiting">{t('advances_awaiting')}</StatusBadge>
-    // Spent on a cost, or put back as it was removed; on its task, while it's there (§7.4).
+    // Spent on a cost, or put back as it was removed; on its task, while it's there (§7.4);
+    // or on an expense paid back from custody, named by its cost name (§7.25, 25b-1).
     const kindOf = (e: AdvanceEntry) => t(e.kind === 'SPENT' && e.amount > 0 ? 'advances_kind_put_back' : KIND_LABEL[e.kind])
     const onTask = (e: AdvanceEntry) => e.kind !== 'SPENT' ? null
+        : e.expense ? <span>{fill(t('advances_for_expense'), { name: <bdi>{e.expense.purpose}</bdi> })}</span>
         : e.task ? <Link href={`/dashboard/tasks/${encodeURIComponent(e.task.id)}`} prefetch={false} className="ui-item-link"><bdi>{e.task.title}</bdi></Link>
             : <span>{t('advances_task_gone')}</span>
     // What the money was for: a task or a client, while it's there (§7.9).
