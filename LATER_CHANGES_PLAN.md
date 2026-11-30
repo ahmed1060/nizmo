@@ -4498,3 +4498,6 @@ over it is refused.
     the month after, never to a month already approved without it. And one
     a later month paid, its own having passed it on, keeps the month that
     paid it, so the list names the payslip it was on.
+  - **Not for an owner.** Owners aren't on payroll (§7.3), so the payslip
+    isn't offered, and is refused, for one who's an owner in the month it
+    would be added to: they're paid back from custody or in cash.
