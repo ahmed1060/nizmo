@@ -4506,3 +4506,11 @@ over it is refused.
   - **Not for someone removed.** A removed account isn't on payroll either,
     so the payslip isn't offered, and is refused, for one, as for one whose
     contract has ended: they're paid back from custody or in cash.
+- **2026-12-01:** §7.25, step 25b-2, Codex's third pass on #465, one more
+  finding:
+  - **Left payroll after it was added.** One added to a payslip whose
+    owner then left payroll (removed, their contract ended, or made an
+    owner for that month) is no longer waiting for a payslip that can pay
+    it: Pay back is offered for it again, from custody or in cash, under the
+    same lock as approving payroll, and paying it so forgets the payslip's
+    month.
