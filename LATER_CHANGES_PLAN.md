@@ -4501,3 +4501,8 @@ over it is refused.
   - **Not for an owner.** Owners aren't on payroll (§7.3), so the payslip
     isn't offered, and is refused, for one who's an owner in the month it
     would be added to: they're paid back from custody or in cash.
+- **2026-12-01:** §7.25, step 25b-2, Codex's second pass on #465, one more
+  finding:
+  - **Not for someone removed.** A removed account isn't on payroll either,
+    so the payslip isn't offered, and is refused, for one, as for one whose
+    contract has ended: they're paid back from custody or in cash.
