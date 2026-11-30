@@ -4342,3 +4342,23 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   the switch off. Costs added before stay as they are. The setting's hint
   says so: "When off, any name can be typed, and one typed as a saved
   name is counted under it."
+- **2026-11-30:** §7.25, 25b, paying expenses back, built in three PRs, as
+  `DESIGN.md` §5.5 (Expenses, Pay back) says, each stacked on the one
+  before so they merge in order:
+  - **25b-1, from custody or in cash:** Pay back on an approved expense,
+    for whoever holds Pay expenses. From their custody, part or all, up to
+    what they hold and the amount, the rest in cash; or all in cash. Paid
+    once, only while approved, and as it was seen, so one changed or paid
+    meanwhile is refused. Custody here is the running balance, what they
+    hold for no task and no client: money held for a task or a client is
+    for that one. Offered only where the company uses cash advances and
+    they hold some. Recorded on the expense (how, from custody, when, by
+    whom) and as a Spent entry on their custody naming the expense.
+    Whose it is is told, "Your expense was paid back.", and the audit log
+    says how. Paid back this month counts by the day it was paid.
+  - **25b-2, on the next payslip:** the third way, where the company has
+    Payroll: added to the next month not approved yet as a line of its
+    own, Expenses paid back, outside what's taxed, and marked paid once
+    that month's payroll is approved.
+  - **25b-3, at a contract's end:** one approved and not paid on the
+    final settlement, as owed to them; one waiting decided first.
