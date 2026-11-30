@@ -42,7 +42,8 @@ UPDATE "User" SET "teamLeaderId" = 't1' WHERE id IN ('e1', 'e2');
 INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "updatedAt") VALUES ('sa', 'sa@x', 'p', 'Sam', 'Admin', 'sa', now());
 `
 
-const as = (id: string, role: string, companyId: string | null = "c1") => ({ user: withGrants({ id, role, companyId, name: `${role} ${id}` }) })
+// Each with a code entered just now: paying back is high-risk (Codex on PR 462).
+const as = (id: string, role: string, companyId: string | null = "c1") => ({ user: { ...withGrants({ id, role, companyId, name: `${role} ${id}` }), mfaEnabled: true, stepUpAt: Date.now() } })
 const ADMIN = as("a1", "ADMIN")
 const LEADER = as("t1", "TEAM_LEADER")
 const EHAB = as("e1", "EMPLOYEE")
@@ -280,6 +281,13 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             const id = await approved()
             expect(await refusal(pay(id, ADMIN, { way: "CASH", seenAt: null }))).toBe("EXPENSE_CHANGED")
             expect(await refusal(pay(id, ADMIN, { way: "CASH", seenAt: "yesterday" }))).toBe("EXPENSE_CHANGED")
+            expect((await paidOf(id)).status).toBe("APPROVED")
+        })
+
+        it("asks for a recent code, as every payment does; refused, nothing changes (Codex on PR 462)", async () => {
+            const id = await approved()
+            const stale = { user: { ...ADMIN.user, stepUpAt: 0 } }
+            expect(await refusal(pay(id, stale, { way: "CASH" }))).toBe("STEP_UP_REQUIRED")
             expect((await paidOf(id)).status).toBe("APPROVED")
         })
 

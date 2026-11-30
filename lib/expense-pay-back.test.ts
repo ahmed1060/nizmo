@@ -3,7 +3,7 @@ import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { custodyPartOf, type ExpenseRow } from "./expenses"
+import { custodyPartOf, payOfferOf, type ExpenseRow } from "./expenses"
 
 /**
  * Paying an expense back (LATER_CHANGES_PLAN.md §7.25, 25b-1; DESIGN.md §5.5,
@@ -57,6 +57,17 @@ describe("what custody pays of an expense", () => {
         expect(custodyPartOf("-5", 180)).toBeNull()
         expect(custodyPartOf("abc", 180)).toBeNull()
         expect(custodyPartOf(undefined, 180)).toBeNull()
+    })
+})
+
+describe("what Pay back offers", () => {
+    it("is read from the server's answer, and a failed load is never taken as holding none (Codex on PR 462)", () => {
+        expect(payOfferOf({ data: { custody: true, held: 100 } })).toEqual({ custody: true, held: 100 })
+        expect(payOfferOf({ data: { custody: false, held: 0 } })).toEqual({ custody: false, held: 0 })
+        expect(payOfferOf(null)).toBeNull()
+        expect(payOfferOf({ error: "Server error" })).toBeNull()
+        expect(payOfferOf({ data: { custody: "yes", held: 100 } })).toBeNull()
+        expect(payOfferOf({ data: { custody: true } })).toBeNull()
     })
 })
 

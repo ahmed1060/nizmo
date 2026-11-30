@@ -76,6 +76,17 @@ export function custodyPartOf(raw: unknown, amount: number, held = Infinity): nu
 }
 
 /**
+ * What Pay back offers, read from the server's answer: custody, and how much
+ * they hold. Null for anything else, as a failed load, so it's never taken
+ * as holding none (Codex on PR 462).
+ */
+export function payOfferOf(body: unknown): { custody: boolean; held: number } | null {
+    const data = (body as { data?: { custody?: unknown; held?: unknown } } | null)?.data
+    if (!data || typeof data.custody !== "boolean" || typeof data.held !== "number" || !Number.isFinite(data.held)) return null
+    return { custody: data.custody, held: data.held }
+}
+
+/**
  * Whether the day it was spent is allowed: a real day of the calendar, and
  * today or before by the company's day, as it's been spent already. `today`
  * is the company's day, "2026-11-29", worked out by the caller.

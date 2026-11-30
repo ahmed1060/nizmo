@@ -5239,6 +5239,7 @@ export const ar = {
         expenses_pay_custody_hint: "حتى ما في العهدة. جزء منه أو كله، كما تُدفع تكاليف المهام.",
         expenses_pay_cash_hint: "يُدفع الآن، ويُسجَّل مدفوعًا.",
         expenses_pay_loading: "جارٍ تحميل ما في العهدة…",
+        expenses_pay_load_failed: "تعذّر تحميل ما في العهدة، فلا يمكن السداد بعد.",
         expenses_pay_confirm: "سداد",
         expenses_paid_toast: "تم السداد. يُبلَّغ {name}.",
         expenses_paid_own_toast: "تم السداد.",

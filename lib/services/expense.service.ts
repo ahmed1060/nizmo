@@ -14,6 +14,7 @@ import { ListService } from "./list.service"
 import { expenseNamed } from "@/lib/saved-lists"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
+import { assertStepUp } from "@/lib/step-up"
 import { CashAdvanceService } from "./cash-advance.service"
 
 /**
@@ -329,19 +330,21 @@ export class ExpenseService {
      * they hold then, a Spent entry naming the expense. Whose it is is told,
      * unless they paid it themselves.
      */
-    static async payBack(id: string, actor: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt: string | null }): Promise<void> {
-        const r = await this.payable(id, actor)
+    static async payBack(id: string, session: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt: string | null }): Promise<void> {
+        const r = await this.payable(id, session)
         if (how.way !== "CASH" && how.way !== "CUSTODY") throw new Error("EXPENSE_PAY_WAY_INVALID")
         const fromCustody = how.way === "CUSTODY" ? custodyPartOf(how.fromCustody, Number(r.amount)) : null
         if (how.way === "CUSTODY" && fromCustody === null) throw new Error("EXPENSE_CUSTODY_INVALID")
         // As Pay back showed it, always: without when that was, it's taken as changed meanwhile (Codex on PR 462).
         const seen = how.seenAt ? new Date(how.seenAt) : null
         if (!seen || Number.isNaN(seen.getTime())) throw new Error("EXPENSE_CHANGED")
+        // Pay expenses is high-risk: a recent code, as every other payment asks (Codex on PR 462).
+        await assertStepUp(session, "expenses.pay")
         await prisma.$transaction(async tx => {
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "APPROVED", updatedAt: seen },
                 data: {
-                    status: "PAID", payWay: how.way as "CASH" | "CUSTODY", paidAt: new Date(), paidById: personId(actor),
+                    status: "PAID", payWay: how.way as "CASH" | "CUSTODY", paidAt: new Date(), paidById: personId(session),
                     fromCustody: fromCustody === null ? null : new Prisma.Decimal(fromCustody.toFixed(2)),
                 },
             })
@@ -350,14 +353,14 @@ export class ExpenseService {
                 throw new Error(!now ? "EXPENSE_NOT_FOUND" : now.status === "PAID" ? "EXPENSE_ALREADY_PAID" : now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED")
             }
             if (fromCustody !== null) {
-                await CashAdvanceService.spendOnExpense(tx, r.companyId, r.userId, fromCustody, id, { id: actor.user.id, name: actor.user.name ?? null })
+                await CashAdvanceService.spendOnExpense(tx, r.companyId, r.userId, fromCustody, id, { id: session.user.id, name: session.user.name ?? null })
             }
             const inCash = Math.round((Number(r.amount) - (fromCustody ?? 0)) * 100) / 100
             await AuditLogService.log("PAY_EXPENSE", "EXPENSE", id, {
-                tx, ...auditActor(actor),
+                tx, ...auditActor(session),
                 details: { companyId: r.companyId, forUserId: r.userId, amount: r.amount.toFixed(2), way: how.way, fromCustody: (fromCustody ?? 0).toFixed(2), inCash: inCash.toFixed(2) },
             })
-            if (r.userId !== actor.user.id) {
+            if (r.userId !== session.user.id) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany([r.userId], "EXPENSE_RESULT", { key: "notice_expense_paid" }, id, tx)
             }

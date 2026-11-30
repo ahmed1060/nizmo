@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
-import { custodyPartOf, type ExpenseRow } from '@/lib/expenses'
+import { custodyPartOf, payOfferOf, type ExpenseRow } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -40,6 +40,9 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
     const [typed, setTyped] = useState('')
     const [note, setNote] = useState<string | null>(null)
     const [shown, setShown] = useState<string | null>(null)
+    // What they hold couldn't be loaded: said so, with Try again, never taken as none (Codex on PR 462).
+    const [loadFailed, setLoadFailed] = useState(false)
+    const [tries, setTries] = useState(0)
 
     // A new one opened starts afresh.
     if (expense && shown !== expense.id) {
@@ -48,26 +51,30 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
         setWay('CASH')
         setTyped('')
         setNote(null)
+        setLoadFailed(false)
     }
 
     // What they hold, asked once it's open: custody first where there's some, all of it up to the amount.
+    const expenseId = expense?.id ?? null
+    const expenseAmount = Number(expense?.amount ?? 0)
     useEffect(() => {
-        if (!expense) return
+        if (!expenseId) return
         let live = true
-        fetchRetrying(`/api/expenses/${encodeURIComponent(expense.id)}/pay`)
+        fetchRetrying(`/api/expenses/${encodeURIComponent(expenseId)}/pay`)
             .then(res => (res.ok ? res.json() : null))
             .catch(() => null)
-            .then((body: { data?: Offer } | null) => {
+            .then((body: unknown) => {
                 if (!live) return
-                const found = body?.data ?? { custody: false, held: 0 }
+                const found = payOfferOf(body)
+                if (!found) { setLoadFailed(true); return }
                 setOffer(found)
                 if (found.custody) {
                     setWay('CUSTODY')
-                    setTyped(Math.min(found.held, Number(expense.amount)).toFixed(2))
+                    setTyped(Math.min(found.held, expenseAmount).toFixed(2))
                 }
             })
         return () => { live = false }
-    }, [expense])
+    }, [expenseId, expenseAmount, tries])
 
     const close = () => { if (!busy) onClose() }
     const amount = Number(expense?.amount ?? 0)
@@ -113,7 +120,12 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
             {expense && (
                 <div className="ui-dialog-body">
                     <p className="ui-hint"><bdi>{expense.purpose}</bdi>{' '}<span className="ui-nowrap">{dayLabel(expense.spentOn, locale)}</span></p>
-                    {!offer
+                    {loadFailed
+                        ? <div className="ui-field" role="alert">
+                            <p className="ui-error">{t('expenses_pay_load_failed')}</p>
+                            <div><Button size="sm" onClick={() => { setLoadFailed(false); setTries(n => n + 1) }}>{t('try_again')}</Button></div>
+                        </div>
+                        : !offer
                         ? <p className="ui-hint" role="status">{t('expenses_pay_loading')}</p>
                         : <>
                             <Choice<Way>

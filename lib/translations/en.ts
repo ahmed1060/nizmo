@@ -5265,6 +5265,7 @@ export const en = {
         expenses_pay_custody_hint: "Up to what they hold. Part or all of it, as a task's costs can be paid.",
         expenses_pay_cash_hint: "Paid now, and marked paid.",
         expenses_pay_loading: "Loading what they hold in custody…",
+        expenses_pay_load_failed: "What they hold in custody couldn't be loaded, so it can't be paid back yet.",
         expenses_pay_confirm: "Pay back",
         expenses_paid_toast: "Paid back. {name} is told.",
         expenses_paid_own_toast: "Paid back.",
