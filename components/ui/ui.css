@@ -8171,28 +8171,19 @@ a.ui-notice:focus-visible {
   box-shadow: 0 4px 6px -1px var(--shadow-weak);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(2px);
-  transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+  transition: opacity 125ms var(--ease-out);
 }
+/* Under the sign-in box the label is centred, and so is its tip. */
 .ui-signin-version .ui-version-tip {
   inset-inline-start: 50%;
-  transform: translate(-50%, 2px);
+  transform: translateX(-50%);
 }
 [dir="rtl"] .ui-signin-version .ui-version-tip {
-  transform: translate(50%, 2px);
+  transform: translateX(50%);
 }
 .ui-version-label:hover + .ui-version-tip,
 .ui-version-label:focus-visible + .ui-version-tip {
   opacity: 1;
-  transform: translateY(0);
-}
-.ui-signin-version .ui-version-label:hover + .ui-version-tip,
-.ui-signin-version .ui-version-label:focus-visible + .ui-version-tip {
-  transform: translate(-50%, 0);
-}
-[dir="rtl"] .ui-signin-version .ui-version-label:hover + .ui-version-tip,
-[dir="rtl"] .ui-signin-version .ui-version-label:focus-visible + .ui-version-tip {
-  transform: translate(50%, 0);
 }
 .ui-version-facts {
   display: flex;
@@ -8231,12 +8222,6 @@ a.ui-notice:focus-visible {
     min-height: 44px;
     font-size: var(--text-sm);
     line-height: var(--leading-md);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-version-tip,
-  .ui-version-label {
-    transition: none;
   }
 }
 /* end of the version label */

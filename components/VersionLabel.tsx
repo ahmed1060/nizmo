@@ -69,6 +69,8 @@ export default function VersionLabel({ className }: { className?: string }) {
                 onClose={() => setOpen(false)}
                 title={title}
                 closable
+                // Over the phone's drawer, which is itself a dialog the label sits in.
+                overModal
                 actions={<Button onClick={() => setOpen(false)}>{t('close')}</Button>}
             >
                 <div className="ui-dialog-body">
