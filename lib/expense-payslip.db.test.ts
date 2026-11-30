@@ -148,9 +148,11 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
             expect((await Expenses.payBackFor(fady, OMAR())).payslip).toBeNull()
             expect(await refusal(pay(fady, "PAYSLIP", OMAR()))).toBe("EXPENSE_PAYSLIP_UNAVAILABLE")
             const hana = await approved("e2", "50.00")
-            await db.query(`UPDATE "User" SET status = 'ARCHIVED' WHERE id = 'e2'`)
-            expect((await Expenses.payBackFor(hana, AMAL())).payslip).toBeNull()
-            expect(await refusal(pay(hana, "PAYSLIP"))).toBe("EXPENSE_PAYSLIP_UNAVAILABLE")
+            for (const status of ["ARCHIVED", "DELETED"]) {
+                await db.query(`UPDATE "User" SET status = $1::"UserStatus" WHERE id = 'e2'`, [status])
+                expect((await Expenses.payBackFor(hana, AMAL())).payslip, status).toBeNull()
+                expect(await refusal(pay(hana, "PAYSLIP")), status).toBe("EXPENSE_PAYSLIP_UNAVAILABLE")
+            }
             expect(await stateOf(hana)).toMatchObject({ status: "APPROVED", way: null, year: null })
         })
 

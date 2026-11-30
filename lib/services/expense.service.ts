@@ -335,7 +335,8 @@ export class ExpenseService {
      * (§7.3; Codex on PR 465).
      */
     private static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }): Promise<PayrollMonthOf | null> {
-        if (owner.status === "ARCHIVED") return null
+        // Payroll leaves out whoever has left or was removed (Codex on PR 465).
+        if (owner.status === "ARCHIVED" || owner.status === "DELETED") return null
         if (!(await companyHasModule(companyId, "PAYROLL", db))) return null
         const company = await db.company.findUnique({ where: { id: companyId }, select: { timezone: true } })
         if (!company) return null
