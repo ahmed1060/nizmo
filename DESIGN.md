@@ -3361,7 +3361,8 @@ These are built once, in the building-blocks PR, and every page uses them
     and the sign-in page alike. Off, the dialog keeps the version, the day
     and the code, and leaves What's new out; the label and its tip stay as
     they are. It sits on its own card in the branding section, beside the
-    "Powered by" signature.
+    "Powered by" signature. Opening the dialog asks again whether it's
+    on, so a change shows the next time it's opened.
 
 ---
 
@@ -4505,3 +4506,5 @@ changed:
 - **2026-11-30:** The version label (§5.5): System settings can switch
   What's new off for all of Nizmo, as the owner asked; the version, its day
   and code stay.
+- **2026-11-30:** The version label (§5.5): opening the dialog asks again
+  whether What's new is on, from Codex's review on #463.

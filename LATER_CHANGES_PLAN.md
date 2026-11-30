@@ -3141,6 +3141,10 @@ side bar, and C, under the sign-in box. DESIGN.md §5.5 has how it looks.
   before it: the first is "Version 1", the next "Version 1.1".
 - The version before the dot is a constant in the code. Raising it starts
   the count again.
+- Two releases recorded at the same moment are numbered one after the
+  other: recording takes one lock for all releases, so each counts only
+  rows already saved, and a release's number never changes between
+  servers (Codex's review on #463).
 - A preview or a computer records nothing and reads "Preview".
 - The day comes from the build itself, and the code is the commit's first
   seven characters, so neither can be typed wrong.
@@ -3156,7 +3160,9 @@ Nizmo, as the owner picked over one for each company: the sign-in page has
 no company. Off, only What's new is left out of the dialog; the label, its
 tip, the version, the day and the code stay, as the owner picked. A column
 on `SystemSettings`, kept in the audit log like the others, and given with
-the release by `GET /api/version`.
+the release by `GET /api/version`. Opening the dialog asks again whether
+What's new is on, so a change shows the next time it's opened, without
+reloading the page (Codex's review on #463).
 
 **Who sees it:** anyone, signed in or not. It reads the version, the day
 and the code, nothing about any company, so it needs no permission.
@@ -4243,3 +4249,6 @@ with this week's changes.
 - **2026-11-30:** §7.27, the owner asked for a switch: "Show What's new" on
   System settings, for all of Nizmo; off, the dialog leaves What's new out
   and keeps the version, its day and code.
+- **2026-11-30:** §7.27, from Codex's review on #463: releases recorded at
+  the same moment are numbered under one lock, and opening the dialog asks
+  again whether What's new is on.
