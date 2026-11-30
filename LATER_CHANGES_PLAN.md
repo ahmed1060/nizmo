@@ -4332,3 +4332,17 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   - **Add cost** checks the name and builds what it sends in two small
     functions in `lib/expenses.ts` (`nameToSend`, `expenseBody`), and the
     list's query in `expensesParams`, so each is tested without a browser.
+- **2026-11-30:** §7.25, step 25a, Codex's third review on #460, two
+  findings:
+  - **A receipt deleted under a new claim.** Withdrawing an expense, or
+    changing its receipt, deletes the old file once it's saved; a task cost
+    or an expense sent meanwhile with that file could pass its checks, then
+    claim it after the withdrawal, and lose the file. Deleting now takes
+    the receipt's lock, and deletes only where no cost or expense holds it
+    by then; claiming one checks, under that lock, that the file is still
+    there. Whichever goes first, the other sees it.
+  - **An expense's notification for someone with no Expenses tab.** Whoever
+    adds their own expenses and also sees Charged to clients, Custody or
+    Employee costs, but neither approves nor pays expenses, had no My costs
+    at all: My costs only stood in for the whole page. They now have My
+    costs as a tab of its own, last, and an expense's notification opens it.

@@ -3249,6 +3249,10 @@ These are built once, in the building-blocks PR, and every page uses them
     added." under the title, two tabs, Task costs and Expenses, both only
     theirs, totals of what's waiting or approved and what was paid back
     this month, and Add cost.
+    - Whoever also sees another of the Costs page's tabs (Charged to
+      clients, Custody or Employee costs) but not Expenses has My costs as
+      a tab of its own beside them, last, under the Costs page's header;
+      an expense's notification opens it there (Codex on PR 460).
     - One waiting may be changed or withdrawn by whoever added it.
       Withdraw asks in place, "Withdraw this expense?", "It's taken back
       before anyone decides. It can be added again.", with Keep it and
