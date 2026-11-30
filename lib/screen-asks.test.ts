@@ -106,6 +106,8 @@ const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN
 const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
+// Paying one back, offered where the server says Pay expenses reaches it, once it's approved (25b-1).
+const EXPENSE_PAYS: Gate = { in: "lib/services/expense.service.ts", code: 'mayPay: r.status === "APPROVED" && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
 const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")
@@ -732,6 +734,9 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
             // Deciding one, offered where the server says Approve expenses reaches it.
             "POST /api/expenses/[x]/decision": whenIn(EXPENSES, "expenses.approve", EXPENSE_DECIDES),
+            // Paying one back, and what Pay back offers, for whoever pays expenses back (25b-1).
+            "GET /api/expenses/[x]/pay": whenIn(EXPENSES, "expenses.pay", EXPENSE_PAYS),
+            "POST /api/expenses/[x]/pay": whenIn(EXPENSES, "expenses.pay", EXPENSE_PAYS),
         },
     },
     "clients": {

@@ -564,10 +564,10 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             try {
                 const all = 2 + Number((await db.query(`SELECT count(*) FROM "Expense" WHERE "companyId" = 'c1'`)).rows[0].count)
                 const paidBefore = (await Expenses.list(ADMIN, {})).totals.paidThisMonth.count
-                // Paid back: one decided this month, one 40 days ago, which isn't this month's.
-                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "createdAt", "updatedAt") VALUES
-                    ('bulk-paid-now', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid now', 'PAID', now(), now() - interval '500 days', now()),
-                    ('bulk-paid-then', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid then', 'PAID', now() - interval '40 days', now() - interval '500 days', now())`)
+                // Paid back: one paid this month, though decided 40 days ago, and one paid 40 days ago, which isn't this month's (25b-1).
+                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "payWay", "paidAt", "createdAt", "updatedAt") VALUES
+                    ('bulk-paid-now', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid now', 'PAID', now() - interval '40 days', 'CASH', now(), now() - interval '500 days', now()),
+                    ('bulk-paid-then', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid then', 'PAID', now() - interval '40 days', 'CASH', now() - interval '40 days', now() - interval '500 days', now())`)
                 const first = await Expenses.list(ADMIN, {})
                 expect(first.totals.paidThisMonth.count).toBe(paidBefore + 1)
                 expect(first.rows.every(r => r.id.startsWith("bulk-"))).toBe(true)

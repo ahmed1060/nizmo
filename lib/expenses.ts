@@ -62,6 +62,96 @@ export function amountOf(raw: unknown): { amount: number } | { error: AmountRefu
 }
 
 /**
+ * What custody pays of an expense being paid back (25b-1), as typed: more
+ * than nothing, no more than the expense nor than what's held, to the
+ * piastre; null otherwise. Arabic digits are read as Latin ones. The rest is
+ * paid in cash. `held` is left out where the server checks it under its lock.
+ */
+export function custodyPartOf(raw: unknown, amount: number, held = Infinity): number | null {
+    const text = typeof raw === "number" ? (Number.isFinite(raw) ? String(raw) : "") : typeof raw === "string" ? latin(raw.trim()) : ""
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+    const cents = Math.round(Number(text) * 100)
+    if (cents <= 0 || cents > Math.round(amount * 100) || cents > Math.round(held * 100)) return null
+    return cents / 100
+}
+
+/**
+ * What Pay back offers, read from the server's answer: custody, and how much
+ * they hold. Null for anything else, as a failed load, so it's never taken
+ * as holding none (Codex on PR 462).
+ */
+export function payOfferOf(body: unknown): { custody: boolean; held: number } | null {
+    const data = (body as { data?: { custody?: unknown; held?: unknown } } | null)?.data
+    if (!data || typeof data.custody !== "boolean" || typeof data.held !== "number" || !Number.isFinite(data.held)) return null
+    return { custody: data.custody, held: data.held }
+}
+
+/** How one is paid back: from their custody, or in cash. */
+export type PayBackWay = "CUSTODY" | "CASH"
+
+/**
+ * Pay back while it's open (Codex on PR 462): which one it's for, what it
+ * offers once loaded, whether the load failed, how it's paid and the amount
+ * typed for custody. The dialog stays on the page between openings, so each
+ * opening starts afresh and closing forgets it all.
+ */
+export type PayBackState = {
+    shown: string | null
+    offer: { custody: boolean; held: number } | null
+    failed: boolean
+    way: PayBackWay
+    typed: string
+    tries: number
+}
+
+export const PAY_BACK_CLOSED: PayBackState = { shown: null, offer: null, failed: false, way: "CASH", typed: "", tries: 0 }
+
+export type PayBackEvent =
+    | { type: "open"; id: string }
+    | { type: "close" }
+    | { type: "loaded"; id: string; offer: { custody: boolean; held: number }; amount: number }
+    | { type: "failed"; id: string }
+    | { type: "retry" }
+    | { type: "way"; way: PayBackWay }
+    | { type: "typed"; typed: string }
+
+export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackState {
+    switch (event.type) {
+        case "open":
+            return state.shown === event.id ? state : { ...PAY_BACK_CLOSED, shown: event.id }
+        case "close":
+            return state.shown === null ? state : PAY_BACK_CLOSED
+        case "loaded": {
+            // A load for one no longer open is dropped.
+            if (state.shown !== event.id) return state
+            const { offer } = event
+            return offer.custody
+                ? { ...state, offer, failed: false, way: "CUSTODY", typed: Math.min(offer.held, event.amount).toFixed(2) }
+                : { ...state, offer, failed: false, way: "CASH", typed: "" }
+        }
+        case "failed":
+            return state.shown !== event.id ? state : { ...state, offer: null, failed: true }
+        case "retry":
+            return { ...state, offer: null, failed: false, tries: state.tries + 1 }
+        case "way":
+            return { ...state, way: event.way }
+        case "typed":
+            return { ...state, typed: event.typed }
+    }
+}
+
+/** The custody part it would pay, or null where custody isn't picked or the amount can't be used. */
+export function payBackPart(state: PayBackState, amount: number): number | null {
+    return state.way === "CUSTODY" && state.offer ? custodyPartOf(state.typed, amount, state.offer.held) : null
+}
+
+/** Whether Pay back may pay: this opening's offer loaded, and the way picked can be used. */
+export function payBackReady(state: PayBackState, amount: number): boolean {
+    if (!state.shown || !state.offer || state.failed) return false
+    return state.way === "CASH" || payBackPart(state, amount) !== null
+}
+
+/**
  * Whether the day it was spent is allowed: a real day of the calendar, and
  * today or before by the company's day, as it's been spent already. `today`
  * is the company's day, "2026-11-29", worked out by the caller.
@@ -165,6 +255,15 @@ export type ExpenseRow = {
     mayChange: boolean
     /** Whoever may approve it, while it waits. */
     mayDecide: boolean
+    /** Whoever may pay it back, once it's approved (25b-1). */
+    mayPay: boolean
+    /** Paid back: how, what custody paid of it, when and by whom. */
+    payWay: "CUSTODY" | "CASH" | "PAYSLIP" | null
+    fromCustody: string | null
+    paidAt: string | null
+    /** The day it was paid back, by the company's clock. */
+    paidOn: string | null
+    paidByName: string | null
 }
 
 /** One of one's own costs on a task, on My costs' Task costs. */

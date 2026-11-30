@@ -652,6 +652,7 @@ model User {
   expenses                   Expense[]                @relation("ExpenseOwner")
   expensesAdded              Expense[]                @relation("ExpenseAdder")
   expensesDecided            Expense[]                @relation("ExpenseDecider")
+  expensesPaid               Expense[]                @relation("ExpensePayer")
   payslips                   Payslip[]
   finalSettlements           FinalSettlement[]
   debts                      Debt[]
@@ -1915,10 +1916,19 @@ model Expense {
   decidedAt       DateTime?
   decidedById     String?
   rejectionReason String?
+  /// Paid back (§7.25, 25b): how; from custody, the part custody paid (the
+  /// rest in cash); and when, and by whom (null for the Super Admin, or once
+  /// they're gone). Paid exactly when it has a day it was paid.
+  payWay          ExpensePayWay?
+  fromCustody     Decimal?      @db.Decimal(12, 2)
+  paidAt          DateTime?
+  paidById        String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user            User          @relation("ExpenseOwner", fields: [userId], references: [id], onDelete: Cascade)
+  paidBy          User?         @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: SetNull)
+  custodySpent    CashAdvanceEntry[]
   addedBy         User?         @relation("ExpenseAdder", fields: [addedById], references: [id], onDelete: SetNull)
   decidedBy       User?         @relation("ExpenseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   nameEntry       ListEntry?    @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)
@@ -1935,6 +1945,13 @@ enum ExpenseStatus {
   APPROVED
   REJECTED
   PAID
+}
+
+/// How an expense is paid back (§7.25, 25b).
+enum ExpensePayWay {
+  CUSTODY
+  CASH
+  PAYSLIP
 }
 
 /// How an approved salary advance is paid out (§7.5, step 3b, PR 452).
@@ -2182,6 +2199,7 @@ model CashAdvanceEntry {
   /// (§7.4). Both are kept apart from the entry, which outlives them.
   costId         String?
   taskId         String?
+  expenseId      String?
   /// What the money is for (§7.9): one task or one client, or neither, the
   /// running balance. Each part's entries add up to what's held for it.
   forTaskId      String?
@@ -2193,6 +2211,8 @@ model CashAdvanceEntry {
   company        Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   cost           TaskCost?            @relation(fields: [costId], references: [id], onDelete: SetNull)
+  /// For custody spent on an expense (§7.25, 25b): the expense, while it's there.
+  expense        Expense?             @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   task           Task?                @relation("AdvanceOnTask", fields: [taskId], references: [id], onDelete: SetNull)
   forTask        Task?                @relation("AdvanceForTask", fields: [forTaskId], references: [id], onDelete: SetNull)
   forClient      Client?              @relation(fields: [forClientId], references: [id], onDelete: SetNull)
@@ -2200,6 +2220,7 @@ model CashAdvanceEntry {
   @@index([companyId, userId])
   @@index([userId, createdAt])
   @@index([costId])
+  @@index([expenseId])
   @@index([taskId])
   @@index([forTaskId])
   @@index([forClientId])

@@ -75,11 +75,9 @@ describe("every high-risk action asks", () => {
         // Whether the Clients list says how many of a client's people go with it (CLIENT_PORTAL_PLAN.md §3.6, PR 329).
         "app/api/clients/route.ts": "client_accounts.view for how many of a client's people Delete permanently names; nothing is granted",
         // Whether a salary advance's card offers Settle early and Move the next installment (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
-        // Adding an expense for someone else, and the Expenses tab's reach (LATER_CHANGES_PLAN.md §7.25, step 25a):
-        // neither moves money. Paying one back is step 25b's, in a service of its own, which asks.
-        // Whom Add cost offers, for whoever may add one for someone else (§7.25, step 25a).
+        // Whom Add cost offers, for whoever may add one for someone else (LATER_CHANGES_PLAN.md §7.25, step 25a):
+        // it moves no money. Paying one back asks, in ExpenseService.payBack (25b-1, Codex on PR 462).
         "app/api/expenses/route.ts": "expenses.pay for the people Add cost offers; adding is checked in ExpenseService",
-        "lib/services/expense.service.ts": "expenses.pay for adding one for someone else and for whose the list shows; paying back is in its own service",
         "app/api/users/[id]/salary-advances/route.ts": "salary_advances.manage for whether the card offers its buttons; settling and moving ask, in SalaryAdvanceManageService",
     }
     const uses = (source: string, p: string) => new RegExp(`["']${p.replace(".", "\\.")}["']`).test(source)

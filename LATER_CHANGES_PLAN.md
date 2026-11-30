@@ -4356,3 +4356,49 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   the switch off. Costs added before stay as they are. The setting's hint
   says so: "When off, any name can be typed, and one typed as a saved
   name is counted under it."
+- **2026-11-30:** §7.25, 25b, paying expenses back, built in three PRs, as
+  `DESIGN.md` §5.5 (Expenses, Pay back) says, each stacked on the one
+  before so they merge in order:
+  - **25b-1, from custody or in cash:** Pay back on an approved expense,
+    for whoever holds Pay expenses. From their custody, part or all, up to
+    what they hold and the amount, the rest in cash; or all in cash. Paid
+    once, only while approved, and as it was seen, so one changed or paid
+    meanwhile is refused. Custody here is the running balance, what they
+    hold for no task and no client: money held for a task or a client is
+    for that one. Offered only where the company uses cash advances and
+    they hold some. Recorded on the expense (how, from custody, when, by
+    whom) and as a Spent entry on their custody naming the expense.
+    Whose it is is told, "Your expense was paid back.", and the audit log
+    says how. Paid back this month counts by the day it was paid.
+  - **25b-2, on the next payslip:** the third way, where the company has
+    Payroll: added to the next month not approved yet as a line of its
+    own, Expenses paid back, outside what's taxed, and marked paid once
+    that month's payroll is approved.
+  - **25b-3, at a contract's end:** one approved and not paid on the
+    final settlement, as owed to them; one waiting decided first.
+- **2026-11-30:** §7.25, step 25b-1, Codex's review on #462, two findings:
+  - **Paid ones from before.** The migration's rule that a paid expense has
+    its day and way paid would stop the migration where one was marked
+    paid before 25b-1. Before the rule, any such expense takes the day it
+    was decided as its day paid, and "in cash" as its way. None can be
+    paid in production before 25b-1, so this only keeps the migration safe.
+  - **Paid as it was seen, always.** Paying one back without the moment
+    Pay back showed it skipped the check that it hadn't changed meanwhile.
+    It's now needed: without it, or with one that isn't a time, it's
+    refused as changed meanwhile.
+- **2026-11-30:** §7.25, step 25b-1, Codex's second pass on #462, two more
+  findings:
+  - **A code, as every payment asks.** Pay expenses is high-risk, so paying
+    one back asks for a recent authenticator code, as giving custody,
+    collecting a charge or settling a salary advance does.
+  - **What they hold, or that it couldn't be loaded.** Pay back no longer
+    takes a failed load of what they hold as holding none, which hid From
+    their custody: it says what they hold couldn't be loaded, with Try
+    again, and nothing can be paid until it has.
+- **2026-11-30:** §7.25, step 25b-1, Codex's third pass on #462, one more
+  finding:
+  - **Each opening loads afresh.** Pay back stays on the page between
+    openings, so closing it and opening the same expense again kept the last
+    offer, and a failed load then still let it be paid with that one. Now
+    closing forgets the offer, Try again drops it too, and nothing can be paid
+    until what they hold has loaded for this opening.

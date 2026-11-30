@@ -5,7 +5,8 @@ import useSWR from 'swr'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
-import type { ExpensePage, OwnTaskCostPage, ReceiptRule } from '@/lib/expenses'
+import type { ExpensePage, ExpenseRow, OwnTaskCostPage, ReceiptRule } from '@/lib/expenses'
+import { dayLabel } from '@/lib/cash-advances'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -69,6 +70,10 @@ export const REFUSAL_KEYS: Record<string, TranslationKey> = {
     EXPENSE_ALREADY_DECIDED: 'expenses_err_already_decided',
     EXPENSE_NOT_FOUND: 'expenses_err_already_decided',
     EXPENSE_CHANGED: 'expenses_err_changed',
+    EXPENSE_ALREADY_PAID: 'expenses_err_already_paid',
+    EXPENSE_NOT_APPROVED: 'expenses_err_already_decided',
+    EXPENSE_CUSTODY_NOT_HELD: 'expenses_err_custody_not_held',
+    EXPENSE_CUSTODY_INVALID: 'expenses_err_custody_invalid',
 }
 
 /** The refusal in the page's language where the screen has words for it, else as the server said it. */
@@ -90,4 +95,18 @@ export function costNameOf(expense: { purpose: string; details: string | null })
     return createElement(Fragment, null,
         createElement('span', null, createElement('bdi', null, expense.purpose)),
         expense.details ? createElement('div', { className: 'ui-hint' }, createElement('bdi', null, expense.details)) : null)
+}
+
+/**
+ * How and when a paid one was paid back (25b-1): "Paid back in cash, 30 Nov
+ * 2026", "from custody", or "120.00 EGP from custody, 60.00 EGP in cash".
+ */
+export function paidHow(t: (key: TranslationKey) => string, expense: Pick<ExpenseRow, 'amount' | 'payWay' | 'fromCustody' | 'paidOn'>, money: (n: number | string) => string, locale: string): string {
+    const day = expense.paidOn ? dayLabel(expense.paidOn, locale) : ''
+    const custody = Number(expense.fromCustody ?? 0)
+    const cash = Math.round((Number(expense.amount) - custody) * 100) / 100
+    if (expense.payWay === 'CUSTODY' && cash > 0) {
+        return t('expenses_paid_split').replace('{custody}', money(custody)).replace('{cash}', money(cash)).replace('{date}', day)
+    }
+    return t(expense.payWay === 'CUSTODY' ? 'expenses_paid_CUSTODY' : 'expenses_paid_CASH').replace('{date}', day)
 }

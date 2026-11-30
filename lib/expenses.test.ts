@@ -145,7 +145,7 @@ describe("Review, after the list is drawn again (Codex on PR 460)", () => {
     const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
         id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "180.00", spentOn: "2026-11-26",
         purpose: "Taxi", nameEntryId: null, details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-26T10:00:00.000Z",
-        decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, ...over,
+        decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, ...over,
     })
 
     it("shows the expense as it is now, changed meanwhile", () => {
