@@ -7,6 +7,7 @@ import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
 import { custodyPartOf, type ExpenseRow } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
+import { fetchRetrying } from '@/lib/swr-fetcher'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
 
 type Way = 'CUSTODY' | 'CASH'
@@ -53,7 +54,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
     useEffect(() => {
         if (!expense) return
         let live = true
-        fetch(`/api/expenses/${encodeURIComponent(expense.id)}/pay`)
+        fetchRetrying(`/api/expenses/${encodeURIComponent(expense.id)}/pay`)
             .then(res => (res.ok ? res.json() : null))
             .catch(() => null)
             .then((body: { data?: Offer } | null) => {

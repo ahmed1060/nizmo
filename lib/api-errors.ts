@@ -294,7 +294,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     EXPENSE_PAY_WAY_INVALID: { status: 400, message: "Say how it's paid back: from custody or in cash." },
     EXPENSE_CUSTODY_INVALID: { status: 400, message: "What custody pays is more than 0, no more than the expense, to the piastre." },
     EXPENSE_CUSTODY_NOT_HELD: { status: 409, message: "That's more than they hold in custody now." },
-    EXPENSE_CUSTODY_OFF: { status: 409, message: "The company doesn't use cash advances, so it's paid back in cash." },
+    EXPENSE_CUSTODY_OFF: { status: 409, message: "The company doesn't use custody, so it's paid back in cash." },
     REQUEST_ALREADY_STARTED: { status: 409, message: "That permission has already begun, so it can't be withdrawn." },
     CANNOT_DECIDE_OWN: { status: 403, message: "Nobody can decide their own attendance request." },
     PUNCH_IN_FUTURE: { status: 400, message: "A missing punch must be a time that has passed." },
