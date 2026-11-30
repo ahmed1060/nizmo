@@ -3,7 +3,7 @@ import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { custodyPartOf, payOfferOf, type ExpenseRow } from "./expenses"
+import { PAY_BACK_CLOSED, custodyPartOf, payBackReady, payBackStep, payOfferOf, type ExpenseRow, type PayBackEvent } from "./expenses"
 
 /**
  * Paying an expense back (LATER_CHANGES_PLAN.md §7.25, 25b-1; DESIGN.md §5.5,
@@ -68,6 +68,57 @@ describe("what Pay back offers", () => {
         expect(payOfferOf({ error: "Server error" })).toBeNull()
         expect(payOfferOf({ data: { custody: "yes", held: 100 } })).toBeNull()
         expect(payOfferOf({ data: { custody: true } })).toBeNull()
+    })
+})
+
+describe("Pay back, each time it's opened (Codex on PR 462)", () => {
+    const run = (...events: PayBackEvent[]) => events.reduce(payBackStep, PAY_BACK_CLOSED)
+    const custody = { custody: true, held: 100 }
+    const none = { custody: false, held: 0 }
+
+    it("can't pay until what they hold has loaded, and starts at custody where there's some", () => {
+        expect(payBackReady(run({ type: "open", id: "e1" }), 180)).toBe(false)
+        const loaded = run({ type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: custody, amount: 180 })
+        expect(loaded).toMatchObject({ way: "CUSTODY", typed: "100.00" })
+        expect(payBackReady(loaded, 180)).toBe(true)
+    })
+
+    it("forgets the last offer when closed, so the same one opened again loads afresh", () => {
+        const again = run(
+            { type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: none, amount: 180 },
+            { type: "close" }, { type: "open", id: "e1" },
+        )
+        expect(again.offer).toBeNull()
+        expect(payBackReady(again, 180)).toBe(false)
+        expect(run({ type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: custody, amount: 180 }, { type: "close" })).toEqual(PAY_BACK_CLOSED)
+        const failed = payBackStep(again, { type: "failed", id: "e1" })
+        expect(failed.failed).toBe(true)
+        expect(payBackReady(failed, 180)).toBe(false)
+    })
+
+    it("a failed load, or Try again, leaves nothing to pay with", () => {
+        const open = run({ type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: none, amount: 180 })
+        const failed = payBackStep(open, { type: "failed", id: "e1" })
+        expect(failed.offer).toBeNull()
+        expect(payBackReady(failed, 180)).toBe(false)
+        // Even holding an offer, a failed load leaves nothing to pay with.
+        expect(payBackReady({ ...open, failed: true }, 180)).toBe(false)
+        const retried = payBackStep(open, { type: "retry" })
+        expect(retried.offer).toBeNull()
+        expect(retried.tries).toBe(1)
+        expect(payBackReady(retried, 180)).toBe(false)
+    })
+
+    it("drops a load for one no longer open", () => {
+        const other = run({ type: "open", id: "e1" }, { type: "close" }, { type: "open", id: "e2" }, { type: "loaded", id: "e1", offer: custody, amount: 180 })
+        expect(other.offer).toBeNull()
+        expect(payBackReady(other, 180)).toBe(false)
+    })
+
+    it("in cash needs no amount; from custody needs one that can be used", () => {
+        const loaded = run({ type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: custody, amount: 180 })
+        expect(payBackReady(payBackStep(loaded, { type: "typed", typed: "120" }), 180)).toBe(false)
+        expect(payBackReady(payBackStep(loaded, { type: "way", way: "CASH" }), 180)).toBe(true)
     })
 })
 

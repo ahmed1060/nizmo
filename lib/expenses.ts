@@ -86,6 +86,71 @@ export function payOfferOf(body: unknown): { custody: boolean; held: number } | 
     return { custody: data.custody, held: data.held }
 }
 
+/** How one is paid back: from their custody, or in cash. */
+export type PayBackWay = "CUSTODY" | "CASH"
+
+/**
+ * Pay back while it's open (Codex on PR 462): which one it's for, what it
+ * offers once loaded, whether the load failed, how it's paid and the amount
+ * typed for custody. The dialog stays on the page between openings, so each
+ * opening starts afresh and closing forgets it all.
+ */
+export type PayBackState = {
+    shown: string | null
+    offer: { custody: boolean; held: number } | null
+    failed: boolean
+    way: PayBackWay
+    typed: string
+    tries: number
+}
+
+export const PAY_BACK_CLOSED: PayBackState = { shown: null, offer: null, failed: false, way: "CASH", typed: "", tries: 0 }
+
+export type PayBackEvent =
+    | { type: "open"; id: string }
+    | { type: "close" }
+    | { type: "loaded"; id: string; offer: { custody: boolean; held: number }; amount: number }
+    | { type: "failed"; id: string }
+    | { type: "retry" }
+    | { type: "way"; way: PayBackWay }
+    | { type: "typed"; typed: string }
+
+export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackState {
+    switch (event.type) {
+        case "open":
+            return state.shown === event.id ? state : { ...PAY_BACK_CLOSED, shown: event.id }
+        case "close":
+            return state.shown === null ? state : PAY_BACK_CLOSED
+        case "loaded": {
+            // A load for one no longer open is dropped.
+            if (state.shown !== event.id) return state
+            const { offer } = event
+            return offer.custody
+                ? { ...state, offer, failed: false, way: "CUSTODY", typed: Math.min(offer.held, event.amount).toFixed(2) }
+                : { ...state, offer, failed: false, way: "CASH", typed: "" }
+        }
+        case "failed":
+            return state.shown !== event.id ? state : { ...state, offer: null, failed: true }
+        case "retry":
+            return { ...state, offer: null, failed: false, tries: state.tries + 1 }
+        case "way":
+            return { ...state, way: event.way }
+        case "typed":
+            return { ...state, typed: event.typed }
+    }
+}
+
+/** The custody part it would pay, or null where custody isn't picked or the amount can't be used. */
+export function payBackPart(state: PayBackState, amount: number): number | null {
+    return state.way === "CUSTODY" && state.offer ? custodyPartOf(state.typed, amount, state.offer.held) : null
+}
+
+/** Whether Pay back may pay: this opening's offer loaded, and the way picked can be used. */
+export function payBackReady(state: PayBackState, amount: number): boolean {
+    if (!state.shown || !state.offer || state.failed) return false
+    return state.way === "CASH" || payBackPart(state, amount) !== null
+}
+
 /**
  * Whether the day it was spent is allowed: a real day of the calendar, and
  * today or before by the company's day, as it's been spent already. `today`

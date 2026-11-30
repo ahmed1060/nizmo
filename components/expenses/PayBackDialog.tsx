@@ -1,19 +1,16 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
-import { custodyPartOf, payOfferOf, type ExpenseRow } from '@/lib/expenses'
+import { PAY_BACK_CLOSED, payBackPart, payBackReady, payBackStep, payOfferOf, type ExpenseRow, type PayBackWay } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
 
-type Way = 'CUSTODY' | 'CASH'
-
-/** What Pay back offers for one: custody, and how much its owner holds for nothing in particular. */
-type Offer = { custody: boolean; held: number }
+type Way = PayBackWay
 
 /**
  * Pay back (LATER_CHANGES_PLAN.md §7.25, 25b-1; DESIGN.md §5.5, Expenses):
@@ -35,51 +32,40 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
     const money = moneyIn(locale, t('egp'))
     const action = useBusyAction()
     const busy = action.running
-    const [offer, setOffer] = useState<Offer | null>(null)
-    const [way, setWay] = useState<Way>('CASH')
-    const [typed, setTyped] = useState('')
+    // Each opening starts afresh and closing forgets it all, as the dialog stays on the page (Codex on PR 462).
+    const [state, dispatch] = useReducer(payBackStep, PAY_BACK_CLOSED)
+    const { offer, way, typed, failed: loadFailed, tries } = state
     const [note, setNote] = useState<string | null>(null)
-    const [shown, setShown] = useState<string | null>(null)
-    // What they hold couldn't be loaded: said so, with Try again, never taken as none (Codex on PR 462).
-    const [loadFailed, setLoadFailed] = useState(false)
-    const [tries, setTries] = useState(0)
-
-    // A new one opened starts afresh.
-    if (expense && shown !== expense.id) {
-        setShown(expense.id)
-        setOffer(null)
-        setWay('CASH')
-        setTyped('')
+    if (expense && state.shown !== expense.id) {
+        dispatch({ type: 'open', id: expense.id })
         setNote(null)
-        setLoadFailed(false)
+    } else if (!expense && state.shown !== null) {
+        dispatch({ type: 'close' })
+        setNote(null)
     }
 
-    // What they hold, asked once it's open: custody first where there's some, all of it up to the amount.
-    const expenseId = expense?.id ?? null
+    // What they hold, asked each time it's opened: custody first where there's some, all of it up to the amount.
+    // A failed load says so, with Try again, never taken as none.
+    const openId = state.shown
     const expenseAmount = Number(expense?.amount ?? 0)
     useEffect(() => {
-        if (!expenseId) return
+        if (!openId) return
         let live = true
-        fetchRetrying(`/api/expenses/${encodeURIComponent(expenseId)}/pay`)
+        fetchRetrying(`/api/expenses/${encodeURIComponent(openId)}/pay`)
             .then(res => (res.ok ? res.json() : null))
             .catch(() => null)
             .then((body: unknown) => {
                 if (!live) return
                 const found = payOfferOf(body)
-                if (!found) { setLoadFailed(true); return }
-                setOffer(found)
-                if (found.custody) {
-                    setWay('CUSTODY')
-                    setTyped(Math.min(found.held, expenseAmount).toFixed(2))
-                }
+                dispatch(found ? { type: 'loaded', id: openId, offer: found, amount: expenseAmount } : { type: 'failed', id: openId })
             })
         return () => { live = false }
-    }, [expenseId, expenseAmount, tries])
+    }, [openId, expenseAmount, tries])
 
     const close = () => { if (!busy) onClose() }
     const amount = Number(expense?.amount ?? 0)
-    const part = way === 'CUSTODY' && offer ? custodyPartOf(typed, amount, offer.held) : null
-    const ready = !!offer && (way === 'CASH' || part !== null)
+    const part = payBackPart(state, amount)
+    const ready = payBackReady(state, amount)
     const rest = part === null ? null : Math.round((amount - part) * 100) / 100
     const first = (name: string) => name.split(' ')[0] || name
 
@@ -123,7 +109,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                     {loadFailed
                         ? <div className="ui-field" role="alert">
                             <p className="ui-error">{t('expenses_pay_load_failed')}</p>
-                            <div><Button size="sm" onClick={() => { setLoadFailed(false); setTries(n => n + 1) }}>{t('try_again')}</Button></div>
+                            <div><Button size="sm" onClick={() => dispatch({ type: 'retry' })}>{t('try_again')}</Button></div>
                         </div>
                         : !offer
                         ? <p className="ui-hint" role="status">{t('expenses_pay_loading')}</p>
@@ -132,7 +118,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                                 legend={t('expenses_pay_how')}
                                 name="pay-way"
                                 value={way}
-                                onChange={setWay}
+                                onChange={w => dispatch({ type: 'way', way: w })}
                                 options={[
                                     ...(offer.custody ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
                                     { value: 'CASH' as const, label: t('expenses_pay_way_CASH') },
@@ -145,7 +131,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                                 <div className="ui-field-row ui-field-row-top">
                                     <Field label={t('expenses_pay_from_custody')} hint={t('expenses_pay_custody_hint')}
                                         error={typed && part === null ? t('expenses_err_custody_invalid') : undefined}>{p => (
-                                        <TextInput {...p} name="fromCustody" autoComplete="off" inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} />
+                                        <TextInput {...p} name="fromCustody" autoComplete="off" inputMode="decimal" value={typed} onChange={e => dispatch({ type: 'typed', typed: e.target.value })} />
                                     )}</Field>
                                     <div className="ui-field">
                                         <span className="ui-label">{t('expenses_pay_rest_cash')}</span>
