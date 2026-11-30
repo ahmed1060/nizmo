@@ -4332,3 +4332,13 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   - **Add cost** checks the name and builds what it sends in two small
     functions in `lib/expenses.ts` (`nameToSend`, `expenseBody`), and the
     list's query in `expensesParams`, so each is tested without a browser.
+- **2026-11-30:** §7.25, the small fix for task costs the owner agreed, its
+  own PR stacked on #460: a task cost's name typed as a saved Cost name,
+  capitals and spaces aside, is linked to it and takes its spelling where
+  the company doesn't keep cost names to its list too, as an expense's
+  is, so Saved lists counts it and the statement adds it up under it. One
+  picked and typed over, typed as no saved name, as a pattern or as an
+  archived name stays as typed, with no name, and is never refused with
+  the switch off. Costs added before stay as they are. The setting's hint
+  says so: "When off, any name can be typed, and one typed as a saved
+  name is counted under it."
