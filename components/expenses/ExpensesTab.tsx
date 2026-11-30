@@ -17,7 +17,9 @@ import { EXPENSE_STATUSES, STATUS_KEYS, latest, statusTone, type ExpenseRow, typ
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
 import ReviewDialog from './ReviewDialog'
-import { moneyIn, useExpenses, whyRejected } from './shared'
+import { costNameOf, moneyIn, useExpenses, whyRejected } from './shared'
+import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
+import { useNameFilter } from '@/components/lists/useNameFilter'
 
 /**
  * The Costs page on its Expenses tab (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
@@ -39,8 +41,11 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const [search, setSearch] = useState('')
     const [status, setStatus] = useState<ExpenseStatus | 'all'>('all')
     const [person, setPerson] = useState('')
+    // A saved cost name, its totals with it (the owner's choice on PR 460).
+    const [costName, setCostName] = useState('')
+    const nameFilter = useNameFilter('COST_NAME', 'costNameId', costName)
     const [page, setPage] = useState(1)
-    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, q: search })
+    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, q: search })
     const [adding, setAdding] = useState(false)
     // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
@@ -53,12 +58,12 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
         return () => clearTimeout(timer)
     }, [query, search])
     const pages = data?.pages ?? 1
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setPerson(''); setReviewing(null); setChanging(null); setAdding(false) })
+    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setPerson(''); setCostName(''); setReviewing(null); setChanging(null); setAdding(false) })
     useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
 
     const rows = data?.rows ?? []
-    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0)
-    const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPerson(''); setPage(1) }
+    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0)
+    const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPerson(''); setCostName(''); setPage(1) }
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
     const viewerName = (viewer as { name?: string } | null)?.name ?? ''
@@ -71,7 +76,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
         />
     )
     const what = (r: ExpenseRow) => <>
-        <span><bdi>{r.purpose}</bdi></span>
+        {costNameOf(r)}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
@@ -121,6 +126,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                                 ...(data?.persons ?? []).map(p => ({ value: p.id, label: p.name })),
                             ]} />
                         )}</Field>
+                        <ExtraFilterSelects filters={nameFilter} onPick={(_key, value) => { setCostName(value); setPage(1) }} />
                         <Field label={t('expenses_filter_status')} hideLabel>{p => (
                             <Select {...p} value={status} onChange={e => { setStatus(e.target.value as ExpenseStatus | 'all'); setPage(1) }} options={[
                                 { value: 'all', label: t('expenses_status_all') },
@@ -173,6 +179,8 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                     today={data.today}
                     people={changing ? [] : data.people}
                     forSomeoneOnly={superAdmin}
+                    namesFromList={data.namesFromList}
+                    companyId={selectedCompanyId}
                     viewer={{ id: viewer?.id ?? '', name: viewerName }}
                     onClose={() => { setAdding(false); setChanging(null) }}
                     onSaved={reload}

@@ -12,7 +12,9 @@ export const PATCH = withStandardHandler(async (_req, session, json, context) =>
     const { id } = await context.params
     const body = (json ?? {}) as Record<string, unknown>
     const seenAt = typeof body.seenAt === "string" ? body.seenAt : null
-    await ExpenseService.change(id, session, { amount: body.amount, spentOn: body.spentOn, purpose: body.purpose, receiptUrl: body.receiptUrl }, seenAt)
+    await ExpenseService.change(id, session, {
+        amount: body.amount, spentOn: body.spentOn, purpose: body.purpose, nameEntryId: body.nameEntryId, details: body.details, receiptUrl: body.receiptUrl,
+    }, seenAt)
     return ApiResponse.success({ changed: true })
 })
 

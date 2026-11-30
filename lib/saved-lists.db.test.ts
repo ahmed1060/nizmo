@@ -316,13 +316,20 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
             await expect(Lists.merge(admin, { id: transport, into: transport })).rejects.toMatchObject({ message: "LIST_MERGE_SELF" })
             await expect(Lists.merge(admin, { id: transport, into: await idOf("Fix the door") })).rejects.toMatchObject({ message: "LIST_NAME_NOT_FOUND" })
             await expect(Lists.merge(employee, { id: transport, into: train })).rejects.toMatchObject({ message: "LIST_NAME_FORBIDDEN" })
+            // An expense named Transport too (LATER_CHANGES_PLAN.md §7.25, the owner's choice on PR 460).
+            await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "nameEntryId", "updatedAt") VALUES ('x-transport', 'c1', 'e1', 'e1', 30, '2026-11-20', 'Transport', $1, now())`, [transport])
+            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === transport)).toMatchObject({ uses: 2, split: { costs: 1, expenses: 1 } })
             expect(await Lists.merge(admin, { id: transport, into: train })).toEqual({ id: train, name: "TRAIN" })
             const rows = (await db.query(`SELECT description, "nameEntryId" FROM "TaskCost" WHERE "taskId" = $1 AND "nameEntryId" IS NOT NULL`, [taskId])).rows
             expect(rows).toEqual([{ description: "transport", nameEntryId: train }])
+            expect((await db.query(`SELECT purpose, "nameEntryId" FROM "Expense" WHERE id = 'x-transport'`)).rows).toEqual([{ purpose: "Transport", nameEntryId: train }])
             expect(await names("COST_NAME")).not.toContain("Transport")
-            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === train)).toMatchObject({ uses: 1 })
+            expect((await Lists.list(admin, { kind: "COST_NAME" })).find(n => n.id === train)).toMatchObject({ uses: 2, split: { costs: 1, expenses: 1 } })
+            // A task title's uses aren't split: tasks are all it has.
+            expect((await Lists.list(admin, { kind: "TASK_TITLE" })).every(n => !("split" in n))).toBe(true)
             const [log] = (await db.query(`SELECT details FROM "AuditLog" WHERE action = 'MERGE_LIST_NAMES'`)).rows
-            expect(log.details).toEqual({ name: "Transport", into: "TRAIN", uses: 1 })
+            expect(log.details).toEqual({ name: "Transport", into: "TRAIN", uses: 2 })
+            await db.query(`DELETE FROM "Expense" WHERE id = 'x-transport'`)
         })
 
         it("keeps a cost's name to the saved list where the company says so: picked, or typed as one of it", async () => {

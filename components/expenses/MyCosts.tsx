@@ -11,7 +11,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/lib/expenses'
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
-import { moneyIn, useExpenses, whyRejected } from './shared'
+import { costNameOf, moneyIn, useExpenses, whyRejected } from './shared'
 
 type Tab = 'expenses' | 'tasks'
 
@@ -51,7 +51,7 @@ export default function MyCosts() {
 
     const badge = (r: ExpenseRow) => <StatusBadge tone={statusTone(r.status)}>{t(STATUS_KEYS[r.status])}</StatusBadge>
     const what = (r: ExpenseRow) => <>
-        <span><bdi>{r.purpose}</bdi></span>
+        {costNameOf(r)}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
         {decided(r) && <div className="ui-hint">{decided(r)}</div>}
     </>
@@ -73,7 +73,10 @@ export default function MyCosts() {
         <ListCard
             title={<bdi>{r.purpose}</bdi>}
             status={badge(r)}
-            note={r.status === 'REJECTED' && r.rejectionReason ? <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div> : undefined}
+            note={r.details || (r.status === 'REJECTED' && r.rejectionReason) ? <>
+                {r.details && <div className="ui-hint"><bdi>{r.details}</bdi></div>}
+                {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
+            </> : undefined}
             details={[
                 { icon: CalendarBlankIcon, text: <span>{dayLabel(r.spentOn, locale)} <strong className="ui-num">{money(r.amount)}</strong></span> },
                 ...(decided(r) ? [{ icon: HourglassIcon, text: <span>{decided(r)}</span> }] : []),
@@ -146,6 +149,7 @@ export default function MyCosts() {
                     rule={data.rule}
                     today={data.today}
                     people={[]}
+                    namesFromList={data.namesFromList}
                     viewer={viewerFor}
                     onClose={() => { setAdding(false); setChanging(null) }}
                     onSaved={reload}

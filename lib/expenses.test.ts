@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import {
-    EXPENSE_PURPOSE_MAX, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, latest, mayChange, purposeOf, reasonOf, receiptNeeded, receiptHint, statusTone,
+    EXPENSE_PURPOSE_MAX, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, detailsOf, expenseBody, latest, nameToSend, mayChange, purposeOf, reasonOf, receiptNeeded, receiptHint, statusTone,
     type ExpenseRow,
 } from "./expenses"
 import { moduleForApiPath } from "./features/routes"
@@ -144,7 +144,7 @@ describe("what Add cost offers and asks (Codex on PR 460)", () => {
 describe("Review, after the list is drawn again (Codex on PR 460)", () => {
     const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
         id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "180.00", spentOn: "2026-11-26",
-        purpose: "Taxi", receiptUrl: null, status: "WAITING", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-26T10:00:00.000Z",
+        purpose: "Taxi", nameEntryId: null, details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-26T10:00:00.000Z",
         decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, ...over,
     })
 
@@ -158,5 +158,57 @@ describe("Review, after the list is drawn again (Codex on PR 460)", () => {
         const opened = row({})
         expect(latest(opened, [row({ id: "y" })])).toBe(opened)
         expect(latest(null, [opened])).toBeNull()
+    })
+})
+
+describe("an expense's details (the owner's choice on PR 460)", () => {
+    it("are optional: none when nothing's written", () => {
+        expect(detailsOf(undefined)).toBeNull()
+        expect(detailsOf(null)).toBeNull()
+        expect(detailsOf("   ")).toBeNull()
+    })
+
+    it("are trimmed, up to 200 characters, and text only", () => {
+        expect(detailsOf("  to the bank ")).toBe("to the bank")
+        expect(detailsOf("x".repeat(200))).toBe("x".repeat(200))
+        expect(detailsOf("x".repeat(201))).toBeUndefined()
+        expect(detailsOf(12)).toBeUndefined()
+    })
+})
+
+describe("the cost name Add cost sends (the owner's choice on PR 460)", () => {
+    const saved = [{ id: "ln-taxi", name: "Taxi" }, { id: "ln-paper", name: "Printer paper" }]
+    const suggest = async (typed: string) => saved.filter(n => n.name.toLowerCase().includes(typed.toLowerCase()))
+    const broken = async (): Promise<never> => { throw new Error("offline") }
+
+    it("is the saved name, typed as it with the list's spelling, where the list is asked for", async () => {
+        expect(await nameToSend({ text: " taxi ", entryId: null }, true, suggest)).toEqual({ name: { text: "Taxi", entryId: "ln-taxi" } })
+        expect(await nameToSend({ text: "Taxi", entryId: "ln-taxi" }, true, suggest)).toEqual({ name: { text: "Taxi", entryId: "ln-taxi" } })
+    })
+
+    it("says why where it's not on the list, or there's none", async () => {
+        expect(await nameToSend({ text: "Uber", entryId: null }, true, suggest)).toEqual({ problem: "not_listed", typed: "Uber" })
+        expect(await nameToSend({ text: "  ", entryId: null }, true, suggest)).toEqual({ problem: "needed", typed: "" })
+    })
+
+    it("is sent as it is where the list isn't asked for, or doesn't answer, for the server to check", async () => {
+        expect(await nameToSend({ text: "Uber", entryId: null }, false, suggest)).toEqual({ name: { text: "Uber", entryId: null } })
+        expect(await nameToSend({ text: "Uber", entryId: null }, true, broken)).toEqual({ name: { text: "Uber", entryId: null } })
+    })
+
+    it("goes with the saved name's id and the details, and whose and as seen only when there are", () => {
+        const base = { amount: "60", spentOn: "2026-11-29", name: { text: "Taxi", entryId: "ln-taxi" }, details: "to the bank", receiptUrl: null }
+        expect(expenseBody(base)).toEqual({ amount: "60", spentOn: "2026-11-29", purpose: "Taxi", nameEntryId: "ln-taxi", details: "to the bank", receiptUrl: null })
+        expect(expenseBody({ ...base, forUserId: "e1", seenAt: "2026-11-29T10:00:00.000Z" })).toMatchObject({ forUserId: "e1", seenAt: "2026-11-29T10:00:00.000Z" })
+        expect(expenseBody({ ...base, forUserId: null, seenAt: null })).not.toHaveProperty("forUserId")
+        expect(expenseBody({ ...base, forUserId: null, seenAt: null })).not.toHaveProperty("seenAt")
+    })
+})
+
+describe("Add cost sends what it checked (PR 460)", () => {
+    const dialog = readFileSync("components/expenses/ExpenseDialog.tsx", "utf8")
+    it("checks the name with the company's switch, and sends the body built from it", () => {
+        expect(dialog).toContain("await nameToSend(name, namesFromList, costNames.suggest)")
+        expect(dialog).toMatch(/const body = expenseBody\(\{\s+amount, spentOn: date, name: checked\.name, details, receiptUrl/)
     })
 })

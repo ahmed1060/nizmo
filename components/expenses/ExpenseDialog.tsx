@@ -4,9 +4,10 @@ import { useId, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
-import { Button, Choice, Dialog, Field, FileChip, FileChips, FilePicker, Select, TextArea, TextInput } from '@/components/ui'
+import { Button, Choice, Dialog, Field, FileChip, FileChips, FilePicker, NamePicker, Select, TextArea, TextInput, type PickedName } from '@/components/ui'
+import { useListNames } from '@/components/lists/useListNames'
 import {
-    EXPENSE_PURPOSE_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, purposeOf, receiptHint, receiptNeeded, type ExpenseRow, type ReceiptRule,
+    EXPENSE_DETAILS_MAX, EXPENSE_PURPOSE_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, detailsOf, expenseBody, nameToSend, purposeOf, receiptHint, receiptNeeded, type ExpenseRow, type ReceiptRule,
 } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { useBusyAction } from '@/lib/useBusyAction'
@@ -29,7 +30,7 @@ const AMOUNT_ERRORS: Record<string, TranslationKey> = {
  * the company may ask for from an amount. Send for approval stays focusable
  * while it waits, with aria-disabled, until all of it is right.
  */
-export default function ExpenseDialog({ open, editing, rule, today, people, viewer, forSomeoneOnly = false, onClose, onSaved }: {
+export default function ExpenseDialog({ open, editing, rule, today, people, viewer, forSomeoneOnly = false, namesFromList = false, companyId = null, onClose, onSaved }: {
     open: boolean
     /** The one being changed; none to add one. */
     editing: ExpenseRow | null
@@ -40,6 +41,10 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     viewer: { id: string; name: string }
     /** For someone of the company only, never oneself: the Super Admin's, who is no one's person (Codex on PR 460). */
     forSomeoneOnly?: boolean
+    /** The company keeps cost names to its saved list (the owner's choice on PR 460). */
+    namesFromList?: boolean
+    /** The company whose saved names are offered: the Super Admin's pick. */
+    companyId?: string | null
     onClose: () => void
     onSaved: () => void
 }) {
@@ -55,7 +60,11 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     const [personId, setPersonId] = useState('')
     const [amount, setAmount] = useState(editing ? editing.amount : '')
     const [date, setDate] = useState(editing ? editing.spentOn : today)
-    const [purpose, setPurpose] = useState(editing?.purpose ?? '')
+    // Its cost name, from the company's saved Cost names as a task cost's is, and its details (PR 460).
+    const costNames = useListNames('COST_NAME', companyId)
+    const [name, setName] = useState<PickedName>({ text: editing?.purpose ?? '', entryId: editing?.nameEntryId ?? null })
+    const [nameProblem, setNameProblem] = useState<{ key: 'cost_name_needed' | 'cost_name_not_listed_add' | 'cost_name_not_listed_ask'; typed: string } | null>(null)
+    const [details, setDetails] = useState(editing?.details ?? '')
     const [file, setFile] = useState<File | null>(null)
     // The receipt it has, while changing one, until it's removed or replaced.
     const [kept, setKept] = useState<string | null>(editing?.receiptUrl ?? null)
@@ -66,15 +75,18 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     const parsed = amountOf(amount)
     const amountError = touched.amount && 'error' in parsed ? t(AMOUNT_ERRORS[parsed.error]) : undefined
     const dateError = date && !dateAllowed(date, today) ? t('expenses_err_date') : undefined
-    const purposeOk = !!purposeOf(purpose)
-    const purposeError = touched.purpose && !purposeOk ? t('expenses_err_purpose') : undefined
+    const purposeOk = !!purposeOf(name.text)
+    const purposeError = nameProblem
+        ? <span role="alert">{t(nameProblem.key).replace('{name}', nameProblem.typed)}</span>
+        : touched.purpose && !purposeOk ? t('expenses_err_purpose') : undefined
+    const detailsOk = detailsOf(details) !== undefined
     const value = 'amount' in parsed ? parsed.amount : null
     const attached = !!file || !!kept
     const hint = receiptHint(rule, value, attached)
     const hintText = t(hint.key).replace('{amount}', money(rule.receiptFrom))
     const needsReceipt = value !== null && receiptNeeded(rule, value) && !attached
     const personPicked = !forOthers || forWhom === 'me' || !!personId
-    const ready = value !== null && !!date && !dateError && purposeOk && !needsReceipt && personPicked
+    const ready = value !== null && !!date && !dateError && purposeOk && detailsOk && !needsReceipt && personPicked
 
     const receiptUrl = async (): Promise<string | null> => {
         if (!file) return kept
@@ -91,13 +103,22 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
 
     const send = async () => {
         setServerError(null)
+        // Where the company keeps cost names to its list, one of it, picked or
+        // typed as it; else it says why under the field. If the list doesn't
+        // answer, it's sent as it is, and the server checks it.
+        const checked = await nameToSend(name, namesFromList, costNames.suggest)
+        if ('problem' in checked) {
+            setNameProblem({ key: checked.problem === 'needed' ? 'cost_name_needed' : costNames.onAdd ? 'cost_name_not_listed_add' : 'cost_name_not_listed_ask', typed: checked.typed })
+            return
+        }
+        if (checked.name !== name) setName(checked.name)
         try {
-            const body = {
-                amount, spentOn: date, purpose, receiptUrl: await receiptUrl(),
-                ...(forOthers && forWhom === 'other' ? { forUserId: personId } : {}),
+            const body = expenseBody({
+                amount, spentOn: date, name: checked.name, details, receiptUrl: await receiptUrl(),
+                forUserId: forOthers && forWhom === 'other' ? personId : null,
                 // Changed as Change showed it: one changed meanwhile, in another window, is refused (Codex on PR 460).
-                ...(editing ? { seenAt: editing.updatedAt } : {}),
-            }
+                seenAt: editing ? editing.updatedAt : null,
+            })
             const init = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
             const res = editing
                 ? await fetch(`/api/expenses/${encodeURIComponent(editing.id)}`, { method: 'PATCH', ...init })
@@ -109,8 +130,8 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                 showToast(text, 'error')
                 return
             }
-            const named = forOthers && forWhom === 'other' ? people.find(p => p.id === personId)?.name : null
-            showToast(editing ? t('expenses_changed_toast') : named ? t('expenses_sent_for_toast').replace('{name}', named) : t('expenses_sent_toast'), 'success')
+            const forName = forOthers && forWhom === 'other' ? people.find(p => p.id === personId)?.name : null
+            showToast(editing ? t('expenses_changed_toast') : forName ? t('expenses_sent_for_toast').replace('{name}', forName) : t('expenses_sent_toast'), 'success')
             onSaved()
             onClose()
         } catch (error) {
@@ -161,15 +182,27 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                         ]} />
                     )}</Field>
                 )}
+                <Field label={t('expenses_purpose')} hint={t(namesFromList ? 'expenses_name_hint_list' : 'expenses_name_hint')} error={purposeError}>{p => (
+                    <NamePicker
+                        {...p}
+                        placeholder={t(namesFromList ? 'cost_name_from_list_placeholder' : 'expenses_purpose_placeholder')}
+                        value={name}
+                        onChange={v => { setNameProblem(null); setName(v); setTouched(x => ({ ...x, purpose: true })) }}
+                        {...costNames}
+                        addLabel={t('lists_add_to_list')}
+                        failedLabel={t('lists_add_failed')}
+                        maxLength={EXPENSE_PURPOSE_MAX}
+                    />
+                )}</Field>
+                <Field label={t('expenses_details')} error={detailsOk ? undefined : t('expenses_err_details')}>{p => (
+                    <TextArea {...p} name="details" autoComplete="off" rows={2} maxLength={EXPENSE_DETAILS_MAX} placeholder={t('expenses_details_placeholder')} value={details}
+                        onChange={e => setDetails(e.target.value)} />
+                )}</Field>
                 <Field label={t('expenses_amount')} hint={t('expenses_amount_hint')} error={amountError}>{p => (
                     <TextInput {...p} name="amount" autoComplete="off" inputMode="decimal" value={amount}
                         onChange={e => setAmount(e.target.value)} onBlur={() => setTouched(x => ({ ...x, amount: true }))} />
                 )}</Field>
                 <DatePickerSingle name="date" label={t('expenses_date')} hint={t('expenses_date_hint')} value={date} maxDate={today} error={dateError} onChange={setDate} />
-                <Field label={t('expenses_purpose')} error={purposeError}>{p => (
-                    <TextArea {...p} name="purpose" autoComplete="off" rows={2} maxLength={EXPENSE_PURPOSE_MAX} placeholder={t('expenses_purpose_placeholder')} value={purpose}
-                        onChange={e => setPurpose(e.target.value)} onBlur={() => setTouched(x => ({ ...x, purpose: true }))} />
-                )}</Field>
                 <div className="ui-field">
                     <span className="ui-label">{t('expenses_receipt')}</span>
                     {(file || kept) && (

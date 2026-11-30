@@ -349,6 +349,95 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         })
     })
 
+    describe("a cost name (the owner's choice on PR 460)", () => {
+        const name = async (id: string) => (await db.query(`SELECT purpose, "nameEntryId", details FROM "Expense" WHERE id = $1`, [id])).rows[0]
+        const listOnly = (on: boolean) => db.query(`UPDATE "Company" SET "costNamesFromListOnly" = $1 WHERE id = 'c1'`, [on])
+        beforeAll(async () => {
+            await db.query(`INSERT INTO "ListEntry"(id, "companyId", kind, name, "archivedAt", "updatedAt") VALUES
+                ('ln-taxi', 'c1', 'COST_NAME', 'Taxi', NULL, now()),
+                ('ln-old', 'c1', 'COST_NAME', 'Old name', now(), now()),
+                ('ln-title', 'c1', 'TASK_TITLE', 'Taxi run', NULL, now()),
+                ('ln-other', 'c2', 'COST_NAME', 'Taxi', NULL, now())`)
+        })
+        afterAll(async () => { await listOnly(false) })
+
+        it("picked from the saved list, keeps it, with the details trimmed", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, purpose: "Taxi", nameEntryId: "ln-taxi", details: "  to the tax office and back  " })
+            expect(await name(id)).toEqual({ purpose: "Taxi", nameEntryId: "ln-taxi", details: "to the tax office and back" })
+        })
+
+        it("typed as a saved name, capitals and spaces aside, is that name, though the list isn't asked for", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, purpose: "  tAXI " })
+            expect(await name(id)).toEqual({ purpose: "Taxi", nameEntryId: "ln-taxi", details: null })
+        })
+
+        it("typed and on no list, is kept as typed where the list isn't asked for", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, purpose: "Uber to the bank" })
+            expect(await name(id)).toEqual({ purpose: "Uber to the bank", nameEntryId: null, details: null })
+        })
+
+        it("where the company keeps cost names to its list, is one of it, picked or typed as it", async () => {
+            await listOnly(true)
+            try {
+                expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "Uber" }))).toBe("COST_NAME_NOT_ON_LIST")
+                // Archived, it's off the list.
+                expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "Old name" }))).toBe("COST_NAME_NOT_ON_LIST")
+                const { id } = await Expenses.add(EHAB, { ...taxi, purpose: "TAXI" })
+                expect(await name(id)).toMatchObject({ purpose: "Taxi", nameEntryId: "ln-taxi" })
+                expect(await refusal(Expenses.change(id, EHAB, { ...taxi, purpose: "Parking" }))).toBe("COST_NAME_NOT_ON_LIST")
+            } finally {
+                await listOnly(false)
+            }
+        })
+
+        it("isn't another company's, an archived one or a task title's", async () => {
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "Taxi", nameEntryId: "ln-other" }))).toBe("LIST_NAME_NOT_FOUND")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "Taxi run", nameEntryId: "ln-title" }))).toBe("LIST_NAME_NOT_FOUND")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, purpose: "Old name", nameEntryId: "ln-old" }))).toBe("LIST_NAME_ARCHIVED")
+        })
+
+        it("changed, is named again; one archived since keeps its name", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, purpose: "Taxi", nameEntryId: "ln-taxi" })
+            await Expenses.change(id, EHAB, { ...taxi, purpose: "Parking" })
+            expect(await name(id)).toMatchObject({ purpose: "Parking", nameEntryId: null })
+            await db.query(`UPDATE "Expense" SET purpose = 'Old name', "nameEntryId" = 'ln-old' WHERE id = $1`, [id])
+            await Expenses.change(id, EHAB, { ...taxi, amount: "120", purpose: "Old name", nameEntryId: "ln-old" })
+            expect(await name(id)).toMatchObject({ purpose: "Old name", nameEntryId: "ln-old" })
+        })
+
+        it("has details of up to 200 characters, or none", async () => {
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, details: "x".repeat(201) }))).toBe("EXPENSE_DETAILS_INVALID")
+            expect(await refusal(Expenses.add(EHAB, { ...taxi, details: 12 }))).toBe("EXPENSE_DETAILS_INVALID")
+            const { id } = await Expenses.add(EHAB, { ...taxi, details: "   " })
+            expect((await name(id)).details).toBeNull()
+        })
+
+        it("filters the list: picked as it, or typed as it; another company's keeps nothing", async () => {
+            await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, details, "updatedAt") VALUES ('typed-taxi', 'c1', 'e2', 'e2', 70, '2026-11-20', 'taxi', 'from the airport', now())`)
+            try {
+                const taxis = await Expenses.list(ADMIN, { costName: "ln-taxi" })
+                expect(taxis.rows.length).toBeGreaterThan(1)
+                expect(taxis.rows.every(r => r.purpose.toLowerCase() === "taxi")).toBe(true)
+                expect(taxis.rows.map(r => r.id)).toContain("typed-taxi")
+                const { rows: [sum] } = await db.query(`SELECT count(*)::int AS count FROM "Expense" WHERE "companyId" = 'c1' AND status = 'WAITING' AND ("nameEntryId" = 'ln-taxi' OR lower(purpose) = 'taxi')`)
+                expect(taxis.totals.waiting.count).toBe(sum.count)
+                expect((await Expenses.list(ADMIN, { costName: "ln-other" })).total).toBe(0)
+                // The Super Admin, with no company picked, sees one company's name keep only that company's, though another's is typed the same.
+                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "updatedAt") VALUES ('typed-taxi-c2', 'c2', 'o1', 'o1', 50, '2026-11-20', 'Taxi', now())`)
+                const everywhere = await Expenses.list(SUPER, { costName: "ln-taxi" })
+                expect(everywhere.rows.map(r => r.id)).toContain("typed-taxi")
+                expect(everywhere.rows.map(r => r.id)).not.toContain("typed-taxi-c2")
+                expect((await Expenses.list(SUPER, { costName: "ln-other" })).rows.map(r => r.id)).toEqual(["typed-taxi-c2"])
+                // Search finds the details too.
+                expect((await Expenses.list(ADMIN, { q: "airport" })).rows.map(r => r.id)).toEqual(["typed-taxi"])
+                // A row brings its details and the name it's linked to.
+                expect(taxis.rows.find(r => r.id === "typed-taxi")).toMatchObject({ details: "from the airport", nameEntryId: null })
+            } finally {
+                await db.query(`DELETE FROM "Expense" WHERE id IN ('typed-taxi', 'typed-taxi-c2')`)
+            }
+        })
+    })
+
     describe("deciding", () => {
         it("approved, once, and whose it is is told", async () => {
             const { id } = await Expenses.add(EHAB, taxi)

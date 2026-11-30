@@ -1517,6 +1517,7 @@ model ListEntry {
   createdBy   User?      @relation("ListEntryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   tasks       Task[]
   costs       TaskCost[]
+  expenses    Expense[]
 
   @@index([companyId, kind])
 }
@@ -1898,8 +1899,13 @@ model Expense {
   /// The day it was spent, by the company's day: never after the day it was
   /// added.
   spentOn         DateTime      @db.Date
-  /// What it was for, up to 200 characters (the database holds it).
+  /// Its cost name, up to 200 characters (the database holds it): as typed,
+  /// or as the saved list has it (§7.25, PR 460).
   purpose         String
+  /// The saved cost name it was picked or typed as, as a task cost's is.
+  nameEntryId     String?
+  /// What else to say about it, up to 200 characters; optional.
+  details         String?
   /// Its receipt, if attached: a file in the company's receipts folder, on
   /// this expense only.
   receiptUrl      String?       @unique
@@ -1915,9 +1921,11 @@ model Expense {
   user            User          @relation("ExpenseOwner", fields: [userId], references: [id], onDelete: Cascade)
   addedBy         User?         @relation("ExpenseAdder", fields: [addedById], references: [id], onDelete: SetNull)
   decidedBy       User?         @relation("ExpenseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  nameEntry       ListEntry?    @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)
 
   @@index([companyId, status])
   @@index([userId, status])
+  @@index([nameEntryId])
 }
 
 /// Where an expense is up to (§7.25): waiting for approval, then approved or

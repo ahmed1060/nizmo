@@ -18,27 +18,35 @@ export type ExpensesData = ExpensePage & {
     /** My costs' task costs, a page at a time; null on the Expenses tab. */
     taskCosts: OwnTaskCostPage | null
     rule: ReceiptRule
+    /** The company keeps cost names to its saved list (PR 460). */
+    namesFromList: boolean
     today: string
     /** Whom one may be added for, for whoever holds Pay expenses. */
     people: { id: string; name: string }[]
 }
 
 /** What the list is asked for: a page, and the filters, each asked of the server (Codex on PR 460). */
-export type ExpenseQuery = { page?: number; taskPage?: number; status?: string; person?: string; q?: string }
+export type ExpenseQuery = { page?: number; taskPage?: number; status?: string; person?: string; costName?: string; q?: string }
+
+/** What the list is asked with: the page's language, whose, the company in view, the page and each filter (PR 460). */
+export function expensesParams(locale: string, mine: boolean, companyId: string | null | undefined, query: ExpenseQuery): string {
+    const params = new URLSearchParams({ locale })
+    if (mine) params.set('mine', '1')
+    if (companyId) params.set('companyId', companyId)
+    if (query.page && query.page > 1) params.set('page', String(query.page))
+    if (query.taskPage && query.taskPage > 1) params.set('taskPage', String(query.taskPage))
+    if (query.status && query.status !== 'all') params.set('status', query.status)
+    if (query.person) params.set('person', query.person)
+    if (query.costName) params.set('costName', query.costName)
+    if (query.q) params.set('q', query.q)
+    return params.toString()
+}
 
 /** The list, the Expenses tab's or, with `mine`, My costs'. A Super Admin's waits for a company picked. */
 export function useExpenses(mine: boolean, superAdmin: boolean, query: ExpenseQuery = {}) {
     const { locale } = useLanguage()
     const { selectedCompanyId } = useCompany()
-    const params = new URLSearchParams({ locale })
-    if (mine) params.set('mine', '1')
-    if (selectedCompanyId) params.set('companyId', selectedCompanyId)
-    if (query.page && query.page > 1) params.set('page', String(query.page))
-    if (query.taskPage && query.taskPage > 1) params.set('taskPage', String(query.taskPage))
-    if (query.status && query.status !== 'all') params.set('status', query.status)
-    if (query.person) params.set('person', query.person)
-    if (query.q) params.set('q', query.q)
-    const url = superAdmin && !selectedCompanyId ? null : `/api/expenses?${params}`
+    const url = superAdmin && !selectedCompanyId ? null : `/api/expenses?${expensesParams(locale, mine, selectedCompanyId, query)}`
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(url, selectedCompanyId), scopedFetcher, { keepPreviousData: true })
     const result = forScope<{ data: ExpensesData }>(scoped, selectedCompanyId)
     const failed = loadFailed(scoped, error, url)
@@ -75,4 +83,11 @@ export async function refusalWords(res: Response, t: (key: TranslationKey) => st
 export function whyRejected(t: (key: TranslationKey) => string, reason: string): ReactNode {
     const [before, after = ''] = t('expenses_why').split('{reason}')
     return createElement(Fragment, null, before, createElement('bdi', null, reason), after)
+}
+
+/** An expense's cost name, and its details under it in the muted colour, each kept in its own direction (PR 460). */
+export function costNameOf(expense: { purpose: string; details: string | null }): ReactNode {
+    return createElement(Fragment, null,
+        createElement('span', null, createElement('bdi', null, expense.purpose)),
+        expense.details ? createElement('div', { className: 'ui-hint' }, createElement('bdi', null, expense.details)) : null)
 }

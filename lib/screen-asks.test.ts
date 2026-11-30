@@ -717,6 +717,8 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/locations": when("locations.view", ...PLACE_FILTERS),
             "GET /api/users": when("employees.view", "const asks = on && can('employees.view')"),
             "GET /api/lists": ANYONE,
+            // An expense's cost name, added to the saved list from its picker (PR 460).
+            "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.

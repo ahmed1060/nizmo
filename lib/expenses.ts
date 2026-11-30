@@ -1,6 +1,7 @@
 import type { StatusTone } from "@/components/ui/StatusBadge"
 import type { TranslationKey } from "@/lib/translations"
 import { dayOf } from "@/lib/cash-advances"
+import { nameOnList } from "@/lib/saved-lists"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5,
@@ -77,6 +78,21 @@ export function purposeOf(raw: unknown): string | null {
     return text && text.length <= EXPENSE_PURPOSE_MAX ? text : null
 }
 
+/** How long an expense's details may be (the owner's choice on PR 460). */
+export const EXPENSE_DETAILS_MAX = 200
+
+/**
+ * Its details, trimmed: optional, so none when nothing's written; refused
+ * (undefined) past 200 characters, or when it isn't text.
+ */
+export function detailsOf(raw: unknown): string | null | undefined {
+    if (raw === undefined || raw === null) return null
+    if (typeof raw !== "string") return undefined
+    const text = raw.trim()
+    if (!text) return null
+    return text.length <= EXPENSE_DETAILS_MAX ? text : undefined
+}
+
 /** Why it's rejected, trimmed, if it's there and not too long: a rejection always says why. */
 export function reasonOf(raw: unknown): string | null {
     if (typeof raw !== "string") return null
@@ -133,7 +149,11 @@ export type ExpenseRow = {
     addedByName: string | null
     amount: string
     spentOn: string
+    /** Its cost name, as typed or as the saved list has it. */
     purpose: string
+    /** The saved cost name it's linked to, if any. */
+    nameEntryId: string | null
+    details: string | null
     receiptUrl: string | null
     status: ExpenseStatus
     createdAt: string
@@ -195,4 +215,37 @@ export type OwnTaskCostPage = {
 export function latest(opened: ExpenseRow | null, rows: ExpenseRow[]): ExpenseRow | null {
     if (!opened) return null
     return rows.find(r => r.id === opened.id) ?? opened
+}
+
+/** A cost name as Add cost holds it: its text, and the saved name it was picked as, if any. */
+export type ExpenseName = { text: string; entryId: string | null }
+
+/**
+ * The cost name Add cost sends (the owner's choice on PR 460): where the
+ * company keeps cost names to its saved list, one of it, picked or typed as
+ * it, with the list's spelling; else why not, to say under the field. If the
+ * list doesn't answer, it's sent as it is, and the server checks it. Where
+ * the list isn't asked for, it's sent as it is, and the server links one
+ * typed as a saved name.
+ */
+export async function nameToSend(
+    name: ExpenseName,
+    fromListOnly: boolean,
+    suggest: (typed: string) => Promise<readonly { id: string; name: string }[]>,
+): Promise<{ name: ExpenseName } | { problem: "needed" | "not_listed"; typed: string }> {
+    if (!fromListOnly) return { name }
+    const checked = await nameOnList(name, suggest).catch(() => null)
+    return checked ?? { name }
+}
+
+/** What Add cost or Change sends: the cost name, the saved name it's linked to, and its details with the rest. */
+export function expenseBody(draft: {
+    amount: string; spentOn: string; name: ExpenseName; details: string; receiptUrl: string | null
+    forUserId?: string | null; seenAt?: string | null
+}): Record<string, unknown> {
+    return {
+        amount: draft.amount, spentOn: draft.spentOn, purpose: draft.name.text, nameEntryId: draft.name.entryId, details: draft.details, receiptUrl: draft.receiptUrl,
+        ...(draft.forUserId ? { forUserId: draft.forUserId } : {}),
+        ...(draft.seenAt ? { seenAt: draft.seenAt } : {}),
+    }
 }

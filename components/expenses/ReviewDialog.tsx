@@ -133,6 +133,7 @@ export default function ReviewDialog({ expense, viewerId, onClose, onDecided }: 
                             <Details items={[
                                 { label: t('expenses_date'), value: dayLabel(expense.spentOn, locale) },
                                 { label: t('expenses_purpose'), value: <bdi>{expense.purpose}</bdi> },
+                                ...(expense.details ? [{ label: t('expenses_details_label'), value: <bdi>{expense.details}</bdi> }] : []),
                                 { label: t('expenses_who_for'), value: <bdi>{expense.personName}</bdi> },
                                 { label: t('expenses_who_added'), value: <bdi>{expense.addedByName ?? expense.personName}</bdi> },
                                 ...(expense.rejectionReason ? [{ label: t('expenses_reject_reason'), value: <bdi className="ui-error">{expense.rejectionReason}</bdi> }] : []),

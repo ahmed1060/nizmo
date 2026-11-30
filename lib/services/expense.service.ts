@@ -6,10 +6,12 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { personName } from "@/lib/names"
 import type { Locale } from "@/lib/translations"
 import {
-    EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded,
+    EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, dateAllowed, detailsOf, mayChange, purposeOf, reasonOf, receiptNeeded,
     type ExpensePage, type ExpenseTotal, type OwnTaskCostPage,
 } from "@/lib/expenses"
 import { filterTimeZone } from "./filter-zone"
+import { ListService } from "./list.service"
+import { expenseNamed } from "@/lib/saved-lists"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
 
@@ -27,7 +29,7 @@ import { AuditLogService } from "./audit-log.service"
 export type ExpenseActor = { user: { id: string; role: string | null | undefined; companyId?: string | null; grants?: string | null; name?: string | null } }
 
 /** What Add cost and changing send. */
-export type ExpenseDraft = { amount: unknown; spentOn: unknown; purpose: unknown; receiptUrl?: unknown; forUserId?: unknown }
+export type ExpenseDraft = { amount: unknown; spentOn: unknown; purpose: unknown; nameEntryId?: unknown; details?: unknown; receiptUrl?: unknown; forUserId?: unknown }
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -44,19 +46,40 @@ const firstNameOf = (u: { firstName: string } | null | undefined) => u?.firstNam
 
 const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
 
-/** What's typed, checked as the screen checks it; refused with the field's code. */
-async function checked(draft: ExpenseDraft, companyId: string, db: Db) {
+/**
+ * What's typed, checked as the screen checks it; refused with the field's
+ * code. Its cost name is named as a task cost's is (the owner's choice on PR
+ * 460): the saved name it was picked as; else the saved name it's typed as,
+ * capitals and the spaces around it aside, in the list's words, so reports
+ * count it, whether or not the company keeps cost names to its list; else,
+ * where it does, refused. `current` is the name it has, kept though archived
+ * since.
+ */
+async function checked(draft: ExpenseDraft, companyId: string, db: Db, current?: string | null) {
     const amount = amountOf(draft.amount)
     if ("error" in amount) throw new Error(amount.error)
     const today = calendarDateStr(new Date(), await filterTimeZone(companyId, db))
     if (!dateAllowed(draft.spentOn, today)) throw new Error("EXPENSE_DATE_INVALID")
-    const purpose = purposeOf(draft.purpose)
+    let purpose = purposeOf(draft.purpose)
     if (!purpose) throw new Error("EXPENSE_PURPOSE_INVALID")
+    const details = detailsOf(draft.details)
+    if (details === undefined) throw new Error("EXPENSE_DETAILS_INVALID")
     const receiptUrl = typeof draft.receiptUrl === "string" && draft.receiptUrl.trim() ? draft.receiptUrl.trim() : null
-    const company = await db.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true } })
+    const company = await db.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true, costNamesFromListOnly: true } })
     if (!company) throw new Error("EXPENSE_PERSON_NOT_FOUND")
     if (!receiptUrl && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, amount.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
-    return { amount: amount.amount, spentOn: draft.spentOn as string, purpose, receiptUrl }
+    const at = { companyId, kind: "COST_NAME" as const }
+    let nameEntryId = await ListService.picked(db, draft.nameEntryId, purpose, { ...at, current })
+    if (!nameEntryId) {
+        const named = await ListService.named(db, purpose, at)
+        if (named) {
+            nameEntryId = named.id
+            purpose = named.name
+        } else if (company.costNamesFromListOnly) {
+            throw new Error("COST_NAME_NOT_ON_LIST")
+        }
+    }
+    return { amount: amount.amount, spentOn: draft.spentOn as string, purpose, nameEntryId, details, receiptUrl }
 }
 
 /** The day kept for a DATE column. */
@@ -97,7 +120,7 @@ export class ExpenseService {
                 data: {
                     companyId: person.companyId, userId: person.id, addedById,
                     amount: new Prisma.Decimal(draftChecked.amount.toFixed(2)), spentOn: asDay(draftChecked.spentOn),
-                    purpose: draftChecked.purpose, receiptUrl: draftChecked.receiptUrl,
+                    purpose: draftChecked.purpose, nameEntryId: draftChecked.nameEntryId, details: draftChecked.details, receiptUrl: draftChecked.receiptUrl,
                 },
                 select: { id: true },
             }).catch((e: { code?: string }) => {
@@ -106,7 +129,7 @@ export class ExpenseService {
             })
             await AuditLogService.log("ADD_EXPENSE", "EXPENSE", row.id, {
                 tx, ...auditActor(actor),
-                details: { companyId: person.companyId, forUserId: person.id, amount: draftChecked.amount.toFixed(2), date: draftChecked.spentOn, purpose: draftChecked.purpose, hasAttachment: !!draftChecked.receiptUrl },
+                details: { companyId: person.companyId, forUserId: person.id, amount: draftChecked.amount.toFixed(2), date: draftChecked.spentOn, purpose: draftChecked.purpose, details: draftChecked.details, hasAttachment: !!draftChecked.receiptUrl },
             })
 
             const { NotificationService } = await import("./notification.service")
@@ -144,7 +167,7 @@ export class ExpenseService {
 
     /** The expense, for whoever added it, while it may be theirs to change; not found to anyone else. */
     private static async ownWaiting(db: Db, id: string, actor: ExpenseActor) {
-        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true } })
+        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true, nameEntryId: true } })
         if (!r || !r.addedById || r.addedById !== personId(actor)) throw new Error("EXPENSE_NOT_FOUND")
         if (!mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)) throw new Error("EXPENSE_ALREADY_DECIDED")
         return r
@@ -160,21 +183,21 @@ export class ExpenseService {
         const before = await this.ownWaiting(prisma, id, actor)
         const seen = seenAt ? new Date(seenAt) : null
         if (seen && !Number.isNaN(seen.getTime()) && seen.getTime() !== before.updatedAt.getTime()) throw new Error("EXPENSE_CHANGED")
-        const next = await checked(draft, before.companyId, prisma)
+        const next = await checked(draft, before.companyId, prisma, before.nameEntryId)
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
             if (newReceipt && await receiptTaken(tx, [newReceipt])) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt },
-                data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, receiptUrl: next.receiptUrl },
+                data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, nameEntryId: next.nameEntryId, details: next.details, receiptUrl: next.receiptUrl },
             }).catch((e: { code?: string }) => {
                 throw e?.code === "P2002" ? new Error("COST_RECEIPT_INVALID") : e
             })
             if (count === 0) throw await this.whyNot(tx, id)
             await AuditLogService.log("UPDATE_EXPENSE", "EXPENSE", id, {
                 tx, ...auditActor(actor),
-                details: { companyId: before.companyId, forUserId: before.userId, from: before.amount.toFixed(2), amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, hasAttachment: !!next.receiptUrl },
+                details: { companyId: before.companyId, forUserId: before.userId, from: before.amount.toFixed(2), amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, details: next.details, hasAttachment: !!next.receiptUrl },
             })
         })
         // The receipt it no longer has goes from storage.
@@ -342,20 +365,26 @@ export class ExpenseService {
      * whatever its status; the person filter lists everyone in reach.
      */
     static async list(actor: ExpenseActor, options: {
-        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown
+        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown; costName?: unknown
     }): Promise<ExpensePage> {
         const status = EXPENSE_STATUSES.find(s => s === options.status)
         const locale: Locale = options.locale === "ar" ? "ar" : "en"
         const reach = this.reach(actor, options)
         const person = typeof options.person === "string" && options.person ? options.person : null
         const q = typeof options.q === "string" ? options.q.trim().slice(0, 100) : ""
+        // A saved cost name, in the company in view: one from elsewhere keeps nothing (the owner's choice on PR 460).
+        const costName = typeof options.costName === "string" && options.costName
+            ? expenseNamed(await ListService.filterName("COST_NAME", options.costName, options.companyId ?? actor.user.companyId ?? null))
+            : null
         const kept: Prisma.ExpenseWhereInput = {
             AND: [
                 reach,
                 ...(person ? [{ userId: person }] : []),
+                ...(costName ? [costName] : []),
                 ...(q ? [{
                     OR: [
                         { purpose: { contains: q, mode: "insensitive" as const } },
+                        { details: { contains: q, mode: "insensitive" as const } },
                         ...(["firstName", "lastName", "firstNameAr", "lastNameAr"] as const).map(f => ({ user: { [f]: { contains: q, mode: "insensitive" as const } } })),
                     ],
                 }] : []),
@@ -386,7 +415,7 @@ export class ExpenseService {
             skip: (page - 1) * EXPENSE_PAGE,
             take: EXPENSE_PAGE,
             select: {
-                id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, receiptUrl: true, status: true,
+                id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, nameEntryId: true, details: true, receiptUrl: true, status: true,
                 createdAt: true, updatedAt: true, decidedAt: true, rejectionReason: true, companyId: true,
                 user: { select: { ...NAME, teamLeaderId: true } },
                 addedBy: { select: NAME },
@@ -408,6 +437,8 @@ export class ExpenseService {
                 amount: r.amount.toFixed(2),
                 spentOn: r.spentOn.toISOString().slice(0, 10),
                 purpose: r.purpose,
+                nameEntryId: r.nameEntryId,
+                details: r.details,
                 receiptUrl: r.receiptUrl,
                 status: r.status,
                 createdAt: r.createdAt.toISOString(),

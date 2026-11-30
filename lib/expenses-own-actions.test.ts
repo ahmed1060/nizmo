@@ -18,11 +18,16 @@ const state = { rows: [] as ExpenseRow[], role: "ADMIN", total: 0, pages: 1, wai
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => en[key as keyof typeof en] ?? key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useCan", () => ({ useViewer: () => ({ id: "a1", name: "Amal One", role: state.role }), useCan: () => ({ can: () => true }) }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: state.role } } }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: state.role === "SUPER_ADMIN" ? "c1" : null }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (k: string) => k }) }))
 // The tabs say how many wait: here, the count they were given.
 vi.mock("@/components/charges/CostsTabs", () => ({ default: (p: { waiting?: number }) => h("span", { "data-waiting": String(p.waiting ?? 0) }) }))
 vi.mock("@/components/expenses/ExpenseDialog", () => ({ default: () => null }))
+// The company's saved cost names, as the filter offers them.
+vi.mock("@/components/lists/useNameFilter", () => ({
+    useNameFilter: (_kind: string, key: string, value: string) => [{ key, label: "Cost name", value, options: [{ value: "", label: "All cost names" }, { value: "ln-taxi", label: "Taxi" }] }],
+}))
 vi.mock("@/components/expenses/ReviewDialog", () => ({ default: () => null }))
 vi.mock("@/components/expenses/shared", async importOriginal => ({
     ...(await importOriginal<typeof import("@/components/expenses/shared")>()),
@@ -37,7 +42,7 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
 
 const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "a1", personName: "Amal One", addedById: "a1", addedByName: "Amal One", amount: "210.00", spentOn: "2026-11-28",
-    purpose: "Printer paper", receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z", updatedAt: "2026-11-28T10:00:00.000Z",
+    purpose: "Printer paper", nameEntryId: null, details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z", updatedAt: "2026-11-28T10:00:00.000Z",
     decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: false, ...over,
 })
 // Each row is drawn twice, as the table's row and the phone's card, one shown.
@@ -131,5 +136,30 @@ describe("the tab's count of those waiting (Codex on PR 460)", () => {
     it("is the page's until the list comes", () => {
         const html = renderToStaticMarkup(h(ExpensesTab, { tabs: ["employee", "expenses"] as never, waiting: 3, adds: true }))
         expect(html).toContain('data-waiting="3"')
+    })
+})
+
+describe("an expense's cost name and details (the owner's choice on PR 460)", () => {
+    it("shows the name, and the details under it, on the Expenses tab and My costs", () => {
+        state.rows = [row({ id: "named", purpose: "Taxi", nameEntryId: "ln-taxi", details: "to the tax office and back" })]
+        for (const html of [renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true })), renderToStaticMarkup(h(MyCosts))]) {
+            expect(html).toContain("<bdi>Taxi</bdi>")
+            expect(html).toContain("<bdi>to the tax office and back</bdi>")
+        }
+    })
+})
+
+describe("the cost name filter (the owner's choice on PR 460)", () => {
+    it("is on the Expenses tab, offering the company's saved cost names", () => {
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
+        expect(html).toContain(">Cost name<")
+        expect(html).toContain('<option value="ln-taxi">Taxi</option>')
+    })
+
+    it("is asked of the server, with the rest of the list's filters", async () => {
+        const { expensesParams } = await import("@/components/expenses/shared")
+        const asked = new URLSearchParams(expensesParams("en", false, "c1", { page: 2, status: "WAITING", person: "e1", costName: "ln-taxi", q: "bank" }))
+        expect(Object.fromEntries(asked)).toEqual({ locale: "en", companyId: "c1", page: "2", status: "WAITING", person: "e1", costName: "ln-taxi", q: "bank" })
+        expect(new URLSearchParams(expensesParams("ar", true, null, { status: "all" })).toString()).toBe("locale=ar&mine=1")
     })
 })
