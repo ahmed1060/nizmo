@@ -172,6 +172,8 @@ export type ExpensePage = {
     pages: number
     page: number
     totals: { waiting: ExpenseTotal; approved: ExpenseTotal; paidThisMonth: ExpenseTotal }
+    /** How many wait in all the viewer's reach, whatever the filters: the tab's count. */
+    waiting: number
     /** Whose expenses the viewer may see, for the person filter. */
     persons: { id: string; name: string }[]
 }

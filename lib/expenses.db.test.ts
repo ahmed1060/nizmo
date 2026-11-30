@@ -292,6 +292,55 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "WITHDRAW_EXPENSE e1"])
         })
 
+        it("changed in another window meanwhile, it's refused and keeps the other change's receipt (Codex on PR 460)", async () => {
+            const first = uploaded("c1/receipts/40-first.jpg")
+            const second = uploaded("c1/receipts/41-second.jpg")
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: first })
+            // The other window's change, held open: it gives it another receipt.
+            const other = new Client({ connectionString: dbUrl })
+            await other.connect()
+            try {
+                await other.query("BEGIN")
+                await other.query(`UPDATE "Expense" SET "receiptUrl" = $1, "updatedAt" = now() + interval '1 second' WHERE id = $2`, [second, id])
+                removed.length = 0
+                const changing = Expenses.change(id, EHAB, { ...taxi, amount: "200", receiptUrl: first }).then(() => "changed", (e: Error) => e.message)
+                await new Promise(resolve => setTimeout(resolve, 500))
+                await other.query("COMMIT")
+                expect(await changing).toBe("EXPENSE_CHANGED")
+            } finally {
+                await other.end()
+            }
+            expect(await expenseOf(id)).toMatchObject({ amount: "180.00", receiptUrl: second })
+            expect(removed).toEqual([])
+        })
+
+        it("as Change showed it: one changed since is refused (Codex on PR 460)", async () => {
+            const { id } = await Expenses.add(EHAB, taxi)
+            const seen = (await rowsOf(EHAB, { mine: true })).find(r => r.id === id)!.updatedAt
+            await Expenses.change(id, EHAB, { ...taxi, amount: "190" }, seen)
+            expect(await refusal(Expenses.change(id, EHAB, { ...taxi, amount: "210" }, seen))).toBe("EXPENSE_CHANGED")
+            expect((await expenseOf(id)).amount).toBe("190.00")
+        })
+
+        it("withdrawn while changed in another window, it's refused and nothing leaves storage (Codex on PR 460)", async () => {
+            const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/42-kept.jpg") })
+            const other = new Client({ connectionString: dbUrl })
+            await other.connect()
+            try {
+                await other.query("BEGIN")
+                await other.query(`UPDATE "Expense" SET amount = 250, "updatedAt" = now() + interval '1 second' WHERE id = $1`, [id])
+                removed.length = 0
+                const withdrawing = Expenses.withdraw(id, EHAB).then(() => "withdrawn", (e: Error) => e.message)
+                await new Promise(resolve => setTimeout(resolve, 500))
+                await other.query("COMMIT")
+                expect(await withdrawing).toBe("EXPENSE_CHANGED")
+            } finally {
+                await other.end()
+            }
+            expect((await expenseOf(id)).amount).toBe("250.00")
+            expect(removed).toEqual([])
+        })
+
         it("not once it's decided", async () => {
             const { id } = await Expenses.add(EHAB, taxi)
             await Expenses.approve(id, ADMIN)
@@ -457,6 +506,9 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
                 // Summed over all of it, not a page.
                 const { rows: [sum] } = await db.query(`SELECT coalesce(sum(amount), 0)::text AS amount, count(*)::int AS count FROM "Expense" WHERE "companyId" = 'c1' AND status = 'WAITING'`)
                 expect(first.totals.waiting).toEqual({ amount: Number(sum.amount).toFixed(2), count: sum.count })
+                // The tab's count of those waiting, whatever the filters, so it's right after each change (Codex on PR 460).
+                expect((await Expenses.list(ADMIN, { status: "APPROVED", q: "nothing like it" })).waiting).toBe(await Expenses.waitingCount(ADMIN))
+                expect(await Expenses.waitingCount(ADMIN)).toBeGreaterThan(0)
                 // Whoever has one in reach, for the person filter, past the first page too.
                 const { rows: owners } = await db.query(`SELECT DISTINCT "userId" FROM "Expense" WHERE "companyId" = 'c1' ORDER BY 1`)
                 expect(owners.length).toBeGreaterThan(1)

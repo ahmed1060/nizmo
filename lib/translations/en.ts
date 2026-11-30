@@ -5173,6 +5173,7 @@ export const en = {
         expenses_err_purpose: "Say what it was for, in up to 200 characters.",
         expenses_err_already_decided: "This expense was decided or withdrawn meanwhile.",
         expenses_err_changed: "This expense was changed meanwhile. It's shown as it is now.",
+        expenses_err_changed_elsewhere: "It was changed meanwhile, in another window. Close this and open Change again to change it as it is now.",
         expenses_date: "Date",
         expenses_date_hint: "Today or before, as it's been spent already.",
         expenses_purpose: "What it was for",

@@ -5147,6 +5147,7 @@ export const ar = {
         expenses_err_purpose: "يُرجى ذكر الغرض منه، في ٢٠٠ حرف على الأكثر.",
         expenses_err_already_decided: "بُتّ في هذا المصروف أو سُحب في الأثناء.",
         expenses_err_changed: "عُدّل هذا المصروف في الأثناء. يظهر الآن كما هو.",
+        expenses_err_changed_elsewhere: "عُدّل في الأثناء من نافذة أخرى. يُرجى إغلاق هذا وفتح «تعديل» من جديد لتعديله كما هو الآن.",
         expenses_date: "التاريخ",
         expenses_date_hint: "اليوم أو قبله، فقد أُنفق بالفعل.",
         expenses_purpose: "الغرض",

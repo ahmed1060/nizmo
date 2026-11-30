@@ -95,6 +95,8 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
             const body = {
                 amount, spentOn: date, purpose, receiptUrl: await receiptUrl(),
                 ...(forOthers && forWhom === 'other' ? { forUserId: personId } : {}),
+                // Changed as Change showed it: one changed meanwhile, in another window, is refused (Codex on PR 460).
+                ...(editing ? { seenAt: editing.updatedAt } : {}),
             }
             const init = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
             const res = editing
@@ -103,7 +105,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
             if (!res.ok) {
                 const { code, text } = await refusalWords(res, t)
                 // Decided or withdrawn meanwhile: said above the buttons, and the list is drawn again.
-                if (code && REFUSAL_KEYS[code]) { setServerError(text); onSaved(); return }
+                if (code && REFUSAL_KEYS[code]) { setServerError(code === 'EXPENSE_CHANGED' ? t('expenses_err_changed_elsewhere') : text); onSaved(); return }
                 showToast(text, 'error')
                 return
             }

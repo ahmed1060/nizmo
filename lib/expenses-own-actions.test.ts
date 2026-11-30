@@ -13,14 +13,15 @@ import type { ExpenseRow } from "./expenses"
  */
 
 const NONE = { amount: "0.00", count: 0 }
-const state = { rows: [] as ExpenseRow[], role: "ADMIN", total: 0, pages: 1, totals: { waiting: NONE, approved: NONE, paidThisMonth: NONE } }
+const state = { rows: [] as ExpenseRow[], role: "ADMIN", total: 0, pages: 1, waiting: undefined as number | undefined, totals: { waiting: NONE, approved: NONE, paidThisMonth: NONE } }
 
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => en[key as keyof typeof en] ?? key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useCan", () => ({ useViewer: () => ({ id: "a1", name: "Amal One", role: state.role }), useCan: () => ({ can: () => true }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: state.role === "SUPER_ADMIN" ? "c1" : null }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (k: string) => k }) }))
-vi.mock("@/components/charges/CostsTabs", () => ({ default: () => null }))
+// The tabs say how many wait: here, the count they were given.
+vi.mock("@/components/charges/CostsTabs", () => ({ default: (p: { waiting?: number }) => h("span", { "data-waiting": String(p.waiting ?? 0) }) }))
 vi.mock("@/components/expenses/ExpenseDialog", () => ({ default: () => null }))
 vi.mock("@/components/expenses/ReviewDialog", () => ({ default: () => null }))
 vi.mock("@/components/expenses/shared", async importOriginal => ({
@@ -28,7 +29,7 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
     useExpenses: () => ({
         url: "/api/expenses", failed: false, isLoading: false, isValidating: false, reload: () => {},
         data: {
-            rows: state.rows, total: state.total || state.rows.length, pages: state.pages, page: 1, persons: [], totals: state.totals,
+            rows: state.rows, total: state.total || state.rows.length, pages: state.pages, page: 1, persons: [], totals: state.totals, waiting: state.waiting,
             taskCosts: { rows: [], total: 0, pages: 1, page: 1 }, rule: { receiptsAsked: false, receiptFrom: 0 }, today: "2026-11-29", people: [],
         },
     }),
@@ -48,7 +49,7 @@ beforeAll(async () => {
     ExpensesTab = (await import("@/components/expenses/ExpensesTab")).default as never
     MyCosts = (await import("@/components/expenses/MyCosts")).default as never
 })
-beforeEach(() => { state.rows = []; state.role = "ADMIN"; state.total = 0; state.pages = 1; state.totals = { waiting: NONE, approved: NONE, paidThisMonth: NONE } })
+beforeEach(() => { state.rows = []; state.role = "ADMIN"; state.waiting = undefined; state.total = 0; state.pages = 1; state.totals = { waiting: NONE, approved: NONE, paidThisMonth: NONE } })
 
 describe("the Expenses tab", () => {
     it("offers Change and Withdraw beside Review on one's own waiting expense", () => {
@@ -117,5 +118,18 @@ describe("the totals and the pages, as the server counts them (Codex on PR 460)"
         expect(html).toContain("1,270.00")
         expect(html).toContain("80.00")
         expect(pages(html)).toBe(true)
+    })
+})
+
+describe("the tab's count of those waiting (Codex on PR 460)", () => {
+    it("is the list's, drawn again after each change, not the one the page came with", () => {
+        state.waiting = 0
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: ["employee", "expenses"] as never, waiting: 3, adds: true }))
+        expect(html).toContain('data-waiting="0"')
+    })
+
+    it("is the page's until the list comes", () => {
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: ["employee", "expenses"] as never, waiting: 3, adds: true }))
+        expect(html).toContain('data-waiting="3"')
     })
 })

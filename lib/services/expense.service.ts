@@ -144,27 +144,34 @@ export class ExpenseService {
 
     /** The expense, for whoever added it, while it may be theirs to change; not found to anyone else. */
     private static async ownWaiting(db: Db, id: string, actor: ExpenseActor) {
-        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true } })
+        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true } })
         if (!r || !r.addedById || r.addedById !== personId(actor)) throw new Error("EXPENSE_NOT_FOUND")
         if (!mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)) throw new Error("EXPENSE_ALREADY_DECIDED")
         return r
     }
 
-    /** Changes one while it waits, by whoever added it, checked as adding is. Who it's for stays. */
-    static async change(id: string, actor: ExpenseActor, draft: ExpenseDraft): Promise<void> {
+    /**
+     * Changes one while it waits, by whoever added it, checked as adding is.
+     * Who it's for stays. As it was read, and as Change showed it (`seenAt`,
+     * its last change): one changed meanwhile, in another window, is refused,
+     * so neither change undoes the other's receipt (Codex on PR 460).
+     */
+    static async change(id: string, actor: ExpenseActor, draft: ExpenseDraft, seenAt?: string | null): Promise<void> {
         const before = await this.ownWaiting(prisma, id, actor)
+        const seen = seenAt ? new Date(seenAt) : null
+        if (seen && !Number.isNaN(seen.getTime()) && seen.getTime() !== before.updatedAt.getTime()) throw new Error("EXPENSE_CHANGED")
         const next = await checked(draft, before.companyId, prisma)
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
             if (newReceipt && await receiptTaken(tx, [newReceipt])) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
-                where: { id, status: "WAITING", addedById: before.addedById },
+                where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt },
                 data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, receiptUrl: next.receiptUrl },
             }).catch((e: { code?: string }) => {
                 throw e?.code === "P2002" ? new Error("COST_RECEIPT_INVALID") : e
             })
-            if (count === 0) throw new Error("EXPENSE_ALREADY_DECIDED")
+            if (count === 0) throw await this.whyNot(tx, id)
             await AuditLogService.log("UPDATE_EXPENSE", "EXPENSE", id, {
                 tx, ...auditActor(actor),
                 details: { companyId: before.companyId, forUserId: before.userId, from: before.amount.toFixed(2), amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, hasAttachment: !!next.receiptUrl },
@@ -174,12 +181,22 @@ export class ExpenseService {
         if (before.receiptUrl && before.receiptUrl !== next.receiptUrl) await removeReceipts([before.receiptUrl], before.companyId)
     }
 
-    /** Withdraws one while it waits, by whoever added it: it's gone, and the audit log keeps what it was. */
+    /** Why a change or a withdrawal found it otherwise: decided or gone, or changed meanwhile. */
+    private static async whyNot(db: Db, id: string): Promise<Error> {
+        const now = await db.expense.findUnique({ where: { id }, select: { status: true } })
+        return new Error(now?.status === "WAITING" ? "EXPENSE_CHANGED" : "EXPENSE_ALREADY_DECIDED")
+    }
+
+    /**
+     * Withdraws one while it waits, by whoever added it: it's gone, and the
+     * audit log keeps what it was. As it was read: changed meanwhile, it's
+     * refused, and its receipt stays (Codex on PR 460).
+     */
     static async withdraw(id: string, actor: ExpenseActor): Promise<void> {
         const before = await this.ownWaiting(prisma, id, actor)
         await prisma.$transaction(async tx => {
-            const { count } = await tx.expense.deleteMany({ where: { id, status: "WAITING", addedById: before.addedById } })
-            if (count === 0) throw new Error("EXPENSE_ALREADY_DECIDED")
+            const { count } = await tx.expense.deleteMany({ where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt } })
+            if (count === 0) throw await this.whyNot(tx, id)
             await AuditLogService.log("WITHDRAW_EXPENSE", "EXPENSE", id, {
                 tx, ...auditActor(actor),
                 details: { companyId: before.companyId, forUserId: before.userId, amount: before.amount.toFixed(2) },
@@ -352,13 +369,15 @@ export class ExpenseService {
             const found = await prisma.expense.aggregate({ where: { AND: [kept, extra] }, _sum: { amount: true }, _count: { _all: true } })
             return { amount: (found._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), count: found._count._all }
         }
-        const [total, waiting, approved, paidThisMonth, persons] = await Promise.all([
+        const [total, waiting, approved, paidThisMonth, persons, waitingInReach] = await Promise.all([
             prisma.expense.count({ where }),
             totalOf({ status: "WAITING" }),
             totalOf({ status: "APPROVED" }),
             // Paid back this month by the day it was decided, until step 25b keeps the day it's paid.
             totalOf({ status: "PAID", decidedAt: { gte: monthStart } }),
             prisma.expense.findMany({ where: reach, distinct: ["userId"], take: 1000, select: { userId: true, user: { select: NAME } } }),
+            // The tab's count, whatever the filters: drawn again with the list (Codex on PR 460).
+            prisma.expense.count({ where: { AND: [reach, { status: "WAITING" }] } }),
         ])
         const { page, pages } = pageOf(options.page, total)
         const rows = await prisma.expense.findMany({
@@ -375,7 +394,7 @@ export class ExpenseService {
             },
         })
         return {
-            total, pages, page,
+            total, pages, page, waiting: waitingInReach,
             totals: { waiting, approved, paidThisMonth },
             persons: persons
                 .map(p => ({ id: p.userId, name: personName(p.user, locale) }))

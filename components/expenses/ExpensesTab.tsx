@@ -106,7 +106,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     return (
         <Page>
             <CostsHeader action={adds && data ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button> : undefined} />
-            {tabs.length > 1 && <CostsTabs current="expenses" tabs={tabs} waiting={waiting} />}
+            {tabs.length > 1 && <CostsTabs current="expenses" tabs={tabs} waiting={data?.waiting ?? waiting} />}
             {!url
                 ? <div className="ui-panel"><EmptyState icon={BuildingsIcon} title={t('expenses_pick_company')} /></div>
                 : <>
