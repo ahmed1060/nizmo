@@ -4376,3 +4376,13 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     that month's payroll is approved.
   - **25b-3, at a contract's end:** one approved and not paid on the
     final settlement, as owed to them; one waiting decided first.
+- **2026-11-30:** §7.25, step 25b-1, Codex's review on #462, two findings:
+  - **Paid ones from before.** The migration's rule that a paid expense has
+    its day and way paid would stop the migration where one was marked
+    paid before 25b-1. Before the rule, any such expense takes the day it
+    was decided as its day paid, and "in cash" as its way. None can be
+    paid in production before 25b-1, so this only keeps the migration safe.
+  - **Paid as it was seen, always.** Paying one back without the moment
+    Pay back showed it skipped the check that it hadn't changed meanwhile.
+    It's now needed: without it, or with one that isn't a time, it's
+    refused as changed meanwhile.
