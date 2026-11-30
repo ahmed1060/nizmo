@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { currentRelease, recordRelease, whatsNewShown } from "./services/release.service"
+import { RELEASE_LOCK, currentRelease, recordRelease, whatsNewShown } from "./services/release.service"
 
 /**
  * Recording each production release and counting it (LATER_CHANGES_PLAN.md
@@ -28,6 +28,7 @@ describe.skipIf(!ADMIN_URL)("releases, in Postgres", () => {
     const dbName = `release_test_${Date.now()}`
     let db: Client
     let prisma: PrismaClient
+    let dbUrl: string
 
     beforeAll(async () => {
         const a = new Client({ connectionString: ADMIN_URL })
@@ -36,6 +37,7 @@ describe.skipIf(!ADMIN_URL)("releases, in Postgres", () => {
         await a.end()
         const url = new URL(ADMIN_URL!)
         url.pathname = `/${dbName}`
+        dbUrl = url.toString()
         db = new Client({ connectionString: url.toString() })
         await db.connect()
         for (const m of MIGRATIONS) await db.query(readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8"))
@@ -76,6 +78,38 @@ describe.skipIf(!ADMIN_URL)("releases, in Postgres", () => {
         expect(minorOf(a)).toBe(3)
         expect(minorOf(b)).toBe(3)
         expect(minorOf(await recordRelease(prisma, { sha: SHA(5), builtAt: BUILT, major: 1 }))).toBe(4)
+    })
+
+    // Two new releases at once (Codex's review on PR 463): each must count
+    // only releases already saved, or both could take the same number and a
+    // later server count it differently. Recording waits for one lock.
+    it("waits for the one lock before numbering a new release", async () => {
+        const holder = new Client({ connectionString: dbUrl })
+        await holder.connect()
+        try {
+            await holder.query("BEGIN")
+            await holder.query(`SELECT pg_advisory_xact_lock(hashtext($1))::text`, [RELEASE_LOCK])
+            let settled = false
+            const waiting = recordRelease(prisma, { sha: SHA(20), builtAt: BUILT, major: 3 }).then(r => { settled = true; return r })
+            await new Promise(r => setTimeout(r, 400))
+            expect(settled).toBe(false)
+            expect((await db.query(`SELECT count(*)::int AS n FROM "Release" WHERE sha = $1`, [SHA(20)])).rows[0].n).toBe(0)
+            await holder.query("COMMIT")
+            expect(minorOf(await waiting)).toBe(0)
+        } finally {
+            await holder.end()
+        }
+    })
+
+    it("numbers two new releases recorded at once one after the other", async () => {
+        const [a, b] = await Promise.all([
+            recordRelease(prisma, { sha: SHA(21), builtAt: BUILT, major: 3 }),
+            recordRelease(prisma, { sha: SHA(22), builtAt: BUILT, major: 3 }),
+        ])
+        expect([minorOf(a), minorOf(b)].sort()).toEqual([1, 2])
+        // And each keeps its number when asked again.
+        expect(minorOf(await recordRelease(prisma, { sha: SHA(21), builtAt: BUILT, major: 3 }))).toBe(minorOf(a))
+        expect(minorOf(await recordRelease(prisma, { sha: SHA(22), builtAt: BUILT, major: 3 }))).toBe(minorOf(b))
     })
 
     it("starts the count again for a new version", async () => {

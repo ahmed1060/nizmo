@@ -9,26 +9,39 @@ import { VERSION_MAJOR, shortCode, type ReleaseInfo } from "@/lib/version"
  * it, and the same one is never counted twice.
  */
 
-type Db = Pick<PrismaClient, "$executeRaw" | "$queryRaw">
+type Db = Pick<PrismaClient, "$transaction">
+
+/**
+ * The one lock every new release is numbered under (Codex's review on PR
+ * 463). Without it, two new releases recorded at once could each count
+ * before the other was saved, take the same number, and a later server count
+ * one of them differently. Under it, each counts only releases already saved.
+ */
+export const RELEASE_LOCK = "release:number"
 
 /**
  * Records this release if it's new, and gives its number. The same commit
  * keeps its first row, its day and its number, however often it's asked,
  * even twice at once: the insert does nothing where the commit is there.
+ * Two new releases at once are numbered one after the other, under
+ * RELEASE_LOCK.
  */
 export async function recordRelease(db: Db, r: { sha: string; builtAt: string; major: number }): Promise<ReleaseInfo | null> {
     const code = shortCode(r.sha)
     if (!code) return null
-    await db.$executeRaw`
-        INSERT INTO "Release" ("sha", "major", "builtAt")
-        VALUES (${r.sha}, ${r.major}, ${new Date(r.builtAt)})
-        ON CONFLICT ("sha") DO NOTHING`
-    const rows = await db.$queryRaw<{ major: number; minor: number; builtAt: Date }[]>`
-        SELECT this."major",
-               (SELECT count(*)::int FROM "Release" earlier
-                 WHERE earlier."major" = this."major" AND earlier."seq" < this."seq") AS "minor",
-               this."builtAt"
-        FROM "Release" this WHERE this."sha" = ${r.sha}`
+    const rows = await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${RELEASE_LOCK}))::text`
+        await tx.$executeRaw`
+            INSERT INTO "Release" ("sha", "major", "builtAt")
+            VALUES (${r.sha}, ${r.major}, ${new Date(r.builtAt)})
+            ON CONFLICT ("sha") DO NOTHING`
+        return tx.$queryRaw<{ major: number; minor: number; builtAt: Date }[]>`
+            SELECT this."major",
+                   (SELECT count(*)::int FROM "Release" earlier
+                     WHERE earlier."major" = this."major" AND earlier."seq" < this."seq") AS "minor",
+                   this."builtAt"
+            FROM "Release" this WHERE this."sha" = ${r.sha}`
+    })
     const row = rows[0]
     if (!row) return null
     return { kind: "release", major: row.major, minor: row.minor, code, builtAt: new Date(row.builtAt).toISOString() }

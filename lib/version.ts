@@ -80,3 +80,12 @@ export function releaseDay(at: string, locale: string): string {
 export function whatsNewOn(body: unknown): boolean {
     return (body as { whatsNew?: unknown } | null)?.whatsNew !== false
 }
+
+/**
+ * What's new, from the answer asked for again when the dialog opens
+ * (Codex's review on PR 463): the switch's state where the answer is one the
+ * label can use, and nothing otherwise, so what the label had stays.
+ */
+export function whatsNewFrom(body: unknown): boolean | null {
+    return releaseOf(body) ? whatsNewOn(body) : null
+}

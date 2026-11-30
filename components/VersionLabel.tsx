@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, Dialog } from '@/components/ui'
 import { fetchRetrying } from '@/lib/swr-fetcher'
-import { releaseDay, releaseOf, versionTitle, whatsNewOn, type ReleaseInfo } from '@/lib/version'
+import { releaseDay, releaseOf, versionTitle, whatsNewFrom, whatsNewOn, type ReleaseInfo } from '@/lib/version'
 import { WHATS_NEW } from '@/lib/whats-new'
 
 type Answer = { release: ReleaseInfo | null; whatsNew: boolean }
@@ -24,6 +24,18 @@ function loadRelease(): Promise<Answer> {
             })
     }
     return asked
+}
+
+/**
+ * Whether What's new is on, asked again each time the dialog opens: the
+ * Super Admin may have switched it since the page loaded (Codex's review on
+ * PR 463). Nothing where the answer can't be read.
+ */
+function askWhatsNew(): Promise<boolean | null> {
+    return fetchRetrying('/api/version', { cache: 'no-store' })
+        .then(res => (res.ok ? res.json() : null))
+        .then(whatsNewFrom)
+        .catch(() => null)
 }
 
 /**
@@ -51,6 +63,11 @@ export default function VersionLabel({ className }: { className?: string }) {
         return () => { live = false }
     }, [])
 
+    const openDialog = () => {
+        setOpen(true)
+        void askWhatsNew().then(on => { if (on !== null) setWhatsNew(on) })
+    }
+
     if (!release) return null
 
     const title = versionTitle(release, t, locale)
@@ -67,7 +84,7 @@ export default function VersionLabel({ className }: { className?: string }) {
                 className="ui-version-label"
                 aria-describedby={tip ? tipId : undefined}
                 aria-haspopup="dialog"
-                onClick={() => setOpen(true)}
+                onClick={openDialog}
             >
                 {title}
             </button>

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { VERSION_MAJOR, releaseOf, shortCode, versionNumber, versionTitle, whatsNewOn } from "./version"
+import { VERSION_MAJOR, releaseOf, shortCode, versionNumber, versionTitle, whatsNewFrom, whatsNewOn } from "./version"
 import { updateSystemSettingsSchema } from "./validations/system-settings.schema"
 import { WHATS_NEW } from "./whats-new"
 
@@ -127,6 +127,22 @@ describe("switching What's new off, in System settings", () => {
         expect(readFileSync("app/api/version/route.ts", "utf8")).toMatch(/\{ data, whatsNew \}/)
         const label = readFileSync("components/VersionLabel.tsx", "utf8")
         expect(label).toMatch(/\{whatsNew && \(/)
+    })
+
+    // Codex's review on PR 463: the page asked once, so a change waited for
+    // a reload. Opening the dialog asks again, and keeps what it had where
+    // the answer can't be read.
+    it("is asked again each time the dialog opens, keeping what it had where the answer can't be read", () => {
+        const release = { kind: "release", major: 1, minor: 4, code: "6de03be", builtAt: "2026-11-30T12:00:00.000Z" }
+        expect(whatsNewFrom({ data: release, whatsNew: false })).toBe(false)
+        expect(whatsNewFrom({ data: release, whatsNew: true })).toBe(true)
+        expect(whatsNewFrom(null)).toBeNull()
+        expect(whatsNewFrom({ error: "Server error" })).toBeNull()
+        expect(whatsNewFrom({ data: null, whatsNew: false })).toBeNull()
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        expect(label).toMatch(/fetchRetrying\(\s*['"]\/api\/version['"],\s*\{\s*cache:\s*['"]no-store['"]\s*\}\)/)
+        expect(label).toMatch(/onClick=\{openDialog\}/)
+        expect(label).toMatch(/const openDialog = \(\) => \{[^}]*askWhatsNew\(\)/)
     })
 
     it("has its card on System settings", () => {
