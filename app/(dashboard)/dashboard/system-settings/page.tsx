@@ -7,7 +7,7 @@ import { HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
 import BrandColourCard from '@/components/BrandColourCard'
 import FaceSystemSwitch from '@/components/FaceSystemSwitch'
-import { CalendarCard, LocationCard, SignatureCard, StepUpCard, withSaved, type StoredSettings } from '@/components/SystemSettingsCards'
+import { CalendarCard, LocationCard, SignatureCard, StepUpCard, WhatsNewCard, withSaved, type StoredSettings } from '@/components/SystemSettingsCards'
 import { Button, Columns, Dialog, EmptyState, Page, PageHeader, Section } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { DEFAULT_BRAND } from '@/lib/brand-colour'
@@ -112,6 +112,10 @@ export default function SystemSettingsPage() {
                                     return true
                                 }}
                             />
+                        </Columns>
+                        {/* What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27), for all of Nizmo. */}
+                        <Columns>
+                            <WhatsNewCard stored={stored} onSaved={saved} />
                         </Columns>
                     </Section>
                 </UnsavedChangesProvider>

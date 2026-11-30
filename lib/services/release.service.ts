@@ -57,3 +57,13 @@ export function currentRelease(env: Env, db: Db, opts: { fresh?: boolean } = {})
     remembered = asked.catch(() => { remembered = null; return null })
     return remembered
 }
+
+/**
+ * Whether the version label's dialog shows What's new (§7.27): on unless the
+ * Super Admin switches it off in System settings, and on with no settings
+ * row at all, as the row's own default is.
+ */
+export async function whatsNewShown(db: Pick<PrismaClient, "systemSettings">): Promise<boolean> {
+    const row = await db.systemSettings.findUnique({ where: { id: "default" }, select: { showWhatsNew: true } })
+    return row?.showWhatsNew ?? true
+}

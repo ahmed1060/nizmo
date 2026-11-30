@@ -71,3 +71,12 @@ export function releaseDay(at: string, locale: string): string {
     if (Number.isNaN(date.getTime())) return at
     return date.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
 }
+
+/**
+ * Whether the dialog shows What's new, from `GET /api/version`: on unless
+ * the server says it's off (System settings, §7.27). An answer without it
+ * keeps it on, as the switch's own default is.
+ */
+export function whatsNewOn(body: unknown): boolean {
+    return (body as { whatsNew?: unknown } | null)?.whatsNew !== false
+}

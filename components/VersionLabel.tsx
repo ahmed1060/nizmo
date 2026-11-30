@@ -4,12 +4,14 @@ import { useEffect, useId, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, Dialog } from '@/components/ui'
 import { fetchRetrying } from '@/lib/swr-fetcher'
-import { releaseDay, releaseOf, versionTitle, type ReleaseInfo } from '@/lib/version'
+import { releaseDay, releaseOf, versionTitle, whatsNewOn, type ReleaseInfo } from '@/lib/version'
 import { WHATS_NEW } from '@/lib/whats-new'
 
+type Answer = { release: ReleaseInfo | null; whatsNew: boolean }
+
 /** Asked once per page load: the side bar draws the label twice on a phone, the bar and its drawer. */
-let asked: Promise<ReleaseInfo | null> | null = null
-function loadRelease(): Promise<ReleaseInfo | null> {
+let asked: Promise<Answer> | null = null
+function loadRelease(): Promise<Answer> {
     if (!asked) {
         asked = fetchRetrying('/api/version')
             .then(res => (res.ok ? res.json() : null))
@@ -18,7 +20,7 @@ function loadRelease(): Promise<ReleaseInfo | null> {
                 const release = releaseOf(body)
                 // Nothing read isn't kept: the next page asks again.
                 if (!release) asked = null
-                return release
+                return { release, whatsNew: whatsNewOn(body) }
             })
     }
     return asked
@@ -34,12 +36,18 @@ function loadRelease(): Promise<ReleaseInfo | null> {
 export default function VersionLabel({ className }: { className?: string }) {
     const { t, locale } = useLanguage()
     const [release, setRelease] = useState<ReleaseInfo | null>(null)
+    // What's new, unless System settings switches it off (§7.27).
+    const [whatsNew, setWhatsNew] = useState(true)
     const [open, setOpen] = useState(false)
     const tipId = useId()
 
     useEffect(() => {
         let live = true
-        void loadRelease().then(found => { if (live) setRelease(found) })
+        void loadRelease().then(found => {
+            if (!live) return
+            setRelease(found.release)
+            setWhatsNew(found.whatsNew)
+        })
         return () => { live = false }
     }, [])
 
@@ -80,15 +88,19 @@ export default function VersionLabel({ className }: { className?: string }) {
                             {release.code && <span>{t('version_code').replace('{code}', '')}<code dir="ltr" translate="no">{release.code}</code></span>}
                         </p>
                     )}
-                    <h3 className="ui-section-title">{t('version_whats_new')}</h3>
-                    <ul className="ui-version-news">
-                        {WHATS_NEW.map(item => (
-                            <li key={`${item.on}-${item.en}`}>
-                                <span className="ui-version-day">{releaseDay(item.on, locale)}</span>
-                                <span>{locale === 'ar' ? item.ar : item.en}</span>
-                            </li>
-                        ))}
-                    </ul>
+                    {whatsNew && (
+                        <>
+                            <h3 className="ui-section-title">{t('version_whats_new')}</h3>
+                            <ul className="ui-version-news">
+                                {WHATS_NEW.map(item => (
+                                    <li key={`${item.on}-${item.en}`}>
+                                        <span className="ui-version-day">{releaseDay(item.on, locale)}</span>
+                                        <span>{locale === 'ar' ? item.ar : item.en}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </div>
             </Dialog>
         </span>

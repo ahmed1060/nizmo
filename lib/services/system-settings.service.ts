@@ -23,10 +23,10 @@ export class SystemSettingsService {
      */
     static async get() {
         const settings = await prisma.systemSettings.findUnique({ where: { id: SETTINGS_ID } })
-        return settings || { id: SETTINGS_ID, locationVerifyRadiusMeters: 70, maintenanceMode: false, maintenanceMessage: null, showPoweredBy: true, poweredByName: DEFAULT_POWERED_BY_NAME, defaultTimezone: DEFAULT_TIME_ZONE, stepUpMinutes: 60, confirmHighRisk: true, brandColour: DEFAULT_BRAND, updatedAt: new Date() }
+        return settings || { id: SETTINGS_ID, locationVerifyRadiusMeters: 70, maintenanceMode: false, maintenanceMessage: null, showPoweredBy: true, showWhatsNew: true, poweredByName: DEFAULT_POWERED_BY_NAME, defaultTimezone: DEFAULT_TIME_ZONE, stepUpMinutes: 60, confirmHighRisk: true, brandColour: DEFAULT_BRAND, updatedAt: new Date() }
     }
 
-    static async update(data: { locationVerifyRadiusMeters?: number, maintenanceMode?: boolean, maintenanceMessage?: string | null, showPoweredBy?: boolean, poweredByName?: string, defaultTimezone?: string, stepUpMinutes?: number, confirmHighRisk?: boolean, brandColour?: string }) {
+    static async update(data: { locationVerifyRadiusMeters?: number, maintenanceMode?: boolean, maintenanceMessage?: string | null, showPoweredBy?: boolean, showWhatsNew?: boolean, poweredByName?: string, defaultTimezone?: string, stepUpMinutes?: number, confirmHighRisk?: boolean, brandColour?: string }) {
         return prisma.systemSettings.upsert({
             where: { id: SETTINGS_ID },
             update: data,

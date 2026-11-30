@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { currentRelease } from "@/lib/services/release.service"
+import { currentRelease, whatsNewShown } from "@/lib/services/release.service"
 
 /**
  * The version label's release (LATER_CHANGES_PLAN.md §7.27): which release of
@@ -16,5 +16,7 @@ export async function GET() {
         VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
         NIZMO_BUILT_AT: process.env.NIZMO_BUILT_AT,
     }, prisma).catch(() => null)
-    return NextResponse.json({ data }, { headers: { "Cache-Control": "no-store" } })
+    // Whether the dialog shows What's new: System settings can switch it off for all of Nizmo.
+    const whatsNew = await whatsNewShown(prisma).catch(() => true)
+    return NextResponse.json({ data, whatsNew }, { headers: { "Cache-Control": "no-store" } })
 }

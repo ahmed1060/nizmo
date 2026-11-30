@@ -29,6 +29,8 @@ import HighRiskSwitch, { switchRefusal, type SwitchAnswer } from '@/components/H
 export type StoredSettings = {
     locationVerifyRadiusMeters: number
     showPoweredBy: boolean
+    /** What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27). */
+    showWhatsNew?: boolean
     poweredByName: string | null
     defaultTimezone: string
     stepUpMinutes: number
@@ -339,6 +341,43 @@ export function SignatureCard({ stored, onSaved }: { stored: StoredSettings; onS
                         ? <span className="ui-signature"><span className="ui-signature-by">{t('powered_by')}</span><span className="ui-signature-name" translate="no">{name.trim() || DEFAULT_POWERED_BY_NAME}</span></span>
                         : <span className="ui-hint">{t('powered_by_hidden')}</span>}
                 </figure>
+                <div className="ui-card-actions">
+                    <Button type="submit" variant="primary" busy={saving} disabled={!dirty}>{t('save')}</Button>
+                </div>
+            </form>
+        </Card>
+    )
+}
+
+/**
+ * What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27;
+ * DESIGN.md §5.5): shown unless it's switched off here, for all of Nizmo and
+ * the sign-in page alike. Off, the label keeps the version, its day and code.
+ */
+export function WhatsNewCard({ stored, onSaved }: { stored: StoredSettings; onSaved: OnSaved }) {
+    const { t } = useLanguage()
+    const storedOn = stored.showWhatsNew ?? true
+    const [shown, setShown] = useState(storedOn)
+    const { saving, form, save } = useCardSave(onSaved)
+    useFollowStored(storedOn, shown, setShown, same, itself)
+    const dirty = shown !== storedOn
+    useReportUnsaved('whatsNew', dirty)
+
+    const submit = async (e: FormEvent) => {
+        e.preventDefault()
+        await save({ showWhatsNew: shown }, () => {})
+    }
+
+    return (
+        <Card title={t('sys_whats_new_title')}>
+            <p className="ui-card-note">{t('sys_whats_new_hint')}</p>
+            <form ref={form} className="ui-card-form" noValidate onSubmit={submit}>
+                <div className="ui-field">
+                    <label className="ui-choice">
+                        <input type="checkbox" className="ui-check" name="showWhatsNew" checked={shown} disabled={saving} onChange={e => setShown(e.target.checked)} />
+                        {t('sys_whats_new_label')}
+                    </label>
+                </div>
                 <div className="ui-card-actions">
                     <Button type="submit" variant="primary" busy={saving} disabled={!dirty}>{t('save')}</Button>
                 </div>

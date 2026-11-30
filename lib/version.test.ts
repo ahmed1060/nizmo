@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { VERSION_MAJOR, releaseOf, shortCode, versionNumber, versionTitle } from "./version"
+import { VERSION_MAJOR, releaseOf, shortCode, versionNumber, versionTitle, whatsNewOn } from "./version"
+import { updateSystemSettingsSchema } from "./validations/system-settings.schema"
 import { WHATS_NEW } from "./whats-new"
 
 /**
@@ -102,5 +103,35 @@ describe("where it's shown", () => {
         const route = readFileSync("app/api/version/route.ts", "utf8")
         expect(route).not.toContain("getServerSession")
         expect(route).not.toContain("withStandardHandler")
+    })
+})
+
+describe("switching What's new off, in System settings", () => {
+    it("is on unless the server says it's off", () => {
+        expect(whatsNewOn({ data: null, whatsNew: true })).toBe(true)
+        expect(whatsNewOn({ data: null, whatsNew: false })).toBe(false)
+        // An older answer, or one it can't read, keeps it as it was.
+        expect(whatsNewOn({ data: null })).toBe(true)
+        expect(whatsNewOn(null)).toBe(true)
+        expect(whatsNewOn({ whatsNew: "no" })).toBe(true)
+    })
+
+    it("may be changed by the Super Admin, and the change is kept in the audit log", () => {
+        expect(updateSystemSettingsSchema.safeParse({ showWhatsNew: false }).success).toBe(true)
+        expect(updateSystemSettingsSchema.safeParse({ showWhatsNew: "off" }).success).toBe(false)
+        const route = readFileSync("app/api/system-settings/route.ts", "utf8")
+        expect(route).toMatch(/changes\.showWhatsNew = \{ old: before\.showWhatsNew, new: updated\.showWhatsNew \}/)
+    })
+
+    it("is given with the release, and the dialog leaves What's new out when it's off", () => {
+        expect(readFileSync("app/api/version/route.ts", "utf8")).toMatch(/\{ data, whatsNew \}/)
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        expect(label).toMatch(/\{whatsNew && \(/)
+    })
+
+    it("has its card on System settings", () => {
+        const page = readFileSync("app/(dashboard)/dashboard/system-settings/page.tsx", "utf8")
+        expect(page).toContain("<WhatsNewCard")
+        expect(readFileSync("components/SystemSettingsCards.tsx", "utf8")).toMatch(/name="showWhatsNew"/)
     })
 })

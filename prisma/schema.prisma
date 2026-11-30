@@ -448,6 +448,9 @@ model SystemSettings {
   // turns it off — a default that silently removed attribution would be a
   // strange thing for an upgrade to do.
   showPoweredBy              Boolean  @default(true)
+  /// What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27):
+  /// on unless the Super Admin switches it off, for all of Nizmo.
+  showWhatsNew               Boolean  @default(true)
   // The name in that mark. A column rather than a constant, so the attribution
   // can be changed without a deploy — rebranding, or a reseller putting their
   // own name on it. Defaults to SHSD, which is what it read before it moved

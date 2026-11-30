@@ -5965,4 +5965,9 @@ export const ar = {
         version_built: "بُني في {day}",
         version_code: "الرمز {code}",
         version_whats_new: "ما الجديد",
+        // Switching What's new off, in System settings (LATER_CHANGES_PLAN.md §7.27).
+        sys_whats_new_title: "ما الجديد",
+        sys_whats_new_hint: "يفتح رقم الإصدار أسفل الشريط الجانبي وفي صفحة تسجيل الدخول ما الجديد في Nizmo. عند إيقافه يظهر الإصدار وتاريخه ورمزه فقط، للجميع.",
+        sys_whats_new_label: "إظهار ما الجديد",
+        audit_field_showWhatsNew: "إظهار ما الجديد",
 };

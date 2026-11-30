@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { currentRelease, recordRelease } from "./services/release.service"
+import { currentRelease, recordRelease, whatsNewShown } from "./services/release.service"
 
 /**
  * Recording each production release and counting it (LATER_CHANGES_PLAN.md
@@ -105,6 +105,17 @@ describe.skipIf(!ADMIN_URL)("releases, in Postgres", () => {
         // Nor without the day it was built: it would be kept with a wrong one.
         expect(await currentRelease({ VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: SHA(10) }, prisma, { fresh: true })).toBeNull()
         expect((await db.query(`SELECT count(*)::int AS n FROM "Release" WHERE sha = $1`, [SHA(10)])).rows[0].n).toBe(0)
+    })
+
+    it("shows What's new unless System settings switches it off, and with no settings row at all", async () => {
+        await db.query(`DELETE FROM "SystemSettings"`)
+        expect(await whatsNewShown(prisma)).toBe(true)
+        await db.query(`INSERT INTO "SystemSettings"(id, "updatedAt") VALUES ('default', now())`)
+        expect(await whatsNewShown(prisma)).toBe(true)
+        await db.query(`UPDATE "SystemSettings" SET "showWhatsNew" = false`)
+        expect(await whatsNewShown(prisma)).toBe(false)
+        await db.query(`UPDATE "SystemSettings" SET "showWhatsNew" = true`)
+        expect(await whatsNewShown(prisma)).toBe(true)
     })
 
     it("has Row Level Security on, and nothing lets anyone else in", async () => {
