@@ -724,12 +724,12 @@ const SCREENS: Record<string, Screen> = {
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
             "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
                 "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
-                "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />"),
+                "addsOwn: can(session.user as any, 'expenses.add_own')"),
             "POST /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.pay"],
                 "const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')"),
             // Changing or withdrawing one, offered where the server says whoever added it may, while it waits.
-            "PATCH /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />", EXPENSE_CHANGES),
-            "DELETE /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "if (can(session.user as any, 'expenses.add_own')) return <MyCosts />", EXPENSE_CHANGES),
+            "PATCH /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
+            "DELETE /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
             // Deciding one, offered where the server says Approve expenses reaches it.
             "POST /api/expenses/[x]/decision": whenIn(EXPENSES, "expenses.approve", EXPENSE_DECIDES),
         },
