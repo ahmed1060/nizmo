@@ -10,6 +10,7 @@ import { isModuleKey, type ResolvedModules } from '@/lib/modules'
 import { MODULE_ICONS } from '@/lib/module-icons'
 import { PAGES, type SideBarGroup, type SideBarItemKey } from '@/lib/side-bar'
 import { ITEM_ICONS } from '@/lib/side-bar-icons'
+import VersionLabel from '@/components/VersionLabel'
 
 /**
  * The side bar (DESIGN.md §5.1), as the mock-up of the app's frame the
@@ -100,6 +101,8 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
                     <a href="/privacy">{t('privacy_policy')}</a>
                     <a href="/terms">{t('terms_of_service')}</a>
                 </p>
+                {/* Which release this is, to read out when something's wrong (LATER_CHANGES_PLAN.md §7.27). */}
+                <VersionLabel className="ui-side-version" />
             </div>
         </>
     )

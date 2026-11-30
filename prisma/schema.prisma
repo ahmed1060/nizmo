@@ -454,6 +454,9 @@ model SystemSettings {
   // turns it off — a default that silently removed attribution would be a
   // strange thing for an upgrade to do.
   showPoweredBy              Boolean  @default(true)
+  /// What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27):
+  /// on unless the Super Admin switches it off, for all of Nizmo.
+  showWhatsNew               Boolean  @default(true)
   // The name in that mark. A column rather than a constant, so the attribution
   // can be changed without a deploy — rebranding, or a reseller putting their
   // own name on it. Defaults to SHSD, which is what it read before it moved
@@ -3712,4 +3715,18 @@ model NameSpelling {
   @@unique([companyId, source, arKey, enKey])
   @@index([companyId, arKey])
   @@index([companyId, enKey])
+}
+
+/// Each release of Nizmo that ran in production (LATER_CHANGES_PLAN.md §7.27):
+/// recorded the first time it runs, so the version label counts them by
+/// itself. `seq` orders them; the number after the dot is how many of the
+/// same `major` came before.
+model Release {
+  seq        Int      @id @default(autoincrement())
+  sha        String   @unique
+  major      Int
+  builtAt    DateTime
+  recordedAt DateTime @default(now())
+
+  @@index([major, seq])
 }

@@ -3178,6 +3178,53 @@ database; it was read only, to find this.
 Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 7 controls.
 
+### 7.27 The version label (Decided)
+
+The owner, 30 November: "lets show the named release for the client but as
+(Version 1, version 1.56 and so on) knowing that we currently are in v1 and
+on hovering show the release date and a short code … and when clicking on
+it a pop up page appears with the release date and a short code under it
+the What's new". From the mock-up, the owner picked A, the bottom of the
+side bar, and C, under the sign-in box. DESIGN.md §5.5 has how it looks.
+
+**How the number counts, by itself:**
+- Each production release is recorded the first time the app runs it: its
+  commit, the day it was built, and the version before the dot. A table of
+  its own, `Release`, with RLS on and nothing for anyone else to read.
+- The number after the dot is how many releases of that version came
+  before it: the first is "Version 1", the next "Version 1.1".
+- The version before the dot is a constant in the code. Raising it starts
+  the count again.
+- Two releases recorded at the same moment are numbered one after the
+  other: recording takes one lock for all releases, so each counts only
+  rows already saved, and a release's number never changes between
+  servers (Codex's review on #463).
+- A preview or a computer records nothing and reads "Preview".
+- The day comes from the build itself, and the code is the commit's first
+  seven characters, so neither can be typed wrong.
+
+**What's new:** a list in the code, each entry's day and its words in
+English and Arabic, added with each change people can see. Newest first in
+the dialog.
+
+**Switching What's new off:** the owner, 30 November: "I want in the option
+of the system to be able to allow enable/disable showing what is new". A
+switch on System settings, "Show what's new", on by default, for all of
+Nizmo, as the owner picked over one for each company: the sign-in page has
+no company. Off, only What's new is left out of the dialog; the label, its
+tip, the version, the day and the code stay, as the owner picked. A column
+on `SystemSettings`, kept in the audit log like the others, and given with
+the release by `GET /api/version`. Opening the dialog asks again whether
+What's new is on, so a change shows the next time it's opened, without
+reloading the page (Codex's review on #463).
+
+**Who sees it:** anyone, signed in or not. It reads the version, the day
+and the code, nothing about any company, so it needs no permission.
+
+**Steps:** one PR. The table and recording a release, the label in the
+side bar and on the sign-in page, its tip and its dialog, and What's new
+with this week's changes.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4402,3 +4449,12 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     offer, and a failed load then still let it be paid with that one. Now
     closing forgets the offer, Try again drops it too, and nothing can be paid
     until what they hold has loaded for this opening.
+- **2026-11-30:** §7.27, the version label, Decided: the owner picked the
+  bottom of the side bar and under the sign-in box. Each production release
+  counts up after the dot by itself, recorded the first time it runs.
+- **2026-11-30:** §7.27, the owner asked for a switch: "Show What's new" on
+  System settings, for all of Nizmo; off, the dialog leaves What's new out
+  and keeps the version, its day and code.
+- **2026-11-30:** §7.27, from Codex's review on #463: releases recorded at
+  the same moment are numbered under one lock, and opening the dialog asks
+  again whether What's new is on.

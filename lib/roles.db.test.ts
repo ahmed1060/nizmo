@@ -203,6 +203,9 @@ const SALARY_ADVANCE_MANAGE_GRANTED = "20270205000000_salary_advance_manage"
 // Rating finished work: the company's setting, with its default, and the
 // ratings' tables (LATER_CHANGES_PLAN.md §7.6).
 const WORK_RATINGS = "20270209000000_work_ratings"
+// SystemSettings.showWhatsNew, the Super Admin's switch for What's new in the
+// version label's dialog (LATER_CHANGES_PLAN.md §7.27).
+const WHATS_NEW_SWITCH = "20270213000001_whats_new_switch"
 // Rate tasks and Rate obligations, given to every role and template holding
 // Review submitted tasks, or Approve or reject obligations, at that scope (§7.6).
 // Not run with the others: Approve or reject obligations is a part the split
@@ -310,6 +313,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(WORK_RATINGS))
         await db.query(sql(EXPENSES))
         await db.query(sql(EXPENSES_GRANTED))
+        await db.query(sql(WHATS_NEW_SWITCH))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

@@ -8,6 +8,8 @@ export const updateSystemSettingsSchema = z.object({
     maintenanceMode: z.boolean().optional(),
     maintenanceMessage: z.string().max(500).nullable().optional(),
     showPoweredBy: z.boolean().optional(),
+    // What's new in the version label's dialog (LATER_CHANGES_PLAN.md §7.27).
+    showWhatsNew: z.boolean().optional(),
     poweredByName: z.string().max(40).optional(),
     // The calendar zone for anybody with no company — a Super Admin, mostly.
     // Same validation as a company's own zone, and for the same reason: the

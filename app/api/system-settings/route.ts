@@ -41,6 +41,9 @@ export const PUT = withStandardHandler(async (req, session, json) => {
     if (before.showPoweredBy !== updated.showPoweredBy) {
         changes.showPoweredBy = { old: before.showPoweredBy, new: updated.showPoweredBy }
     }
+    if (before.showWhatsNew !== updated.showWhatsNew) {
+        changes.showWhatsNew = { old: before.showWhatsNew, new: updated.showWhatsNew }
+    }
     if (before.poweredByName !== updated.poweredByName) {
         changes.poweredByName = { old: before.poweredByName, new: updated.poweredByName }
     }

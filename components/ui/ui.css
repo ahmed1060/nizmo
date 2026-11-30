@@ -8249,3 +8249,108 @@ a.ui-notice:focus-visible {
   padding-block-start: var(--space-2);
   border-block-start: 1px solid var(--rule);
 }
+/* ── The version label (DESIGN.md §5.5; LATER_CHANGES_PLAN.md §7.27) ──
+   "Version 1.56", small and muted like the legal links beside it, at the
+   bottom of the side bar and under the sign-in box. Hovered or focused, a
+   tip with the day and the short code; clicked, a dialog with What's new. */
+.ui-version {
+  position: relative;
+  display: inline-flex;
+}
+.ui-side-version {
+  padding: 0 var(--space-3) var(--space-2);
+}
+.ui-signin-version {
+  flex-basis: 100%;
+  justify-content: center;
+}
+.ui-version-label {
+  padding-block: var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms var(--ease-out);
+}
+.ui-version-label:hover {
+  color: var(--ink-2);
+}
+.ui-version-label:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+.ui-version-tip {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  z-index: 60;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  white-space: nowrap;
+  box-shadow: 0 4px 6px -1px var(--shadow-weak);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 125ms var(--ease-out);
+}
+/* Under the sign-in box the label is centred, and so is its tip. */
+.ui-signin-version .ui-version-tip {
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+[dir="rtl"] .ui-signin-version .ui-version-tip {
+  transform: translateX(50%);
+}
+.ui-version-label:hover + .ui-version-tip,
+.ui-version-label:focus-visible + .ui-version-tip {
+  opacity: 1;
+}
+.ui-version-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-version-facts code {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+.ui-version-news {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-version-news li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ui-version-day {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+@media (max-width: 1023px) {
+  .ui-version-label {
+    min-height: 44px;
+    font-size: var(--text-sm);
+    line-height: var(--leading-md);
+  }
+}
+/* end of the version label */
