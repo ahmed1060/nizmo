@@ -3225,6 +3225,19 @@ and the code, nothing about any company, so it needs no permission.
 side bar and on the sign-in page, its tip and its dialog, and What's new
 with this week's changes.
 
+### 7.28 Task costs: up to 10,000,000 at once (Decided)
+
+The owner, 30 November, with a screenshot of a task being handed in with
+a cost of 10,050 EGP refused: "I want to increase the cost number that can
+be added to 10000000". The costs added to a task at once could total at
+most 10,000; now 10,000,000. One limit, in the code
+(`TASK_COSTS_AT_ONCE_MAX`), used by the check and by its message, so the
+two can't disagree. The amount column holds 12 digits with 2 decimals, so
+no migration. Expenses keep their own limit, what the column holds.
+
+**Steps:** one PR, with a test that a total of 10,000,000 is taken and one
+over it is refused.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4458,3 +4471,5 @@ with this week's changes.
 - **2026-11-30:** §7.27, from Codex's review on #463: releases recorded at
   the same moment are numbered under one lock, and opening the dialog asks
   again whether What's new is on.
+- **2026-11-30:** §7.28, the owner asked for it: costs added to a task at
+  once may total 10,000,000, up from 10,000.

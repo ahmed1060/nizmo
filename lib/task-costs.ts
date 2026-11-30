@@ -8,6 +8,18 @@
 
 export const COST_DESCRIPTION_MAX = 200
 
+/**
+ * The most the costs added to a task at once may total (LATER_CHANGES_PLAN.md
+ * §7.28): 10,000,000, as the owner asked, up from 10,000. The check and its
+ * message both read it.
+ */
+export const TASK_COSTS_AT_ONCE_MAX = 10_000_000
+
+/** Whether costs added at once, totalling this, may be added. */
+export function costsWithinLimit(total: number): boolean {
+    return total <= TASK_COSTS_AT_ONCE_MAX
+}
+
 /** The upload route's folder for costs' receipts (CLIENTS_PLAN.md §6.2). */
 export const RECEIPTS_FOLDER = 'receipts'
 

@@ -1,3 +1,5 @@
+import { TASK_COSTS_AT_ONCE_MAX } from "@/lib/task-costs"
+
 /**
  * Refusals a service throws as a code, with the answer the person gets.
  *
@@ -30,7 +32,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     OWNER_NO_ATTENDANCE: { status: 409, message: "Owners have no attendance, so there's nothing to ask for on those days." },
     OVERLAPPING_REQUEST: { status: 409, message: "You already have a leave request for that day." },
     ATTACHMENT_LIMIT_EXCEEDED: { status: 400, message: "A task or obligation can have at most 20 attachments." },
-    COST_LIMIT_EXCEEDED: { status: 400, message: "Costs added at once can total at most 10,000." },
+    COST_LIMIT_EXCEEDED: { status: 400, message: `Costs added at once can total at most ${TASK_COSTS_AT_ONCE_MAX.toLocaleString("en-US")}.` },
     // A task's costs, each a row of its own (CLIENTS_PLAN.md §4.4, §4.5).
     COST_DESCRIPTION_TOO_LONG: { status: 400, message: "A cost's description can be at most 200 characters." },
     // Client charges (CLIENTS_PLAN.md §6).

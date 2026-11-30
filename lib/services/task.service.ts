@@ -23,7 +23,7 @@ import { LocationService } from "./location.service"
 import { ListService } from "./list.service"
 import { snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
-import { cents, costEntry, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
+import { cents, costEntry, costsWithinLimit, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 
 /**
@@ -437,7 +437,7 @@ export class TaskService {
             if (note) comments.push({ text: note, author: session.user.name, authorId: userId, date: new Date().toISOString(), type: 'SUBMISSION_NOTE' })
 
             const totalAdded = cents(costs.reduce((sum, c) => sum + c.amount, 0))
-            if (totalAdded > 10000) throw new Error("COST_LIMIT_EXCEEDED")
+            if (!costsWithinLimit(totalAdded)) throw new Error("COST_LIMIT_EXCEEDED")
 
             // Each cost a row (CLIENTS_PLAN.md §4.5) and an entry naming it,
             // which the release before reads.
