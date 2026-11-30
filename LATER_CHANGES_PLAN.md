@@ -4311,3 +4311,13 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   cost names, and merging moves them. Added: 25c, the expenses report (a
   statement like a client's, and Excel), after 25b; and linking typed task
   cost names, its own PR after #460.
+- **2026-11-30:** §7.25, step 25a, Codex's second review on #460, two
+  findings:
+  - **Changed in two windows at once.** Two changes of one waiting expense
+    sent together could both be kept, the second putting back a receipt
+    the first had taken out of storage. A change now keeps to the expense
+    as it was read, and as Change showed it, else it's refused as changed
+    meanwhile, and nothing leaves storage; withdrawing too.
+  - **The waiting count.** The Expenses tab's count of those waiting stayed
+    as the page came after one was decided, added or withdrawn. The list
+    now brings the count with it, and the tab shows that one.
