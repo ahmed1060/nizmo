@@ -15,7 +15,9 @@ import { personName } from "@/lib/names"
  */
 /**
  * The Expenses tab's list, as far as Approve expenses reaches, or with
- * `?mine=1` My costs': one's own expenses and task costs. With it, what Add
+ * `?mine=1` My costs': one's own expenses and task costs. A page at a time
+ * (`?page=`, `?taskPage=`), filtered by `?person=`, `?status=` and `?q=`,
+ * with the totals of all of it (Codex on PR 460). With it, what Add
  * cost needs: the company's Ask for receipts, its today, and, for whoever
  * holds Pay expenses, the people one may be added for. Names in the page's
  * language, `?locale=`.
@@ -27,7 +29,10 @@ export const GET = withStandardHandler(async (req, session) => {
     const superAdmin = session.user.role === "SUPER_ADMIN"
     const companyId = superAdmin ? searchParams.get("companyId") || null : session.user.companyId ?? null
     try {
-        const rows = await ExpenseService.list(session, { mine, status: searchParams.get("status"), companyId, locale })
+        const list = await ExpenseService.list(session, {
+            mine, companyId, locale,
+            page: searchParams.get("page"), status: searchParams.get("status"), person: searchParams.get("person"), q: searchParams.get("q"),
+        })
         const company = companyId ? await prisma.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true } }) : null
         // Whoever may add one for someone else picks from the company's people, themselves first on the screen.
         const people = companyId && can(session.user, "expenses.pay", { companyId })
@@ -37,8 +42,8 @@ export const GET = withStandardHandler(async (req, session) => {
             })).map(u => ({ id: u.id, name: personName(u, locale) }))
             : []
         return ApiResponse.success({
-            rows,
-            taskCosts: mine ? await ExpenseService.ownTaskCosts(session) : [],
+            ...list,
+            taskCosts: mine ? await ExpenseService.ownTaskCosts(session, { page: searchParams.get("taskPage") }) : null,
             rule: { receiptsAsked: company?.receiptsAsked ?? false, receiptFrom: Number(company?.receiptFrom ?? 0) },
             today: calendarDateStr(new Date(), await filterTimeZone(companyId)),
             people,

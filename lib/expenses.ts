@@ -22,7 +22,7 @@ export const EXPENSE_REASON_MAX = 300
 export const EXPENSE_AMOUNT_MAX = 9_999_999_999.99
 
 /** The upload route's folder for a receipt: the company's receipts, as a task cost's. */
-export const EXPENSE_RECEIPT_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.heic,.pdf"
+export const EXPENSE_RECEIPT_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.pdf"
 
 export type AmountRefusal = "EXPENSE_AMOUNT_NOT_NUMBER" | "EXPENSE_AMOUNT_NOT_POSITIVE" | "EXPENSE_AMOUNT_PIASTRE" | "EXPENSE_AMOUNT_TOO_LARGE"
 
@@ -157,4 +157,40 @@ export type OwnTaskCost = {
     fromAdvance: string
     paid: boolean
     createdAt: string
+}
+
+/** How many expenses, or task costs, a list shows at a time. */
+export const EXPENSE_PAGE = 50
+
+/** A total of the Expenses tab, across every page and the filters. */
+export type ExpenseTotal = { amount: string; count: number }
+
+/** A page of the Expenses tab, or of My costs' expenses. */
+export type ExpensePage = {
+    rows: ExpenseRow[]
+    total: number
+    pages: number
+    page: number
+    totals: { waiting: ExpenseTotal; approved: ExpenseTotal; paidThisMonth: ExpenseTotal }
+    /** Whose expenses the viewer may see, for the person filter. */
+    persons: { id: string; name: string }[]
+}
+
+/** A page of My costs' task costs, with what's owed and paid across them all. */
+export type OwnTaskCostPage = {
+    rows: OwnTaskCost[]
+    total: number
+    pages: number
+    page: number
+}
+
+/**
+ * The expense Review shows: as the list now has it, once the list is drawn
+ * again, so a change made meanwhile is seen. Kept as it was when it's no
+ * longer listed (withdrawn, or on another page); deciding it then is refused
+ * by the server as changed, and the list is drawn again.
+ */
+export function latest(opened: ExpenseRow | null, rows: ExpenseRow[]): ExpenseRow | null {
+    if (!opened) return null
+    return rows.find(r => r.id === opened.id) ?? opened
 }

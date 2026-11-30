@@ -12,11 +12,13 @@ import type { ExpenseRow } from "./expenses"
  * on one decided. The server says which (mayChange); the screens follow it.
  */
 
-const state = { rows: [] as ExpenseRow[] }
+const NONE = { amount: "0.00", count: 0 }
+const state = { rows: [] as ExpenseRow[], role: "ADMIN", total: 0, pages: 1, totals: { waiting: NONE, approved: NONE, paidThisMonth: NONE } }
 
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => en[key as keyof typeof en] ?? key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
-vi.mock("@/lib/useCan", () => ({ useViewer: () => ({ id: "a1", name: "Amal One", role: "ADMIN" }), useCan: () => ({ can: () => true }) }))
+vi.mock("@/lib/useCan", () => ({ useViewer: () => ({ id: "a1", name: "Amal One", role: state.role }), useCan: () => ({ can: () => true }) }))
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: state.role === "SUPER_ADMIN" ? "c1" : null }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (k: string) => k }) }))
 vi.mock("@/components/charges/CostsTabs", () => ({ default: () => null }))
 vi.mock("@/components/expenses/ExpenseDialog", () => ({ default: () => null }))
@@ -25,7 +27,10 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
     ...(await importOriginal<typeof import("@/components/expenses/shared")>()),
     useExpenses: () => ({
         url: "/api/expenses", failed: false, isLoading: false, isValidating: false, reload: () => {},
-        data: { rows: state.rows, taskCosts: [], rule: { receiptsAsked: false, receiptFrom: 0 }, today: "2026-11-29", people: [] },
+        data: {
+            rows: state.rows, total: state.total || state.rows.length, pages: state.pages, page: 1, persons: [], totals: state.totals,
+            taskCosts: { rows: [], total: 0, pages: 1, page: 1 }, rule: { receiptsAsked: false, receiptFrom: 0 }, today: "2026-11-29", people: [],
+        },
     }),
 }))
 
@@ -43,7 +48,7 @@ beforeAll(async () => {
     ExpensesTab = (await import("@/components/expenses/ExpensesTab")).default as never
     MyCosts = (await import("@/components/expenses/MyCosts")).default as never
 })
-beforeEach(() => { state.rows = [] })
+beforeEach(() => { state.rows = []; state.role = "ADMIN"; state.total = 0; state.pages = 1; state.totals = { waiting: NONE, approved: NONE, paidThisMonth: NONE } })
 
 describe("the Expenses tab", () => {
     it("offers Change and Withdraw beside Review on one's own waiting expense", () => {
@@ -67,6 +72,14 @@ describe("the Expenses tab", () => {
     })
 })
 
+describe("the Super Admin, with a company picked", () => {
+    it("has Add cost on the Expenses tab, as whoever pays expenses has (Codex on PR 460)", () => {
+        state.role = "SUPER_ADMIN"
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 0, adds: true }))
+        expect(count(html, en.expenses_add)).toBe(1)
+    })
+})
+
 describe("My costs", () => {
     it("offers Change and Withdraw on one's own waiting expense, and neither on one added for them or decided", () => {
         state.rows = [
@@ -77,5 +90,32 @@ describe("My costs", () => {
         const html = renderToStaticMarkup(h(MyCosts))
         expect(count(html, en.expenses_change)).toBe(2)
         expect(count(html, en.expenses_withdraw)).toBe(2)
+    })
+})
+
+describe("the totals and the pages, as the server counts them (Codex on PR 460)", () => {
+    const pages = (html: string) => html.includes(en.ui_page_of.replace("{page}", "1").replace("{pages}", "3"))
+
+    it("on the Expenses tab: the server's totals, not this page's, and its pages", () => {
+        state.rows = [row({ id: "one", amount: "10.00" })]
+        state.total = 120
+        state.pages = 3
+        state.totals = { waiting: { amount: "1270.00", count: 61 }, approved: { amount: "45.50", count: 2 }, paidThisMonth: { amount: "300.00", count: 3 } }
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 61, adds: true }))
+        expect(html).toContain("1,270.00")
+        expect(html).toContain("45.50")
+        expect(html).toContain("300.00")
+        expect(pages(html)).toBe(true)
+    })
+
+    it("on My costs: what's owed is what waits and what's approved, of all of them", () => {
+        state.rows = [row({ id: "one", amount: "10.00" })]
+        state.total = 120
+        state.pages = 3
+        state.totals = { waiting: { amount: "1000.00", count: 50 }, approved: { amount: "270.00", count: 9 }, paidThisMonth: { amount: "80.00", count: 1 } }
+        const html = renderToStaticMarkup(h(MyCosts))
+        expect(html).toContain("1,270.00")
+        expect(html).toContain("80.00")
+        expect(pages(html)).toBe(true)
     })
 })

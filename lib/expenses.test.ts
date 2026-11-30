@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
+import { readFileSync } from "node:fs"
 import {
-    EXPENSE_PURPOSE_MAX, EXPENSE_REASON_MAX, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded, receiptHint, statusTone,
+    EXPENSE_PURPOSE_MAX, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, latest, mayChange, purposeOf, reasonOf, receiptNeeded, receiptHint, statusTone,
+    type ExpenseRow,
 } from "./expenses"
+import { moduleForApiPath } from "./features/routes"
 
 // A cost with no task (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5, Expenses):
 // the rules Add cost, Review and the server share, tested without a browser.
@@ -123,5 +126,37 @@ describe("its status badge", () => {
         expect(statusTone("APPROVED")).toBe("progress")
         expect(statusTone("REJECTED")).toBe("problem")
         expect(statusTone("PAID")).toBe("good")
+    })
+})
+
+describe("what Add cost offers and asks (Codex on PR 460)", () => {
+    it("offers only receipt formats an upload takes", () => {
+        const upload = readFileSync("app/api/upload/route.ts", "utf8")
+        const allowed = upload.slice(upload.indexOf("allowedExtensions"), upload.indexOf("]", upload.indexOf("allowedExtensions")))
+        for (const ext of EXPENSE_RECEIPT_ACCEPT.split(",")) expect(allowed, ext).toContain(`'${ext}'`)
+    })
+
+    it("asks addresses that are Costs', as the Costs page is, so a company without Costs reaches none", () => {
+        for (const path of ["/api/expenses", "/api/expenses/x", "/api/expenses/x/decision"]) expect(moduleForApiPath(path), path).toBe("COSTS")
+    })
+})
+
+describe("Review, after the list is drawn again (Codex on PR 460)", () => {
+    const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
+        id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "180.00", spentOn: "2026-11-26",
+        purpose: "Taxi", receiptUrl: null, status: "WAITING", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-26T10:00:00.000Z",
+        decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, ...over,
+    })
+
+    it("shows the expense as it is now, changed meanwhile", () => {
+        const opened = row({})
+        const changed = row({ amount: "900.00", updatedAt: "2026-11-26T11:00:00.000Z" })
+        expect(latest(opened, [row({ id: "y" }), changed])).toBe(changed)
+    })
+
+    it("keeps what it showed when it's no longer listed, withdrawn or off the page", () => {
+        const opened = row({})
+        expect(latest(opened, [row({ id: "y" })])).toBe(opened)
+        expect(latest(null, [opened])).toBeNull()
     })
 })

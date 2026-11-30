@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "./permissions/test-actors"
+import { EXPENSE_PAGE } from "./expenses"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md §5.5,
@@ -57,6 +58,8 @@ const taxi = { amount: "180.00", spentOn: "2026-11-26", purpose: "Taxi to the ta
 describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
     const dbName = `expenses_test_${Date.now()}`
     let db: Client
+    let dbUrl = ""
+    let receiptLockKey: (url: string) => string
     let Expenses: typeof import("@/lib/services/expense.service").ExpenseService
     let prisma: typeof import("@/lib/prisma").prisma
 
@@ -71,6 +74,8 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
     const expenseOf = async (id: string) => (await db.query(`SELECT "userId", "addedById", amount::text, "spentOn"::text AS "spentOn", purpose, "receiptUrl", status::text, "decidedById", "rejectionReason" FROM "Expense" WHERE id = $1`, [id])).rows[0]
     const told = async (relatedId: string) => (await db.query(`SELECT "userId", type, "messageKey" FROM "Notification" WHERE "relatedId" = $1 ORDER BY "userId", type`, [relatedId])).rows.map(r => `${r.userId} ${r.type} ${r.messageKey}`)
     const logged = async (entityId: string) => (await db.query(`SELECT action, coalesce("userId", "superAdminId") AS "userId" FROM "AuditLog" WHERE "entityId" = $1 ORDER BY "createdAt", action`, [entityId])).rows.map(r => `${r.action} ${r.userId}`)
+    // A list's rows, on its first page.
+    const rowsOf = async (actor: Parameters<typeof Expenses.list>[0], options: Parameters<typeof Expenses.list>[1]) => (await Expenses.list(actor, options)).rows
     const asks = async (receiptsAsked: boolean, receiptFrom: number) => db.query(`UPDATE "Company" SET "receiptsAsked" = $1, "receiptFrom" = $2 WHERE id = 'c1'`, [receiptsAsked, receiptFrom])
 
     beforeAll(async () => {
@@ -80,7 +85,8 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         await a.end()
         const url = new URL(ADMIN_URL!)
         url.pathname = `/${dbName}`
-        db = new Client({ connectionString: url.toString() })
+        dbUrl = url.toString()
+        db = new Client({ connectionString: dbUrl })
         await db.connect()
         for (const m of MIGRATIONS) {
             await db.query(sql(m))
@@ -89,6 +95,7 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         // Today, by the company's day, is after the made-up days below.
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Expenses = (await import("@/lib/services/expense.service")).ExpenseService
+        receiptLockKey = (await import("@/lib/services/cost-receipts")).receiptLockKey
         prisma = (await import("@/lib/prisma")).prisma
     }, 180_000)
 
@@ -188,6 +195,25 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k1', 'k1', 'Made up', 'IN_PROGRESS', now() + interval '3 days', 'c1', now())`)
             await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "receiptUrl") VALUES ('tc1', 'k1', 'e1', 50, $1)`, [onCost])
             expect(await refusal(Expenses.add(EHAB, { ...taxi, receiptUrl: onCost }))).toBe("COST_RECEIPT_INVALID")
+        })
+
+        it("sent at the same moment as a task cost with it, waits for the cost and is refused (Codex on PR 460)", async () => {
+            const photo = uploaded("c1/receipts/30-race.jpg")
+            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k-race', 'k-race', 'Made up', 'IN_PROGRESS', now() + interval '3 days', 'c1', now())`)
+            // The task cost's side holds the receipt's lock, as its submission does, while it's saved.
+            const other = new Client({ connectionString: dbUrl })
+            await other.connect()
+            try {
+                await other.query("BEGIN")
+                await other.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [receiptLockKey(photo)])
+                const adding = Expenses.add(EHAB, { ...taxi, receiptUrl: photo }).then(() => "added", (e: Error) => e.message)
+                await new Promise(resolve => setTimeout(resolve, 500))
+                await other.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "receiptUrl") VALUES ('tc-race', 'k-race', 'e1', 10, $1)`, [photo])
+                await other.query("COMMIT")
+                expect(await adding).toBe("COST_RECEIPT_INVALID")
+            } finally {
+                await other.end()
+            }
         })
 
         it("is needed at or over the company's amount, where it asks for receipts", async () => {
@@ -318,12 +344,12 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
 
         it("changed since Review showed it, it isn't decided unseen", async () => {
             const { id } = await Expenses.add(EHAB, taxi)
-            const seen = (await Expenses.list(ADMIN, {})).find(r => r.id === id)!.updatedAt
+            const seen = (await rowsOf(ADMIN, {})).find(r => r.id === id)!.updatedAt
             await Expenses.change(id, EHAB, { ...taxi, amount: "900" })
             expect(await refusal(Expenses.approve(id, ADMIN, seen))).toBe("EXPENSE_CHANGED")
             expect(await refusal(Expenses.reject(id, ADMIN, "Too much", seen))).toBe("EXPENSE_CHANGED")
             expect((await expenseOf(id)).status).toBe("WAITING")
-            const now = (await Expenses.list(ADMIN, {})).find(r => r.id === id)!.updatedAt
+            const now = (await rowsOf(ADMIN, {})).find(r => r.id === id)!.updatedAt
             await Expenses.approve(id, ADMIN, now)
             expect((await expenseOf(id)).status).toBe("APPROVED")
         })
@@ -352,21 +378,21 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
     describe("the lists", () => {
         it("the Expenses tab: the whole company for its Admin, newest first, with who added it", async () => {
             const { id } = await Expenses.add(ADMIN, { ...taxi, purpose: "Newest of all", forUserId: "e3" })
-            const rows = await Expenses.list(ADMIN, {})
+            const rows = await rowsOf(ADMIN, {})
             expect(rows[0]).toMatchObject({ id, userId: "e3", personName: "Essam One", addedById: "a1", addedByName: "Amal One", status: "WAITING", amount: "180.00", purpose: "Newest of all", mayChange: true })
             expect(new Set(rows.map(r => r.userId))).toEqual(new Set(["a1", "e1", "e2", "e3"]))
         })
 
         it("a Team Leader's: their team's and their own", async () => {
             const own = await Expenses.add(LEADER, { ...taxi, purpose: "Their own" })
-            const rows = await Expenses.list(LEADER, {})
+            const rows = await rowsOf(LEADER, {})
             expect(new Set(rows.map(r => r.userId))).toEqual(new Set(["e1", "e2", "t1"]))
             expect(rows.find(r => r.id === own.id)).toMatchObject({ mayChange: true })
             expect(rows.find(r => r.userId === "e1")).toMatchObject({ mayChange: false })
         })
 
         it("My costs: only theirs, whoever added it", async () => {
-            const rows = await Expenses.list(EMAN, { mine: true })
+            const rows = await rowsOf(EMAN, { mine: true })
             expect(rows.length).toBeGreaterThan(0)
             expect(rows.every(r => r.userId === "e2")).toBe(true)
             // One added for them by someone else is theirs to see, not to change.
@@ -374,25 +400,100 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         })
 
         it("offers deciding only one waiting, to whoever may decide it", async () => {
-            const rows = await Expenses.list(ADMIN, {})
+            const rows = await rowsOf(ADMIN, {})
             expect(rows.filter(r => r.status === "WAITING").every(r => r.mayDecide)).toBe(true)
             expect(rows.filter(r => r.status !== "WAITING").some(r => r.mayDecide)).toBe(false)
             // Ehab's own, on My costs, waiting or not: Ehab may approve none.
-            const mine = await Expenses.list(EHAB, { mine: true })
+            const mine = await rowsOf(EHAB, { mine: true })
             expect(mine.some(r => r.status === "WAITING")).toBe(true)
             expect(mine.some(r => r.mayDecide)).toBe(false)
         })
 
         it("by status, and only theirs for whoever approves none", async () => {
-            expect((await Expenses.list(ADMIN, { status: "APPROVED" })).every(r => r.status === "APPROVED")).toBe(true)
+            expect((await rowsOf(ADMIN, { status: "APPROVED" })).every(r => r.status === "APPROVED")).toBe(true)
             expect(await refusal(Expenses.list(EHAB, {}))).toBe("FORBIDDEN")
             expect(await refusal(Expenses.list(NOBODY, { mine: true }))).toBe("FORBIDDEN")
         })
 
+        it("comes a page at a time, filtered and summed by the server over all it reaches (Codex on PR 460)", async () => {
+            // 60 of Essam's, made up, newer than the rest: the whole first page, the others past it.
+            await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "rejectionReason", "createdAt", "updatedAt")
+                SELECT 'bulk-' || n, 'c1', 'e3', 'e3', 10, '2026-10-01', 'Courier ' || n,
+                    CASE WHEN n % 2 = 0 THEN 'WAITING' ELSE 'REJECTED' END::"ExpenseStatus",
+                    CASE WHEN n % 2 = 0 THEN NULL ELSE now() END, CASE WHEN n % 2 = 0 THEN NULL ELSE 'Made up' END,
+                    now() + n * interval '1 minute', now()
+                FROM generate_series(1, 60) n`)
+            try {
+                const all = 2 + Number((await db.query(`SELECT count(*) FROM "Expense" WHERE "companyId" = 'c1'`)).rows[0].count)
+                const paidBefore = (await Expenses.list(ADMIN, {})).totals.paidThisMonth.count
+                // Paid back: one decided this month, one 40 days ago, which isn't this month's.
+                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "createdAt", "updatedAt") VALUES
+                    ('bulk-paid-now', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid now', 'PAID', now(), now() - interval '500 days', now()),
+                    ('bulk-paid-then', 'c1', 'e3', 'e3', 25, '2026-10-01', 'Paid then', 'PAID', now() - interval '40 days', now() - interval '500 days', now())`)
+                const first = await Expenses.list(ADMIN, {})
+                expect(first.totals.paidThisMonth.count).toBe(paidBefore + 1)
+                expect(first.rows.every(r => r.id.startsWith("bulk-"))).toBe(true)
+                expect(first.rows).toHaveLength(EXPENSE_PAGE)
+                expect(first.total).toBe(all)
+                expect(first.pages).toBe(Math.ceil(all / EXPENSE_PAGE))
+                const last = await Expenses.list(ADMIN, { page: first.pages })
+                expect(last.rows.length).toBe(all - EXPENSE_PAGE * (first.pages - 1))
+                expect(last.rows.some(r => !r.id.startsWith("bulk-"))).toBe(true)
+                // Past the last page, the last.
+                expect((await Expenses.list(ADMIN, { page: 999 })).page).toBe(first.pages)
+                // Filtered by the server: Essam's rejected ones, all 30 of the made-up ones among them.
+                const theirs = await Expenses.list(ADMIN, { person: "e3", status: "REJECTED" })
+                expect(theirs.rows.every(r => r.userId === "e3" && r.status === "REJECTED")).toBe(true)
+                expect(theirs.total).toBeGreaterThanOrEqual(30)
+                // Its totals keep to whose it is, whatever the status filter.
+                const { rows: [essam] } = await db.query(`SELECT count(*)::int AS count FROM "Expense" WHERE "userId" = 'e3' AND status = 'WAITING'`)
+                expect(theirs.totals.waiting.count).toBe(essam.count)
+                // Searched by what it was for, and by name.
+                const found = await Expenses.list(ADMIN, { q: "courier 5" })
+                expect(found.rows.map(r => r.purpose).sort()).toEqual(["Courier 5", "Courier 50", "Courier 51", "Courier 52", "Courier 53", "Courier 54", "Courier 55", "Courier 56", "Courier 57", "Courier 58", "Courier 59"])
+                const byName = await Expenses.list(ADMIN, { q: "essam" })
+                expect(byName.total).toBeGreaterThanOrEqual(60)
+                expect(byName.rows.every(r => r.userId === "e3")).toBe(true)
+                // Summed over all of it, not a page.
+                const { rows: [sum] } = await db.query(`SELECT coalesce(sum(amount), 0)::text AS amount, count(*)::int AS count FROM "Expense" WHERE "companyId" = 'c1' AND status = 'WAITING'`)
+                expect(first.totals.waiting).toEqual({ amount: Number(sum.amount).toFixed(2), count: sum.count })
+                // Whoever has one in reach, for the person filter, past the first page too.
+                const { rows: owners } = await db.query(`SELECT DISTINCT "userId" FROM "Expense" WHERE "companyId" = 'c1' ORDER BY 1`)
+                expect(owners.length).toBeGreaterThan(1)
+                expect(first.persons.map(p => p.id).sort()).toEqual(owners.map(o => o.userId))
+                // A Team Leader's totals are their team's and their own only.
+                const team = await Expenses.list(LEADER, {})
+                const { rows: [teamSum] } = await db.query(`SELECT count(*)::int AS count FROM "Expense" WHERE "userId" IN ('e1', 'e2', 't1') AND status = 'WAITING'`)
+                expect(team.totals.waiting.count).toBe(teamSum.count)
+                expect(team.persons.map(p => p.id)).not.toContain("e3")
+            } finally {
+                await db.query(`DELETE FROM "Expense" WHERE id LIKE 'bulk-%'`)
+            }
+        })
+
+        it("My costs' task costs: one custody paid all of is paid; one it paid part of waits for the rest (Codex on PR 460)", async () => {
+            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k-custody', 'Courier run', 'Made up', 'COMPLETED', now(), 'c1', now())`)
+            await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "fromAdvance") VALUES ('tc-all', 'k-custody', 'e2', 40, 40), ('tc-part', 'k-custody', 'e2', 50, 20)`)
+            try {
+                const { rows } = await Expenses.ownTaskCosts(EMAN, {})
+                expect(rows.find(c => c.id === "tc-all")).toMatchObject({ paid: true })
+                expect(rows.find(c => c.id === "tc-part")).toMatchObject({ paid: false })
+                // A page at a time: 55 more, older, past the first page.
+                await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "createdAt") SELECT 'tc-bulk-' || n, 'k-custody', 'e2', 5, now() - interval '300 days' + n * interval '1 minute' FROM generate_series(1, 55) n`)
+                const firstCosts = await Expenses.ownTaskCosts(EMAN, {})
+                expect(firstCosts.rows).toHaveLength(EXPENSE_PAGE)
+                const lastCosts = await Expenses.ownTaskCosts(EMAN, { page: firstCosts.pages })
+                expect(firstCosts.pages).toBeGreaterThan(1)
+                expect(lastCosts.rows.length).toBe(firstCosts.total - EXPENSE_PAGE * (firstCosts.pages - 1))
+            } finally {
+                await db.query(`DELETE FROM "Task" WHERE id = 'k-custody'`)
+            }
+        })
+
         it("never another company's", async () => {
-            expect(await Expenses.list(OTHER_ADMIN, {})).toEqual([])
-            expect((await Expenses.list(SUPER, { companyId: "c2" }))).toEqual([])
-            expect((await Expenses.list(SUPER, { companyId: "c1" })).length).toBeGreaterThan(0)
+            expect(await rowsOf(OTHER_ADMIN, {})).toEqual([])
+            expect((await rowsOf(SUPER, { companyId: "c2" }))).toEqual([])
+            expect((await rowsOf(SUPER, { companyId: "c1" })).length).toBeGreaterThan(0)
         })
     })
 })

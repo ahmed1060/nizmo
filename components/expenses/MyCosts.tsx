@@ -3,8 +3,10 @@
 import { useState } from 'react'
 import { CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, DataList, EmptyState, ListCard, Page, PageHeader, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
+import { Button, DataList, EmptyState, ListCard, Page, PageHeader, Pager, pageInRange, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
 import { useViewer } from '@/lib/useCan'
+import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { countOf } from '@/lib/plural'
 import { dayLabel } from '@/lib/cash-advances'
 import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/lib/expenses'
 import ExpenseDialog from './ExpenseDialog'
@@ -19,20 +21,28 @@ type Tab = 'expenses' | 'tasks'
  * theirs: their task costs, and their expenses with what's waiting or approved
  * and what was paid back this month. One waiting may be changed or withdrawn
  * by whoever added it, Withdraw asking in place; a rejected one says why, and
- * who rejected it and when.
+ * who rejected it and when. Each list a page at a time, its totals summed by
+ * the server over all of it (Codex on PR 460).
  */
 export default function MyCosts() {
     const { t, locale } = useLanguage()
     const viewer = useViewer()
     const money = moneyIn(locale, t('egp'))
-    const { data, failed, isLoading, isValidating, reload } = useExpenses(true, false)
+    const [page, setPage] = useState(1)
+    const [taskPage, setTaskPage] = useState(1)
+    const { data, failed, isLoading, isValidating, reload } = useExpenses(true, false, { page, taskPage })
     const [tab, setTab] = useState<Tab>('expenses')
     const [adding, setAdding] = useState(false)
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
 
     const rows = data?.rows ?? []
-    const owed = rows.filter(r => r.status === 'WAITING' || r.status === 'APPROVED').reduce((a, r) => a + Number(r.amount), 0)
-    const paid = rows.filter(r => r.status === 'PAID' && r.decidedAt?.slice(0, 7) === data?.today.slice(0, 7)).reduce((a, r) => a + Number(r.amount), 0)
+    const pages = data?.pages ?? 1
+    const taskPages = data?.taskCosts?.pages ?? 1
+    useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
+    useAdjustOnChange([taskPages], () => setTaskPage(p => pageInRange(p, taskPages)))
+    // What's owed is what waits and what's approved, of all of them, not this page's.
+    const owed = data ? Number(data.totals.waiting.amount) + Number(data.totals.approved.amount) : 0
+    const paid = data ? data.totals.paidThisMonth.amount : 0
     const viewerFor = { id: viewer?.id ?? '', name: viewer?.name ?? '' }
 
     const decided = (r: ExpenseRow) => r.decidedByName && r.decidedAt && (r.status === 'REJECTED' || r.status === 'APPROVED')
@@ -121,10 +131,12 @@ export default function MyCosts() {
                                     { label: t('expenses_total_paid_month'), value: money(paid) },
                                 ]} />
                                 <DataList caption={t('costs_tab_expenses')} columns={expenseColumns} rows={rows} rowKey={r => r.id} card={expenseCard}
-                                    empty={<EmptyState icon={ReceiptIcon} title={t('expenses_none')} />} />
+                                    empty={<EmptyState icon={ReceiptIcon} title={t('expenses_none')} />}
+                                    footer={data.total > 0 ? <Pager page={data.page} pageCount={pages} onPage={setPage} summary={countOf(t, locale, data.total, 'expenses')} /> : undefined} />
                             </>
-                            : <DataList caption={t('my_costs_tab_tasks')} columns={taskColumns} rows={data.taskCosts} rowKey={c => c.id} card={taskCard}
-                                empty={<EmptyState icon={ReceiptIcon} title={t('my_costs_no_task_costs')} />} />}
+                            : <DataList caption={t('my_costs_tab_tasks')} columns={taskColumns} rows={data.taskCosts?.rows ?? []} rowKey={c => c.id} card={taskCard}
+                                empty={<EmptyState icon={ReceiptIcon} title={t('my_costs_no_task_costs')} />}
+                                footer={data.taskCosts && data.taskCosts.total > 0 ? <Pager page={data.taskCosts.page} pageCount={taskPages} onPage={setTaskPage} summary={countOf(t, locale, data.taskCosts.total, 'rows')} /> : undefined} />}
             </div>
 
             {data && (adding || changing) && (

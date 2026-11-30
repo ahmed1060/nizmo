@@ -22,13 +22,14 @@ const AMOUNT_ERRORS: Record<string, TranslationKey> = {
 
 /**
  * Add cost, and Change for one waiting (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
- * §5.5, Expenses): who it's for, for whoever holds Pay expenses; the amount,
+ * §5.5, Expenses): who it's for, for whoever holds Pay expenses (the Super
+ * Admin's for someone only); the amount,
  * the day it was spent and what it was for, each checked as it's typed, by
  * the rules the server checks again (lib/expenses.ts); and its receipt, which
  * the company may ask for from an amount. Send for approval stays focusable
  * while it waits, with aria-disabled, until all of it is right.
  */
-export default function ExpenseDialog({ open, editing, rule, today, people, viewer, onClose, onSaved }: {
+export default function ExpenseDialog({ open, editing, rule, today, people, viewer, forSomeoneOnly = false, onClose, onSaved }: {
     open: boolean
     /** The one being changed; none to add one. */
     editing: ExpenseRow | null
@@ -37,6 +38,8 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     /** Whom one may be added for; none for whoever adds only their own. */
     people: { id: string; name: string }[]
     viewer: { id: string; name: string }
+    /** For someone of the company only, never oneself: the Super Admin's, who is no one's person (Codex on PR 460). */
+    forSomeoneOnly?: boolean
     onClose: () => void
     onSaved: () => void
 }) {
@@ -48,7 +51,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     const saving = action.running
     // Myself or someone else, and whom: only where one may be added for someone else.
     const forOthers = !editing && people.some(p => p.id !== viewer.id)
-    const [forWhom, setForWhom] = useState<'me' | 'other'>('me')
+    const [forWhom, setForWhom] = useState<'me' | 'other'>(forSomeoneOnly ? 'other' : 'me')
     const [personId, setPersonId] = useState('')
     const [amount, setAmount] = useState(editing ? editing.amount : '')
     const [date, setDate] = useState(editing ? editing.spentOn : today)
@@ -136,7 +139,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
         >
             <form id={formId} onSubmit={submit} className="ui-dialog-body" noValidate>
                 {!editing && <p className="ui-hint">{t('expenses_add_hint')}</p>}
-                {forOthers && (
+                {forOthers && !forSomeoneOnly && (
                     <Choice
                         legend={t('expenses_for')}
                         name="for"

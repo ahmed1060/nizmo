@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
-import { calendarDateStr } from "@/lib/time"
+import { calendarDateStr, startOfMonthIn } from "@/lib/time"
 import { can, grantFor } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
 import { personName } from "@/lib/names"
 import type { Locale } from "@/lib/translations"
 import {
-    EXPENSE_STATUSES, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded,
-    type ExpenseRow, type OwnTaskCost,
+    EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, dateAllowed, mayChange, purposeOf, reasonOf, receiptNeeded,
+    type ExpensePage, type ExpenseTotal, type OwnTaskCostPage,
 } from "@/lib/expenses"
 import { filterTimeZone } from "./filter-zone"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
@@ -253,24 +253,33 @@ export class ExpenseService {
 
     /**
      * My costs' Task costs (DESIGN.md §5.5, My costs): one's own costs on
-     * tasks, newest first, each with its task, what custody paid of it and
-     * whether its share is paid. Only one's own, and none for the Super Admin.
+     * tasks, newest first, a page at a time, each with its task, what custody
+     * paid of it and whether it's paid: by custody in full, or its share
+     * marked paid (Codex on PR 460). Only one's own, and none for the Super
+     * Admin.
      */
-    static async ownTaskCosts(actor: ExpenseActor): Promise<OwnTaskCost[]> {
-        if (isSuperAdmin(actor) || !actor.user.companyId) return []
+    static async ownTaskCosts(actor: ExpenseActor, options: { page?: unknown } = {}): Promise<OwnTaskCostPage> {
+        if (isSuperAdmin(actor) || !actor.user.companyId) return { rows: [], total: 0, pages: 1, page: 1 }
+        const where = { authorId: actor.user.id, task: { companyId: actor.user.companyId } }
+        const total = await prisma.taskCost.count({ where })
+        const { page, pages } = pageOf(options.page, total)
         const rows = await prisma.taskCost.findMany({
-            where: { authorId: actor.user.id, task: { companyId: actor.user.companyId } },
+            where,
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: 200,
+            skip: (page - 1) * EXPENSE_PAGE,
+            take: EXPENSE_PAGE,
             select: { id: true, amount: true, fromAdvance: true, description: true, createdAt: true, task: { select: { id: true, title: true, memberPaymentStatus: true } } },
         })
-        return rows.map(r => {
-            const paid = (r.task.memberPaymentStatus as Record<string, string> | null)?.[actor.user.id] === "PAID"
-            return {
-                id: r.id, taskId: r.task.id, taskTitle: r.task.title, description: r.description,
-                amount: r.amount.toFixed(2), fromAdvance: r.fromAdvance.toFixed(2), paid, createdAt: r.createdAt.toISOString(),
-            }
-        })
+        return {
+            total, pages, page,
+            rows: rows.map(r => {
+                const paid = r.fromAdvance.gte(r.amount) || (r.task.memberPaymentStatus as Record<string, string> | null)?.[actor.user.id] === "PAID"
+                return {
+                    id: r.id, taskId: r.task.id, taskTitle: r.task.title, description: r.description,
+                    amount: r.amount.toFixed(2), fromAdvance: r.fromAdvance.toFixed(2), paid, createdAt: r.createdAt.toISOString(),
+                }
+            }),
+        }
     }
 
     /**
@@ -307,18 +316,56 @@ export class ExpenseService {
     }
 
     /**
-     * The Expenses tab's rows, as far as Approve expenses (or Pay expenses)
+     * The Expenses tab's list, as far as Approve expenses (or Pay expenses)
      * reaches: the whole company, or a Team Leader's team and their own; or,
-     * with `mine`, My costs': only one's own, whoever added it. Newest first.
+     * with `mine`, My costs': only one's own, whoever added it. Newest first,
+     * a page at a time, filtered by whose, its status and a search of what
+     * it was for and whose it is, all asked of the database (Codex on PR
+     * 460). The totals are of everything the person and the search keep,
+     * whatever its status; the person filter lists everyone in reach.
      */
-    static async list(actor: ExpenseActor, options: { mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale }): Promise<ExpenseRow[]> {
+    static async list(actor: ExpenseActor, options: {
+        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown
+    }): Promise<ExpensePage> {
         const status = EXPENSE_STATUSES.find(s => s === options.status)
         const locale: Locale = options.locale === "ar" ? "ar" : "en"
-        const where = this.reach(actor, options)
+        const reach = this.reach(actor, options)
+        const person = typeof options.person === "string" && options.person ? options.person : null
+        const q = typeof options.q === "string" ? options.q.trim().slice(0, 100) : ""
+        const kept: Prisma.ExpenseWhereInput = {
+            AND: [
+                reach,
+                ...(person ? [{ userId: person }] : []),
+                ...(q ? [{
+                    OR: [
+                        { purpose: { contains: q, mode: "insensitive" as const } },
+                        ...(["firstName", "lastName", "firstNameAr", "lastNameAr"] as const).map(f => ({ user: { [f]: { contains: q, mode: "insensitive" as const } } })),
+                    ],
+                }] : []),
+            ],
+        }
+        const where: Prisma.ExpenseWhereInput = status ? { AND: [kept, { status }] } : kept
+
+        const zone = await filterTimeZone(options.companyId ?? actor.user.companyId ?? null)
+        const monthStart = startOfMonthIn(new Date(), zone)
+        const totalOf = async (extra: Prisma.ExpenseWhereInput): Promise<ExpenseTotal> => {
+            const found = await prisma.expense.aggregate({ where: { AND: [kept, extra] }, _sum: { amount: true }, _count: { _all: true } })
+            return { amount: (found._sum.amount ?? new Prisma.Decimal(0)).toFixed(2), count: found._count._all }
+        }
+        const [total, waiting, approved, paidThisMonth, persons] = await Promise.all([
+            prisma.expense.count({ where }),
+            totalOf({ status: "WAITING" }),
+            totalOf({ status: "APPROVED" }),
+            // Paid back this month by the day it was decided, until step 25b keeps the day it's paid.
+            totalOf({ status: "PAID", decidedAt: { gte: monthStart } }),
+            prisma.expense.findMany({ where: reach, distinct: ["userId"], take: 1000, select: { userId: true, user: { select: NAME } } }),
+        ])
+        const { page, pages } = pageOf(options.page, total)
         const rows = await prisma.expense.findMany({
-            where: { ...where, ...(status && { status }) },
+            where,
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: 500,
+            skip: (page - 1) * EXPENSE_PAGE,
+            take: EXPENSE_PAGE,
             select: {
                 id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, receiptUrl: true, status: true,
                 createdAt: true, updatedAt: true, decidedAt: true, rejectionReason: true, companyId: true,
@@ -327,24 +374,38 @@ export class ExpenseService {
                 decidedBy: { select: NAME },
             },
         })
-        return rows.map(r => ({
-            id: r.id,
-            userId: r.userId,
-            personName: personName(r.user, locale),
-            addedById: r.addedById,
-            addedByName: r.addedBy ? personName(r.addedBy, locale) : null,
-            amount: r.amount.toFixed(2),
-            spentOn: r.spentOn.toISOString().slice(0, 10),
-            purpose: r.purpose,
-            receiptUrl: r.receiptUrl,
-            status: r.status,
-            createdAt: r.createdAt.toISOString(),
-            updatedAt: r.updatedAt.toISOString(),
-            decidedAt: r.decidedAt?.toISOString() ?? null,
-            decidedByName: r.decidedBy ? personName(r.decidedBy, locale) : null,
-            rejectionReason: r.rejectionReason,
-            mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
-            mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
-        }))
+        return {
+            total, pages, page,
+            totals: { waiting, approved, paidThisMonth },
+            persons: persons
+                .map(p => ({ id: p.userId, name: personName(p.user, locale) }))
+                .sort((a, b) => a.name.localeCompare(b.name, locale)),
+            rows: rows.map(r => ({
+                id: r.id,
+                userId: r.userId,
+                personName: personName(r.user, locale),
+                addedById: r.addedById,
+                addedByName: r.addedBy ? personName(r.addedBy, locale) : null,
+                amount: r.amount.toFixed(2),
+                spentOn: r.spentOn.toISOString().slice(0, 10),
+                purpose: r.purpose,
+                receiptUrl: r.receiptUrl,
+                status: r.status,
+                createdAt: r.createdAt.toISOString(),
+                updatedAt: r.updatedAt.toISOString(),
+                decidedAt: r.decidedAt?.toISOString() ?? null,
+                decidedByName: r.decidedBy ? personName(r.decidedBy, locale) : null,
+                rejectionReason: r.rejectionReason,
+                mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
+                mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
+            })),
+        }
     }
+}
+
+/** Which page to show of so many: the one asked for, from the first to the last there is. */
+function pageOf(asked: unknown, total: number): { page: number; pages: number } {
+    const pages = Math.max(1, Math.ceil(total / EXPENSE_PAGE))
+    const n = Math.floor(Number(asked))
+    return { pages, page: Number.isFinite(n) ? Math.min(Math.max(n, 1), pages) : 1 }
 }

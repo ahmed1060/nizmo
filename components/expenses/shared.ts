@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
-import type { ExpenseRow, OwnTaskCost, ReceiptRule } from '@/lib/expenses'
+import type { ExpensePage, OwnTaskCostPage, ReceiptRule } from '@/lib/expenses'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -14,22 +14,30 @@ import type { TranslationKey } from '@/lib/translations'
  * amount in the page's digits, and each refusal in the page's language.
  */
 
-export type ExpensesData = {
-    rows: ExpenseRow[]
-    taskCosts: OwnTaskCost[]
+export type ExpensesData = ExpensePage & {
+    /** My costs' task costs, a page at a time; null on the Expenses tab. */
+    taskCosts: OwnTaskCostPage | null
     rule: ReceiptRule
     today: string
     /** Whom one may be added for, for whoever holds Pay expenses. */
     people: { id: string; name: string }[]
 }
 
+/** What the list is asked for: a page, and the filters, each asked of the server (Codex on PR 460). */
+export type ExpenseQuery = { page?: number; taskPage?: number; status?: string; person?: string; q?: string }
+
 /** The list, the Expenses tab's or, with `mine`, My costs'. A Super Admin's waits for a company picked. */
-export function useExpenses(mine: boolean, superAdmin: boolean) {
+export function useExpenses(mine: boolean, superAdmin: boolean, query: ExpenseQuery = {}) {
     const { locale } = useLanguage()
     const { selectedCompanyId } = useCompany()
     const params = new URLSearchParams({ locale })
     if (mine) params.set('mine', '1')
     if (selectedCompanyId) params.set('companyId', selectedCompanyId)
+    if (query.page && query.page > 1) params.set('page', String(query.page))
+    if (query.taskPage && query.taskPage > 1) params.set('taskPage', String(query.taskPage))
+    if (query.status && query.status !== 'all') params.set('status', query.status)
+    if (query.person) params.set('person', query.person)
+    if (query.q) params.set('q', query.q)
     const url = superAdmin && !selectedCompanyId ? null : `/api/expenses?${params}`
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(url, selectedCompanyId), scopedFetcher, { keepPreviousData: true })
     const result = forScope<{ data: ExpensesData }>(scoped, selectedCompanyId)

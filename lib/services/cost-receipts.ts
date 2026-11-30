@@ -50,15 +50,24 @@ export async function uploadedHere(urls: readonly string[], companyId: string | 
     return stored.every(found => found)
 }
 
+/** The lock a receipt's cost or expense takes while it's saved, one for each receipt (PR 460). */
+export const receiptLockKey = (url: string) => `cost-receipt:${url}`
+
 /**
  * Whether any of these receipts is on a task cost or an expense already
  * (LATER_CHANGES_PLAN.md §7.25): a receipt is on one cost or one expense,
  * never both. Each table's unique receiptUrl holds to one of its own; this is
- * what holds across the two. An expense changed keeping its receipt isn't
- * asked about it.
+ * what holds across the two. Each receipt's lock is taken first, till the
+ * transaction ends, so a task cost and an expense sent at once with it wait
+ * for each other and the second is refused (Codex on PR 460). Taken in one
+ * order, so two saving the same receipts never wait on each other. An
+ * expense changed keeping its receipt isn't asked about it.
  */
 export async function receiptTaken(tx: Prisma.TransactionClient, urls: readonly string[]): Promise<boolean> {
     if (!urls.length) return false
+    for (const url of [...new Set(urls)].sort()) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${receiptLockKey(url)}))::text`
+    }
     const onCost = await tx.taskCost.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
     if (onCost) return true
     const onExpense = await tx.expense.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
