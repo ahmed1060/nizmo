@@ -221,7 +221,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             try {
                 const id = await approved()
                 expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "100" }))).toBe("EXPENSE_CUSTODY_NOT_HELD")
-                expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: true, held: 50 })
+                expect(await Expenses.payBackFor(id, ADMIN)).toMatchObject({ custody: true, held: 50 })
                 await pay(id, ADMIN, { way: "CUSTODY", fromCustody: "50" })
                 expect(await held(true)).toBe(500)
                 expect(await held()).toBe(0)
@@ -237,11 +237,11 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             try {
                 const id = await approved()
                 await custodyUsed(false)
-                expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: false, held: 0 })
+                expect(await Expenses.payBackFor(id, ADMIN)).toMatchObject({ custody: false, held: 0 })
                 expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "10" }))).toBe("EXPENSE_CUSTODY_OFF")
                 await custodyUsed(true)
                 await emptyCustody()
-                expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: false, held: 0 })
+                expect(await Expenses.payBackFor(id, ADMIN)).toMatchObject({ custody: false, held: 0 })
             } finally {
                 await emptyCustody()
                 await custodyUsed(false)

@@ -40,7 +40,7 @@ const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "180.00", spentOn: "2026-11-26",
     purpose: "Taxi", nameEntryId: null, details: null, receiptUrl: null, status: "APPROVED", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-27T10:00:00.000Z",
     decidedAt: "2026-11-27T10:00:00.000Z", decidedByName: "Amal One", rejectionReason: null, mayChange: false, mayDecide: false,
-    mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, ...over,
+    mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, payslip: null, ...over,
 })
 
 describe("what custody pays of an expense", () => {
@@ -62,8 +62,8 @@ describe("what custody pays of an expense", () => {
 
 describe("what Pay back offers", () => {
     it("is read from the server's answer, and a failed load is never taken as holding none (Codex on PR 462)", () => {
-        expect(payOfferOf({ data: { custody: true, held: 100 } })).toEqual({ custody: true, held: 100 })
-        expect(payOfferOf({ data: { custody: false, held: 0 } })).toEqual({ custody: false, held: 0 })
+        expect(payOfferOf({ data: { custody: true, held: 100 } })).toEqual({ custody: true, held: 100, payslip: null })
+        expect(payOfferOf({ data: { custody: false, held: 0 } })).toEqual({ custody: false, held: 0, payslip: null })
         expect(payOfferOf(null)).toBeNull()
         expect(payOfferOf({ error: "Server error" })).toBeNull()
         expect(payOfferOf({ data: { custody: "yes", held: 100 } })).toBeNull()
@@ -73,8 +73,8 @@ describe("what Pay back offers", () => {
 
 describe("Pay back, each time it's opened (Codex on PR 462)", () => {
     const run = (...events: PayBackEvent[]) => events.reduce(payBackStep, PAY_BACK_CLOSED)
-    const custody = { custody: true, held: 100 }
-    const none = { custody: false, held: 0 }
+    const custody = { custody: true, held: 100, payslip: null }
+    const none = { custody: false, held: 0, payslip: null }
 
     it("can't pay until what they hold has loaded, and starts at custody where there's some", () => {
         expect(payBackReady(run({ type: "open", id: "e1" }), 180)).toBe(false)
@@ -128,7 +128,7 @@ describe("a paid one, on the lists", () => {
         const { moneyIn } = await import("@/components/expenses/shared")
         const t = (key: string) => en[key as keyof typeof en] ?? key
         const money = moneyIn("en", "EGP")
-        const paid = { amount: "180.00", paidOn: "2026-11-30" }
+        const paid = { amount: "180.00", paidOn: "2026-11-30", status: "PAID" as const, payslip: null }
         expect(paidHow(t as never, { ...paid, payWay: "CASH", fromCustody: null }, money, "en")).toBe("Paid back in cash, 30 Nov 2026")
         expect(paidHow(t as never, { ...paid, payWay: "CUSTODY", fromCustody: "180.00" }, money, "en")).toBe("Paid back from custody, 30 Nov 2026")
         expect(paidHow(t as never, { ...paid, payWay: "CUSTODY", fromCustody: "100.00" }, money, "en")).toBe("Paid back: 100.00 EGP from custody, 80.00 EGP in cash, 30 Nov 2026")

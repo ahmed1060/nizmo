@@ -1926,6 +1926,11 @@ model Expense {
   fromCustody     Decimal?      @db.Decimal(12, 2)
   paidAt          DateTime?
   paidById        String?
+  /// On the next payslip (§7.25, 25b-2): the payroll month it's added to,
+  /// kept until that month's payroll is approved and marks it paid. A month
+  /// approved meanwhile, or one that left them out, passes it to the next.
+  payslipYear     Int?
+  payslipMonth    Int?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)

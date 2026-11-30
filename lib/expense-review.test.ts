@@ -24,7 +24,7 @@ beforeAll(async () => { ReviewDialog = (await import("@/components/expenses/Revi
 const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "95.00", spentOn: "2026-11-29",
     purpose: "Taxi", nameEntryId: "ln-taxi", details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-29T10:00:00.000Z", updatedAt: "2026-11-29T10:00:00.000Z",
-    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, ...over,
+    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: true, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, payslip: null, ...over,
 })
 const draw = (expense: ExpenseRow) => renderToStaticMarkup(h(ReviewDialog, { expense, viewerId: "a1", onClose: () => {}, onDecided: () => {} }))
 
