@@ -417,6 +417,9 @@ export class ExpenseService {
      */
     private static async addToPayslip(r: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; user: { status: string } }, session: ExpenseActor, seen: Date): Promise<void> {
         await prisma.$transaction(async tx => {
+            // After any approval under way: it's then read as approved, and the next month is named (Codex on PR 465).
+            const { ExpensePayslipService } = await import("./expense-payslip.service")
+            await ExpensePayslipService.lock(tx, r.companyId)
             const month = await this.payslipMonthOf(tx, r.companyId, r.user)
             if (!month) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
             const { count } = await tx.expense.updateMany({
@@ -431,7 +434,7 @@ export class ExpenseService {
                 tx, ...auditActor(session),
                 details: { companyId: r.companyId, forUserId: r.userId, amount: r.amount.toFixed(2), way: "PAYSLIP", payslipYear: month.year, payslipMonth: month.month },
             })
-        })
+        }, { timeout: 120_000 })
     }
 
     /**

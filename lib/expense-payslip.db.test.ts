@@ -215,13 +215,34 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
             expect(paidLine).toEqual([{ label: "Expenses paid back", amount: 200.5 }])
         })
 
-        it("one added for a month approved meanwhile is taken by the next", async () => {
+        it("one a month before passed on is taken by the next, and keeps the month that paid it", async () => {
             const id = await approved("e1", "75.00")
             await pay(id, "PAYSLIP")
-            // Kept for November, but November is approved before it's paid: as an approval without it.
+            // Kept for October, as one whose month was approved without it would be.
             await db.query(`UPDATE "Expense" SET "payslipMonth" = 10 WHERE id = $1`, [id])
             await approve(11)
-            expect(await stateOf(id)).toMatchObject({ status: "PAID", year: 2026, month: 10 })
+            expect(await stateOf(id)).toMatchObject({ status: "PAID", year: 2026, month: 11 })
+        })
+
+        it("adding one waits for an approval under way, then names the month after (Codex on PR 465)", async () => {
+            const id = await approved("e1", "60.00")
+            const seen = await seenOf(id)
+            // An approval under way: it holds the company's lock until November is approved.
+            const other = new Client({ connectionString: process.env.POSTGRES_PRISMA_URL })
+            await other.connect()
+            try {
+                await other.query("BEGIN")
+                await other.query(`SELECT pg_advisory_xact_lock(hashtext('expense-payslip:c1'))`)
+                const adding = Expenses.payBack(id, AMAL(), { way: "PAYSLIP", seenAt: seen })
+                await new Promise(r => setTimeout(r, 300))
+                expect(await stateOf(id)).toMatchObject({ way: null })
+                await other.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt") VALUES ('nov', 'c1', 11, 2026, 'APPROVED', 1, now())`)
+                await other.query("COMMIT")
+                await adding
+            } finally {
+                await other.end()
+            }
+            expect(await stateOf(id)).toMatchObject({ way: "PAYSLIP", year: 2026, month: 12 })
         })
 
         it("marks paid only what the payslips paid: one changed meanwhile undoes the approval", async () => {
@@ -229,11 +250,11 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
             await pay(id, "PAYSLIP")
             const due = await OnPayslip.dueIn("c1", 2026, 11)
             await db.query(`UPDATE "Expense" SET status = 'PAID', "paidAt" = now() WHERE id = $1`, [id])
-            expect(await refusal(prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: false, lines: [{ source: "EXPENSE" }] }], new Date())))).toBe("EXPENSE_PAYSLIP_CHANGED")
+            expect(await refusal(prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: false, lines: [{ source: "EXPENSE" }] }], new Date(), { year: 2026, month: 11 })))).toBe("EXPENSE_PAYSLIP_CHANGED")
             // Someone left out of the month, or with no line, has none marked.
             await db.query(`UPDATE "Expense" SET status = 'APPROVED', "paidAt" = NULL WHERE id = $1`, [id])
-            expect(await prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: true, lines: [{ source: "EXPENSE" }] }], new Date()))).toBe(0)
-            expect(await prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: false, lines: [] }], new Date()))).toBe(0)
+            expect(await prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: true, lines: [{ source: "EXPENSE" }] }], new Date(), { year: 2026, month: 11 }))).toBe(0)
+            expect(await prisma.$transaction(tx => OnPayslip.markPaid(tx, due, [{ userId: "e1", excluded: false, lines: [] }], new Date(), { year: 2026, month: 11 }))).toBe(0)
             expect(await stateOf(id)).toMatchObject({ status: "APPROVED", paid: false })
         })
     })

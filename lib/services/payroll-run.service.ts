@@ -787,7 +787,7 @@ export class PayrollRunService {
                 const salaryAdvances = await SalaryAdvanceRepayService.count(tx, run.payslips)
 
                 // The expenses it paid back, marked paid, whose they are told (§7.25, 25b-2).
-                const expensesPaid = await ExpensePayslipService.markPaid(tx, expensesDue, run.payslips, new Date())
+                const expensesPaid = await ExpensePayslipService.markPaid(tx, expensesDue, run.payslips, new Date(), { year, month })
 
                 // A net that floored at zero leaves money the deductions could not
                 // take. It becomes a debt here rather than at draft time, because

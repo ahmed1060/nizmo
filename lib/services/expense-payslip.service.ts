@@ -56,11 +56,22 @@ export class ExpensePayslipService {
     }
 
     /**
+     * The company's lock for payslips and expenses, taken by approving payroll
+     * and by Add to the payslip, so one waits for the other: one added just
+     * as its month is approved then reads that month approved and goes to the
+     * next, never to a month approved without it (Codex on PR 465).
+     */
+    static async lock(tx: Prisma.TransactionClient, companyId: string): Promise<void> {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`expense-payslip:${companyId}`}))::text`
+    }
+
+    /**
      * Holds the company's expenses waiting for a payslip, for an approval's
      * transaction, before it works the month out: Pay back adding one, or
      * another month approved meanwhile, waits, so what's paid is what's marked.
      */
     static async hold(tx: Prisma.TransactionClient, companyId: string): Promise<void> {
+        await this.lock(tx, companyId)
         await tx.$queryRaw`SELECT id FROM "Expense" WHERE "companyId" = ${companyId} AND "payWay" = 'PAYSLIP' AND "paidAt" IS NULL ORDER BY id FOR UPDATE`
     }
 
@@ -68,13 +79,16 @@ export class ExpensePayslipService {
      * Marks paid the expenses an approved month paid back: those it took for
      * each person whose payslip has the line, none of someone left out. Each
      * must still be waiting for it: one that isn't undoes the approval, as it
-     * would be paid twice. Whose it is is told.
+     * would be paid twice. Each keeps the month that paid it, one a month
+     * before passed on included, so the list names that payslip. Whose it
+     * is is told.
      */
     static async markPaid(
         tx: Prisma.TransactionClient,
         due: Map<string, ExpensesRepaid>,
         payslips: { userId: string; excluded: boolean; lines: { source: string }[] }[],
         paidAt: Date,
+        paidIn: { year: number; month: number },
     ): Promise<number> {
         let paid = 0
         const told: { userId: string; id: string }[] = []
@@ -84,7 +98,7 @@ export class ExpensePayslipService {
             if (ids.length === 0) continue
             const { count } = await tx.expense.updateMany({
                 where: { id: { in: ids }, userId: payslip.userId, status: "APPROVED", payWay: "PAYSLIP", paidAt: null },
-                data: { status: "PAID", paidAt },
+                data: { status: "PAID", paidAt, payslipYear: paidIn.year, payslipMonth: paidIn.month },
             })
             if (count !== ids.length) throw new Error("EXPENSE_PAYSLIP_CHANGED")
             paid += count
