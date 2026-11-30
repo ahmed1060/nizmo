@@ -3120,12 +3120,25 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
    - the three permissions and their migration;
    - Add cost, the Expenses tab, Review (approve and reject), and My
      costs, with changing and withdrawing one still waiting;
+   - an expense's cost name from the company's saved Cost names, as a
+     task cost's, with optional details; the Cost name filter on the
+     Expenses tab; Saved lists counting and merging expenses too (the
+     owner, 30 November);
    - who's told, and the audit log.
 2. **25b, paying it back:** from custody (part or all, the rest in cash),
    in cash, or on the next payslip not approved yet, as a line of its own
    marked paid once that payroll is approved; and at a contract's end,
    one approved and not paid on the final settlement, one waiting decided
    first.
+3. **25c, the expenses report** (the owner, 30 November), after 25b: an
+   Expenses statement like a client's statement, for a period, with the
+   totals per cost name and each expense under its name, to print or save
+   as a PDF; and the same as an Excel sheet. Its own mockup first.
+
+Apart from these, a small fix for task costs (the owner agreed, 30
+November): a cost name typed as a saved one is linked to it even where the
+company doesn't keep cost names to its list, as an expense's is, so the
+client's statement and the filters count it. Its own PR, after #460.
 
 Each with its tests written first, a control for each rule, the flows on a
 scratch database with made-up people, and the web audit.
@@ -4289,3 +4302,12 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
     it is now, so it can be decided.
   - **The Super Admin's Add cost.** With a company picked, the Super Admin
     has Add cost on the Expenses tab, for someone of the company only.
+- **2026-11-30:** §7.25, the owner's choices on #460, from the approved
+  mockup: an expense is named from the company's saved Cost names, as a
+  task cost is, with optional details. Where the company keeps cost names
+  to its list, the name is one of the list's; otherwise a typed name that
+  is a saved one is linked to it all the same. The Expenses tab filters by
+  cost name. Saved lists' Used counts expenses too, split in brackets for
+  cost names, and merging moves them. Added: 25c, the expenses report (a
+  statement like a client's, and Excel), after 25b; and linking typed task
+  cost names, its own PR after #460.

@@ -3135,8 +3135,16 @@ These are built once, in the building-blocks PR, and every page uses them
       number, as 12.50."
     - **Date:** today or before, by the company's day, "Today or before,
       as it's been spent already." under it.
-    - **What it was for,** up to 200 characters, needed, "As: Taxi to
-      the tax office and back" in it.
+    - **Cost name,** needed, up to 200 characters: the name picker
+      (§5.3) on the company's saved Cost names, as a task's cost has, with
+      "A name from the saved list, as a task's costs are named, so reports
+      add them up together." under it. Where the company keeps cost names
+      to its list, it's one of the list's, as on a task (above); a name
+      not on it is refused under the field. Otherwise any name may be
+      typed, and one typed as a saved name is, capitals and the spaces
+      around it aside, that name, linked to it, so reports count it.
+    - **Details,** optional, up to 200 characters, "As: to the tax office
+      and back" in it.
     - **Receipt:** a button the width of the form, with a dashed edge,
       "Add a photo or a PDF" and "Taken on the phone, or a file, up to 4
       MB", as much as an upload takes, and only the formats it takes (a
@@ -3164,13 +3172,17 @@ These are built once, in the building-blocks PR, and every page uses them
     whoever holds Approve expenses or Pay expenses, as far as their scope
     reaches. While some wait, a count beside its name, a pill in
     waiting's colours. On it:
-    - **Filters:** Search expenses, Person, Status (Waiting for approval,
-      Approved, Rejected, Paid, or all), the dates, and the sort.
+    - **Filters:** Search expenses (the cost name, the details and whose
+      it is), Person, Cost name (the company's saved Cost names, archived
+      ones too, as on Employee costs; one picked counts what was picked as
+      it or typed as it), Status (Waiting for approval, Approved,
+      Rejected, Paid, or all), the dates, and the sort.
     - **Totals** (§5.5, Total tiles): Waiting for approval, Approved, to
       pay back, and Paid back this month, each its amount and how many,
       "2 expenses".
     - **The list:** Person (with "Added by Hala Mostafa" under it when
-      someone else added it), What it was for (a rejected one's reason
+      someone else added it), Cost name (the details under it in
+      `--muted`, a rejected one's reason
       under it in `--danger-text`, and a paid one's how and when in
       `--muted`), Date, Receipt (a link with the receipt's name, or "None"
       in `--muted`), Amount, Status, and at its end Review for one
@@ -3193,7 +3205,8 @@ These are built once, in the building-blocks PR, and every page uses them
     - the receipt, on the start side, as large as it fits, a photo or a
       PDF's first page, with its name and "Open full size" under it; none
       attached, "No receipt" in its place;
-    - beside it, the amount, large, the date, what it was for, who it's
+    - beside it, the amount, large, the date, the cost name and its
+      details, who it's
       for, and who added it ("Mona Adel, for themselves", or "Hala
       Mostafa, for Karim"); a rejected one's reason too.
     - Whoever may approve expenses may approve their own, so one added by
@@ -4629,3 +4642,12 @@ changed:
   meanwhile as it is now; the receipt offers only what an upload takes;
   the Super Admin has Add cost, for someone of the company only; and a
   task cost custody paid all of is Paid on My costs.
+- **2026-11-30:** Expenses (§5.5), the owner's choice on #460, from the
+  approved mockup: an expense is named as a task's cost is, from the
+  company's saved Cost names, with optional details. Where the company
+  keeps cost names to its list, the name is one of the list's; otherwise
+  one typed as a saved name is linked to it all the same. The Expenses tab
+  filters by cost name, its totals with it. Saved lists' Used counts
+  expenses too, split in brackets for cost names ("27 times (19 task
+  costs, 8 expenses)"), and merging two names moves their expenses. The
+  Cost names card says expenses too.
