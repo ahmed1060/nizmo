@@ -329,15 +329,17 @@ export class ExpenseService {
      * they hold then, a Spent entry naming the expense. Whose it is is told,
      * unless they paid it themselves.
      */
-    static async payBack(id: string, actor: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt?: string | null }): Promise<void> {
+    static async payBack(id: string, actor: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt: string | null }): Promise<void> {
         const r = await this.payable(id, actor)
         if (how.way !== "CASH" && how.way !== "CUSTODY") throw new Error("EXPENSE_PAY_WAY_INVALID")
         const fromCustody = how.way === "CUSTODY" ? custodyPartOf(how.fromCustody, Number(r.amount)) : null
         if (how.way === "CUSTODY" && fromCustody === null) throw new Error("EXPENSE_CUSTODY_INVALID")
+        // As Pay back showed it, always: without when that was, it's taken as changed meanwhile (Codex on PR 462).
         const seen = how.seenAt ? new Date(how.seenAt) : null
+        if (!seen || Number.isNaN(seen.getTime())) throw new Error("EXPENSE_CHANGED")
         await prisma.$transaction(async tx => {
             const { count } = await tx.expense.updateMany({
-                where: { id, status: "APPROVED", ...(seen && !Number.isNaN(seen.getTime()) && { updatedAt: seen }) },
+                where: { id, status: "APPROVED", updatedAt: seen },
                 data: {
                     status: "PAID", payWay: how.way as "CASH" | "CUSTODY", paidAt: new Date(), paidById: personId(actor),
                     fromCustody: fromCustody === null ? null : new Prisma.Decimal(fromCustody.toFixed(2)),

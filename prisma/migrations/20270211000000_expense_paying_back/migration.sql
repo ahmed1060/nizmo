@@ -10,6 +10,12 @@ ALTER TABLE "Expense" ADD COLUMN "paidById" TEXT;
 
 ALTER TABLE "Expense" ADD CONSTRAINT "Expense_paidById_fkey" FOREIGN KEY ("paidById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+-- One marked paid before this (none can be in production, but a database
+-- may hold one): paid the day it was decided, in cash, so the rule below
+-- holds for it too (Codex on PR 462).
+UPDATE "Expense" SET "paidAt" = COALESCE("decidedAt", "updatedAt"), "payWay" = 'CASH'
+WHERE "status" = 'PAID' AND "paidAt" IS NULL;
+
 -- What the schema can't say: paid exactly when it has a day it was paid,
 -- and then how; from custody exactly when that's how, more than nothing and
 -- never more than the expense.

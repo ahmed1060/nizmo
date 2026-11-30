@@ -89,6 +89,8 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
         db = new Client({ connectionString: dbUrl })
         await db.connect()
         for (const m of MIGRATIONS) {
+            // One marked paid before paying back was kept, for the migration to give its day and way (Codex on PR 462).
+            if (m === "20270211000000_expense_paying_back") await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "createdAt", "updatedAt") VALUES ('paid-before', 'c1', 'e3', 'e3', 30, '2026-10-01', 'Paid before', 'PAID', '2026-10-05T09:00:00Z', now(), now())`)
             await db.query(sql(m))
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
@@ -119,26 +121,37 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
         await Expenses.approve(id, ADMIN)
         return id
     }
+    // Paid back as Pay back showed it: with its last change, as the screen sends it.
+    const seenOf = async (id: string) => new Date((await db.query(`SELECT "updatedAt" FROM "Expense" WHERE id = $1`, [id])).rows[0]?.updatedAt ?? 0).toISOString()
+    const pay = async (id: string, actor: Parameters<typeof Expenses.payBack>[1], how: { way: unknown; fromCustody?: unknown; seenAt?: string | null }) =>
+        Expenses.payBack(id, actor, { ...how, seenAt: "seenAt" in how ? how.seenAt ?? null : await seenOf(id) })
     const paidOf = async (id: string) => (await db.query(`SELECT status::text, "payWay"::text AS way, "fromCustody"::text AS "fromCustody", "paidById", "paidAt" IS NOT NULL AS paid FROM "Expense" WHERE id = $1`, [id])).rows[0]
     const spentOn = async (id: string) => (await db.query(`SELECT kind::text, amount::text, "forTaskId", "forClientId", "costId", "taskId" FROM "CashAdvanceEntry" WHERE "expenseId" = $1`, [id])).rows
+
+    describe("the migration", () => {
+        it("gives one marked paid before it the day it was decided, in cash (Codex on PR 462)", async () => {
+            const { rows: [r] } = await db.query(`SELECT "payWay"::text AS way, "paidAt" = "decidedAt" AS "onDecided", "fromCustody" FROM "Expense" WHERE id = 'paid-before'`)
+            expect(r).toEqual({ way: "CASH", onDecided: true, fromCustody: null })
+        })
+    })
 
     describe("in cash", () => {
         it("is paid once, by whoever pays expenses; whose it is is told, and the audit log says how", async () => {
             const id = await approved()
-            await Expenses.payBack(id, ADMIN, { way: "CASH" })
+            await pay(id, ADMIN, { way: "CASH" })
             expect(await paidOf(id)).toEqual({ status: "PAID", way: "CASH", fromCustody: null, paidById: "a1", paid: true })
             expect(await spentOn(id)).toEqual([])
             expect(await told(id)).toContain("e1 EXPENSE_RESULT notice_expense_paid")
             expect(await logged(id)).toContain("PAY_EXPENSE a1")
             const [log] = (await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" = $1 AND action = 'PAY_EXPENSE'`, [id])).rows
             expect(log.details).toMatchObject({ forUserId: "e1", amount: "180.00", way: "CASH", fromCustody: "0.00", inCash: "180.00" })
-            expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_ALREADY_PAID")
+            expect(await refusal(pay(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_ALREADY_PAID")
         })
 
         it("isn't told to whoever paid it, when it's their own", async () => {
             const { id } = await Expenses.add(ADMIN, { ...taxi })
             await Expenses.approve(id, ADMIN)
-            await Expenses.payBack(id, ADMIN, { way: "CASH" })
+            await pay(id, ADMIN, { way: "CASH" })
             expect((await told(id)).filter(t => t.includes("notice_expense_paid"))).toEqual([])
         })
     })
@@ -150,7 +163,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             await give(500)
             try {
                 const id = await approved()
-                await Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "180.00" })
+                await pay(id, ADMIN, { way: "CUSTODY", fromCustody: "180.00" })
                 expect(await paidOf(id)).toEqual({ status: "PAID", way: "CUSTODY", fromCustody: "180.00", paidById: "a1", paid: true })
                 expect(await spentOn(id)).toEqual([{ kind: "SPENT", amount: "-180.00", forTaskId: null, forClientId: null, costId: null, taskId: null }])
                 expect(await held()).toBe(320)
@@ -166,7 +179,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             await give(100)
             try {
                 const id = await approved()
-                await Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "100" })
+                await pay(id, ADMIN, { way: "CUSTODY", fromCustody: "100" })
                 expect(await paidOf(id)).toMatchObject({ way: "CUSTODY", fromCustody: "100.00" })
                 expect(await held()).toBe(0)
                 const [log] = (await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" = $1 AND action = 'PAY_EXPENSE'`, [id])).rows
@@ -183,13 +196,13 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             await give(150)
             try {
                 const id = await approved()
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "150.01" }))).toBe("EXPENSE_CUSTODY_NOT_HELD")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "180.01" }))).toBe("EXPENSE_CUSTODY_INVALID")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "0" }))).toBe("EXPENSE_CUSTODY_INVALID")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "12.505" }))).toBe("EXPENSE_CUSTODY_INVALID")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "abc" }))).toBe("EXPENSE_CUSTODY_INVALID")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY" }))).toBe("EXPENSE_CUSTODY_INVALID")
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "LATER" }))).toBe("EXPENSE_PAY_WAY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "150.01" }))).toBe("EXPENSE_CUSTODY_NOT_HELD")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "180.01" }))).toBe("EXPENSE_CUSTODY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "0" }))).toBe("EXPENSE_CUSTODY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "12.505" }))).toBe("EXPENSE_CUSTODY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "abc" }))).toBe("EXPENSE_CUSTODY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY" }))).toBe("EXPENSE_CUSTODY_INVALID")
+                expect(await refusal(pay(id, ADMIN, { way: "LATER" }))).toBe("EXPENSE_PAY_WAY_INVALID")
                 expect((await paidOf(id)).status).toBe("APPROVED")
                 expect(await held()).toBe(150)
             } finally {
@@ -206,9 +219,9 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             await give(50)
             try {
                 const id = await approved()
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "100" }))).toBe("EXPENSE_CUSTODY_NOT_HELD")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "100" }))).toBe("EXPENSE_CUSTODY_NOT_HELD")
                 expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: true, held: 50 })
-                await Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "50" })
+                await pay(id, ADMIN, { way: "CUSTODY", fromCustody: "50" })
                 expect(await held(true)).toBe(500)
                 expect(await held()).toBe(0)
             } finally {
@@ -224,7 +237,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
                 const id = await approved()
                 await custodyUsed(false)
                 expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: false, held: 0 })
-                expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CUSTODY", fromCustody: "10" }))).toBe("EXPENSE_CUSTODY_OFF")
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "10" }))).toBe("EXPENSE_CUSTODY_OFF")
                 await custodyUsed(true)
                 await emptyCustody()
                 expect(await Expenses.payBackFor(id, ADMIN)).toEqual({ custody: false, held: 0 })
@@ -242,8 +255,8 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
                 const one = await approved("100.00")
                 const two = await approved("100.00")
                 const results = await Promise.allSettled([
-                    Expenses.payBack(one, ADMIN, { way: "CUSTODY", fromCustody: "100" }),
-                    Expenses.payBack(two, ADMIN, { way: "CUSTODY", fromCustody: "100" }),
+                    pay(one, ADMIN, { way: "CUSTODY", fromCustody: "100" }),
+                    pay(two, ADMIN, { way: "CUSTODY", fromCustody: "100" }),
                 ])
                 expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1)
                 expect(results.filter(r => r.status === "rejected").map(r => ((r as PromiseRejectedResult).reason as Error).message)).toEqual(["EXPENSE_CUSTODY_NOT_HELD"])
@@ -258,16 +271,23 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
     describe("only while approved, and as seen", () => {
         it("isn't paid while it waits, or once rejected", async () => {
             const { id } = await Expenses.add(EHAB, { ...taxi })
-            expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_APPROVED")
+            expect(await refusal(pay(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_APPROVED")
             await Expenses.reject(id, ADMIN, "No receipt")
-            expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_APPROVED")
+            expect(await refusal(pay(id, ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_APPROVED")
+        })
+
+        it("is refused without when Pay back showed it, or with what isn't a time (Codex on PR 462)", async () => {
+            const id = await approved()
+            expect(await refusal(pay(id, ADMIN, { way: "CASH", seenAt: null }))).toBe("EXPENSE_CHANGED")
+            expect(await refusal(pay(id, ADMIN, { way: "CASH", seenAt: "yesterday" }))).toBe("EXPENSE_CHANGED")
+            expect((await paidOf(id)).status).toBe("APPROVED")
         })
 
         it("is refused when it changed since the dialog showed it", async () => {
             const id = await approved()
-            expect(await refusal(Expenses.payBack(id, ADMIN, { way: "CASH", seenAt: "2020-01-01T00:00:00.000Z" }))).toBe("EXPENSE_CHANGED")
+            expect(await refusal(pay(id, ADMIN, { way: "CASH", seenAt: "2020-01-01T00:00:00.000Z" }))).toBe("EXPENSE_CHANGED")
             const [{ updatedAt }] = (await db.query(`SELECT "updatedAt" FROM "Expense" WHERE id = $1`, [id])).rows
-            await Expenses.payBack(id, ADMIN, { way: "CASH", seenAt: new Date(updatedAt).toISOString() })
+            await pay(id, ADMIN, { way: "CASH", seenAt: new Date(updatedAt).toISOString() })
             expect((await paidOf(id)).status).toBe("PAID")
         })
     })
@@ -275,12 +295,12 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
     describe("who may pay one back", () => {
         it("whoever holds Pay expenses for the company, and the Super Admin; anyone else is refused", async () => {
             const id = await approved()
-            expect(await refusal(Expenses.payBack(id, LEADER, { way: "CASH" }))).toBe("FORBIDDEN")
+            expect(await refusal(pay(id, LEADER, { way: "CASH" }))).toBe("FORBIDDEN")
             expect(await refusal(Expenses.payBackFor(id, LEADER))).toBe("FORBIDDEN")
-            expect(await refusal(Expenses.payBack(id, EHAB, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
-            expect(await refusal(Expenses.payBack(id, OTHER_ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
-            expect(await refusal(Expenses.payBack(id, NOBODY, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
-            await Expenses.payBack(id, SUPER_IN_ONE, { way: "CASH" })
+            expect(await refusal(pay(id, EHAB, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(pay(id, OTHER_ADMIN, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(pay(id, NOBODY, { way: "CASH" }))).toBe("EXPENSE_NOT_FOUND")
+            await pay(id, SUPER_IN_ONE, { way: "CASH" })
             expect(await paidOf(id)).toMatchObject({ status: "PAID", paidById: null })
             expect(await logged(id)).toContain("PAY_EXPENSE sa")
         })
@@ -297,7 +317,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             const listed = (await Expenses.list(ADMIN, {})).rows.find(r => r.id === id)
             expect(listed).toMatchObject({ mayPay: true })
             expect((await Expenses.list(LEADER, {})).rows.find(r => r.id === id)).toMatchObject({ mayPay: false })
-            await Expenses.payBack(id, ADMIN, { way: "CASH" })
+            await pay(id, ADMIN, { way: "CASH" })
             const after = (await Expenses.list(ADMIN, {})).totals.paidThisMonth
             expect(after.count).toBe(before.count + 1)
             expect(Number(after.amount)).toBeCloseTo(Number(before.amount) + 40)
