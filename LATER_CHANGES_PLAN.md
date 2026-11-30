@@ -4321,3 +4321,14 @@ Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
   - **The waiting count.** The Expenses tab's count of those waiting stayed
     as the page came after one was decided, added or withdrawn. The list
     now brings the count with it, and the tab shows that one.
+- **2026-11-30:** §7.25, 25a, an expense's cost name, as built on #460:
+  - **The audit log** keeps the cost name and its details as text, not the
+    saved name's id, so an entry reads the same after the name is renamed.
+  - **The Super Admin's Cost name filter**, with no company picked, keeps
+    only the company the saved name belongs to, though another company's
+    expense is typed the same.
+  - **Saved lists' Used** shows "0 times", with no brackets, for a cost name
+    not used yet, and a task title keeps its "N times".
+  - **Add cost** checks the name and builds what it sends in two small
+    functions in `lib/expenses.ts` (`nameToSend`, `expenseBody`), and the
+    list's query in `expensesParams`, so each is tested without a browser.
