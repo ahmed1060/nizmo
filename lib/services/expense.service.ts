@@ -114,7 +114,7 @@ export class ExpenseService {
         if (draftChecked.receiptUrl) await checkReceipts([draftChecked.receiptUrl], person.companyId, isSuperAdmin(actor))
 
         return prisma.$transaction(async tx => {
-            if (await receiptTaken(tx, draftChecked.receiptUrl ? [draftChecked.receiptUrl] : [])) throw new Error("COST_RECEIPT_INVALID")
+            if (await receiptTaken(tx, draftChecked.receiptUrl ? [draftChecked.receiptUrl] : [], person.companyId)) throw new Error("COST_RECEIPT_INVALID")
             const addedById = personId(actor)
             const row = await tx.expense.create({
                 data: {
@@ -187,7 +187,7 @@ export class ExpenseService {
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
-            if (newReceipt && await receiptTaken(tx, [newReceipt])) throw new Error("COST_RECEIPT_INVALID")
+            if (newReceipt && await receiptTaken(tx, [newReceipt], before.companyId)) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt },
                 data: { amount: new Prisma.Decimal(next.amount.toFixed(2)), spentOn: asDay(next.spentOn), purpose: next.purpose, nameEntryId: next.nameEntryId, details: next.details, receiptUrl: next.receiptUrl },

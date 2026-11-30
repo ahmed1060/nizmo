@@ -10,7 +10,8 @@ import { can } from '@/lib/permissions/can'
 import { costNameOf, pendingCostsSnapshot, pendingCostsWhere } from '@/lib/services/costs-query'
 import { costsDue, namedParts } from '@/lib/costs-total'
 import { costNamed } from '@/lib/saved-lists'
-import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
+import CostsTabs from '@/components/charges/CostsTabs'
+import { costsPageTabs } from '@/lib/costs-page-tabs'
 import ChargesTab from '@/components/charges/ChargesTab'
 import CashAdvancesTab from '@/components/cash-advances/CashAdvancesTab'
 import { CashAdvanceService } from '@/lib/services/cash-advance.service'
@@ -54,19 +55,19 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const seesAdvances = can(session.user as any, 'cash_advances.view') && await CashAdvanceService.usedBy(session.user as any)
     // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or
     // pays them back; Add cost for whoever adds their own or pays them back;
-    // and, for whoever adds only their own and sees none of the rest, My costs.
+    // and My costs for whoever adds their own without the Expenses tab, the
+    // whole page or a tab of its own beside the rest (Codex on PR 460).
     const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')
     const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')
-    if (!pays && !seesCharges && !seesAdvances && !seesExpenses) {
-        if (can(session.user as any, 'expenses.add_own')) return <MyCosts />
-        redirect('/dashboard')
-    }
-    const shown: CostsTab[] = [...(pays ? ['employee' as const] : []), ...(seesCharges ? ['charges' as const] : []), ...(seesAdvances ? ['advances' as const] : []), ...(seesExpenses ? ['expenses' as const] : [])]
-    const tab = shown.find(x => x !== 'employee' && x === searchParams.tab) ?? shown[0]
+    const tabsOf = costsPageTabs({ pays, seesCharges, seesAdvances, seesExpenses, addsOwn: can(session.user as any, 'expenses.add_own') }, searchParams.tab)
+    if (tabsOf === 'mine-only') return <MyCosts />
+    if (!tabsOf) redirect('/dashboard')
+    const { shown, tab } = tabsOf
     const waiting = seesExpenses ? await ExpenseService.waitingCount(session as any, searchParams.company) : 0
     if (tab === 'charges') return <ChargesTab tabs={shown} waiting={waiting} />
     if (tab === 'advances') return <CashAdvancesTab tabs={shown} waiting={waiting} />
     if (tab === 'expenses') return <ExpensesTab tabs={shown} waiting={waiting} adds={addsExpenses} />
+    if (tab === 'mine') return <MyCosts tabs={shown} />
     const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} waiting={waiting} /> : null
 
     const { asked, page } = askedPage(searchParams.page)

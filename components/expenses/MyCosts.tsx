@@ -11,6 +11,8 @@ import { dayLabel } from '@/lib/cash-advances'
 import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/lib/expenses'
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
+import CostsHeader from '@/components/charges/CostsHeader'
+import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import { costNameOf, moneyIn, useExpenses, whyRejected } from './shared'
 
 type Tab = 'expenses' | 'tasks'
@@ -22,9 +24,11 @@ type Tab = 'expenses' | 'tasks'
  * and what was paid back this month. One waiting may be changed or withdrawn
  * by whoever added it, Withdraw asking in place; a rejected one says why, and
  * who rejected it and when. Each list a page at a time, its totals summed by
- * the server over all of it (Codex on PR 460).
+ * the server over all of it (Codex on PR 460). Given the Costs page's other
+ * tabs, it's the last of them, under the Costs header, for whoever sees
+ * another tab but not Expenses (Codex on PR 460).
  */
-export default function MyCosts() {
+export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
     const { t, locale } = useLanguage()
     const viewer = useViewer()
     const money = moneyIn(locale, t('egp'))
@@ -105,13 +109,16 @@ export default function MyCosts() {
         />
     )
 
+    const addButton = data ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button> : undefined
+
     return (
         <Page>
-            <PageHeader
-                title={t('my_costs_title')}
-                subtitle={t('my_costs_subtitle')}
-                action={data ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button> : undefined}
-            />
+            {tabs.length > 1
+                ? <>
+                    <CostsHeader action={addButton} />
+                    <CostsTabs current="mine" tabs={tabs} />
+                </>
+                : <PageHeader title={t('my_costs_title')} subtitle={t('my_costs_subtitle')} action={addButton} />}
             <Tabs<Tab>
                 label={t('my_costs_tabs_label')}
                 idPrefix="my-costs"
