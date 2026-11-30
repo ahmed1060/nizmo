@@ -4473,3 +4473,21 @@ over it is refused.
   again whether What's new is on.
 - **2026-11-30:** §7.28, the owner asked for it: costs added to a task at
   once may total 10,000,000, up from 10,000.
+- **2026-11-30:** §7.25, step 25b-2, on the next payslip, as built:
+  - **Which month:** the payroll month today falls in, by when payroll
+    closes, or the one after where that one is approved or paid, as a salary
+    advance's first installment is found. Kept on the expense, and Pay back
+    says it: "Added to November's payslip as Expenses paid back. Marked paid
+    once November's payroll is approved." Offered only where the company has
+    Payroll and whose it is still works there.
+  - **Until then,** it stays approved, with "On November's payslip" under
+    its cost name, and can't be paid back another way: Pay back isn't
+    offered for it again.
+  - **On the payslip:** one line with the additions, Expenses paid back, for
+    all of theirs that month takes: its own and any from a month before.
+    After the payroll deductions, so it's never taxed, and after a debt's
+    recovery, so it's paid to them in full. Not on the payslip of someone
+    left out of the month: the next month takes it.
+  - **Approving the month** marks each it took paid, that day, and tells
+    whose it is, "Your expense was paid back."; the audit log counts them. An
+    approved month shows the line as it was approved.
