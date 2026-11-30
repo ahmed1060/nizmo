@@ -5988,4 +5988,13 @@ export const en = {
         count_files_few: "{n} files",
         count_files_many: "{n} files",
         count_files_other: "{n} files",
+        // The version label (LATER_CHANGES_PLAN.md §7.27; DESIGN.md §5.5).
+        version_title: "Version {n}",
+        version_preview: "Preview",
+        version_tip: "Released {day}, code {code}",
+        version_preview_tip: "Built {day}, code {code}",
+        version_released: "Released {day}",
+        version_built: "Built {day}",
+        version_code: "Code {code}",
+        version_whats_new: "What's new",
 };

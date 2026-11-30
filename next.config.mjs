@@ -25,6 +25,9 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     poweredByHeader: false,
+    // The day this build was made, for the version label (LATER_CHANGES_PLAN.md
+    // §7.27): kept with each production release the first time it runs.
+    env: { NIZMO_BUILT_AT: new Date().toISOString() },
     images: {
         remotePatterns: [
             {

@@ -5956,4 +5956,13 @@ export const ar = {
         count_files_few: "{n} ملفات",
         count_files_many: "{n} ملفًا",
         count_files_other: "{n} ملف",
+        // The version label (LATER_CHANGES_PLAN.md §7.27; DESIGN.md §5.5).
+        version_title: "الإصدار {n}",
+        version_preview: "معاينة",
+        version_tip: "صدر في {day}، الرمز {code}",
+        version_preview_tip: "بُني في {day}، الرمز {code}",
+        version_released: "صدر في {day}",
+        version_built: "بُني في {day}",
+        version_code: "الرمز {code}",
+        version_whats_new: "ما الجديد",
 };

@@ -5,6 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import LanguageToggleButton from '@/components/LanguageToggleButton'
 import ThemeToggleButton from '@/components/ThemeToggleButton'
 import { SignInSignature } from '@/components/PoweredBy'
+import VersionLabel from '@/components/VersionLabel'
 
 /**
  * The sign-in screen (DESIGN.md §5.5, Sign-in), the one screen with no app
@@ -40,6 +41,8 @@ export function SignInScreen({ title, subtitle, children }: { title: string; sub
                     <a href="/privacy">{t('privacy_policy')}</a>
                     <a href="/terms">{t('terms_of_service')}</a>
                 </div>
+                {/* Which release this is, before anyone signs in, to read out when they can't (LATER_CHANGES_PLAN.md §7.27). */}
+                <VersionLabel className="ui-signin-version" />
                 <div className="ui-signin-switches">
                     <ThemeToggleButton variant="inline" />
                     <LanguageToggleButton />
