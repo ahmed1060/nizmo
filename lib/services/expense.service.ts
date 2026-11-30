@@ -20,6 +20,7 @@ import { companyHasModule } from "./company-package"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { payrollMonthOfKey } from "@/lib/salary-advance"
 import { payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
+import { ownerIn } from "@/lib/owners"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md
@@ -317,7 +318,7 @@ export class ExpenseService {
     private static async payable(id: string, actor: ExpenseActor) {
         const r = await prisma.expense.findUnique({
             where: { id },
-            select: { id: true, companyId: true, userId: true, amount: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true, status: true } } },
+            select: { id: true, companyId: true, userId: true, amount: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } } },
         })
         const scope = r && { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }
         if (!r || !scope || (!can(actor.user, "expenses.pay", scope) && !can(actor.user, "expenses.approve", scope))) throw new Error("EXPENSE_NOT_FOUND")
@@ -329,10 +330,11 @@ export class ExpenseService {
      * The payroll month one would be added to on the next payslip
      * (LATER_CHANGES_PLAN.md §7.25, 25b-2): the payroll month today falls in,
      * by when payroll closes, or the one after where that one is approved or
-     * paid. None where the company hasn't Payroll, or whose it is no longer
-     * works there.
+     * paid. None where the company hasn't Payroll, whose it is no longer
+     * works there, or is an owner that month, as owners aren't on payroll
+     * (§7.3; Codex on PR 465).
      */
-    private static async payslipMonthOf(db: Db, companyId: string, owner: { status: string }): Promise<PayrollMonthOf | null> {
+    private static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }): Promise<PayrollMonthOf | null> {
         if (owner.status === "ARCHIVED") return null
         if (!(await companyHasModule(companyId, "PAYROLL", db))) return null
         const company = await db.company.findUnique({ where: { id: companyId }, select: { timezone: true } })
@@ -345,7 +347,8 @@ export class ExpenseService {
             where: { companyId, year: thisMonth.year, month: thisMonth.month, status: { in: ["APPROVED", "PAID"] } },
             select: { id: true },
         })
-        return payslipMonthFor(thisMonth, !!approved)
+        const month = payslipMonthFor(thisMonth, !!approved)
+        return ownerIn(owner.ownerPeriods, `${month.year}-${String(month.month).padStart(2, "0")}`) ? null : month
     }
 
     /**
@@ -415,7 +418,7 @@ export class ExpenseService {
      * paid. A month approved meanwhile passes it to the next. Refused where
      * the company hasn't Payroll or whose it is no longer works there.
      */
-    private static async addToPayslip(r: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; user: { status: string } }, session: ExpenseActor, seen: Date): Promise<void> {
+    private static async addToPayslip(r: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; user: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] } }, session: ExpenseActor, seen: Date): Promise<void> {
         await prisma.$transaction(async tx => {
             // After any approval under way: it's then read as approved, and the next month is named (Codex on PR 465).
             const { ExpensePayslipService } = await import("./expense-payslip.service")

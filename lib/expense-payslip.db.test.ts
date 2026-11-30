@@ -154,6 +154,20 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
             expect(await stateOf(hana)).toMatchObject({ status: "APPROVED", way: null, year: null })
         })
 
+        it("offers no payslip to an owner that month, as owners aren't on payroll, and refuses one (Codex on PR 465)", async () => {
+            const id = await approved("e2", "70.00")
+            await db.query(`INSERT INTO "OwnerPeriod"(id, "userId", "startsAt") VALUES ('own', 'e2', '2026-10-31T22:00:00Z')`)
+            try {
+                expect((await Expenses.payBackFor(id, AMAL())).payslip).toBeNull()
+                expect(await refusal(pay(id, "PAYSLIP"))).toBe("EXPENSE_PAYSLIP_UNAVAILABLE")
+                // Paid back another way instead.
+                await pay(id, "CASH")
+                expect(await stateOf(id)).toMatchObject({ status: "PAID", way: "CASH" })
+            } finally {
+                await db.query(`DELETE FROM "OwnerPeriod" WHERE id = 'own'`)
+            }
+        })
+
         it("adds it once, for the month it named; it stays approved, and can't be paid another way", async () => {
             const id = await approved("e1", "180.00")
             await pay(id, "PAYSLIP")
