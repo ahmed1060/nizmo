@@ -14,6 +14,8 @@ import { closeDateOf, lastDayOf, monthKeyOf, nextMonth } from "@/lib/payroll-per
 import { PayrollPeriodService } from "./payroll-period.service"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
+import { ExpensePayslipService } from "./expense-payslip.service"
+import type { ExpensesRepaid } from "@/lib/expense-payslip"
 import { deductionsKept, peopleKept, peopleStored, rulesFor, type PayrollDeductionRule, type PersonDeductionSetting } from "@/lib/payroll-deductions"
 import { calendarDateStr, startOfDayIn, startOfMonthIn } from "@/lib/time"
 import { notOwnerIn } from "@/lib/owners"
@@ -113,6 +115,9 @@ export class PayrollRunService {
         // And the salary advances' installments it took, as its payslips keep
         // them (§7.5, step 4): the count on each has moved on since.
         installmentsKept?: Map<string, AdvanceInstallment[]>,
+        // And the expenses it pays back (§7.25, 25b-2): what an approved month
+        // paid, as its payslips keep it, or what approval holds.
+        expensesKept?: Map<string, ExpensesRepaid>,
     ) {
         const { timeZone, payrollDay, debtRecoveryPercent, attendancePayrollFrom } = await this.policy(companyId, db)
         const people = await this.peopleFor(companyId, `${year}-${String(month).padStart(2, "0")}`)
@@ -133,6 +138,8 @@ export class PayrollRunService {
         // (LATER_CHANGES_PLAN.md §7.5, step 4), through the caller's
         // transaction: approval's holds them.
         const installments = installmentsKept ?? await SalaryAdvanceRepayService.dueIn(companyId, year, month, db)
+        // Their expenses added to a payslip, this month's and any before (§7.25, 25b-2).
+        const expenses = expensesKept ?? await ExpensePayslipService.dueIn(companyId, year, month, db)
 
         // Everything still owed, and the moment after which a debt has not come
         // due yet — computed in the company's calendar, because a UTC month end
@@ -218,6 +225,7 @@ export class PayrollRunService {
                     ...(attendanceReachesPayroll && attendance.has(user.id) ? { attendance: attendance.get(user.id) } : {}),
                     payrollDeductions: rulesFor(payrollDeductions, personDeductions.get(user.id)),
                     advanceInstallments: installments.get(user.id) ?? [],
+                    expensesRepaidMinor: expenses.get(user.id)?.amountMinor ?? 0,
                     debts: debtsByUser.get(user.id) ?? [],
                     recoveryCapPercent: debtRecoveryPercent,
                     debtsDueOnOrBefore: monthEnd,
@@ -282,8 +290,10 @@ export class PayrollRunService {
         const peopleApproved = run && run.status !== "DRAFT" ? peopleKept(run.personDeductions) : undefined
         // And the salary advances' installments it took (§7.5, step 4).
         const installmentsApproved = run && run.status !== "DRAFT" ? await SalaryAdvanceRepayService.keptIn(run.id) : undefined
+        // And the expenses it paid back (§7.25, 25b-2).
+        const expensesApproved = run && run.status !== "DRAFT" ? await ExpensePayslipService.keptIn(run.id) : undefined
         const [{ register, refused, payrollDay, attendance, timeZone, period }, discrepanciesOpen, previous, debts] = await Promise.all([
-            this.compute(companyId, year, month, prisma, recorded, deductionsApproved, peopleApproved, installmentsApproved),
+            this.compute(companyId, year, month, prisma, recorded, deductionsApproved, peopleApproved, installmentsApproved, expensesApproved),
             // Owed whether or not attendance reaches payroll now: a run approved
             // with it keeps producing these after the switch is stopped.
             prisma.attendanceDiscrepancy.count({ where: { companyId, resolvedAt: null } }),
@@ -693,11 +703,15 @@ export class PayrollRunService {
                 // worked out (§7.5, step 4), so another month approved meanwhile
                 // can't take the same installment.
                 await SalaryAdvanceRepayService.hold(tx, companyId)
+                // And the expenses waiting for a payslip (§7.25, 25b-2), read once
+                // here, so what the payslips pay is exactly what's marked paid.
+                await ExpensePayslipService.hold(tx, companyId)
+                const expensesDue = await ExpensePayslipService.dueIn(companyId, year, month, tx)
                 // The deductions it's approved with, kept with it (PR 440).
                 const deductions = await PayrollDeductionService.rules(companyId, tx)
                 // And each person's own, read in the same transaction (PR 442).
                 const personSettings = await PersonDeductionService.settings(companyId, tx)
-                const { register: final, payrollDay } = await this.compute(companyId, year, month, tx, reaches, deductions, personSettings)
+                const { register: final, payrollDay } = await this.compute(companyId, year, month, tx, reaches, deductions, personSettings, undefined, expensesDue)
                 // The register being approved, read again here, can hold somebody the
                 // one read before didn't, such as someone put back on the payroll
                 // meanwhile: their days are checked too (review on PR 276). Found
@@ -772,6 +786,9 @@ export class PayrollRunService {
                 // last marking it repaid (§7.5, step 4).
                 const salaryAdvances = await SalaryAdvanceRepayService.count(tx, run.payslips)
 
+                // The expenses it paid back, marked paid, whose they are told (§7.25, 25b-2).
+                const expensesPaid = await ExpensePayslipService.markPaid(tx, expensesDue, run.payslips, new Date(), { year, month })
+
                 // A net that floored at zero leaves money the deductions could not
                 // take. It becomes a debt here rather than at draft time, because
                 // until approval the figure is still moving and a debt that changes
@@ -822,6 +839,7 @@ export class PayrollRunService {
                         attendance: reaches ? { entries: entries?.written ?? 0, overtimeRejected, daysLocked } : null,
                         settlementsCarried: carriedSettlements.count,
                         salaryAdvances,
+                        expensesPaid,
                         pendingAcknowledged: final.pendingDecisions.map(p => p.name),
                     },
                 })

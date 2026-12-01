@@ -21,6 +21,7 @@ import { payableWindows, undecidedDays, employedWholeMonth, type MonthTimeline }
 import { planRecovery, recoveryLabel, DEBT_RECOVERY_SOURCE, FULL_RECOVERY_PERCENT, type RecoverableDebt } from "./debt-recovery"
 import { deductionLines, type PayrollDeductionRule } from "./payroll-deductions"
 import { installmentLabel, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "./salary-advance-repay"
+import { EXPENSE_SOURCE, EXPENSES_LINE_LABEL } from "./expense-payslip"
 
 /** A payslip line, plus where it came from, so a disputed figure is traceable. */
 export interface RegisterLine extends PayslipLine {
@@ -80,6 +81,13 @@ export interface PersonMonth {
      * deductions and before a debt's recovery. Absent or empty takes none.
      */
     advanceInstallments?: AdvanceInstallment[]
+    /**
+     * What this month pays them back for their expenses (LATER_CHANGES_PLAN.md
+     * §7.25, 25b-2): one line, Expenses paid back, with the additions, after
+     * the payroll deductions and a debt's recovery, so it's never taxed and
+     * paid in full. Absent or 0 adds none.
+     */
+    expensesRepaidMinor?: Minor
     /** What this person still owes, for recovery out of this month's net. */
     debts?: RecoverableDebt[]
     /** The company's cap, as a percentage of net. Absent means the whole net. */
@@ -258,6 +266,20 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
                 sortOrder: order++,
             })
         }
+    }
+
+    // Their expenses paid back (§7.25, 25b-2): money of theirs, not pay, so
+    // after the payroll deductions, never taxed, and after recovery, never
+    // taken back. Not for someone left out of the month: the next month pays it.
+    if (!person.exclusion && (person.expensesRepaidMinor ?? 0) > 0) {
+        lines.push({
+            kind: "EARNING",
+            label: EXPENSES_LINE_LABEL,
+            amountMinor: person.expensesRepaidMinor!,
+            source: EXPENSE_SOURCE,
+            sourceId: null,
+            sortOrder: order++,
+        })
     }
 
     return {

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { EXPENSE_SOURCE, salaryPaidOf } from "@/lib/expense-payslip"
 import type { Prisma } from "@prisma/client"
 import { previewSettlement, endOfContractInstant } from "@/lib/employment"
 import { toMajor, toMinor, valueDaysIn } from "@/lib/payroll"
@@ -156,6 +157,8 @@ export class SettlementService {
                 netAmount: true,
                 excluded: true,
                 payrollRun: { select: { status: true } },
+                // Expenses it paid back, their own money, not salary (§7.25, 25b-2; Codex on PR 465).
+                lines: { where: { source: EXPENSE_SOURCE }, select: { amount: true } },
             },
         })
 
@@ -176,7 +179,8 @@ export class SettlementService {
         // recorded decision that nothing went out — a fact, not a guess.
         if (payslip.excluded) return { source: "PAYSLIP", minor: 0 }
 
-        return { source: "PAYSLIP", minor: toMinor(payslip.netAmount.toString()) }
+        const expensesMinor = payslip.lines.reduce((sum, l) => sum + toMinor(l.amount.toString()), 0)
+        return { source: "PAYSLIP", minor: salaryPaidOf(toMinor(payslip.netAmount.toString()), expensesMinor) }
     }
 
     /**

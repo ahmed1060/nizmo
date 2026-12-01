@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import type { ExpensePage, ExpenseRow, OwnTaskCostPage, ReceiptRule } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
+import { payslipMonthName } from '@/lib/expense-payslip'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -74,6 +75,7 @@ export const REFUSAL_KEYS: Record<string, TranslationKey> = {
     EXPENSE_NOT_APPROVED: 'expenses_err_already_decided',
     EXPENSE_CUSTODY_NOT_HELD: 'expenses_err_custody_not_held',
     EXPENSE_CUSTODY_INVALID: 'expenses_err_custody_invalid',
+    EXPENSE_PAYSLIP_UNAVAILABLE: 'expenses_err_payslip_unavailable',
 }
 
 /** The refusal in the page's language where the screen has words for it, else as the server said it. */
@@ -99,10 +101,20 @@ export function costNameOf(expense: { purpose: string; details: string | null })
 
 /**
  * How and when a paid one was paid back (25b-1): "Paid back in cash, 30 Nov
- * 2026", "from custody", or "120.00 EGP from custody, 60.00 EGP in cash".
+ * 2026", "from custody", or "120.00 EGP from custody, 60.00 EGP in cash";
+ * on a payslip (25b-2), "Paid back on November's payslip, 30 Nov 2026", and
+ * before that month's payroll is approved, "On November's payslip". Null for
+ * one not paid back nor waiting for a payslip.
  */
-export function paidHow(t: (key: TranslationKey) => string, expense: Pick<ExpenseRow, 'amount' | 'payWay' | 'fromCustody' | 'paidOn'>, money: (n: number | string) => string, locale: string): string {
+export function paidHow(t: (key: TranslationKey) => string, expense: Pick<ExpenseRow, 'amount' | 'payWay' | 'fromCustody' | 'paidOn' | 'status' | 'payslip'>, money: (n: number | string) => string, locale: string): string | null {
     const day = expense.paidOn ? dayLabel(expense.paidOn, locale) : ''
+    if (expense.payWay === 'PAYSLIP' && expense.payslip) {
+        const month = payslipMonthName(expense.payslip, locale)
+        return expense.status === 'PAID'
+            ? t('expenses_paid_PAYSLIP').replace('{month}', month).replace('{date}', day)
+            : expense.status === 'APPROVED' ? t('expenses_on_payslip').replace('{month}', month) : null
+    }
+    if (expense.status !== 'PAID') return null
     const custody = Number(expense.fromCustody ?? 0)
     const cash = Math.round((Number(expense.amount) - custody) * 100) / 100
     if (expense.payWay === 'CUSTODY' && cash > 0) {

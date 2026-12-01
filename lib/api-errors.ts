@@ -293,7 +293,10 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     // Paying one back (LATER_CHANGES_PLAN.md §7.25, 25b-1).
     EXPENSE_ALREADY_PAID: { status: 409, message: "This expense was paid back meanwhile." },
     EXPENSE_NOT_APPROVED: { status: 409, message: "Only an approved expense is paid back." },
-    EXPENSE_PAY_WAY_INVALID: { status: 400, message: "Say how it's paid back: from custody or in cash." },
+    EXPENSE_PAY_WAY_INVALID: { status: 400, message: "Say how it's paid back: from custody, in cash or on the next payslip." },
+    // On the next payslip (§7.25, 25b-2).
+    EXPENSE_PAYSLIP_UNAVAILABLE: { status: 409, message: "It can't be added to a payslip now: the company has no payroll, or they no longer work here." },
+    EXPENSE_PAYSLIP_CHANGED: { status: 409, message: "An expense on this payroll changed meanwhile. Please approve it again." },
     EXPENSE_CUSTODY_INVALID: { status: 400, message: "What custody pays is more than 0, no more than the expense, to the piastre." },
     EXPENSE_CUSTODY_NOT_HELD: { status: 409, message: "That's more than they hold in custody now." },
     EXPENSE_CUSTODY_OFF: { status: 409, message: "The company doesn't use custody, so it's paid back in cash." },

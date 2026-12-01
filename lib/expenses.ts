@@ -75,19 +75,26 @@ export function custodyPartOf(raw: unknown, amount: number, held = Infinity): nu
     return cents / 100
 }
 
+/** What Pay back offers: custody, and how much they hold; and the next payslip, which month's, or none (25b-2). */
+export type PayOffer = { custody: boolean; held: number; payslip: { year: number; month: number } | null }
+
 /**
  * What Pay back offers, read from the server's answer: custody, and how much
- * they hold. Null for anything else, as a failed load, so it's never taken
- * as holding none (Codex on PR 462).
+ * they hold, and the payslip's month. Null for anything else, as a failed
+ * load, so it's never taken as holding none (Codex on PR 462).
  */
-export function payOfferOf(body: unknown): { custody: boolean; held: number } | null {
-    const data = (body as { data?: { custody?: unknown; held?: unknown } } | null)?.data
+export function payOfferOf(body: unknown): PayOffer | null {
+    const data = (body as { data?: { custody?: unknown; held?: unknown; payslip?: unknown } } | null)?.data
     if (!data || typeof data.custody !== "boolean" || typeof data.held !== "number" || !Number.isFinite(data.held)) return null
-    return { custody: data.custody, held: data.held }
+    const p = data.payslip as { year?: unknown; month?: unknown } | null | undefined
+    const payslip = p && Number.isInteger(p.year) && Number.isInteger(p.month) && (p.month as number) >= 1 && (p.month as number) <= 12
+        ? { year: p.year as number, month: p.month as number }
+        : null
+    return { custody: data.custody, held: data.held, payslip }
 }
 
-/** How one is paid back: from their custody, or in cash. */
-export type PayBackWay = "CUSTODY" | "CASH"
+/** How one is paid back: from their custody, in cash, or on the next payslip (25b-2). */
+export type PayBackWay = "CUSTODY" | "CASH" | "PAYSLIP"
 
 /**
  * Pay back while it's open (Codex on PR 462): which one it's for, what it
@@ -97,7 +104,7 @@ export type PayBackWay = "CUSTODY" | "CASH"
  */
 export type PayBackState = {
     shown: string | null
-    offer: { custody: boolean; held: number } | null
+    offer: PayOffer | null
     failed: boolean
     way: PayBackWay
     typed: string
@@ -109,7 +116,7 @@ export const PAY_BACK_CLOSED: PayBackState = { shown: null, offer: null, failed:
 export type PayBackEvent =
     | { type: "open"; id: string }
     | { type: "close" }
-    | { type: "loaded"; id: string; offer: { custody: boolean; held: number }; amount: number }
+    | { type: "loaded"; id: string; offer: PayOffer; amount: number }
     | { type: "failed"; id: string }
     | { type: "retry" }
     | { type: "way"; way: PayBackWay }
@@ -134,7 +141,8 @@ export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackSt
         case "retry":
             return { ...state, offer: null, failed: false, tries: state.tries + 1 }
         case "way":
-            return { ...state, way: event.way }
+            // The payslip only where it's offered.
+            return event.way === "PAYSLIP" && !state.offer?.payslip ? state : { ...state, way: event.way }
         case "typed":
             return { ...state, typed: event.typed }
     }
@@ -148,6 +156,7 @@ export function payBackPart(state: PayBackState, amount: number): number | null 
 /** Whether Pay back may pay: this opening's offer loaded, and the way picked can be used. */
 export function payBackReady(state: PayBackState, amount: number): boolean {
     if (!state.shown || !state.offer || state.failed) return false
+    if (state.way === "PAYSLIP") return !!state.offer.payslip
     return state.way === "CASH" || payBackPart(state, amount) !== null
 }
 
@@ -263,6 +272,8 @@ export type ExpenseRow = {
     paidAt: string | null
     /** The day it was paid back, by the company's clock. */
     paidOn: string | null
+    /** On a payslip (25b-2): the payroll month it's added to, or was paid on. */
+    payslip: { year: number; month: number } | null
     paidByName: string | null
 }
 

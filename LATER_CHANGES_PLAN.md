@@ -4473,3 +4473,50 @@ over it is refused.
   again whether What's new is on.
 - **2026-11-30:** §7.28, the owner asked for it: costs added to a task at
   once may total 10,000,000, up from 10,000.
+- **2026-11-30:** §7.25, step 25b-2, on the next payslip, as built:
+  - **Which month:** the payroll month today falls in, by when payroll
+    closes, or the one after where that one is approved or paid, as a salary
+    advance's first installment is found. Kept on the expense, and Pay back
+    says it: "Added to November's payslip as Expenses paid back. Marked paid
+    once November's payroll is approved." Offered only where the company has
+    Payroll and whose it is still works there.
+  - **Until then,** it stays approved, with "On November's payslip" under
+    its cost name, and can't be paid back another way: Pay back isn't
+    offered for it again.
+  - **On the payslip:** one line with the additions, Expenses paid back, for
+    all of theirs that month takes: its own and any from a month before.
+    After the payroll deductions, so it's never taxed, and after a debt's
+    recovery, so it's paid to them in full. Not on the payslip of someone
+    left out of the month: the next month takes it.
+  - **Approving the month** marks each it took paid, that day, and tells
+    whose it is, "Your expense was paid back."; the audit log counts them. An
+    approved month shows the line as it was approved.
+- **2026-12-01:** §7.25, step 25b-2, Codex's review on #465, one finding:
+  - **Added while a month is approved.** Add to the payslip and approving
+    payroll take one lock of the company's, so one waits for the other: one
+    added just as its month is approved then sees it approved and goes to
+    the month after, never to a month already approved without it. And one
+    a later month paid, its own having passed it on, keeps the month that
+    paid it, so the list names the payslip it was on.
+  - **Not for an owner.** Owners aren't on payroll (§7.3), so the payslip
+    isn't offered, and is refused, for one who's an owner in the month it
+    would be added to: they're paid back from custody or in cash.
+- **2026-12-01:** §7.25, step 25b-2, Codex's second pass on #465, one more
+  finding:
+  - **Not for someone removed.** A removed account isn't on payroll either,
+    so the payslip isn't offered, and is refused, for one, as for one whose
+    contract has ended: they're paid back from custody or in cash.
+- **2026-12-01:** §7.25, step 25b-2, Codex's third pass on #465, one more
+  finding:
+  - **Left payroll after it was added.** One added to a payslip whose
+    owner then left payroll (removed, their contract ended, or made an
+    owner for that month) is no longer waiting for a payslip that can pay
+    it: Pay back is offered for it again, from custody or in cash, under the
+    same lock as approving payroll, and paying it so forgets the payslip's
+    month.
+- **2026-12-01:** §7.25, step 25b-2, Codex's fourth pass on #465, one more
+  finding:
+  - **Not salary, at a contract's end.** A final settlement takes what the
+    leaving month's paid payslip paid as salary already paid. Expenses paid
+    back on it are their own money, not salary, so they're left out of that:
+    the settlement never takes a reimbursement back.

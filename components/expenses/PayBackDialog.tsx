@@ -9,6 +9,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
+import { payslipMonthName } from '@/lib/expense-payslip'
 
 type Way = PayBackWay
 
@@ -68,6 +69,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
     const ready = payBackReady(state, amount)
     const rest = part === null ? null : Math.round((amount - part) * 100) / 100
     const first = (name: string) => name.split(' ')[0] || name
+    const month = offer?.payslip ? payslipMonthName(offer.payslip, locale) : null
 
     const pay = async () => {
         if (!expense || !ready) return
@@ -84,7 +86,9 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
             showToast(text, 'error')
             return
         }
-        showToast(expense.userId === viewerId ? t('expenses_paid_own_toast') : t('expenses_paid_toast').replace('{name}', first(expense.personName)), 'success')
+        showToast(way === 'PAYSLIP' && month
+            ? t('expenses_payslip_toast').replace('{month}', month)
+            : expense.userId === viewerId ? t('expenses_paid_own_toast') : t('expenses_paid_toast').replace('{name}', first(expense.personName)), 'success')
         onPaid()
         onClose()
     }
@@ -99,7 +103,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                 <Button onClick={close} disabled={busy}>{t('cancel')}</Button>
                 <Button variant="primary" busy={busy} aria-disabled={!ready || undefined}
                     onClick={() => { if (ready) void action.run('pay', pay) }}>
-                    {t('expenses_pay_confirm')}
+                    {way === 'PAYSLIP' ? t('expenses_pay_confirm_payslip') : t('expenses_pay_confirm')}
                 </Button>
             </>}
         >
@@ -122,9 +126,12 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                                 options={[
                                     ...(offer.custody ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
                                     { value: 'CASH' as const, label: t('expenses_pay_way_CASH') },
+                                    ...(offer.payslip ? [{ value: 'PAYSLIP' as const, label: t('expenses_pay_way_PAYSLIP') }] : []),
                                 ]}
                                 hint={way === 'CUSTODY'
                                     ? t('expenses_pay_holds').replace('{name}', first(expense.personName)).replace('{amount}', money(offer.held))
+                                    : way === 'PAYSLIP' && month
+                                    ? t('expenses_pay_payslip_hint').replaceAll('{month}', month)
                                     : t('expenses_pay_cash_hint')}
                             />
                             {way === 'CUSTODY' && (

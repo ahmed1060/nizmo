@@ -82,7 +82,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const what = (r: ExpenseRow) => <>
         {costNameOf(r)}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
-        {r.status === 'PAID' && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
+        {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
