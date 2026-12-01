@@ -2935,7 +2935,7 @@ the 24 previews started since 28 September were ended with the button.
    end it, nothing changes: the page stays, and so does every question.
 7. One PR, after #450.
 
-### 7.24 A task's check-in as the day's first fingerprint (Proposed)
+### 7.24 A task's check-in as the day's first fingerprint (Decided)
 
 The owner, 28 November, brainstorming: "For locations sent in the tasks
 when a user check in, if the location is auto marked correct, I want to
@@ -2989,26 +2989,35 @@ in the company's settings turns it on or off.
    their attendance, at what time.
 8. **Not for owners** (§7.3), or anyone attendance doesn't count.
 
-**Open, for the owner:**
-1. **The check-out:** with a first fingerprint only, the day stays
-   incomplete, and the policy's rule for a missing check-out applies.
-   Should the day's last Correct task check-in count as the check-out
-   when there's no other?
-2. **A closed payroll month:** a location marked Correct once its month
-   is frozen or approved: nothing changes, or marked Correct only while
-   the month is open?
-3. **Who may mark it Correct:** marking it now changes attendance, and
-   perhaps pay. The task's reviewer, as now, or only with an attendance
-   permission too?
-4. **A day off, a holiday, approved leave, or a mission that day:** does
-   a task check-in still count, as a day worked, or not?
-5. **The company's automatic location check turned off:** nothing is
-   then Correct on its own, so only a reviewer's mark would count. Is
-   that as meant?
-6. **Who it's for:** everyone in the company, or only some, such as
-   those who work outside? Everyone is suggested to start with.
-7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
-   As meant, when the employee went straight to the client?
+**Decided by the owner (1 December):**
+1. **The check-out:** yes. On a day with no other punch, the earliest
+   Correct task check-in is the first fingerprint and the latest is the
+   check-out. With only one, the day stays incomplete, and the policy's
+   rule for a missing check-out applies.
+2. **A closed payroll month:** approving a month's payroll waits, as it
+   does for attendance days not settled, while any day with no punch has a
+   task check-in still waiting for its reviewer: its task not reviewed yet,
+   or its location left to the reviewer by the automatic check. Marked
+   Correct, it counts; marked Wrong, the day is settled as any day with no
+   punch, by a deduction or an excuse. A day with a punch of its own, or a
+   check-in already marked, doesn't hold approval up. Once the month is
+   approved, nothing changes it, as now.
+3. **Who may mark it Correct:** the task's reviewer, as now; the audit log
+   records who.
+4. **A day off, a holiday, approved leave or a mission that day:** the task
+   check-in doesn't count; the day stays as it is.
+5. **The automatic location check turned off:** as meant. Nothing is
+   Correct on its own then, so a task check-in counts only once its
+   reviewer marks it Correct.
+6. **Who it's for:** everyone whose attendance counts, by the company's
+   switch; not owners (§7.3).
+7. **Lateness:** read as any fingerprint, so a 10:00 task check-in with a
+   9:00 start is an hour late; the day can still be excused.
+
+**Steps:** DESIGN.md first (the switch, the day's "Task check-in", what
+blocks approving), then the plan's steps, then code, each with its tests
+first, a control for each rule, the flows on a scratch database and the web
+audit.
 
 ### 7.25 A cost with no task (Approved)
 
@@ -4520,3 +4529,4 @@ over it is refused.
     leaving month's paid payslip paid as salary already paid. Expenses paid
     back on it are their own money, not salary, so they're left out of that:
     the settlement never takes a reimbursement back.
+- **2026-12-01:** §7.24, a task's check-in as the day's first fingerprint, decided: the owner answered its 7 questions (the last Correct one as the check-out; approving payroll waits for a no-punch day's task check-in to be marked; the task's reviewer marks it; not on a day off, holiday, leave or mission; reviewer only with the automatic check off; everyone; late as usual).
