@@ -2993,14 +2993,21 @@ in the company's settings turns it on or off.
 1. **The check-out:** yes. On a day with no other punch, the earliest
    Correct task check-in is the first fingerprint and the latest is the
    check-out. With only one, the day stays incomplete, and the policy's
-   rule for a missing check-out applies.
+   rule for a missing check-out applies. And on a day the device has only
+   one end of (the owner, 1 December: "i want to add the check-out
+   also"), a task check-in fills the other: the latest Correct one after
+   the device's last punch is the check-out, and the earliest Correct one
+   before its first punch is the check-in. A device's two ends are never
+   moved by a task check-in.
 2. **A closed payroll month:** approving a month's payroll waits, as it
    does for attendance days not settled, while any day with no punch has a
    task check-in still waiting for its reviewer: its task not reviewed yet,
-   or its location left to the reviewer by the automatic check. Marked
-   Correct, it counts; marked Wrong, the day is settled as any day with no
-   punch, by a deduction or an excuse. A day with a punch of its own, or a
-   check-in already marked, doesn't hold approval up. Once the month is
+   or its location left to the reviewer by the automatic check. So does a
+   day the device has only one end of, with a task check-in waiting that
+   could fill the other. Marked Correct, it counts; marked Wrong, the day
+   is settled as any day with no punch or a missing one, by a deduction or
+   an excuse. A day the device has both ends of, or a check-in already
+   marked, doesn't hold approval up. Once the month is
    approved, nothing changes it, as now.
 3. **Who may mark it Correct:** the task's reviewer, as now; the audit log
    records who.
@@ -3041,12 +3048,15 @@ audit.
    its key the task and the entry's time, so sending it twice keeps one.
    It mirrors the location's mark: Correct counts, Wrong never does, and
    one waiting for its reviewer waits.
-2. **Read with the day, never first.** The day's reading
-   (`lib/attendance/engine.ts`) leaves task punches out wherever the day
-   has a punch of any other kind, or is a day off, a holiday, approved
-   leave or a mission. Otherwise the earliest Correct one is the
-   check-in, the latest the check-out, and the policy reads the day as
-   any other, lateness included.
+2. **Read with the day, filling only what's missing.** The day's reading
+   (`lib/attendance/engine.ts`) leaves task punches out on a day off, a
+   holiday, approved leave or a mission, and wherever the device has both
+   ends of the day. With no other punch, the earliest Correct one is the
+   check-in and the latest the check-out. With only one other punch, a
+   task check-in fills the missing end: the latest Correct one after it
+   as the check-out, or the earliest Correct one before it as the
+   check-in. The policy then reads the day as any other, lateness
+   included.
 3. **Kept in step with the mark.** Wherever an entry's mark changes, its
    punch changes with it, in the same transaction: sent, marked by hand,
    or marked again as the task's place changes. Then the day is read
@@ -3056,8 +3066,9 @@ audit.
    Attendance tab of Company settings, off unless turned on, with a line
    on what it does. Whether it was on is kept on the punch: a punch is
    made only while it's on, so turning it off later changes no past day.
-5. **Approving waits.** A day with no punch of its own and a task
-   check-in still waiting for its reviewer is a day to settle, a kind of
+5. **Approving waits.** A day with no punch of its own, or only one end
+   of it, and a task check-in still waiting for its reviewer that could
+   fill what's missing, is a day to settle, a kind of
    its own on the list approving shows, each naming the person, the day
    and the task, linked to it.
 6. **Said where it came from:**
@@ -4638,3 +4649,4 @@ stops there, and one PR.
 - **2026-12-01:** §7.24, a task's check-in as the day's first fingerprint, decided: the owner answered its 7 questions (the last Correct one as the check-out; approving payroll waits for a no-punch day's task check-in to be marked; the task's reviewer marks it; not on a day off, holiday, leave or mission; reviewer only with the automatic check off; everyone; late as usual).
 - **2026-12-01:** §7.29, the server's refusals in the page's language, added at the owner's word: the server answers in the page's language, the shared refusals first, then the routes' own sentences.
 - **2026-12-01:** §7.24's design and steps written (24a the punch and the day, 24b approving and who's told), from the code as it is; §7.30, the home page with no one signed in, added at the owner's word.
+- **2026-12-01:** §7.24: a task check-in also fills the missing end of a day the device has only one end of (the owner: "i want to add the check-out also"), and approving waits on those days too.
