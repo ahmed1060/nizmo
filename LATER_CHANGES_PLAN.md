@@ -3019,6 +3019,67 @@ blocks approving), then the plan's steps, then code, each with its tests
 first, a control for each rule, the flows on a scratch database and the web
 audit.
 
+#### How it's built
+
+**What's there (read on 1 December):**
+- A task's sent locations aren't a table of their own: each is a
+  `LOCATION_ADDED` entry in the task's `comments`, with its time, its fix,
+  who sent it, and its mark (`CORRECT`, `WRONG`, or `UNVERIFIED` when the
+  phone's position can't tell). The automatic check marks it as it's sent,
+  and marks it again whenever the task's place changes, unless a reviewer
+  marked it by hand.
+- Marking one by hand (`TaskService.verifyLocation`) changes the entry and
+  nothing else: no audit log, nothing else is told.
+- Approving payroll already waits for days to settle (`DAYS_TO_SETTLE`,
+  `lib/services/payroll-run.service.ts`), each kind with its own list.
+
+**The design:**
+1. **A punch of its own kind.** A new punch source, Task check-in
+   (`TASK`), added to `PunchSource`, an additive migration. Each location
+   sent from a task, while the company's switch is on and the sender's
+   attendance counts, becomes one punch: its time the time it was taken,
+   its key the task and the entry's time, so sending it twice keeps one.
+   It mirrors the location's mark: Correct counts, Wrong never does, and
+   one waiting for its reviewer waits.
+2. **Read with the day, never first.** The day's reading
+   (`lib/attendance/engine.ts`) leaves task punches out wherever the day
+   has a punch of any other kind, or is a day off, a holiday, approved
+   leave or a mission. Otherwise the earliest Correct one is the
+   check-in, the latest the check-out, and the policy reads the day as
+   any other, lateness included.
+3. **Kept in step with the mark.** Wherever an entry's mark changes, its
+   punch changes with it, in the same transaction: sent, marked by hand,
+   or marked again as the task's place changes. Then the day is read
+   again, unless its payroll month is frozen or approved: there nothing
+   changes, as now.
+4. **The switch,** Task check-ins count as attendance, on the
+   Attendance tab of Company settings, off unless turned on, with a line
+   on what it does. Whether it was on is kept on the punch: a punch is
+   made only while it's on, so turning it off later changes no past day.
+5. **Approving waits.** A day with no punch of its own and a task
+   check-in still waiting for its reviewer is a day to settle, a kind of
+   its own on the list approving shows, each naming the person, the day
+   and the task, linked to it.
+6. **Said where it came from:**
+   - the attendance day shows "Task check-in" and the task's name, linked;
+   - marking a location by hand writes the audit log: who, which task,
+     from what to what;
+   - the person is told, once their check-in counts: "Your check-in on
+     {task} counted as your attendance on {day}, at {time}."
+7. **Not for owners** (§7.3), or anyone whose attendance doesn't count:
+   no punch is made for them.
+
+**Steps,** two PRs, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **24a, the punch and the day:** DESIGN.md (the switch, the day's
+   "Task check-in", the list approving shows); the migration (the punch
+   source, the switch); punches made, changed and withdrawn with the
+   mark; the day's reading; the switch on the Attendance tab; the day
+   showing where its punch came from.
+2. **24b, approving and who's told:** the days to settle approving waits
+   for; the audit log on marking; the person told; the Requests page
+   unchanged.
+
 ### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
@@ -3279,6 +3340,18 @@ digits, or one whose numbers aren't the English one's.
 1. The shared refusals and the handler, one PR.
 2. The routes' own sentences, about 63, answered the same way, by area,
    one PR or more.
+
+### 7.30 The home page with no one signed in (Decided)
+
+Found on 1 December, in the live site's errors: since 26 November, about
+once a day, the home page fails reading the signed-in person's day-off
+balance with no person to read it for. The page reads who's signed in from
+the session and doesn't check there's someone: a session whose person is
+gone (one just expired, say) gets as far as the reads and fails there.
+
+**The fix:** with no one in the session, the page sends them to sign in,
+as every other page does, before anything is read. A test that the page
+stops there, and one PR.
 
 ## Not here
 
@@ -4564,3 +4637,4 @@ digits, or one whose numbers aren't the English one's.
     the settlement never takes a reimbursement back.
 - **2026-12-01:** §7.24, a task's check-in as the day's first fingerprint, decided: the owner answered its 7 questions (the last Correct one as the check-out; approving payroll waits for a no-punch day's task check-in to be marked; the task's reviewer marks it; not on a day off, holiday, leave or mission; reviewer only with the automatic check off; everyone; late as usual).
 - **2026-12-01:** §7.29, the server's refusals in the page's language, added at the owner's word: the server answers in the page's language, the shared refusals first, then the routes' own sentences.
+- **2026-12-01:** §7.24's design and steps written (24a the punch and the day, 24b approving and who's told), from the code as it is; §7.30, the home page with no one signed in, added at the owner's word.
