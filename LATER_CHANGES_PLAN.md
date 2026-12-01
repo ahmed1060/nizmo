@@ -4514,3 +4514,9 @@ over it is refused.
     it: Pay back is offered for it again, from custody or in cash, under the
     same lock as approving payroll, and paying it so forgets the payslip's
     month.
+- **2026-12-01:** §7.25, step 25b-2, Codex's fourth pass on #465, one more
+  finding:
+  - **Not salary, at a contract's end.** A final settlement takes what the
+    leaving month's paid payslip paid as salary already paid. Expenses paid
+    back on it are their own money, not salary, so they're left out of that:
+    the settlement never takes a reimbursement back.
