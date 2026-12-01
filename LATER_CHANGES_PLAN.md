@@ -3247,6 +3247,39 @@ no migration. Expenses keep their own limit, what the column holds.
 **Steps:** one PR, with a test that a total of 10,000,000 is taken and one
 over it is refused.
 
+### 7.29 The server's refusals in the page's language (Decided)
+
+Found on 1 December, building expenses (#465): when the server refuses
+something, the message it sends is in English, so an Arabic page shows an
+English sentence. A few screens (expenses, custody) already turn the
+refusal's code into their own words; every other screen shows the
+server's sentence as it came.
+
+**How:** the server answers in the page's language, so no screen has to
+change.
+- Each refusal the server knows (`KNOWN_REFUSALS`, `lib/api-errors.ts`,
+  333 of them) gets its Arabic sentence, kept beside the English one, in
+  `lib/api-errors-ar.ts`.
+- The standard handler reads the page's language as the layout does: the
+  `NEXT_LOCALE` cookie, or the browser's language where there's none
+  (`resolveLocale`). On an Arabic page it answers in Arabic; otherwise in
+  English. The code it answers with is the same in both, so screens that
+  turn codes into their own words go on doing so.
+- The logs and the audit log keep the English, as now, so a refusal reads
+  the same whoever met it.
+- The two sentences of the step-up check (an authenticator code, or
+  two-factor to set up first) are answered the same way.
+
+**Kept as they are:** the Arabic follows the app's rules: gender-neutral
+(«يُرجى», never «اختر» or «ابحث»), Arabic digits, and "Nizmo" in Latin
+letters. A test fails on a code with no Arabic, an Arabic one with Latin
+digits, or one whose numbers aren't the English one's.
+
+**Steps:**
+1. The shared refusals and the handler, one PR.
+2. The routes' own sentences, about 63, answered the same way, by area,
+   one PR or more.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4530,3 +4563,4 @@ over it is refused.
     back on it are their own money, not salary, so they're left out of that:
     the settlement never takes a reimbursement back.
 - **2026-12-01:** §7.24, a task's check-in as the day's first fingerprint, decided: the owner answered its 7 questions (the last Correct one as the check-out; approving payroll waits for a no-punch day's task check-in to be marked; the task's reviewer marks it; not on a day off, holiday, leave or mission; reviewer only with the automatic check off; everyone; late as usual).
+- **2026-12-01:** §7.29, the server's refusals in the page's language, added at the owner's word: the server answers in the page's language, the shared refusals first, then the routes' own sentences.
