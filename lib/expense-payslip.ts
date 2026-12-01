@@ -42,3 +42,12 @@ export type ExpensesRepaid = { amountMinor: Minor; ids: string[] }
 export function payslipMonthName(m: PayrollMonthOf, locale: string): string {
     return new Date(Date.UTC(m.year, m.month - 1, 1)).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { month: "long", timeZone: "UTC" })
 }
+
+/**
+ * What a paid payslip paid as salary, for a final settlement to count as paid
+ * already: its net, less the expenses it paid back, which were their own money
+ * (Codex on PR 465). Never below nothing.
+ */
+export function salaryPaidOf(netMinor: Minor, expensesRepaidMinor: Minor): Minor {
+    return Math.max(0, netMinor - expensesRepaidMinor)
+}

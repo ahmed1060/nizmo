@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
-import { EXPENSE_SOURCE, EXPENSES_LINE_LABEL, payslipMonthFor, payslipMonthName, takenIn } from "./expense-payslip"
+import { EXPENSE_SOURCE, EXPENSES_LINE_LABEL, payslipMonthFor, payslipMonthName, salaryPaidOf, takenIn } from "./expense-payslip"
+import { readFileSync } from "node:fs"
 import { buildEntry, type PersonMonth } from "./register"
 import { timelineForMonth, type EmploymentEventRow } from "./employment"
 import type { PayrollDeductionRule } from "./payroll-deductions"
@@ -128,5 +129,17 @@ describe("on the lists", () => {
             expect(ar[key], key).toBeTruthy()
             expect(ar[key].match(/\{\w+\}/g) ?? [], key).toEqual(en[key].match(/\{\w+\}/g) ?? [])
         }
+    })
+})
+
+describe("at a contract's end", () => {
+    it("counts only the salary a paid payslip paid, never the expenses it paid back (Codex on PR 465)", () => {
+        expect(salaryPaidOf(1_018_050, 18_050)).toBe(1_000_000)
+        expect(salaryPaidOf(1_000_000, 0)).toBe(1_000_000)
+        // Its deductions took more than the pay: the reimbursement only lessened what's carried.
+        expect(salaryPaidOf(10_000, 30_000)).toBe(0)
+        const settlement = readFileSync("lib/services/settlement.service.ts", "utf8")
+        expect(settlement).toMatch(/lines: \{ where: \{ source: EXPENSE_SOURCE \}/)
+        expect(settlement).toMatch(/minor: salaryPaidOf\(toMinor\(payslip\.netAmount\.toString\(\)\), expensesMinor\)/)
     })
 })
