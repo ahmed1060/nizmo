@@ -2950,7 +2950,8 @@ be enabled or disabled in the company settings".
 **The idea:** a location sent from a task, once it's Correct, either
 automatically or marked by its reviewer, counts as the day's first
 fingerprint when that day has no other. Then the attendance policy reads
-the day as it reads any other. A Wrong location does nothing. A switch
+the day as it reads any other. (Since widened by the owner: every Correct
+one counts as a fingerprint, see the decisions below.) A Wrong location does nothing. A switch
 in the company's settings turns it on or off.
 
 **What's there already:**
@@ -2970,8 +2971,8 @@ in the company's settings turns it on or off.
    the next day. Checked at the check-in, a 10:00 task check-in would
    stand as the first fingerprint, and a terminal's 8:00 arriving after
    it would make a day of 8:00 to 10:00. Kept as a punch of its own kind,
-   from a task, and counted only when the day has no other punch, the
-   order things arrive in doesn't matter.
+   from a task, and read with the day's other punches whenever the day
+   is read, the order things arrive in doesn't matter.
 2. **The third result** counts as Wrong until its reviewer marks it
    Correct.
 3. **Marked again, undone:** a reviewer can change a location's mark at
@@ -2979,7 +2980,8 @@ in the company's settings turns it on or off.
    read again.
 4. **Its own time:** always the time the location was taken, never the
    time it was marked.
-5. **Several in a day:** the earliest Correct one.
+5. **Several in a day:** the earliest Correct one (since decided: each
+   counts as a fingerprint, see below).
 6. **The switch kept on the punch:** whether it was on when the location
    was taken, so turning it off later doesn't change past days when
    they're recalculated.
@@ -2993,21 +2995,23 @@ in the company's settings turns it on or off.
 1. **The check-out:** yes. On a day with no other punch, the earliest
    Correct task check-in is the first fingerprint and the latest is the
    check-out. With only one, the day stays incomplete, and the policy's
-   rule for a missing check-out applies. And on a day the device has only
-   one end of (the owner, 1 December: "i want to add the check-out
-   also"), a task check-in fills the other: the latest Correct one after
-   the device's last punch is the check-out, and the earliest Correct one
-   before its first punch is the check-in. A device's two ends are never
-   moved by a task check-in.
+   rule for a missing check-out applies.
+   **Then, the same day (the owner, 1 December):** every Correct task
+   check-in counts as a fingerprint, with the device's or without them:
+   the day's check-in is the earliest of them all and its check-out the
+   latest, and those between are mid-day punches. So a device's 11:00 and
+   15:00 with task check-ins at 9:00 and 19:00 read 9:00 to 19:00. They
+   count toward overtime as any fingerprint does.
 2. **A closed payroll month:** approving a month's payroll waits, as it
    does for attendance days not settled, while any day with no punch has a
    task check-in still waiting for its reviewer: its task not reviewed yet,
-   or its location left to the reviewer by the automatic check. So does a
-   day the device has only one end of, with a task check-in waiting that
-   could fill the other. Marked Correct, it counts; marked Wrong, the day
-   is settled as any day with no punch or a missing one, by a deduction or
-   an excuse. A day the device has both ends of, or a check-in already
-   marked, doesn't hold approval up. Once the month is
+   or its location left to the reviewer by the automatic check. So does
+   any day with a task check-in waiting before its first punch or after
+   its last, as marking it could move the day's check-in or check-out.
+   Marked Correct, it counts; marked Wrong, the day is read from its other
+   punches, and a day with none, or one, is settled as now, by a deduction
+   or an excuse. A check-in already marked, or one waiting between the
+   day's first and last punches, doesn't hold approval up. Once the month is
    approved, nothing changes it, as now.
 3. **Who may mark it Correct:** the task's reviewer, as now; the audit log
    records who.
@@ -3048,15 +3052,12 @@ audit.
    its key the task and the entry's time, so sending it twice keeps one.
    It mirrors the location's mark: Correct counts, Wrong never does, and
    one waiting for its reviewer waits.
-2. **Read with the day, filling only what's missing.** The day's reading
-   (`lib/attendance/engine.ts`) leaves task punches out on a day off, a
-   holiday, approved leave or a mission, and wherever the device has both
-   ends of the day. With no other punch, the earliest Correct one is the
-   check-in and the latest the check-out. With only one other punch, a
-   task check-in fills the missing end: the latest Correct one after it
-   as the check-out, or the earliest Correct one before it as the
-   check-in. The policy then reads the day as any other, lateness
-   included.
+2. **Read as any fingerprint.** The day's reading
+   (`lib/attendance/engine.ts`) takes Correct task punches with the day's
+   other punches, so its check-in is the earliest of them all and its
+   check-out the latest, and the policy reads the day as any other:
+   lateness, leaving early and overtime included. They're left out only on
+   a day off, a holiday, approved leave or a mission.
 3. **Kept in step with the mark.** Wherever an entry's mark changes, its
    punch changes with it, in the same transaction: sent, marked by hand,
    or marked again as the task's place changes. Then the day is read
@@ -3066,9 +3067,9 @@ audit.
    Attendance tab of Company settings, off unless turned on, with a line
    on what it does. Whether it was on is kept on the punch: a punch is
    made only while it's on, so turning it off later changes no past day.
-5. **Approving waits.** A day with no punch of its own, or only one end
-   of it, and a task check-in still waiting for its reviewer that could
-   fill what's missing, is a day to settle, a kind of
+5. **Approving waits.** A task check-in still waiting for its reviewer
+   before the day's first punch or after its last, which marking could
+   move, makes its day a day to settle, a kind of
    its own on the list approving shows, each naming the person, the day
    and the task, linked to it.
 6. **Said where it came from:**
@@ -4650,3 +4651,4 @@ stops there, and one PR.
 - **2026-12-01:** §7.29, the server's refusals in the page's language, added at the owner's word: the server answers in the page's language, the shared refusals first, then the routes' own sentences.
 - **2026-12-01:** §7.24's design and steps written (24a the punch and the day, 24b approving and who's told), from the code as it is; §7.30, the home page with no one signed in, added at the owner's word.
 - **2026-12-01:** §7.24: a task check-in also fills the missing end of a day the device has only one end of (the owner: "i want to add the check-out also"), and approving waits on those days too.
+- **2026-12-01:** §7.24: every Correct task check-in counts as a fingerprint, with the device's or without them, the day's earliest and latest being its check-in and check-out, overtime included (the owner); approving waits on one still waiting before the day's first punch or after its last.
