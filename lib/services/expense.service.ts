@@ -103,6 +103,19 @@ function whyNotPayable(now: { status: string; payWay?: string | null } | null): 
     return now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED"
 }
 
+type PayrollPerson = { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }
+
+/**
+ * Whether one added to a payslip can no longer be paid by it: whose it is
+ * has left payroll since, removed, their contract ended, or an owner for the
+ * month it's kept for. Pay back is then offered for it again (Codex on PR 465).
+ */
+function leftPayroll(person: PayrollPerson, kept: { payWay: string | null; paidAt: Date | null; payslipYear: number | null; payslipMonth: number | null }): boolean {
+    if (kept.payWay !== "PAYSLIP" || kept.paidAt || kept.payslipYear === null || kept.payslipMonth === null) return false
+    if (person.status === "ARCHIVED" || person.status === "DELETED") return true
+    return ownerIn(person.ownerPeriods, `${kept.payslipYear}-${String(kept.payslipMonth).padStart(2, "0")}`)
+}
+
 export class ExpenseService {
     /**
      * Adds one, waiting for approval: one's own, with Add own expenses (or
@@ -385,12 +398,18 @@ export class ExpenseService {
         await assertStepUp(session, "expenses.pay")
         if (how.way === "PAYSLIP") return this.addToPayslip(r, session, seen)
         await prisma.$transaction(async tx => {
+            // Not one added to a payslip, which its payroll pays (25b-2), unless whose it is has left payroll since:
+            // then it's paid this way instead, under approval's lock so a payroll can't pay it too (Codex on PR 465).
+            const { ExpensePayslipService } = await import("./expense-payslip.service")
+            await ExpensePayslipService.lock(tx, r.companyId)
+            const kept = await tx.expense.findUnique({ where: { id }, select: { payWay: true, paidAt: true, payslipYear: true, payslipMonth: true } })
+            const reopened = !!kept && leftPayroll(r.user, kept)
             const { count } = await tx.expense.updateMany({
-                // Not one already added to a payslip: that one is paid by its payroll (25b-2).
-                where: { id, status: "APPROVED", payWay: null, updatedAt: seen },
+                where: { id, status: "APPROVED", payWay: reopened ? "PAYSLIP" : null, paidAt: null, updatedAt: seen },
                 data: {
                     status: "PAID", payWay: how.way as "CASH" | "CUSTODY", paidAt: new Date(), paidById: personId(session),
                     fromCustody: fromCustody === null ? null : new Prisma.Decimal(fromCustody.toFixed(2)),
+                    payslipYear: null, payslipMonth: null,
                 },
             })
             if (count === 0) {
@@ -568,7 +587,7 @@ export class ExpenseService {
                 id: true, userId: true, addedById: true, amount: true, spentOn: true, purpose: true, nameEntryId: true, details: true, receiptUrl: true, status: true,
                 createdAt: true, updatedAt: true, decidedAt: true, rejectionReason: true, companyId: true,
                 payWay: true, fromCustody: true, paidAt: true, payslipYear: true, payslipMonth: true,
-                user: { select: { ...NAME, teamLeaderId: true } },
+                user: { select: { ...NAME, teamLeaderId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } },
                 addedBy: { select: NAME },
                 decidedBy: { select: NAME },
                 paidBy: { select: NAME },
@@ -600,8 +619,8 @@ export class ExpenseService {
                 rejectionReason: r.rejectionReason,
                 mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
                 mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
-                // Not one added to a payslip: its payroll pays it (25b-2).
-                mayPay: r.status === "APPROVED" && !r.payWay && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
+                // Not one added to a payslip, its payroll pays it (25b-2), unless whose it is has left payroll since (Codex on PR 465).
+                mayPay: r.status === "APPROVED" && (!r.payWay || leftPayroll(r.user, r)) && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
                 payWay: r.payWay,
                 fromCustody: r.fromCustody?.toFixed(2) ?? null,
                 paidAt: r.paidAt?.toISOString() ?? null,

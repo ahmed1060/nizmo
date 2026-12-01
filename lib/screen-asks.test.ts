@@ -107,7 +107,7 @@ const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // Paying one back, offered where the server says Pay expenses reaches it, once it's approved (25b-1).
-const EXPENSE_PAYS: Gate = { in: "lib/services/expense.service.ts", code: 'mayPay: r.status === "APPROVED" && !r.payWay && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
+const EXPENSE_PAYS: Gate = { in: "lib/services/expense.service.ts", code: 'mayPay: r.status === "APPROVED" && (!r.payWay || leftPayroll(r.user, r)) && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
 const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")

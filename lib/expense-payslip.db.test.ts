@@ -183,6 +183,26 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
             expect(rows.find(r => r.id === id)).toMatchObject({ mayPay: false, payWay: "PAYSLIP", payslip: { year: 2026, month: 11 } })
         })
 
+        it("one whose owner leaves payroll after it was added is offered Pay back again, and paid another way (Codex on PR 465)", async () => {
+            for (const [how, leave, undo] of [
+                ["removed", `UPDATE "User" SET status = 'DELETED' WHERE id = 'e2'`, `UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e2'`],
+                ["made an owner", `INSERT INTO "OwnerPeriod"(id, "userId", "startsAt") VALUES ('later', 'e2', '2026-10-31T22:00:00Z')`, `DELETE FROM "OwnerPeriod" WHERE id = 'later'`],
+            ]) {
+                const id = await approved("e2", "45.00")
+                await pay(id, "PAYSLIP")
+                const rowOf = async () => (await Expenses.list(AMAL(), {})).rows.find(r => r.id === id)
+                expect((await rowOf())?.mayPay, how).toBe(false)
+                await db.query(leave)
+                try {
+                    expect((await rowOf())?.mayPay, how).toBe(true)
+                    await pay(id, "CASH")
+                    expect(await stateOf(id), how).toMatchObject({ status: "PAID", way: "CASH", year: null, month: null, paid: true })
+                } finally {
+                    await db.query(undo)
+                }
+            }
+        })
+
         it("refuses one changed since Pay back showed it", async () => {
             const id = await approved("e1", "180.00")
             const seen = await seenOf(id)
