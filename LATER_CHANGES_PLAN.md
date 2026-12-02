@@ -3468,8 +3468,8 @@ daily.
 **Chosen here, for the owner to see:**
 - **Rejecting asks for a reason,** shown to the person, who can do it again
   and hand it in again: rejected, it goes back to In progress, with the
-  reason on the page, as long as its next one isn't due; past that, it
-  stays rejected.
+  reason on the page. Past its deadline, the dialog also asks for days to
+  redo it (§7.34); with none, it stays rejected (the owner, 2 December).
 - **A notification opens the obligation's own page,** not the list.
 - **Sorting sorts the whole list,** on the server, for obligations and
   tasks alike.
@@ -3488,6 +3488,60 @@ the flows on a scratch database with made-up people, and the web audit:
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
 4. **33d, comments and history** on an obligation's page, as a task's.
+
+### 7.34 Extending a deadline (Decided)
+
+The owner, 2 December: a button, for tasks and obligations, shown once the
+deadline is reached, to extend it, and an obligation's extension "do not
+impact the assigned deadline date for the recreation frequency"; and, as an
+obligation is rejected past its deadline, to give it days to be redone.
+Today both lock once the deadline passes: its person can't add files or
+save, and is told to see whoever assigned it.
+
+1. **Extend deadline,** on a task's or an obligation's page, only once its
+   deadline has passed and it isn't handed in or decided (Pending, In
+   progress, or reopened by a rejection). It asks how many days, 1 to 30,
+   and a reason, optional, and shows the new date before saving. The time
+   of day stays; the days are the company's. It can be extended again.
+2. **Its own date:** the deadline stays as it was set, and the extension is
+   kept beside it, "Extended to"; the lock and overdue read the extension.
+   An obligation's next repeat is worked out from its deadline, never the
+   extension. Both show: "Deadline 30 Nov, extended to 5 Dec (5 days)".
+3. **Past the next repeat:** allowed, with a warning before saving that the
+   next one will be due meanwhile (the owner).
+4. **Rejected past its deadline:** the reject dialog, with its reason, asks
+   for days to redo it, 3 unless changed. With days, it goes back to In
+   progress until then; with none, it stays rejected (§7.33).
+5. **Handed in late:** handed in after the deadline, within an extension,
+   it's handed in as any other, and marked "Handed in late" on its page
+   and on the rating screen, so whoever rates it sees it took more time.
+6. **Told and kept:** its people are told "Your deadline for {title} was
+   extended to {date}"; the audit log keeps who, by how many days and why;
+   the history (§7.33, 33d) shows it.
+7. **Its own permission,** Extend deadlines, one for tasks and one for
+   obligations, for the team or the company (the owner, apart from
+   editing). Their migration gives it to every role holding Edit tasks, or
+   Reassign obligations and move them along, at its scope.
+8. **Ask for more time,** for its person, on their own task or obligation
+   once it's past its deadline: the days and a reason, a request on the
+   Requests page; approving it extends it, by whoever may extend it.
+   A permission of its own, Ask for more time, one for tasks and one for
+   obligations, as some companies won't use it: given to no role until a
+   company gives it.
+9. **A reminder, for obligations only** (the owner): its people are told
+   once, up to a day before its deadline, while it's open: "{title} is due
+   {date}". The overnight run sends it, so it comes between a day and a
+   few hours before.
+10. **Later, with reports:** how often each person's deadlines were
+    extended, on the employee overview.
+
+**Steps,** after §7.33, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **34a:** the extension (its column on tasks and obligations, additive),
+   its permissions and their migration, the button, the rejected dialog's
+   days, Handed in late, who's told and the audit log.
+2. **34b:** Ask for more time and its permissions, on the Requests page.
+3. **34c:** the obligations' reminder.
 
 ## Not here
 
@@ -4778,3 +4832,4 @@ the flows on a scratch database with made-up people, and the web audit:
 - **2026-12-01:** §7.24: every Correct task check-in counts as a fingerprint, with the device's or without them, the day's earliest and latest being its check-in and check-out, overtime included (the owner); approving waits on one still waiting before the day's first punch or after its last.
 - **2026-12-02:** §7.31, no connection said, and §7.32, editing an obligation with a permission of its own, added at the owner's word.
 - **2026-12-02:** §7.33, obligations reviewed: 11 findings, all to be fixed in four PRs (33a repeats, notices and counts; 33b live updates; 33c the permission split, rejecting with a reason and the rest; 33d comments and history); the next repeat made at the last one's deadline, as a new one; no handing over by its person (the owner).
+- **2026-12-02:** §7.34, extending a deadline, for tasks and obligations: its own permission, allowed past the next repeat with a warning, Handed in late, Ask for more time with a permission of its own, a day-before reminder for obligations only, and how often on the employee overview later (the owner); §7.33's rejected rule now asks for days to redo it.
