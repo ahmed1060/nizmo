@@ -3365,6 +3365,53 @@ gone (one just expired, say) gets as far as the reads and fails there.
 as every other page does, before anything is read. A test that the page
 stops there, and one PR.
 
+### 7.31 No connection, said (Decided)
+
+The owner, 2 December: "I want when the website is offline and a user
+attempt to make an action to show for his that there is no connection".
+Today nothing notices: a save that can't reach the server shows a general
+error at best, sometimes nothing, and the person can't tell whether it was
+saved.
+
+1. **While offline,** a thin bar at the top of every page: "No connection.
+   What you do now won't be saved until it's back." Back online, "Back
+   online" for a moment, then it goes.
+2. **An action tried offline:** where they acted, "No connection, so this
+   wasn't saved. Try again once you're back online." The form keeps what
+   they typed.
+3. **In one place:** every request the app sends goes through one check,
+   so every screen has it, and every new one.
+4. **Nothing is queued** to send later: payroll, attendance and money
+   never go through late without the person knowing.
+5. **No permission:** everyone sees it.
+
+**Steps:** one PR, its tests first, the web audit.
+
+### 7.32 Editing an obligation (Decided)
+
+The owner, 2 December: "I want to be able to edit an obligation", with a
+permission of its own. Today an obligation's title, description, deadline,
+difficulty, client and repeat can't be changed once it's made; its only
+permission past adding, Reassign obligations and move them along
+(`obligations.edit`), reassigns it, moves it along and takes files off.
+
+1. **Edit,** on its page, opening the form it was made with, filled in:
+   title, description, deadline, difficulty, client, repeat.
+2. **Not once decided:** approved, waiting for its rating, or archived, as
+   its points are settled.
+3. **Told and kept:** whoever it's assigned to is told "This obligation was
+   edited", and the audit log keeps who, what, from what to what.
+4. **Changed by someone else meanwhile:** the save is refused and the page
+   shows it as it is now, as other edit forms do.
+5. **Its own permission,** Edit obligations, apart from reassigning, as
+   Edit tasks is apart from Transfer tasks, for the team or the company.
+   Its migration gives it to every role holding Reassign obligations and
+   move them along, at its scope, so nothing changes until a company takes
+   it away.
+
+**Steps:** one PR, its tests first, a control for each rule, the flows on a
+scratch database with made-up people, and the web audit.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4652,3 +4699,4 @@ stops there, and one PR.
 - **2026-12-01:** §7.24's design and steps written (24a the punch and the day, 24b approving and who's told), from the code as it is; §7.30, the home page with no one signed in, added at the owner's word.
 - **2026-12-01:** §7.24: a task check-in also fills the missing end of a day the device has only one end of (the owner: "i want to add the check-out also"), and approving waits on those days too.
 - **2026-12-01:** §7.24: every Correct task check-in counts as a fingerprint, with the device's or without them, the day's earliest and latest being its check-in and check-out, overtime included (the owner); approving waits on one still waiting before the day's first punch or after its last.
+- **2026-12-02:** §7.31, no connection said, and §7.32, editing an obligation with a permission of its own, added at the owner's word.
