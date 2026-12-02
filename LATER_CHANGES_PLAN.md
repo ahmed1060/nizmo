@@ -3412,6 +3412,83 @@ permission past adding, Reassign obligations and move them along
 **Steps:** one PR, its tests first, a control for each rule, the flows on a
 scratch database with made-up people, and the web audit.
 
+### 7.33 Obligations, reviewed (Decided)
+
+The owner asked on 2 December for a full review of the obligations
+workflow, with "the notification system is not applied to it and the live
+connection is not applied to it" to start from. Read from the code, and the
+live database read-only, as counts only: 61 obligations, 59 monthly and 2
+daily.
+
+**Found:**
+1. **Repeating ones stop.** The next one is made only once the last is
+   approved or completed: 29 monthly ones handed in for November wait for
+   approval, so December's weren't made, and a rejected one's series
+   stopped for good.
+2. **Nobody is told one was handed in,** and the home page's overview
+   counts tasks waiting for review but not obligations waiting for
+   approval: 30 wait, 29 past their deadline.
+3. **"Assigned by" says Super Admin** on every one the overnight run made:
+   it doesn't copy who assigned the first.
+4. **The home page's My obligations** shows the five with the earliest
+   deadlines whatever their status, so old finished ones push out the open
+   ones.
+5. **A notification's link** opens the list's first page, where the
+   obligation may not be, so it isn't shown.
+6. **Sorting** sorts only the ten rows on the screen (Tasks too).
+7. **Rejected is an end:** no reason, no way to do it again, and the page
+   tells the person nothing.
+8. **Notifications** only for approved, rejected, reverted, the repeat and
+   ratings: none for one given to someone, reassigned (to whoever's added
+   and whoever's taken off), handed in (to who approves it) or deleted.
+   Reverting writes its notice past the notification service.
+9. **No live updates:** the list and its page change only on reload, and
+   new ones aren't marked as they come, as tasks' are.
+10. **No comments or history** on an obligation, as a task has.
+11. Smaller: opening one as its person moves it from Pending to In
+    progress with no audit log; an update's audit log keeps the request
+    as sent, not what changed; an unused list API (`GET
+    /api/obligations`) names people in English only.
+
+**Decided by the owner (2 December):**
+- **Every finding is fixed,** in the PRs below.
+- **The repeat rule:** the next one is made when the last one's deadline
+  passes, whatever its status: waiting, rejected or overdue. It's a new
+  one made from the last, its people, client, repeat and who assigned it
+  included, with the next deadline, Pending; the last stays as it is, to
+  be approved, rejected or handed in late, so each month keeps its own
+  record, points and rating.
+- **Its person doesn't hand it over themselves:** "that breaks the concept
+  of assigning the obligation". Only whoever may reassign does.
+- **The permission split:** Reassign obligations and move them along
+  becomes two, Reassign obligations and Move obligations along (back to
+  Pending, archived, completed when its person was deleted). Their
+  migration gives both to every role holding the one, at its scope.
+
+**Chosen here, for the owner to see:**
+- **Rejecting asks for a reason,** shown to the person, who can do it again
+  and hand it in again: rejected, it goes back to In progress, with the
+  reason on the page, as long as its next one isn't due; past that, it
+  stays rejected.
+- **A notification opens the obligation's own page,** not the list.
+- **Sorting sorts the whole list,** on the server, for obligations and
+  tasks alike.
+
+**Steps,** four PRs, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **33a, repeats, notices and counts:** the repeat rule (and, once live,
+   the overnight run makes the 29 missing December ones); who assigned it
+   carried on; notices for given, reassigned, handed in and deleted, and
+   reverting's through the service; Obligations waiting for approval on the
+   home page's overview; My obligations showing the open ones first.
+2. **33b, live updates:** a live channel for a company's obligations, as
+   tasks have, so the list and the page draw themselves again, and new ones
+   are marked as they come.
+3. **33c, the rest:** the permission split and its migration; rejecting
+   with a reason and doing it again; notifications opening the page;
+   sorting the whole list; the smaller findings.
+4. **33d, comments and history** on an obligation's page, as a task's.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4700,3 +4777,4 @@ scratch database with made-up people, and the web audit.
 - **2026-12-01:** §7.24: a task check-in also fills the missing end of a day the device has only one end of (the owner: "i want to add the check-out also"), and approving waits on those days too.
 - **2026-12-01:** §7.24: every Correct task check-in counts as a fingerprint, with the device's or without them, the day's earliest and latest being its check-in and check-out, overtime included (the owner); approving waits on one still waiting before the day's first punch or after its last.
 - **2026-12-02:** §7.31, no connection said, and §7.32, editing an obligation with a permission of its own, added at the owner's word.
+- **2026-12-02:** §7.33, obligations reviewed: 11 findings, all to be fixed in four PRs (33a repeats, notices and counts; 33b live updates; 33c the permission split, rejecting with a reason and the rest; 33d comments and history); the next repeat made at the last one's deadline, as a new one; no handing over by its person (the owner).
