@@ -35,6 +35,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     // Its relatedId is a dashboard path, not an entity id.
     if (type.startsWith("ROLE_") || type.includes("SUBSCRIPTION")) return page(related)
     if (type.includes("TASK")) return `/dashboard/tasks?highlight=${id}`
+    // Taken off one, it's no longer theirs to open (LATER_CHANGES_PLAN.md §7.33, 33a).
+    if (type === "OBLIGATION_REMOVED") return null
     if (type.includes("OBLIGATION")) return `/dashboard/obligations?highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).
     if (type.includes("DAY_OFF")) return `/dashboard/requests?kind=dayOff&highlight=${id}`
