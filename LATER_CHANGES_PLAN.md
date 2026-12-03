@@ -3484,6 +3484,26 @@ the flows on a scratch database with made-up people, and the web audit:
 2. **33b, live updates:** a live channel for a company's obligations, as
    tasks have, so the list and the page draw themselves again, and new ones
    are marked as they come.
+   **How 33a is built:**
+   - Each repeat keeps the one it was made from, `repeatOfId` on
+     Obligation, a new column (additive, unique, set null if that one is
+     deleted), so the overnight run makes one next per obligation once,
+     whatever its title becomes (§7.32 lets it be edited). One made before
+     the column, with none, is matched as now, by its title, company and
+     next deadline.
+   - The overnight run (`stillToRecur`, `processRecurrentObligations`)
+     takes every repeating one whose deadline has passed, archived ones
+     left out, not only the finished ones, and copies who assigned it.
+     Owners are still left off it (§7.3).
+   - Who may approve one handed in, as expenses find theirs
+     (`holdersOf`): the company's holders of `obligations.approve` for the
+     company, and the Team Leaders of those on it who hold it for their
+     team; never whoever handed it in, nor anyone on it holding it for the
+     company.
+   - Reverting's notice goes through `NotificationService.notifyMany`.
+   - Home: Obligation approvals counts Pending confirmation within
+     `obligations.approve`'s reach; My obligations reads only the open
+     statuses.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -4877,3 +4897,4 @@ whether to include 4.
 - **2026-12-02:** §7.33, obligations reviewed: 11 findings, all to be fixed in four PRs (33a repeats, notices and counts; 33b live updates; 33c the permission split, rejecting with a reason and the rest; 33d comments and history); the next repeat made at the last one's deadline, as a new one; no handing over by its person (the owner).
 - **2026-12-02:** §7.34, extending a deadline, for tasks and obligations: its own permission, allowed past the next repeat with a warning, Handed in late, Ask for more time with a permission of its own, a day-before reminder for obligations only, and how often on the employee overview later (the owner); §7.33's rejected rule now asks for days to redo it.
 - **2026-12-03:** §7.35, fake locations, saved as proposed: attendance check-in already guarded; task locations weak, to be fixed before §7.24; to discuss later (the owner).
+- **2026-12-03:** §7.33's 33a built as: `repeatOfId` linking each repeat to the one it was made from; the overnight run on deadline, not status; who may approve, as expenses' approvers are found; reverting's notice through the service.
