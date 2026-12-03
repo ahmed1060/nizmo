@@ -3650,6 +3650,11 @@ These are built once, in the building-blocks PR, and every page uses them
   with `dir="auto"` or `<bdi>`, so an English sentence in an Arabic page
   keeps its full stop at its end, and an Arabic name in an English page
   reads right to left.
+- **What the server says** is in the page's language too: a refusal, or
+  the request to confirm it's you, comes back in Arabic to a page in
+  Arabic, with the same code (`LATER_CHANGES_PLAN.md` §7.29). Its Arabic
+  follows the same rules as the screens': «يُرجى» and a verbal noun,
+  Arabic digits, and "Nizmo" in Latin letters.
 - **Plurals** use `Intl.PluralRules` for both languages, so the app writes
   "1 pt" and "2 pts" in English, and نقطة واحدة, نقطتان and ٣ نقاط in
   Arabic.
@@ -4748,3 +4753,4 @@ changed:
   whether What's new is on, from Codex's review on #463.
 - **2026-12-03:** Obligations (§5.5): a repeat made at the last one's deadline whatever its status, carrying who assigned it; notifications for given, reassigned, handed in and deleted; Obligation approvals on Home; My obligations shows the open ones (`LATER_CHANGES_PLAN.md` §7.33, 33a).
 - **2026-12-03:** Adding someone to the owners with a repeating obligation: at once, with whoever's picked in their place in each one's next (the owner's word).
+- **2026-12-03:** What the server says in the page's language (§7, `LATER_CHANGES_PLAN.md` §7.29). An Arabic page read an English sentence whenever the server refused something.
