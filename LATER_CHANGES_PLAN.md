@@ -3585,6 +3585,24 @@ the flows on a scratch database with made-up people, and the web audit:
    - On an obligation's page, with someone it's for deleted: Reassign for
      whoever may reassign, Mark as completed for whoever may move it along;
      the card shows for either.
+   **How 33c-2 is built:**
+   - Three columns on Obligation, a new migration, additive
+     (`20270218000000_obligation_rejection`): `rejectionReason`,
+     `rejectedAt` and `rejectedById` (set null if that person is deleted).
+   - Rejecting (`status: REJECTED`, by whoever may approve it, as now)
+     needs `rejectionReason`, trimmed, 1 to 300 characters; without one
+     it's refused, `REJECTION_REASON_NEEDED`, 400, in the page's language
+     (§7.29). Before its deadline it's saved In progress, with the reason,
+     when and by whom; past it, Rejected, the same. The audit log's
+     update keeps the reason with what was sent.
+   - Approving clears the three.
+   - Its people are told with the reason: `notice_obligation_sent_back`
+     or `notice_obligation_rejected_why`; old notices keep their key.
+   - The page: Reject opens its dialog; the details show who rejected it,
+     when and why, while it's not approved; Your submission says it was
+     sent back, or that past its deadline it can't be handed in again.
+   - Days to redo one rejected past its deadline wait for §7.34, as
+     decided.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -5191,3 +5209,4 @@ until it is switched on".
 - **2026-12-03:** §7.29 step 2: the English stays beside the Arabic, as `english`, for the seven screens that turn a route's sentence into their own words; they read it through `sentenceOf`.
 - **2026-12-03:** §7.33's 33b built as: an `obligations` signal from the database, per statement, on the company's channel and each Super Admin's, from triggers on obligations and their people; the list and the page drawn again, the list's new and changed rows tinted (`REALTIME_PLAN.md`, part 7).
 - **2026-12-03:** §7.33's 33c split into four PRs; 33c-1 built as: `obligations.move`, Move obligations along, apart from Reassign obligations (`obligations.edit`), given by its migration to every role holding Reassign, at its scope; taking off someone else's files goes with moving along.
+- **2026-12-03:** §7.33's 33c-2 built as: rejecting needs a reason, kept on the obligation with when and by whom; before its deadline it goes back to In progress to be done again, past it it stays rejected until §7.34 gives days; its people are told with the reason; approving clears it.
