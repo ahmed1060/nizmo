@@ -3379,7 +3379,10 @@ sentence, and the few with a date, a time, a name or a reference in them by
 their shape. The standard handler looks at what a route answers: a refusal
 (400 and above) on an Arabic page whose `error` is one of them is answered in
 Arabic, with everything else in it as it was (its status, its code and what
-else it carries). So the routes don't change, and a new sentence without its
+else it carries), and the English it wrote beside it, as `english`: a screen
+that turns a sentence into its own words ("Username in use" under the
+username) reads it as written, through `sentenceOf` (lib/server-sentence.ts),
+and a test fails on a screen comparing one without it. So the routes don't change, and a new sentence without its
 Arabic fails a test that reads every route. The routes the handler doesn't
 wrap and people reach (setting a password from an invitation, forgetting
 one) answer through the same function. The overnight jobs, the health check
@@ -5149,3 +5152,4 @@ until it is switched on".
 - **2026-12-03:** the order, the owner's word: rating optional (§7.36) and back to In progress (§7.37) go after employee appraisal (§7.38), before §7.35.
 - **2026-12-03:** §7.29 step 1 built as: `refusalIn` and `requestLocale`; the handler, the step-up answer, the invitation's routes and the three task routes that say a shared refusal themselves; the agents' routes stay in English.
 - **2026-12-03:** §7.29 step 2 counted again: about 340 sentences, not 63. Built in one place: the standard handler answers a route's own refusal in the page's language, by the English sentence (or its shape where it carries a date or a name); the routes stay as they are.
+- **2026-12-03:** §7.29 step 2: the English stays beside the Arabic, as `english`, for the seven screens that turn a route's sentence into their own words; they read it through `sentenceOf`.
