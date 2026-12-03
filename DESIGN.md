@@ -2698,6 +2698,41 @@ These are built once, in the building-blocks PR, and every page uses them
     the others on it and whoever was picked, with the deadline it would
     have had, and they're told it's theirs. Open tasks and obligations are
     still moved first, as now.
+- **Rejecting an obligation, and doing it again** (`LATER_CHANGES_PLAN.md`
+  §7.33, 33c-2):
+  - **Reject asks why.** On an obligation's page, Reject opens a dialog,
+    "Reject this obligation?" («رفض هذا الالتزام؟»), with Reason
+    («السبب»), needed, up to 300 characters, and under it "{names} will
+    see it on the obligation." («يظهر السبب على الالتزام لـ {names}.»).
+    Under the field, what happens next:
+    - before its deadline, "It goes back to In progress, to be done again
+      and handed in again." («يعود إلى قيد التنفيذ، لإعادة العمل عليه
+      وتسليمه مرة أخرى.»);
+    - past its deadline, "Its deadline has passed, so it stays rejected."
+      («انقضى موعده النهائي، لذا يبقى مرفوضًا.»). Giving it days to be
+      redone comes with extending a deadline (§7.34).
+    Its buttons: Cancel, and Reject in danger's colours, which waits for a
+    reason.
+  - **Sent back:** before its deadline it goes back to In progress, keeps
+    its files, and its people can add to it and hand it in again. Its
+    details show "Rejected" («رُفض»), "{name}, {date}", and "Reason"
+    («السبب») in problem's colours, as a rejected expense's does. On Your
+    submission, above the files, in problem's colours: "Sent back to be
+    done again. Please make the changes and hand it in again." («أُعيد
+    لإعادة العمل عليه. يُرجى إجراء التعديلات وتسليمه مرة أخرى.»), the
+    reason being in the details just above it, in its own direction. Approved, the
+    reason goes.
+  - **Past its deadline,** it stays Rejected, with the same two rows, and
+    Your submission says "Rejected after its deadline, so it can't be
+    handed in again." («رُفض بعد موعده النهائي، فلا يمكن تسليمه مرة
+    أخرى.»).
+  - **Who's told,** each person on it, opening the obligation: sent back,
+    "Your obligation {title} was sent back to be done again: {reason}"
+    («أُعيد إليك الالتزام {title} لإعادة العمل عليه: {reason}»); past
+    its deadline, "Your obligation {title} was rejected: {reason}"
+    («رُفض الالتزام {title}: {reason}»).
+  - **The toast:** "Sent back to be done again." («أُعيد لإعادة العمل
+    عليه.») or "Rejected." («رُفض.»).
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4754,3 +4789,4 @@ changed:
 - **2026-12-03:** Obligations (§5.5): a repeat made at the last one's deadline whatever its status, carrying who assigned it; notifications for given, reassigned, handed in and deleted; Obligation approvals on Home; My obligations shows the open ones (`LATER_CHANGES_PLAN.md` §7.33, 33a).
 - **2026-12-03:** Adding someone to the owners with a repeating obligation: at once, with whoever's picked in their place in each one's next (the owner's word).
 - **2026-12-03:** What the server says in the page's language (§7, `LATER_CHANGES_PLAN.md` §7.29). An Arabic page read an English sentence whenever the server refused something.
+- **2026-12-03:** Rejecting an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-2): Reject asks for a reason, shown on the obligation and in the notice; before its deadline it goes back to In progress to be done again, past it it stays rejected.

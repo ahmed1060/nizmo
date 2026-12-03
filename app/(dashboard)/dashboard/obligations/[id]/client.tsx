@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import SafeDate from '@/components/SafeDate'
 import AssigneeChecklist, { type Assignable } from '@/components/forms/AssigneeChecklist'
 import { peopleInOrder, personName, type PersonNames } from '@/lib/names'
-import { Button, Card, Details, Dialog, DueDate, EmptyState, FileChip, FileChips, FilePicker, Page, PageHeader, RowMenu, StatusBadge, taskStatusTone, type MenuItem } from '@/components/ui'
+import { Button, Card, Details, Dialog, DueDate, EmptyState, Field, FileChip, FileChips, FilePicker, Page, PageHeader, RowMenu, StatusBadge, TextArea, taskStatusTone, type MenuItem } from '@/components/ui'
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { countOf } from '@/lib/plural'
@@ -23,6 +23,7 @@ import { decidedByName } from '@/lib/decided-by'
 import { clientName } from '@/lib/client-list'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { useLive } from '@/components/LiveUpdates'
+import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -125,6 +126,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const [reverting, setReverting] = useState(false)
     const [removing, setRemoving] = useState<Attachment | null>(null)
     const [reassigning, setReassigning] = useState(false)
+    // Rejecting says why (LATER_CHANGES_PLAN.md §7.33, 33c-2).
+    const [rejecting, setRejecting] = useState(false)
+    const [reason, setReason] = useState('')
 
     const fail = useCallback(async (res: Response, fallback: string) => {
         if (res.status === 401) {
@@ -254,22 +258,27 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
         setPendingFiles(prev => [...prev, ...fits])
     }
 
+    // Before its deadline, rejecting sends it back to be done again; past it, it stays rejected.
+    const sendsBack = deadlineAt > clock
     const decide = async (status: 'APPROVED' | 'REJECTED') => {
         try {
             const res = await fetch(`/api/obligations/${obligation.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status })
+                body: JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason } : { status })
             })
             if (!res.ok) return fail(res, t('failed_save_generic'))
+            setRejecting(false)
+            setReason('')
             router.refresh()
-            showToast(t(status === 'APPROVED' ? 'obligation_approved_success' : 'obligation_rejected_success'), 'success')
+            showToast(t(status === 'APPROVED' ? 'obligation_approved_success' : sendsBack ? 'obligation_sent_back_success' : 'obligation_rejected_success'), 'success')
         } catch (error) {
             console.error(error)
             showToast(t('failed_save_generic'), 'error')
         }
     }
     const handleApprove = () => decide('APPROVED')
+    const reasonOk = !!rejectionReasonOf(reason)
     const handleReject = () => decide('REJECTED')
 
     const handleDelete = async () => {
@@ -363,6 +372,11 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const names = (obligation.assignees ?? []).map((a: any) => personName(a, locale))
     const creatorName = creator && personName(creator, locale)
     const deleted = (obligation.assignees ?? []).filter((a: any) => a.status === 'DELETED')
+    // Why it was last rejected, shown until it's approved (LATER_CHANGES_PLAN.md §7.33, 33c-2).
+    const rejection = obligation.rejectionReason && obligation.rejectedAt && ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'REJECTED'].includes(obligation.status)
+        ? { reason: obligation.rejectionReason as string, at: obligation.rejectedAt }
+        : null
+    const rejectedByName = obligation.rejectedBy ? personName(obligation.rejectedBy, locale) : null
 
     const menu: MenuItem[] = [
         // Moved to someone else while it's open, for whoever edits obligations,
@@ -394,7 +408,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                 // Handed in: the manager's decision.
                 action={mayApproveThis && obligation.status === 'PENDING_CONFIRMATION' && (
                     <>
-                        <Button icon={XIcon} onClick={() => action.run('reject', handleReject)} disabled={action.running} busy={action.is('reject')}>{t('reject_button')}</Button>
+                        <Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>
                         <Button variant="primary" icon={CheckIcon} onClick={() => action.run('approve', handleApprove)} disabled={action.running} busy={action.is('approve')}>{t('approve_button')}</Button>
                     </>
                 )}
@@ -429,6 +443,11 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(obligation.status, !!obligation.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> },
+                    // Who rejected it, when and why, until it's approved (§7.33, 33c-2).
+                    ...(rejection ? [
+                        { label: t('obligation_rejected_label'), value: <>{rejectedByName && <><bdi>{rejectedByName}</bdi>{locale === 'ar' ? '، ' : ', '}</>}<SafeDate date={rejection.at} locale={locale} /></> },
+                        { label: t('obligation_reject_reason'), value: <bdi className="ui-error">{rejection.reason}</bdi> },
+                    ] : []),
                 ]} />
             </Card>
 
@@ -448,6 +467,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             {isOnIt && working && (
                 <Card title={t('obligation_your_submission')}>
                     <div className="ui-form">
+                        {rejection && <p className="ui-error" role="status">{t('obligation_sent_back_msg')}</p>}
                         {locked && <p className="ui-error" role="status">{t('overdue_obligation_alert_msg')}</p>}
                         <FilePicker label={t('ui_attach_files')} hint={t('obligation_files_hint')} accept={FILE_TYPES.join(',')} onFiles={handleFiles} disabled={locked || sending !== null} />
                         {pendingFiles.length > 0 && (
@@ -475,6 +495,33 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                     <p className="ui-hint">{obligation.status === 'PENDING_CONFIRMATION' ? t('pending_confirmation_msg') : t('obligation_finalized_msg')}</p>
                 </Card>
             )}
+
+            {/* Rejected past its deadline: it can't be handed in again (§7.34 will give it days). */}
+            {isOnIt && obligation.status === 'REJECTED' && rejection && (
+                <Card title={t('obligation_your_submission')}>
+                    <p className="ui-error">{t('obligation_rejected_late_msg')}</p>
+                </Card>
+            )}
+
+            <Dialog
+                open={rejecting}
+                onClose={() => { if (!action.running) setRejecting(false) }}
+                title={t('obligation_reject_title')}
+                actions={<>
+                    <Button onClick={() => setRejecting(false)} disabled={action.running}>{t('cancel')}</Button>
+                    <Button variant="danger" busy={action.is('reject')} aria-disabled={!reasonOk || undefined}
+                        onClick={() => { if (reasonOk) void action.run('reject', handleReject) }}>
+                        {t('reject_button')}
+                    </Button>
+                </>}
+            >
+                <div className="ui-dialog-body">
+                    <Field label={t('obligation_reject_reason')} hint={t('obligation_reject_reason_hint').replace('{names}', new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names))}>{p => (
+                        <TextArea {...p} name="reason" autoComplete="off" rows={3} maxLength={OBLIGATION_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} autoFocus />
+                    )}</Field>
+                    <p className="ui-hint">{t(sendsBack ? 'obligation_reject_back' : 'obligation_reject_stays')}</p>
+                </div>
+            </Dialog>
 
             <Dialog
                 open={deleting}

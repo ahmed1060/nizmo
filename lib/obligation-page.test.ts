@@ -213,6 +213,63 @@ describe("a manager", () => {
     })
 })
 
+describe("rejecting it with a reason, and doing it again (LATER_CHANGES_PLAN.md §7.33, 33c-2)", () => {
+    const PAGE = "app/(dashboard)/dashboard/obligations/[id]/client.tsx"
+    const rejected = { rejectionReason: "The totals don't match.", rejectedAt: "2026-10-29T10:00:00Z", rejectedBy: { firstName: "Hana", lastName: "Saad" } }
+
+    it("asks why before rejecting: Reject in the header opens a dialog, whose Reject waits for a reason and sends it", () => {
+        const code = readFileSync(PAGE, "utf8")
+        expect(code).toContain("<Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>")
+        expect(code).toContain("aria-disabled={!reasonOk || undefined}")
+        expect(code).toContain("onClick={() => { if (reasonOk) void action.run('reject', handleReject) }}")
+        expect(code).toContain("JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason } : { status })")
+        expect(code).toContain("maxLength={OBLIGATION_REASON_MAX}")
+        // What happens next, by its deadline.
+        expect(code).toContain("t(sendsBack ? 'obligation_reject_back' : 'obligation_reject_stays')")
+    })
+
+    it("sent back, shows who rejected it, when and why, and tells its person to hand it in again", async () => {
+        const html = await page(obligation({ status: "IN_PROGRESS", ...rejected }), "assignee")
+        expect(html).toContain("obligation_rejected_label")
+        expect(html).toContain("Hana Saad")
+        expect(html).toContain('<bdi class="ui-error">The totals don&#x27;t match.</bdi>')
+        expect(html).toContain("obligation_sent_back_msg")
+        // Still to be done: the files and Submit are there.
+        expect(html).toContain("submit_obligation")
+    })
+
+    it("handed in again, the approver sees why it was sent back", async () => {
+        const html = await page(obligation({ status: "PENDING_CONFIRMATION", ...rejected }))
+        expect(html).toContain("obligation_rejected_label")
+        expect(html).toContain("The totals don&#x27;t match.")
+    })
+
+    it("rejected past its deadline, its person is told it can't be handed in again", async () => {
+        const html = await page(obligation({ status: "REJECTED", deadline: "2026-10-28T09:00:00Z", ...rejected }), "assignee")
+        expect(html).toContain("obligation_rejected_late_msg")
+        expect(html).not.toContain("submit_obligation")
+    })
+
+    it("approved, the reason no longer shows", async () => {
+        const html = await page(obligation({ status: "APPROVED", ...rejected }))
+        expect(html).not.toContain("obligation_rejected_label")
+        expect(html).not.toContain("The totals")
+    })
+
+    it("says it in both languages", () => {
+        expect([en.obligation_reject_title, en.obligation_reject_back, en.obligation_reject_stays, en.obligation_sent_back_msg, en.obligation_rejected_late_msg]).toEqual([
+            "Reject this obligation?", "It goes back to In progress, to be done again and handed in again.", "Its deadline has passed, so it stays rejected.",
+            "Sent back to be done again. Please make the changes and hand it in again.", "Rejected after its deadline, so it can't be handed in again.",
+        ])
+        expect([ar.obligation_reject_title, ar.obligation_reject_back, ar.obligation_reject_stays, ar.obligation_sent_back_msg, ar.obligation_rejected_late_msg]).toEqual([
+            "رفض هذا الالتزام؟", "يعود إلى قيد التنفيذ، لإعادة العمل عليه وتسليمه مرة أخرى.", "انقضى موعده النهائي، لذا يبقى مرفوضًا.",
+            "أُعيد لإعادة العمل عليه. يُرجى إجراء التعديلات وتسليمه مرة أخرى.", "رُفض بعد موعده النهائي، فلا يمكن تسليمه مرة أخرى.",
+        ])
+        expect([en.notice_obligation_sent_back, ar.notice_obligation_sent_back]).toEqual(["Your obligation {title} was sent back to be done again: {reason}", "أُعيد إليك الالتزام {title} لإعادة العمل عليه: {reason}"])
+        expect([en.notice_obligation_rejected_why, ar.notice_obligation_rejected_why]).toEqual(["Your obligation {title} was rejected: {reason}", "رُفض الالتزام {title}: {reason}"])
+    })
+})
+
 describe("an obligation that isn't there", () => {
     it("says so on a page with the way back, not a bare line", async () => {
         const { ObligationNotFound } = await import("@/app/(dashboard)/dashboard/obligations/[id]/client")

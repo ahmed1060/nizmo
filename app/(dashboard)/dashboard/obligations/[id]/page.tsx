@@ -32,6 +32,8 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
             },
             // Its client, in both languages (LATER_CHANGES_PLAN.md §7.7, 7a).
             client: { select: { name: true, nameAr: true } },
+            // Who last rejected it, in both languages (LATER_CHANGES_PLAN.md §7.33, 33c-2).
+            rejectedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
         }
     })
 
