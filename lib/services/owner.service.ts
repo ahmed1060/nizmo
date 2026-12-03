@@ -166,8 +166,8 @@ export class OwnerService {
                     ...obligations.map(o => ({ kind: "obligation" as const, id: o.id, title: o.title })),
                 ]
                 if (open.length > 0) throw new OwnerRefused("OWNER_OPEN_WORK", [...open, ...asRepeating])
-                const unpicked = asRepeating.filter(w => !alternates[w.id])
-                if (unpicked.length > 0) throw new OwnerRefused("OWNER_ALTERNATES_NEEDED", unpicked)
+                // All of them, not only those unpicked, so the dialog keeps the picks made already (Codex on PR 466).
+                if (asRepeating.some(w => !alternates[w.id])) throw new OwnerRefused("OWNER_ALTERNATES_NEEDED", asRepeating)
                 if (repeating.length > 0) {
                     // Someone of the company, not them, and no owner, held so none is marked one meanwhile.
                     const picked = [...new Set(repeating.map(({ obl }) => alternates[obl.id]))]

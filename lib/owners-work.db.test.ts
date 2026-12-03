@@ -200,7 +200,8 @@ describe.skipIf(!ADMIN_URL)("the work an owner isn't given, in Postgres", () => 
         }
         // Each repeating one needs someone in their place; one missing, nothing changes.
         expect(await refused()).toBe("OWNER_ALTERNATES_NEEDED | repeating:Made-up monthly filing | repeating:Made-up shared filing")
-        expect(await refused({ "Made-up monthly filing": "e2" })).toBe("OWNER_ALTERNATES_NEEDED | repeating:Made-up shared filing")
+        // One picked, both listed again, so the dialog keeps that pick (Codex on PR 466).
+        expect(await refused({ "Made-up monthly filing": "e2" })).toBe("OWNER_ALTERNATES_NEEDED | repeating:Made-up monthly filing | repeating:Made-up shared filing")
         // Not themselves, nobody outside the company or unknown, and no owner.
         await Owners.set("e5", true, by)
         expect(await refused({ "Made-up monthly filing": "e1", "Made-up shared filing": "e2" })).toBe("OWNER_ALTERNATE_INVALID")
