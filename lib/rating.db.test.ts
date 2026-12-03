@@ -342,13 +342,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         })
 
         it("rated, then moved back or rejected, takes back the points its ratings gave (review on PR 457)", async () => {
-            for (const [id, to] of [["back", "IN_PROGRESS"], ["refused", "REJECTED"]] as const) {
+            // Rejected before its deadline, it's sent back to be done again, with a reason (§7.33, 33c-2).
+            for (const [id, to, saved] of [["back", "IN_PROGRESS", "IN_PROGRESS"], ["refused", "REJECTED", "IN_PROGRESS"]] as const) {
                 await obligation(id, ["e3"])
                 await Obligations.update(id, { status: "APPROVED" }, ADMIN)
                 const before = await points("e3")
                 await Rating.rate("OBLIGATION", id, ADMIN, [good("e3", 7)])
-                await Obligations.update(id, { status: to }, ADMIN)
-                expect(await obligationOf(id)).toEqual({ status: to, due: false })
+                await Obligations.update(id, { status: to, ...(to === "REJECTED" && { rejectionReason: "Not right yet" }) }, ADMIN)
+                expect(await obligationOf(id)).toEqual({ status: saved, due: false })
                 expect(await points("e3")).toEqual(before)
                 expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = $1`, [id])).rows).toHaveLength(0)
             }

@@ -13,6 +13,7 @@ import { nextOccurrence } from "@/lib/recurrence"
 import { CreateObligationInput } from "../validations/obligation.schema"
 import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
+import { rejectionReasonOf } from "@/lib/obligation-reject"
 
 /** The codes this service's routes already map. */
 const CREATE_CODES = {
@@ -295,6 +296,14 @@ export class ObligationService {
                 throw new Error("SELF_APPROVAL_FORBIDDEN")
             }
 
+            // Rejecting says why, for its people to do it again (§7.33, 33c-2):
+            // before its deadline it goes back to In progress; past it, it
+            // stays rejected, until extending a deadline gives it days (§7.34).
+            const rejecting = status === 'REJECTED'
+            const reason = rejecting ? rejectionReasonOf(input.rejectionReason) : null
+            if (rejecting && !reason) throw new Error("REJECTION_REASON_NEEDED")
+            const sentBack = rejecting && current.deadline.getTime() > Date.now()
+
             // 4. Attachment logic
             let finalAttachments: any[] = []
             if (current.attachments) {
@@ -323,7 +332,7 @@ export class ObligationService {
 
             // 4. Update Data Preparation. Approved, it's rated work, and waits for
             // its rating (§7.6); rejected, or moved back, it isn't.
-            const newStatus = status === 'APPROVED' ? 'AWAITING_RATING' : status
+            const newStatus = status === 'APPROVED' ? 'AWAITING_RATING' : sentBack ? 'IN_PROGRESS' : status
             const newRatingDue = status === 'APPROVED' ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
@@ -337,7 +346,10 @@ export class ObligationService {
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
-                ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` })
+                ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
+                // Why, when and by whom it was rejected; approved, that goes.
+                ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),
+                ...(status === 'APPROVED' && { rejectionReason: null, rejectedAt: null, rejectedById: null }),
             }
 
             // Reassignment
@@ -387,7 +399,10 @@ export class ObligationService {
                 await NotificationService.notifyMany(
                     updated.assignees.map((a: any) => a.id),
                     status === 'APPROVED' ? 'OBLIGATION_APPROVED' : 'OBLIGATION_REJECTED',
-                    { key: status === 'APPROVED' ? 'notice_obligation_approved' : 'notice_obligation_rejected', params: { title: updated.title } },
+                    status === 'APPROVED'
+                        ? { key: 'notice_obligation_approved', params: { title: updated.title } }
+                        // With the reason: sent back to be done again, or rejected past its deadline.
+                        : { key: sentBack ? 'notice_obligation_sent_back' : 'notice_obligation_rejected_why', params: { title: updated.title, reason: reason ?? '' } },
                     id,
                     tx
                 )

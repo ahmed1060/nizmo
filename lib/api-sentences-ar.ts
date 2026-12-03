@@ -35,6 +35,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Account not found": "الحساب غير موجود.",
     "Admin not found": "المسؤول غير موجود.",
     "Admins cannot approve/reject their own obligations": "لا يعتمد المسؤولون التزاماتهم أو يرفضونها بأنفسهم.",
+    "A reason of up to 300 characters is needed to reject an obligation": "يُرجى كتابة سبب الرفض، بحد أقصى ٣٠٠ حرف.",
     "Admins cannot delete their own obligations": "لا يحذف المسؤولون التزاماتهم بأنفسهم.",
     "Admins cannot delete their own tasks": "لا يحذف المسؤولون مهامهم بأنفسهم.",
     "Admins cannot review their own tasks": "لا يراجع المسؤولون مهامهم بأنفسهم.",

@@ -635,6 +635,7 @@ model User {
   tasks                      Task[]                  @relation("MultipleAssignees")
   obligations                Obligation[]            @relation("ObligationAssignees")
   createdObligations         Obligation[]            @relation("ObligationCreatedBy")
+  rejectedObligations        Obligation[]            @relation("ObligationRejectedBy")
   /// Their ratings for work they were on, and the ones they gave (LATER_CHANGES_PLAN.md §7.6).
   ratingsReceived            WorkRating[]            @relation("RatingOf")
   ratingsGiven               WorkRating[]            @relation("RatingBy")
@@ -1077,6 +1078,11 @@ model Obligation {
   repeatOfId         String?              @unique
   repeatOf           Obligation?          @relation("ObligationRepeats", fields: [repeatOfId], references: [id], onDelete: SetNull)
   repeatedAs         Obligation?          @relation("ObligationRepeats")
+  /// Why it was last rejected, when and by whom, shown to its people until it's approved (LATER_CHANGES_PLAN.md §7.33, 33c-2).
+  rejectionReason    String?
+  rejectedAt         DateTime?
+  rejectedById       String?
+  rejectedBy         User?                @relation("ObligationRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([companyId])
