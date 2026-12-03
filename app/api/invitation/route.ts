@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server"
 import { ApiResponse } from "@/lib/api-response"
 import { knownRefusal } from "@/lib/api-errors"
+import { requestLocale } from "@/lib/locale"
 import { resetHeldBack } from "@/lib/password-reset"
-import { RateLimiter, getClientIp } from "@/lib/api-utils"
+import { RateLimiter, getClientIp, withPageLanguage } from "@/lib/api-utils"
 import { readInvitation } from "@/lib/services/client-invitation.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
@@ -15,7 +16,8 @@ import { isNextInternalError } from "@/lib/next-internal-error"
  *
  * The link's secret comes in the body, never the address, so no log keeps it.
  */
-export async function POST(req: NextRequest) {
+// In the page's language, as the standard handler answers (LATER_CHANGES_PLAN.md §7.29, step 2).
+export const POST = withPageLanguage(async (req: NextRequest) => {
     try {
         const ip = getClientIp(req.headers)
         const { limited, resetAt } = await RateLimiter.getLimitData(`invitation:${ip}`, 10, 15 * 60 * 1000)
@@ -24,10 +26,10 @@ export async function POST(req: NextRequest) {
         return ApiResponse.success(await readInvitation(body))
     } catch (error) {
         if (isNextInternalError(error)) throw error
-        const refusal = knownRefusal(error)
+        const refusal = knownRefusal(error, requestLocale(req))
         if (refusal) return ApiResponse.refused(refusal.status, refusal.message, (error as Error).message)
         console.error("Invitation read error:", error)
         const ref = await AuditLogService.logSystemError({ error, route: "/api/invitation", method: "POST" })
         return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))
     }
-}
+})

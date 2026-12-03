@@ -339,7 +339,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 headers: { 'Content-Type': 'application/json' }
             })
             const result = await res.json().catch(() => null)
-            if (!res.ok || !result?.success) return t(ownPasswordRefusal(result) ?? resetRefusal(result?.error))
+            if (!res.ok || !result?.success) return t(ownPasswordRefusal(result) ?? resetRefusal(result))
             setConfirming(null)
             // Shown this once, in its own dialog.
             setIssuedTempPassword(result.data.password)

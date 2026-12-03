@@ -84,6 +84,6 @@ describe("giving a temporary password, confirmed with one's own", () => {
         const route = readFileSync("app/api/users/[id]/reset-password/route.ts", "utf8")
         expect(route).toContain("if (error.message === 'OWN_PASSWORD_TRIES') return ApiResponse.refused(429, OWN_PASSWORD_TRIES, 'OWN_PASSWORD_TRIES')")
         const reset = FORM.slice(FORM.indexOf("const resetPassword"), FORM.indexOf("const confirmAndSave"))
-        expect(reset).toContain("if (!res.ok || !result?.success) return t(ownPasswordRefusal(result) ?? resetRefusal(result?.error))")
+        expect(reset).toContain("if (!res.ok || !result?.success) return t(ownPasswordRefusal(result) ?? resetRefusal(result))")
     })
 })

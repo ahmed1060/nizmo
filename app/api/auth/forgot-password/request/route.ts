@@ -2,7 +2,7 @@ import { NextRequest } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "@/lib/api-response"
 import { resetHeldBack } from "@/lib/password-reset"
-import { RateLimiter, getClientIp } from "@/lib/api-utils"
+import { RateLimiter, getClientIp, withPageLanguage } from "@/lib/api-utils"
 import { forgotPasswordRequestSchema } from "@/lib/validations/forgot-password.schema"
 import { VerificationCodeService } from "@/lib/services/verification-code.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
@@ -16,7 +16,8 @@ import { clientAccountToReset } from "@/lib/client-password-reset"
 // (lib/sign-in-lock.ts) — an anonymous caller spamming this against
 // arbitrary emails would otherwise use up real people's sign-in tries
 // for free.
-export async function POST(req: NextRequest) {
+// In the page's language, as the standard handler answers (LATER_CHANGES_PLAN.md §7.29, step 2).
+export const POST = withPageLanguage(async (req: NextRequest) => {
     try {
         const json = await req.json().catch(() => null)
         const validation = forgotPasswordRequestSchema.safeParse(json)
@@ -70,4 +71,4 @@ export async function POST(req: NextRequest) {
         const ref = await AuditLogService.logSystemError({ error, route: '/api/auth/forgot-password/request', method: 'POST' })
         return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))
     }
-}
+})

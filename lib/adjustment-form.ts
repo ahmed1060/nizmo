@@ -1,4 +1,5 @@
 import type { TranslationKey } from '@/lib/translations'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * Add a bonus and Add a deduction (UI_PLAN.md §5 step 5): one form, saying
@@ -32,5 +33,5 @@ export function daysError(text: string): 'adj_new_days_invalid' | 'adj_new_days_
 
 /** The server's refusal of the days themselves, said under them; anything else is said above the buttons. */
 export function refusedDays(body: { error?: string } | null): boolean {
-    return !!body?.error?.startsWith('Invalid amount')
+    return !!sentenceOf(body)?.startsWith('Invalid amount')
 }

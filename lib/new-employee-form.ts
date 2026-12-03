@@ -1,5 +1,6 @@
 import type { TranslationKey } from '@/lib/translations'
 import { inPageOrder, mistakeKey, newNameErrors } from '@/lib/names/name-fields'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * Add employee's checks (UI_PLAN.md §5 step 5), before anything is sent:
@@ -96,7 +97,8 @@ function zeroOrMore(text: string): boolean {
  */
 export function refusedField(body: { error?: string; details?: Record<string, unknown> } | null): { field: NewEmployeeField; key: TranslationKey } | null {
     if (!body) return null
-    if (body.error === 'User already exists') return { field: 'email', key: 'emp_new_email_taken' }
+    // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    if (sentenceOf(body) === 'User already exists') return { field: 'email', key: 'emp_new_email_taken' }
     const details = body.details ?? {}
     if (details.email) return { field: 'email', key: 'emp_new_email_invalid' }
     if (details.password) return { field: 'password', key: 'emp_new_password_short' }

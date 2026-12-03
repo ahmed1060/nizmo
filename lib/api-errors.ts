@@ -1,4 +1,6 @@
 import { TASK_COSTS_AT_ONCE_MAX } from "@/lib/task-costs"
+import type { Locale } from "@/lib/translations"
+import { REFUSALS_AR } from "@/lib/api-errors-ar"
 
 /**
  * Refusals a service throws as a code, with the answer the person gets.
@@ -404,7 +406,23 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     ASSIGNEE_IS_OWNER: { status: 409, message: "Owners aren't given work. Pick someone who isn't an owner." },
 }
 
-export function knownRefusal(error: unknown) {
-    const code = error instanceof Error ? error.message : undefined
-    return code && Object.hasOwn(KNOWN_REFUSALS, code) ? KNOWN_REFUSALS[code] : undefined
+/**
+ * A refusal the person reads, in their page's language (LATER_CHANGES_PLAN.md
+ * §7.29): the Arabic of lib/api-errors-ar.ts on an Arabic page, the English
+ * otherwise. Its status and code are the same in both.
+ */
+export function refusalIn(code: string, locale: Locale = "en") {
+    const refusal = KNOWN_REFUSALS[code]
+    return { status: refusal.status, message: locale === "ar" && Object.hasOwn(REFUSALS_AR, code) ? REFUSALS_AR[code] : refusal.message }
 }
+
+export function knownRefusal(error: unknown, locale: Locale = "en") {
+    const code = error instanceof Error ? error.message : undefined
+    return code && Object.hasOwn(KNOWN_REFUSALS, code) ? refusalIn(code, locale) : undefined
+}
+
+/**
+ * A sentence a route wrote itself, in the page's language (LATER_CHANGES_PLAN.md
+ * §7.29, step 2): its Arabic on an Arabic page where there is one, else as it came.
+ */
+export { sentenceArabic as sentenceIn } from "@/lib/api-sentences-ar"
