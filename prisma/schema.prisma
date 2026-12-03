@@ -1073,6 +1073,10 @@ model Obligation {
   ratingDue          Boolean              @default(false)
   ratings            WorkRating[]
   ratingLater        RatingLater[]
+  /// The one this was made from by the overnight run, so each makes its next once (LATER_CHANGES_PLAN.md §7.33, 33a).
+  repeatOfId         String?              @unique
+  repeatOf           Obligation?          @relation("ObligationRepeats", fields: [repeatOfId], references: [id], onDelete: SetNull)
+  repeatedAs         Obligation?          @relation("ObligationRepeats")
 
   @@index([status])
   @@index([companyId])

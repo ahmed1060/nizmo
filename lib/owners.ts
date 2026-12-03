@@ -128,6 +128,8 @@ const REFUSALS: Record<string, TranslationKey> = {
     NO_COMPANY: "owner_no_company",
     OWNER_SETTLED: "owner_settled",
     OWNER_NOT_ADMIN: "owner_not_admin",
+    OWNER_ALTERNATES_NEEDED: "owner_pick_alternates",
+    OWNER_ALTERNATE_INVALID: "owner_alternate_invalid",
 }
 
 /** A refusal's code, as the words the dialog says it in; null for none of its own. */

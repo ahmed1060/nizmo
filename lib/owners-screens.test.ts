@@ -135,7 +135,7 @@ describe("the dialog, the route and the form", () => {
         }
         const dialog = source("components/profile/OwnerDialog.tsx")
         expect(dialog).toContain("const res = await fetch(`/api/users/${encodeURIComponent(userId)}/owner`, {")
-        expect(dialog).toContain("body: JSON.stringify({ owner: !owner }),")
+        expect(dialog).toContain("body: JSON.stringify({ owner: !owner, ...(owner ? {} : { alternates:")
         expect(dialog).toContain("const refused = ownerRefusal(body?.code)")
         expect(dialog).toContain("setWork(body?.work ?? [])")
     })
@@ -150,7 +150,9 @@ describe("the dialog, the route and the form", () => {
         expect(route).toContain(`if (session.user.role !== "SUPER_ADMIN" && session.user.role !== "ADMIN") return ApiResponse.forbidden("Only an Admin or the Super Admin sets owners")`)
         expect(route).toContain(`await assertStepUp(session, "employees.set_owner")`)
         expect(route).toContain(`if (typeof json?.owner !== "boolean") return ApiResponse.badRequest`)
-        expect(route).toContain("return ApiResponse.refused(refusal[0], refusal[1], error.message, error.work.length > 0 ? { work: error.work } : undefined)")
+        expect(route).toContain("return ApiResponse.refused(refusal[0], refusal[1], error.message, error.work.length > 0 ? { work: error.work, ...(people ? { people } : {}) } : undefined)")
+        // Each alternate checked as reassigning an obligation is (§7.33, 33a).
+        expect(route).toContain('if (picked.length > 0 && !(await checkAssignees(picked, session, "obligations.edit")).ok)')
     })
 
     it("says why an owner's month settles at nothing, in either language", () => {

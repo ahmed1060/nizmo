@@ -171,42 +171,63 @@ describe.skipIf(!ADMIN_URL)("the work an owner isn't given, in Postgres", () => 
         expect(await roleOf("e3")).toBe("EMPLOYEE")
     })
 
-    it("refuses marking someone while a repeating obligation of theirs is still to make its next one, until it's made and moved", async () => {
+    it("marks someone with a repeating obligation at once, with an alternate in their place in its next one", async () => {
         const { ObligationService } = await import("@/lib/services/obligation.service")
         const { OwnerRefused } = await import("@/lib/services/owner.service")
-        const done = async (id: string, recurrence: string) => db.query(
-            `INSERT INTO "Obligation"(id, title, description, recurrence, deadline, status, "companyId", "updatedAt") VALUES ($1, $1, 'Made up', $2, $3, 'COMPLETED', 'c1', now())`,
-            [id, recurrence, inDays(-1)])
-        await done("Made-up monthly filing", "MONTHLY")
-        await done("Made-up one-off filing", "ONE_TIME")
-        await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('Made-up monthly filing', 'e1'), ('Made-up one-off filing', 'e1')`)
+        const { nextOccurrence } = await import("@/lib/recurrence")
+        const past = new Date(inDays(-1))
+        const done = async (id: string, recurrence: string, people: string[], deadline: Date | string = past) => {
+            await db.query(
+                `INSERT INTO "Obligation"(id, title, description, recurrence, deadline, status, "companyId", "createdById", "updatedAt") VALUES ($1, $1, 'Made up', $2, $3, 'COMPLETED', 'c1', 'a1', now())`,
+                [id, recurrence, deadline])
+            for (const p of people) await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ($1, $2)`, [id, p])
+        }
+        // Finished early, its deadline still to come: what marking used to wait on.
+        const soon = new Date(inDays(2))
+        await done("Made-up monthly filing", "MONTHLY", ["e1"], soon)
+        await done("Made-up shared filing", "WEEKLY", ["e1", "e2"])
+        await done("Made-up one-off filing", "ONE_TIME", ["e1"])
 
-        const workOf = async () => {
+        const refused = async (alternates?: Record<string, string>) => {
             try {
-                await Owners.set("e1", true, by)
+                await Owners.set("e1", true, by, alternates)
                 return "changed"
             } catch (error) {
                 expect(error).toBeInstanceOf(OwnerRefused)
-                return (error as InstanceType<typeof OwnerRefused>).work.map(w => [w.kind, w.title])
+                const e = error as InstanceType<typeof OwnerRefused>
+                return [e.message, ...e.work.map(w => `${w.kind}:${w.title}`)].join(" | ")
             }
         }
-        expect(await workOf()).toEqual([["repeating", "Made-up monthly filing"]])
+        // Each repeating one needs someone in their place; one missing, nothing changes.
+        expect(await refused()).toBe("OWNER_ALTERNATES_NEEDED | repeating:Made-up monthly filing | repeating:Made-up shared filing")
+        // One picked, both listed again, so the dialog keeps that pick (Codex on PR 466).
+        expect(await refused({ "Made-up monthly filing": "e2" })).toBe("OWNER_ALTERNATES_NEEDED | repeating:Made-up monthly filing | repeating:Made-up shared filing")
+        // Not themselves, nobody outside the company or unknown, and no owner.
+        await Owners.set("e5", true, by)
+        expect(await refused({ "Made-up monthly filing": "e1", "Made-up shared filing": "e2" })).toBe("OWNER_ALTERNATE_INVALID")
+        expect(await refused({ "Made-up monthly filing": "nobody", "Made-up shared filing": "e2" })).toBe("OWNER_ALTERNATE_INVALID")
+        expect(await refused({ "Made-up monthly filing": "e5", "Made-up shared filing": "e2" })).toBe("OWNER_ALTERNATE_INVALID")
+        await Owners.set("e5", false, by)
+        // Open work still comes first, listed with the repeating ones.
+        const open = await ObligationService.create({ title: "Made-up open filing", description: "Made up", assigneeIds: ["e1"], deadline: inDays(3), recurrence: "ONE_TIME", difficulty: 1 } as never, admin)
+        expect(await refused({ "Made-up monthly filing": "e4", "Made-up shared filing": "e2" })).toBe("OWNER_OPEN_WORK | obligation:Made-up open filing | repeating:Made-up monthly filing | repeating:Made-up shared filing")
+        await db.query(`DELETE FROM "Obligation" WHERE id = $1`, [open.id])
+        expect(Number((await db.query(`SELECT count(*) FROM "OwnerPeriod" WHERE "userId" = 'e1'`)).rows[0].count)).toBe(0)
+        expect(Number((await db.query(`SELECT count(*) FROM "Obligation" WHERE "repeatOfId" IS NOT NULL`)).rows[0].count)).toBe(0)
 
-        // Made overnight, it's open work, theirs until it's moved.
-        await ObligationService.processRecurrentObligations()
-        const next = (await obligationsOf("e1")).find(o => o.status === "PENDING")!
-        expect(await workOf()).toEqual([["obligation", "Made-up monthly filing"]])
-        await ObligationService.update(next.id, { assigneeIds: ["e2"] }, admin)
-        expect(await workOf()).toBe("changed")
-
-        // The overnight run gives an owner no next one either: one deleted
-        // is made again for the others on it, and with only owners, not at all.
-        await db.query(`DELETE FROM "Obligation" WHERE id = $1`, [next.id])
-        await done("Made-up shared filing", "WEEKLY")
-        await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('Made-up shared filing', 'e1'), ('Made-up shared filing', 'e2')`)
-        await ObligationService.processRecurrentObligations()
-        const made = (await db.query(
-            `SELECT o.title, array_agg(a."B" ORDER BY a."B") AS people FROM "Obligation" o JOIN "_ObligationAssignees" a ON a."A" = o.id WHERE o.status = 'PENDING' GROUP BY o.id, o.title ORDER BY o.title`)).rows
-        expect(made).toEqual([{ title: "Made-up shared filing", people: ["e2"] }])
+        // Picked: marked at once, each next one made then, for the others and the alternate, at its own deadline.
+        await db.query(`DELETE FROM "Notification"`)
+        expect(await refused({ "Made-up monthly filing": "e4", "Made-up shared filing": "e2" })).toBe("changed")
+        const next = async (id: string) => (await db.query(
+            `SELECT o.deadline, o.status, o."createdById", array_agg(a."B" ORDER BY a."B") AS people FROM "Obligation" o JOIN "_ObligationAssignees" a ON a."A" = o.id WHERE o."repeatOfId" = $1 GROUP BY o.id`, [id])).rows
+        const [monthly] = await next("Made-up monthly filing")
+        expect(monthly).toMatchObject({ status: "PENDING", createdById: "a1", people: ["e4"] })
+        expect(monthly.deadline.getTime()).toBe(nextOccurrence(soon, "MONTHLY")!.getTime())
+        expect((await next("Made-up shared filing"))[0].people).toEqual(["e2"])
+        expect(await next("Made-up one-off filing")).toEqual([])
+        expect((await db.query(`SELECT "userId" FROM "Notification" WHERE "messageKey" = 'notice_obligation_given' ORDER BY "userId"`)).rows.map(r => r.userId)).toEqual(["e2", "e4"])
+        // The overnight run makes none again, and gives the owner none.
+        expect(await ObligationService.processRecurrentObligations()).toEqual([])
+        expect((await obligationsOf("e1")).every(o => o.status === "COMPLETED")).toBe(true)
     })
 })

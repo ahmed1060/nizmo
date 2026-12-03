@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
-import { noticeRow } from "@/lib/notice-row"
-import { can, canCompanyWide } from "@/lib/permissions/can"
-import { scopesToTeam } from "@/lib/team-scope"
+import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
+import { holdersOf } from "@/lib/permissions/holders"
+import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
 import { RatingService } from "./rating.service"
@@ -40,24 +40,42 @@ const OBLIGATION_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', '
  */
 const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 
+/** The ones its people are still working on, or that wait for a decision. */
+const OPEN_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION']
+/** Decided or done: nobody moves these, so marking an owner waits on their next one. */
+const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
+
 /**
- * Repeating obligations, finished, whose next one isn't made yet, each with
- * the deadline it takes, as the overnight run makes them; `where` narrows
- * which. Marking someone an owner waits on theirs too (LATER_CHANGES_PLAN.md
- * §7.3, step 3b2, PR 428). nextOccurrence clamps months and years instead
- * of overflowing: the previous `setMonth` turned a 31 January monthly
- * obligation into 3 March, so February never got an instance and every
- * later one drifted to the 3rd. A recurrence with no next instance yields
- * null and is dropped rather than silently repeating its own deadline.
+ * Repeating obligations whose next one isn't made yet, each with the deadline
+ * it takes; `where` narrows which.
+ *
+ * Overnight (`dueBy`, now): every one whose deadline has passed, whatever its
+ * status, archived ones left out (LATER_CHANGES_PLAN.md §7.33, 33a): the
+ * next one is made at the last one's deadline, as a new one, so one left
+ * waiting for approval, or rejected, no longer stops its series.
+ *
+ * Without `dueBy`, for marking someone an owner (§7.3, step 3b2, PR 428): the
+ * settled ones, before their deadline too, whose next will be made for them;
+ * the open ones are counted as open work, to be moved.
+ *
+ * A next one keeps the one it was made from (`repeatOfId`), so it's made
+ * once whatever its title becomes; one made before that link is matched by
+ * its title, company and next deadline. nextOccurrence clamps months and
+ * years instead of overflowing, and a recurrence with no next instance
+ * yields null and is dropped rather than repeating its own deadline.
  */
-export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput) {
-    const finished = await db.obligation.findMany({
-        // Approved, waiting for its rating or not (§7.6): the next one doesn't wait for it.
-        where: { ...where, recurrence: { not: 'ONE_TIME' }, status: { in: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] } },
+export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput, dueBy?: Date) {
+    const candidates = await db.obligation.findMany({
+        where: {
+            ...where,
+            recurrence: { not: 'ONE_TIME' },
+            repeatedAs: { is: null },
+            ...(dueBy ? { status: { not: 'ARCHIVED' }, deadline: { lte: dueBy } } : { status: { in: SETTLED_STATUSES } }),
+        },
         include: { assignees: { select: { id: true } } },
         orderBy: { createdAt: 'asc' },
     })
-    const due = finished.flatMap(obl => {
+    const due = candidates.flatMap(obl => {
         const nextDeadline = nextOccurrence(new Date(obl.deadline), obl.recurrence)
         return nextDeadline ? [{ obl, nextDeadline }] : []
     })
@@ -68,6 +86,69 @@ export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.O
     })
     return due.filter(({ obl, nextDeadline }) => !made.some(inst =>
         inst.title === obl.title && inst.companyId === obl.companyId && inst.deadline.getTime() === nextDeadline.getTime()))
+}
+
+type Db = Prisma.TransactionClient
+
+/**
+ * A repeating obligation's next one, for these people: a new one made from
+ * the last, its next deadline, Pending, linked to it so it's made once
+ * (§7.33, 33a). By the overnight run, and by marking someone an owner, who
+ * picks someone for their place in it.
+ */
+export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, nextDeadline: Date, people: string[]): Promise<string> {
+    const created = await db.obligation.create({
+        data: {
+            title: obl.title,
+            description: obl.description,
+            companyId: obl.companyId,
+            deadline: nextDeadline,
+            recurrence: obl.recurrence,
+            difficulty: obl.difficulty,
+            // Its client, archived since or not, so it's still
+            // clear whose it is (LATER_CHANGES_PLAN.md §7.7, 7a).
+            clientId: obl.clientId,
+            status: 'PENDING',
+            attachments: null,
+            // Who assigned it, and the one it was made from, so it's made once (§7.33, 33a).
+            createdById: obl.createdById,
+            repeatOfId: obl.id,
+            assignees: { connect: people.map(id => ({ id })) },
+        },
+        select: { id: true },
+    })
+    return created.id
+}
+
+/**
+ * Whoever may approve one handed in, as expenses find theirs: the company's
+ * holders of Approve obligations for the company, and the Team Leaders of
+ * those on it who hold it for their team. Never whoever handed it in, nor
+ * anyone on it holding it for the company, who may not decide their own
+ * (LATER_CHANGES_PLAN.md §7.33, 33a); `tell` leaves out whoever handed it
+ * in. Never the Super Admin.
+ */
+async function approversOf(db: Db, companyId: string, people: { id: string; teamLeaderId: string | null }[]): Promise<string[]> {
+    const leaders = [...new Set(people.map(p => p.teamLeaderId).filter((id): id is string => !!id))]
+    const rows = await db.user.findMany({
+        where: {
+            companyId,
+            OR: [
+                { AND: [holdersOf("obligations.approve", "COMPANY"), { id: { notIn: people.map(p => p.id) } }] },
+                ...(leaders.length > 0 ? [{ id: { in: leaders }, ...holdersOf("obligations.approve", "TEAM") }] : []),
+            ],
+        },
+        select: { id: true },
+    })
+    return rows.map(r => r.id)
+}
+
+/** Tells these people, but whoever did it, of an obligation (§7.33, 33a). */
+async function tell(db: Db, people: string[], actorId: string, type: string, key: string, params: Record<string, string>, relatedId: string | null) {
+    const told = people.filter(id => id !== actorId)
+    if (told.length === 0) return
+    const { NotificationService } = await import("./notification.service")
+    await NotificationService.notifyMany(told, type, { key: key as never, params }, relatedId ?? undefined, db)
 }
 
 export class ObligationService {
@@ -116,7 +197,7 @@ export class ObligationService {
         return await prisma.$transaction(async (tx) => {
             if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             if (resolvedClientId) await holdClientInUse(tx, resolvedClientId)
-            return tx.obligation.create({
+            const created = await tx.obligation.create({
                 data: {
                     title,
                     description,
@@ -136,6 +217,9 @@ export class ObligationService {
                     createdById: userRole === 'SUPER_ADMIN' ? null : session.user.id
                 }
             })
+            // Its people are told it's theirs (§7.33, 33a).
+            await tell(tx, assigneeIds, session.user.id, 'OBLIGATION_ASSIGNED', 'notice_obligation_given', { title }, created.id)
+            return created
         })
     }
 
@@ -273,7 +357,7 @@ export class ObligationService {
                 // this function's return value, which the API route sends to
                 // the client as-is. Only `.id` is ever read from this (the
                 // point-delta loop and the notification list below).
-                include: { assignees: { select: { id: true } } }
+                include: { assignees: { select: { id: true, teamLeaderId: true } } }
             })
 
             // 5. Point Delta Logic: only the old way's typed points move with its
@@ -301,6 +385,18 @@ export class ObligationService {
                     id,
                     tx
                 )
+            }
+            // Reassigned: whoever's added is told it's theirs, whoever's taken
+            // off that it isn't; handed in, whoever may approve it (§7.33, 33a).
+            if (updateData.assignees) {
+                const before = current.assignees.map(a => a.id)
+                const after: string[] = assigneeIds
+                await tell(tx, after.filter(uid => !before.includes(uid)), userId, 'OBLIGATION_ASSIGNED', 'notice_obligation_given', { title: updated.title }, id)
+                await tell(tx, before.filter(uid => !after.includes(uid)), userId, 'OBLIGATION_REMOVED', 'notice_obligation_removed', { title: updated.title }, id)
+            }
+            if (newStatus === 'PENDING_CONFIRMATION' && current.status !== 'PENDING_CONFIRMATION' && updated.companyId) {
+                const approvers = await approversOf(tx, updated.companyId, Array.isArray(updated.assignees) ? updated.assignees : [])
+                await tell(tx, approvers, userId, 'OBLIGATION_HANDED_IN', 'notice_obligation_handed_in', { name: userName, title: updated.title }, id)
             }
 
             // 7. Audit Log (Centralized)
@@ -373,6 +469,8 @@ export class ObligationService {
             }
 
             await tx.obligation.delete({ where: { id } })
+            // Its people are told, with nothing to open (§7.33, 33a).
+            await tell(tx, obligation.assignees.map(a => a.id), userId, 'OBLIGATION_DELETED', 'notice_obligation_deleted', { title: obligation.title }, null)
 
             // 5. Audit Log (Centralized)
             const { AuditLogService } = await import("./audit-log.service")
@@ -437,14 +535,15 @@ export class ObligationService {
                 })
             }
 
-            await tx.notification.createMany({
-                data: obligation.assignees.map((a: any) => ({
-                    userId: a.id,
-                    type: 'OBLIGATION_REVERTED',
-                    ...noticeRow({ key: 'notice_obligation_reverted', params: { title: obligation.title } }),
-                    relatedId: obligation.id
-                }))
-            })
+            // Through the same notifications as the rest (§7.33, 33a).
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(
+                obligation.assignees.map((a: any) => a.id),
+                'OBLIGATION_REVERTED',
+                { key: 'notice_obligation_reverted', params: { title: obligation.title } },
+                obligation.id,
+                tx
+            )
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('REVERT_OBLIGATION', 'OBLIGATION', obligation.id, {
@@ -466,8 +565,8 @@ export class ObligationService {
      * This is intended to be called by a cron job.
      */
     static async processRecurrentObligations() {
-        // Every finished repeating one whose next isn't made yet, checked in a batch.
-        const checkPayloads = await stillToRecur(prisma, {})
+        // Every repeating one past its deadline whose next isn't made yet (§7.33, 33a).
+        const checkPayloads = await stillToRecur(prisma, {}, new Date())
 
         const creationResults = []
 
@@ -479,25 +578,11 @@ export class ObligationService {
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
-                const created = await tx.obligation.create({
-                    data: {
-                        title: obl.title,
-                        description: obl.description,
-                        companyId: obl.companyId,
-                        deadline: nextDeadline,
-                        recurrence: obl.recurrence,
-                        difficulty: obl.difficulty,
-                        // Its client, archived since or not, so it's still
-                        // clear whose it is (LATER_CHANGES_PLAN.md §7.7, 7a).
-                        clientId: obl.clientId,
-                        status: 'PENDING',
-                        attachments: null,
-                        assignees: {
-                            connect: people.map(id => ({ id }))
-                        }
-                    }
-                })
-                return { id: created.id, people }
+                return { id: await makeRepeat(tx, obl, nextDeadline, people), people }
+            }).catch((error: { code?: string }) => {
+                // Made meanwhile by another run: its link is unique.
+                if (error?.code === 'P2002') return null
+                throw error
             })
             if (!made) continue
 
@@ -506,7 +591,7 @@ export class ObligationService {
             await NotificationService.notifyMany(
                 made.people,
                 'OBLIGATION_ASSIGNED',
-                { key: 'notice_obligation_recurred', params: { title: obl.title } },
+                { key: 'notice_obligation_given', params: { title: obl.title } },
                 made.id
             )
 
@@ -514,5 +599,29 @@ export class ObligationService {
         }
 
         return creationResults
+    }
+
+    /**
+     * How many wait for this person's approval, as Home's Obligation approvals
+     * counts them (§7.33, 33a): for the company, its handed-in ones but their
+     * own, which they may not decide; for a team, the team's, as the team's tab
+     * lists them. None without Approve obligations or a company.
+     */
+    static async waitingForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }): Promise<number> {
+        const scope = grantFor(user as never, "obligations.approve")
+        if (!scope || !user.companyId) return 0
+        const where: Prisma.ObligationWhereInput = { companyId: user.companyId, status: 'PENDING_CONFIRMATION' }
+        if (scope === 'TEAM') and(where as never, assignedToReportsWhere(user.id))
+        else and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
+        return prisma.obligation.count({ where })
+    }
+
+    /** One's open obligations, nearest deadline first, for Home's My obligations (§7.33, 33a). */
+    static async openOf(userId: string, take = 5) {
+        return prisma.obligation.findMany({
+            where: { assignees: { some: { id: userId } }, status: { in: OPEN_STATUSES } },
+            orderBy: { deadline: 'asc' },
+            take,
+        })
     }
 }

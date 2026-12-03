@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions/can"
 import { personTarget, verifyResourceAccess } from "@/lib/security"
 import { OwnerRefused, OwnerService } from "@/lib/services/owner.service"
 import { assertStepUp } from "@/lib/step-up"
+import { assignableChoices, checkAssignees } from "@/lib/services/assignee-guard"
 
 /**
  * Adding someone to the owners, or removing them (LATER_CHANGES_PLAN.md
@@ -23,6 +24,17 @@ const REFUSALS: Record<string, [400 | 409, string]> = {
     NO_COMPANY: [400, "Only someone in a company can be among its owners."],
     OWNER_SETTLED: [409, "Their contract has ended with a final settlement for this month or a later one."],
     OWNER_NOT_ADMIN: [409, "Only an Admin can be among the owners, not someone acting as one for a while."],
+    OWNER_ALTERNATES_NEEDED: [409, "Pick who takes their place in each repeating obligation."],
+    OWNER_ALTERNATE_INVALID: [400, "Someone picked can't be given this obligation."],
+}
+
+/** Who takes their place in each repeating obligation, by its id: ids only, as strings. */
+function alternatesOf(value: unknown): Record<string, string> | null {
+    if (value === undefined || value === null) return {}
+    if (typeof value !== "object" || Array.isArray(value)) return null
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.length > 50 || entries.some(([k, v]) => typeof v !== "string" || !k || !v)) return null
+    return Object.fromEntries(entries) as Record<string, string>
 }
 
 export const POST = withStandardHandler(async (_req, session, json, { params }) => {
@@ -37,16 +49,30 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
     // A high-risk action, as it moves pay: confirmed with a code within the hour (ROLES_PLAN.md §6.15).
     await assertStepUp(session, "employees.set_owner")
 
+    const alternates = alternatesOf(json.alternates)
+    if (!alternates) return ApiResponse.badRequest("alternates must name one person for each obligation")
+    // Each alternate as one handed an obligation by reassigning it (§7.33, 33a).
+    const picked = [...new Set(Object.values(alternates))]
+    if (picked.length > 0 && !(await checkAssignees(picked, session, "obligations.edit")).ok) {
+        return ApiResponse.refused(400, REFUSALS.OWNER_ALTERNATE_INVALID[1], "OWNER_ALTERNATE_INVALID")
+    }
+
     const superAdmin = session.user.role === "SUPER_ADMIN"
     try {
         const set = await OwnerService.set(userId, json.owner, {
             userId: superAdmin ? null : session.user.id,
             superAdminId: superAdmin ? session.user.id : null,
-        })
+        }, alternates)
         return ApiResponse.success(set)
     } catch (error) {
         const refusal = error instanceof OwnerRefused ? REFUSALS[error.message] : undefined
-        if (error instanceof OwnerRefused && refusal) return ApiResponse.refused(refusal[0], refusal[1], error.message, error.work.length > 0 ? { work: error.work } : undefined)
+        if (error instanceof OwnerRefused && refusal) {
+            // With repeating ones to pick for, who may be picked: the company's, not them.
+            const people = error.work.some(w => w.kind === "repeating")
+                ? (await assignableChoices(session, "obligations.edit", person.companyId ?? null)).filter(p => p.id !== userId)
+                : undefined
+            return ApiResponse.refused(refusal[0], refusal[1], error.message, error.work.length > 0 ? { work: error.work, ...(people ? { people } : {}) } : undefined)
+        }
         throw error
     }
 })

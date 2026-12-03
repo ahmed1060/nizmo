@@ -2121,6 +2121,12 @@ then `claude/practical-curie-lec92x-rating`, then
 so it shows only its own changes, and is pointed at main when the one
 before is merged. They're merged in that order, on the owner's word.
 
+**From 3 December (the owner):** 33a (#466), then §7.29, then 33b, 33c
+and 33d (§7.33), then §7.34, then §7.24, then the other open items (§7.30,
+§7.31, §7.32, §7.12's refinements, 25b-3, 25c), then employee appraisal
+(§7.38), then rating optional (§7.36) and back to In progress (§7.37), and
+§7.35 last, reviewed again first.
+
 ### 7.9 Open
 
 1. **The law's limit on installments:** Labour Law 14 of 2025 lets an
@@ -2935,7 +2941,7 @@ the 24 previews started since 28 September were ended with the button.
    end it, nothing changes: the page stays, and so does every question.
 7. One PR, after #450.
 
-### 7.24 A task's check-in as the day's first fingerprint (Proposed)
+### 7.24 A task's check-in as the day's first fingerprint (Decided)
 
 The owner, 28 November, brainstorming: "For locations sent in the tasks
 when a user check in, if the location is auto marked correct, I want to
@@ -2950,7 +2956,8 @@ be enabled or disabled in the company settings".
 **The idea:** a location sent from a task, once it's Correct, either
 automatically or marked by its reviewer, counts as the day's first
 fingerprint when that day has no other. Then the attendance policy reads
-the day as it reads any other. A Wrong location does nothing. A switch
+the day as it reads any other. (Since widened by the owner: every Correct
+one counts as a fingerprint, see the decisions below.) A Wrong location does nothing. A switch
 in the company's settings turns it on or off.
 
 **What's there already:**
@@ -2970,8 +2977,8 @@ in the company's settings turns it on or off.
    the next day. Checked at the check-in, a 10:00 task check-in would
    stand as the first fingerprint, and a terminal's 8:00 arriving after
    it would make a day of 8:00 to 10:00. Kept as a punch of its own kind,
-   from a task, and counted only when the day has no other punch, the
-   order things arrive in doesn't matter.
+   from a task, and read with the day's other punches whenever the day
+   is read, the order things arrive in doesn't matter.
 2. **The third result** counts as Wrong until its reviewer marks it
    Correct.
 3. **Marked again, undone:** a reviewer can change a location's mark at
@@ -2979,7 +2986,8 @@ in the company's settings turns it on or off.
    read again.
 4. **Its own time:** always the time the location was taken, never the
    time it was marked.
-5. **Several in a day:** the earliest Correct one.
+5. **Several in a day:** the earliest Correct one (since decided: each
+   counts as a fingerprint, see below).
 6. **The switch kept on the punch:** whether it was on when the location
    was taken, so turning it off later doesn't change past days when
    they're recalculated.
@@ -2989,26 +2997,111 @@ in the company's settings turns it on or off.
    their attendance, at what time.
 8. **Not for owners** (§7.3), or anyone attendance doesn't count.
 
-**Open, for the owner:**
-1. **The check-out:** with a first fingerprint only, the day stays
-   incomplete, and the policy's rule for a missing check-out applies.
-   Should the day's last Correct task check-in count as the check-out
-   when there's no other?
-2. **A closed payroll month:** a location marked Correct once its month
-   is frozen or approved: nothing changes, or marked Correct only while
-   the month is open?
-3. **Who may mark it Correct:** marking it now changes attendance, and
-   perhaps pay. The task's reviewer, as now, or only with an attendance
-   permission too?
-4. **A day off, a holiday, approved leave, or a mission that day:** does
-   a task check-in still count, as a day worked, or not?
-5. **The company's automatic location check turned off:** nothing is
-   then Correct on its own, so only a reviewer's mark would count. Is
-   that as meant?
-6. **Who it's for:** everyone in the company, or only some, such as
-   those who work outside? Everyone is suggested to start with.
-7. **Lateness:** a 10:00 task check-in with a 9:00 start is an hour late.
-   As meant, when the employee went straight to the client?
+**Decided by the owner (1 December):**
+1. **The check-out:** yes. On a day with no other punch, the earliest
+   Correct task check-in is the first fingerprint and the latest is the
+   check-out. With only one, the day stays incomplete, and the policy's
+   rule for a missing check-out applies.
+   **Then, the same day (the owner, 1 December):** every Correct task
+   check-in counts as a fingerprint, with the device's or without them:
+   the day's check-in is the earliest of them all and its check-out the
+   latest, and those between are mid-day punches. So a device's 11:00 and
+   15:00 with task check-ins at 9:00 and 19:00 read 9:00 to 19:00. They
+   count toward overtime as any fingerprint does.
+2. **A closed payroll month:** approving a month's payroll waits, as it
+   does for attendance days not settled, while any day with no punch has a
+   task check-in still waiting for its reviewer: its task not reviewed yet,
+   or its location left to the reviewer by the automatic check. So does
+   any day with a task check-in waiting before its first punch or after
+   its last, as marking it could move the day's check-in or check-out.
+   Marked Correct, it counts; marked Wrong, the day is read from its other
+   punches, and a day with none, or one, is settled as now, by a deduction
+   or an excuse. A check-in already marked, or one waiting between the
+   day's first and last punches, doesn't hold approval up. Once the month is
+   approved, nothing changes it, as now.
+3. **Who may mark it Correct:** the task's reviewer, as now; the audit log
+   records who.
+4. **A day off, a holiday, approved leave or a mission that day:** the task
+   check-in doesn't count; the day stays as it is.
+5. **The automatic location check turned off:** as meant. Nothing is
+   Correct on its own then, so a task check-in counts only once its
+   reviewer marks it Correct.
+6. **Who it's for:** everyone whose attendance counts, by the company's
+   switch; not owners (§7.3).
+7. **Lateness:** read as any fingerprint, so a 10:00 task check-in with a
+   9:00 start is an hour late; the day can still be excused.
+
+**Steps:** DESIGN.md first (the switch, the day's "Task check-in", what
+blocks approving), then the plan's steps, then code, each with its tests
+first, a control for each rule, the flows on a scratch database and the web
+audit.
+
+#### How it's built
+
+**What's there (read on 1 December):**
+- A task's sent locations aren't a table of their own: each is a
+  `LOCATION_ADDED` entry in the task's `comments`, with its time, its fix,
+  who sent it, and its mark (`CORRECT`, `WRONG`, or `UNVERIFIED` when the
+  phone's position can't tell). The automatic check marks it as it's sent,
+  and marks it again whenever the task's place changes, unless a reviewer
+  marked it by hand.
+- Marking one by hand (`TaskService.verifyLocation`) changes the entry and
+  nothing else: no audit log, nothing else is told.
+- Approving payroll already waits for days to settle (`DAYS_TO_SETTLE`,
+  `lib/services/payroll-run.service.ts`), each kind with its own list.
+
+**The design:**
+1. **A punch of its own kind.** A new punch source, Task check-in
+   (`TASK`), added to `PunchSource`, an additive migration. Each location
+   sent from a task, while the company's switch is on and the sender's
+   attendance counts, becomes one punch: its time the time it was taken,
+   its key the task and the entry's time, so sending it twice keeps one.
+   It mirrors the location's mark: Correct counts, Wrong never does, and
+   one waiting for its reviewer waits.
+2. **Read as any fingerprint.** The day's reading
+   (`lib/attendance/engine.ts`) takes Correct task punches with the day's
+   other punches, so its check-in is the earliest of them all and its
+   check-out the latest, and the policy reads the day as any other:
+   lateness, leaving early and overtime included. They're left out only on
+   a day off, a holiday, approved leave or a mission.
+3. **Kept in step with the mark.** Wherever an entry's mark changes, its
+   punch changes with it, in the same transaction: sent, marked by hand,
+   or marked again as the task's place changes. Then the day is read
+   again, unless its payroll month is frozen or approved: there nothing
+   changes, as now.
+4. **The switch,** Task check-ins count as attendance, on the
+   Attendance tab of Company settings, off unless turned on, with a line
+   on what it does. Whether it was on is kept on the punch: a punch is
+   made only while it's on, so turning it off later changes no past day.
+5. **Approving waits.** A task check-in still waiting for its reviewer
+   before the day's first punch or after its last, which marking could
+   move, makes its day a day to settle, a kind of
+   its own on the list approving shows, each naming the person, the day
+   and the task, linked to it.
+6. **Said where it came from:**
+   - the attendance day shows "Task check-in" and the task's name, linked;
+   - marking a location by hand writes the audit log: who, which task,
+     from what to what;
+   - the person is told, once their check-in counts: "Your check-in on
+     {task} counted as your attendance on {day}, at {time}."
+7. **Not for owners** (§7.3), or anyone whose attendance doesn't count:
+   no punch is made for them.
+
+**Steps,** two PRs, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **24a, the punch and the day:** DESIGN.md (the switch, the day's
+   "Task check-in", the list approving shows); the migration (the punch
+   source, the switch); punches made, changed and withdrawn with the
+   mark; the day's reading; the switch on the Attendance tab; the day
+   showing where its punch came from.
+2. **24b, approving and who's told:** the days to settle approving waits
+   for; the audit log on marking; the person told; the Requests page
+   unchanged.
+
+**Before §7.35 (the owner's word, 3 December):** a check-in marked Correct
+by itself counts, as above; it isn't held back for a reviewer to confirm
+by hand while §7.35 waits. The owner knows coordinates sent by hand can
+pass until then.
 
 ### 7.25 A cost with no task (Approved)
 
@@ -3237,6 +3330,497 @@ no migration. Expenses keep their own limit, what the column holds.
 
 **Steps:** one PR, with a test that a total of 10,000,000 is taken and one
 over it is refused.
+
+### 7.29 The server's refusals in the page's language (Decided)
+
+Found on 1 December, building expenses (#465): when the server refuses
+something, the message it sends is in English, so an Arabic page shows an
+English sentence. A few screens (expenses, custody) already turn the
+refusal's code into their own words; every other screen shows the
+server's sentence as it came.
+
+**How:** the server answers in the page's language, so no screen has to
+change.
+- Each refusal the server knows (`KNOWN_REFUSALS`, `lib/api-errors.ts`,
+  333 of them) gets its Arabic sentence, kept beside the English one, in
+  `lib/api-errors-ar.ts`.
+- The standard handler reads the page's language as the layout does: the
+  `NEXT_LOCALE` cookie, or the browser's language where there's none
+  (`resolveLocale`). On an Arabic page it answers in Arabic; otherwise in
+  English. The code it answers with is the same in both, so screens that
+  turn codes into their own words go on doing so.
+- The logs and the audit log keep the English, as now, so a refusal reads
+  the same whoever met it.
+- The two sentences of the step-up check (an authenticator code, or
+  two-factor to set up first) are answered the same way.
+
+**Kept as they are:** the Arabic follows the app's rules: gender-neutral
+(«يُرجى», never «اختر» or «ابحث»), Arabic digits, and "Nizmo" in Latin
+letters. A test fails on a code with no Arabic, an Arabic one with Latin
+digits, or one whose numbers aren't the English one's.
+
+**Steps:**
+1. The shared refusals and the handler, one PR.
+2. The routes' own sentences, about 63, answered the same way, by area,
+   one PR or more.
+
+### 7.30 The home page with no one signed in (Decided)
+
+Found on 1 December, in the live site's errors: since 26 November, about
+once a day, the home page fails reading the signed-in person's day-off
+balance with no person to read it for. The page reads who's signed in from
+the session and doesn't check there's someone: a session whose person is
+gone (one just expired, say) gets as far as the reads and fails there.
+
+**The fix:** with no one in the session, the page sends them to sign in,
+as every other page does, before anything is read. A test that the page
+stops there, and one PR.
+
+### 7.31 No connection, said (Decided)
+
+The owner, 2 December: "I want when the website is offline and a user
+attempt to make an action to show for his that there is no connection".
+Today nothing notices: a save that can't reach the server shows a general
+error at best, sometimes nothing, and the person can't tell whether it was
+saved.
+
+1. **While offline,** a thin bar at the top of every page: "No connection.
+   What you do now won't be saved until it's back." Back online, "Back
+   online" for a moment, then it goes.
+2. **An action tried offline:** where they acted, "No connection, so this
+   wasn't saved. Try again once you're back online." The form keeps what
+   they typed.
+3. **In one place:** every request the app sends goes through one check,
+   so every screen has it, and every new one.
+4. **Nothing is queued** to send later: payroll, attendance and money
+   never go through late without the person knowing.
+5. **No permission:** everyone sees it.
+
+**Steps:** one PR, its tests first, the web audit.
+
+### 7.32 Editing an obligation (Decided)
+
+The owner, 2 December: "I want to be able to edit an obligation", with a
+permission of its own. Today an obligation's title, description, deadline,
+difficulty, client and repeat can't be changed once it's made; its only
+permission past adding, Reassign obligations and move them along
+(`obligations.edit`), reassigns it, moves it along and takes files off.
+
+1. **Edit,** on its page, opening the form it was made with, filled in:
+   title, description, deadline, difficulty, client, repeat.
+2. **Not once decided:** approved, waiting for its rating, or archived, as
+   its points are settled.
+3. **Told and kept:** whoever it's assigned to is told "This obligation was
+   edited", and the audit log keeps who, what, from what to what.
+4. **Changed by someone else meanwhile:** the save is refused and the page
+   shows it as it is now, as other edit forms do.
+5. **Its own permission,** Edit obligations, apart from reassigning, as
+   Edit tasks is apart from Transfer tasks, for the team or the company.
+   Its migration gives it to every role holding Reassign obligations and
+   move them along, at its scope, so nothing changes until a company takes
+   it away.
+
+**Steps:** one PR, its tests first, a control for each rule, the flows on a
+scratch database with made-up people, and the web audit.
+
+### 7.33 Obligations, reviewed (Decided)
+
+The owner asked on 2 December for a full review of the obligations
+workflow, with "the notification system is not applied to it and the live
+connection is not applied to it" to start from. Read from the code, and the
+live database read-only, as counts only: 61 obligations, 59 monthly and 2
+daily.
+
+**Found:**
+1. **Repeating ones stop.** The next one is made only once the last is
+   approved or completed: 29 monthly ones handed in for November wait for
+   approval, so December's weren't made, and a rejected one's series
+   stopped for good.
+2. **Nobody is told one was handed in,** and the home page's overview
+   counts tasks waiting for review but not obligations waiting for
+   approval: 30 wait, 29 past their deadline.
+3. **"Assigned by" says Super Admin** on every one the overnight run made:
+   it doesn't copy who assigned the first.
+4. **The home page's My obligations** shows the five with the earliest
+   deadlines whatever their status, so old finished ones push out the open
+   ones.
+5. **A notification's link** opens the list's first page, where the
+   obligation may not be, so it isn't shown.
+6. **Sorting** sorts only the ten rows on the screen (Tasks too).
+7. **Rejected is an end:** no reason, no way to do it again, and the page
+   tells the person nothing.
+8. **Notifications** only for approved, rejected, reverted, the repeat and
+   ratings: none for one given to someone, reassigned (to whoever's added
+   and whoever's taken off), handed in (to who approves it) or deleted.
+   Reverting writes its notice past the notification service.
+9. **No live updates:** the list and its page change only on reload, and
+   new ones aren't marked as they come, as tasks' are.
+10. **No comments or history** on an obligation, as a task has.
+11. Smaller: opening one as its person moves it from Pending to In
+    progress with no audit log; an update's audit log keeps the request
+    as sent, not what changed; an unused list API (`GET
+    /api/obligations`) names people in English only.
+
+**Decided by the owner (2 December):**
+- **Every finding is fixed,** in the PRs below.
+- **The repeat rule:** the next one is made when the last one's deadline
+  passes, whatever its status: waiting, rejected or overdue. It's a new
+  one made from the last, its people, client, repeat and who assigned it
+  included, with the next deadline, Pending; the last stays as it is, to
+  be approved, rejected or handed in late, so each month keeps its own
+  record, points and rating.
+- **Its person doesn't hand it over themselves:** "that breaks the concept
+  of assigning the obligation". Only whoever may reassign does.
+- **The permission split:** Reassign obligations and move them along
+  becomes two, Reassign obligations and Move obligations along (back to
+  Pending, archived, completed when its person was deleted). Their
+  migration gives both to every role holding the one, at its scope.
+
+**Chosen here, for the owner to see:**
+- **Rejecting asks for a reason,** shown to the person, who can do it again
+  and hand it in again: rejected, it goes back to In progress, with the
+  reason on the page. Past its deadline, the dialog also asks for days to
+  redo it (§7.34); with none, it stays rejected (the owner, 2 December).
+- **A notification opens the obligation's own page,** not the list.
+- **Sorting sorts the whole list,** on the server, for obligations and
+  tasks alike.
+
+**Steps,** four PRs, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **33a, repeats, notices and counts:** the repeat rule (and, once live,
+   the overnight run makes the 29 missing December ones); who assigned it
+   carried on; notices for given, reassigned, handed in and deleted, and
+   reverting's through the service; Obligations waiting for approval on the
+   home page's overview; My obligations showing the open ones first.
+2. **33b, live updates:** a live channel for a company's obligations, as
+   tasks have, so the list and the page draw themselves again, and new ones
+   are marked as they come.
+   **How 33a is built:**
+   - Each repeat keeps the one it was made from, `repeatOfId` on
+     Obligation, a new column (additive, unique, set null if that one is
+     deleted), so the overnight run makes one next per obligation once,
+     whatever its title becomes (§7.32 lets it be edited). One made before
+     the column, with none, is matched as now, by its title, company and
+     next deadline.
+   - The overnight run (`stillToRecur`, `processRecurrentObligations`)
+     takes every repeating one whose deadline has passed, archived ones
+     left out, not only the finished ones, and copies who assigned it.
+     Owners are still left off it (§7.3).
+   - Who may approve one handed in, as expenses find theirs
+     (`holdersOf`): the company's holders of `obligations.approve` for the
+     company, and the Team Leaders of those on it who hold it for their
+     team; never whoever handed it in, nor anyone on it holding it for the
+     company.
+   - Reverting's notice goes through `NotificationService.notifyMany`.
+   - Home: Obligation approvals counts Pending confirmation within
+     `obligations.approve`'s reach; My obligations reads only the open
+     statuses.
+   - Marking an owner (the owner, 3 December, on #466): "marked an owner
+     right away, with that series simply leaving them off and of course
+     with adding the alternate". `OwnerService.set` takes an alternate for
+     each repeating obligation of theirs still to make its next one;
+     missing, it's refused `OWNER_ALTERNATES_NEEDED` with those listed and
+     the people the dialog offers (the company's, for `obligations.edit`,
+     not them, no owner). Given, it checks each alternate as reassigning
+     does, adds them, and makes each next one then, linked as overnight,
+     for the others on it and the alternate. Open tasks and obligations
+     are still moved first.
+3. **33c, the rest:** the permission split and its migration; rejecting
+   with a reason and doing it again; notifications opening the page;
+   sorting the whole list; the smaller findings.
+4. **33d, comments and history** on an obligation's page, as a task's.
+
+### 7.34 Extending a deadline (Decided)
+
+The owner, 2 December: a button, for tasks and obligations, shown once the
+deadline is reached, to extend it, and an obligation's extension "do not
+impact the assigned deadline date for the recreation frequency"; and, as an
+obligation is rejected past its deadline, to give it days to be redone.
+Today both lock once the deadline passes: its person can't add files or
+save, and is told to see whoever assigned it.
+
+1. **Extend deadline,** on a task's or an obligation's page, only once its
+   deadline has passed and it isn't handed in or decided (Pending, In
+   progress, or reopened by a rejection). It asks how many days, 1 to 30,
+   and a reason, optional, and shows the new date before saving. The time
+   of day stays; the days are the company's. It can be extended again.
+2. **Its own date:** the deadline stays as it was set, and the extension is
+   kept beside it, "Extended to"; the lock and overdue read the extension.
+   An obligation's next repeat is worked out from its deadline, never the
+   extension. Both show: "Deadline 30 Nov, extended to 5 Dec (5 days)".
+3. **Past the next repeat:** allowed, with a warning before saving that the
+   next one will be due meanwhile (the owner).
+4. **Rejected past its deadline:** the reject dialog, with its reason, asks
+   for days to redo it, 3 unless changed. With days, it goes back to In
+   progress until then; with none, it stays rejected (§7.33).
+5. **Handed in late:** handed in after the deadline, within an extension,
+   it's handed in as any other, and marked "Handed in late" on its page
+   and on the rating screen, so whoever rates it sees it took more time.
+6. **Told and kept:** its people are told "Your deadline for {title} was
+   extended to {date}"; the audit log keeps who, by how many days and why;
+   the history (§7.33, 33d) shows it.
+7. **Its own permission,** Extend deadlines, one for tasks and one for
+   obligations, for the team or the company (the owner, apart from
+   editing). Their migration gives it to every role holding Edit tasks, or
+   Reassign obligations and move them along, at its scope.
+8. **Ask for more time,** for its person, on their own task or obligation
+   once it's past its deadline: the days and a reason, a request on the
+   Requests page; approving it extends it, by whoever may extend it.
+   A permission of its own, Ask for more time, one for tasks and one for
+   obligations, as some companies won't use it: given to no role until a
+   company gives it.
+9. **A reminder, for obligations only** (the owner): its people are told
+   once, up to a day before its deadline, while it's open: "{title} is due
+   {date}". The overnight run sends it, so it comes between a day and a
+   few hours before.
+10. **Later, with reports:** how often each person's deadlines were
+    extended, on the employee overview.
+
+**Steps,** after §7.33, each with its tests first, a control for each rule,
+the flows on a scratch database with made-up people, and the web audit:
+1. **34a:** the extension (its column on tasks and obligations, additive),
+   its permissions and their migration, the button, the rejected dialog's
+   days, Handed in late, who's told and the audit log.
+2. **34b:** Ask for more time and its permissions, on the Requests page.
+3. **34c:** the obligations' reminder.
+
+### 7.35 Fake locations (To review again, last in the order)
+
+The owner, 2 December, with advice on GPS spoofing (fake GPS apps, mock
+locations) to investigate. Read from the code on 2 December.
+
+**The owner, 3 December: last in the order, and reviewed again before
+it's built.** "the check-in in the task should be accessible in the web as
+i am not intending to release the app until 6 month later so what i told
+you to do was the fix for this issue in the web (the coordinates are plain
+data in the request)". So a task check-in stays open from the browser,
+and the fix wanted is the web's, for coordinates sent as plain data. What
+below leans on the app (points 1 and 2, and "Decided, 3 December" needing
+the app's proof) waits for that review, where a way for the web is worked
+out. Moved to the end, it no longer comes before §7.24.
+
+**Attendance check-in from the Nizmo app, already guarded:**
+- A location the phone says is mocked (Android `isMock()` /
+  `isFromMockProvider()`, iOS `isSimulatedBySoftware`) is refused
+  (`MOCK_LOCATION`).
+- Play Integrity and App Attest prove the request came from the real app on
+  a real phone: refused when the company requires it, flagged otherwise.
+- A work location's office addresses: a check-in from another is flagged
+  (`OFFICE_IP_MISMATCH`).
+- A fix vaguer than 50 m, or than the place's radius, is flagged.
+- The face check, and the registered phone.
+- Not done: impossible travel; the Wi-Fi router (BSSID). Not recommended:
+  blocking developer mode alone (catches honest people; Play Integrity
+  already fails most rooted phones), or reading GPS "jitter" (too many
+  false alarms).
+
+**Task locations, weak:** the task page reads the browser's location, in
+the app too, and the server takes the coordinates as sent, checking only
+their distance and accuracy. No mock check, no proof of the app, no
+registered phone, and the coordinates can be sent by hand with no GPS app
+at all. Today it only marks a task's location Correct; with §7.24 a Correct
+one counts as attendance, so this comes first.
+
+**Suggested:**
+1. **Task locations through the app's own checks:** the mock check, the
+   app's proof and the registered phone, as a check-in's, with the
+   request's address kept. A mocked one is refused.
+2. **Only the app's count as attendance** (§7.24): one sent from a browser
+   is still added, marked "Sent from a browser", and never counts on its
+   own; its reviewer can still mark it Correct.
+3. **Impossible travel:** two of a person's locations in a day farther apart
+   than about 150 km/h allows, the later is flagged, for check-ins and task
+   check-ins alike.
+4. **Later, optional:** the office's Wi-Fi routers on a work location, as
+   more proof, Android only (iOS needs Apple's special permission).
+
+**Open, for the owner:** whether to add these, before §7.24 (1 to 3), and
+whether to include 4.
+
+**Decided, 3 December: coordinates sent by hand.** The owner: "lets add
+the fix of this in the plan". Today the task page sends the coordinates and
+their accuracy as plain data, and the server marks them Correct when they're
+close enough, so anyone can send any coordinates, with no app and no GPS at
+all. The fix: the server never takes a location's word for itself.
+- **Marked Correct by itself only with the app's proof.** The app asks the
+  server for a one-time challenge first, as a check-in does
+  (`attendance-challenge.service.ts`): used once, for that person and that
+  task, gone after 2 minutes. The location is sent with it and with Play
+  Integrity's or App Attest's token over the challenge, the coordinates,
+  their accuracy and the time, from the person's registered phone, the
+  phone saying it isn't mocked. The server checks all of it, as for a
+  check-in, then the distance and the accuracy as now.
+- **Anything else is Not checked, never Correct by itself:** sent from a
+  browser, from an unregistered phone, with no proof or a proof that fails,
+  or a challenge used already or expired. It's still added, marked "Sent
+  from a browser" or "Couldn't be checked", for its reviewer, who may still
+  mark it Correct or Wrong by hand, as now. A mocked one is refused, as a
+  check-in's is.
+- **The time is the server's:** when it arrived, not a time the request
+  says, and one older than its challenge is refused.
+- **Its request's address kept** with it, for the reviewer and the company's
+  office addresses, as a check-in's.
+- **Ones marked Correct already** stay as they are; from the change on,
+  only the app's proof marks one by itself. A place moved re-checks only
+  the ones with proof (`autoVerified` today re-checks any).
+- **A company with no app** in use keeps adding locations from the browser,
+  each Not checked until its reviewer decides.
+- With §7.24, only a location with the app's proof, marked Correct by
+  itself, counts as the day's fingerprint; one marked Correct by hand
+  counts as the reviewer decided it, recorded with who did.
+- Built as point 1 above, before §7.24; tests first, including a request
+  with coordinates and no proof, one with another task's challenge, one
+  replayed, and one with a mocked location.
+
+### 7.36 Rating optional (To review with the owner)
+
+The owner, 3 December: "in the company settings for the review of the task
+that i can be optional so the task can be marked completed and until it is
+reviewed it gets 0 point and the same for the obligations", and then: "it
+will go through all the process but it will skip the rating only".
+
+**The switch is for the rating only.** Handing in, Pending confirmation,
+approving or rejecting, and paying a task's costs all stay as they are.
+Only the last step, Awaiting rating, is skipped.
+
+- **The settings:** two switches, "Tasks can be completed without a
+  rating" on the Tasks tab and "Obligations can be completed without a
+  rating" on the Obligations tab. Off to start, so nothing changes for a
+  company until it turns one on.
+- **With it on:** where the work would now go to Awaiting rating (a task
+  once it's approved, or paid if it has costs; an obligation once it's
+  approved), it goes to **Completed** instead.
+- **0 points until rated:** it shows "Not rated yet" on its page and in
+  the lists, and the people on it have 0 points for it. On their own page
+  it reads "Not rated yet, 0 points", so it isn't mistaken for a low
+  rating.
+- **Rated later:** the rating card stays on its page for whoever holds
+  Rate tasks or Rate obligations, as it is now: 1 to 10 points each, the
+  tags and the note. Once rated, the points are added and "Not rated yet"
+  goes.
+- **The month the points count in (decided):** the month the work was
+  completed, not the month it's rated. Work completed on 30 November and
+  rated on 2 December counts in November.
+- **Turning the switch off (decided):** only work approved after that goes
+  to Awaiting rating. Work already completed without a rating stays
+  completed and can still be rated.
+
+**To review with the owner:**
+1. **Turning the switch on (decided, the owner, 3 December):** work
+   already Awaiting rating moves to Completed, not rated yet, at once: its
+   reminders stop and the people on it have 0 points for it until it's
+   rated. It's left out of the appraisal (§7.38) until then, so no one's
+   score drops.
+2. **Reminding (decided, the owner, 3 December):** with the switch on, no
+   morning reminder and not counted in Home's "Waiting for your rating"; a
+   "Not rated yet" filter on Tasks and Obligations instead.
+3. **Who's told (decided):** the people on it are told it's completed,
+   without points: "Your task {title} was completed. It isn't rated yet."
+
+**Steps,** once reviewed: DESIGN.md (the two switches, "Not rated yet",
+the filter, the notice), then one PR with its tests first, a control for
+each rule, the flows and the web audit.
+
+### 7.37 Back to In progress (Decided)
+
+The owner, 3 December: "a permission to allow a user to move the task or
+the obligation status to in progress again".
+
+**What's there already:** only the Super Admin may send a task or an
+obligation back to In progress, from Pending confirmation, Approved,
+Awaiting rating, Completed or Rejected. A task whose costs are paid
+can't be. The points it gave are taken back, its ratings removed, and
+the people on it told.
+
+**Decided (the owner, 3 December, all of it):**
+- **Two permissions,** "Send tasks back to In progress" and "Send
+  obligations back to In progress", each for the team or the whole
+  company, as the others are. No role is given them by the migration: the
+  company ticks them. The Super Admin keeps it as now.
+- **The same rules as the Super Admin's:** not a task with costs paid;
+  the points and ratings taken back; the people on it told.
+- **Not their own work,** as nobody approves or rates their own.
+- **A reason, required,** kept in the audit log and sent with the notice:
+  "{title} was sent back to In progress: {reason}".
+- **Its deadline:** kept. Where it has passed, the person sending it back
+  may give a new one, as extending a deadline does (§7.34).
+- **A repeating obligation** whose next one is already made keeps it:
+  the link (`repeatOfId`) stops a second one being made.
+- **Attendance:** a task check-in that counted as a fingerprint (§7.24)
+  stays; it was where the person was.
+
+### 7.38 Employee appraisal, a performance score (Decided)
+
+The owner, 3 December: "each employee gets (the tasks and obligations that
+are reviewed points / total number of them * 10) * 100 and that number
+appears beside each employee in the place of all the points", on their
+profile "the number ... and another two in addition of it separate for the
+tasks and obligations in addition to the total performance", "in the admins
+dashboard get top 3 employees", and "in the company settings ... employee
+appraisal and it can be opened or not and it is added as a permission to
+allow a user to see it or not". Once approved, it goes before §7.35, the
+last in the order. The mockup: https://claude.ai/artifact/GoytEyJbshQM4v8nuXmvoy
+
+**The score:** the points given ÷ (the number counted × 10) × 100, a whole
+percent. Each finished task or obligation can give up to 10, so 70 points
+from 9 is 70 out of 90, 78%.
+- **Counted:** each task and obligation the person was on that's rated,
+  with its points.
+- **Not counted (the owner, 3 December: "the not rated yet are excluded
+  from that appraisal"):** work completed but not rated yet (§7.36), until
+  it's rated; work still open, waiting for approval, Awaiting rating,
+  Rejected; and work finished before ratings came in (its typed points were
+  on another scale).
+- **Nothing counted:** "Nothing finished yet", never 0%.
+
+**Where it shows:**
+- **Employees:** a Performance column in place of Points, the percent, a
+  thin bar and "from 9"; sorting by it, highest first.
+- **An employee's page and one's own profile:** a Performance card: the
+  overall percent large, then Tasks and Obligations each with their own
+  percent and "41 points from 5 rated, out of 50"; "1 not rated yet, not
+  counted" where there are some; the last few, each with its points.
+- **Home:** "Top performers this month", the top 3, each with their
+  percent and "38 points from 4 rated", linking to their page.
+
+**The switch and the permission:**
+- **Employee appraisal,** a switch in the company's settings. Off: no
+  score anywhere, not the column, the card or Home's top 3. Ratings
+  themselves go on as now.
+- **View employee appraisal,** a new permission, for the team or the
+  whole company, as the others are. It shows others' scores: the column,
+  their page's card, and Home's top 3 (for the whole company; a team's
+  holder sees their team's top 3).
+
+**Decided (the owner, 3 December, as recommended):**
+1. **The switch, to start:** off, so nothing shows until the company turns
+   it on.
+2. **View employee appraisal, by the migration:** to every role holding
+   Rate tasks or Rate obligations, at the same scope.
+3. **One's own score:** with the switch on, everyone sees their own on
+   their profile.
+4. **The period:** This month and All time on the card; the column All
+   time; the top 3 this month.
+5. **Ranked only with enough work:** at least 3 counted in the month to be
+   in the top 3, ties going to whoever has more.
+6. **Owners** have no work, so they're left out of the column's sort and
+   the top 3.
+
+**The top 3 for everyone (decided, the owner approved it on 3 December):** the owner, 3 December:
+"a switch to appear for the super admin and owners to allow the view of the
+top 3 card in the dashboard for all users ... it starts with not showing
+until it is switched on".
+- **"Show top performers to everyone,"** under Employee appraisal in the
+  company's settings, off to start, and only while Employee appraisal is
+  on.
+- **Who may change it:** the Super Admin and the company's owners (§7.3).
+  Others don't see it.
+- **On:** every employee's Home shows the company's top 3 this month, as
+  the Admins' card does: names, percent and "62 points from 8 rated". Nobody else's
+  score is shown to them; the column and others' pages still need View
+  employee appraisal.
+- **Not to clients** in their area, and not while the company has fewer
+  than 3 ranked.
 
 ## Not here
 
@@ -4520,3 +5104,25 @@ over it is refused.
     leaving month's paid payslip paid as salary already paid. Expenses paid
     back on it are their own money, not salary, so they're left out of that:
     the settlement never takes a reimbursement back.
+- **2026-12-01:** §7.24, a task's check-in as the day's first fingerprint, decided: the owner answered its 7 questions (the last Correct one as the check-out; approving payroll waits for a no-punch day's task check-in to be marked; the task's reviewer marks it; not on a day off, holiday, leave or mission; reviewer only with the automatic check off; everyone; late as usual).
+- **2026-12-01:** §7.29, the server's refusals in the page's language, added at the owner's word: the server answers in the page's language, the shared refusals first, then the routes' own sentences.
+- **2026-12-01:** §7.24's design and steps written (24a the punch and the day, 24b approving and who's told), from the code as it is; §7.30, the home page with no one signed in, added at the owner's word.
+- **2026-12-01:** §7.24: a task check-in also fills the missing end of a day the device has only one end of (the owner: "i want to add the check-out also"), and approving waits on those days too.
+- **2026-12-01:** §7.24: every Correct task check-in counts as a fingerprint, with the device's or without them, the day's earliest and latest being its check-in and check-out, overtime included (the owner); approving waits on one still waiting before the day's first punch or after its last.
+- **2026-12-02:** §7.31, no connection said, and §7.32, editing an obligation with a permission of its own, added at the owner's word.
+- **2026-12-02:** §7.33, obligations reviewed: 11 findings, all to be fixed in four PRs (33a repeats, notices and counts; 33b live updates; 33c the permission split, rejecting with a reason and the rest; 33d comments and history); the next repeat made at the last one's deadline, as a new one; no handing over by its person (the owner).
+- **2026-12-02:** §7.34, extending a deadline, for tasks and obligations: its own permission, allowed past the next repeat with a warning, Handed in late, Ask for more time with a permission of its own, a day-before reminder for obligations only, and how often on the employee overview later (the owner); §7.33's rejected rule now asks for days to redo it.
+- **2026-12-03:** §7.35, fake locations, saved as proposed: attendance check-in already guarded; task locations weak, to be fixed before §7.24; to discuss later (the owner).
+- **2026-12-03:** §7.33's 33a built as: `repeatOfId` linking each repeat to the one it was made from; the overnight run on deadline, not status; who may approve, as expenses' approvers are found; reverting's notice through the service.
+- **2026-12-03:** §7.35, the owner's word: coordinates sent by hand fixed in the plan. A task location is marked Correct by itself only with the app's proof (a one-time challenge, Play Integrity or App Attest over it and the coordinates, the registered phone, not mocked); anything else is added Not checked for its reviewer; the server's time and the request's address kept. Built as point 1, before §7.24.
+- **2026-12-03:** §7.33, 33a: marking an owner no longer waits on a repeating obligation of theirs; an alternate is picked for each, and its next one is made then for them (the owner's word on #466).
+- **2026-12-03:** §7.33, 33a, from Codex on #466: refused for an alternate still to pick, every repeating obligation is listed again, not only the unpicked ones, so the picks already made stay in the dialog and are sent with the rest.
+- **2026-12-03:** §7.35 moved to the end of the order, to be reviewed again before it's built (the owner's word): a task check-in stays open from the browser, as the app isn't released for about six months, so the fix wanted is the web's, for coordinates sent as plain data; what leans on the app waits for that review, and §7.24 no longer waits on it.
+- **2026-12-03:** §7.24, the owner's word: until §7.35 is built, a task check-in marked Correct by itself still counts as a fingerprint; it isn't held for a reviewer to confirm by hand.
+- **2026-12-03:** §7.36 added, to review with the owner: rating optional, a company switch for tasks and one for obligations; the work goes through every step and only the rating is skipped, 0 points until it's rated, the points in the month it was completed, and turning the switch off only for work approved after. §7.37 proposed: a permission to send a task or an obligation back to In progress.
+- **2026-12-03:** §7.36, the owner's word: no morning reminder and not counted in Home's waiting with the switch on, a "Not rated yet" filter instead; the people on it told it's completed, not rated yet. What turning the switch on does to work already awaiting rating is still to review. §7.37 decided as proposed.
+- **2026-12-03:** §7.38 proposed, with a mockup, to review with the owner: a performance score from the ratings, in the place of points, on an employee's page with tasks and obligations apart, and Home's top 3; an Employee appraisal switch in the company's settings and a View employee appraisal permission. Once approved, before §7.35.
+- **2026-12-03:** §7.38, the owner's word: work not rated yet is left out of the appraisal, not counted as 0, until it's rated.
+- **2026-12-03:** §7.36, the owner's word: turning the switch on moves work already awaiting rating to Completed, not rated yet. §7.38 decided as recommended; a switch for the Super Admin and owners to show the top 3 to everyone proposed, off to start.
+- **2026-12-03:** §7.38 decided: the owner approved the switch to show the top 3 to everyone. "From 8" reads "from 8 rated", the number of rated tasks and obligations counted. The order from 3 December written in §7.8: employee appraisal goes just before §7.35.
+- **2026-12-03:** the order, the owner's word: rating optional (§7.36) and back to In progress (§7.37) go after employee appraisal (§7.38), before §7.35.

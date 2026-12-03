@@ -77,6 +77,10 @@ describe("where a notification leads", () => {
         expect(await target({ type: "LATE_ARRIVAL", relatedId: "x" })).toBeNull()
         expect(await target({ type: "BONUS_ADDED", relatedId: "b1", userId: null })).toBeNull()
         expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "r1" })).toBeNull()
+        // Taken off an obligation, or told it's deleted, there's nothing of theirs to open (§7.33, 33a).
+        expect(await target({ type: "OBLIGATION_REMOVED", relatedId: "o1" })).toBeNull()
+        expect(await target({ type: "OBLIGATION_DELETED", relatedId: null })).toBeNull()
+        expect(await target({ type: "OBLIGATION_HANDED_IN", relatedId: "o1" })).toBe("/dashboard/obligations?highlight=o1")
         // An address on another site, written as one of the app's: never followed.
         for (const away of ["//elsewhere.example/x", "/\\elsewhere.example"]) {
             expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: away }), away).toBeNull()

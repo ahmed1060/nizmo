@@ -136,7 +136,8 @@ describe.skipIf(!ADMIN_URL)("an obligation's client, in Postgres", () => {
 
     it("is kept each time a repeating one comes round, archived since or not", async () => {
         const monthly = await Obligations.create(asked({ clientId: "k4" }), admin)
-        await db.query(`UPDATE "Obligation" SET status = 'APPROVED' WHERE id = $1`, [monthly.id])
+        // Past its deadline: the next one is made then (LATER_CHANGES_PLAN.md §7.33, 33a).
+        await db.query(`UPDATE "Obligation" SET status = 'APPROVED', deadline = now() - interval '1 day' WHERE id = $1`, [monthly.id])
         await db.query(`UPDATE "Client" SET "archivedAt" = now() WHERE id = 'k4'`)
         try {
             const made = await Obligations.processRecurrentObligations()
