@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server"
 import { ApiResponse } from "@/lib/api-response"
 import { knownRefusal } from "@/lib/api-errors"
+import { requestLocale } from "@/lib/locale"
 import { resetHeldBack } from "@/lib/password-reset"
 import { RateLimiter, getClientIp } from "@/lib/api-utils"
 import { setInvitationPassword } from "@/lib/services/client-invitation.service"
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
         return ApiResponse.success(await setInvitationPassword(body))
     } catch (error) {
         if (isNextInternalError(error)) throw error
-        const refusal = knownRefusal(error)
+        const refusal = knownRefusal(error, requestLocale(req))
         if (refusal) return ApiResponse.refused(refusal.status, refusal.message, (error as Error).message)
         console.error("Invitation password error:", error)
         const ref = await AuditLogService.logSystemError({ error, route: "/api/invitation/password", method: "POST" })
