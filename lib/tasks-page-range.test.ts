@@ -19,7 +19,11 @@ vi.mock("@/app/(dashboard)/dashboard/tasks/TasksClient", () => ({ default: () =>
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
-        task: { findMany: async (args: any) => { state.args = args; return [] }, count: async () => state.count },
+        task: { findMany: async (args: any) => {
+            // In progress first reads each row's id, status and last change before the page's rows (§7.33, 33c-3).
+            if (!args.select?.title) return [{ id: "r1", status: "PENDING", updatedAt: new Date() }]
+            state.args = args; return []
+        }, count: async () => state.count },
     },
 }))
 
@@ -54,5 +58,19 @@ describe("what the Tasks list is sent", () => {
         expect(state.args.select.client).toEqual({ select: { name: true, nameAr: true } })
         expect(state.args.select.place).toEqual({ select: { name: true, client: { select: { name: true, nameAr: true } } } })
         expect(typeof state.props.now).toBe("number")
+    })
+})
+
+describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
+    it("is the query's for a sort it can say, the id after, on the page asked for", async () => {
+        expect(await open({ sortBy: "deadline", sortOrder: "desc", page: "2" }, 25)).toBe("shown")
+        expect(state.args.orderBy).toEqual([{ deadline: "desc" }, { id: "asc" }])
+        expect([state.args.skip, state.args.take]).toEqual([10, 10])
+    })
+
+    it("In progress first, the page's rows fetched by their ids", async () => {
+        expect(await open({}, 1)).toBe("shown")
+        expect(state.args.where).toEqual({ id: { in: ["r1"] } })
+        expect(state.args.orderBy).toBeUndefined()
     })
 })

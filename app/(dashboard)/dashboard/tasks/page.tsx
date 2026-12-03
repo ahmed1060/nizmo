@@ -8,6 +8,7 @@ import TasksClient from "./TasksClient"
 import { and, assignedToReportsWhere, assignedToTeamWhere } from '@/lib/team-scope'
 import { grantFor } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
+import { listSortOf, pageInOrder } from '@/lib/list-sort'
 import { dayRangeIn } from '@/lib/services/filter-zone'
 import { placeFilters } from '@/lib/place-filters'
 import { titleNamed } from '@/lib/saved-lists'
@@ -141,26 +142,28 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
 
+    // What the list shows, and nothing else of the row.
+    const shown = {
+        id: true, title: true, status: true, deadline: true,
+        createdAt: true, updatedAt: true, lastStatusUpdateBy: true, memberCosts: true,
+        // Each name in Arabic too, for the page's language (PR 413).
+        assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
+        creator: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
+        // Where it's done, the line under its title (DESIGN.md §5.4):
+        // its location as it is now, or, from before locations, the
+        // text it was given.
+        client: { select: { name: true, nameAr: true } },
+        place: { select: { name: true, client: { select: { name: true, nameAr: true } } } },
+        location: true,
+    }
+    // In the order picked, across the whole list, not the page shown
+    // (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)
     const [tasks, total] = await Promise.all([
-        (prisma.task as any).findMany({
-            where: whereClause,
-            // What the list shows, and nothing else of the row.
-            select: {
-                id: true, title: true, status: true, deadline: true,
-                createdAt: true, updatedAt: true, lastStatusUpdateBy: true, memberCosts: true,
-                // Each name in Arabic too, for the page's language (PR 413).
-                assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
-                creator: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
-                // Where it's done, the line under its title (DESIGN.md §5.4):
-                // its location as it is now, or, from before locations, the
-                // text it was given.
-                client: { select: { name: true, nameAr: true } },
-                place: { select: { name: true, client: { select: { name: true, nameAr: true } } } },
-                location: true,
-            },
-            orderBy: { createdAt: 'desc' },
-            skip,
-            take: limit
+        pageInOrder<any>(sort, skip, limit, {
+            keys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
+            byIds: ids => (prisma.task as any).findMany({ where: { id: { in: ids } }, select: shown }),
+            ordered: orderBy => (prisma.task as any).findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
         }),
         (prisma.task as any).count({ where: whereClause })
     ])
