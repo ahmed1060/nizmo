@@ -3364,6 +3364,14 @@ digits, or one whose numbers aren't the English one's.
 2. The routes' own sentences, about 63, answered the same way, by area,
    one PR or more.
 
+**How step 1 is built:** `refusalIn(code, locale)` in `lib/api-errors.ts`
+picks the sentence; `requestLocale(req)` in `lib/locale.ts` reads the
+request's NEXT_LOCALE cookie, else its Accept-Language, through
+`resolveLocale`, as the layout does. The handler, the step-up answer, the
+invitation's two routes and the three task routes that say a shared refusal
+themselves (deleting, paying in bulk, the bulk upload) answer through them.
+The agents' routes stay in English: no page reads them.
+
 ### 7.30 The home page with no one signed in (Decided)
 
 Found on 1 December, in the live site's errors: since 26 November, about
@@ -5126,3 +5134,4 @@ until it is switched on".
 - **2026-12-03:** §7.36, the owner's word: turning the switch on moves work already awaiting rating to Completed, not rated yet. §7.38 decided as recommended; a switch for the Super Admin and owners to show the top 3 to everyone proposed, off to start.
 - **2026-12-03:** §7.38 decided: the owner approved the switch to show the top 3 to everyone. "From 8" reads "from 8 rated", the number of rated tasks and obligations counted. The order from 3 December written in §7.8: employee appraisal goes just before §7.35.
 - **2026-12-03:** the order, the owner's word: rating optional (§7.36) and back to In progress (§7.37) go after employee appraisal (§7.38), before §7.35.
+- **2026-12-03:** §7.29 step 1 built as: `refusalIn` and `requestLocale`; the handler, the step-up answer, the invitation's routes and the three task routes that say a shared refusal themselves; the agents' routes stay in English.
