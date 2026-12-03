@@ -3573,10 +3573,20 @@ the flows on a scratch database with made-up people, and the web audit:
 2. **34b:** Ask for more time and its permissions, on the Requests page.
 3. **34c:** the obligations' reminder.
 
-### 7.35 Fake locations (Proposed)
+### 7.35 Fake locations (To review again, last in the order)
 
 The owner, 2 December, with advice on GPS spoofing (fake GPS apps, mock
 locations) to investigate. Read from the code on 2 December.
+
+**The owner, 3 December: last in the order, and reviewed again before
+it's built.** "the check-in in the task should be accessible in the web as
+i am not intending to release the app until 6 month later so what i told
+you to do was the fix for this issue in the web (the coordinates are plain
+data in the request)". So a task check-in stays open from the browser,
+and the fix wanted is the web's, for coordinates sent as plain data. What
+below leans on the app (points 1 and 2, and "Decided, 3 December" needing
+the app's proof) waits for that review, where a way for the web is worked
+out. Moved to the end, it no longer comes before §7.24.
 
 **Attendance check-in from the Nizmo app, already guarded:**
 - A location the phone says is mocked (Android `isMock()` /
@@ -4946,3 +4956,4 @@ all. The fix: the server never takes a location's word for itself.
 - **2026-12-03:** §7.35, the owner's word: coordinates sent by hand fixed in the plan. A task location is marked Correct by itself only with the app's proof (a one-time challenge, Play Integrity or App Attest over it and the coordinates, the registered phone, not mocked); anything else is added Not checked for its reviewer; the server's time and the request's address kept. Built as point 1, before §7.24.
 - **2026-12-03:** §7.33, 33a: marking an owner no longer waits on a repeating obligation of theirs; an alternate is picked for each, and its next one is made then for them (the owner's word on #466).
 - **2026-12-03:** §7.33, 33a, from Codex on #466: refused for an alternate still to pick, every repeating obligation is listed again, not only the unpicked ones, so the picks already made stay in the dialog and are sent with the rest.
+- **2026-12-03:** §7.35 moved to the end of the order, to be reviewed again before it's built (the owner's word): a task check-in stays open from the browser, as the app isn't released for about six months, so the fix wanted is the web's, for coordinates sent as plain data; what leans on the app waits for that review, and §7.24 no longer waits on it.
