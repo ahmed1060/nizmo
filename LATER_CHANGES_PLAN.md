@@ -3092,6 +3092,11 @@ the flows on a scratch database with made-up people, and the web audit:
    for; the audit log on marking; the person told; the Requests page
    unchanged.
 
+**Before §7.35 (the owner's word, 3 December):** a check-in marked Correct
+by itself counts, as above; it isn't held back for a reviewer to confirm
+by hand while §7.35 waits. The owner knows coordinates sent by hand can
+pass until then.
+
 ### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
@@ -4957,3 +4962,4 @@ all. The fix: the server never takes a location's word for itself.
 - **2026-12-03:** §7.33, 33a: marking an owner no longer waits on a repeating obligation of theirs; an alternate is picked for each, and its next one is made then for them (the owner's word on #466).
 - **2026-12-03:** §7.33, 33a, from Codex on #466: refused for an alternate still to pick, every repeating obligation is listed again, not only the unpicked ones, so the picks already made stay in the dialog and are sent with the rest.
 - **2026-12-03:** §7.35 moved to the end of the order, to be reviewed again before it's built (the owner's word): a task check-in stays open from the browser, as the app isn't released for about six months, so the fix wanted is the web's, for coordinates sent as plain data; what leans on the app waits for that review, and §7.24 no longer waits on it.
+- **2026-12-03:** §7.24, the owner's word: until §7.35 is built, a task check-in marked Correct by itself still counts as a fingerprint; it isn't held for a reviewer to confirm by hand.
