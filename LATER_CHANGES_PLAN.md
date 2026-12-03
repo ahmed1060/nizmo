@@ -2121,6 +2121,12 @@ then `claude/practical-curie-lec92x-rating`, then
 so it shows only its own changes, and is pointed at main when the one
 before is merged. They're merged in that order, on the owner's word.
 
+**From 3 December (the owner):** 33a (#466), then §7.29, then 33b, 33c
+and 33d (§7.33), then §7.34, then §7.24, then the other open items (§7.30,
+§7.31, §7.32, §7.12's refinements, 25b-3, 25c), then employee appraisal
+(§7.38), and §7.35 last, reviewed again first. Rating optional (§7.36) and
+back to In progress (§7.37) are still to be placed.
+
 ### 7.9 Open
 
 1. **The law's limit on installments:** Labour Law 14 of 2025 lets an
@@ -3743,7 +3749,7 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
-### 7.38 Employee appraisal, a performance score (Decided, but for the switch for everyone)
+### 7.38 Employee appraisal, a performance score (Decided)
 
 The owner, 3 December: "each employee gets (the tasks and obligations that
 are reviewed points / total number of them * 10) * 100 and that number
@@ -3772,10 +3778,10 @@ from 9 is 70 out of 90, 78%.
   thin bar and "from 9"; sorting by it, highest first.
 - **An employee's page and one's own profile:** a Performance card: the
   overall percent large, then Tasks and Obligations each with their own
-  percent and "41 points from 5, out of 50"; "1 not rated yet, not
+  percent and "41 points from 5 rated, out of 50"; "1 not rated yet, not
   counted" where there are some; the last few, each with its points.
 - **Home:** "Top performers this month", the top 3, each with their
-  percent and "38 points from 4", linking to their page.
+  percent and "38 points from 4 rated", linking to their page.
 
 **The switch and the permission:**
 - **Employee appraisal,** a switch in the company's settings. Off: no
@@ -3800,7 +3806,7 @@ from 9 is 70 out of 90, 78%.
 6. **Owners** have no work, so they're left out of the column's sort and
    the top 3.
 
-**The top 3 for everyone (proposed, to review):** the owner, 3 December:
+**The top 3 for everyone (decided, the owner approved it on 3 December):** the owner, 3 December:
 "a switch to appear for the super admin and owners to allow the view of the
 top 3 card in the dashboard for all users ... it starts with not showing
 until it is switched on".
@@ -3810,7 +3816,7 @@ until it is switched on".
 - **Who may change it:** the Super Admin and the company's owners (§7.3).
   Others don't see it.
 - **On:** every employee's Home shows the company's top 3 this month, as
-  the Admins' card does: names, percent and "62 points from 8". Nobody else's
+  the Admins' card does: names, percent and "62 points from 8 rated". Nobody else's
   score is shown to them; the column and others' pages still need View
   employee appraisal.
 - **Not to clients** in their area, and not while the company has fewer
@@ -5118,3 +5124,4 @@ until it is switched on".
 - **2026-12-03:** §7.38 proposed, with a mockup, to review with the owner: a performance score from the ratings, in the place of points, on an employee's page with tasks and obligations apart, and Home's top 3; an Employee appraisal switch in the company's settings and a View employee appraisal permission. Once approved, before §7.35.
 - **2026-12-03:** §7.38, the owner's word: work not rated yet is left out of the appraisal, not counted as 0, until it's rated.
 - **2026-12-03:** §7.36, the owner's word: turning the switch on moves work already awaiting rating to Completed, not rated yet. §7.38 decided as recommended; a switch for the Super Admin and owners to show the top 3 to everyone proposed, off to start.
+- **2026-12-03:** §7.38 decided: the owner approved the switch to show the top 3 to everyone. "From 8" reads "from 8 rated", the number of rated tasks and obligations counted. The order from 3 December written in §7.8: employee appraisal goes just before §7.35.
