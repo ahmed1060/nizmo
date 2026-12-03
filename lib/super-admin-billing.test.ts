@@ -455,7 +455,7 @@ describe("the package dialog", () => {
 
     it("says a name that's taken under the name, and anything else the server refuses as it said it", () => {
         const source = readFileSync("components/PackageDialog.tsx", "utf8")
-        expect(source).toContain("body?.error === 'A package with this name already exists'")
+        expect(source).toContain("sentenceOf(body) === 'A package with this name already exists'")
         expect(source).toContain("showToast(await refusalOf(res, t('error_generic')), 'error')")
     })
 })

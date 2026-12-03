@@ -3,6 +3,7 @@ import { calendarParts } from '@/lib/time'
 import { NAME_MAX, PASSWORD_MIN } from '@/lib/new-employee-form'
 import { mistakeKey, newNameErrors, type NameLanguage, type TwoNames } from '@/lib/names/name-fields'
 import { usernameError } from '@/lib/username-rules'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * A person's profile form's checks (a person's profile, part 3, PR 193),
@@ -194,9 +195,11 @@ export function refusedField(body: { error?: string; code?: string; details?: Re
     if (body.code === 'PAYROLL_MONTH_LOCKED') return { field: 'salaryEffective', key: 'salary_effective_locked' }
     // The page left open past the 1st, the month it named is past (Codex review on PR 437).
     if (body.code === 'SALARY_MONTH_PASSED') return { field: 'salaryEffective', key: 'salary_effective_month_passed' }
-    if (body.error === 'Username in use') return { field: 'username', key: 'username_in_use' }
-    if (body.error === USERNAME_RESERVED) return { field: 'username', key: 'username_reserved' }
-    if (body.error === 'Email in use') return { field: 'email', key: 'emp_new_email_taken' }
+    // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    const said = sentenceOf(body)
+    if (said === 'Username in use') return { field: 'username', key: 'username_in_use' }
+    if (said === USERNAME_RESERVED) return { field: 'username', key: 'username_reserved' }
+    if (said === 'Email in use') return { field: 'email', key: 'emp_new_email_taken' }
     const details = body.details ?? {}
     // A name, as the route says what's wrong with it: in the other language's
     // letters, or missing where it keeps both (PR 403), or else too long.

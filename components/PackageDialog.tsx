@@ -9,6 +9,7 @@ import { useToast } from '@/context/ToastContext'
 import { countOf } from '@/lib/plural'
 import { amountError, typedAmount } from '@/lib/subscription-display'
 import type { TranslationKey } from '@/lib/translations'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * Adding a package and changing one (the Super Admin's pages part 3b,
@@ -169,7 +170,8 @@ export function PackageDialog({ pkg, onClose, onSaved }: {
             })
             if (!res.ok) {
                 const body = await res.clone().json().catch(() => ({}))
-                if (body?.error === 'A package with this name already exists') {
+                // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+                if (sentenceOf(body) === 'A package with this name already exists') {
                     setErrors({ name: 'packages_name_taken' })
                     focusFirstWrong(formRef.current)
                 } else {

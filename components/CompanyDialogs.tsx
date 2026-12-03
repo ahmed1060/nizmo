@@ -13,6 +13,7 @@ import { fetcher } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
 import { codeError, normaliseCode } from '@/lib/username-code'
 import { savedName, type TwoNames } from '@/lib/names/name-fields'
+import { sentenceOf } from '@/lib/server-sentence'
 import {
     COMPANY_NAME_MAX, COMPANY_NAME_MIN, companyMissingNote, companyMistakeText, companyNameErrors, companyNameIn, companyRefusedField, type CompanyNameField,
 } from '@/lib/company-name'
@@ -46,7 +47,9 @@ export function suggestionUrl(name: string, companyId: string | null): string | 
 }
 
 /** The field a refusal from the server is about, and what to say under it; null for one said in a toast. */
-export function refusedField(error: unknown): { field: 'name' | 'usernameCode'; key: TranslationKey } | null {
+export function refusedField(answer: unknown): { field: 'name' | 'usernameCode'; key: TranslationKey } | null {
+    // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    const error = sentenceOf(answer)
     if (typeof error !== 'string') return null
     // Adding says "Company already exists", renaming "Company name already exists".
     if (error.endsWith('already exists')) return { field: 'name', key: 'companies_name_taken' }
@@ -166,7 +169,7 @@ export function CompanyDialog({ company, onClose, onSaved, onChanged }: {
                 const body = await result.res.clone().json().catch(() => ({}))
                 // A name refused, or taken in either language, under its field (PR 408).
                 const named = companyRefusedField(body)
-                const refused = refusedField(body?.error)
+                const refused = refusedField(body)
                 if (named) {
                     setNameErrors({ [named.field]: named.key })
                     focusFirstWrong(formRef.current)

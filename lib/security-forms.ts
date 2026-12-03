@@ -1,5 +1,6 @@
 import { apiErrorText } from '@/lib/api-error-text'
 import type { TranslationKey } from '@/lib/translations'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * Security settings' checks (UI_PLAN.md §5 step 5, the pages left), before
@@ -64,7 +65,7 @@ const MALFORMED: Record<RefusedForm, TranslationKey> = {
 export function refusalText(form: RefusedForm, status: number, text: string, t: (key: TranslationKey) => string): string {
     let error: unknown
     try {
-        error = JSON.parse(text)?.error
+        error = sentenceOf(JSON.parse(text))
     } catch {
         error = undefined
     }

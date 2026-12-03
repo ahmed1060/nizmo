@@ -1,11 +1,14 @@
 import type { TranslationKey } from '@/lib/translations'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * What a refused password reset says, in the page's language (a person's
  * profile, part 2, PR 192): the route's refusals are in English
  * (app/api/users/[id]/reset-password/route.ts), and were shown as they came.
  */
-export function resetRefusal(error: unknown): TranslationKey {
+export function resetRefusal(answer: unknown): TranslationKey {
+    // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    const error = sentenceOf(answer)
     if (error === 'Invalid admin password') return 'incorrect_password'
     if (error === "This person's role holds access yours doesn't") return 'profile_reset_exceeds'
     if (error === "Only the Super Admin resets an Admin's password") return 'profile_reset_admin_only'

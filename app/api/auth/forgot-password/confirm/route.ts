@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "@/lib/api-response"
 import { resetHeldBack } from "@/lib/password-reset"
-import { RateLimiter, getClientIp } from "@/lib/api-utils"
+import { RateLimiter, getClientIp, withPageLanguage } from "@/lib/api-utils"
 import { unlockSignIn } from "@/lib/sign-in-lock"
 import { forgotPasswordConfirmSchema } from "@/lib/validations/forgot-password.schema"
 import { VerificationCodeService } from "@/lib/services/verification-code.service"
@@ -19,7 +19,8 @@ import { clientAccountToReset, resetClientPassword } from "@/lib/client-password
 // of the inbox, so this also satisfies a pending mustChangePassword and
 // marks the email verified if it wasn't already — no reason to make
 // someone go through a second, separate verification right after this.
-export async function POST(req: NextRequest) {
+// In the page's language, as the standard handler answers (LATER_CHANGES_PLAN.md §7.29, step 2).
+export const POST = withPageLanguage(async (req: NextRequest) => {
     try {
         const json = await req.json().catch(() => null)
         const validation = forgotPasswordConfirmSchema.safeParse(json)
@@ -92,4 +93,4 @@ export async function POST(req: NextRequest) {
         const ref = await AuditLogService.logSystemError({ error, route: '/api/auth/forgot-password/confirm', method: 'POST' })
         return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))
     }
-}
+})

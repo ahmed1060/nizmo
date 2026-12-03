@@ -135,7 +135,8 @@ describe("the routes", () => {
         for (const source of [read(), set()]) {
             expect(source).not.toContain("withStandardHandler")
             expect(source).not.toContain("getServerSession")
-            expect(source).toMatch(/export async function POST\(/)
+            // POST, in the page's language (LATER_CHANGES_PLAN.md §7.29, step 2), and nothing else.
+            expect(source).toMatch(/export const POST = withPageLanguage\(/)
             expect(source).not.toMatch(/export (async )?function GET/)
         }
     })
