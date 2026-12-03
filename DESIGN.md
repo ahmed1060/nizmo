@@ -2717,9 +2717,10 @@ These are built once, in the building-blocks PR, and every page uses them
     its files, and its people can add to it and hand it in again. Its
     details show "Rejected" («رُفض»), "{name}, {date}", and "Reason"
     («السبب») in problem's colours, as a rejected expense's does. On Your
-    submission, above the files, in problem's colours: "Sent back:
-    {reason}. Please make the changes and hand it in again." («أُعيد:
-    {reason}. يُرجى إجراء التعديلات وتسليمه مرة أخرى.»). Approved, the
+    submission, above the files, in problem's colours: "Sent back to be
+    done again. Please make the changes and hand it in again." («أُعيد
+    لإعادة العمل عليه. يُرجى إجراء التعديلات وتسليمه مرة أخرى.»), the
+    reason being in the details just above it, in its own direction. Approved, the
     reason goes.
   - **Past its deadline,** it stays Rejected, with the same two rows, and
     Your submission says "Rejected after its deadline, so it can't be
