@@ -159,11 +159,15 @@ export const PERMISSIONS = {
     // --- Obligations, records, clients, costs ------------------------------
     "obligations.view":         { code: 23, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY },
     // Split by what can be done to one (LATER_CHANGES_PLAN.md §2, PR 367):
-    // adding it; handing it to other people, moving it along and removing
-    // others' attachments; approving or rejecting it, or changing one
-    // approved; and deleting it. Its details don't change once it's made.
+    // adding it; handing it to other people; approving or rejecting it, or
+    // changing one approved; and deleting it. Moving it along (back to
+    // Pending, archived, completed for someone deleted) and taking off files
+    // someone else added were part of handing it on until they became a
+    // permission of their own (LATER_CHANGES_PLAN.md §7.33, 33c-1). Its
+    // details don't change once it's made.
     "obligations.create":       { code: 75, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"], lessWithout: ["clients.view"] },
     "obligations.edit":         { code: 76, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
+    "obligations.move":         { code: 104, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.approve":      { code: 77, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.delete":       { code: 78, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // Rating an obligation's people once it's done, as tasks.rate (LATER_CHANGES_PLAN.md §7.6).
@@ -448,8 +452,11 @@ export type Permission = keyof typeof PERMISSIONS
  * LATER_CHANGES_PLAN.md §7.25), which their own migration gives: Add own
  * expenses to every role, Approve expenses to every role holding tasks.pay at
  * its scope, and Pay expenses to those holding it for the whole company.
+ *
+ * 22: obligations.move (code 104, LATER_CHANGES_PLAN.md §7.33, 33c-1), which
+ * its own migration gives every role holding obligations.edit, at its scope.
  */
-export const CATALOGUE_VERSION = 21
+export const CATALOGUE_VERSION = 22
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

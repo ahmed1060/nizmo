@@ -96,6 +96,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const { can, companyWide, scope } = useCan()
     const seesOthers = can('obligations.view')
     const canEdit = can('obligations.edit')
+    // Moving it along, and taking off files someone else added, apart from
+    // reassigning it since LATER_CHANGES_PLAN.md §7.33, 33c-1.
+    const canMove = can('obligations.move')
     const teamReach = scope('obligations.view') === 'TEAM'
     const isOnIt = obligation.assignees?.some((a: any) => a.id === userId)
     // Handing it in is for whoever it's assigned to, whatever their role: a
@@ -221,7 +224,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const attachments = attachmentsOf(obligation.attachments)
     // Taking a file off is for whoever edits it: their own files, or
     // anyone's for those who edit company-wide.
-    const mayRemove = (att: Attachment) => !locked && canEdit && (att.uploadedById === userId || companyWide('obligations.edit'))
+    const mayRemove = (att: Attachment) => !locked && canMove && (att.uploadedById === userId || companyWide('obligations.move'))
 
     const handleRemoveAttachment = async (gone: Attachment) => {
         try {
@@ -401,12 +404,12 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} />
 
             {/* Someone it's for was deleted: a manager settles it. */}
-            {deleted.length > 0 && canEdit && !DECIDED.includes(obligation.status) && (
+            {deleted.length > 0 && (canEdit || canMove) && !DECIDED.includes(obligation.status) && (
                 <Card title={t('assignee_deleted_alert')}>
                     <p>{t('obligation_assignee_deleted_msg').replace('{name}', deleted.map((a: any) => personName(a, locale)).join(locale === 'ar' ? '، ' : ', '))}</p>
                     <div className="ui-form-actions">
-                        <Button variant="primary" icon={UserSwitchIcon} onClick={() => setReassigning(true)}>{t('reassign_button')}</Button>
-                        <Button icon={CheckIcon} onClick={() => action.run('complete', handleForceComplete)} disabled={action.running} busy={action.is('complete')}>{t('mark_as_completed')}</Button>
+                        {canEdit && <Button variant="primary" icon={UserSwitchIcon} onClick={() => setReassigning(true)}>{t('reassign_button')}</Button>}
+                        {canMove && <Button variant={canEdit ? undefined : 'primary'} icon={CheckIcon} onClick={() => action.run('complete', handleForceComplete)} disabled={action.running} busy={action.is('complete')}>{t('mark_as_completed')}</Button>}
                         {mayDeleteThis && <Button icon={TrashIcon} onClick={() => setDeleting(true)}>{t('delete_obligation_button')}</Button>}
                     </div>
                 </Card>

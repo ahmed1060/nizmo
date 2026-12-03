@@ -3565,6 +3565,26 @@ the flows on a scratch database with made-up people, and the web audit:
    - Opening one as its person still moves it from Pending to In progress
      (33c gives that its audit log): that write sends one signal, and the
      page drawn again finds it In progress, so it writes nothing more.
+   **33c in parts,** each its own PR: 33c-1 the permission split; 33c-2
+   rejecting with a reason and doing it again; 33c-3 notifications opening
+   the page, and sorting the whole list; 33c-4 the smaller findings.
+   **How 33c-1 is built:**
+   - `obligations.move` (code 104), Move obligations along, for the team or
+     the company, beside `obligations.edit`, which is now Reassign
+     obligations. Catalogue version 22.
+   - Move along: any status an assignee can't set themselves (back to
+     Pending, archived, completed for someone deleted, or moving along one
+     somebody else holds), and taking off files someone else added; held
+     for a team, for the team's obligations only, as now. Reassign: who
+     it's for, and the alternates asked for as an owner is marked.
+   - Its migration (`20270217000000_obligation_move_permission`) gives
+     `obligations.move` to every role holding `obligations.edit`, at the
+     scope it's held at, and to each role template naming it; the built-in
+     Admin (company) and Team Leader (team) hold both. Nothing anyone can
+     do changes until a company unticks one.
+   - On an obligation's page, with someone it's for deleted: Reassign for
+     whoever may reassign, Mark as completed for whoever may move it along;
+     the card shows for either.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -5170,3 +5190,4 @@ until it is switched on".
 - **2026-12-03:** §7.29 step 2 counted again: about 340 sentences, not 63. Built in one place: the standard handler answers a route's own refusal in the page's language, by the English sentence (or its shape where it carries a date or a name); the routes stay as they are.
 - **2026-12-03:** §7.29 step 2: the English stays beside the Arabic, as `english`, for the seven screens that turn a route's sentence into their own words; they read it through `sentenceOf`.
 - **2026-12-03:** §7.33's 33b built as: an `obligations` signal from the database, per statement, on the company's channel and each Super Admin's, from triggers on obligations and their people; the list and the page drawn again, the list's new and changed rows tinted (`REALTIME_PLAN.md`, part 7).
+- **2026-12-03:** §7.33's 33c split into four PRs; 33c-1 built as: `obligations.move`, Move obligations along, apart from Reassign obligations (`obligations.edit`), given by its migration to every role holding Reassign, at its scope; taking off someone else's files goes with moving along.
