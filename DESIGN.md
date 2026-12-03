@@ -2652,6 +2652,40 @@ These are built once, in the building-blocks PR, and every page uses them
   - **This month,** on Home for someone rated this month: the month's
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
+- **Obligations: repeats, who's told, and Home** (`LATER_CHANGES_PLAN.md`
+  §7.33, 33a):
+  - **A repeating obligation comes every time.** The next one is made the
+    night its last one's deadline passes, whatever the last one's status:
+    still waiting, handed in, rejected or late. It's a new one made from
+    the last: its title, description, client, people and repeat, and who
+    assigned it, with the next deadline, Pending. The last one stays as
+    it is, to be handed in late, approved or rejected, so each period keeps
+    its own record. Archived, a series stops. "Assigned by" on the new one
+    names whoever assigned the first.
+  - **Who's told,** each a notification opening the obligation:
+    - given one, made or repeated: "You've been given a new obligation:
+      {title}." («أُسند إليك التزام جديد: {title}»); repeated, as now:
+      the same words as a repeat's;
+    - reassigned: whoever's added, as given one; whoever's taken off, "You're
+      no longer on the obligation: {title}." («أُزيل اسمك من الالتزام:
+      {title}»);
+    - handed in: whoever may approve it, "{name} handed in the obligation:
+      {title}." («سلّم {name} الالتزام: {title}»): the company's holders of
+      Approve or reject obligations for the whole company, and the Team
+      Leader of anyone on it who holds it for their team; never whoever
+      handed it in, nor someone on it who decides company-wide, as they
+      can't decide their own;
+    - deleted: whoever it was assigned to, "The obligation {title} was
+      deleted." («حُذف الالتزام: {title}»), opening nothing;
+    - returned to In progress by the Super Admin: as now, through the same
+      notifications as the rest, so it reaches the phone too.
+  - **Home,** for whoever may approve obligations: "Obligation approvals"
+    («موافقات الالتزامات») beside Task reviews, how many are handed in and
+    waiting within what they decide, opening the Obligations list on
+    Pending confirmation (a Team Leader's on My team's obligations).
+  - **My obligations on Home:** the open ones, waiting, in progress or
+    handed in, the nearest deadline first, up to five; finished ones
+    aren't there. With none, its empty line as now.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4700,3 +4734,4 @@ changed:
   and code stay.
 - **2026-11-30:** The version label (§5.5): opening the dialog asks again
   whether What's new is on, from Codex's review on #463.
+- **2026-12-03:** Obligations (§5.5): a repeat made at the last one's deadline whatever its status, carrying who assigned it; notifications for given, reassigned, handed in and deleted; Obligation approvals on Home; My obligations shows the open ones (`LATER_CHANGES_PLAN.md` §7.33, 33a).
