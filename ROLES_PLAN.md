@@ -247,7 +247,8 @@ them, as today.
 | | `lists.manage` | Retired (#386): split into the three above (#379), and the grant for companies already there (#385) wrote it as them in every role and template. It included `lists.add`, which none of them does | — |
 | **Obligations** | `obligations.view` | See obligations | `GET /obligations` |
 | | `obligations.create` | Add one, with its people, and its client for whoever may see clients (`LATER_CHANGES_PLAN.md` §7.7, 7a) | `POST /obligations`, `GET /assignees` |
-| | `obligations.edit` | Hand it to other people, move it along as a manager (back to Pending, archived, completed for someone deleted), remove others' attachments | `PUT /obligations/[id]`, `GET /assignees` |
+| | `obligations.edit` | Hand it to other people: Reassign obligations (split from moving them along, `LATER_CHANGES_PLAN.md` §7.33, 33c-1) | `PUT /obligations/[id]` with `assigneeIds`, `GET /assignees` |
+| | `obligations.move` | Move it along as a manager: back to Pending, archived, completed for someone deleted; and take off files someone else added (33c-1). Its migration gives it to every role holding `obligations.edit`, at its scope | `PUT /obligations/[id]` with `status` or `attachments` |
 | | `obligations.approve` | Approve or reject one handed in, and change one already approved | `PUT /obligations/[id]` with `APPROVED` or `REJECTED` |
 | | `obligations.delete` | Delete one | `DELETE /obligations/[id]` |
 | | `obligations.manage` | Retired (#386): split into the four above (#367), and the grant for companies already there (#385) wrote it as them in every role and template, each at its scope. Reverting a decided one is the Super Admin's | — |
