@@ -3361,8 +3361,9 @@ digits, or one whose numbers aren't the English one's.
 
 **Steps:**
 1. The shared refusals and the handler, one PR.
-2. The routes' own sentences, about 63, answered the same way, by area,
-   one PR or more.
+2. The routes' own sentences, answered the same way. Counted on 3 December
+   as about 340, not 63: the routes' own refusals, the shared rules' and the
+   standard handler's own (signed out, the package, too many tries).
 
 **How step 1 is built:** `refusalIn(code, locale)` in `lib/api-errors.ts`
 picks the sentence; `requestLocale(req)` in `lib/locale.ts` reads the
@@ -3371,6 +3372,21 @@ request's NEXT_LOCALE cookie, else its Accept-Language, through
 invitation's two routes and the three task routes that say a shared refusal
 themselves (deleting, paying in bulk, the bulk upload) answer through them.
 The agents' routes stay in English: no page reads them.
+
+**How step 2 is built:** each sentence a route or a shared rule writes
+itself has its Arabic in `lib/api-sentences-ar.ts`, kept by the English
+sentence, and the few with a date, a time, a name or a reference in them by
+their shape. The standard handler looks at what a route answers: a refusal
+(400 and above) on an Arabic page whose `error` is one of them is answered in
+Arabic, with everything else in it as it was (its status, its code and what
+else it carries), and the English it wrote beside it, as `english`: a screen
+that turns a sentence into its own words ("Username in use" under the
+username) reads it as written, through `sentenceOf` (lib/server-sentence.ts),
+and a test fails on a screen comparing one without it. So the routes don't change, and a new sentence without its
+Arabic fails a test that reads every route. The routes the handler doesn't
+wrap and people reach (setting a password from an invitation, forgetting
+one) answer through the same function. The overnight jobs, the health check
+and the agents' routes stay in English: no page reads them.
 
 ### 7.30 The home page with no one signed in (Decided)
 
@@ -5135,3 +5151,5 @@ until it is switched on".
 - **2026-12-03:** §7.38 decided: the owner approved the switch to show the top 3 to everyone. "From 8" reads "from 8 rated", the number of rated tasks and obligations counted. The order from 3 December written in §7.8: employee appraisal goes just before §7.35.
 - **2026-12-03:** the order, the owner's word: rating optional (§7.36) and back to In progress (§7.37) go after employee appraisal (§7.38), before §7.35.
 - **2026-12-03:** §7.29 step 1 built as: `refusalIn` and `requestLocale`; the handler, the step-up answer, the invitation's routes and the three task routes that say a shared refusal themselves; the agents' routes stay in English.
+- **2026-12-03:** §7.29 step 2 counted again: about 340 sentences, not 63. Built in one place: the standard handler answers a route's own refusal in the page's language, by the English sentence (or its shape where it carries a date or a name); the routes stay as they are.
+- **2026-12-03:** §7.29 step 2: the English stays beside the Arabic, as `english`, for the seven screens that turn a route's sentence into their own words; they read it through `sentenceOf`.

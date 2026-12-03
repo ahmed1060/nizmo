@@ -420,3 +420,9 @@ export function knownRefusal(error: unknown, locale: Locale = "en") {
     const code = error instanceof Error ? error.message : undefined
     return code && Object.hasOwn(KNOWN_REFUSALS, code) ? refusalIn(code, locale) : undefined
 }
+
+/**
+ * A sentence a route wrote itself, in the page's language (LATER_CHANGES_PLAN.md
+ * §7.29, step 2): its Arabic on an Arabic page where there is one, else as it came.
+ */
+export { sentenceArabic as sentenceIn } from "@/lib/api-sentences-ar"

@@ -1,6 +1,7 @@
 import type { Locale, TranslationKey } from '@/lib/translations'
 import { missingLanguages, nameIn } from '@/lib/names'
 import { mistakeKey, newNameErrors, type NameLanguage, type TwoNames } from '@/lib/names/name-fields'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * The company's name in English and in Arabic (LATER_CHANGES_PLAN.md §3.1,
@@ -41,8 +42,10 @@ export function companyMistakeText(t: (key: TranslationKey) => string, locale: s
  * another company has in either language. Anything else isn't the name's.
  */
 export function companyRefusedField(body: { error?: string; details?: Record<string, unknown> } | null): { field: CompanyNameField; key: TranslationKey } | null {
-    if (body?.error === 'Company name in Arabic already exists') return { field: 'nameAr', key: 'companies_name_taken' }
-    if (body?.error?.endsWith('already exists')) return { field: 'name', key: 'companies_name_taken' }
+    // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    const said = sentenceOf(body)
+    if (said === 'Company name in Arabic already exists') return { field: 'nameAr', key: 'companies_name_taken' }
+    if (said?.endsWith('already exists')) return { field: 'name', key: 'companies_name_taken' }
     const details = body?.details ?? {}
     for (const field of ['name', 'nameAr'] as const) {
         if (!details[field]) continue

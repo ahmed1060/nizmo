@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "./api-response"
-import { knownRefusal } from "./api-errors"
+import { knownRefusal, sentenceIn } from "./api-errors"
 import { BUNDLE_NAMES, moduleForApiPath, requireFeature } from "@/lib/features"
 import { accountRefusal } from "@/lib/account-refusal"
 import { AuditLogService } from "./services/audit-log.service"
@@ -178,7 +178,8 @@ export function withStandardHandler(
     handler: (req: Request, session: any, body?: any, context?: any) => Promise<NextResponse>,
     options: HandlerOptions = {}
 ) {
-    return async (req: Request, context?: any) => {
+    // Whatever it answers, a refusal in the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
+    return withPageLanguage(async (req: Request, context?: any) => {
         // Hoisted out of the try block so the catch below can still
         // attribute a system-error log entry to whoever was signed in,
         // even if the failure happened after these were set.
@@ -441,5 +442,34 @@ export function withStandardHandler(
             })
             return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))
         }
-    }
+    })
+}
+
+/**
+ * A refusal in the page's language (LATER_CHANGES_PLAN.md §7.29, step 2): on
+ * an Arabic page, a route's own sentence ("Company not found") is answered in
+ * Arabic (lib/api-sentences-ar.ts), with everything else it carries as it was:
+ * its status, its code, the details a form reads, its headers. An answer that
+ * isn't a refusal, isn't JSON, or says something with no Arabic goes as it is.
+ */
+export async function inPageLanguage(req: Request, res: Response): Promise<Response> {
+    if (res.status < 400 || !(res.headers.get("content-type") ?? "").includes("application/json")) return res
+    if (requestLocale(req) !== "ar") return res
+    let body: unknown
+    try { body = await res.clone().json() } catch { return res }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return res
+    const said = (body as { error?: unknown }).error
+    if (typeof said !== "string") return res
+    const arabic = sentenceIn(said, "ar")
+    if (arabic === said) return res
+    // The English the route wrote stays beside it, for a screen that turns it
+    // into its own words (lib/server-sentence.ts). Its own length no more.
+    const headers = new Headers(res.headers)
+    headers.delete("content-length")
+    return new NextResponse(JSON.stringify({ ...body, error: arabic, english: said }), { status: res.status, statusText: res.statusText, headers })
+}
+
+/** A route answering in the page's language: the standard handler's, and the few routes it doesn't wrap that people reach. */
+export function withPageLanguage<R extends Request, A extends unknown[]>(handler: (req: R, ...rest: A) => Promise<Response>) {
+    return async (req: R, ...rest: A): Promise<Response> => inPageLanguage(req, await handler(req, ...rest))
 }

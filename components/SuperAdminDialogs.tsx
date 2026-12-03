@@ -11,6 +11,7 @@ import { useToast } from '@/context/ToastContext'
 import { useViewer } from '@/lib/useCan'
 import type { TranslationKey } from '@/lib/translations'
 import { PASSWORD_MIN } from '@/lib/new-employee-form'
+import { sentenceOf } from '@/lib/server-sentence'
 
 /**
  * Adding a Super Admin, and changing one's name and gender (the Super Admin's
@@ -84,7 +85,7 @@ export function AddSuperAdminDialog({ onClose, onAdded }: { onClose: () => void;
             if (!res.ok) {
                 const body = await res.clone().json().catch(() => ({}))
                 // The two the server can say about one field, said under it.
-                const email: TranslationKey | null = body?.error === 'Email already exists' ? 'super_admins_email_taken' : body?.details?.email ? 'super_admins_email_invalid' : null
+                const email: TranslationKey | null = sentenceOf(body) === 'Email already exists' ? 'super_admins_email_taken' : body?.details?.email ? 'super_admins_email_invalid' : null
                 if (email) {
                     setWrong({ email })
                     focusFirstWrong(formRef.current)
