@@ -3703,18 +3703,17 @@ Only the last step, Awaiting rating, is skipped.
 1. **Turning the switch on:** work already Awaiting rating stays there
    and is rated as before (recommended), or moves to Completed, not rated
    yet.
-2. **Reminding:** with the switch on, no morning reminder and not counted
-   in Home's "Waiting for your rating"; a "Not rated yet" filter on Tasks
-   and Obligations instead (recommended). Or counted and reminded as now.
-3. **Who's told:** the people on it are told it's completed, as when it's
-   rated now, without points: "Your task {title} was completed. It isn't
-   rated yet."
+2. **Reminding (decided, the owner, 3 December):** with the switch on, no
+   morning reminder and not counted in Home's "Waiting for your rating"; a
+   "Not rated yet" filter on Tasks and Obligations instead.
+3. **Who's told (decided):** the people on it are told it's completed,
+   without points: "Your task {title} was completed. It isn't rated yet."
 
 **Steps,** once reviewed: DESIGN.md (the two switches, "Not rated yet",
 the filter, the notice), then one PR with its tests first, a control for
 each rule, the flows and the web audit.
 
-### 7.37 Back to In progress (Proposed)
+### 7.37 Back to In progress (Decided)
 
 The owner, 3 December: "a permission to allow a user to move the task or
 the obligation status to in progress again".
@@ -3725,7 +3724,7 @@ Awaiting rating, Completed or Rejected. A task whose costs are paid
 can't be. The points it gave are taken back, its ratings removed, and
 the people on it told.
 
-**Proposed:**
+**Decided (the owner, 3 December, all of it):**
 - **Two permissions,** "Send tasks back to In progress" and "Send
   obligations back to In progress", each for the team or the whole
   company, as the others are. No role is given them by the migration: the
@@ -3741,6 +3740,62 @@ the people on it told.
   the link (`repeatOfId`) stops a second one being made.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
+
+### 7.38 Employee appraisal, a performance score (To review with the owner, mockup)
+
+The owner, 3 December: "each employee gets (the tasks and obligations that
+are reviewed points / total number of them * 10) * 100 and that number
+appears beside each employee in the place of all the points", on their
+profile "the number ... and another two in addition of it separate for the
+tasks and obligations in addition to the total performance", "in the admins
+dashboard get top 3 employees", and "in the company settings ... employee
+appraisal and it can be opened or not and it is added as a permission to
+allow a user to see it or not". Once approved, it goes before §7.35, the
+last in the order. The mockup: https://claude.ai/artifact/GoytEyJbshQM4v8nuXmvoy
+
+**The score:** the points given ÷ (the number counted × 10) × 100, a whole
+percent. Each finished task or obligation can give up to 10, so 70 points
+from 9 is 70 out of 90, 78%.
+- **Counted:** each task and obligation the person was on that's
+  Completed, rated (its points) or, with §7.36 on, not rated yet (0).
+- **Not counted:** work still open, waiting for approval, Awaiting rating
+  (until it's rated), Rejected, and work finished before ratings came in
+  (its typed points were on another scale).
+- **Nothing counted:** "Nothing finished yet", never 0%.
+
+**Where it shows:**
+- **Employees:** a Performance column in place of Points, the percent, a
+  thin bar and "from 9"; sorting by it, highest first.
+- **An employee's page and one's own profile:** a Performance card: the
+  overall percent large, then Tasks and Obligations each with their own
+  percent and "49 points from 6, out of 60"; "1 not rated yet, counted as
+  0" where there are some; the last few, each with its points.
+- **Home:** "Top performers this month", the top 3, each with their
+  percent and "38 points from 4", linking to their page.
+
+**The switch and the permission:**
+- **Employee appraisal,** a switch in the company's settings. Off: no
+  score anywhere, not the column, the card or Home's top 3. Ratings
+  themselves go on as now.
+- **View employee appraisal,** a new permission, for the team or the
+  whole company, as the others are. It shows others' scores: the column,
+  their page's card, and Home's top 3 (for the whole company; a team's
+  holder sees their team's top 3).
+
+**To review with the owner:**
+1. **The switch, to start:** off, so nothing shows until the company turns
+   it on (recommended).
+2. **Who's given View employee appraisal by the migration:** every role
+   holding Rate tasks or Rate obligations, at the same scope (recommended),
+   or no one.
+3. **One's own score:** with the switch on, everyone sees their own on
+   their profile (recommended), or only with the permission.
+4. **The period:** This month and All time on the card; the column All
+   time; the top 3 this month (recommended).
+5. **Ranked only with enough work:** at least 3 counted in the month to be
+   in the top 3, ties going to whoever has more (recommended).
+6. **Owners** have no work, so they're left out of the column's sort and
+   the top 3.
 
 ## Not here
 
@@ -5040,3 +5095,5 @@ the people on it told.
 - **2026-12-03:** §7.35 moved to the end of the order, to be reviewed again before it's built (the owner's word): a task check-in stays open from the browser, as the app isn't released for about six months, so the fix wanted is the web's, for coordinates sent as plain data; what leans on the app waits for that review, and §7.24 no longer waits on it.
 - **2026-12-03:** §7.24, the owner's word: until §7.35 is built, a task check-in marked Correct by itself still counts as a fingerprint; it isn't held for a reviewer to confirm by hand.
 - **2026-12-03:** §7.36 added, to review with the owner: rating optional, a company switch for tasks and one for obligations; the work goes through every step and only the rating is skipped, 0 points until it's rated, the points in the month it was completed, and turning the switch off only for work approved after. §7.37 proposed: a permission to send a task or an obligation back to In progress.
+- **2026-12-03:** §7.36, the owner's word: no morning reminder and not counted in Home's waiting with the switch on, a "Not rated yet" filter instead; the people on it told it's completed, not rated yet. What turning the switch on does to work already awaiting rating is still to review. §7.37 decided as proposed.
+- **2026-12-03:** §7.38 proposed, with a mockup, to review with the owner: a performance score from the ratings, in the place of points, on an employee's page with tasks and obligations apart, and Home's top 3; an Employee appraisal switch in the company's settings and a View employee appraisal permission. Once approved, before §7.35.
