@@ -3603,6 +3603,19 @@ the flows on a scratch database with made-up people, and the web audit:
      sent back, or that past its deadline it can't be handed in again.
    - Days to redo one rejected past its deadline wait for §7.34, as
      decided.
+   **How 33c-3 is built:**
+   - `noticeTarget` (`lib/notice-target.ts`): an obligation's notice leads
+     to `/dashboard/obligations/{id}`; taken off one or deleted, still
+     nowhere. Its rating reminder the same.
+   - One sort for both lists (`lib/list-sort.ts`): the five keys the
+     select offers, read from the address. Deadline and Newest/Oldest are
+     the query's `orderBy`, with the id after so a page never repeats or
+     misses one. In progress first reads each matching row's id, status and
+     when it changed, orders them by the status's place and then the latest
+     change, and fetches the page's rows by id, in that order, the id
+     after; a status not in its list comes last.
+   - The lists show the rows in the order they came; picking a sort goes
+     to the first page.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -5210,3 +5223,4 @@ until it is switched on".
 - **2026-12-03:** §7.33's 33b built as: an `obligations` signal from the database, per statement, on the company's channel and each Super Admin's, from triggers on obligations and their people; the list and the page drawn again, the list's new and changed rows tinted (`REALTIME_PLAN.md`, part 7).
 - **2026-12-03:** §7.33's 33c split into four PRs; 33c-1 built as: `obligations.move`, Move obligations along, apart from Reassign obligations (`obligations.edit`), given by its migration to every role holding Reassign, at its scope; taking off someone else's files goes with moving along.
 - **2026-12-03:** §7.33's 33c-2 built as: rejecting needs a reason, kept on the obligation with when and by whom; before its deadline it goes back to In progress to be done again, past it it stays rejected until §7.34 gives days; its people are told with the reason; approving clears it.
+- **2026-12-03:** §7.33's 33c-3 built as: an obligation's notice opens its page; Tasks' and Obligations' sort done by the server over the whole list, In progress first by reading each row's status and last change, the others in the query, the id after.
