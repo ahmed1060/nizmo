@@ -44,9 +44,9 @@
  * going is heard by the few people looking, not by every tab (LiveWants).
  */
 
-export type LiveKind = 'tasks' | 'notices' | 'account' | 'requests' | 'advances' | 'costs' | 'online' | 'attendance'
-/** A channel, and what it's for; any of them may also say the account can't go on, or that requests, cash advances or costs changed. */
-export type LiveTopic = { kind: Exclude<LiveKind, 'account' | 'requests' | 'advances' | 'costs' | 'online' | 'attendance'>; topic: string }
+export type LiveKind = 'tasks' | 'notices' | 'account' | 'requests' | 'advances' | 'costs' | 'online' | 'attendance' | 'obligations'
+/** A channel, and what it's for; any of them may also say the account can't go on, or that requests, cash advances, costs or obligations changed. */
+export type LiveTopic = { kind: Exclude<LiveKind, 'account' | 'requests' | 'advances' | 'costs' | 'online' | 'attendance' | 'obligations'>; topic: string }
 
 type Viewer = { id: string; role: string; companyId?: string | null }
 

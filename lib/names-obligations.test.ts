@@ -17,6 +17,8 @@ const state = { locale: "en" as "en" | "ar" }
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: () => {}, refresh: () => {} }),
     useSearchParams: () => new URLSearchParams(""),
+    // Where the list is, for what's shown arriving (components/useArrivals.ts).
+    usePathname: () => "/dashboard/obligations",
 }))
 vi.mock("@/context/LanguageContext", () => ({
     useLanguage: () => ({ locale: state.locale, t: (key: string) => (state.locale === "ar" ? ar : en)[key as keyof typeof en] ?? key }),

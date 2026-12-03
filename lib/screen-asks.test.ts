@@ -233,6 +233,8 @@ const SCREENS: Record<string, Screen> = {
             // The client filter (LATER_CHANGES_PLAN.md §7.7, 7a); an obligation has no location, so its filter's list isn't asked for.
             "GET /api/clients": when("clients.view", ...PLACE_FILTERS),
             "GET /api/locations": notHere("const clientFilter = usePlaceFilters({ clientId: filters.clientId })", { in: "components/locations/usePlaceFilters.ts", code: "const placed = picked.locationId !== undefined" }),
+            // Its live updates (REALTIME_PLAN.md, part 7), as the task list's.
+            "GET /api/realtime/token": ANYONE,
         },
     },
     "obligations/[id]": {
@@ -253,6 +255,8 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/rating": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/tasks/[x]/rating/later": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/upload": ANYONE,
+            // Its live updates (REALTIME_PLAN.md, part 7), as a task's page's.
+            "GET /api/realtime/token": ANYONE,
         },
     },
     "obligations/new": {
@@ -1572,7 +1576,7 @@ describe("the test itself", () => {
         expect(redirectProblems("vendors")).toEqual([])
         // It sends an old address on, but ends showing the list.
         expect(redirectProblems("tasks")).toEqual(expect.arrayContaining(["tasks: doesn't end by sending you on", "tasks: asks GET /api/realtime/token"]))
-        expect(redirectProblems("obligations")).toEqual(["obligations: doesn't end by sending you on", "obligations: asks GET /api/users", "obligations: asks GET /api/clients", "obligations: asks GET /api/locations"])
+        expect(redirectProblems("obligations")).toEqual(["obligations: doesn't end by sending you on", "obligations: asks GET /api/realtime/token", "obligations: asks GET /api/users", "obligations: asks GET /api/clients", "obligations: asks GET /api/locations"])
     })
 
     it("keeps held what a permission brings and needs first, and nothing else", () => {

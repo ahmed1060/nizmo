@@ -545,6 +545,93 @@ describe.skipIf(!ADMIN_URL)("live updates, in Postgres", () => {
         })
     })
 
+    // Part 7 (LATER_CHANGES_PLAN.md §7.33, 33b): obligations, on the
+    // company's channel and each Super Admin's own, as cash advances are.
+    describe("a company's obligations", () => {
+        const obligations = (topic: string) => ({ topic, event: "obligations", payload: {}, private: true })
+        /** What one statement in a company sends: to its people, and to each Super Admin. */
+        const toCompany = (company: string) => [obligations(`tasks:${company}`), obligations("notices:sa1")]
+        const OBLIGATION_COLUMNS = `"Obligation"(id, title, description, status, deadline, "companyId", "updatedAt")`
+        const obligation = (id: string, company: string | null) =>
+            `('${id}', 'Obligation ${id}', 'd', 'PENDING', now() + interval '3 days', ${company ? `'${company}'` : "NULL"}, now())`
+
+        it("given, changed and deleted, to the company and each Super Admin, saying nothing of what", async () => {
+            await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o1", "c1")}`)
+            expect(await sent(), "given").toEqual(toCompany("c1"))
+            await db.query(`UPDATE "Obligation" SET status = 'PENDING_CONFIRMATION' WHERE id = 'o1'`)
+            expect(await sent(), "handed in").toEqual(toCompany("c1"))
+            await db.query(`DELETE FROM "Obligation" WHERE id = 'o1'`)
+            expect(await sent(), "deleted").toEqual(toCompany("c1"))
+        })
+
+        it("when someone is put on one, or taken off it", async () => {
+            await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o2", "c1")}`)
+            await sent()
+            await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('o2', 'u2')`)
+            expect(await sent(), "put on").toEqual(toCompany("c1"))
+            await db.query(`UPDATE "_ObligationAssignees" SET "B" = 'u1' WHERE "A" = 'o2' AND "B" = 'u2'`)
+            expect(await sent(), "someone else in their place").toEqual(toCompany("c1"))
+            await db.query(`UPDATE "_ObligationAssignees" SET "B" = 'u2' WHERE "A" = 'o2' AND "B" = 'u1'`)
+            await sent()
+            await db.query(`DELETE FROM "_ObligationAssignees" WHERE "A" = 'o2' AND "B" = 'u2'`)
+            expect(await sent(), "taken off").toEqual(toCompany("c1"))
+            await db.query(`DELETE FROM "Obligation" WHERE id = 'o2'`)
+            await sent()
+        })
+
+        // Its people go with it: the obligation's own trigger says so once.
+        it("once, when one is deleted with its people", async () => {
+            await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o3", "c1")}`)
+            await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('o3', 'u1'), ('o3', 'u2')`)
+            await sent()
+            await db.query(`DELETE FROM "Obligation" WHERE id = 'o3'`)
+            expect(await sent()).toEqual(toCompany("c1"))
+        })
+
+        it("once for each company a statement touched, and once for each Super Admin", async () => {
+            await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o4", "c1")}, ${obligation("o5", "c1")}, ${obligation("o6", "c2")}`)
+            expect(await sent()).toEqual([obligations("tasks:c1"), obligations("tasks:c2"), obligations("notices:sa1")])
+            await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('o4', 'u2'), ('o6', 'u3')`)
+            expect(await sent()).toEqual([obligations("tasks:c1"), obligations("tasks:c2"), obligations("notices:sa1")])
+            // Moved from one company to another, both are told.
+            await db.query(`UPDATE "Obligation" SET "companyId" = 'c2' WHERE id = 'o5'`)
+            expect(await sent()).toEqual([obligations("tasks:c1"), obligations("tasks:c2"), obligations("notices:sa1")])
+            await db.query(`DELETE FROM "Obligation" WHERE id IN ('o4', 'o5', 'o6')`)
+            await sent()
+        })
+
+        it("not at all for a change that touched nothing, or an obligation of no company, nor as a task's change", async () => {
+            await db.query(`UPDATE "Obligation" SET status = 'IN_PROGRESS' WHERE id = 'nobody'`)
+            await db.query(`DELETE FROM "_ObligationAssignees" WHERE "A" = 'nobody'`)
+            expect(await sent()).toEqual([])
+            await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o7", null)}`)
+            expect(await sent()).toEqual([])
+            await db.query(`DELETE FROM "Obligation" WHERE id = 'o7'`)
+            expect(await sent()).toEqual([])
+        })
+
+        it("heard by the company's people and each Super Admin, and by nobody else", async () => {
+            expect(await hears(HANA, "tasks:c1")).toBe(true)
+            expect(await hears({ sub: "u3", role: "authenticated", company_id: "c2", super_admin: false }, "tasks:c1")).toBe(false)
+            expect(await hears(SARA, "notices:sa1")).toBe(true)
+            expect(await hears(HANA, "notices:sa1")).toBe(false)
+        })
+
+        it("never stopping the change it's for when it can't be sent", async () => {
+            await db.query("SET test.fail_send = 'on'")
+            try {
+                await db.query(`INSERT INTO ${OBLIGATION_COLUMNS} VALUES ${obligation("o9", "c1")}`)
+                await db.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('o9', 'u2')`)
+            } finally {
+                await db.query("RESET test.fail_send")
+            }
+            expect((await db.query(`SELECT count(*)::int AS n FROM "_ObligationAssignees" WHERE "A" = 'o9'`)).rows[0].n).toBe(1)
+            expect(await sent()).toEqual([])
+            await db.query(`DELETE FROM "Obligation" WHERE id = 'o9'`)
+            await sent()
+        })
+    })
+
     // Part 4c: attendance, on a channel of its own for each company, which
     // only the attendance lists join (as who's online's is, part 6b): a
     // company's morning check-ins would otherwise reach every open tab.

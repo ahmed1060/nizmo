@@ -474,6 +474,7 @@ describe("a tab's connection", () => {
         drawer.on("requests", () => drawn.push("requests"))
         drawer.on("advances", () => drawn.push("advances"))
         drawer.on("costs", () => drawn.push("costs"))
+        drawer.on("obligations", () => drawn.push("obligations"))
     })
     afterEach(() => vi.useRealTimers())
 
@@ -484,11 +485,11 @@ describe("a tab's connection", () => {
         await new LiveConnection({ ask: async () => grant("t1"), load: async () => supabase, drawer }).start()
         expect(supabase.log).toEqual(["auth t1", "join tasks:c1 with t1", "join notices:u1 with t1"])
         // What changed, the person's own account (part 3), requests (part 2),
-        // cash advances (part 4a), costs (part 4b) and a company found
-        // checking in (part 4c), on each.
+        // cash advances (part 4a), costs (part 4b), a company found
+        // checking in (part 4c) and obligations (part 7), on each.
         expect(supabase.channels.map(c => [c.topic, c.private, c.events])).toEqual([
-            ["tasks:c1", true, ["changed", "account", "requests", "advances", "costs", "attendance"]],
-            ["notices:u1", true, ["changed", "account", "requests", "advances", "costs", "attendance"]],
+            ["tasks:c1", true, ["changed", "account", "requests", "advances", "costs", "attendance", "obligations"]],
+            ["notices:u1", true, ["changed", "account", "requests", "advances", "costs", "attendance", "obligations"]],
         ])
     })
 
@@ -513,8 +514,9 @@ describe("a tab's connection", () => {
         // And whether the account can go on, for a suspension missed the same
         // way (part 3), the requests, for one asked for or decided (part 2),
         // the cash advances, for an advance given or confirmed (part 4a), and
-        // the costs, for a charge collected (part 4b).
-        const joined = ["notices", "account", "requests", "advances", "costs"]
+        // the costs, for a charge collected (part 4b), and the obligations,
+        // for one given or handed in (part 7).
+        const joined = ["notices", "account", "requests", "advances", "costs", "obligations"]
         expect(drawn).toEqual(joined)
         supabase.channels[1].status!("CHANNEL_ERROR")
         await vi.advanceTimersByTimeAsync(1000)
@@ -582,6 +584,25 @@ describe("a tab's connection", () => {
         supabase.channels[1].on.costs!()
         await vi.advanceTimersByTimeAsync(1000)
         expect(drawn).toEqual(["costs", "costs"])
+    })
+
+    // Part 7: an obligation given, changed, handed in, decided, reassigned
+    // or deleted, on the company's channel and each Super Admin's own (the
+    // live_obligations_* triggers).
+    it("draws the obligation screens when either channel says obligations changed, a second later", async () => {
+        const supabase = fakeSupabase()
+        await new LiveConnection({ ask: async () => grant("t1"), load: async () => supabase, drawer }).start()
+        supabase.channels[0].on.obligations!()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(drawn).toEqual(["obligations"])
+        supabase.channels[0].on.obligations!()
+        supabase.channels[1].on.obligations!()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(drawn).toEqual(["obligations", "obligations"])
+        // Not the tasks: a task's screens don't hear an obligation change.
+        supabase.channels[0].on.changed!()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(drawn).toEqual(["obligations", "obligations", "tasks"])
     })
 
     // Found by Codex on PR 265: the Super Admin's Check-ins page hears only
@@ -779,6 +800,21 @@ describe("a tab's connection", () => {
 describe("the screens that are drawn again", () => {
     it("the task list", () => {
         expect(read("app/(dashboard)/dashboard/tasks/TasksClient.tsx")).toContain("useLive('tasks', () => router.refresh())")
+    })
+
+    // Part 7 (LATER_CHANGES_PLAN.md §7.33, 33b): through the same route as
+    // any visit, keeping the list's tab, filters, order and page, and the
+    // page's files picked and not yet sent; what someone else added or
+    // changed on the list is tinted.
+    it("the Obligations list and an obligation's page", () => {
+        const list = read("app/(dashboard)/dashboard/obligations/ObligationsClient.tsx")
+        expect(list).toContain("useLive('obligations', () => router.refresh())")
+        expect(list).toContain("const arrivals = useArrivals('obligations', sorted, o => o.id)")
+        expect(list).toContain("arrived={arrivals.arrived}")
+        const page = read("app/(dashboard)/dashboard/obligations/[id]/client.tsx")
+        expect(page).toContain("useLive('obligations', () => router.refresh())")
+        // The files picked live in the page's own state, which a refresh keeps.
+        expect(page).toContain("const [pendingFiles, setPendingFiles] = useState<File[]>([])")
     })
 
     it("a task's page, keeping what's being edited or reviewed (DESIGN.md §8)", () => {
