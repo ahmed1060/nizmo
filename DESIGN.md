@@ -2670,7 +2670,7 @@ These are built once, in the building-blocks PR, and every page uses them
       no longer on the obligation: {title}." («أُزيل اسمك من الالتزام:
       {title}»);
     - handed in: whoever may approve it, "{name} handed in the obligation:
-      {title}." («سلّم {name} الالتزام: {title}»): the company's holders of
+      {title}." («تم تسليم الالتزام {title} بواسطة {name}»): the company's holders of
       Approve or reject obligations for the whole company, and the Team
       Leader of anyone on it who holds it for their team; never whoever
       handed it in, nor someone on it who decides company-wide, as they
