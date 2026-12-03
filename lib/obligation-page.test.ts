@@ -17,10 +17,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh:
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: () => "Obligations" }) }))
-const viewer = { sees: true, manages: true, reach: "COMPANY" as "COMPANY" | "TEAM" }
+const viewer = { sees: true, manages: true, reach: "COMPANY" as "COMPANY" | "TEAM", without: new Set<string>() }
 vi.mock("@/lib/useCan", () => ({
     useCan: () => ({
-        can: (p: string) => p === "obligations.view" ? viewer.sees : /* each part of obligations.manage (PR 367) */ ["obligations.create", "obligations.edit", "obligations.approve", "obligations.delete"].includes(p) ? viewer.manages : false,
+        can: (p: string) => viewer.without.has(p) ? false : p === "obligations.view" ? viewer.sees
+            // Each part of obligations.manage (PR 367), and moving one along apart from reassigning it (§7.33, 33c-1).
+            : ["obligations.create", "obligations.edit", "obligations.move", "obligations.approve", "obligations.delete"].includes(p) ? viewer.manages : false,
         companyWide: () => viewer.reach === "COMPANY",
         scope: () => viewer.reach,
     }),
@@ -181,6 +183,27 @@ describe("a manager", () => {
         expect(html).toContain("reassign_button")
         expect(html).toContain("mark_as_completed")
         expect(await page(obligation({ assignees: [{ ...mona, status: "DELETED" }], status: "APPROVED" }))).not.toContain("assignee_deleted_alert")
+    })
+
+    // Reassigning and moving it along, two permissions (LATER_CHANGES_PLAN.md §7.33, 33c-1).
+    it("offers reassigning it to whoever may reassign, and completing it to whoever may move it along", async () => {
+        const gone = obligation({ assignees: [{ ...mona, status: "DELETED" }] })
+        try {
+            viewer.without = new Set(["obligations.move"])
+            const reassigns = await page(gone)
+            expect(reassigns).toContain("assignee_deleted_alert")
+            expect(reassigns).toContain("reassign_button")
+            expect(reassigns).not.toContain("mark_as_completed")
+            viewer.without = new Set(["obligations.edit"])
+            const moves = await page(gone)
+            expect(moves).toContain("assignee_deleted_alert")
+            expect(moves).toContain("mark_as_completed")
+            expect(moves).not.toContain("reassign_button")
+            viewer.without = new Set(["obligations.edit", "obligations.move"])
+            expect(await page(gone)).not.toContain("assignee_deleted_alert")
+        } finally {
+            viewer.without = new Set()
+        }
     })
 
     it("marks it completed when they choose to, which did nothing before", () => {

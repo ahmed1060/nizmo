@@ -150,13 +150,14 @@ const asParts = (rows: { permission: string; scope: string }[]) => {
  * Delete locations, to whoever holds Archive and restore locations (PR 450,
  * LOCATION_DELETE_GRANTED); Rate tasks and Rate obligations, to whoever holds
  * Review submitted tasks or Approve or reject obligations, at its scope
- * (LATER_CHANGES_PLAN.md §7.6, RATE_GRANTED).
+ * (LATER_CHANGES_PLAN.md §7.6, RATE_GRANTED); Move obligations along, to
+ * whoever holds Reassign obligations, at its scope (§7.33, 33c-1, MOVE_GRANTED).
  */
 const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
         : [...rows]
-    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"]]) {
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"]]) {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }
@@ -211,6 +212,10 @@ const WHATS_NEW_SWITCH = "20270213000001_whats_new_switch"
 // Not run with the others: Approve or reject obligations is a part the split
 // (SPLIT_GRANTED) wrote, as Delete locations' is.
 const RATE_GRANTED = "20270209000001_rate_permissions"
+// Move obligations along, given to every role and template holding Reassign
+// obligations, at that scope (LATER_CHANGES_PLAN.md §7.33, 33c-1). Not run with
+// the others: Reassign obligations is a part the split (SPLIT_GRANTED) wrote.
+const MOVE_GRANTED = "20270217000000_obligation_move_permission"
 // Expenses: their table and the company's Ask for receipts, and the three
 // permissions, Add own expenses to every role, Approve and Pay expenses to
 // whoever pays task costs (LATER_CHANGES_PLAN.md §7.25, step 25a). Run with
@@ -1552,6 +1557,43 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             } finally {
                 await db.query(`DELETE FROM "Role" WHERE id IN ('r-reviews', 'r-sees')`)
                 await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-reviews', 't-sees')`)
+            }
+        })
+        it("Move obligations along is given to every role and template that reassigns them, at its scope, once, by its migration (§7.33, 33c-1)", async () => {
+            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role" WHERE "companyId" = 'c1'`)).rows.map(r => [r.id, r.version]))
+            const scopeOf = async (builtIn: string, permission: string) => (await db.query(`SELECT g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."companyId" = 'c1' AND r."builtIn" = $1 AND g.permission = $2`, [builtIn, permission])).rows.map(r => r.scope)
+            try {
+                // After the split, which wrote Reassign obligations where Manage obligations was.
+                await db.query(sql(SPLIT_GRANTED))
+                await db.query(sql(MOVE_GRANTED))
+                // At the scope each reassigns at: the whole company's for the Admin, the team's for the Team Leader.
+                expect(await scopeOf("ADMIN", "obligations.move")).toEqual(await scopeOf("ADMIN", "obligations.edit"))
+                expect(await scopeOf("ADMIN", "obligations.move")).toEqual(["COMPANY"])
+                expect(await scopeOf("TEAM_LEADER", "obligations.move")).toEqual(["TEAM"])
+                expect(await scopeOf("EMPLOYEE", "obligations.move")).toEqual([])
+                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-hands', 'c1', 'Hands on obligations', 'EMPLOYEE', now()), ('r-sees-ob', 'c1', 'Sees obligations', 'EMPLOYEE', now())`)
+                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-hands', 'obligations.view', 'COMPANY'), ('r-hands', 'obligations.edit', 'TEAM'), ('r-sees-ob', 'obligations.view', 'COMPANY')`)
+                await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES
+                    ('t-hands', 'Hands on obligations (test)', 'EMPLOYEE', '[{"permission":"obligations.view","scope":"COMPANY"},{"permission":"obligations.edit","scope":"TEAM"}]', now()),
+                    ('t-sees-ob', 'Sees obligations (test)', 'EMPLOYEE', '[{"permission":"obligations.view","scope":"COMPANY"}]', now())`)
+                const was = await versions()
+                await db.query(sql(MOVE_GRANTED))
+                const grants = async (role: string) => (await db.query(`SELECT permission, scope FROM "RoleGrant" WHERE "roleId" = $1 ORDER BY permission`, [role])).rows
+                expect(await grants("r-hands")).toContainEqual({ permission: "obligations.move", scope: "TEAM" })
+                expect(await grants("r-sees-ob")).not.toContainEqual(expect.objectContaining({ permission: "obligations.move" }))
+                const template = async (id: string) => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = $1`, [id])).rows[0].grants
+                expect(await template("t-hands")).toContainEqual({ permission: "obligations.move", scope: "TEAM" })
+                expect(await template("t-sees-ob")).not.toContainEqual(expect.objectContaining({ permission: "obligations.move" }))
+                // Only the role it changed reloads: the built-in ones had it already.
+                const now = await versions()
+                expect(Object.keys(now).filter(id => now[id] !== was[id])).toEqual(["r-hands"])
+                // Run again, it changes nothing.
+                await db.query(sql(MOVE_GRANTED))
+                expect(await versions()).toEqual(now)
+                expect((await template("t-hands")).filter((g: { permission: string }) => g.permission === "obligations.move")).toHaveLength(1)
+            } finally {
+                await db.query(`DELETE FROM "Role" WHERE id IN ('r-hands', 'r-sees-ob')`)
+                await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-hands', 't-sees-ob')`)
             }
         })
     })

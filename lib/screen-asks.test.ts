@@ -245,9 +245,11 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/obligations/[x]": ANYONE,
             "DELETE /api/obligations/[x]": { when: ["obligations.delete"], routeChecks: "lib/services/obligation.service.ts",
                 gates: ["const mayDeleteThis = ownRule('obligations.delete')", "...(mayDeleteThis\n"] },
-            // Who to hand it on to, when someone it was handed to is gone.
+            // Who to hand it on to, when someone it was handed to is gone: asked
+            // once Reassign is pressed, which only a reassigner is offered (the
+            // card itself shows to those who move it along too, §7.33, 33c-1).
             "GET /api/assignees": { when: ["obligations.edit"], routeChecks: ASSIGNEES,
-                gates: ["const canEdit = can('obligations.edit')", "{deleted.length > 0 && canEdit && !DECIDED.includes(obligation.status) && ("] },
+                gates: ["const canEdit = can('obligations.edit')", "{canEdit && <Button variant=\"primary\" icon={UserSwitchIcon} onClick={() => setReassigning(true)}>"] },
             "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
             "POST /api/obligations/[x]/rating": RATE_OBLIGATION,

@@ -16,8 +16,9 @@ vi.setConfig({ testTimeout: 120_000 })
  * (LATER_CHANGES_PLAN.md §2, PR 367). An obligation's details don't change
  * once it's made, so:
  * - obligations.create adds one, with its people;
- * - obligations.edit hands it to other people, moves it along as a manager,
- *   and removes other people's attachments;
+ * - obligations.edit hands it to other people;
+ * - obligations.move moves it along as a manager, and removes other people's
+ *   attachments (a part of its own since LATER_CHANGES_PLAN.md §7.33, 33c-1);
  * - obligations.approve approves or rejects one handed in, and changes one
  *   already approved;
  * - obligations.delete deletes one.
@@ -36,7 +37,7 @@ vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ remove: 
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async () => {}, logSystemError: async () => "ref", friendlyErrorMessage: () => "error" } }))
 vi.mock("@/lib/services/notification.service", () => ({ NotificationService: { notify: async () => {}, notifyMany: async () => {} } }))
 
-const PARTS = ["obligations.create", "obligations.edit", "obligations.approve", "obligations.delete"] as const
+const PARTS = ["obligations.create", "obligations.edit", "obligations.move", "obligations.approve", "obligations.delete"] as const
 type Part = typeof PARTS[number]
 
 /** Someone of the first company, on none of the obligations, holding exactly these. */
@@ -70,8 +71,9 @@ beforeEach(() => {
 })
 
 describe("the catalogue", () => {
-    it("has the four, each with a code of its own, for the company or a team, and none high-risk", () => {
-        expect(PARTS.map(p => PERMISSIONS[p].code)).toEqual([75, 76, 77, 78])
+    it("has the parts, each with a code of its own, for the company or a team, and none high-risk", () => {
+        // Moving it along, 104, since LATER_CHANGES_PLAN.md §7.33, 33c-1.
+        expect(PARTS.map(p => PERMISSIONS[p].code)).toEqual([75, 76, 104, 77, 78])
         for (const p of PARTS) {
             expect(PERMISSIONS[p]).toMatchObject({ module: "OBLIGATIONS", scopes: ["TEAM", "COMPANY"], implies: ["obligations.view"] })
             expect((PERMISSIONS[p] as { highRisk?: string }).highRisk, p).toBeUndefined()
@@ -121,29 +123,30 @@ describe("the routes, each part alone", () => {
         expect((await reopen()).status).toBe(200)
     })
 
-    it("moves one along as a manager with obligations.edit, and not with approving", async () => {
-        signIn(allBut("obligations.edit"))
+    it("moves one along as a manager with obligations.move, and not with approving", async () => {
+        signIn(allBut("obligations.move"))
         expect((await archive()).status).toBe(403)
-        signIn(holding("obligations.edit"))
+        signIn(holding("obligations.move"))
         expect((await archive()).status).toBe(200)
     })
 
-    it("hands one to other people with obligations.edit; without it, the people stay as they are", async () => {
+    it("hands one to other people with obligations.edit; without it, it's refused (§7.33, 33c-1)", async () => {
         signIn(allBut("obligations.edit"))
-        expect((await reassign()).status).toBe(200)
-        expect(written.at(-1).assignees).toBeUndefined()
+        const before = written.length
+        expect((await reassign()).status).toBe(403)
+        expect(written.length).toBe(before)
         signIn(holding("obligations.edit"))
         expect((await reassign()).status).toBe(200)
         expect(written.at(-1).assignees).toEqual({ set: [{ id: "loner" }] })
     })
 
-    it("removes other people's attachments with obligations.edit for the company, and not with approving", async () => {
+    it("removes other people's attachments with obligations.move for the company, and not with approving", async () => {
         const before = OBLIGATIONS["o-emp"].attachments
         OBLIGATIONS["o-emp"].attachments = JSON.stringify([{ url: "https://x/app-assets/a.pdf", uploadedById: "emp" }])
         try {
-            signIn(allBut("obligations.edit"))
+            signIn(allBut("obligations.move"))
             expect((await put("o-emp", { attachments: [] }, "IN_PROGRESS")).status).toBe(403)
-            signIn(holding("obligations.edit"))
+            signIn(holding("obligations.move"))
             expect((await put("o-emp", { attachments: [] }, "IN_PROGRESS")).status).toBe(200)
         } finally {
             OBLIGATIONS["o-emp"].attachments = before
@@ -161,9 +164,9 @@ describe("the routes, each part alone", () => {
 
 describe("each part keeps the rules obligations.manage had", () => {
     it("held for a team, it reaches only the team's obligations", async () => {
-        for (const part of ["obligations.approve", "obligations.edit", "obligations.delete"] as const) {
+        for (const part of ["obligations.approve", "obligations.move", "obligations.delete"] as const) {
             signIn({ "obligations.view": "COMPANY", "employees.view": "COMPANY", [part]: "TEAM" }, "tl")
-            const act = part === "obligations.approve" ? decide : part === "obligations.edit" ? archive : remove
+            const act = part === "obligations.approve" ? decide : part === "obligations.move" ? archive : remove
             expect((await act("o-emp")).status, `${part} on the team's`).toBe(200)
             expect((await act("o-loner")).status, `${part} outside the team`).toBe(403)
         }
@@ -203,15 +206,16 @@ describe("the screens", () => {
         expect(page).toContain("const mayDeleteThis = ownRule('obligations.delete')")
         expect(page).toContain("const canEdit = can('obligations.edit')")
         expect(page).toContain("action={mayApproveThis && obligation.status === 'PENDING_CONFIRMATION' && (")
-        expect(page).toContain("const mayRemove = (att: Attachment) => !locked && canEdit && (att.uploadedById === userId || companyWide('obligations.edit'))")
+        expect(page).toContain("const canMove = can('obligations.move')")
+        expect(page).toContain("const mayRemove = (att: Attachment) => !locked && canMove && (att.uploadedById === userId || companyWide('obligations.move'))")
         expect(page).not.toMatch(/(can|scope|companyWide)\('obligations\.manage'\)/)
     })
 
     it("name each part in both languages, and keep the old one's name for the audit log", () => {
-        expect([en.perm_obligations_create, en.perm_obligations_edit, en.perm_obligations_approve, en.perm_obligations_delete])
-            .toEqual(["Add obligations", "Reassign obligations and move them along", "Approve or reject obligations", "Delete obligations"])
-        expect([ar.perm_obligations_create, ar.perm_obligations_edit, ar.perm_obligations_approve, ar.perm_obligations_delete])
-            .toEqual(["إضافة الالتزامات", "إعادة تعيين الالتزامات وتغيير حالتها", "الموافقة على الالتزامات أو رفضها", "حذف الالتزامات"])
+        expect([en.perm_obligations_create, en.perm_obligations_edit, en.perm_obligations_move, en.perm_obligations_approve, en.perm_obligations_delete])
+            .toEqual(["Add obligations", "Reassign obligations", "Move obligations along", "Approve or reject obligations", "Delete obligations"])
+        expect([ar.perm_obligations_create, ar.perm_obligations_edit, ar.perm_obligations_move, ar.perm_obligations_approve, ar.perm_obligations_delete])
+            .toEqual(["إضافة الالتزامات", "إعادة تعيين الالتزامات", "تغيير حالة الالتزامات", "الموافقة على الالتزامات أو رفضها", "حذف الالتزامات"])
         expect(en.perm_obligations_manage).toBe("Manage obligations")
     })
 

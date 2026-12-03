@@ -56,7 +56,8 @@ const EXPECTED: Record<string, Record<string, Row>> = {
         // Not its assignee's since ratings came in: it's approved, then rated (LATER_CHANGES_PLAN.md §7.6).
         "mark completed":      [200, 200, 403, 200, 403],
         "approve":             [200, 200, 403, 200, 403],
-        "reassign":            [200, 200, 403, 403, 200],   // leader: 'loner' is outside the team; employee: ignored
+        // leader: 'loner' is outside the team; employee: refused, where it was ignored, since who it's for is a reassigner's alone (LATER_CHANGES_PLAN.md §7.33, 33c-1)
+        "reassign":            [200, 200, 403, 403, 403],
         "delete":              [200, 200, 403, 200, 403],
         "revert":              [200, 403, 403, 403, 403],   // Super Admin only
     },

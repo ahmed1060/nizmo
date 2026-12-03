@@ -107,10 +107,12 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
 
         // Obligations: an Admin adds, reassigns and moves along, decides and
         // deletes their company's, split from obligations.manage since PR 367.
-        // Reverting a decided one stays the Super Admin's.
+        // Reverting a decided one stays the Super Admin's. Moving one along is
+        // a permission of its own since §7.33, 33c-1.
         "obligations.view": "COMPANY",
         "obligations.create": "COMPANY",
         "obligations.edit": "COMPANY",
+        "obligations.move": "COMPANY",
         "obligations.approve": "COMPANY",
         "obligations.delete": "COMPANY",
         "obligations.rate": "COMPANY",
@@ -266,6 +268,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "obligations.view": "TEAM",
         "obligations.create": "TEAM",
         "obligations.edit": "TEAM",
+        "obligations.move": "TEAM",
         "obligations.approve": "TEAM",
         "obligations.delete": "TEAM",
         "obligations.rate": "TEAM",

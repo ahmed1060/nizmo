@@ -209,7 +209,8 @@ const GATES: Gate[] = [
         before: (r, on) => managers(r) && (r === "TEAM_LEADER" || !on),
         now: (p, on) => p.can(perm) && (p.scope(perm) === "TEAM" || !on),
     })),
-    { what: "obligation: remove an attachment (flag: uploaded it)", file: OBL, uses: "canEdit && (att.uploadedById === userId || companyWide('obligations.edit'))", before: (r, mine) => managers(r) && (mine || admins(r)), now: (p, mine) => p.can("obligations.edit") && (mine || p.companyWide("obligations.edit")) },
+    // Moving it along since LATER_CHANGES_PLAN.md §7.33, 33c-1, which every role reassigning it is given at the same scope.
+    { what: "obligation: remove an attachment (flag: uploaded it)", file: OBL, uses: "canMove && (att.uploadedById === userId || companyWide('obligations.move'))", before: (r, mine) => managers(r) && (mine || admins(r)), now: (p, mine) => p.can("obligations.move") && (mine || p.companyWide("obligations.move")) },
 ]
 
 function walk(dir: string, out: string[] = []): string[] {

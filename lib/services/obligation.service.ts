@@ -247,16 +247,22 @@ export class ObligationService {
                 }
             }
 
-            // 1. Authorization, by what is done to it (PR 367): editing hands
-            // it to other people and moves it along; approving decides it.
-            // Either held for a team reaches the team's obligations only,
-            // however widely the role may see them.
-            const holds = (permission: "obligations.edit" | "obligations.approve") => can(session.user, permission)
+            // 1. Authorization, by what is done to it (PR 367): reassigning
+            // hands it to other people; moving it along sets a status its
+            // person can't, and takes off files someone else added (two
+            // permissions since LATER_CHANGES_PLAN.md §7.33, 33c-1); approving
+            // decides it. Each held for a team reaches the team's obligations
+            // only, however widely the role may see them.
+            const holds = (permission: "obligations.edit" | "obligations.move" | "obligations.approve") => can(session.user, permission)
                 && (!scopesToTeam(session.user, permission) || isTeamWork(current.assignees, userId))
             const isEditor = holds("obligations.edit")
+            const isMover = holds("obligations.move")
             const isApprover = holds("obligations.approve")
             const isAssignee = current.assignees.some((a: any) => a.id === userId)
-            if (!isEditor && !isApprover && !isAssignee) throw new Error("ACCESS_DENIED")
+            if (!isEditor && !isMover && !isApprover && !isAssignee) throw new Error("ACCESS_DENIED")
+            // Who it's for is a reassigner's alone: asked by anyone else, it's
+            // refused, not left out of what's saved.
+            if (assigneeIds && !isEditor) throw new Error("ACCESS_DENIED")
 
             // 2. Approving and rejecting are an approver's decision, and so is
             // changing one approved, which takes back the points it earned. An
@@ -276,9 +282,9 @@ export class ObligationService {
             if (status === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING') throw new Error("OBLIGATION_RATED_BY_APPROVING")
 
             // Anything else an assignee can't do — back to Pending, Archived —
-            // is an editor's, as is moving along one somebody else holds.
+            // is moving it along, as is moving along one somebody else holds.
             if (status && !['APPROVED', 'REJECTED'].includes(status) && !decided
-                && !isEditor && !(isAssignee && ASSIGNEE_STATUSES.includes(status))) {
+                && !isMover && !(isAssignee && ASSIGNEE_STATUSES.includes(status))) {
                 throw new Error("ONLY_MANAGERS_DECIDE")
             }
 
@@ -301,9 +307,9 @@ export class ObligationService {
             // Merge/Remove attachments
             if (input.attachments && Array.isArray(input.attachments)) {
                 const removedItems = finalAttachments.filter(old => !input.attachments.some((req: any) => (req.url || req) === (old.url || old)))
-                // Removing other people's attachments is for those who edit
-                // obligations company-wide; anyone else only their own.
-                if (removedItems.length > 0 && !canCompanyWide(session.user, "obligations.edit")) {
+                // Removing other people's attachments is for those who move
+                // obligations along company-wide; anyone else only their own.
+                if (removedItems.length > 0 && !canCompanyWide(session.user, "obligations.move")) {
                     if (removedItems.some(i => i.uploadedById !== userId)) throw new Error("UNAUTHORIZED_ATTACHMENT_REMOVAL")
                 }
                 finalAttachments = input.attachments
@@ -335,7 +341,7 @@ export class ObligationService {
             }
 
             // Reassignment
-            if (assigneeIds && isEditor) {
+            if (assigneeIds) {
                 // Reassignment is the same decision as assignment, so it is
                 // the same rule — handing work to another team, or another
                 // company, is not made safe by the obligation already
