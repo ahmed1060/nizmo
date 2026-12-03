@@ -110,7 +110,9 @@ describe("a repeating obligation", () => {
     it("still to make its next one, refuses marking its person, named as such, in either language", () => {
         const owners = source("lib/services/owner.service.ts")
         expect(owners).toContain("const repeating = await stillToRecur(tx, { assignees: { some: { id: userId } } })")
-        expect(owners).toContain('...repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title })),')
+        expect(owners).toContain('const asRepeating = repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title }))')
+        // Each needs someone in their place in its next one, made then (§7.33, 33a).
+        expect(owners).toContain('if (unpicked.length > 0) throw new OwnerRefused("OWNER_ALTERNATES_NEEDED", unpicked)')
         expect(en.owner_work_repeating).toContain("{title}")
         expect(ar.owner_work_repeating).toContain("{title}")
         const dialog = source("components/profile/OwnerDialog.tsx")

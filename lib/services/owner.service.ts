@@ -116,7 +116,12 @@ export class OwnerService {
      * Who may ask is the route's to check. Their days are worked out again
      * from this month once it's written: none while they're an owner.
      */
-    static async set(userId: string, owner: boolean, by: { userId: string | null; superAdminId: string | null }): Promise<{ owner: boolean; month: string }> {
+    /**
+     * `alternates`, by obligation: who takes their place in the next one of
+     * each repeating obligation of theirs, made then (§7.33, 33a, the owner's
+     * word on #466). Any missing, it's refused with those listed.
+     */
+    static async set(userId: string, owner: boolean, by: { userId: string | null; superAdminId: string | null }, alternates: Record<string, string> = {}): Promise<{ owner: boolean; month: string }> {
         const person = await prisma.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
         if (!person?.companyId || !person.company) throw new OwnerRefused("NO_COMPANY")
         const { companyId } = person
@@ -124,6 +129,8 @@ export class OwnerService {
         const month = calendarDateStr(new Date(), zone).slice(0, 7)
         const monthStart = startOfDate(`${month}-01`, zone)
 
+        const { makeRepeat } = await import("./obligation.service")
+        const madeFor: { id: string; people: string[]; title: string }[] = []
         await prisma.$transaction(async tx => {
             // One change to a person's dates at a time. It reaches every month
             // from this one on, so it waits on each of those months' payroll
@@ -150,15 +157,30 @@ export class OwnerService {
                 // An owner is given no work: theirs still open is moved first; finished, it stays in their history.
                 const tasks = await tx.task.findMany({ where: { status: { in: [...OPEN_TASK] }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
                 const obligations = await tx.obligation.findMany({ where: { status: { in: OPEN_OBLIGATION }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
-                // A repeating one, finished, makes its next one for them overnight (PR 428).
+                // A repeating one, finished, makes its next one: someone takes their place in it (§7.33, 33a).
                 const { stillToRecur } = await import("./obligation.service")
                 const repeating = await stillToRecur(tx, { assignees: { some: { id: userId } } })
-                const work: OpenWork[] = [
+                const asRepeating = repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title }))
+                const open: OpenWork[] = [
                     ...tasks.map(t => ({ kind: "task" as const, id: t.id, title: t.title })),
                     ...obligations.map(o => ({ kind: "obligation" as const, id: o.id, title: o.title })),
-                    ...repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title })),
                 ]
-                if (work.length > 0) throw new OwnerRefused("OWNER_OPEN_WORK", work)
+                if (open.length > 0) throw new OwnerRefused("OWNER_OPEN_WORK", [...open, ...asRepeating])
+                const unpicked = asRepeating.filter(w => !alternates[w.id])
+                if (unpicked.length > 0) throw new OwnerRefused("OWNER_ALTERNATES_NEEDED", unpicked)
+                if (repeating.length > 0) {
+                    // Someone of the company, not them, and no owner, held so none is marked one meanwhile.
+                    const picked = [...new Set(repeating.map(({ obl }) => alternates[obl.id]))]
+                    if (picked.includes(userId)) throw new OwnerRefused("OWNER_ALTERNATE_INVALID")
+                    const found = await tx.user.count({ where: { id: { in: picked }, companyId, status: { notIn: ["DELETED", "ARCHIVED"] } } })
+                    if (found !== picked.length || (await holdAssignees(tx, picked)).size > 0) throw new OwnerRefused("OWNER_ALTERNATE_INVALID")
+                    for (const { obl, nextDeadline } of repeating) {
+                        const others = obl.assignees.map(a => a.id).filter(id => id !== userId)
+                        const owners = await holdAssignees(tx, others)
+                        const people = [...new Set([...others.filter(id => !owners.has(id)), alternates[obl.id]])]
+                        madeFor.push({ id: await makeRepeat(tx, obl, nextDeadline, people), people, title: obl.title })
+                    }
+                }
             }
 
             if (plan.action === "create") await tx.ownerPeriod.create({ data: { userId, startsAt: monthStart, createdById: by.userId } })
@@ -171,6 +193,12 @@ export class OwnerService {
                 userId: by.userId, superAdminId: by.superAdminId, tx, details: { month },
             })
         }, LOCK_WAIT)
+
+        // Whoever's on each next one made is told it's theirs.
+        if (madeFor.length > 0) {
+            const { NotificationService } = await import("./notification.service")
+            for (const made of madeFor) await NotificationService.notifyMany(made.people, "OBLIGATION_ASSIGNED", { key: "notice_obligation_given", params: { title: made.title } }, made.id)
+        }
 
         // Never undoing the change: the nightly run works out this month and last again.
         try {

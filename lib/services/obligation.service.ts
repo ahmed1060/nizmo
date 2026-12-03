@@ -91,6 +91,36 @@ export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.O
 type Db = Prisma.TransactionClient
 
 /**
+ * A repeating obligation's next one, for these people: a new one made from
+ * the last, its next deadline, Pending, linked to it so it's made once
+ * (§7.33, 33a). By the overnight run, and by marking someone an owner, who
+ * picks someone for their place in it.
+ */
+export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, nextDeadline: Date, people: string[]): Promise<string> {
+    const created = await db.obligation.create({
+        data: {
+            title: obl.title,
+            description: obl.description,
+            companyId: obl.companyId,
+            deadline: nextDeadline,
+            recurrence: obl.recurrence,
+            difficulty: obl.difficulty,
+            // Its client, archived since or not, so it's still
+            // clear whose it is (LATER_CHANGES_PLAN.md §7.7, 7a).
+            clientId: obl.clientId,
+            status: 'PENDING',
+            attachments: null,
+            // Who assigned it, and the one it was made from, so it's made once (§7.33, 33a).
+            createdById: obl.createdById,
+            repeatOfId: obl.id,
+            assignees: { connect: people.map(id => ({ id })) },
+        },
+        select: { id: true },
+    })
+    return created.id
+}
+
+/**
  * Whoever may approve one handed in, as expenses find theirs: the company's
  * holders of Approve obligations for the company, and the Team Leaders of
  * those on it who hold it for their team. Never whoever handed it in, nor
@@ -548,28 +578,7 @@ export class ObligationService {
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
-                const created = await tx.obligation.create({
-                    data: {
-                        title: obl.title,
-                        description: obl.description,
-                        companyId: obl.companyId,
-                        deadline: nextDeadline,
-                        recurrence: obl.recurrence,
-                        difficulty: obl.difficulty,
-                        // Its client, archived since or not, so it's still
-                        // clear whose it is (LATER_CHANGES_PLAN.md §7.7, 7a).
-                        clientId: obl.clientId,
-                        status: 'PENDING',
-                        attachments: null,
-                        // Who assigned it, and the one it was made from, so it's made once (§7.33, 33a).
-                        createdById: obl.createdById,
-                        repeatOfId: obl.id,
-                        assignees: {
-                            connect: people.map(id => ({ id }))
-                        }
-                    }
-                })
-                return { id: created.id, people }
+                return { id: await makeRepeat(tx, obl, nextDeadline, people), people }
             }).catch((error: { code?: string }) => {
                 // Made meanwhile by another run: its link is unique.
                 if (error?.code === 'P2002') return null
