@@ -2124,8 +2124,8 @@ before is merged. They're merged in that order, on the owner's word.
 **From 3 December (the owner):** 33a (#466), then §7.29, then 33b, 33c
 and 33d (§7.33), then §7.34, then §7.24, then the other open items (§7.30,
 §7.31, §7.32, §7.12's refinements, 25b-3, 25c), then employee appraisal
-(§7.38), and §7.35 last, reviewed again first. Rating optional (§7.36) and
-back to In progress (§7.37) are still to be placed.
+(§7.38), then rating optional (§7.36) and back to In progress (§7.37), and
+§7.35 last, reviewed again first.
 
 ### 7.9 Open
 
@@ -5125,3 +5125,4 @@ until it is switched on".
 - **2026-12-03:** §7.38, the owner's word: work not rated yet is left out of the appraisal, not counted as 0, until it's rated.
 - **2026-12-03:** §7.36, the owner's word: turning the switch on moves work already awaiting rating to Completed, not rated yet. §7.38 decided as recommended; a switch for the Super Admin and owners to show the top 3 to everyone proposed, off to start.
 - **2026-12-03:** §7.38 decided: the owner approved the switch to show the top 3 to everyone. "From 8" reads "from 8 rated", the number of rated tasks and obligations counted. The order from 3 December written in §7.8: employee appraisal goes just before §7.35.
+- **2026-12-03:** the order, the owner's word: rating optional (§7.36) and back to In progress (§7.37) go after employee appraisal (§7.38), before §7.35.
