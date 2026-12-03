@@ -3756,11 +3756,13 @@ last in the order. The mockup: https://claude.ai/artifact/GoytEyJbshQM4v8nuXmvoy
 **The score:** the points given ÷ (the number counted × 10) × 100, a whole
 percent. Each finished task or obligation can give up to 10, so 70 points
 from 9 is 70 out of 90, 78%.
-- **Counted:** each task and obligation the person was on that's
-  Completed, rated (its points) or, with §7.36 on, not rated yet (0).
-- **Not counted:** work still open, waiting for approval, Awaiting rating
-  (until it's rated), Rejected, and work finished before ratings came in
-  (its typed points were on another scale).
+- **Counted:** each task and obligation the person was on that's rated,
+  with its points.
+- **Not counted (the owner, 3 December: "the not rated yet are excluded
+  from that appraisal"):** work completed but not rated yet (§7.36), until
+  it's rated; work still open, waiting for approval, Awaiting rating,
+  Rejected; and work finished before ratings came in (its typed points were
+  on another scale).
 - **Nothing counted:** "Nothing finished yet", never 0%.
 
 **Where it shows:**
@@ -3768,8 +3770,8 @@ from 9 is 70 out of 90, 78%.
   thin bar and "from 9"; sorting by it, highest first.
 - **An employee's page and one's own profile:** a Performance card: the
   overall percent large, then Tasks and Obligations each with their own
-  percent and "49 points from 6, out of 60"; "1 not rated yet, counted as
-  0" where there are some; the last few, each with its points.
+  percent and "41 points from 5, out of 50"; "1 not rated yet, not
+  counted" where there are some; the last few, each with its points.
 - **Home:** "Top performers this month", the top 3, each with their
   percent and "38 points from 4", linking to their page.
 
@@ -5097,3 +5099,4 @@ from 9 is 70 out of 90, 78%.
 - **2026-12-03:** §7.36 added, to review with the owner: rating optional, a company switch for tasks and one for obligations; the work goes through every step and only the rating is skipped, 0 points until it's rated, the points in the month it was completed, and turning the switch off only for work approved after. §7.37 proposed: a permission to send a task or an obligation back to In progress.
 - **2026-12-03:** §7.36, the owner's word: no morning reminder and not counted in Home's waiting with the switch on, a "Not rated yet" filter instead; the people on it told it's completed, not rated yet. What turning the switch on does to work already awaiting rating is still to review. §7.37 decided as proposed.
 - **2026-12-03:** §7.38 proposed, with a mockup, to review with the owner: a performance score from the ratings, in the place of points, on an employee's page with tasks and obligations apart, and Home's top 3; an Employee appraisal switch in the company's settings and a View employee appraisal permission. Once approved, before §7.35.
+- **2026-12-03:** §7.38, the owner's word: work not rated yet is left out of the appraisal, not counted as 0, until it's rated.
