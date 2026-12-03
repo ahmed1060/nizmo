@@ -15,3 +15,16 @@ export function resolveLocale(cookie: string | undefined | null, acceptLanguage:
     const first = (acceptLanguage ?? '').split(',')[0]?.split(';')[0]?.trim().toLowerCase() ?? ''
     return first.split('-')[0] === 'ar' ? 'ar' : 'en'
 }
+
+/**
+ * The locale an API request comes from, decided as the page's own is: its
+ * NEXT_LOCALE cookie, else the browser's language (LATER_CHANGES_PLAN.md
+ * §7.29). A refusal is then said in the page's language.
+ */
+export function requestLocale(req: { headers: { get(name: string): string | null } }): Locale {
+    const cookie = (req.headers.get('cookie') ?? '').split(';')
+        .map(part => part.trim())
+        .find(part => part.startsWith('NEXT_LOCALE='))
+        ?.slice('NEXT_LOCALE='.length)
+    return resolveLocale(cookie, req.headers.get('accept-language'))
+}

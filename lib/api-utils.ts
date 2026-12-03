@@ -14,6 +14,13 @@ import type { Permission } from "@/lib/permissions/catalogue"
 import { isClientAccount, loggedAs } from "@/lib/client-session"
 import { StepUpError } from "@/lib/step-up"
 import { redactSecrets } from "./redact"
+import { requestLocale } from "@/lib/locale"
+
+/** The step-up check's two sentences on an Arabic page (LATER_CHANGES_PLAN.md §7.29). */
+export const STEP_UP_AR = {
+    MFA_ENROL_REQUIRED: "يحتاج هذا الإجراء المصادقة الثنائية. يُرجى تفعيلها من إعدادات الأمان أولًا.",
+    STEP_UP_REQUIRED: "يُرجى تأكيد هويتك برمز تطبيق المصادقة.",
+} as const
 
 type HandlerOptions = {
     allowedRoles?: string[]
@@ -396,14 +403,17 @@ export function withStandardHandler(
             // A high-risk action waiting for the person to confirm it is them
             // (ROLES_PLAN.md §6.15): not a failure, an answer the screens know
             // — StepUpInterceptor asks for the code and tries again.
+            // In the page's language, as the refusals below (LATER_CHANGES_PLAN.md §7.29).
             if (error instanceof StepUpError) {
+                const arabic = requestLocale(req) === "ar"
                 return NextResponse.json({ success: false, error: error.code === "MFA_ENROL_REQUIRED"
-                    ? "This action needs two-factor authentication. Set it up in Security settings first."
-                    : "Confirm it's you with your authenticator code.", code: error.code, minutes: error.minutes }, { status: 403 })
+                    ? (arabic ? STEP_UP_AR.MFA_ENROL_REQUIRED : "This action needs two-factor authentication. Set it up in Security settings first.")
+                    : (arabic ? STEP_UP_AR.STEP_UP_REQUIRED : "Confirm it's you with your authenticator code."), code: error.code, minutes: error.minutes }, { status: 403 })
             }
             // An ordinary refusal no route answered: say what it is, with the
-            // status it deserves, rather than a 500 and an error reference.
-            const refusal = knownRefusal(error)
+            // status it deserves, rather than a 500 and an error reference. In
+            // the page's language (LATER_CHANGES_PLAN.md §7.29); the log keeps the code.
+            const refusal = knownRefusal(error, requestLocale(req))
             if (refusal) {
                 // The code too, in the answer and the log: a refusal the logs couldn't tell apart (an expired
                 // number, or a signature) cost a check-in its face check unexplained in production.

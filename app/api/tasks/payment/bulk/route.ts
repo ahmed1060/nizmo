@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma"
 import { TaskService } from "@/lib/services/task.service"
 import { scopesToTeam, assignedToTeamWhere } from "@/lib/team-scope"
 import { pendingCostsSnapshot, pendingCostsWhere } from "@/lib/services/costs-query"
-import { KNOWN_REFUSALS } from "@/lib/api-errors"
+import { refusalIn } from "@/lib/api-errors"
+import { requestLocale } from "@/lib/locale"
 import { assertStepUp } from "@/lib/step-up"
 
 export const POST = withStandardHandler(async (req, session, json) => {
@@ -36,16 +37,16 @@ export const POST = withStandardHandler(async (req, session, json) => {
             // Super Admin, the chosen company's, not every company's.
             // Exactly what the person confirmed, "Pay 7 costs, 3,450 EGP", and
             // nothing else: if the list has changed since, they look again.
-            if (typeof confirm?.digest !== "string") return refuse("PAYMENT_CONFIRMATION_REQUIRED")
+            if (typeof confirm?.digest !== "string") return refuse(req, "PAYMENT_CONFIRMATION_REQUIRED")
             // The list shows costs of one name, and a payment is a share of a
             // whole task: it would pay more than the list adds up to (§5.9).
-            if (filters.costNameId) return refuse("PAYMENT_BY_COST_NAME")
+            if (filters.costNameId) return refuse(req, "PAYMENT_BY_COST_NAME")
             const where = await pendingCostsWhere(session.user, filters)
             if (!where) return ApiResponse.success({ count: 0 })
 
             if (filters.employeeId) memberId = String(filters.employeeId)
             const snapshot = await pendingCostsSnapshot(where, memberId)
-            if (snapshot.digest !== confirm.digest) return refuse("PAYMENT_LIST_CHANGED")
+            if (snapshot.digest !== confirm.digest) return refuse(req, "PAYMENT_LIST_CHANGED")
             finalTaskIds = snapshot.taskIds
             confirmed = confirm.digest
         } else if (userRole !== 'SUPER_ADMIN') {
@@ -70,7 +71,7 @@ export const POST = withStandardHandler(async (req, session, json) => {
         const result = await TaskService.bulkUpdatePayment(finalTaskIds, session, memberId, confirmed)
         return ApiResponse.success(result)
     } catch (error: any) {
-        if (error?.message === "PAYMENT_LIST_CHANGED") return refuse("PAYMENT_LIST_CHANGED")
+        if (error?.message === "PAYMENT_LIST_CHANGED") return refuse(req, "PAYMENT_LIST_CHANGED")
         console.error("Bulk payment status update failed", error)
         return ApiResponse.error("Failed to update payment status")
     }
@@ -78,7 +79,8 @@ export const POST = withStandardHandler(async (req, session, json) => {
     audit: { action: 'BULK_UPDATE_PAYMENT', entityType: 'TASK' }
 })
 
-function refuse(code: "PAYMENT_LIST_CHANGED" | "PAYMENT_CONFIRMATION_REQUIRED" | "PAYMENT_BY_COST_NAME") {
-    const { status, message } = KNOWN_REFUSALS[code]
+// In the page's language (LATER_CHANGES_PLAN.md §7.29).
+function refuse(req: Request, code: "PAYMENT_LIST_CHANGED" | "PAYMENT_CONFIRMATION_REQUIRED" | "PAYMENT_BY_COST_NAME") {
+    const { status, message } = refusalIn(code, requestLocale(req))
     return ApiResponse.error(message, status)
 }

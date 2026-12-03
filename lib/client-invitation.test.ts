@@ -152,7 +152,8 @@ describe("the routes", () => {
 
     it("answer a refusal with its code, and anything else with a reference, as the sign-in routes do", () => {
         for (const source of [read(), set()]) {
-            expect(source).toContain("knownRefusal(error)")
+            // In the page's language (LATER_CHANGES_PLAN.md §7.29).
+            expect(source).toContain("knownRefusal(error, requestLocale(req))")
             expect(source).toContain("AuditLogService.logSystemError")
             expect(source).toContain("isNextInternalError(error)")
         }
