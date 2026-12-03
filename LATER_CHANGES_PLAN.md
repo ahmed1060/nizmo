@@ -3504,6 +3504,16 @@ the flows on a scratch database with made-up people, and the web audit:
    - Home: Obligation approvals counts Pending confirmation within
      `obligations.approve`'s reach; My obligations reads only the open
      statuses.
+   - Marking an owner (the owner, 3 December, on #466): "marked an owner
+     right away, with that series simply leaving them off and of course
+     with adding the alternate". `OwnerService.set` takes an alternate for
+     each repeating obligation of theirs still to make its next one;
+     missing, it's refused `OWNER_ALTERNATES_NEEDED` with those listed and
+     the people the dialog offers (the company's, for `obligations.edit`,
+     not them, no owner). Given, it checks each alternate as reassigning
+     does, adds them, and makes each next one then, linked as overnight,
+     for the others on it and the alternate. Open tasks and obligations
+     are still moved first.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -4934,3 +4944,4 @@ all. The fix: the server never takes a location's word for itself.
 - **2026-12-03:** §7.35, fake locations, saved as proposed: attendance check-in already guarded; task locations weak, to be fixed before §7.24; to discuss later (the owner).
 - **2026-12-03:** §7.33's 33a built as: `repeatOfId` linking each repeat to the one it was made from; the overnight run on deadline, not status; who may approve, as expenses' approvers are found; reverting's notice through the service.
 - **2026-12-03:** §7.35, the owner's word: coordinates sent by hand fixed in the plan. A task location is marked Correct by itself only with the app's proof (a one-time challenge, Play Integrity or App Attest over it and the coordinates, the registered phone, not mocked); anything else is added Not checked for its reviewer; the server's time and the request's address kept. Built as point 1, before §7.24.
+- **2026-12-03:** §7.33, 33a: marking an owner no longer waits on a repeating obligation of theirs; an alternate is picked for each, and its next one is made then for them (the owner's word on #466).
