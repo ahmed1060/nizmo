@@ -3666,6 +3666,82 @@ all. The fix: the server never takes a location's word for itself.
   with coordinates and no proof, one with another task's challenge, one
   replayed, and one with a mocked location.
 
+### 7.36 Rating optional (To review with the owner)
+
+The owner, 3 December: "in the company settings for the review of the task
+that i can be optional so the task can be marked completed and until it is
+reviewed it gets 0 point and the same for the obligations", and then: "it
+will go through all the process but it will skip the rating only".
+
+**The switch is for the rating only.** Handing in, Pending confirmation,
+approving or rejecting, and paying a task's costs all stay as they are.
+Only the last step, Awaiting rating, is skipped.
+
+- **The settings:** two switches, "Tasks can be completed without a
+  rating" on the Tasks tab and "Obligations can be completed without a
+  rating" on the Obligations tab. Off to start, so nothing changes for a
+  company until it turns one on.
+- **With it on:** where the work would now go to Awaiting rating (a task
+  once it's approved, or paid if it has costs; an obligation once it's
+  approved), it goes to **Completed** instead.
+- **0 points until rated:** it shows "Not rated yet" on its page and in
+  the lists, and the people on it have 0 points for it. On their own page
+  it reads "Not rated yet, 0 points", so it isn't mistaken for a low
+  rating.
+- **Rated later:** the rating card stays on its page for whoever holds
+  Rate tasks or Rate obligations, as it is now: 1 to 10 points each, the
+  tags and the note. Once rated, the points are added and "Not rated yet"
+  goes.
+- **The month the points count in (decided):** the month the work was
+  completed, not the month it's rated. Work completed on 30 November and
+  rated on 2 December counts in November.
+- **Turning the switch off (decided):** only work approved after that goes
+  to Awaiting rating. Work already completed without a rating stays
+  completed and can still be rated.
+
+**To review with the owner:**
+1. **Turning the switch on:** work already Awaiting rating stays there
+   and is rated as before (recommended), or moves to Completed, not rated
+   yet.
+2. **Reminding:** with the switch on, no morning reminder and not counted
+   in Home's "Waiting for your rating"; a "Not rated yet" filter on Tasks
+   and Obligations instead (recommended). Or counted and reminded as now.
+3. **Who's told:** the people on it are told it's completed, as when it's
+   rated now, without points: "Your task {title} was completed. It isn't
+   rated yet."
+
+**Steps,** once reviewed: DESIGN.md (the two switches, "Not rated yet",
+the filter, the notice), then one PR with its tests first, a control for
+each rule, the flows and the web audit.
+
+### 7.37 Back to In progress (Proposed)
+
+The owner, 3 December: "a permission to allow a user to move the task or
+the obligation status to in progress again".
+
+**What's there already:** only the Super Admin may send a task or an
+obligation back to In progress, from Pending confirmation, Approved,
+Awaiting rating, Completed or Rejected. A task whose costs are paid
+can't be. The points it gave are taken back, its ratings removed, and
+the people on it told.
+
+**Proposed:**
+- **Two permissions,** "Send tasks back to In progress" and "Send
+  obligations back to In progress", each for the team or the whole
+  company, as the others are. No role is given them by the migration: the
+  company ticks them. The Super Admin keeps it as now.
+- **The same rules as the Super Admin's:** not a task with costs paid;
+  the points and ratings taken back; the people on it told.
+- **Not their own work,** as nobody approves or rates their own.
+- **A reason, required,** kept in the audit log and sent with the notice:
+  "{title} was sent back to In progress: {reason}".
+- **Its deadline:** kept. Where it has passed, the person sending it back
+  may give a new one, as extending a deadline does (§7.34).
+- **A repeating obligation** whose next one is already made keeps it:
+  the link (`repeatOfId`) stops a second one being made.
+- **Attendance:** a task check-in that counted as a fingerprint (§7.24)
+  stays; it was where the person was.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4963,3 +5039,4 @@ all. The fix: the server never takes a location's word for itself.
 - **2026-12-03:** §7.33, 33a, from Codex on #466: refused for an alternate still to pick, every repeating obligation is listed again, not only the unpicked ones, so the picks already made stay in the dialog and are sent with the rest.
 - **2026-12-03:** §7.35 moved to the end of the order, to be reviewed again before it's built (the owner's word): a task check-in stays open from the browser, as the app isn't released for about six months, so the fix wanted is the web's, for coordinates sent as plain data; what leans on the app waits for that review, and §7.24 no longer waits on it.
 - **2026-12-03:** §7.24, the owner's word: until §7.35 is built, a task check-in marked Correct by itself still counts as a fingerprint; it isn't held for a reviewer to confirm by hand.
+- **2026-12-03:** §7.36 added, to review with the owner: rating optional, a company switch for tasks and one for obligations; the work goes through every step and only the rating is skipped, 0 points until it's rated, the points in the month it was completed, and turning the switch off only for work approved after. §7.37 proposed: a permission to send a task or an obligation back to In progress.
