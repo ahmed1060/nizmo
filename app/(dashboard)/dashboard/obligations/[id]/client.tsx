@@ -22,6 +22,7 @@ import type { TranslationKey } from '@/lib/translations'
 import { decidedByName } from '@/lib/decided-by'
 import { clientName } from '@/lib/client-list'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
+import { useLive } from '@/components/LiveUpdates'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -82,6 +83,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const { showToast } = useToast()
     const modules = useModules()
     const router = useRouter()
+    // Changed elsewhere, it reads as it now is; the files picked and not yet
+    // sent, and an open dialog, stay (REALTIME_PLAN.md, part 7; DESIGN.md §8).
+    useLive('obligations', () => router.refresh())
     const action = useBusyAction()
     // From the role the page passed down, so the first paint is complete.
     // Someone without obligations.view acts on an obligation only as its

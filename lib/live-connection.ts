@@ -94,6 +94,8 @@ export class LiveConnection {
                 .on("broadcast", { event: "costs" }, () => drawer.signal("costs"))
                 // A company found checking in, on each Super Admin's own (part 4c).
                 .on("broadcast", { event: "attendance" }, () => drawer.signal("attendance"))
+                // A company's obligations (part 7).
+                .on("broadcast", { event: "obligations" }, () => drawer.signal("obligations"))
                 .subscribe(status => {
                     if (status !== "SUBSCRIBED") return
                     drawer.signal(kind)
@@ -101,6 +103,7 @@ export class LiveConnection {
                     drawer.signal("requests")
                     drawer.signal("advances")
                     drawer.signal("costs")
+                    drawer.signal("obligations")
                 }))
         const { wants } = this.deps
         if (wants) {

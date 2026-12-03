@@ -1,6 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { CircleHalfIcon, ListChecksIcon, PlusIcon, RepeatIcon, SortAscendingIcon, StorefrontIcon, UserCheckIcon, UserIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { personName, type PersonNames } from '@/lib/names'
@@ -9,6 +10,8 @@ import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { useFadingHighlight } from '@/lib/useFadingHighlight'
+import { useLive } from '@/components/LiveUpdates'
+import { useArrivals } from '@/components/useArrivals'
 import type { TranslationKey } from '@/lib/translations'
 import { decidedByName } from '@/lib/decided-by'
 import { clientName, type ClientName } from '@/lib/client-list'
@@ -86,6 +89,12 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     // A team-wide reach is a Team Leader's two tabs, as Tasks has (§7.16, PR 441).
     const teamTabs = permissions.scope('obligations.view') === 'TEAM'
 
+    // An obligation given, changed or decided elsewhere appears as it is, with
+    // the tab, filters, order and page kept (REALTIME_PLAN.md, part 7;
+    // DESIGN.md §8).
+    const router = useRouter()
+    useLive('obligations', () => router.refresh())
+
     const { picked, go } = useListAddress('/dashboard/obligations')
     const filters = {
         employeeId: picked.get('employeeId') || '',
@@ -118,6 +127,11 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                 : time(a.createdAt) - time(b.createdAt)
         return sortOrder === 'asc' || sortBy === 'smart' ? comparison : -comparison
     })
+    // What someone else gave, changed or decided is shown for a moment
+    // (DESIGN.md §8; REALTIME_PLAN.md, parts 5 and 7). Nothing on this list
+    // changes an obligation: the person's own changes are made on its page,
+    // and the list is drawn afresh as they come back to it.
+    const arrivals = useArrivals('obligations', sorted, o => o.id)
 
     // The obligation a notification opened, brought into view while it's on
     // the page shown. The list has it twice, as a table row and as a phone
@@ -235,6 +249,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                 columns={columns}
                 rows={sorted}
                 rowKey={o => o.id}
+                arrived={arrivals.arrived}
                 tone={o => highlighted === o.id ? 'selected' : overdue(o) ? 'overdue' : undefined}
                 card={o => (
                     <ListCard

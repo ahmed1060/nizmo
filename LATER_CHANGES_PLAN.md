@@ -3549,6 +3549,22 @@ the flows on a scratch database with made-up people, and the web audit:
      does, adds them, and makes each next one then, linked as overnight,
      for the others on it and the alternate. Open tasks and obligations
      are still moved first.
+   **How 33b is built** (`REALTIME_PLAN.md`, part 7):
+   - A migration, additive (`20270216000000_live_obligations`): triggers
+     on `"Obligation"` and its people (`"_ObligationAssignees"`), one for
+     each event, per statement, calling `live_company_signal('obligations',
+     …)` with the companies it touched, as cash advances do. Someone put on
+     or taken off one reads its company from the obligation; one deleted
+     with its people is told by the obligation's own trigger.
+   - `obligations`, a kind of its own (`LiveKind`), heard on the channels
+     already joined, and drawn once as they're joined.
+   - The Obligations list: `useLive('obligations', () => router.refresh())`
+     and `useArrivals('obligations', sorted, o => o.id)` for its rows'
+     tint. An obligation's page: `useLive('obligations', () =>
+     router.refresh())`.
+   - Opening one as its person still moves it from Pending to In progress
+     (33c gives that its audit log): that write sends one signal, and the
+     page drawn again finds it In progress, so it writes nothing more.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -5153,3 +5169,4 @@ until it is switched on".
 - **2026-12-03:** §7.29 step 1 built as: `refusalIn` and `requestLocale`; the handler, the step-up answer, the invitation's routes and the three task routes that say a shared refusal themselves; the agents' routes stay in English.
 - **2026-12-03:** §7.29 step 2 counted again: about 340 sentences, not 63. Built in one place: the standard handler answers a route's own refusal in the page's language, by the English sentence (or its shape where it carries a date or a name); the routes stay as they are.
 - **2026-12-03:** §7.29 step 2: the English stays beside the Arabic, as `english`, for the seven screens that turn a route's sentence into their own words; they read it through `sentenceOf`.
+- **2026-12-03:** §7.33's 33b built as: an `obligations` signal from the database, per statement, on the company's channel and each Super Admin's, from triggers on obligations and their people; the list and the page drawn again, the list's new and changed rows tinted (`REALTIME_PLAN.md`, part 7).

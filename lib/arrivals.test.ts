@@ -510,7 +510,7 @@ describe("the motion (components/ui/ui.css)", () => {
     })
 
     it("is as DESIGN.md §8 says", () => {
-        expect(doc).toContain("**a row that arrives or changes,** in a list such as the tasks or the requests, takes the soft brand tint (`--brand-tint`), which fades back to the row's own colour")
+        expect(doc).toContain("**a row that arrives or changes,** in a list such as the tasks, the obligations or the requests, takes the soft brand tint (`--brand-tint`), which fades back to the row's own colour")
         expect(doc).toContain("2 seconds for a row's tint: it holds for half a second")
         expect(doc).toContain("250ms for the bell's count growing to 115% and settling back, on `--ease-out`")
         expect(doc).toContain("A row's tint is the one that says something: it shows for its 2 seconds and goes without fading, and the bell's count doesn't grow.")
