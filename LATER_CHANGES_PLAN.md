@@ -3606,6 +3606,41 @@ one counts as attendance, so this comes first.
 **Open, for the owner:** whether to add these, before §7.24 (1 to 3), and
 whether to include 4.
 
+**Decided, 3 December: coordinates sent by hand.** The owner: "lets add
+the fix of this in the plan". Today the task page sends the coordinates and
+their accuracy as plain data, and the server marks them Correct when they're
+close enough, so anyone can send any coordinates, with no app and no GPS at
+all. The fix: the server never takes a location's word for itself.
+- **Marked Correct by itself only with the app's proof.** The app asks the
+  server for a one-time challenge first, as a check-in does
+  (`attendance-challenge.service.ts`): used once, for that person and that
+  task, gone after 2 minutes. The location is sent with it and with Play
+  Integrity's or App Attest's token over the challenge, the coordinates,
+  their accuracy and the time, from the person's registered phone, the
+  phone saying it isn't mocked. The server checks all of it, as for a
+  check-in, then the distance and the accuracy as now.
+- **Anything else is Not checked, never Correct by itself:** sent from a
+  browser, from an unregistered phone, with no proof or a proof that fails,
+  or a challenge used already or expired. It's still added, marked "Sent
+  from a browser" or "Couldn't be checked", for its reviewer, who may still
+  mark it Correct or Wrong by hand, as now. A mocked one is refused, as a
+  check-in's is.
+- **The time is the server's:** when it arrived, not a time the request
+  says, and one older than its challenge is refused.
+- **Its request's address kept** with it, for the reviewer and the company's
+  office addresses, as a check-in's.
+- **Ones marked Correct already** stay as they are; from the change on,
+  only the app's proof marks one by itself. A place moved re-checks only
+  the ones with proof (`autoVerified` today re-checks any).
+- **A company with no app** in use keeps adding locations from the browser,
+  each Not checked until its reviewer decides.
+- With §7.24, only a location with the app's proof, marked Correct by
+  itself, counts as the day's fingerprint; one marked Correct by hand
+  counts as the reviewer decided it, recorded with who did.
+- Built as point 1 above, before §7.24; tests first, including a request
+  with coordinates and no proof, one with another task's challenge, one
+  replayed, and one with a mocked location.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4898,3 +4933,4 @@ whether to include 4.
 - **2026-12-02:** §7.34, extending a deadline, for tasks and obligations: its own permission, allowed past the next repeat with a warning, Handed in late, Ask for more time with a permission of its own, a day-before reminder for obligations only, and how often on the employee overview later (the owner); §7.33's rejected rule now asks for days to redo it.
 - **2026-12-03:** §7.35, fake locations, saved as proposed: attendance check-in already guarded; task locations weak, to be fixed before §7.24; to discuss later (the owner).
 - **2026-12-03:** §7.33's 33a built as: `repeatOfId` linking each repeat to the one it was made from; the overnight run on deadline, not status; who may approve, as expenses' approvers are found; reverting's notice through the service.
+- **2026-12-03:** §7.35, the owner's word: coordinates sent by hand fixed in the plan. A task location is marked Correct by itself only with the app's proof (a one-time challenge, Play Integrity or App Attest over it and the coordinates, the registered phone, not mocked); anything else is added Not checked for its reviewer; the server's time and the request's address kept. Built as point 1, before §7.24.
