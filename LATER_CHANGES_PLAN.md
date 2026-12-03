@@ -3543,6 +3543,49 @@ the flows on a scratch database with made-up people, and the web audit:
 2. **34b:** Ask for more time and its permissions, on the Requests page.
 3. **34c:** the obligations' reminder.
 
+### 7.35 Fake locations (Proposed)
+
+The owner, 2 December, with advice on GPS spoofing (fake GPS apps, mock
+locations) to investigate. Read from the code on 2 December.
+
+**Attendance check-in from the Nizmo app, already guarded:**
+- A location the phone says is mocked (Android `isMock()` /
+  `isFromMockProvider()`, iOS `isSimulatedBySoftware`) is refused
+  (`MOCK_LOCATION`).
+- Play Integrity and App Attest prove the request came from the real app on
+  a real phone: refused when the company requires it, flagged otherwise.
+- A work location's office addresses: a check-in from another is flagged
+  (`OFFICE_IP_MISMATCH`).
+- A fix vaguer than 50 m, or than the place's radius, is flagged.
+- The face check, and the registered phone.
+- Not done: impossible travel; the Wi-Fi router (BSSID). Not recommended:
+  blocking developer mode alone (catches honest people; Play Integrity
+  already fails most rooted phones), or reading GPS "jitter" (too many
+  false alarms).
+
+**Task locations, weak:** the task page reads the browser's location, in
+the app too, and the server takes the coordinates as sent, checking only
+their distance and accuracy. No mock check, no proof of the app, no
+registered phone, and the coordinates can be sent by hand with no GPS app
+at all. Today it only marks a task's location Correct; with §7.24 a Correct
+one counts as attendance, so this comes first.
+
+**Suggested:**
+1. **Task locations through the app's own checks:** the mock check, the
+   app's proof and the registered phone, as a check-in's, with the
+   request's address kept. A mocked one is refused.
+2. **Only the app's count as attendance** (§7.24): one sent from a browser
+   is still added, marked "Sent from a browser", and never counts on its
+   own; its reviewer can still mark it Correct.
+3. **Impossible travel:** two of a person's locations in a day farther apart
+   than about 150 km/h allows, the later is flagged, for check-ins and task
+   check-ins alike.
+4. **Later, optional:** the office's Wi-Fi routers on a work location, as
+   more proof, Android only (iOS needs Apple's special permission).
+
+**Open, for the owner:** whether to add these, before §7.24 (1 to 3), and
+whether to include 4.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -4833,3 +4876,4 @@ the flows on a scratch database with made-up people, and the web audit:
 - **2026-12-02:** §7.31, no connection said, and §7.32, editing an obligation with a permission of its own, added at the owner's word.
 - **2026-12-02:** §7.33, obligations reviewed: 11 findings, all to be fixed in four PRs (33a repeats, notices and counts; 33b live updates; 33c the permission split, rejecting with a reason and the rest; 33d comments and history); the next repeat made at the last one's deadline, as a new one; no handing over by its person (the owner).
 - **2026-12-02:** §7.34, extending a deadline, for tasks and obligations: its own permission, allowed past the next repeat with a warning, Handed in late, Ask for more time with a permission of its own, a day-before reminder for obligations only, and how often on the employee overview later (the owner); §7.33's rejected rule now asks for days to redo it.
+- **2026-12-03:** §7.35, fake locations, saved as proposed: attendance check-in already guarded; task locations weak, to be fixed before §7.24; to discuss later (the owner).
