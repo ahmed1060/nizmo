@@ -140,6 +140,7 @@ Decided with the product owner on 2026-11-10.
 | 5 | A little motion for what arrives live: what changed is shown for a moment, so nobody has to hunt for it | #251, merged 2026-11-11; Codex's two findings after the merge, fixed in #253 |
 | 6a | Who's online: each tab says when it's shown and when it goes, and the heartbeat slows to every 15 minutes, as the safety net | #262 |
 | 6b | The Online badge on the Employees list and All users drawn again as people come and go | #263 |
+| 7 | Obligations: the Obligations list and an obligation's page | #469 |
 
 - Each part is its own PR, merged on the product owner's word.
 - **Part 1 has been live since it merged.** `SUPABASE_JWT_SECRET` was
@@ -513,6 +514,27 @@ Decided with the product owner on 2026-11-10.
     comings and goings a person a working day, 44,000 signals a month,
     each counted once as it's sent and once for each screen listening:
     about 90,000 with one person watching all day.
+- **Part 7, obligations (#469; `LATER_CHANGES_PLAN.md` §7.33, 33b):** the
+  Obligations list and an obligation's page draw themselves again when an
+  obligation is given, changed, handed in, decided, reassigned or deleted,
+  through the same routes as any visit, as the tasks' do:
+  - **the list keeps** its tab, filters, order and page; a row someone
+    else added or changed takes part 5's tint, as on Tasks;
+  - **the page keeps** the files picked and not yet sent, and an open
+    dialog.
+  - **The signal** is `obligations`, empty as the others are, on the
+    company's channel (`tasks:<id>`), and on each Super Admin's own
+    (`notices:<id>`): with no company in view, their list is every
+    company's. No new channel, and no change to who may listen
+    (`prisma/migrations/20270216000000_live_obligations`).
+  - **Every change is covered,** from its two tables: an obligation added
+    (by hand or by the overnight run's repeat), changed or deleted, and
+    someone put on it or taken off it. One signal per statement for each
+    company it touched, sent with part 4a's `live_company_signal`; a change
+    that touched nothing sends none.
+  - **Joining a channel draws them once too,** as it draws the tasks.
+  - **The home page's counts** aren't drawn again live, as the tasks'
+    aren't.
 
 ---
 
@@ -644,3 +666,7 @@ Decided with the product owner on 2026-11-10.
   attendance is spaced today, so nothing behaved differently yet. And the
   Check-ins page's limit is written down: one channel for each company it
   lists, against Supabase's 100 for each connection.
+- **2026-12-03:** Part 7, obligations, in #469 (`LATER_CHANGES_PLAN.md`
+  §7.33, 33b): the Obligations list and an obligation's page draw
+  themselves again as obligations change, with their own signal on the
+  company's channel and each Super Admin's.

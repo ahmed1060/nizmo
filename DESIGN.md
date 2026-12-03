@@ -3664,9 +3664,9 @@ These are built once, in the building-blocks PR, and every page uses them
   side bar sliding in, a toast saying what an action did, and for a moment
   what someone else did (below). Nothing animates on page load, and cards
   don't lift on hover.
-- **What someone else changed appears in place:** a task assigned
-  meanwhile is in the list, the bell has its notification, a changed row
-  reads as it now is (`REALTIME_PLAN.md`). No toast says so, and the page
+- **What someone else changed appears in place:** a task or an
+  obligation assigned meanwhile is in the list, the bell has its
+  notification, a changed row reads as it now is (`REALTIME_PLAN.md`). No toast says so, and the page
   isn't loaded again: what the person was typing, their filters, where
   they'd scrolled to and an open dialog all stay. Changes arriving close
   together are drawn once, a second after the last, and a tab out of sight
@@ -3675,8 +3675,8 @@ These are built once, in the building-blocks PR, and every page uses them
   (`REALTIME_PLAN.md`, part 4c).
 - **And it's shown for a moment, so nobody has to hunt for it**
   (`REALTIME_PLAN.md`, part 5):
-  - **a row that arrives or changes,** in a list such as the tasks or the
-    requests, takes the soft brand tint (`--brand-tint`), which fades back
+  - **a row that arrives or changes,** in a list such as the tasks, the
+    obligations or the requests, takes the soft brand tint (`--brand-tint`), which fades back
     to the row's own colour. Nothing slides, and the rows around it don't
     move;
   - **the bell's count, as it rises,** grows a little and settles back;
