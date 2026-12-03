@@ -3700,9 +3700,11 @@ Only the last step, Awaiting rating, is skipped.
   completed and can still be rated.
 
 **To review with the owner:**
-1. **Turning the switch on:** work already Awaiting rating stays there
-   and is rated as before (recommended), or moves to Completed, not rated
-   yet.
+1. **Turning the switch on (decided, the owner, 3 December):** work
+   already Awaiting rating moves to Completed, not rated yet, at once: its
+   reminders stop and the people on it have 0 points for it until it's
+   rated. It's left out of the appraisal (§7.38) until then, so no one's
+   score drops.
 2. **Reminding (decided, the owner, 3 December):** with the switch on, no
    morning reminder and not counted in Home's "Waiting for your rating"; a
    "Not rated yet" filter on Tasks and Obligations instead.
@@ -3741,7 +3743,7 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
-### 7.38 Employee appraisal, a performance score (To review with the owner, mockup)
+### 7.38 Employee appraisal, a performance score (Decided, but for the switch for everyone)
 
 The owner, 3 December: "each employee gets (the tasks and obligations that
 are reviewed points / total number of them * 10) * 100 and that number
@@ -3784,20 +3786,35 @@ from 9 is 70 out of 90, 78%.
   their page's card, and Home's top 3 (for the whole company; a team's
   holder sees their team's top 3).
 
-**To review with the owner:**
+**Decided (the owner, 3 December, as recommended):**
 1. **The switch, to start:** off, so nothing shows until the company turns
-   it on (recommended).
-2. **Who's given View employee appraisal by the migration:** every role
-   holding Rate tasks or Rate obligations, at the same scope (recommended),
-   or no one.
+   it on.
+2. **View employee appraisal, by the migration:** to every role holding
+   Rate tasks or Rate obligations, at the same scope.
 3. **One's own score:** with the switch on, everyone sees their own on
-   their profile (recommended), or only with the permission.
+   their profile.
 4. **The period:** This month and All time on the card; the column All
-   time; the top 3 this month (recommended).
+   time; the top 3 this month.
 5. **Ranked only with enough work:** at least 3 counted in the month to be
-   in the top 3, ties going to whoever has more (recommended).
+   in the top 3, ties going to whoever has more.
 6. **Owners** have no work, so they're left out of the column's sort and
    the top 3.
+
+**The top 3 for everyone (proposed, to review):** the owner, 3 December:
+"a switch to appear for the super admin and owners to allow the view of the
+top 3 card in the dashboard for all users ... it starts with not showing
+until it is switched on".
+- **"Show top performers to everyone,"** under Employee appraisal in the
+  company's settings, off to start, and only while Employee appraisal is
+  on.
+- **Who may change it:** the Super Admin and the company's owners (§7.3).
+  Others don't see it.
+- **On:** every employee's Home shows the company's top 3 this month, as
+  the Admins' card does: names, percent and "62 points from 8". Nobody else's
+  score is shown to them; the column and others' pages still need View
+  employee appraisal.
+- **Not to clients** in their area, and not while the company has fewer
+  than 3 ranked.
 
 ## Not here
 
@@ -5100,3 +5117,4 @@ from 9 is 70 out of 90, 78%.
 - **2026-12-03:** §7.36, the owner's word: no morning reminder and not counted in Home's waiting with the switch on, a "Not rated yet" filter instead; the people on it told it's completed, not rated yet. What turning the switch on does to work already awaiting rating is still to review. §7.37 decided as proposed.
 - **2026-12-03:** §7.38 proposed, with a mockup, to review with the owner: a performance score from the ratings, in the place of points, on an employee's page with tasks and obligations apart, and Home's top 3; an Employee appraisal switch in the company's settings and a View employee appraisal permission. Once approved, before §7.35.
 - **2026-12-03:** §7.38, the owner's word: work not rated yet is left out of the appraisal, not counted as 0, until it's rated.
+- **2026-12-03:** §7.36, the owner's word: turning the switch on moves work already awaiting rating to Completed, not rated yet. §7.38 decided as recommended; a switch for the Super Admin and owners to show the top 3 to everyone proposed, off to start.
