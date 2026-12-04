@@ -183,6 +183,13 @@ describe("its notices", () => {
         for (const type of ["MORE_TIME_ASKED", "MORE_TIME_APPROVED", "MORE_TIME_REJECTED"])
             expect(noticeTarget({ id: "n1", type, relatedId: "dr1", messageKey: null, userId: "u2" }), type).toBe("/dashboard/requests?kind=moreTime&highlight=dr1")
     })
+
+    // Codex's second review on PR 480: a decided one opened on Waiting, where it isn't.
+    it("open it on its tab, Mine or To review, and on Waiting or Done by its status", () => {
+        const page = readFileSync("app/(dashboard)/dashboard/requests/page.tsx", "utf8")
+        const lookup = page.slice(page.indexOf("if (searchParams.highlight && (!tab || !show)) {"), page.indexOf("if (picked) {"))
+        expect(lookup).toContain("?? await prisma.deadlineRequest.findUnique({ where: { id: searchParams.highlight }, select: { userId: true, status: true } })")
+    })
 })
 
 describe("the obligation's page, left open", () => {

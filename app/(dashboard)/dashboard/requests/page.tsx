@@ -57,6 +57,8 @@ export default async function RequestsPage(props: { searchParams: Promise<Record
                 .then(r => r && ({ userId: r.requestedById, status: r.status }))
             // A salary advance's: asked for, or decided (LATER_CHANGES_PLAN.md §7.5, step 3b; Codex's review on PR 452).
             ?? await prisma.salaryAdvance.findUnique({ where: { id: searchParams.highlight }, select: { userId: true, status: true } })
+            // A request for more time's: asked for, or decided (LATER_CHANGES_PLAN.md §7.34, 34b-1; Codex's review on PR 480).
+            ?? await prisma.deadlineRequest.findUnique({ where: { id: searchParams.highlight }, select: { userId: true, status: true } })
         if (picked) {
             tab ??= picked.userId === viewer.id ? "mine" : "review"
             // Waiting is waiting, or started; anything else is done: done, decided, withdrawn, in use or revoked.
