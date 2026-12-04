@@ -4627,6 +4627,10 @@ a.ui-row:focus-visible {
   overflow-wrap: anywhere;
   color: var(--ink);
 }
+/* A history line among comments (an obligation's, §7.33, 33d-2): quieter than words someone wrote. */
+.ui-note-text.ui-hint {
+  color: var(--muted);
+}
 
 .ui-prose {
   margin: 0;

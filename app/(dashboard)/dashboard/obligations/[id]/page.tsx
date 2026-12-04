@@ -7,7 +7,7 @@ import { accountRefusal } from "@/lib/account-refusal"
 import ObligationDetailClient, { ObligationNotFound } from "./client"
 import { RatingService } from "@/lib/services/rating.service"
 import { ObligationService } from "@/lib/services/obligation.service"
-import { ObligationCommentService } from "@/lib/services/obligation-comment.service"
+import { ObligationCommentService, ObligationHistoryService } from "@/lib/services/obligation-comment.service"
 
 export default async function ObligationDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -90,5 +90,7 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         // service reads them for whoever may open it; none, and no card, for
         // someone who sees only their own and isn't on it.
         comments={await ObligationCommentService.list(obligation.id, session).catch(() => null)}
+        // Its history beside them (33d-2), for the same people.
+        history={await ObligationHistoryService.list(obligation.id, session).catch(() => null)}
     />
 }
