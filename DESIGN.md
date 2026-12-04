@@ -2809,6 +2809,27 @@ These are built once, in the building-blocks PR, and every page uses them
     («مُدّد الموعد النهائي لـ {title} إلى {date}.»).
   - **History** (33d): "Deadline extended to {date}." («مُدّد الموعد إلى
     {date}.»), with "Reason: {reason}" when given.
+- **Extending a task's deadline** (`LATER_CHANGES_PLAN.md` §7.34, 34a-2),
+  as an obligation's, with what's a task's own:
+  - **Extend deadline** («تمديد الموعد»), the same quiet button in the
+    details card's header, for whoever holds Extend tasks' deadlines
+    («تمديد مواعيد المهام») over it, only once its deadline (or its last
+    extension) has passed and it's Pending or In progress.
+  - **Its dialog** is the obligation's: Days, 1 to 30, 3 to start; Reason,
+    optional; "New deadline: {date}", counted the same way. A task doesn't
+    repeat, so there's no warning about the next one.
+  - **How it reads:** Deadline reads "{date}, extended to {new}", only the
+    new date held on one line. Overdue and the lock on adding to it, on its
+    page, the Tasks list, its deadline sorts and Home's overdue and this
+    week's tasks, read the extension.
+  - **Who's told,** opening the task: its people, never whoever extended it:
+    "The deadline for {title} was extended to {date}." («مُدّد الموعد
+    النهائي لـ {title} إلى {date}.»).
+  - **Its log,** Comments and notes: under whoever extended it, "Deadline
+    extended to {date}." («مُدّد الموعد إلى {date}.»), with "Reason:
+    {reason}" when given, in the page's language, quieter than a note.
+  - Handed in after the deadline as set still flags lateness on approving,
+    as now, until 34a-3 says "Handed in late".
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
