@@ -102,7 +102,7 @@ describe("the Ask for more time dialog", () => {
     afterEach(() => { vi.useRealTimers() })
     const dialog = async () => {
         const { default: AskMoreTime } = await import("@/components/obligations/AskMoreTime")
-        return renderToStaticMarkup(h(Fragment, null, h(AskMoreTime, { obligation: obligation(), timeZone: "Africa/Cairo", now: NOW, open: true, onClose: () => {} })))
+        return renderToStaticMarkup(h(Fragment, null, h(AskMoreTime, { item: obligation(), askUrl: () => "/api/obligations/o1/more-time", timeZone: "Africa/Cairo", now: NOW, open: true, onClose: () => {} })))
     }
 
     it("asks for days, 3 to start, from 1 to 30, and a reason, needed, up to 500 characters", async () => {
@@ -125,13 +125,14 @@ describe("the Ask for more time dialog", () => {
     it("counts from today as it is, not the page's clock, which stops at its deadline", async () => {
         const { default: AskMoreTime } = await import("@/components/obligations/AskMoreTime")
         // The page drawn two days ago: the preview is still from today.
-        const html = renderToStaticMarkup(h(AskMoreTime, { obligation: obligation(), timeZone: "Africa/Cairo", now: NOW - 2 * 86_400_000, open: true, onClose: () => {} }))
+        const html = renderToStaticMarkup(h(AskMoreTime, { item: obligation(), askUrl: () => "/api/obligations/o1/more-time", timeZone: "Africa/Cairo", now: NOW - 2 * 86_400_000, open: true, onClose: () => {} }))
         expect(html).toContain("<time>2026-11-02T08:00:00.000Z</time>")
     })
 
     it("sends to its own route, and waits for a reason and days that fit", () => {
         const code = readFileSync("components/obligations/AskMoreTime.tsx", "utf8")
-        expect(code).toContain("fetch(`/api/obligations/${obligation.id}/more-time`")
+        expect(code).toContain("fetch(askUrl(), {")
+        expect(readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8")).toContain("askUrl={() => `/api/obligations/${obligation.id}/more-time`}")
         expect(code).toContain("const ready = counted !== null && !!moreTimeReasonOf(reason)")
         expect(code).toContain("aria-disabled={!ready || undefined}")
     })
@@ -173,7 +174,7 @@ describe("on the Requests page", () => {
         expect(dialogs).toContain("body: JSON.stringify({ decision: 'WITHDRAW' }),")
         const client = readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8")
         expect(client).toContain("if (r.moreTime) return t('requests_more_time_reject_question')")
-        expect(client).toContain("href={`/dashboard/obligations/${viewing.moreTime.itemId}`}")
+        expect(client).toContain(": `/dashboard/obligations/${viewing.moreTime.itemId}`}")
     })
 })
 

@@ -210,6 +210,9 @@ const SCREENS: Record<string, Screen> = {
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
             "POST /api/tasks/[x]/extend": { when: ["tasks.extend"], routeChecks: "lib/services/task.service.ts",
                 gates: ["const mayExtendThis = can('tasks.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
+            // Asking for more time once passed (§7.34, 34b-2), for its person holding the permission, while none of theirs waits.
+            "POST /api/tasks/[x]/more-time": { when: ["tasks.ask_time"], routeChecks: "lib/services/deadline-request.service.ts",
+                gates: ["const mayAskTime = can('tasks.ask_time') && !!isOnTask && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
             // Rating it (LATER_CHANGES_PLAN.md §7.6): the card is for whoever may rate it, as the server says on the page.
             "POST /api/tasks/[x]/rating": RATE_TASK,
             "POST /api/tasks/[x]/rating/later": RATE_TASK,

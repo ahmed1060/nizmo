@@ -2904,6 +2904,25 @@ These are built once, in the building-blocks PR, and every page uses them
       without the reason when none was given.
   - **History** (33d): the extension reads "Deadline extended to {date}.",
     with the reason they asked with.
+- **Asking for more time on a task** (`LATER_CHANGES_PLAN.md` §7.34,
+  34b-2), as an obligation's, with what's a task's own:
+  - **Ask for more time** («طلب مهلة إضافية»), the same quiet button in the
+    details card's header, beside Extend deadline, for its person, on their
+    own task, once its deadline (or its last extension) has passed and it's
+    Pending or In progress, for whoever holds Ask for more time on tasks
+    («طلب مهلة إضافية للمهام»). No role holds it until a company gives it.
+    Not offered while one of theirs waits on it.
+  - **Its dialog, the note while it waits, and the toast** are the
+    obligation's, word for word.
+  - **On the Requests page,** the same kind, "More time" («مهلة إضافية»),
+    named for the task: on Mine for whoever asked; on To review for whoever
+    holds Extend tasks' deadlines over it (a team's reaches the team's), never
+    their own. Its details name the task, as a link to it, where an
+    obligation's name the obligation.
+  - **Approved,** it's extended as Extend deadline extends a task, from the
+    day it's approved; its log reads "Deadline extended to {date}." under
+    whoever approved it, with "Reason: {reason}", the reason they asked with.
+  - **Who's told:** the obligation's sentences, with the task's title.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4965,3 +4984,4 @@ changed:
 - **2026-12-04:** An obligation's comments and history (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33d): one card at the end of its page; anyone who may open it comments, its people and whoever assigned it are told; its history from the audit log in the same list.
 - **2026-12-04:** Days to redo an obligation rejected past its deadline, and Handed in late on a task's or an obligation's page and its rating card (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34a-3).
 - **2026-12-04:** Asking for more time on an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-1): its person asks from its page once its deadline has passed, with a permission no role holds until a company gives it; whoever may extend it decides on the Requests page.
+- **2026-12-04:** Asking for more time on a task (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-2): as an obligation's, with Ask for more time on tasks, decided by whoever may extend the task, its log reading the extension under whoever approved it.

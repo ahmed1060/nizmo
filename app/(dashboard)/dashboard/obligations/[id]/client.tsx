@@ -610,7 +610,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
             {mayAskTime && askingTime && (
-                <AskMoreTime obligation={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
+                <AskMoreTime item={obligation} askUrl={() => `/api/obligations/${obligation.id}/more-time`} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={askingTime} onClose={() => setAskingTime(false)} />
             )}
             {mayExtendThis && extending && (

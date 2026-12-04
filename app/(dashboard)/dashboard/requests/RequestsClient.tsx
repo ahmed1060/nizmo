@@ -635,7 +635,7 @@ export default function RequestsClient({
                             ...(viewing.salaryAdvance ? advanceDetails(viewing.salaryAdvance) : []),
                             // A request for more time: its obligation, the days, its deadline, and the new one once approved (§7.34, 34b-1).
                             ...(viewing.moreTime ? [
-                                { label: t('requests_more_time_obligation'), value: <Link className="ui-text-link" href={`/dashboard/obligations/${viewing.moreTime.itemId}`} prefetch={false}><bdi>{viewing.what}</bdi></Link> },
+                                { label: t(viewing.moreTime.item === 'TASK' ? 'requests_more_time_task' : 'requests_more_time_obligation'), value: <Link className="ui-text-link" href={viewing.moreTime.item === 'TASK' ? `/dashboard/tasks/${viewing.moreTime.itemId}` : `/dashboard/obligations/${viewing.moreTime.itemId}`} prefetch={false}><bdi>{viewing.what}</bdi></Link> },
                                 { label: t('requests_more_time_days'), value: countOf(t, locale, viewing.moreTime.days, 'days') },
                                 { label: t('requests_more_time_deadline'), value: <SafeDate date={viewing.moreTime.deadline} locale={locale} showTime /> },
                                 ...(viewing.moreTime.extendedTo ? [{ label: t('requests_more_time_extended_to'), value: <SafeDate date={viewing.moreTime.extendedTo} locale={locale} showTime /> }] : []),

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
 import { noticeRow } from "@/lib/notice-row"
 import { roleKindParam } from "@/lib/notice"
 import { can, canCompanyWide } from "@/lib/permissions/can"
@@ -78,6 +79,76 @@ const TRANSFER_CODES = {
     OUTSIDE_TEAM: "TRANSFER_OUTSIDE_TEAM_FORBIDDEN",
     OWNER: "ASSIGNEE_IS_OWNER",
 } as const
+
+type Db = Prisma.TransactionClient
+
+/**
+ * A task as extending it reads it, under its lock: read, checked and written
+ * under the lock its comments are (LATER_CHANGES_PLAN.md §7.34, 34b-2).
+ */
+export async function lockedTaskForExtending(tx: Db, id: string) {
+    await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
+    return tx.task.findUnique({
+        where: { id },
+        select: {
+            id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true, comments: true,
+            company: { select: { timezone: true } },
+            assignees: { select: { id: true, teamLeaderId: true } },
+        },
+    })
+}
+type ExtendableTask = NonNullable<Awaited<ReturnType<typeof lockedTaskForExtending>>>
+
+/**
+ * Extends a task whose lock the caller holds, after checking who may: Extend
+ * deadline (34a-2), and an approved request for more time (34b-2). While it's
+ * Pending or In progress and the date that counts has passed, by whole days
+ * from today at the deadline's time on the company's clock. Its log gets the
+ * new date and the reason under whoever extended it; one write that holds
+ * only while nobody extended or moved it meanwhile; its people told, never
+ * whoever extended it, nor those `quiet` names (told otherwise); an audit
+ * line with the days, both dates and the reason. The new date.
+ */
+export async function extendTaskLocked(tx: Db, current: ExtendableTask, how: {
+    days: number; reason: string; actorId: string; actorName: unknown; superAdmin: boolean; quiet?: string[]; requestId?: string
+}): Promise<Date> {
+    if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
+    const now = new Date()
+    if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
+
+    const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+    const to = extendedDeadline(current, how.days, timeZone, now)
+    const comments: any[] = Array.isArray(current.comments) ? [...current.comments] : []
+    comments.push({
+        type: "TASK_EXTENDED", author: how.actorName, authorId: how.actorId, date: now.toISOString(),
+        to: to.toISOString(), ...(how.reason ? { reason: how.reason } : {}),
+    })
+    // Held by the lock; the guard stays, for anything that writes without taking it.
+    const moved = await tx.task.updateMany({
+        where: { id: current.id, extendedTo: current.extendedTo, status: current.status },
+        data: { extendedTo: to, comments },
+    })
+    if (moved.count === 0) throw new Error("TASK_CHANGED")
+    const told = current.assignees.map(a => a.id).filter(person => person !== how.actorId && !(how.quiet ?? []).includes(person))
+    if (told.length > 0) {
+        const { NotificationService } = await import("./notification.service")
+        await NotificationService.notifyMany(told, "TASK_EXTENDED",
+            { key: "notice_task_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
+            current.id, tx)
+    }
+    const { AuditLogService } = await import("./audit-log.service")
+    await AuditLogService.log("EXTEND_TASK", "TASK", current.id, {
+        tx,
+        userId: how.superAdmin ? null : how.actorId,
+        superAdminId: how.superAdmin ? how.actorId : null,
+        details: {
+            days: how.days, from: countingDeadline(current).toISOString(), to: to.toISOString(),
+            ...(how.reason ? { reason: how.reason } : {}),
+            ...(how.requestId ? { requestId: how.requestId } : {}),
+        },
+    })
+    return to
+}
 
 export class TaskService {
     /**
@@ -190,52 +261,13 @@ export class TaskService {
         if (reason.length > EXTEND_REASON_MAX) throw new Error("EXTEND_REASON_TOO_LONG")
 
         return prisma.$transaction(async (tx) => {
-            // Read, checked and written under the task's lock, as its comments are.
-            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
-            const current = await tx.task.findUnique({
-                where: { id },
-                select: {
-                    id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true, comments: true,
-                    company: { select: { timezone: true } },
-                    assignees: { select: { id: true, teamLeaderId: true } },
-                },
-            })
+            const current = await lockedTaskForExtending(tx, id)
             if (!current) throw new Error("TASK_NOT_FOUND")
             const superAdmin = session.user.role === "SUPER_ADMIN"
             if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
             if (!superAdmin && (!can(session.user, "tasks.extend")
                 || (scopesToTeam(session.user, "tasks.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
-            if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
-            const now = new Date()
-            if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
-
-            const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
-            const to = extendedDeadline(current, days, timeZone, now)
-            const comments: any[] = Array.isArray(current.comments) ? current.comments : []
-            comments.push({
-                type: "TASK_EXTENDED", author: session.user.name, authorId: userId, date: now.toISOString(),
-                to: to.toISOString(), ...(reason ? { reason } : {}),
-            })
-            // Held by the lock; the guard stays, for anything that writes without taking it.
-            const moved = await tx.task.updateMany({
-                where: { id, extendedTo: current.extendedTo, status: current.status },
-                data: { extendedTo: to, comments },
-            })
-            if (moved.count === 0) throw new Error("TASK_CHANGED")
-            const told = current.assignees.map(a => a.id).filter(person => person !== userId)
-            if (told.length > 0) {
-                const { NotificationService } = await import("./notification.service")
-                await NotificationService.notifyMany(told, "TASK_EXTENDED",
-                    { key: "notice_task_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
-                    id, tx)
-            }
-            const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log("EXTEND_TASK", "TASK", id, {
-                tx,
-                userId: superAdmin ? null : userId,
-                superAdminId: superAdmin ? userId : null,
-                details: { days, from: countingDeadline(current).toISOString(), to: to.toISOString(), ...(reason ? { reason } : {}) },
-            })
+            const to = await extendTaskLocked(tx, current, { days, reason, actorId: userId, actorName: session.user.name, superAdmin })
             return { id, extendedTo: to }
         })
     }
