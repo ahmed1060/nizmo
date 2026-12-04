@@ -353,6 +353,9 @@ export const SENTENCES_AR: Record<string, string> = {
     "You may record payments only for the people your role reaches": "لا تُسجَّل الدفعات إلا للأشخاص الذين يبلغهم دورك.",
     "You must be part of a company to create obligations": "يلزم الانتماء إلى شركة لإنشاء التزامات.",
     "Your role doesn't ask for leave": "لا يطلب دورك إجازات.",
+    "A comment needs words, up to 1000 characters": "يُرجى كتابة التعليق، بحد أقصى ١٠٠٠ حرف.",
+    "Only whoever wrote a comment may delete it": "لا يحذف التعليق إلا كاتبه.",
+    "That comment isn't there any more": "لم يعد هذا التعليق موجودًا.",
 }
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩"

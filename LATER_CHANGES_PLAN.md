@@ -3634,6 +3634,26 @@ the flows on a scratch database with made-up people, and the web audit:
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
 4. **33d, comments and history** on an obligation's page, as a task's.
+   **33d in parts,** each its own PR: 33d-1 comments; 33d-2 history.
+   **How 33d-1 is built:**
+   - A table, `ObligationComment` (a new migration, additive, RLS on as
+     every table's): its obligation (deleted with it), its writer (set null
+     if that person is deleted, their name kept with it in both languages,
+     as written), the words (trimmed, 1 to 1000 characters) and when.
+   - `ObligationCommentService`: `list` and `add` for whoever may open the
+     obligation (`verifyResourceAccess`, as its page); `remove` for the
+     writer only. Adding tells the others on it and whoever assigned it,
+     `notice_obligation_comment`, its words cut at 80 characters.
+   - Routes: `GET` and `POST /api/obligations/{id}/comments`, `DELETE
+     /api/obligations/{id}/comments/{commentId}`, refusals in the page's
+     language (§7.29).
+   - The page reads its comments with it, and a card at its end lists them
+     newest first, with the field to add one; the live channel (33b)
+     draws it again when someone else comments: adding one changes the
+     obligation's `updatedAt`.
+   **How 33d-2 is built:** the same card reads the obligation's audit
+   lines (`UPDATE_OBLIGATION`, `REVERT_OBLIGATION`) beside its comments,
+   each said in words from what 33c-4 keeps, names in the page's language.
 
 ### 7.34 Extending a deadline (Decided)
 
@@ -5239,3 +5259,5 @@ until it is switched on".
 - **2026-12-03:** §7.33's 33c-2 built as: rejecting needs a reason, kept on the obligation with when and by whom; before its deadline it goes back to In progress to be done again, past it it stays rejected until §7.34 gives days; its people are told with the reason; approving clears it.
 - **2026-12-03:** §7.33's 33c-3 built as: an obligation's notice opens its page; Tasks' and Obligations' sort done by the server over the whole list, In progress first by reading each row's status and last change, the others in the query, the id after.
 - **2026-12-04:** §7.33's 33c-4 built as: opening one as its person moves it to In progress once, with an audit log; an update's audit log keeps what changed (status, people, files, the reason), not the request; `GET /api/obligations` names its people in both languages.
+- **2026-12-04:** §7.33's 33d split into two PRs, comments and then history; 33d-1 planned: a table of comments, anyone who may open the obligation comments, its writer deletes, its people and whoever assigned it told.
+- **2026-12-04:** §7.33's 33d-1, after Codex's review on #474: a Super Admin's comment keeps who wrote it (`authorSuperAdminId`), so they may delete their own; deleting one marks the obligation changed, for the live channel; the field clears after Post only if it still holds what was sent.

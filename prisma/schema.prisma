@@ -528,6 +528,7 @@ model SuperAdmin {
   auditLogs           AuditLog[]
   notifications       Notification[]
   roleChangeAnswers   RoleChangeRequest[]
+  obligationComments  ObligationComment[]
   accessReviewAnswers AccessReviewLine[]
   trustedDevices      TrustedDevice[]
   verificationCodes   VerificationCode[]
@@ -636,6 +637,7 @@ model User {
   obligations                Obligation[]            @relation("ObligationAssignees")
   createdObligations         Obligation[]            @relation("ObligationCreatedBy")
   rejectedObligations        Obligation[]            @relation("ObligationRejectedBy")
+  obligationComments         ObligationComment[]     @relation("ObligationCommentAuthor")
   /// Their ratings for work they were on, and the ones they gave (LATER_CHANGES_PLAN.md §7.6).
   ratingsReceived            WorkRating[]            @relation("RatingOf")
   ratingsGiven               WorkRating[]            @relation("RatingBy")
@@ -1083,11 +1085,33 @@ model Obligation {
   rejectedAt         DateTime?
   rejectedById       String?
   rejectedBy         User?                @relation("ObligationRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull)
+  /// What's said about it (LATER_CHANGES_PLAN.md §7.33, 33d-1).
+  comments           ObligationComment[]
 
   @@index([status])
   @@index([companyId])
   @@index([createdAt])
   @@index([clientId])
+}
+
+/// A comment on an obligation (LATER_CHANGES_PLAN.md §7.33, 33d-1), by
+/// anyone who may open it. Gone with it; its writer may go and leave it,
+/// with their name in both languages kept as written.
+model ObligationComment {
+  id           String     @id @default(uuid())
+  obligationId String
+  obligation   Obligation @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+  authorId     String?
+  author       User?      @relation("ObligationCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  /// A Super Admin who wrote it, kept in their own table (review on PR 474).
+  authorSuperAdminId String?
+  authorSuperAdmin   SuperAdmin? @relation(fields: [authorSuperAdminId], references: [id], onDelete: SetNull)
+  authorName   String
+  authorNameAr String?
+  text         String
+  createdAt    DateTime   @default(now())
+
+  @@index([obligationId, createdAt])
 }
 
 /// One person's rating for their part in a task or an obligation (LATER_CHANGES_PLAN.md §7.6):

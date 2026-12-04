@@ -257,6 +257,10 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/rating": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/tasks/[x]/rating/later": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/upload": ANYONE,
+            // Its comments (LATER_CHANGES_PLAN.md §7.33, 33d-1): for whoever may open it, which the
+            // service decides, as the page did when it read them; deleting one, its writer's only.
+            "POST /api/obligations/[x]/comments": ANYONE,
+            "DELETE /api/obligations/[x]/comments/[x]": ANYONE,
             // Its live updates (REALTIME_PLAN.md, part 7), as a task's page's.
             "GET /api/realtime/token": ANYONE,
         },
