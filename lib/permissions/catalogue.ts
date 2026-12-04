@@ -140,6 +140,8 @@ export const PERMISSIONS = {
     "tasks.edit":               { code: 17, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     // Extending a task's deadline once it has passed (LATER_CHANGES_PLAN.md §7.34, 34a-2).
     "tasks.extend":             { code: 106, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
+    // Asking for more time on one's own, past its deadline (LATER_CHANGES_PLAN.md §7.34, 34b-2).
+    "tasks.ask_time":           { code: 108, module: "TASKS", scopes: OWN, personal: true },
     "tasks.transfer":           { code: 18, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     "tasks.review":             { code: 19, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     "tasks.delete":             { code: 20, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: CANNOT_BE_UNDONE },
@@ -392,7 +394,8 @@ export type Permission = keyof typeof PERMISSIONS
  * §6.10, PR 283).
  *
  * Nor for obligations.ask_time (code 107, LATER_CHANGES_PLAN.md §7.34,
- * 34b-1): no role holds it until a company gives it.
+ * 34b-1): no role holds it until a company gives it. Nor for tasks.ask_time
+ * (code 108, 34b-2), as for it.
  *
  * Nor for tax.view (code 68, CLIENT_PORTAL_PLAN.md §9, PR 311): no role
  * already there holds it until its own migration gives it. Nor for

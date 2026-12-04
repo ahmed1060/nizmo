@@ -103,6 +103,10 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         costs: task.costs.map((c): CostRow => ({ ...c, amount: Number(c.amount), fromAdvance: Number(c.fromAdvance), createdAt: c.createdAt.toISOString() })),
     }
 
+    // One of this person's requests for more time on it waits: no asking again meanwhile (§7.34, 34b-2).
+    const id = task.id
+    const moreTimeAsked = !!session && (await prisma.deadlineRequest.count({ where: { taskId: id, userId: session.user.id, status: "PENDING" } })) > 0
+
     // eslint-disable-next-line react-hooks/purity -- server-rendered once per request
     const now = Date.now()
     return <TaskDetailClient
@@ -116,5 +120,6 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         costNamesFromList={!!task.company?.costNamesFromListOnly}
         // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
+        moreTimeAsked={moreTimeAsked}
     />
 }

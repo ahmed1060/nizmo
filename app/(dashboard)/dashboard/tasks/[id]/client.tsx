@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
 import SafeDate from '@/components/SafeDate'
 import DiffViewer from '@/components/DiffViewer'
@@ -37,6 +37,7 @@ import { googleMapsLink } from '@/lib/attendance/geo'
 import { RECEIPT_ACCEPT, RECEIPTS_FOLDER } from '@/lib/task-costs'
 import type { TranslationKey } from '@/lib/translations'
 import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
+import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/lib/deadline-extension'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
@@ -68,7 +69,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -82,6 +83,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     costNamesFromList?: boolean
     /** Its rating, as this person may see it (LATER_CHANGES_PLAN.md §7.6). */
     rating?: RatingPage | null
+    /** One of this person's requests for more time on it waits (§7.34, 34b-2). */
+    moreTimeAsked?: boolean
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
@@ -188,6 +191,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // Changed elsewhere, as by its being assigned, submitted or reviewed, it
     // shows as it now is (REALTIME_PLAN.md).
     useLive('tasks', () => router.refresh())
+    // A request for more time on it decided or withdrawn elsewhere, its note and button as they now are (§7.34, 34b-2).
+    useLive('requests', () => router.refresh())
 
     // What the most recent edit changed, for the "edited" badges and the diff
     // viewer. task.comments arrives already parsed (F-12: Json, not a
@@ -209,6 +214,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(task, new Date(clock))
     const [extending, setExtending] = useState(false)
+    // Asking for more time once passed, its person holding the permission, while none of theirs waits (§7.34, 34b-2).
+    const mayAskTime = can('tasks.ask_time') && !!isOnTask && !moreTimeAsked && mayExtend(task, new Date(clock))
+    const [askingTime, setAskingTime] = useState(false)
     // Past it, whoever does it adds nothing more to it and takes nothing off
     // it, and is told to see whoever assigned it. Each block is told so, rather
     // than a click anywhere on the page caught by the words on what was clicked.
@@ -948,15 +956,17 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
             <Card
                 title={t('task_details')}
-                actions={(mayExtendThis || menu.length > 0) && (
+                actions={(mayExtendThis || mayAskTime || menu.length > 0) && (
                     // Together at the end, beside each other, not spread across the head.
                     <div className="ui-card-actions">
                         {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
+                        {mayAskTime && <Button size="sm" variant="quiet" icon={HourglassMediumIcon} onClick={() => setAskingTime(true)}>{t('more_time_ask_button')}</Button>}
                         {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', task.title)} tooltip={t('ui_more_actions')} items={menu} />}
                     </div>
                 )}
             >
                 {task.description && <p className="ui-prose" dir="auto">{task.description}</p>}
+                {moreTimeAsked && <p className="ui-hint ui-hint-waiting" role="status">{t('more_time_waiting')}</p>}
                 <Details items={[
                     ...(place ? [{
                         label: t('task_location'),
@@ -1136,6 +1146,10 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             {mayExtendThis && extending && (
                 <ExtendDeadlineDialog item={task} endpoint={() => `/api/tasks/${task.id}/extend`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={extending} onClose={() => setExtending(false)} />
+            )}
+            {mayAskTime && askingTime && (
+                <AskMoreTime item={task} askUrl={() => `/api/tasks/${task.id}/more-time`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
+                    now={clock} open={askingTime} onClose={() => setAskingTime(false)} />
             )}
         </Page>
     )

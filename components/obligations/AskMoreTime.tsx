@@ -12,13 +12,14 @@ import { useNow } from '@/lib/useNow'
 
 /**
  * Asking for more time on one's own obligation (LATER_CHANGES_PLAN.md §7.34,
- * 34b-1; DESIGN.md, Asking for more time on an obligation): the days, 1 to 30,
- * 3 to start, a reason, needed, and the date it would be if approved today,
+ * 34b-1; DESIGN.md, Asking for more time on an obligation), or on one's own
+ * task (34b-2), sent to `askUrl`: the days, 1 to 30, 3 to start, a reason, needed, and the date it would be if approved today,
  * counted on the company's clock as Extend deadline counts it. Whoever may
  * extend it decides, on the Requests page.
  */
-export default function AskMoreTime({ obligation, timeZone, now, open, onClose }: {
-    obligation: { id: string; deadline: string | Date; extendedTo?: string | Date | null }
+export default function AskMoreTime({ item, askUrl, timeZone, now, open, onClose }: {
+    item: { deadline: string | Date; extendedTo?: string | Date | null }
+    askUrl: () => string
     timeZone: string
     now: number
     open: boolean
@@ -33,11 +34,11 @@ export default function AskMoreTime({ obligation, timeZone, now, open, onClose }
     // Today as it is, as Extend deadline's dialog reads it: the page's clock stops at its deadline.
     const today = Math.max(now, useNow())
     const counted = extendDaysOf(days)
-    const to = counted === null ? null : extendedDeadline(obligation, counted, timeZone, new Date(today))
+    const to = counted === null ? null : extendedDeadline(item, counted, timeZone, new Date(today))
     const ready = counted !== null && !!moreTimeReasonOf(reason)
 
     const ask = async () => {
-        const res = await fetch(`/api/obligations/${obligation.id}/more-time`, {
+        const res = await fetch(askUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ days: counted, reason }),

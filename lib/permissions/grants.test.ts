@@ -34,6 +34,7 @@ describe("permission codes", () => {
         "tasks.extend": 106,
         // Asking for more time on one's own obligation or task (LATER_CHANGES_PLAN.md §7.34, 34b).
         "obligations.ask_time": 107,
+        "tasks.ask_time": 108,
         "obligations.view": 23, "records.view": 25, "records.contribute": 26,
         "records.edit": 27, "records.delete": 28, "clients.view": 29, "costs.view": 31,
         "dayoff.view": 32, "dayoff.approve": 33, "dayoff.adjust_credit": 34,
