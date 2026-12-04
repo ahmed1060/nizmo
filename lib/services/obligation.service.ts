@@ -15,6 +15,8 @@ import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
 import { obligationChanges } from "@/lib/obligation-changes"
+import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
+import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
 
 /** The codes this service's routes already map. */
 const CREATE_CODES = {
@@ -229,6 +231,67 @@ export class ObligationService {
     }
 
     /**
+     * Extending its deadline once it has passed (LATER_CHANGES_PLAN.md §7.34,
+     * 34a-1): by whoever holds Extend obligations' deadlines over it (a team's
+     * reaches the team's), while it's Pending or In progress, 1 to 30 days
+     * from today at the deadline's time on the company's clock. The deadline as
+     * set stays; the extension is kept beside it, in one write that holds only
+     * while nobody extended it meanwhile. Its people are told, never whoever
+     * extended it; the audit log keeps who, the days, the new date and why.
+     */
+    static async extend(id: string, input: { days?: unknown; reason?: unknown }, session: any) {
+        const userId: string = session.user.id
+        const days = extendDaysOf(input.days)
+        if (days === null) throw new Error("EXTEND_DAYS_INVALID")
+        const reason = typeof input.reason === "string" ? input.reason.trim() : ""
+        if (reason.length > EXTEND_REASON_MAX) throw new Error("EXTEND_REASON_TOO_LONG")
+
+        const current = await prisma.obligation.findUnique({
+            where: { id },
+            select: {
+                id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true,
+                company: { select: { timezone: true } },
+                assignees: { select: { id: true, teamLeaderId: true } },
+            },
+        })
+        if (!current) throw new Error("OBLIGATION_NOT_FOUND")
+        const superAdmin = session.user.role === "SUPER_ADMIN"
+        if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
+        if (!superAdmin && (!can(session.user, "obligations.extend")
+            || (scopesToTeam(session.user, "obligations.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
+        if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
+        const now = new Date()
+        if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
+
+        const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+        const to = extendedDeadline(current, days, timeZone, now)
+        return prisma.$transaction(async (tx) => {
+            // Only while it's as read: a second extension at once, or a status
+            // moved meanwhile, isn't written over.
+            const moved = await tx.obligation.updateMany({
+                where: { id, extendedTo: current.extendedTo, status: current.status },
+                data: { extendedTo: to },
+            })
+            if (moved.count === 0) throw new Error("OBLIGATION_CHANGED")
+            const told = current.assignees.map(a => a.id).filter(person => person !== userId)
+            if (told.length > 0) {
+                const { NotificationService } = await import("./notification.service")
+                await NotificationService.notifyMany(told, "OBLIGATION_EXTENDED",
+                    { key: "notice_obligation_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
+                    id, tx)
+            }
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("EXTEND_OBLIGATION", "OBLIGATION", id, {
+                tx,
+                userId: superAdmin ? null : userId,
+                superAdminId: superAdmin ? userId : null,
+                details: { days, from: countingDeadline(current).toISOString(), to: to.toISOString(), ...(reason ? { reason } : {}) },
+            })
+            return { id, extendedTo: to }
+        })
+    }
+
+    /**
      * Opened by its person, a Pending one moves to In progress, with an audit
      * log (§7.33, 33c-4). One write, only while it's still Pending and
      * theirs, so opening it again, or in two tabs at once, logs it once.
@@ -331,7 +394,8 @@ export class ObligationService {
             const rejecting = status === 'REJECTED'
             const reason = rejecting ? rejectionReasonOf(input.rejectionReason) : null
             if (rejecting && !reason) throw new Error("REJECTION_REASON_NEEDED")
-            const sentBack = rejecting && current.deadline.getTime() > Date.now()
+            // The date that counts: an extension gives it its days (34a-1).
+            const sentBack = rejecting && countingDeadline(current).getTime() > Date.now()
 
             // 4. Attachment logic
             let finalAttachments: any[] = []

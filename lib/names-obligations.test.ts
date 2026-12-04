@@ -89,7 +89,8 @@ describe("an obligation's page", () => {
 
     it("is given each name in Arabic, and who assigned it in both", () => {
         const server = read("app/(dashboard)/dashboard/obligations/[id]/page.tsx")
-        expect(server).toContain("select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true }")
+        // With whom each one leads, for who may extend its deadline (§7.34, 34a-1).
+        expect(server).toContain("select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, teamLeaderId: true }")
         expect(server).toContain("select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true }")
         expect(server).toContain("creator={creator}")
     })

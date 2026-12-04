@@ -1053,6 +1053,8 @@ model Obligation {
   description        String
   recurrence         ObligationRecurrence @default(ONE_TIME)
   deadline           DateTime
+  // An extension, beside the deadline as set (LATER_CHANGES_PLAN.md §7.34, 34a-1).
+  extendedTo         DateTime?
   difficulty         Int                  @default(0)
   status             String
   attachments        String?

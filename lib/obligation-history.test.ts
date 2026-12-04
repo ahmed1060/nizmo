@@ -52,6 +52,13 @@ describe("an obligation's audit line in sentences", () => {
         expect(historySentences("RATE_OBLIGATION", { status: { from: "A", to: "B" } })).toBeNull()
     })
 
+    it("says a deadline extended, with the new date and why", () => {
+        expect(historySentences("EXTEND_OBLIGATION", { days: 3, to: "2026-12-07T19:00:00.000Z", reason: "Bank" }))
+            .toEqual([{ kind: "extended", to: "2026-12-07T19:00:00.000Z" }, { kind: "reason", reason: "Bank" }])
+        expect(historySentences("EXTEND_OBLIGATION", { days: 3, to: "2026-12-07T19:00:00.000Z" })).toEqual([{ kind: "extended", to: "2026-12-07T19:00:00.000Z" }])
+        expect(historySentences("EXTEND_OBLIGATION", {})).toBeNull()
+    })
+
     it("lists the people a line names", () => {
         expect(namedIn({ assigneesAdded: ["u1", "u2"], assigneesRemoved: ["u3"] })).toEqual(["u1", "u2", "u3"])
         expect(namedIn({ status: "X" })).toEqual([])

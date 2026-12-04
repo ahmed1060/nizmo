@@ -1,4 +1,5 @@
 import { getServerSession } from "next-auth"
+import { countingDeadline } from "@/lib/deadline-extension"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import {
@@ -527,7 +528,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                         key={ob.id}
                                         href={`/dashboard/obligations/${ob.id}`}
                                         title={ob.title}
-                                        detail={`${t('due_by')} ${day(ob.deadline)}`}
+                                        // The date that counts, its extension once extended (LATER_CHANGES_PLAN.md §7.34, 34a-1).
+                                        detail={`${t('due_by')} ${day(countingDeadline(ob))}`}
                                         detailIcon={CalendarBlankIcon}
                                         end={<>
                                             {badge(ob.status)}

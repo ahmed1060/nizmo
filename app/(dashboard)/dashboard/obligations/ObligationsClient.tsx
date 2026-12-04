@@ -1,5 +1,6 @@
 'use client'
 import { useEffect } from 'react'
+import { countingDeadline } from '@/lib/deadline-extension'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CircleHalfIcon, ListChecksIcon, PlusIcon, RepeatIcon, SortAscendingIcon, StorefrontIcon, UserCheckIcon, UserIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
@@ -35,6 +36,8 @@ type ObligationRow = {
     title: string
     status: string
     deadline: string | Date
+    /** Its extension, the date that counts once extended (LATER_CHANGES_PLAN.md §7.34, 34a-1). */
+    extendedTo?: string | Date | null
     /** ONE_TIME, DAILY, WEEKLY, MONTHLY or YEARLY. */
     recurrence?: string | null
     createdAt: string | Date
@@ -61,8 +64,6 @@ interface ObligationsClientProps {
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses an obligation is decided in: past its deadline in any other, it's overdue. */
 const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
-
-const time = (d: string | Date) => new Date(d).getTime()
 
 /**
  * The Obligations list (DESIGN.md §5.4): the obligations this person sees,
@@ -126,7 +127,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         visibleRow(highlightId)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
     }, [highlightId, highlightShown])
 
-    const overdue = (o: ObligationRow) => !DECIDED.includes(o.status) && time(o.deadline) < now
+    const overdue = (o: ObligationRow) => !DECIDED.includes(o.status) && countingDeadline(o).getTime() < now
     const mine = (o: ObligationRow) => o.assignees.some(a => a.id === currentUserId)
     // In the page's language, or the one they have (PR 415).
     const names = (o: ObligationRow) => o.assignees.map(a => personName(a, locale))
@@ -145,7 +146,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     const decidedBy = (o: ObligationRow) => DECIDED.includes(o.status) && o.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(o.lastStatusUpdateBy))
         : null
-    const due = (o: ObligationRow) => <DueDate overdue={overdue(o)}><SafeDate date={o.deadline} locale={locale} format="short" /></DueDate>
+    const due = (o: ObligationRow) => <DueDate overdue={overdue(o)}><SafeDate date={countingDeadline(o)} locale={locale} format="short" /></DueDate>
     // What's next for whoever it's for: starting it, going on with it.
     const action = (o: ObligationRow) => {
         const label = !mine(o) ? t('view_obligation') : o.status === 'PENDING' ? t('start_obligation') : o.status === 'IN_PROGRESS' ? t('continue_obligation') : t('open_obligation')

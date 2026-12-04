@@ -104,7 +104,7 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
 
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, deadline: true, recurrence: true,
+        id: true, title: true, status: true, deadline: true, extendedTo: true, recurrence: true,
         createdAt: true, updatedAt: true, lastStatusUpdateBy: true,
         // Each name in Arabic too, for the page's language (PR 415).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },

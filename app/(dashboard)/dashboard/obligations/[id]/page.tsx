@@ -30,12 +30,14 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
             // can't be passed to a Client Component at all without this.
             // Each name in Arabic too, for the page's language (PR 415).
             assignees: {
-                select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true }
+                select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, teamLeaderId: true }
             },
             // Its client, in both languages (LATER_CHANGES_PLAN.md §7.7, 7a).
             client: { select: { name: true, nameAr: true } },
             // Who last rejected it, in both languages (LATER_CHANGES_PLAN.md §7.33, 33c-2).
             rejectedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
+            // Its company's clock, for an extension's new date (LATER_CHANGES_PLAN.md §7.34, 34a-1).
+            company: { select: { timezone: true } },
         }
     })
 
