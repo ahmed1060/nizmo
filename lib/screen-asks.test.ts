@@ -256,6 +256,9 @@ const SCREENS: Record<string, Screen> = {
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-1), for whoever holds it over this one.
             "POST /api/obligations/[x]/extend": { when: ["obligations.extend"], routeChecks: "lib/services/obligation.service.ts",
                 gates: ["const mayExtendThis = can('obligations.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
+            // Asking for more time once passed (§7.34, 34b-1), for its person holding the permission, while none of theirs waits.
+            "POST /api/obligations/[x]/more-time": { when: ["obligations.ask_time"], routeChecks: "lib/services/deadline-request.service.ts",
+                gates: ["const mayAskTime = can('obligations.ask_time') && !!isOnIt && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
             "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
             "POST /api/obligations/[x]/rating": RATE_OBLIGATION,
@@ -341,6 +344,10 @@ const SCREENS: Record<string, Screen> = {
             // What may be approved, and deciding it, for whoever approves them in its company, never their own (step 3b, PR 452).
             "GET /api/salary-advances/[x]": { when: ["salary_advances.approve"], routeChecks: "lib/services/salary-advance.service.ts", gates: [ADVANCE_DECIDES] },
             "PATCH /api/salary-advances/[x]": { when: ["salary_advances.approve"], routeChecks: "lib/services/salary-advance.service.ts", gates: [ADVANCE_DECIDES] },
+            // A request for more time (LATER_CHANGES_PLAN.md §7.34, 34b-1): withdrawn by whoever asked, whatever they hold
+            // now, as a salary advance is; decided by whoever holds Extend obligations' deadlines over its obligation,
+            // never their own, which the service decides.
+            "PATCH /api/deadline-requests/[x]": ANYONE,
             "POST /api/day-off-requests": when("dayoff.request", "const mayAskDayOff = !owner && sessionHasModule({ user: viewer }, 'DAY_OFF') && can(viewer, 'dayoff.request')"),
             // A role asked for, withdrawn by whoever asked, decided by whoever gives roles.
             "PUT /api/role-requests/[x]": { when: ["employees.assign_role", "employees.request_role"], routeChecks: "lib/services/role-request.service.ts",
@@ -587,6 +594,7 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/attendance/flagged/[x]": ASKING_DIALOGS,
             "DELETE /api/salary-advances/[x]": ASKING_DIALOGS,
             "PATCH /api/salary-advances/[x]": ASKING_DIALOGS,
+            "PATCH /api/deadline-requests/[x]": ASKING_DIALOGS,
             "POST /api/attendance/permissions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/cancel": ASKING_DIALOGS,
@@ -657,6 +665,7 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/attendance/flagged/[x]": ASKING_DIALOGS,
             "DELETE /api/salary-advances/[x]": ASKING_DIALOGS,
             "PATCH /api/salary-advances/[x]": ASKING_DIALOGS,
+            "PATCH /api/deadline-requests/[x]": ASKING_DIALOGS,
             "POST /api/attendance/permissions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/missions/[x]/cancel": ASKING_DIALOGS,

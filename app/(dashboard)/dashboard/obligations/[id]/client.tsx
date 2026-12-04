@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, HourglassMediumIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import SafeDate from '@/components/SafeDate'
@@ -28,6 +28,7 @@ import ObligationComments, { type ObligationCommentView, type ObligationHistoryV
 import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
 import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend, redoDaysOf } from '@/lib/deadline-extension'
 import RedoDays from '@/components/obligations/RedoDays'
+import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
@@ -72,7 +73,7 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null }: {
+export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -88,6 +89,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     comments?: ObligationCommentView[] | null
     /** Its history (§7.33, 33d-2), in the same card; null shows comments only. */
     history?: ObligationHistoryView | null
+    /** Whether one of this person's requests for more time on it waits (LATER_CHANGES_PLAN.md §7.34, 34b-1). */
+    moreTimeAsked?: boolean
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -96,6 +99,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     // Changed elsewhere, it reads as it now is; the files picked and not yet
     // sent, and an open dialog, stay (REALTIME_PLAN.md, part 7; DESIGN.md §8).
     useLive('obligations', () => router.refresh())
+    // A request for more time decided or withdrawn elsewhere changes what it offers (§7.34, 34b-1).
+    useLive('requests', () => router.refresh())
     const action = useBusyAction()
     // From the role the page passed down, so the first paint is complete.
     // Someone without obligations.view acts on an obligation only as its
@@ -134,6 +139,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
         && (scope('obligations.extend') !== 'TEAM' || !!obligation.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(obligation, new Date(clock))
     const [extending, setExtending] = useState(false)
+    // Asking for more time, once passed, for its person holding the permission, while none of theirs waits (§7.34, 34b-1).
+    const mayAskTime = can('obligations.ask_time') && !!isOnIt && !moreTimeAsked && mayExtend(obligation, new Date(clock))
+    const [askingTime, setAskingTime] = useState(false)
 
     const [pendingFiles, setPendingFiles] = useState<File[]>([])
     const [sending, setSending] = useState<'DRAFT' | 'SUBMIT' | null>(null)
@@ -453,15 +461,17 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
             <Card
                 title={t('obligation_details')}
-                actions={(mayExtendThis || menu.length > 0) && (
+                actions={(mayExtendThis || mayAskTime || menu.length > 0) && (
                     // Together at the end, beside each other, not spread across the head.
                     <div className="ui-card-actions">
                         {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
+                        {mayAskTime && <Button size="sm" variant="quiet" icon={HourglassMediumIcon} onClick={() => setAskingTime(true)}>{t('more_time_ask_button')}</Button>}
                         {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', obligation.title)} tooltip={t('ui_more_actions')} items={menu} />}
                     </div>
                 )}
             >
                 {obligation.description && <p className="ui-prose" dir="auto">{obligation.description}</p>}
+                {moreTimeAsked && <p className="ui-hint ui-hint-waiting" role="status">{t('more_time_waiting')}</p>}
                 <Details items={[
                     // Its client first, as a task's place is (LATER_CHANGES_PLAN.md §7.7, 7a).
                     ...(obligation.client ? [{ label: t('client_label'), value: <bdi>{clientName(obligation.client, locale)}</bdi> }] : []),
@@ -599,6 +609,10 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             </Dialog>
 
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
+            {mayAskTime && askingTime && (
+                <AskMoreTime obligation={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
+                    now={clock} open={askingTime} onClose={() => setAskingTime(false)} />
+            )}
             {mayExtendThis && extending && (
                 <ExtendDeadlineDialog item={obligation} endpoint={() => `/api/obligations/${obligation.id}/extend`} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={extending} onClose={() => setExtending(false)} />

@@ -31,6 +31,12 @@ export function extendDaysOf(raw: unknown): number | null {
     return typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= EXTEND_DAYS_MAX ? days : null
 }
 
+/** A request for more time's reason: trimmed, from 1 to 500 characters, or null (§7.34, 34b-1). */
+export function moreTimeReasonOf(raw: unknown): string | null {
+    const reason = typeof raw === "string" ? raw.trim() : ""
+    return reason.length >= 1 && reason.length <= EXTEND_REASON_MAX ? reason : null
+}
+
 /**
  * Days to redo one rejected past the date that counts (34a-3): none, when
  * not given, keeps it rejected; else whole days from 1 to 30. Null when

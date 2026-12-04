@@ -39,6 +39,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type === "OBLIGATION_REMOVED") return null
     // Its own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
     if (type.includes("OBLIGATION")) return `/dashboard/obligations/${id}`
+    // A request for more time, asked for or decided: on the Requests page (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+    if (type.startsWith("MORE_TIME")) return `/dashboard/requests?kind=moreTime&highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).
     if (type.includes("DAY_OFF")) return `/dashboard/requests?kind=dayOff&highlight=${id}`
     // Settled early or its next installment moved: their own profile, where its card is (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).

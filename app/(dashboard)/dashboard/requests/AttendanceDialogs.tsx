@@ -81,6 +81,12 @@ const REFUSED: Record<string, TranslationKey> = {
     PAYROLL_MONTH_LOCKED: 'requests_month_locked',
     OWNER_NO_ATTENDANCE: 'requests_owner_no_attendance',
     REQUEST_ALREADY_DECIDED: 'requests_already_decided',
+    // A request for more time's (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+    REQUEST_DECIDED: 'requests_already_decided',
+    SELF_DECISION_FORBIDDEN: 'requests_more_time_own',
+    NOT_EXTENDABLE: 'requests_more_time_not_extendable',
+    NOT_PAST_DEADLINE: 'requests_more_time_not_extendable',
+    OBLIGATION_CHANGED: 'requests_more_time_not_extendable',
     REQUEST_ALREADY_STARTED: 'requests_permission_started',
     PUNCH_IN_FUTURE: 'requests_missing_future',
     MISSING_PUNCH_ALREADY_REPORTED: 'requests_missing_already',
@@ -131,7 +137,8 @@ async function refusal(res: Response, fallback: TranslationKey): Promise<Transla
  * Approves or rejects somebody's permission hours, missing punch, a day's
  * overtime (all of its minutes, as the Attendance page did), new check-in
  * phone, flagged check-in, name change (§2.3, part 5a) or role request
- * (part 5b); or rejects a salary advance, which is approved in a dialog of
+ * (part 5b), or a request for more time on an obligation
+ * (LATER_CHANGES_PLAN.md §7.34, 34b-1); or rejects a salary advance, which is approved in a dialog of
  * its own (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452). Null once done;
  * otherwise what to say.
  */
@@ -151,6 +158,15 @@ export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'over
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ decision: 'REJECT', reason }),
+            })
+            return res.ok ? null : await refusal(res, 'error_generic')
+        }
+        if (request.kind === 'moreTime') {
+            // Its own route, approved or rejected (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+            const res = await fetch(`/api/deadline-requests/${request.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ decision: approve ? 'APPROVE' : 'REJECT', reason }),
             })
             return res.ok ? null : await refusal(res, 'error_generic')
         }
@@ -272,6 +288,13 @@ export function WithdrawAttendance({ request, title, hint, onClose, onWithdrawn 
                 // A salary advance's own route (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449).
                 : request.kind === 'salaryAdvance'
                     ? await fetch(`/api/salary-advances/${request.id}`, { method: 'DELETE' })
+                    // A request for more time's own route (§7.34, 34b-1).
+                    : request.kind === 'moreTime'
+                        ? await fetch(`/api/deadline-requests/${request.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ decision: 'WITHDRAW' }),
+                        })
                     : await fetch(`${ATTENDANCE_API[request.kind as AttendanceKind]}/${request.id}`, { method: 'DELETE' })
             if (!res.ok) {
                 showToast(t(await refusal(res, 'error_generic')), 'error')

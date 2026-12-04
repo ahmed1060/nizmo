@@ -60,7 +60,9 @@ describe("covers — you can only hand out what you hold", () => {
         // Nor adding one's own expenses (LATER_CHANGES_PLAN.md §7.25), and
         // nothing else is personal: every other grant is reach over somebody.
         expect(isPersonal("expenses.add_own")).toBe(true)
-        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["expenses.add_own", "dayoff.request"])
+        // Nor asking for more time on one's own obligation (§7.34, 34b-1).
+        expect(isPersonal("obligations.ask_time")).toBe(true)
+        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["obligations.ask_time", "expenses.add_own", "dayoff.request"])
         // And a personal one is offered only at Own: it reaches nobody else.
         for (const p of ALL_PERMISSIONS.filter(isPersonal)) expect(PERMISSIONS[p].scopes, p).toEqual(["OWN"])
     })

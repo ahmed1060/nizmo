@@ -2,7 +2,8 @@
 import { useEffect, useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSWRConfig } from 'swr'
-import { ArrowUUpLeftIcon, CalendarBlankIcon, CalendarIcon, CheckIcon, CircleHalfIcon, ClockIcon, CoinsIcon, DeviceMobileIcon, EyeIcon, IdentificationCardIcon, MapPinIcon, PlayIcon, PlusIcon, ProhibitIcon, ShapesIcon, ShieldCheckIcon, TrashIcon, TrayIcon, UserFocusIcon, UserIcon, XIcon } from '@phosphor-icons/react/ssr'
+import Link from 'next/link'
+import { ArrowUUpLeftIcon, CalendarBlankIcon, CalendarIcon, CheckIcon, CircleHalfIcon, ClockIcon, CoinsIcon, DeviceMobileIcon, EyeIcon, HourglassMediumIcon, IdentificationCardIcon, MapPinIcon, PlayIcon, PlusIcon, ProhibitIcon, ShapesIcon, ShieldCheckIcon, TrashIcon, TrayIcon, UserFocusIcon, UserIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
@@ -84,6 +85,8 @@ const KIND_LABEL: Record<RequestKind, TranslationKey> = {
     role: 'requests_kind_role',
     // LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449.
     salaryAdvance: 'requests_kind_salary_advance',
+    // LATER_CHANGES_PLAN.md §7.34, 34b-1.
+    moreTime: 'requests_kind_more_time',
 }
 
 /** A missing punch's name: which punch, if they said (§2.3, part 3b). */
@@ -371,7 +374,7 @@ export default function RequestsClient({
     // What came of a day off: the days taken and from what, or why it was refused;
     // and why permission hours were.
     const outcome = (r: FeedRow) => {
-        const why = r.dayOff?.rejectionReason ?? r.permission?.rejectionReason ?? r.mission?.rejectionReason ?? r.missingPunch?.rejectionReason ?? r.overtime?.note ?? r.phone?.reason ?? r.flagged?.reason ?? r.nameChange?.note ?? r.role?.note
+        const why = r.dayOff?.rejectionReason ?? r.permission?.rejectionReason ?? r.mission?.rejectionReason ?? r.missingPunch?.rejectionReason ?? r.overtime?.note ?? r.phone?.reason ?? r.flagged?.reason ?? r.nameChange?.note ?? r.role?.note ?? r.moreTime?.rejectionReason
             ?? r.salaryAdvance?.rejectionReason
         const d = r.dayOff
         if (d && r.status === 'APPROVED') return t(d.deductedFrom === 'SALARY' ? 'day_off_deducted_salary' : 'day_off_deducted_credit').replace('{days}', countOf(t, locale, d.deducted, 'days'))
@@ -381,11 +384,13 @@ export default function RequestsClient({
         if (r.mission && r.status === 'CANCELLED' && r.mission.cancelReason) return `${t('requests_mission_cancel_reason')}: ${r.mission.cancelReason}`
         return r.status === 'REJECTED' && why ? `${t('rejected_reason_prefix')}: ${why}` : null
     }
+    // A request for more time: the days asked for (§7.34, 34b-1).
+    const moreTimeWhen = (r: FeedRow) => t('more_time_days_line').replace('{days}', countOf(t, locale, r.moreTime!.days, 'days'))
     // Under its name: its kind, once there's more than one, and a day off's days or permission's hours.
     const when = (r: FeedRow) => r.dayOff ? leaveWhen(r) : r.permission ? permissionWhen(r) : r.mission ? missionDates(r) : r.missingPunch ? punchWhen(r) : r.overtime ? overtimeWhen(r)
         : r.phone ? phoneWhen(r) || null : r.flagged ? flaggedWhen(r) || null
             : r.nameChange ? t('requests_name_change_from').replace('{name}', r.nameChange.from)
-                : r.role ? roleWhen(r) : r.salaryAdvance ? advanceLine(t, locale, r.salaryAdvance) : null
+                : r.role ? roleWhen(r) : r.salaryAdvance ? advanceLine(t, locale, r.salaryAdvance) : r.moreTime ? moreTimeWhen(r) : null
     // A salary advance's name is its kind already.
     const detail = (r: FeedRow) => {
         const parts = [kinds.length > 1 && !r.salaryAdvance ? kindLabel(r) : null, when(r)].filter(Boolean)
@@ -411,7 +416,7 @@ export default function RequestsClient({
             <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setApprovingAdvance(r) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
-        if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'role') return r.mayDecide && <>
+        if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'role' || r.kind === 'moreTime') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { void approveAttendance(r) }} disabled={action.running} busy={action.is(r.id)} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
@@ -440,6 +445,7 @@ export default function RequestsClient({
     const actions = (r: FeedRow) => <span className="ui-row-actions">{next(r)}{menu(r)}</span>
     // What rejecting refuses: whose permission hours on which day, whose missing punch when, whose new phone, or whose check-in.
     const rejectQuestion = (r: FeedRow) => {
+        if (r.moreTime) return t('requests_more_time_reject_question').replace('{name}', named(locale, r.who)).replace('{title}', r.what)
         if (r.salaryAdvance) return t('requests_salary_advance_reject_question').replace('{name}', isolated(named(locale, r.who))!).replace('{amount}', moneyText(r.salaryAdvance.amountMinor, locale))
         if (r.role) return t('requests_role_reject_question').replace('{name}', named(locale, r.role.person)).replace('{role}', name(r))
         if (r.nameChange) return t('requests_name_change_reject_question').replace('{name}', named(locale, r.who)).replace('{to}', r.nameChange.to)
@@ -560,6 +566,7 @@ export default function RequestsClient({
                             ...(r.nameChange ? [{ icon: IdentificationCardIcon, text: <bdi>{t('requests_name_change_from').replace('{name}', r.nameChange.from)}</bdi> }] : []),
                             ...(r.role ? [{ icon: ShieldCheckIcon, text: <span>{roleWhen(r)}</span> }] : []),
                             ...(r.salaryAdvance ? [{ icon: CoinsIcon, text: <span>{advanceLine(t, locale, r.salaryAdvance)}</span> }] : []),
+                            ...(r.moreTime ? [{ icon: HourglassMediumIcon, text: <span>{moreTimeWhen(r)}</span> }] : []),
                             ...(review ? [{ icon: UserIcon, text: <bdi>{named(locale, r.who)}</bdi> }] : []),
                             { icon: CalendarIcon, text: asked(r) },
                         ]}
@@ -626,6 +633,13 @@ export default function RequestsClient({
                                 ...(viewing.role.decidedBy ? [{ label: t('requests_role_decided_by_label'), value: <bdi>{viewing.role.decidedBy}</bdi> }] : []),
                             ] : []),
                             ...(viewing.salaryAdvance ? advanceDetails(viewing.salaryAdvance) : []),
+                            // A request for more time: its obligation, the days, its deadline, and the new one once approved (§7.34, 34b-1).
+                            ...(viewing.moreTime ? [
+                                { label: t('requests_more_time_obligation'), value: <Link className="ui-text-link" href={`/dashboard/obligations/${viewing.moreTime.itemId}`} prefetch={false}><bdi>{viewing.what}</bdi></Link> },
+                                { label: t('requests_more_time_days'), value: countOf(t, locale, viewing.moreTime.days, 'days') },
+                                { label: t('requests_more_time_deadline'), value: <SafeDate date={viewing.moreTime.deadline} locale={locale} showTime /> },
+                                ...(viewing.moreTime.extendedTo ? [{ label: t('requests_more_time_extended_to'), value: <SafeDate date={viewing.moreTime.extendedTo} locale={locale} showTime /> }] : []),
+                            ] : []),
                             ...(viewing.flagged ? [
                                 { label: t('date_label'), value: punchDay(viewing.flagged.at, locale) },
                                 { label: t('punch_time'), value: punchTime(viewing.flagged.at, locale) },
@@ -671,7 +685,7 @@ export default function RequestsClient({
                                 : rejecting.nameChange ? 'requests_name_change_reject_placeholder'
                                     : rejecting.role ? 'requests_role_reject_placeholder'
                                         : rejecting.mission ? 'requests_mission_reject_placeholder'
-                                            : rejecting.salaryAdvance ? 'rejection_reason_placeholder' : 'requests_permission_reject_placeholder')}
+                                            : rejecting.salaryAdvance || rejecting.moreTime ? 'rejection_reason_placeholder' : 'requests_permission_reject_placeholder')}
                         reasonRequired={rejecting.kind === 'role'}
                         onClose={() => setRejecting(null)} onDecided={() => { setRejecting(null); refreshed() }} />
                 )}

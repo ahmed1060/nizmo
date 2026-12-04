@@ -2865,6 +2865,45 @@ These are built once, in the building-blocks PR, and every page uses them
     took more time. On time, nothing is added.
   - A task approved no longer adds "Lateness detected" to its log; the ones
     already there stay.
+- **Asking for more time on an obligation** (`LATER_CHANGES_PLAN.md`
+  §7.34, 34b-1; tasks follow in 34b-2):
+  - **Ask for more time** («طلب مهلة إضافية»), a quiet button in the details
+    card's header, for its person, on their own obligation, once its deadline
+    (or its last extension) has passed and it's Pending or In progress, for
+    whoever holds Ask for more time on obligations («طلب مهلة إضافية
+    للالتزامات»). No role holds it until a company gives it. Not offered
+    while one of theirs waits on it.
+  - **Its dialog,** "Ask for more time" («طلب مهلة إضافية»): Days («عدد
+    الأيام»), 1 to 30, 3 to start, with "From 1 to 30."; Reason («السبب»),
+    needed, up to 500 characters; and, as the days change, "If approved today,
+    the new deadline is {date}." («إذا اعتُمد اليوم، يصبح الموعد الجديد
+    {date}.»). Ask («إرسال الطلب»), which waits for a reason; the toast: "More
+    time asked for." («أُرسل طلب المهلة.»).
+  - **While it waits,** the details card says, in waiting's colours, "More
+    time asked for, waiting for a decision." («طُلبت مهلة إضافية، بانتظار
+    القرار.»).
+  - **On the Requests page,** a kind of its own, "More time" («مهلة
+    إضافية»): on Mine for whoever asked, who may withdraw it while it waits;
+    on To review for whoever holds Extend obligations' deadlines over it (a
+    team's reaches the team's), never their own. Its row names the
+    obligation, the days and the reason; its details, the deadline then, and
+    once approved, "Extended to {date}". Approve extends it, counted as
+    Extend deadline counts, from the day it's approved; Reject asks for a
+    reason, optional.
+  - **Approved when it can't be extended** (handed in meanwhile, or extended
+    past today already), the approval is refused, saying why; it can be
+    rejected.
+  - **Who's told,** opening the request:
+    - asked, whoever may extend it: "{name} asked for more time on {title}."
+      («طُلبت مهلة إضافية على {title} من {name}.»);
+    - approved, whoever asked: "Your request for more time on {title} was
+      approved: due {date}." («اعتُمد طلب المهلة على {title}: الموعد
+      الجديد {date}.»), and its other people as Extend deadline tells them;
+    - rejected, whoever asked: "Your request for more time on {title} was
+      rejected: {reason}" («رُفض طلب المهلة على {title}: {reason}»), or
+      without the reason when none was given.
+  - **History** (33d): the extension reads "Deadline extended to {date}.",
+    with the reason they asked with.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4925,3 +4964,4 @@ changed:
 - **2026-12-03:** An obligation's notification opens its page, and Tasks' and Obligations' sort orders the whole list, not the page shown (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-3).
 - **2026-12-04:** An obligation's comments and history (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33d): one card at the end of its page; anyone who may open it comments, its people and whoever assigned it are told; its history from the audit log in the same list.
 - **2026-12-04:** Days to redo an obligation rejected past its deadline, and Handed in late on a task's or an obligation's page and its rating card (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34a-3).
+- **2026-12-04:** Asking for more time on an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-1): its person asks from its page once its deadline has passed, with a permission no role holds until a company gives it; whoever may extend it decides on the Requests page.

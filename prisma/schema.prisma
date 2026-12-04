@@ -330,6 +330,8 @@ model Company {
   payrollDeductions    PayrollDeduction[]
   /// Salary advances asked for in it (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449).
   salaryAdvances       SalaryAdvance[]
+  /// More time asked for in it (LATER_CHANGES_PLAN.md §7.34, 34b).
+  deadlineRequests     DeadlineRequest[]
   workSchedules        WorkSchedule[]
   attendancePolicies   AttendancePolicy[]
   scheduleDefaults     ScheduleDefault[]
@@ -652,6 +654,9 @@ model User {
   salaryAdvances             SalaryAdvance[]          @relation("SalaryAdvanceAsker")
   /// The salary advances they've approved or rejected (§7.5, step 3b, PR 452).
   salaryAdvancesDecided      SalaryAdvance[]          @relation("SalaryAdvanceDecider")
+  /// More time they've asked for, and decided (LATER_CHANGES_PLAN.md §7.34, 34b).
+  deadlineRequests           DeadlineRequest[]        @relation("DeadlineRequestAsker")
+  deadlineRequestsDecided    DeadlineRequest[]        @relation("DeadlineRequestDecider")
   /// Their expenses, money they spent of their own to be paid back; those
   /// they added, for themselves or someone else; and those they decided
   /// (LATER_CHANGES_PLAN.md §7.25).
@@ -781,6 +786,8 @@ model Task {
   assignees           User[]            @relation("MultipleAssignees")
   costs               TaskCost[]
   missions            MissionRequest[]
+  /// More time asked for on it (LATER_CHANGES_PLAN.md §7.34, 34b-2).
+  deadlineRequests    DeadlineRequest[]
   /// Cash advance entries spent on its costs, and put back (CLIENTS_PLAN.md §7.4).
   advanceEntries      CashAdvanceEntry[] @relation("AdvanceOnTask")
   /// Cash advance money given for it (§7.9).
@@ -1095,6 +1102,8 @@ model Obligation {
   rejectedBy         User?                @relation("ObligationRejectedBy", fields: [rejectedById], references: [id], onDelete: SetNull)
   /// What's said about it (LATER_CHANGES_PLAN.md §7.33, 33d-1).
   comments           ObligationComment[]
+  /// More time asked for on it (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+  deadlineRequests   DeadlineRequest[]
 
   @@index([status])
   @@index([companyId])
@@ -1853,6 +1862,44 @@ enum SalaryAdvanceOverLimit {
 /// A salary advance (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449): money lent
 /// ahead of the salary, asked for on the Requests page and paid back from
 /// payslips with no interest, as whoever asked agreed when sending it.
+/// Asking for more time (LATER_CHANGES_PLAN.md §7.34, 34b): one person's days
+/// on their own obligation, or task, once its deadline has passed.
+enum DeadlineRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model DeadlineRequest {
+  id              String                @id @default(uuid())
+  companyId       String
+  userId          String
+  obligationId    String?
+  taskId          String?
+  days            Int
+  reason          String
+  status          DeadlineRequestStatus @default(PENDING)
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectionReason String?
+  /// Approved, the date it extended it to.
+  extendedTo      DateTime?
+  withdrawnAt     DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  company         Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user            User                  @relation("DeadlineRequestAsker", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy       User?                 @relation("DeadlineRequestDecider", fields: [decidedById], references: [id])
+  obligation      Obligation?           @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+  task            Task?                 @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([userId, status])
+  @@index([obligationId])
+  @@index([taskId])
+}
+
 model SalaryAdvance {
   id                 String              @id @default(uuid())
   companyId          String
