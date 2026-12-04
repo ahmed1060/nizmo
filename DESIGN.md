@@ -2923,6 +2923,19 @@ These are built once, in the building-blocks PR, and every page uses them
     day it's approved; its log reads "Deadline extended to {date}." under
     whoever approved it, with "Reason: {reason}", the reason they asked with.
   - **Who's told:** the obligation's sentences, with the task's title.
+- **An obligation's reminder** (`LATER_CHANGES_PLAN.md` §7.34, 34c):
+  its people are told once, up to a day before it's due, while it's
+  Pending or In progress: "{title} is due {date}." («يحين الموعد النهائي
+  لـ {title} في {date}.»), the date as its company's calendar reads it.
+  The date that counts is its extension once it has one.
+  - **When:** the overnight run (03:00 UTC) sends it for each one due by
+    the next run, so it comes up to a day before. One made after a run
+    and due before the next isn't reminded: there's no run between.
+  - **Once:** an obligation is reminded once. Extended afterwards, its
+    people are told the new date by the extension's own notice, not
+    reminded again. Each repeat is its own obligation, and reminded too.
+  - **Where it leads:** the bell's row opens the obligation's page, as its
+    other notices do. Tasks have no reminder (the owner).
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4985,3 +4998,4 @@ changed:
 - **2026-12-04:** Days to redo an obligation rejected past its deadline, and Handed in late on a task's or an obligation's page and its rating card (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34a-3).
 - **2026-12-04:** Asking for more time on an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-1): its person asks from its page once its deadline has passed, with a permission no role holds until a company gives it; whoever may extend it decides on the Requests page.
 - **2026-12-04:** Asking for more time on a task (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-2): as an obligation's, with Ask for more time on tasks, decided by whoever may extend the task, its log reading the extension under whoever approved it.
+- **2026-12-04:** An obligation's reminder (§5.1, `LATER_CHANGES_PLAN.md` §7.34, 34c): its people told once, up to a day before it's due, by the overnight run; the bell's row opens it.
