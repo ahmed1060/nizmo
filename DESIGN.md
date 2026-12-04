@@ -2662,6 +2662,10 @@ These are built once, in the building-blocks PR, and every page uses them
     it is, to be handed in late, approved or rejected, so each period keeps
     its own record. Archived, a series stops. "Assigned by" on the new one
     names whoever assigned the first.
+  - **A series that fell behind catches up** (`LATER_CHANGES_PLAN.md`
+    §7.39): the same night, each missed one is made, Pending, until the
+    newest is still ahead, at most 31 a night. Its people are told once,
+    of the newest.
   - **Who's told,** each a notification opening the obligation:
     - given one, made or repeated: "You've been given a new obligation:
       {title}." («أُسند إليك التزام جديد: {title}»); repeated, as now:
