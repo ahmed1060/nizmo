@@ -2830,6 +2830,41 @@ These are built once, in the building-blocks PR, and every page uses them
     {reason}" when given, in the page's language, quieter than a note.
   - Handed in after the deadline as set still flags lateness on approving,
     as now, until 34a-3 says "Handed in late".
+- **Days to redo a rejected obligation, and Handed in late**
+  (`LATER_CHANGES_PLAN.md` §7.34, 34a-3):
+  - **Rejecting past its deadline** (or its last extension), the reject
+    dialog adds, under the reason, "Days to do it again" («أيام إعادة
+    العمل»), 1 to 30, 3 to start, with "From 1 to 30. With none, it stays
+    rejected." («من ١ إلى ٣٠. بلا أيام يبقى مرفوضًا.») under it. What
+    happens next follows the field:
+    - with days, "It goes back to In progress, due {date}." («يعود إلى قيد
+      التنفيذ، وموعده {date}.»), the date counted as Extend deadline's is:
+      today on the company's clock, at the deadline's own time of day, plus
+      the days;
+    - with none, "Its deadline has passed, so it stays rejected.", as now.
+    Reject waits for a reason, and for days from 1 to 30 or none.
+  - **With days,** it goes back to In progress, its deadline extended to
+    the new date, so its person can add to it and hand it in again. Its
+    people are told "Your obligation {title} was sent back to be done again
+    by {date}: {reason}" («أُعيد إليك الالتزام {title} لإعادة العمل عليه
+    حتى {date}: {reason}»), and the toast is "Sent back to be done again.".
+    The history shows it rejected with the reason, then "Deadline extended
+    to {date}.". Rejecting before its deadline stays as it was: it goes back
+    with the date it has, and the dialog asks for no days.
+  - **A task** rejected is decided, as now (§7.6): it isn't redone, so its
+    dialog asks for no days.
+  - **Handed in late:** a task or an obligation keeps when it was last handed
+    in. Handed in after its deadline as set, an extension's days or not, it's
+    late. While it's handed in or decided (waiting for approval, approved,
+    awaiting its rating, completed), its details add "Handed in" («التسليم»):
+    "{date}", and when late "{date}, handed in late" («{date}، سُلِّم
+    متأخرًا»), the last words in waiting's colours.
+  - **On the rating card,** under its intro, in waiting's colours: "Handed in
+    late: on {date}, after its deadline of {deadline}." («سُلِّم متأخرًا: في
+    {date}، بعد موعده النهائي في {deadline}.»), so whoever rates it sees it
+    took more time. On time, nothing is added.
+  - A task approved no longer adds "Lateness detected" to its log; the ones
+    already there stay.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4889,3 +4924,4 @@ changed:
 - **2026-12-03:** Rejecting an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-2): Reject asks for a reason, shown on the obligation and in the notice; before its deadline it goes back to In progress to be done again, past it it stays rejected.
 - **2026-12-03:** An obligation's notification opens its page, and Tasks' and Obligations' sort orders the whole list, not the page shown (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-3).
 - **2026-12-04:** An obligation's comments and history (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33d): one card at the end of its page; anyone who may open it comments, its people and whoever assigned it are told; its history from the audit log in the same list.
+- **2026-12-04:** Days to redo an obligation rejected past its deadline, and Handed in late on a task's or an obligation's page and its rating card (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34a-3).
