@@ -15,7 +15,7 @@ import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
 import { obligationChanges } from "@/lib/obligation-changes"
-import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
+import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX, redoDaysOf } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
 
 /** The codes this service's routes already map. */
@@ -331,7 +331,7 @@ export class ObligationService {
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const current = await tx.obligation.findUnique({
                 where: { id },
-                include: { assignees: true }
+                include: { assignees: true, company: { select: { timezone: true } } }
             })
             if (!current) throw new Error("OBLIGATION_NOT_FOUND")
 
@@ -397,7 +397,15 @@ export class ObligationService {
             const reason = rejecting ? rejectionReasonOf(input.rejectionReason) : null
             if (rejecting && !reason) throw new Error("REJECTION_REASON_NEEDED")
             // The date that counts: an extension gives it its days (34a-1).
-            const sentBack = rejecting && countingDeadline(current).getTime() > Date.now()
+            const now = new Date()
+            const pastDue = rejecting && countingDeadline(current).getTime() <= now.getTime()
+            // Past it, days to redo it send it back until then; none keeps it
+            // rejected; anything else is refused before anything is written (§7.34, 34a-3).
+            const redo = pastDue ? redoDaysOf(input.redoDays) : { days: null }
+            if (!redo) throw new Error("EXTEND_DAYS_INVALID")
+            const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+            const redoTo = redo.days ? extendedDeadline(current, redo.days, timeZone, now) : null
+            const sentBack = rejecting && (!pastDue || redoTo !== null)
 
             // 4. Attachment logic
             let finalAttachments: any[] = []
@@ -446,6 +454,10 @@ export class ObligationService {
                 // Why, when and by whom it was rejected; approved, that goes.
                 ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),
                 ...(status === 'APPROVED' && { rejectionReason: null, rejectedAt: null, rejectedById: null }),
+                // Sent back with days to redo it: its deadline extended to then (34a-3).
+                ...(redoTo && { extendedTo: redoTo }),
+                // Handed in: when, each time, for Handed in late (34a-3).
+                ...(newStatus === 'PENDING_CONFIRMATION' && current.status !== 'PENDING_CONFIRMATION' && { handedInAt: now }),
             }
 
             // Reassignment
@@ -497,8 +509,10 @@ export class ObligationService {
                     status === 'APPROVED' ? 'OBLIGATION_APPROVED' : 'OBLIGATION_REJECTED',
                     status === 'APPROVED'
                         ? { key: 'notice_obligation_approved', params: { title: updated.title } }
-                        // With the reason: sent back to be done again, or rejected past its deadline.
-                        : { key: sentBack ? 'notice_obligation_sent_back' : 'notice_obligation_rejected_why', params: { title: updated.title, reason: reason ?? '' } },
+                        // With the reason: sent back to be done again, by when once given days, or rejected past its deadline.
+                        : redoTo
+                            ? { key: 'notice_obligation_sent_back_by' as never, params: { title: updated.title, reason: reason ?? '', date: { date: `${calendarDateStr(redoTo, timeZone)}T00:00:00.000Z` } } }
+                            : { key: sentBack ? 'notice_obligation_sent_back' : 'notice_obligation_rejected_why', params: { title: updated.title, reason: reason ?? '' } },
                     id,
                     tx
                 )
@@ -530,6 +544,15 @@ export class ObligationService {
                     reason,
                 )
             })
+            // Its days to redo it are an extension, kept as one, which the history reads (34a-3).
+            if (redoTo) {
+                await AuditLogService.log('EXTEND_OBLIGATION', 'OBLIGATION', id, {
+                    tx,
+                    userId: userRole !== 'SUPER_ADMIN' ? userId : null,
+                    superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
+                    details: { days: redo.days, from: countingDeadline(current).toISOString(), to: redoTo.toISOString(), onRejecting: true },
+                })
+            }
 
             return updated
         })

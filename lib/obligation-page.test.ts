@@ -220,12 +220,13 @@ describe("rejecting it with a reason, and doing it again (LATER_CHANGES_PLAN.md 
     it("asks why before rejecting: Reject in the header opens a dialog, whose Reject waits for a reason and sends it", () => {
         const code = readFileSync(PAGE, "utf8")
         expect(code).toContain("<Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>")
-        expect(code).toContain("aria-disabled={!reasonOk || undefined}")
-        expect(code).toContain("onClick={() => { if (reasonOk) void action.run('reject', handleReject) }}")
-        expect(code).toContain("JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason } : { status })")
+        expect(code).toContain("aria-disabled={!reasonOk || !redoOk || undefined}")
+        expect(code).toContain("onClick={() => { if (reasonOk && redoOk) void action.run('reject', handleReject) }}")
+        expect(code).toContain("JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason, ...(sendsBack ? {} : { redoDays }) } : { status })")
         expect(code).toContain("maxLength={OBLIGATION_REASON_MAX}")
-        // What happens next, by its deadline.
-        expect(code).toContain("t(sendsBack ? 'obligation_reject_back' : 'obligation_reject_stays')")
+        // What happens next, by its deadline: past it, with the days to redo it (LATER_CHANGES_PLAN.md §7.34, 34a-3).
+        expect(code).toContain("{sendsBack && <p className=\"ui-hint\">{t('obligation_reject_back')}</p>}")
+        expect(code).toContain("{!sendsBack && <RedoDays ")
     })
 
     it("sent back, shows who rejected it, when and why, and tells its person to hand it in again", async () => {

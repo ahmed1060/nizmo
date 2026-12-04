@@ -76,3 +76,19 @@ describe("the date that counts, in a query", () => {
         expect(byCountingDeadline([a, b]).map(x => x.id)).toEqual(["b", "a"])
     })
 })
+
+describe("handed in late (34a-3)", () => {
+    const deadline = "2026-12-01T10:00:00Z"
+    it("is handed in after the deadline as set, an extension's days or not", async () => {
+        const { handedInLate } = await import("./deadline-extension")
+        expect(handedInLate({ deadline, handedInAt: "2026-12-01T10:00:01Z" })).toBe(true)
+        expect(handedInLate({ deadline, extendedTo: "2026-12-05T10:00:00Z", handedInAt: "2026-12-03T09:00:00Z" })).toBe(true)
+    })
+    it("isn't on time, or with no hand-in kept", async () => {
+        const { handedInLate } = await import("./deadline-extension")
+        expect(handedInLate({ deadline, handedInAt: "2026-12-01T10:00:00Z" })).toBe(false)
+        expect(handedInLate({ deadline, handedInAt: "2026-11-30T08:00:00Z" })).toBe(false)
+        expect(handedInLate({ deadline, handedInAt: null })).toBe(false)
+        expect(handedInLate({ deadline })).toBe(false)
+    })
+})

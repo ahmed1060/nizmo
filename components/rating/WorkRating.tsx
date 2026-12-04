@@ -12,6 +12,7 @@ import { nameIn, personName, type PersonNames } from '@/lib/names'
 import { countOf } from '@/lib/plural'
 import { NOTE_MAX, draftsFor, noteNeeded, pickPoints, ratingRefused, ratingsReady, ratingWord, tagsFor, GOOD_FROM, type RatingDraft, type RatingPage, type ShownRating } from '@/lib/rating'
 import type { TranslationKey } from '@/lib/translations'
+import { handedInLate } from '@/lib/deadline-extension'
 import { RatingSegments } from './RatingSegments'
 
 /**
@@ -37,17 +38,19 @@ function num(n: number, locale: string): string {
     return n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
 }
 
-export default function WorkRating({ kind, workId, people, page }: {
+export default function WorkRating({ kind, workId, people, page, handedIn }: {
     kind: Kind
     workId: string
     /** Who's on it, as the page has them. */
     people: Person[]
     page: RatingPage | null
+    /** When it was handed in, and its deadline as set: handed in late, the card says so (§7.34, 34a-3). */
+    handedIn?: { at: string | Date | null; deadline: string | Date }
 }) {
     const [rateNow, setRateNow] = useState(false)
     if (!page) return null
     const rating = page.mayRate && (!page.later || rateNow)
-        ? <RatingCard kind={kind} workId={workId} people={people} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
+        ? <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
         : page.mayRate && <LaterNote kind={kind} onRateNow={() => setRateNow(true)} />
     return (
         <>
@@ -71,8 +74,9 @@ function LaterNote({ kind, onRateNow }: { kind: Kind; onRateNow: () => void }) {
 }
 
 /** The card: each person on it rated at once, then asked about in place before it's sent. */
-function RatingCard({ kind, workId, people, onLater }: {
+function RatingCard({ kind, workId, people, handedIn, onLater }: {
     kind: Kind; workId: string; people: Person[]
+    handedIn?: { at: string | Date | null; deadline: string | Date }
     /**
      * Rate later saved: what Rate now opened is let go, so the card folds into
      * the note again. None where Rate later isn't theirs, the Super Admin's,
@@ -93,6 +97,8 @@ function RatingCard({ kind, workId, people, onLater }: {
     const current = draftsFor(people, drafts)
     const draftOf = (id: string) => current[people.findIndex(p => p.id === id)]
     const set = (id: string, next: Partial<RatingDraft>) => setDrafts(d => ({ ...d, [id]: { ...draftOf(id), ...next } }))
+    // Its words around when it was handed in, and its deadline.
+    const late = t('rating_handed_in_late').split(/\{date\}|\{deadline\}/)
     const rated = current.filter(d => d.points !== null).length
     const ready = ratingsReady(current)
 
@@ -140,6 +146,12 @@ function RatingCard({ kind, workId, people, onLater }: {
     return (
         <Card title={t('rating_card_title')} className="ui-rating-card">
             <p className="ui-card-note">{t(kind === 'TASK' ? 'rating_card_intro_task' : 'rating_card_intro_obligation')}</p>
+            {/* Handed in after its deadline: whoever rates it sees it took more time (34a-3). */}
+            {handedIn?.at && handedInLate({ deadline: handedIn.deadline, handedInAt: handedIn.at }) && (
+                <p className="ui-card-note ui-hint-waiting">
+                    {late[0]}<SafeDate date={handedIn.at} locale={locale} showTime />{late[1]}<SafeDate date={handedIn.deadline} locale={locale} showTime />{late[2]}
+                </p>
+            )}
             <ul className="ui-rating-people">
                 {people.map(p => (
                     <PersonRating key={p.id} person={p} draft={draftOf(p.id)} disabled={busy !== null}

@@ -32,6 +32,28 @@ export function extendDaysOf(raw: unknown): number | null {
 }
 
 /**
+ * Days to redo one rejected past the date that counts (34a-3): none, when
+ * not given, keeps it rejected; else whole days from 1 to 30. Null when
+ * they're neither.
+ */
+export function redoDaysOf(raw: unknown): { days: number | null } | null {
+    if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) return { days: null }
+    const days = extendDaysOf(raw)
+    return days === null ? null : { days }
+}
+
+/** Handed in, or decided since: its hand-in is shown (34a-3). Rejected or back to work, it isn't. */
+export const HANDED_OR_DECIDED = ["PENDING_CONFIRMATION", "APPROVED", "AWAITING_RATING", "COMPLETED"]
+
+/**
+ * Handed in after the deadline as set, an extension's days or not (34a-3).
+ * Work handed in before its hand-in was kept has none, and isn't late.
+ */
+export function handedInLate(item: Dated & { handedInAt?: Date | string | null }): boolean {
+    return !!item.handedInAt && new Date(item.handedInAt).getTime() > new Date(item.deadline).getTime()
+}
+
+/**
  * Today on the company's clock, at the time of day of the date that counts,
  * plus the days: the time stays, and a deadline weeks past still gets the days.
  */
