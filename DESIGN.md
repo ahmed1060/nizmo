@@ -2768,7 +2768,7 @@ These are built once, in the building-blocks PR, and every page uses them
   - **History's words,** under the name of whoever did it, as a comment's,
     with no Delete. Each says what happened to the obligation, never "he"
     or "she": "Created." («أُنشئ.»); "Opened, and moved to In progress."
-    («فُتح، وانتقل إلى قيد التنفيذ.»); "Handed in." («سُلِّم.»); "Approved."
+    («فُتح، فصار قيد التنفيذ.»); "Handed in." («سُلِّم.»); "Approved."
     («اعتُمد.»); "Rejected." («رُفض.») or "Sent back to be redone."
     («أُعيد لإعادة العمل عليه.»), each with "Reason: {reason}" («السبب:
     {reason}»); "Moved from {from} to {to}." («نُقل من {from} إلى {to}.»);
