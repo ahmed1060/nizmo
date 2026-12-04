@@ -250,8 +250,8 @@ export class TaskService {
             select: {
                 title: true, titleEntryId: true, description: true, location: true, attachments: true, comments: true, companyId: true,
                 clientId: true, locationId: true, client: { select: { name: true } },
-                // A deadline set anew replaces an extension of the old one (review on PR 478).
-                deadline: true, extendedTo: true,
+                // Its deadline, to tell one set anew from the same one sent back (review on PR 478).
+                deadline: true,
                 company: { select: { autoVerifyLocation: true } },
                 // Who it already has: someone deleted among them stays (PR 371).
                 assignees: { select: { id: true } },
@@ -366,7 +366,9 @@ export class TaskService {
             if (deadlineDate.getTime() !== existingTask.deadline.getTime()) {
                 if (deadlineDate < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
                 updateData.deadline = deadlineDate
-                if (existingTask.extendedTo) updateData.extendedTo = null
+                // Cleared whatever was read: one granted after the read, before this write,
+                // goes too (review on PR 478).
+                updateData.extendedTo = null
             }
         }
 

@@ -206,6 +206,31 @@ describe.skipIf(!ADMIN_URL)("extending a task's deadline, in Postgres", () => {
         expect(row.extendedTo).toBeNull()
     })
 
+    it("goes with a new deadline though it was granted after the edit read the task (review on PR 478)", async () => {
+        // The edit reads the task with no extension; before its write, someone else extends it
+        // (held in another transaction). The new deadline, written once that's saved, clears it.
+        await put("raced", new Date(Date.now() - 86_400_000))
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        const other = new Client({ connectionString: url.toString() })
+        await other.connect()
+        const later = new Date(Date.now() + 10 * 86_400_000)
+        try {
+            await other.query("BEGIN")
+            await other.query(`SELECT id FROM "Task" WHERE id = 'raced' FOR UPDATE`)
+            await other.query(`UPDATE "Task" SET "extendedTo" = now() + interval '1 day' WHERE id = 'raced'`)
+            const editing = refusal(Tasks.updateDetails("raced", { id: "raced", title: "raced", description: "Made up", deadline: later.toISOString() }, AMAL as never))
+            await new Promise(r => setTimeout(r, 300))
+            await other.query("COMMIT")
+            expect(await editing).toBeNull()
+        } finally {
+            await other.end()
+        }
+        const row = await rowOf("raced")
+        expect(row.deadline.getTime()).toBe(later.getTime())
+        expect(row.extendedTo).toBeNull()
+    })
+
     it("goes with it to a transfer copy, the same work given the same days (review on PR 478)", async () => {
         await put("carried", new Date(Date.now() - 86_400_000), "IN_PROGRESS", ["e1"])
         await db.query(`UPDATE "Task" SET "extendedTo" = now() + interval '2 days' WHERE id = 'carried'`)
