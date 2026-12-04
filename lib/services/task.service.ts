@@ -13,6 +13,9 @@ import { supabase } from "@/lib/storage"
 import { normalizeJsonInput } from "@/lib/json-input"
 import { SystemSettingsService } from "./system-settings.service"
 import { earliestDeadline } from "@/lib/deadline"
+import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
+import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
+import { isTeamWork } from "@/lib/security"
 import { isReviewed } from "@/lib/task-reviewed"
 import { statusAfterApproval, statusAfterPaid, holdsTypedPoints, isApproved } from "@/lib/rating"
 import { RatingService } from "./rating.service"
@@ -171,6 +174,72 @@ export class TaskService {
     /**
      * Updates task details with change tracking and coordinate verification.
      */
+    /**
+     * Extends a task's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-2; DESIGN.md,
+     * Extending a task's deadline): once the date that counts has passed,
+     * while it's Pending or In progress, by whoever holds Extend tasks'
+     * deadlines over it, by 1 to 30 days from today on the company's clock.
+     * The deadline as set stays. Its log gets the new date and the reason, its
+     * people are told, and the audit log keeps both dates.
+     */
+    static async extend(id: string, input: { days?: unknown; reason?: unknown }, session: any) {
+        const userId: string = session.user.id
+        const days = extendDaysOf(input.days)
+        if (days === null) throw new Error("EXTEND_DAYS_INVALID")
+        const reason = typeof input.reason === "string" ? input.reason.trim() : ""
+        if (reason.length > EXTEND_REASON_MAX) throw new Error("EXTEND_REASON_TOO_LONG")
+
+        return prisma.$transaction(async (tx) => {
+            // Read, checked and written under the task's lock, as its comments are.
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
+            const current = await tx.task.findUnique({
+                where: { id },
+                select: {
+                    id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true, comments: true,
+                    company: { select: { timezone: true } },
+                    assignees: { select: { id: true, teamLeaderId: true } },
+                },
+            })
+            if (!current) throw new Error("TASK_NOT_FOUND")
+            const superAdmin = session.user.role === "SUPER_ADMIN"
+            if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
+            if (!superAdmin && (!can(session.user, "tasks.extend")
+                || (scopesToTeam(session.user, "tasks.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
+            if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
+            const now = new Date()
+            if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
+
+            const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+            const to = extendedDeadline(current, days, timeZone, now)
+            const comments: any[] = Array.isArray(current.comments) ? current.comments : []
+            comments.push({
+                type: "TASK_EXTENDED", author: session.user.name, authorId: userId, date: now.toISOString(),
+                to: to.toISOString(), ...(reason ? { reason } : {}),
+            })
+            // Held by the lock; the guard stays, for anything that writes without taking it.
+            const moved = await tx.task.updateMany({
+                where: { id, extendedTo: current.extendedTo, status: current.status },
+                data: { extendedTo: to, comments },
+            })
+            if (moved.count === 0) throw new Error("TASK_CHANGED")
+            const told = current.assignees.map(a => a.id).filter(person => person !== userId)
+            if (told.length > 0) {
+                const { NotificationService } = await import("./notification.service")
+                await NotificationService.notifyMany(told, "TASK_EXTENDED",
+                    { key: "notice_task_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
+                    id, tx)
+            }
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("EXTEND_TASK", "TASK", id, {
+                tx,
+                userId: superAdmin ? null : userId,
+                superAdminId: superAdmin ? userId : null,
+                details: { days, from: countingDeadline(current).toISOString(), to: to.toISOString(), ...(reason ? { reason } : {}) },
+            })
+            return { id, extendedTo: to }
+        })
+    }
+
     static async updateDetails(id: string, input: UpdateTaskInput, session: any) {
         const { title, description, assigneeIds, deadline, difficulty, clientId, locationId, attachments, titleEntryId } = input
         const userRole = session.user.role
@@ -181,6 +250,8 @@ export class TaskService {
             select: {
                 title: true, titleEntryId: true, description: true, location: true, attachments: true, comments: true, companyId: true,
                 clientId: true, locationId: true, client: { select: { name: true } },
+                // Its deadline, to tell one set anew from the same one sent back (review on PR 478).
+                deadline: true,
                 company: { select: { autoVerifyLocation: true } },
                 // Who it already has: someone deleted among them stays (PR 371).
                 assignees: { select: { id: true } },
@@ -288,9 +359,17 @@ export class TaskService {
 
         if (deadline) {
             const deadlineDate = new Date(deadline as string)
-            const minDeadline = earliestDeadline()
-            if (deadlineDate < minDeadline) throw new Error("DEADLINE_TOO_SOON")
-            updateData.deadline = deadlineDate
+            // Edit details sends the deadline each time. The same one sent back is kept as it
+            // is, though it has passed (an extended task's has), and keeps its extension; one
+            // set anew must leave time, and is the date that counts, so an extension of the one
+            // it replaces goes (§7.34, 34a-2; review on PR 478).
+            if (deadlineDate.getTime() !== existingTask.deadline.getTime()) {
+                if (deadlineDate < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
+                updateData.deadline = deadlineDate
+                // Cleared whatever was read: one granted after the read, before this write,
+                // goes too (review on PR 478).
+                updateData.extendedTo = null
+            }
         }
 
         if (assigneeIds) {
@@ -806,6 +885,8 @@ export class TaskService {
                         companyId: originalTask.companyId,
                         assignees: { connect: newAssigneeIds.map((id: string) => ({ id })) },
                         deadline: originalTask.deadline,
+                        // Its extension too: the same work, given the same days (§7.34, 34a-2; review on PR 478).
+                        extendedTo: originalTask.extendedTo,
                         difficulty: originalTask.difficulty,
                         status: 'PENDING',
                         createdBy: originalTask.createdBy,

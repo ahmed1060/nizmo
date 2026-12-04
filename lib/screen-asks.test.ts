@@ -207,6 +207,9 @@ const SCREENS: Record<string, Screen> = {
                 "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
             "POST /api/tasks/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
+            // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
+            "POST /api/tasks/[x]/extend": { when: ["tasks.extend"], routeChecks: "lib/services/task.service.ts",
+                gates: ["const mayExtendThis = can('tasks.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
             // Rating it (LATER_CHANGES_PLAN.md §7.6): the card is for whoever may rate it, as the server says on the page.
             "POST /api/tasks/[x]/rating": RATE_TASK,
             "POST /api/tasks/[x]/rating/later": RATE_TASK,

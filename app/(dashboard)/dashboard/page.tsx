@@ -1,5 +1,5 @@
 import { getServerSession } from "next-auth"
-import { countingDeadline } from "@/lib/deadline-extension"
+import { byCountingDeadline, countingDeadline, countingWithin, pastCounting } from "@/lib/deadline-extension"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import {
@@ -300,11 +300,13 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             }) : Promise.resolve(null),
             // Overdue: past deadline, not in a final state — same idea as the
             // employee "due today" list, but for this admin's whole team.
+            // Past the date that counts, its extension once extended (§7.34, 34a-2), and still
+            // being worked on, as the Tasks list marks overdue: one handed in or decided isn't.
             tasks ? prisma.task.findMany({
-                where: { ...baseWhere, deadline: { lt: new Date() }, status: { notIn: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] } },
+                where: and({ ...baseWhere, status: { in: ['PENDING', 'IN_PROGRESS'] } }, pastCounting(new Date())),
                 orderBy: { deadline: 'asc' },
                 take: 5,
-                select: { id: true, title: true, deadline: true, status: true }
+                select: { id: true, title: true, deadline: true, extendedTo: true, status: true }
             }) : Promise.resolve([]),
             leave && can(viewer, 'dayoff.approve')
                 ? prisma.dayOffRequest.count({ where: { status: 'PENDING', user: { companyId: finalCompanyId } } })
@@ -369,7 +371,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                         href={`/dashboard/tasks/${task.id}`}
                                         title={task.title}
                                         tone="overdue"
-                                        end={<DueDate overdue>{day(task.deadline)}</DueDate>}
+                                        end={<DueDate overdue>{day(countingDeadline(task))}</DueDate>}
                                     />
                                 ))}
                             </Rows>
@@ -433,10 +435,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             tasks ? prisma.task.findMany({
                 where: {
                     assignees: { some: { id: userId } },
-                    deadline: {
-                        gte: today,
-                        lt: weekFromNow
-                    },
+                    // Due this week by the date that counts (§7.34, 34a-2).
+                    ...countingWithin(today, weekFromNow),
                     status: { notIn: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] }
                 },
                 orderBy: { deadline: 'asc' },
@@ -487,14 +487,14 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         <Panel><EmptyState icon={CheckCircleIcon} title={t('no_pending_tasks_week')} /></Panel>
                     ) : (
                         <Rows label={t('due_this_week')}>
-                            {upcomingTasks.map((task: any) => (
+                            {byCountingDeadline(upcomingTasks).map((task: any) => (
                                 <Row
                                     key={task.id}
                                     href={`/dashboard/tasks/${task.id}`}
                                     title={task.title}
                                     end={<>
                                         {badge(task.status)}
-                                        <DueDate>{new Date(task.deadline) < tomorrow ? t('today') : day(task.deadline, { weekday: 'short', day: 'numeric', month: 'short' })}</DueDate>
+                                        <DueDate>{countingDeadline(task) < tomorrow ? t('today') : day(countingDeadline(task), { weekday: 'short', day: 'numeric', month: 'short' })}</DueDate>
                                     </>}
                                 />
                             ))}

@@ -29,7 +29,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
             // this page's client component actually renders.
             // Each name in Arabic too, for the page's language (PR 413).
             assignees: {
-                select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true }
+                select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
             },
             // In Arabic too, for Edit details' client picker (PR 412).
             client: { select: { name: true, nameAr: true } },
@@ -42,7 +42,8 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
             // Whether its company names costs from the saved list only
             // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
             // after the page came, a cost added first wasn't checked.
-            company: { select: { costNamesFromListOnly: true } },
+            // Its clock, for the extend dialog's new date (§7.34, 34a-2).
+            company: { select: { costNamesFromListOnly: true, timezone: true } },
         }
     })
 

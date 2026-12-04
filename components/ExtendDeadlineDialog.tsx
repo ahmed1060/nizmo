@@ -12,14 +12,17 @@ import { nextOccurrence } from '@/lib/recurrence'
 import { useNow } from '@/lib/useNow'
 
 /**
- * Extending an obligation's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1;
- * DESIGN.md, Extending an obligation's deadline): the days, 1 to 30, 3 to
- * start, an optional reason, and the new date as the days change, counted on
- * the company's clock. A repeating one whose next is due before that date
- * says so before it's saved.
+ * Extending an obligation's or a task's deadline (LATER_CHANGES_PLAN.md
+ * §7.34, 34a-1 and 34a-2; DESIGN.md, Extending an obligation's deadline,
+ * Extending a task's deadline): the days, 1 to 30, 3 to start, an optional
+ * reason, and the new date as the days change, counted on the company's
+ * clock. A repeating obligation whose next is due before that date says so
+ * before it's saved; a task doesn't repeat.
  */
-export default function ExtendDeadlineDialog({ obligation, timeZone, now, open, onClose }: {
-    obligation: { id: string; deadline: string | Date; extendedTo?: string | Date | null; recurrence?: string | null }
+export default function ExtendDeadlineDialog({ item, endpoint, timeZone, now, open, onClose }: {
+    item: { deadline: string | Date; extendedTo?: string | Date | null; recurrence?: string | null }
+    /** Where it's saved: the obligation's or the task's extend route. */
+    endpoint: () => string
     timeZone: string
     now: number
     open: boolean
@@ -37,13 +40,13 @@ export default function ExtendDeadlineDialog({ obligation, timeZone, now, open, 
     // saves from (review on PR 477).
     const today = Math.max(now, useNow())
     const counted = extendDaysOf(days)
-    const to = counted === null ? null : extendedDeadline(obligation, counted, timeZone, new Date(today))
+    const to = counted === null ? null : extendedDeadline(item, counted, timeZone, new Date(today))
     // Its next repeat is worked out from the deadline as set, never the extension.
-    const next = obligation.recurrence && obligation.recurrence !== 'ONE_TIME' ? nextOccurrence(new Date(obligation.deadline), obligation.recurrence) : null
+    const next = item.recurrence && item.recurrence !== 'ONE_TIME' ? nextOccurrence(new Date(item.deadline), item.recurrence) : null
     const nextFirst = !!(to && next && next.getTime() < to.getTime())
 
     const extend = async () => {
-        const res = await fetch(`/api/obligations/${obligation.id}/extend`, {
+        const res = await fetch(endpoint(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ days: counted, reason }),

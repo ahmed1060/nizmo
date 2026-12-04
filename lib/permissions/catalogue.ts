@@ -138,6 +138,8 @@ export const PERMISSIONS = {
     "tasks.view":               { code: 15, module: "TASKS", scopes: TEAM_OR_COMPANY },
     "tasks.create":             { code: 16, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], requires: ["locations.view"], lessWithout: ["clients.view"] },
     "tasks.edit":               { code: 17, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
+    // Extending a task's deadline once it has passed (LATER_CHANGES_PLAN.md §7.34, 34a-2).
+    "tasks.extend":             { code: 106, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     "tasks.transfer":           { code: 18, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     "tasks.review":             { code: 19, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     "tasks.delete":             { code: 20, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: CANNOT_BE_UNDONE },
@@ -460,8 +462,10 @@ export type Permission = keyof typeof PERMISSIONS
  *
  * 23: obligations.extend (code 105, LATER_CHANGES_PLAN.md §7.34, 34a-1), which
  * its own migration gives every role holding obligations.move, at its scope.
+ * 24: tasks.extend (code 106, LATER_CHANGES_PLAN.md §7.34, 34a-2), which its
+ * own migration gives every role holding tasks.edit, at its scope.
  */
-export const CATALOGUE_VERSION = 23
+export const CATALOGUE_VERSION = 24
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
