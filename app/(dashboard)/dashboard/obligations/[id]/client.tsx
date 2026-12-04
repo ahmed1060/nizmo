@@ -26,7 +26,8 @@ import { useLive } from '@/components/LiveUpdates'
 import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
 import ObligationComments, { type ObligationCommentView, type ObligationHistoryView } from '@/components/obligations/ObligationComments'
 import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
-import { countingDeadline, mayExtend } from '@/lib/deadline-extension'
+import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend, redoDaysOf } from '@/lib/deadline-extension'
+import RedoDays from '@/components/obligations/RedoDays'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
@@ -143,6 +144,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     // Rejecting says why (LATER_CHANGES_PLAN.md §7.33, 33c-2).
     const [rejecting, setRejecting] = useState(false)
     const [reason, setReason] = useState('')
+    // Days to redo it, rejected past its deadline: 3 unless changed (§7.34, 34a-3).
+    const [redoDays, setRedoDays] = useState('3')
 
     const fail = useCallback(async (res: Response, fallback: string) => {
         if (res.status === 401) {
@@ -274,18 +277,22 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
     // Before its deadline, rejecting sends it back to be done again; past it, it stays rejected.
     const sendsBack = deadlineAt > clock
+    // Past it, days that fit, or none; with days, it's sent back too (34a-3).
+    const redoOk = sendsBack || redoDaysOf(redoDays) !== null
+    const backAgain = sendsBack || !!redoDaysOf(redoDays)?.days
     const decide = async (status: 'APPROVED' | 'REJECTED') => {
         try {
             const res = await fetch(`/api/obligations/${obligation.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason } : { status })
+                body: JSON.stringify(status === 'REJECTED' ? { status, rejectionReason: reason, ...(sendsBack ? {} : { redoDays }) } : { status })
             })
             if (!res.ok) return fail(res, t('failed_save_generic'))
             setRejecting(false)
             setReason('')
+            setRedoDays('3')
             router.refresh()
-            showToast(t(status === 'APPROVED' ? 'obligation_approved_success' : sendsBack ? 'obligation_sent_back_success' : 'obligation_rejected_success'), 'success')
+            showToast(t(status === 'APPROVED' ? 'obligation_approved_success' : backAgain ? 'obligation_sent_back_success' : 'obligation_rejected_success'), 'success')
         } catch (error) {
             console.error(error)
             showToast(t('failed_save_generic'), 'error')
@@ -387,6 +394,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const creatorName = creator && personName(creator, locale)
     const deleted = (obligation.assignees ?? []).filter((a: any) => a.status === 'DELETED')
     // Why it was last rejected, shown until it's approved (LATER_CHANGES_PLAN.md §7.33, 33c-2).
+    const handedIn = obligation.handedInAt && HANDED_OR_DECIDED.includes(obligation.status) ? obligation.handedInAt : null
     const rejection = obligation.rejectionReason && obligation.rejectedAt && ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'REJECTED'].includes(obligation.status)
         ? { reason: obligation.rejectionReason as string, at: obligation.rejectedAt }
         : null
@@ -429,7 +437,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
-            <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} />
+            <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
 
             {/* Someone it's for was deleted: a manager settles it. */}
             {deleted.length > 0 && (canEdit || canMove) && !DECIDED.includes(obligation.status) && (
@@ -464,6 +472,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                         <SafeDate date={obligation.deadline} locale={locale} showTime />
                         {locale === 'ar' ? ' ' : ', '}{t('obligation_deadline_extended_to').split('{date}')[0]}<DueDate overdue={isOverdue}><SafeDate date={obligation.extendedTo} locale={locale} showTime /></DueDate>{t('obligation_deadline_extended_to').split('{date}')[1]}
                     </> : <DueDate overdue={isOverdue}><SafeDate date={obligation.deadline} locale={locale} showTime /></DueDate> },
+                    // When it was handed in, while it's handed in or decided; late, after its deadline as set (§7.34, 34a-3).
+                    ...(handedIn ? [{ label: t('handed_in_label'), value: <><SafeDate date={handedIn} locale={locale} showTime />{handedInLate(obligation) && <>{locale === 'ar' ? '، ' : ', '}<span className="ui-hint-waiting">{t('handed_in_late')}</span></>}</> }] : []),
                     ...(recurrence ? [{ label: t('recurrence_label'), value: t(recurrence.labelKey as TranslationKey) }] : []),
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(obligation.status, !!obligation.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') }] : []),
@@ -537,8 +547,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                 title={t('obligation_reject_title')}
                 actions={<>
                     <Button onClick={() => setRejecting(false)} disabled={action.running}>{t('cancel')}</Button>
-                    <Button variant="danger" busy={action.is('reject')} aria-disabled={!reasonOk || undefined}
-                        onClick={() => { if (reasonOk) void action.run('reject', handleReject) }}>
+                    <Button variant="danger" busy={action.is('reject')} aria-disabled={!reasonOk || !redoOk || undefined}
+                        onClick={() => { if (reasonOk && redoOk) void action.run('reject', handleReject) }}>
                         {t('reject_button')}
                     </Button>
                 </>}
@@ -547,7 +557,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                     <Field label={t('obligation_reject_reason')} hint={t('obligation_reject_reason_hint').replace('{names}', new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names))}>{p => (
                         <TextArea {...p} name="reason" autoComplete="off" rows={3} maxLength={OBLIGATION_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} autoFocus />
                     )}</Field>
-                    <p className="ui-hint">{t(sendsBack ? 'obligation_reject_back' : 'obligation_reject_stays')}</p>
+                    {sendsBack && <p className="ui-hint">{t('obligation_reject_back')}</p>}
+                    {!sendsBack && <RedoDays item={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE} now={clock} value={redoDays} onChange={setRedoDays} />}
                 </div>
             </Dialog>
 

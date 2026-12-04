@@ -24,6 +24,8 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
         if (error.message === 'SELF_APPROVAL_FORBIDDEN') return ApiResponse.forbidden("Admins cannot approve/reject their own obligations")
         // Rejecting says why, for its people to do it again (LATER_CHANGES_PLAN.md §7.33, 33c-2).
         if (error.message === 'REJECTION_REASON_NEEDED') return ApiResponse.badRequest("A reason of up to 300 characters is needed to reject an obligation")
+        // Days to redo one rejected past its deadline (LATER_CHANGES_PLAN.md §7.34, 34a-3).
+        if (error.message === 'EXTEND_DAYS_INVALID') return ApiResponse.refused(400, "Days run from 1 to 30", error.message)
         if (error.message === 'UNAUTHORIZED_ATTACHMENT_REMOVAL') return ApiResponse.forbidden("Unauthorized to remove these attachments")
         // Reassigning to somebody who does not exist or is in another company.
         // Unmapped, both refusals escaped as a 500.

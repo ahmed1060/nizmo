@@ -3772,6 +3772,29 @@ the flows on a scratch database with made-up people, and the web audit:
      overdue tasks and this week's tasks, read the date that counts.
    - Not changed: the lateness flag on approving still reads the deadline
      as set, until 34a-3's "Handed in late".
+   **How 34a-3 is built:**
+   - Point 4 is an obligation's: a task rejected is decided (§7.6) and isn't
+     redone, so its review asks for no days.
+   - `ObligationService.update`, rejecting past the date that counts, reads
+     `redoDays`: none (absent or empty) keeps it rejected; 1 to 30 sets
+     `extendedTo` to the new date (`extendedDeadline`, the company's clock)
+     and sends it back to In progress; anything else is refused
+     (`EXTEND_DAYS_INVALID`, said in the page's language). Before the date
+     that counts, it's sent back as now and the days are not read. Its people
+     are told `notice_obligation_sent_back_by` with the date; an
+     `EXTEND_OBLIGATION` audit line beside the rejection's keeps the days and
+     the new date (`onRejecting`), which the history reads as an extension.
+   - `handedInAt`, a nullable time on `Task` and `Obligation` (one new
+     migration, additive), set each time it's handed in: a task submitted
+     (not a draft) or moved to Pending confirmation by a transfer; an
+     obligation moved to Pending confirmation. Before this, it's empty, and
+     nothing is marked.
+   - `handedInLate(item)` in `lib/deadline-extension.ts`: handed in after the
+     deadline as set.
+   - Both pages: "Handed in" in the details while it's handed in or decided,
+     with "handed in late" when it was. `WorkRating` takes the hand-in and
+     the deadline, and its card says "Handed in late" under its intro.
+   - The task's approval stops adding its "Lateness detected" log line.
 2. **34b:** Ask for more time and its permissions, on the Requests page.
 3. **34c:** the obligations' reminder.
 
@@ -5357,3 +5380,4 @@ today.
 - **2026-12-04:** §7.34's 34a-2, after Codex's review on #478: a task's deadline set anew in Edit details is the date that counts, so an extension of the one it replaces goes; the deadline sent back unchanged, with other edits, keeps its extension and is saved though it has passed (the floor applies to a new deadline only); a transfer copy keeps the original's extension, the same work given the same days.
 - **2026-12-04:** §7.34's 34a-2, after Codex's note on #478: Home's Overdue tasks lists only tasks still being worked on (Pending or In progress) past the date that counts, as the Tasks list marks them; one handed in, rejected or decided no longer shows there.
 - **2026-12-04:** §7.34's 34a-2, after Codex's second review on #478: a deadline set anew clears the extension whatever Edit details read, so one granted after the read and before the write goes too.
+- **2026-12-04:** §7.34's 34a-3 planned: days to redo an obligation rejected past its deadline (none keeps it rejected), `handedInAt` on tasks and obligations, Handed in late on both pages and the rating card, and the task's "Lateness detected" line retired; a task rejected is decided, so it gets no days.

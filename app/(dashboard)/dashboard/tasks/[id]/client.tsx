@@ -37,7 +37,7 @@ import { googleMapsLink } from '@/lib/attendance/geo'
 import { RECEIPT_ACCEPT, RECEIPTS_FOLDER } from '@/lib/task-costs'
 import type { TranslationKey } from '@/lib/translations'
 import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
-import { countingDeadline, mayExtend } from '@/lib/deadline-extension'
+import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/lib/deadline-extension'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 /** Done with: decided, and nothing more is handed in. */
@@ -914,7 +914,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
-            <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} />
+            <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
             {deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && (
@@ -972,6 +972,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                         <SafeDate date={task.deadline} locale={locale} />
                         {locale === 'ar' ? ' ' : ', '}{t('obligation_deadline_extended_to').split('{date}')[0]}<DueDate overdue={isOverdue}><SafeDate date={task.extendedTo} locale={locale} /></DueDate>{t('obligation_deadline_extended_to').split('{date}')[1]}
                     </> : <DueDate overdue={isOverdue}><SafeDate date={task.deadline} locale={locale} /></DueDate> },
+                    // When it was handed in, while it's handed in or decided; late, after its deadline as set (§7.34, 34a-3).
+                    ...(task.handedInAt && HANDED_OR_DECIDED.includes(task.status) ? [{ label: t('handed_in_label'), value: <><SafeDate date={task.handedInAt} locale={locale} showTime />{handedInLate(task) && <>{locale === 'ar' ? '، ' : ', '}<span className="ui-hint-waiting">{t('handed_in_late')}</span></>}</> }] : []),
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(task.status, !!task.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, task.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: names.length ? <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> : t('no_assignee') },

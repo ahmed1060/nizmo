@@ -586,7 +586,9 @@ export class TaskService {
             const updateData: any = {
                 status: isDraft ? 'IN_PROGRESS' : 'PENDING_CONFIRMATION',
                 attachments: finalAttachments,
-                comments: comments
+                comments: comments,
+                // Handed in: when, each time, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
+                ...(!isDraft && { handedInAt: new Date() }),
             }
 
             if (owedAdded > 0) {
@@ -710,26 +712,9 @@ export class TaskService {
                 }
             })
 
-            // 6. Lateness Flagging
-            if (approving) {
-                const submissionTime = new Date(task.updatedAt)
-                const deadlineTime = new Date(task.deadline)
-
-                if (submissionTime > deadlineTime) {
-                    const comments: any[] = Array.isArray(task.comments) ? task.comments : []
-                    comments.push({
-                        text: `Lateness detected: Submitted on ${submissionTime.toLocaleString()} (Deadline: ${deadlineTime.toLocaleString()})`,
-                        author: "System",
-                        date: new Date().toISOString(),
-                        type: 'SYSTEM_FLAG'
-                    })
-
-                    await tx.task.update({
-                        where: { id },
-                        data: { comments }
-                    })
-                }
-            }
+            // Lateness is read from when it was handed in, on its page and its
+            // rating card ("Handed in late", LATER_CHANGES_PLAN.md §7.34, 34a-3),
+            // not flagged in its log on approving.
 
             return task
         })
@@ -864,7 +849,9 @@ export class TaskService {
                 data: {
                     status: 'PENDING_CONFIRMATION',
                     comments: [...existingComments, transferComment],
-                    lastStatusUpdateBy: `${userRole} ${session.user.name}`
+                    lastStatusUpdateBy: `${userRole} ${session.user.name}`,
+                    // Handed over, it's handed in as it stands (34a-3).
+                    handedInAt: new Date(),
                 }
             })
 

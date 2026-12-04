@@ -731,6 +731,8 @@ model Task {
   deadline            DateTime
   /// Its extension once extended, the date that counts (LATER_CHANGES_PLAN.md §7.34, 34a-2).
   extendedTo          DateTime?
+  /// When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
+  handedInAt          DateTime?
   difficulty          Int               @default(0)
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?
@@ -1057,6 +1059,8 @@ model Obligation {
   deadline           DateTime
   // An extension, beside the deadline as set (LATER_CHANGES_PLAN.md §7.34, 34a-1).
   extendedTo         DateTime?
+  // When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
+  handedInAt         DateTime?
   difficulty         Int                  @default(0)
   status             String
   attachments        String?
