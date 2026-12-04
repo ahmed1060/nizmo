@@ -22,7 +22,7 @@ export function named(locale: Locale, person: { name: string; nameAr?: string | 
 }
 
 /** The kinds the page lists, in the order its filter offers them. */
-export const REQUEST_KINDS = ["internal", "dayOff", "permission", "mission", "missingPunch", "overtime", "phone", "flagged", "nameChange", "role", "salaryAdvance"] as const
+export const REQUEST_KINDS = ["internal", "dayOff", "permission", "mission", "missingPunch", "overtime", "phone", "flagged", "nameChange", "role", "salaryAdvance", "moreTime"] as const
 export type RequestKind = typeof REQUEST_KINDS[number]
 
 export type RequestsTab = "mine" | "review"
@@ -71,6 +71,20 @@ export type FeedRow = {
     role?: RoleFacts
     /** A salary advance's own facts (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449). */
     salaryAdvance?: SalaryAdvanceFacts
+    /** More time asked for (LATER_CHANGES_PLAN.md §7.34, 34b-1). Its `what` is the work's title; its `detail`, the reason. */
+    moreTime?: MoreTimeFacts
+}
+
+export type MoreTimeFacts = {
+    days: number
+    /** Which piece of work: an obligation, or a task (34b-2). */
+    item: "OBLIGATION" | "TASK"
+    itemId: string
+    /** Its deadline as set. */
+    deadline: string
+    /** Once approved, the date it was extended to. */
+    extendedTo: string | null
+    rejectionReason: string | null
 }
 
 export type DayOffFacts = {

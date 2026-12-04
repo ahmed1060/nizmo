@@ -4401,6 +4401,12 @@ a.ui-row:focus-visible {
 .ui-text-link:hover {
   text-decoration-thickness: 2px;
 }
+/* A link that is a detail's value, such as a request for more time's
+   obligation (LATER_CHANGES_PLAN.md §7.34, 34b-1): a title may be long, so it
+   wraps as the value does. */
+.ui-details .ui-text-link {
+  white-space: normal;
+}
 .ui-text-link:focus-visible {
   outline: 2px solid var(--brand-text);
   outline-offset: 2px;

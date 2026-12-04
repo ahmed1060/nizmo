@@ -1398,7 +1398,118 @@ const salaryAdvance: Source = {
     },
 }
 
-const SOURCES: Source[] = [internal, dayOff, permission, mission, missingPunch, overtime, phone, flagged, nameChange, role, salaryAdvance]
+// --- More time: asked for on one's own obligation past its deadline (LATER_CHANGES_PLAN.md §7.34, 34b-1)
+
+/** Decided or withdrawn. */
+const MORE_TIME_ENDED = ["APPROVED", "REJECTED", "WITHDRAWN"]
+
+/**
+ * Which requests for more time this person has on a tab: Mine is their own;
+ * To review is everyone else's in their company, for whoever holds Extend
+ * obligations' deadlines there, a team's reaching their team's people's. The
+ * Super Admin's, every company's, or the one they picked. Null when they have
+ * none there.
+ */
+export function moreTimeWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId">): Record<string, any> | null {
+    if (!sessionHasModule({ user: v }, "OBLIGATIONS")) return null
+    let where: Record<string, any>
+    if (q.tab === "mine") {
+        if (v.role === "SUPER_ADMIN") return null
+        where = { userId: v.id, status: q.show === "done" ? { in: MORE_TIME_ENDED } : "PENDING" }
+    } else {
+        if (v.role === "SUPER_ADMIN") {
+            where = q.companyId ? { companyId: q.companyId } : {}
+        } else {
+            const reach = grantFor(v, "obligations.extend")
+            if (!reach || !v.companyId) return null
+            where = { companyId: v.companyId }
+            if (reach === "TEAM") and(where, { user: teamMemberWhere(v.id) })
+        }
+        // Their own are on Mine.
+        where.userId = q.personId ? (q.personId === v.id ? { in: [] } : q.personId) : { not: v.id }
+        where.status = q.show === "done" ? { in: DECIDED } : "PENDING"
+    }
+    where.obligationId = { not: null }
+    if (q.search) and(where, { OR: [{ reason: { contains: q.search, mode: "insensitive" } }, { obligation: { title: { contains: q.search, mode: "insensitive" } } }] })
+    return where
+}
+
+type MoreTimeRequest = {
+    id: string
+    userId: string
+    obligationId: string | null
+    days: number
+    reason: string
+    status: string
+    decidedAt: Date | null
+    rejectionReason: string | null
+    extendedTo: Date | null
+    withdrawnAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    user: PersonNames & { teamLeaderId: string | null }
+    obligation: { title: string; deadline: Date; companyId: string | null; assignees: { id: string; teamLeaderId: string | null }[] } | null
+}
+
+/**
+ * A request for more time as a row: whoever asked may withdraw it while it
+ * waits; whoever holds Extend obligations' deadlines over its obligation may
+ * decide it then, never their own (DeadlineRequestService.decide).
+ */
+export function moreTimeRow(v: Viewer, r: MoreTimeRequest): FeedRow {
+    const waits = r.status === "PENDING"
+    const asked = r.createdAt.toISOString()
+    const ended = (r.decidedAt ?? r.withdrawnAt ?? r.updatedAt).toISOString()
+    const team = r.obligation?.assignees.some(a => a.id === v.id || a.teamLeaderId === v.id) ?? false
+    const reach = v.role === "SUPER_ADMIN" ? "COMPANY" : grantFor(v, "obligations.extend")
+    const mayDecide = waits && r.userId !== v.id && (reach === "COMPANY" || (reach === "TEAM" && team))
+    return {
+        kind: "moreTime",
+        id: r.id,
+        who: personOf(r.userId, r.user),
+        what: r.obligation?.title ?? "",
+        detail: r.reason,
+        asked,
+        started: null,
+        finished: waits ? null : ended,
+        status: r.status,
+        sortAt: waits ? asked : ended,
+        mayDecide,
+        mayDelete: false,
+        mayWithdraw: waits && r.userId === v.id,
+        moreTime: {
+            days: r.days,
+            item: "OBLIGATION",
+            itemId: r.obligationId ?? "",
+            deadline: (r.obligation?.deadline ?? r.createdAt).toISOString(),
+            extendedTo: r.extendedTo ? r.extendedTo.toISOString() : null,
+            rejectionReason: r.rejectionReason,
+        },
+    }
+}
+
+const moreTime: Source = {
+    kind: "moreTime",
+    where: moreTimeWhere,
+    list: (v, q, where, take) => {
+        return Promise.all([
+            prisma.deadlineRequest.findMany({
+                where,
+                orderBy: feedOrder(q.show),
+                take,
+                select: {
+                    id: true, userId: true, obligationId: true, days: true, reason: true, status: true,
+                    decidedAt: true, rejectionReason: true, extendedTo: true, withdrawnAt: true, createdAt: true, updatedAt: true,
+                    user: { select: { ...NAMES.select, teamLeaderId: true } },
+                    obligation: { select: { title: true, deadline: true, companyId: true, assignees: { select: { id: true, teamLeaderId: true } } } },
+                },
+            }),
+            prisma.deadlineRequest.count({ where }),
+        ]).then(([rows, total]) => ({ rows: rows.map(r => moreTimeRow(v, r)), total }))
+    },
+}
+
+const SOURCES: Source[] = [internal, dayOff, permission, mission, missingPunch, overtime, phone, flagged, nameChange, role, salaryAdvance, moreTime]
 
 // --- The page --------------------------------------------------------
 

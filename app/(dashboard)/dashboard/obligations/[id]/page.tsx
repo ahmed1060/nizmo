@@ -42,6 +42,7 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
     })
 
     if (!obligation) return <ObligationNotFound />
+    const id = obligation.id
 
     // Company isolation — this page previously had no access check at all,
     // not even the employee-assignment restriction Task's page has.
@@ -76,6 +77,9 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         obligation.status = 'IN_PROGRESS'
     }
 
+    // Whether one of this person's requests for more time on it waits (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+    const moreTimeAsked = !!session && (await prisma.deadlineRequest.count({ where: { obligationId: id, userId: session.user.id, status: "PENDING" } })) > 0
+
     // eslint-disable-next-line react-hooks/purity -- server-rendered once per request
     const now = Date.now()
     return <ObligationDetailClient
@@ -94,5 +98,6 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         comments={await ObligationCommentService.list(obligation.id, session).catch(() => null)}
         // Its history beside them (33d-2), for the same people.
         history={await ObligationHistoryService.list(obligation.id, session).catch(() => null)}
+        moreTimeAsked={moreTimeAsked}
     />
 }

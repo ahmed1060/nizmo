@@ -172,6 +172,8 @@ export const PERMISSIONS = {
     "obligations.move":         { code: 104, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // Extending one's deadline once it has passed (LATER_CHANGES_PLAN.md §7.34, 34a-1).
     "obligations.extend":       { code: 105, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
+    // Asking for more time on one's own, past its deadline (LATER_CHANGES_PLAN.md §7.34, 34b-1).
+    "obligations.ask_time":     { code: 107, module: "OBLIGATIONS", scopes: OWN, personal: true },
     "obligations.approve":      { code: 77, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.delete":       { code: 78, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // Rating an obligation's people once it's done, as tasks.rate (LATER_CHANGES_PLAN.md §7.6).
@@ -388,6 +390,9 @@ export type Permission = keyof typeof PERMISSIONS
  * Nor for attendance.manage_terminals (code 66, ATTENDANCE_PLAN.md §17.10,
  * PR 277), for the same reason, nor attendance.approve_missions (code 67,
  * §6.10, PR 283).
+ *
+ * Nor for obligations.ask_time (code 107, LATER_CHANGES_PLAN.md §7.34,
+ * 34b-1): no role holds it until a company gives it.
  *
  * Nor for tax.view (code 68, CLIENT_PORTAL_PLAN.md §9, PR 311): no role
  * already there holds it until its own migration gives it. Nor for

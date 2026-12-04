@@ -14,6 +14,13 @@ import type { Locale } from "@/lib/translations"
  * the same English, the screen's Arabic.
  */
 export const SENTENCES_AR: Record<string, string> = {
+    "This request was already decided or withdrawn": "بُتّ في هذا الطلب أو سُحب بالفعل.",
+    "Your own request is decided by someone else": "يبتّ في الطلب شخص غير صاحبه.",
+    "You may not decide this request": "لا يمكن البت في هذا الطلب.",
+    "A decision is APPROVE, REJECT or WITHDRAW": "القرار إما APPROVE أو REJECT أو WITHDRAW.",
+    "More time is already asked for on it": "طُلبت مهلة إضافية عليه بالفعل.",
+    "A reason of up to 500 characters is needed": "يلزم ذكر سبب لا يتجاوز ٥٠٠ حرف.",
+    "You may not ask for more time on this obligation": "لا يمكن طلب مهلة إضافية على هذا الالتزام.",
     "A built-in role keeps its name and base role, and cannot be deleted": "يحتفظ الدور المدمج باسمه ودوره الأساسي، ولا يمكن حذفه.",
     "A client with this name already exists": "يوجد عميل بهذا الاسم بالفعل.",
     "A company must keep at least one Admin at work. Give its Admin role to someone else first.": "يجب أن يبقى في الشركة مسؤول واحد على الأقل على رأس العمل. يُرجى إسناد دور المسؤول إلى شخص آخر أولًا.",

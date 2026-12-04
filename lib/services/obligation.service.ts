@@ -135,14 +135,14 @@ export async function makeRepeat(db: Db, obl: { id: string; title: string; descr
  * (LATER_CHANGES_PLAN.md §7.33, 33a); `tell` leaves out whoever handed it
  * in. Never the Super Admin.
  */
-async function approversOf(db: Db, companyId: string, people: { id: string; teamLeaderId: string | null }[]): Promise<string[]> {
+export async function approversOf(db: Db, companyId: string, people: { id: string; teamLeaderId: string | null }[], permission: "obligations.approve" | "obligations.extend" = "obligations.approve"): Promise<string[]> {
     const leaders = [...new Set(people.map(p => p.teamLeaderId).filter((id): id is string => !!id))]
     const rows = await db.user.findMany({
         where: {
             companyId,
             OR: [
-                { AND: [holdersOf("obligations.approve", "COMPANY"), { id: { notIn: people.map(p => p.id) } }] },
-                ...(leaders.length > 0 ? [{ id: { in: leaders }, ...holdersOf("obligations.approve", "TEAM") }] : []),
+                { AND: [holdersOf(permission, "COMPANY"), { id: { notIn: people.map(p => p.id) } }] },
+                ...(leaders.length > 0 ? [{ id: { in: leaders }, ...holdersOf(permission, "TEAM") }] : []),
             ],
         },
         select: { id: true },
@@ -156,6 +156,67 @@ async function tell(db: Db, people: string[], actorId: string, type: string, key
     if (told.length === 0) return
     const { NotificationService } = await import("./notification.service")
     await NotificationService.notifyMany(told, type, { key: key as never, params }, relatedId ?? undefined, db)
+}
+
+/** An obligation as extending it reads it, under its lock (LATER_CHANGES_PLAN.md §7.34). */
+export type ExtendableObligation = NonNullable<Awaited<ReturnType<typeof lockedForExtending>>>
+
+/** Takes the obligation's lock, then reads it as extending it needs. */
+export async function lockedForExtending(tx: Db, id: string) {
+    await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+    return tx.obligation.findUnique({
+        where: { id },
+        select: {
+            id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true,
+            company: { select: { timezone: true } },
+            assignees: { select: { id: true, teamLeaderId: true } },
+        },
+    })
+}
+
+/**
+ * Extends an obligation whose lock the caller holds, after checking who may:
+ * Extend deadline (34a-1), and an approved request for more time (34b-1).
+ * While it's Pending or In progress and the date that counts has passed, by
+ * whole days from today at the deadline's time on the company's clock. One
+ * write that holds only while nobody extended or moved it meanwhile; its people
+ * told, never whoever extended it, nor those `quiet` names (told otherwise);
+ * an audit line with the days, the new date and the reason. The new date.
+ */
+export async function extendLocked(tx: Db, current: ExtendableObligation, how: {
+    days: number; reason: string; actorId: string; superAdmin: boolean; quiet?: string[]; requestId?: string
+}): Promise<Date> {
+    if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
+    const now = new Date()
+    if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
+
+    const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+    const to = extendedDeadline(current, how.days, timeZone, now)
+    // Held by the lock; the guard stays, for anything that writes without taking it.
+    const moved = await tx.obligation.updateMany({
+        where: { id: current.id, extendedTo: current.extendedTo, status: current.status },
+        data: { extendedTo: to },
+    })
+    if (moved.count === 0) throw new Error("OBLIGATION_CHANGED")
+    const told = current.assignees.map(a => a.id).filter(person => person !== how.actorId && !(how.quiet ?? []).includes(person))
+    if (told.length > 0) {
+        const { NotificationService } = await import("./notification.service")
+        await NotificationService.notifyMany(told, "OBLIGATION_EXTENDED",
+            { key: "notice_obligation_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
+            current.id, tx)
+    }
+    const { AuditLogService } = await import("./audit-log.service")
+    await AuditLogService.log("EXTEND_OBLIGATION", "OBLIGATION", current.id, {
+        tx,
+        userId: how.superAdmin ? null : how.actorId,
+        superAdminId: how.superAdmin ? how.actorId : null,
+        details: {
+            days: how.days, from: countingDeadline(current).toISOString(), to: to.toISOString(),
+            ...(how.reason ? { reason: how.reason } : {}),
+            ...(how.requestId ? { requestId: how.requestId } : {}),
+        },
+    })
+    return to
 }
 
 export class ObligationService {
@@ -249,46 +310,13 @@ export class ObligationService {
         return prisma.$transaction(async (tx) => {
             // Read, checked and written under the obligation's lock, as an update is: one reassigned
             // or moved meanwhile is checked, and told, as it now is (review on PR 477).
-            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
-            const current = await tx.obligation.findUnique({
-                where: { id },
-                select: {
-                    id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true,
-                    company: { select: { timezone: true } },
-                    assignees: { select: { id: true, teamLeaderId: true } },
-                },
-            })
+            const current = await lockedForExtending(tx, id)
             if (!current) throw new Error("OBLIGATION_NOT_FOUND")
             const superAdmin = session.user.role === "SUPER_ADMIN"
             if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
             if (!superAdmin && (!can(session.user, "obligations.extend")
                 || (scopesToTeam(session.user, "obligations.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
-            if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
-            const now = new Date()
-            if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
-
-            const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
-            const to = extendedDeadline(current, days, timeZone, now)
-            // Held by the lock; the guard stays, for anything that writes without taking it.
-            const moved = await tx.obligation.updateMany({
-                where: { id, extendedTo: current.extendedTo, status: current.status },
-                data: { extendedTo: to },
-            })
-            if (moved.count === 0) throw new Error("OBLIGATION_CHANGED")
-            const told = current.assignees.map(a => a.id).filter(person => person !== userId)
-            if (told.length > 0) {
-                const { NotificationService } = await import("./notification.service")
-                await NotificationService.notifyMany(told, "OBLIGATION_EXTENDED",
-                    { key: "notice_obligation_extended" as never, params: { title: current.title, date: { date: `${calendarDateStr(to, timeZone)}T00:00:00.000Z` } } },
-                    id, tx)
-            }
-            const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log("EXTEND_OBLIGATION", "OBLIGATION", id, {
-                tx,
-                userId: superAdmin ? null : userId,
-                superAdminId: superAdmin ? userId : null,
-                details: { days, from: countingDeadline(current).toISOString(), to: to.toISOString(), ...(reason ? { reason } : {}) },
-            })
+            const to = await extendLocked(tx, current, { days, reason, actorId: userId, superAdmin })
             return { id, extendedTo: to }
         })
     }
