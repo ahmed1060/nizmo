@@ -6,6 +6,7 @@ import AccessDenied from "@/components/AccessDenied"
 import { accountRefusal } from "@/lib/account-refusal"
 import ObligationDetailClient, { ObligationNotFound } from "./client"
 import { RatingService } from "@/lib/services/rating.service"
+import { ObligationService } from "@/lib/services/obligation.service"
 
 export default async function ObligationDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -65,13 +66,10 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         creatorUnknown = true
     }
 
-    // Auto-update status to IN_PROGRESS if viewed by any assignee
+    // Opened by its person, a Pending one moves to In progress, with an
+    // audit log, once (LATER_CHANGES_PLAN.md §7.33, 33c-4).
     const isAssignee = obligation.assignees.some(u => u.id === userId)
-    if (obligation.status === 'PENDING' && isAssignee) {
-        await prisma.obligation.update({
-            where: { id: obligation.id },
-            data: { status: 'IN_PROGRESS' }
-        })
+    if (obligation.status === 'PENDING' && isAssignee && await ObligationService.opened(obligation.id, session)) {
         obligation.status = 'IN_PROGRESS'
     }
 
