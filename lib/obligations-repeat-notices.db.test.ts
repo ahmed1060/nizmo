@@ -151,6 +151,43 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         expect(await Obligations.processRecurrentObligations()).toEqual([])
     })
 
+    // A series behind catches up in the same run (LATER_CHANGES_PLAN.md §7.39).
+    const series = async (title: string) => (await db.query(
+        `SELECT id, deadline, status FROM "Obligation" WHERE title = $1 ORDER BY deadline`, [title])).rows
+    it("catches a series that fell behind up to today in one run, each missed one Pending, its people told once", async () => {
+        await clean()
+        await put("daily behind", { recurrence: "DAILY", status: "PENDING", deadline: inDays(-5), people: ["e1", "e2"], createdById: "a1" })
+        const results = await Obligations.processRecurrentObligations()
+        const all = await series("daily behind")
+        // The five days missed, and the one ahead.
+        expect(all).toHaveLength(7)
+        const newest = all[all.length - 1]
+        expect(newest.deadline.getTime()).toBeGreaterThan(Date.now())
+        for (const row of all.slice(1, -1)) expect(row.deadline.getTime()).toBeLessThanOrEqual(Date.now())
+        expect(all.slice(1).every(r => r.status === "PENDING")).toBe(true)
+        // Each made from the one before it, for the same people.
+        for (let i = 1; i < all.length; i++) expect((await nextOf(all[i - 1].id)).map(r => r.id)).toEqual([all[i].id])
+        expect((await nextOf(all[3].id))[0]).toMatchObject({ createdById: "a1", people: ["e1", "e2"] })
+        // One line per series, and one notice each, on the newest.
+        expect(results).toEqual([{ originalId: "daily behind", nextId: newest.id }])
+        expect(await toldOf("notice_obligation_given")).toHaveLength(2)
+        expect(await told(newest.id)).toEqual(["e1 OBLIGATION_ASSIGNED notice_obligation_given", "e2 OBLIGATION_ASSIGNED notice_obligation_given"])
+        // Caught up: nothing more tonight.
+        expect(await Obligations.processRecurrentObligations()).toEqual([])
+    })
+
+    it("makes at most 31 of a series in one run, the rest on the next", async () => {
+        await clean()
+        await put("far behind", { recurrence: "DAILY", status: "PENDING", deadline: inDays(-40), people: ["e1"] })
+        await Obligations.processRecurrentObligations()
+        expect(await series("far behind")).toHaveLength(32)
+        await Obligations.processRecurrentObligations()
+        const all = await series("far behind")
+        expect(all).toHaveLength(42)
+        expect(all[all.length - 1].deadline.getTime()).toBeGreaterThan(Date.now())
+        expect(await Obligations.processRecurrentObligations()).toEqual([])
+    })
+
     it("matches one made before the link by its title, company and next deadline", async () => {
         await clean()
         const past = inDays(-1)
