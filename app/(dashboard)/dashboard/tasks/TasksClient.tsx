@@ -1,4 +1,5 @@
 'use client'
+import { countingDeadline } from '@/lib/deadline-extension'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -38,6 +39,8 @@ type TaskRow = {
     title: string
     status: string
     deadline: string | Date
+    /** Its extension, once extended: the date that counts (§7.34, 34a-2). */
+    extendedTo?: string | Date | null
     createdAt: string | Date
     updatedAt: string | Date
     /** Who approved, completed or rejected it. */
@@ -66,7 +69,6 @@ const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 
 /** Statuses that a task past its deadline is overdue in. */
 const OPEN = ['PENDING', 'IN_PROGRESS']
 
-const time = (d: string | Date) => new Date(d).getTime()
 
 /**
  * The Tasks list (DESIGN.md §5.4): the tasks this person sees, a table on
@@ -140,7 +142,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     }, [highlightId, highlightShown])
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
-    const overdue = (task: TaskRow) => OPEN.includes(task.status) && time(task.deadline) < now
+    const overdue = (task: TaskRow) => OPEN.includes(task.status) && countingDeadline(task).getTime() < now
     const mine = (task: TaskRow) => task.assignees.some(a => a.id === currentUserId)
     // What they're paid for a task they share with others.
     const myCost = (task: TaskRow) => {
@@ -166,7 +168,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     const decidedBy = (task: TaskRow) => ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status) && task.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
         : null
-    const due = (task: TaskRow) => <DueDate overdue={overdue(task)}><SafeDate date={task.deadline} locale={locale} format="short" /></DueDate>
+    const due = (task: TaskRow) => <DueDate overdue={overdue(task)}><SafeDate date={countingDeadline(task)} locale={locale} format="short" /></DueDate>
     // What's next for whoever it's for: starting it, going on with it.
     const action = (task: TaskRow) => {
         const label = !mine(task) ? t('view_task') : task.status === 'PENDING' ? t('start_task') : task.status === 'IN_PROGRESS' ? t('continue_task') : t('open_task')

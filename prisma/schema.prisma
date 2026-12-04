@@ -729,6 +729,8 @@ model Task {
   description         String
   status              TaskStatus
   deadline            DateTime
+  /// Its extension once extended, the date that counts (LATER_CHANGES_PLAN.md §7.34, 34a-2).
+  extendedTo          DateTime?
   difficulty          Int               @default(0)
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?

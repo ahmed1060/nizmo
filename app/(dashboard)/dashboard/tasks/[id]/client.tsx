@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
 import SafeDate from '@/components/SafeDate'
 import DiffViewer from '@/components/DiffViewer'
@@ -36,6 +36,9 @@ import { parseTaskLocation } from '@/lib/task-place'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { RECEIPT_ACCEPT, RECEIPTS_FOLDER } from '@/lib/task-costs'
 import type { TranslationKey } from '@/lib/translations'
+import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
+import { countingDeadline, mayExtend } from '@/lib/deadline-extension'
+import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -195,11 +198,17 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         return lastEdit?.changes ?? null
     }, [task.comments])
 
-    // Past its deadline and not yet done. Moved on at the deadline, so a page
-    // left open across it locks then (lib/useDeadlineClock.ts).
-    const deadlineAt = new Date(task.deadline).getTime()
+    // Past the date that counts, its extension once there is one, and not yet
+    // done. Moved on at it, so a page left open across it locks then
+    // (lib/useDeadlineClock.ts; §7.34, 34a-2).
+    const deadlineAt = countingDeadline(task).getTime()
     const clock = useDeadlineClock(deadlineAt, now)
     const isOverdue = deadlineAt < clock && ['PENDING', 'IN_PROGRESS'].includes(task.status)
+    // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-2).
+    const mayExtendThis = can('tasks.extend')
+        && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
+        && mayExtend(task, new Date(clock))
+    const [extending, setExtending] = useState(false)
     // Past it, whoever does it adds nothing more to it and takes nothing off
     // it, and is told to see whoever assigned it. Each block is told so, rather
     // than a click anywhere on the page caught by the words on what was clicked.
@@ -939,7 +948,13 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
             <Card
                 title={t('task_details')}
-                actions={menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', task.title)} tooltip={t('ui_more_actions')} items={menu} />}
+                actions={(mayExtendThis || menu.length > 0) && (
+                    // Together at the end, beside each other, not spread across the head.
+                    <div className="ui-card-actions">
+                        {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
+                        {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', task.title)} tooltip={t('ui_more_actions')} items={menu} />}
+                    </div>
+                )}
             >
                 {task.description && <p className="ui-prose" dir="auto">{task.description}</p>}
                 <Details items={[
@@ -952,7 +967,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     // A client's location is named with its client already.
                     ...(task.client?.name && !place?.ofClient ? [{ label: t('client_label'), value: <bdi>{clientName(task.client, locale)}</bdi> }] : []),
                     { label: t('assigned_by'), value: creatorName ? <bdi>{creatorName}</bdi> : t('role_super_admin') },
-                    { label: t('deadline_label'), value: <DueDate overdue={isOverdue}><SafeDate date={task.deadline} locale={locale} /></DueDate> },
+                    // Only the date that counts is held on one line, with its overdue mark; the line may wrap between the two.
+                    { label: t('deadline_label'), value: task.extendedTo ? <>
+                        <SafeDate date={task.deadline} locale={locale} />
+                        {locale === 'ar' ? ' ' : ', '}{t('obligation_deadline_extended_to').split('{date}')[0]}<DueDate overdue={isOverdue}><SafeDate date={task.extendedTo} locale={locale} /></DueDate>{t('obligation_deadline_extended_to').split('{date}')[1]}
+                    </> : <DueDate overdue={isOverdue}><SafeDate date={task.deadline} locale={locale} /></DueDate> },
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(task.status, !!task.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, task.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: names.length ? <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> : t('no_assignee') },
@@ -1111,6 +1130,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 onRevert={() => action.run('revert', handleRevert)}
                 isReverting={isReverting}
             />
+            {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
+            {mayExtendThis && extending && (
+                <ExtendDeadlineDialog item={task} endpoint={() => `/api/tasks/${task.id}/extend`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
+                    now={clock} open={extending} onClose={() => setExtending(false)} />
+            )}
         </Page>
     )
 }
@@ -1145,10 +1169,15 @@ function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
                                 <Button size="sm" variant="quiet" icon={TrashIcon} onClick={() => onDeleteNote(log.date)}>{t('delete')}</Button>
                             )}
                         </div>
-                        {/* An edit has no words of its own: it's said as one. */}
+                        {/* An edit and an extension have no words of their own: each is said as one;
+                            an extension with its new date and the reason given (§7.34, 34a-2). */}
                         {log.text
                             ? <p className="ui-note-text" dir="auto">{log.text}</p>
-                            : log.type === 'TASK_EDITED' && <p className="ui-note-text ui-hint">{t('task_log_edited')}</p>}
+                            : log.type === 'TASK_EDITED' ? <p className="ui-note-text ui-hint">{t('task_log_edited')}</p>
+                            : log.type === 'TASK_EXTENDED' && <>
+                                <p className="ui-note-text">{t('task_log_extended').split('{date}')[0]}<SafeDate date={log.to} locale={locale} />{t('task_log_extended').split('{date}')[1]}</p>
+                                {log.reason && <p className="ui-note-text" dir="auto">{t('obligation_history_reason').split('{reason}')[0]}<bdi>{log.reason}</bdi>{t('obligation_history_reason').split('{reason}')[1]}</p>}
+                            </>}
                     </li>
                 ))}
             </ol>

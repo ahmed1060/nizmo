@@ -57,3 +57,22 @@ describe("the new date", () => {
         for (const bad of [0, 31, 2.5, -1, "x", null, undefined]) expect(extendDaysOf(bad), String(bad)).toBeNull()
     })
 })
+
+describe("the date that counts, in a query", () => {
+    const now = new Date("2026-12-04T12:00:00Z")
+    const later = new Date("2026-12-11T00:00:00Z")
+    it("is past: the deadline while not extended, else the extension", async () => {
+        const { pastCounting } = await import("./deadline-extension")
+        expect(pastCounting(now)).toEqual({ OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }] })
+    })
+    it("is within a week the same way", async () => {
+        const { countingWithin } = await import("./deadline-extension")
+        expect(countingWithin(now, later)).toEqual({ OR: [{ extendedTo: null, deadline: { gte: now, lt: later } }, { extendedTo: { gte: now, lt: later } }] })
+    })
+    it("orders nearest first", async () => {
+        const { byCountingDeadline } = await import("./deadline-extension")
+        const a = { id: "a", deadline: "2026-12-01T00:00:00Z", extendedTo: "2026-12-09T00:00:00Z" }
+        const b = { id: "b", deadline: "2026-12-05T00:00:00Z", extendedTo: null }
+        expect(byCountingDeadline([a, b]).map(x => x.id)).toEqual(["b", "a"])
+    })
+})

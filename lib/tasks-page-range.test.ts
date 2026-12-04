@@ -63,9 +63,15 @@ describe("what the Tasks list is sent", () => {
 
 describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
     it("is the query's for a sort it can say, the id after, on the page asked for", async () => {
-        expect(await open({ sortBy: "deadline", sortOrder: "desc", page: "2" }, 25)).toBe("shown")
-        expect(state.args.orderBy).toEqual([{ deadline: "desc" }, { id: "asc" }])
+        expect(await open({ sortBy: "createdAt", sortOrder: "desc", page: "2" }, 25)).toBe("shown")
+        expect(state.args.orderBy).toEqual([{ createdAt: "desc" }, { id: "asc" }])
         expect([state.args.skip, state.args.take]).toEqual([10, 10])
+    })
+
+    it("by deadline, goes by the date that counts: the page's rows fetched by their ids (§7.34, 34a-2)", async () => {
+        expect(await open({ sortBy: "deadline", sortOrder: "desc" }, 1)).toBe("shown")
+        expect(state.args.where).toEqual({ id: { in: ["r1"] } })
+        expect(state.args.orderBy).toBeUndefined()
     })
 
     it("In progress first, the page's rows fetched by their ids", async () => {

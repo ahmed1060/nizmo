@@ -144,7 +144,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, deadline: true,
+        id: true, title: true, status: true, deadline: true, extendedTo: true,
         createdAt: true, updatedAt: true, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
@@ -164,6 +164,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
             keys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
             byIds: ids => (prisma.task as any).findMany({ where: { id: { in: ids } }, select: shown }),
             ordered: orderBy => (prisma.task as any).findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
+            // By the date that counts, the one shown: its extension once extended (§7.34, 34a-2).
+            dueKeys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, deadline: true, extendedTo: true } }),
         }),
         (prisma.task as any).count({ where: whereClause })
     ])

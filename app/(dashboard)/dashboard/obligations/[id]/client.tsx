@@ -25,7 +25,7 @@ import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { useLive } from '@/components/LiveUpdates'
 import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
 import ObligationComments, { type ObligationCommentView, type ObligationHistoryView } from '@/components/obligations/ObligationComments'
-import ExtendDeadlineDialog from '@/components/obligations/ExtendDeadlineDialog'
+import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
 import { countingDeadline, mayExtend } from '@/lib/deadline-extension'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
@@ -445,10 +445,13 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
             <Card
                 title={t('obligation_details')}
-                actions={(mayExtendThis || menu.length > 0) && <>
-                    {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
-                    {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', obligation.title)} tooltip={t('ui_more_actions')} items={menu} />}
-                </>}
+                actions={(mayExtendThis || menu.length > 0) && (
+                    // Together at the end, beside each other, not spread across the head.
+                    <div className="ui-card-actions">
+                        {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
+                        {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', obligation.title)} tooltip={t('ui_more_actions')} items={menu} />}
+                    </div>
+                )}
             >
                 {obligation.description && <p className="ui-prose" dir="auto">{obligation.description}</p>}
                 <Details items={[
@@ -586,7 +589,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
             {mayExtendThis && extending && (
-                <ExtendDeadlineDialog obligation={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
+                <ExtendDeadlineDialog item={obligation} endpoint={() => `/api/obligations/${obligation.id}/extend`} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={extending} onClose={() => setExtending(false)} />
             )}
 

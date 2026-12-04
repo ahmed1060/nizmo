@@ -58,8 +58,8 @@ async function page(o: ReturnType<typeof obligation>, { extend = true, reach = "
 }
 
 async function dialog(o: ReturnType<typeof obligation>) {
-    const { default: ExtendDeadlineDialog } = await import("@/components/obligations/ExtendDeadlineDialog")
-    return renderToStaticMarkup(h(Fragment, null, h(ExtendDeadlineDialog, { obligation: o, timeZone: "Africa/Cairo", now: NOW, open: true, onClose: () => {} })))
+    const { default: ExtendDeadlineDialog } = await import("@/components/ExtendDeadlineDialog")
+    return renderToStaticMarkup(h(Fragment, null, h(ExtendDeadlineDialog, { item: o, endpoint: () => "/api/obligations/o1/extend", timeZone: "Africa/Cairo", now: NOW, open: true, onClose: () => {} })))
 }
 
 describe("Extend deadline on an obligation's page", () => {
@@ -71,6 +71,11 @@ describe("Extend deadline on an obligation's page", () => {
         expect(await page(obligation({ extendedTo: "2026-10-29T07:00:00Z" }))).toContain("obligation_extend_button")
         for (const status of ["PENDING_CONFIRMATION", "APPROVED", "REJECTED", "COMPLETED"])
             expect(await page(obligation({ status })), status).not.toContain("obligation_extend_button")
+    })
+
+    it("sits with the card's menu at the end of its head, not spread across it", async () => {
+        // The button, then the menu's, both in the one group.
+        expect(await page(obligation())).toMatch(/<div class="ui-card-actions"><button[^>]*>(?:(?!<\/div>).)*?obligation_extend_button<\/button><button[^>]*ui-menu-/)
     })
 
     it("is for whoever holds the permission over it: a team's reaches the team's only", async () => {

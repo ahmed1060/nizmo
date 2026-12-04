@@ -45,3 +45,18 @@ export function extendedDeadline(item: Dated, days: number, timeZone: string, no
     const guess = wall - offsetMsIn(new Date(wall), timeZone)
     return new Date(wall - offsetMsIn(new Date(guess), timeZone))
 }
+
+/** Where the date that counts is before `now`: for a query on tasks or obligations. */
+export function pastCounting(now: Date) {
+    return { OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }] }
+}
+
+/** Where the date that counts is from `from` up to, not on, `to`. */
+export function countingWithin(from: Date, to: Date) {
+    return { OR: [{ extendedTo: null, deadline: { gte: from, lt: to } }, { extendedTo: { gte: from, lt: to } }] }
+}
+
+/** Nearest date that counts first. */
+export function byCountingDeadline<T extends Dated>(items: T[]): T[] {
+    return [...items].sort((a, b) => countingDeadline(a).getTime() - countingDeadline(b).getTime())
+}

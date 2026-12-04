@@ -137,7 +137,7 @@ describe("a task's page", () => {
 
     it("is given each name in Arabic, and who assigned it in both", () => {
         const server = read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")
-        expect(server).toContain("select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true }")
+        expect(server).toContain("select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }")
         expect(server).toContain("place: { select: { name: true, latitude: true, longitude: true, client: { select: { name: true, nameAr: true } } } },")
         expect(server).toContain("select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true }")
         expect(server).toContain("creator={creator}")

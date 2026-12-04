@@ -30,6 +30,8 @@ describe("permission codes", () => {
         "obligations.move": 104,
         // Extending an obligation's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1).
         "obligations.extend": 105,
+        // Extending a task's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-2).
+        "tasks.extend": 106,
         "obligations.view": 23, "records.view": 25, "records.contribute": 26,
         "records.edit": 27, "records.delete": 28, "clients.view": 29, "costs.view": 31,
         "dayoff.view": 32, "dayoff.approve": 33, "dayoff.adjust_credit": 34,

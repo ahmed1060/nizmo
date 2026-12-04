@@ -360,6 +360,9 @@ export const SENTENCES_AR: Record<string, string> = {
     "Its deadline hasn't passed yet": "لم يحِن الموعد النهائي بعد.",
     "Only a pending or in-progress obligation can be extended": "التمديد متاح للالتزام المعلق أو قيد التنفيذ فقط.",
     "It changed meanwhile; please reload it": "تغيّر الالتزام في الأثناء؛ يُرجى إعادة تحميله.",
+    "You may not extend this task's deadline": "لا يمكن تمديد موعد هذه المهمة بهذه الصلاحيات.",
+    "Only a pending or in-progress task can be extended": "التمديد متاح للمهمة المعلقة أو قيد التنفيذ فقط.",
+    "The task changed meanwhile; please reload it": "تغيّرت المهمة في الأثناء؛ يُرجى إعادة تحميلها.",
     "Only whoever wrote a comment may delete it": "لا يحذف التعليق إلا كاتبه.",
     "That comment isn't there any more": "لم يعد هذا التعليق موجودًا.",
 }
