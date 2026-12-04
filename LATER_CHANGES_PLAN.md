@@ -3830,6 +3830,28 @@ the flows on a scratch database with made-up people, and the web audit:
      reaching the team's), its row, details, Approve, Reject and Withdraw.
    - The obligation's page: Ask for more time and its dialog, and the note
      while one waits.
+   **How 34b-2 is built,** on the same table and routes:
+   - `tasks.ask_time`, Ask for more time on tasks (code 108), one's own only
+     (`personal`), given to no role, as `obligations.ask_time`.
+   - Extend deadline's task step shared, as the obligation's is:
+     `lockedTaskForExtending` and `extendTaskLocked` in
+     `lib/services/task.service.ts`, used by `TaskService.extend` and by
+     approving, so the two can't read differently. Approved, the log line is
+     under whoever approved it, with the reason asked with; the audit line
+     names the request.
+   - `DeadlineRequestService.askTask(taskId, …)`: as `ask`, for a task, its
+     person holding `tasks.ask_time`, the Tasks module. `decide` and
+     `withdraw` read the request's item: a task's needs the Tasks module and
+     Extend tasks' deadlines over it; whoever may decide it is told by those
+     rules.
+   - Route: `POST /api/tasks/{id}/more-time`; deciding and withdrawing on
+     `PATCH /api/deadline-requests/{id}` as now.
+   - The Requests page: the feed's `moreTime` source reads a task's too
+     (the Tasks module, Extend tasks' deadlines, a team's reaching the
+     team's by the task's people); its details link to the task.
+   - The task's page: Ask for more time and the obligation's dialog (one
+     component, its route passed in), the note while one waits, read again
+     when a request changes.
 3. **34c:** the obligations' reminder.
 
 ### 7.35 Fake locations (To review again, last in the order)
@@ -5418,3 +5440,4 @@ today.
 - **2026-12-04:** §7.34's 34b split into two PRs (34b-1 an obligation's, with the `DeadlineRequest` table both use; 34b-2 a task's); 34b-1 planned: `obligations.ask_time` (code 107, one's own, no role holds it), asking from the obligation's page, deciding on the Requests page as a kind of its own, approving through Extend deadline's own step; notices name the obligation and the new date, not a count of days.
 - **2026-12-04:** §7.34's 34b-1, after Codex's first review on #480: its notices open the Requests page at it; To review reaches a team's request by the obligation's people, as deciding does; the obligation's page reads again when a request changes; deciding or withdrawing one needs the Obligations module; whoever may decide it is told, an extender on the obligation too, never whoever asked.
 - **2026-12-04:** §7.34's 34b-1, after Codex's second review on #480: a request for more time's notice opens the Requests page on its tab and status, Mine or To review, Waiting or Done, as a salary advance's does.
+- **2026-12-04:** §7.34's 34b-2 planned: `tasks.ask_time` (code 108, one's own, no role holds it), the task's Extend deadline step shared with approving, asking from the task's page, deciding on the Requests page as the same kind, on the same table and routes.
