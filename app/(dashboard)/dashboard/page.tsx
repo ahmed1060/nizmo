@@ -300,9 +300,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             }) : Promise.resolve(null),
             // Overdue: past deadline, not in a final state — same idea as the
             // employee "due today" list, but for this admin's whole team.
-            // Past the date that counts: its extension once extended (§7.34, 34a-2).
+            // Past the date that counts, its extension once extended (§7.34, 34a-2), and still
+            // being worked on, as the Tasks list marks overdue: one handed in or decided isn't.
             tasks ? prisma.task.findMany({
-                where: and({ ...baseWhere, status: { notIn: ['COMPLETED', 'APPROVED', 'AWAITING_RATING'] } }, pastCounting(new Date())),
+                where: and({ ...baseWhere, status: { in: ['PENDING', 'IN_PROGRESS'] } }, pastCounting(new Date())),
                 orderBy: { deadline: 'asc' },
                 take: 5,
                 select: { id: true, title: true, deadline: true, extendedTo: true, status: true }
