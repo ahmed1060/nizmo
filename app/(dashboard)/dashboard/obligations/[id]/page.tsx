@@ -7,6 +7,7 @@ import { accountRefusal } from "@/lib/account-refusal"
 import ObligationDetailClient, { ObligationNotFound } from "./client"
 import { RatingService } from "@/lib/services/rating.service"
 import { ObligationService } from "@/lib/services/obligation.service"
+import { ObligationCommentService } from "@/lib/services/obligation-comment.service"
 
 export default async function ObligationDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -85,5 +86,9 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         creatorUnknown={creatorUnknown}
         // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
         rating={userId ? await RatingService.pageFor('OBLIGATION', obligation.id, session!.user as any) : null}
+        // Its comments, oldest first (LATER_CHANGES_PLAN.md §7.33, 33d-1), as the
+        // service reads them for whoever may open it; none, and no card, for
+        // someone who sees only their own and isn't on it.
+        comments={await ObligationCommentService.list(obligation.id, session).catch(() => null)}
     />
 }

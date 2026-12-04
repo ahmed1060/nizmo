@@ -24,6 +24,7 @@ import { clientName } from '@/lib/client-list'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { useLive } from '@/components/LiveUpdates'
 import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
+import ObligationComments, { type ObligationCommentView } from '@/components/obligations/ObligationComments'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -67,7 +68,7 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null }: {
+export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -79,6 +80,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     creatorUnknown: boolean
     /** Its rating, as this person may see it (LATER_CHANGES_PLAN.md §7.6). */
     rating?: RatingPage | null
+    /** Its comments, oldest first (LATER_CHANGES_PLAN.md §7.33, 33d-1); null, and no card, for whoever may not read them. */
+    comments?: ObligationCommentView[] | null
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -502,6 +505,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                     <p className="ui-error">{t('obligation_rejected_late_msg')}</p>
                 </Card>
             )}
+
+            {/* Its comments, at the end of its page (§7.33, 33d-1). */}
+            {comments && <ObligationComments obligationId={obligation.id} comments={comments} userId={userId} />}
 
             <Dialog
                 open={rejecting}
