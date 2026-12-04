@@ -3654,6 +3654,25 @@ the flows on a scratch database with made-up people, and the web audit:
    **How 33d-2 is built:** the same card reads the obligation's audit
    lines (`UPDATE_OBLIGATION`, `REVERT_OBLIGATION`) beside its comments,
    each said in words from what 33c-4 keeps, names in the page's language.
+   - `lib/obligation-history.ts`, with no database: an audit line's
+     details into sentences. A status's change says what it was: opened
+     (`onOpening`), handed in (to Handed in), approved (from Handed in to
+     Approved, Completed or Awaiting rating), rejected (to Rejected), sent
+     back (from Handed in to In progress with a reason), or else moved
+     from one to the other; then people added and taken off, files added
+     and taken off, and the reason. A line with nothing it knows, as the
+     requests kept before 33c-4, reads "Changed."; one with nothing at all
+     is left out.
+   - Reverting writes two lines today, the service's with its statuses and
+     the route's own with the request; only the service's (`newStatus`) is
+     read. Creation has no line: it's the obligation's `createdAt` and
+     `createdBy`.
+   - `ObligationHistoryService.list` (in the comments' service, behind the
+     same `openFor`): the lines, oldest first, each with whoever did it
+     (a person or a Super Admin) and the people they name, in both
+     languages; someone deleted is named as such.
+   - The page reads it beside the comments, and the card lists both,
+     newest first; a history line has no Delete.
 
 ### 7.34 Extending a deadline (Decided)
 
