@@ -186,6 +186,37 @@ describe.skipIf(!ADMIN_URL)("extending a task's deadline, in Postgres", () => {
         expect(await told("moved")).toEqual([])
     })
 
+    it("goes when its deadline is set anew, and stays when the same one is sent back with other edits (review on PR 478)", async () => {
+        const deadline = new Date(Date.now() - 86_400_000)
+        await put("edited", deadline)
+        await db.query(`UPDATE "Task" SET "extendedTo" = now() + interval '1 day' WHERE id = 'edited'`)
+        // Edit details sends its deadline each time: the same one keeps the extension.
+        const kept = (await rowOf("edited")).extendedTo
+        // Its words edited, its deadline sent back as it is: saved, though that deadline has passed.
+        expect(await refusal(Tasks.updateDetails("edited", { id: "edited", title: "edited", description: "Counted again", deadline: deadline.toISOString() }, AMAL as never))).toBeNull()
+        expect((await rowOf("edited")).extendedTo?.getTime()).toBe(kept.getTime())
+        expect((await db.query(`SELECT description FROM "Task" WHERE id = 'edited'`)).rows[0].description).toBe("Counted again")
+        // A new one in the past is still refused.
+        expect(await refusal(Tasks.updateDetails("edited", { id: "edited", title: "edited", description: "Made up", deadline: new Date(Date.now() - 3600_000).toISOString() }, AMAL as never))).toBe("DEADLINE_TOO_SOON")
+        // A new one is the date that counts.
+        const later = new Date(Date.now() + 10 * 86_400_000)
+        expect(await refusal(Tasks.updateDetails("edited", { id: "edited", title: "edited", description: "Made up", deadline: later.toISOString() }, AMAL as never))).toBeNull()
+        const row = await rowOf("edited")
+        expect(row.deadline.getTime()).toBe(later.getTime())
+        expect(row.extendedTo).toBeNull()
+    })
+
+    it("goes with it to a transfer copy, the same work given the same days (review on PR 478)", async () => {
+        await put("carried", new Date(Date.now() - 86_400_000), "IN_PROGRESS", ["e1"])
+        await db.query(`UPDATE "Task" SET "extendedTo" = now() + interval '2 days' WHERE id = 'carried'`)
+        const extendedTo = (await rowOf("carried")).extendedTo
+        expect(await refusal(Tasks.transfer("carried", AMAL as never, { newAssigneeIds: ["e2"] }))).toBeNull()
+        const copy = (await db.query(`SELECT id, deadline, "extendedTo" FROM "Task" WHERE title = 'carried (Transfer Copy)'`)).rows
+        expect(copy).toHaveLength(1)
+        expect(copy[0].extendedTo.getTime()).toBe(extendedTo.getTime())
+        await db.query(`DELETE FROM "Task" WHERE id = $1`, [copy[0].id])
+    })
+
     it("is given by its migration to every role editing tasks, at that scope", async () => {
         const grants = (await db.query(
             `SELECT r."builtIn", g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE g.permission = 'tasks.extend' AND r."companyId" = 'c1' ORDER BY r."builtIn"`)).rows

@@ -250,6 +250,8 @@ export class TaskService {
             select: {
                 title: true, titleEntryId: true, description: true, location: true, attachments: true, comments: true, companyId: true,
                 clientId: true, locationId: true, client: { select: { name: true } },
+                // A deadline set anew replaces an extension of the old one (review on PR 478).
+                deadline: true, extendedTo: true,
                 company: { select: { autoVerifyLocation: true } },
                 // Who it already has: someone deleted among them stays (PR 371).
                 assignees: { select: { id: true } },
@@ -357,9 +359,15 @@ export class TaskService {
 
         if (deadline) {
             const deadlineDate = new Date(deadline as string)
-            const minDeadline = earliestDeadline()
-            if (deadlineDate < minDeadline) throw new Error("DEADLINE_TOO_SOON")
-            updateData.deadline = deadlineDate
+            // Edit details sends the deadline each time. The same one sent back is kept as it
+            // is, though it has passed (an extended task's has), and keeps its extension; one
+            // set anew must leave time, and is the date that counts, so an extension of the one
+            // it replaces goes (§7.34, 34a-2; review on PR 478).
+            if (deadlineDate.getTime() !== existingTask.deadline.getTime()) {
+                if (deadlineDate < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
+                updateData.deadline = deadlineDate
+                if (existingTask.extendedTo) updateData.extendedTo = null
+            }
         }
 
         if (assigneeIds) {
@@ -875,6 +883,8 @@ export class TaskService {
                         companyId: originalTask.companyId,
                         assignees: { connect: newAssigneeIds.map((id: string) => ({ id })) },
                         deadline: originalTask.deadline,
+                        // Its extension too: the same work, given the same days (§7.34, 34a-2; review on PR 478).
+                        extendedTo: originalTask.extendedTo,
                         difficulty: originalTask.difficulty,
                         status: 'PENDING',
                         createdBy: originalTask.createdBy,
