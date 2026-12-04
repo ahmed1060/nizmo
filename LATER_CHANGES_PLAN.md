@@ -3966,6 +3966,27 @@ until it is switched on".
 - **Not to clients** in their area, and not while the company has fewer
   than 3 ranked.
 
+### 7.39 A daily series that fell behind (Decided)
+
+The owner, 4 December, from the morning check: the overnight run makes one
+next repeat per series a night, at the last one's deadline. A daily series
+that fell behind (its last deadline days ago) gets one more past-due repeat
+each night, so it stays as far behind as it was and never comes back to
+today.
+
+1. **Overnight, a series behind catches up in the same run:** after making
+   a next one, if that one's deadline has passed too, the run makes the one
+   after it, and so on, until the newest one's deadline is still ahead. Each
+   missed one is made as it would have been, Pending, for the same people,
+   so its work is still asked for.
+2. **At most 31 in one run per series,** so a series months behind doesn't
+   fill a list in one night; the rest come on the next nights.
+3. **Its people are told once** for the series that night, not once per
+   missed one.
+4. **Built as** a loop in the overnight run around `stillToRecur` and
+   `makeRepeat`; marking someone an owner (§7.3) is unchanged.
+5. **Order:** next, before §7.34, since it affects live series now.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5280,3 +5301,4 @@ until it is switched on".
 - **2026-12-04:** §7.33's 33c-4 built as: opening one as its person moves it to In progress once, with an audit log; an update's audit log keeps what changed (status, people, files, the reason), not the request; `GET /api/obligations` names its people in both languages.
 - **2026-12-04:** §7.33's 33d split into two PRs, comments and then history; 33d-1 planned: a table of comments, anyone who may open the obligation comments, its writer deletes, its people and whoever assigned it told.
 - **2026-12-04:** §7.33's 33d-1, after Codex's review on #474: a Super Admin's comment keeps who wrote it (`authorSuperAdminId`), so they may delete their own; deleting one marks the obligation changed, for the live channel; the field clears after Post only if it still holds what was sent.
+- **2026-12-04:** §7.39 added at the owner's word, from the morning check: a daily series that fell behind catches up in the overnight run, up to 31 a night, its people told once; next, before §7.34.
