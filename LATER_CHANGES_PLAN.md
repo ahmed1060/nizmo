@@ -3616,6 +3616,20 @@ the flows on a scratch database with made-up people, and the web audit:
      after; a status not in its list comes last.
    - The lists show the rows in the order they came; picking a sort goes
      to the first page.
+   **How 33c-4 is built:**
+   - Opening one as its person (`ObligationService.opened`, called by its
+     page): moved from Pending to In progress only if it is still Pending
+     and theirs, in one write, and then an audit log, `UPDATE_OBLIGATION`,
+     with the status's change and `onOpening`. Two tabs opening it at once
+     write one log.
+   - An update's audit log keeps what changed, not the request: the
+     status, from and to, as saved (rejected before its deadline reads In
+     progress); the people added and taken off, by id, as other logs keep
+     them; the files added and taken off, by name; the rejection's reason.
+     What didn't change isn't kept. Older entries stay as they were.
+   - `GET /api/obligations` names its people in both languages, with their
+     ids, as the other lists do, for whoever reads it to name them in the
+     page's language.
 3. **33c, the rest:** the permission split and its migration; rejecting
    with a reason and doing it again; notifications opening the page;
    sorting the whole list; the smaller findings.
@@ -5224,3 +5238,4 @@ until it is switched on".
 - **2026-12-03:** §7.33's 33c split into four PRs; 33c-1 built as: `obligations.move`, Move obligations along, apart from Reassign obligations (`obligations.edit`), given by its migration to every role holding Reassign, at its scope; taking off someone else's files goes with moving along.
 - **2026-12-03:** §7.33's 33c-2 built as: rejecting needs a reason, kept on the obligation with when and by whom; before its deadline it goes back to In progress to be done again, past it it stays rejected until §7.34 gives days; its people are told with the reason; approving clears it.
 - **2026-12-03:** §7.33's 33c-3 built as: an obligation's notice opens its page; Tasks' and Obligations' sort done by the server over the whole list, In progress first by reading each row's status and last change, the others in the query, the id after.
+- **2026-12-04:** §7.33's 33c-4 built as: opening one as its person moves it to In progress once, with an audit log; an update's audit log keeps what changed (status, people, files, the reason), not the request; `GET /api/obligations` names its people in both languages.

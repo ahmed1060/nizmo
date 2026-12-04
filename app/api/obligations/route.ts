@@ -79,7 +79,8 @@ export const GET = withStandardHandler(async (req, session) => {
     const [obligations, total] = await Promise.all([
         prisma.obligation.findMany({
             where: whereClause,
-            include: { assignees: { select: { firstName: true, lastName: true } } },
+            // Both languages, for whoever reads it to name them in the page's (§7.33, 33c-4).
+            include: { assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
             orderBy: { deadline: 'asc' },
             skip,
             take: limit

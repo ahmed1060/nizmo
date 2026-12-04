@@ -14,6 +14,7 @@ import { CreateObligationInput } from "../validations/obligation.schema"
 import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
+import { obligationChanges } from "@/lib/obligation-changes"
 
 /** The codes this service's routes already map. */
 const CREATE_CODES = {
@@ -224,6 +225,31 @@ export class ObligationService {
         })
     }
 
+    /**
+     * Opened by its person, a Pending one moves to In progress, with an audit
+     * log (§7.33, 33c-4). One write, only while it's still Pending and
+     * theirs, so opening it again, or in two tabs at once, logs it once.
+     * True when it moved.
+     */
+    static async opened(id: string, session: any): Promise<boolean> {
+        const userId = session.user.id
+        return await prisma.$transaction(async (tx) => {
+            const moved = await tx.obligation.updateMany({
+                where: { id, status: 'PENDING', assignees: { some: { id: userId } } },
+                data: { status: 'IN_PROGRESS' },
+            })
+            if (moved.count === 0) return false
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log('UPDATE_OBLIGATION', 'OBLIGATION', id, {
+                tx,
+                userId: session.user.role !== 'SUPER_ADMIN' ? userId : null,
+                superAdminId: session.user.role === 'SUPER_ADMIN' ? userId : null,
+                details: { status: { from: 'PENDING', to: 'IN_PROGRESS' }, onOpening: true },
+            })
+            return true
+        })
+    }
+
     static async update(id: string, input: any, session: any) {
         const { status, newAttachments, assigneeIds } = input
         // The column is free text, so anything sent used to be stored.
@@ -312,6 +338,7 @@ export class ObligationService {
                     finalAttachments = Array.isArray(parsed) ? parsed : [parsed]
                 } catch { finalAttachments = [] }
             }
+            const attachmentsBefore = [...finalAttachments]
 
             // Merge/Remove attachments
             if (input.attachments && Array.isArray(input.attachments)) {
@@ -426,7 +453,13 @@ export class ObligationService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                details: input
+                // What changed, not the request as sent (§7.33, 33c-4).
+                details: obligationChanges(
+                    { status: current.status, assigneeIds: current.assignees.map(a => a.id), attachments: attachmentsBefore },
+                    // As saved: the status it was given, and who it's for once reassigned.
+                    { status: newStatus ?? current.status, assigneeIds: assigneeIds ?? current.assignees.map(a => a.id), attachments: finalAttachments },
+                    reason,
+                )
             })
 
             return updated
