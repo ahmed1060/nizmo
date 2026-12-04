@@ -37,6 +37,8 @@ const EHAB = as("e1", "EMPLOYEE")
 const EMAN = as("e2", "EMPLOYEE")
 const EYAD = as("e3", "EMPLOYEE")
 const XENA = as("x1", "ADMIN", "c2")
+const SAMI = { user: withGrants({ id: "s1", role: "SUPER_ADMIN", companyId: null, name: "Sami Root" }) }
+const SARA = { user: withGrants({ id: "s2", role: "SUPER_ADMIN", companyId: null, name: "Sara Root" }) }
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000)
 
 describe.skipIf(!ADMIN_URL)("comments on an obligation, in Postgres", () => {
@@ -73,6 +75,8 @@ describe.skipIf(!ADMIN_URL)("comments on an obligation, in Postgres", () => {
         }
         // Ehab's name in Arabic, once its columns are there.
         await db.query(`UPDATE "User" SET "firstNameAr" = 'إيهاب', "lastNameAr" = 'واحد' WHERE id = 'e1'`)
+        // Two made-up Super Admins.
+        await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", "updatedAt", username) VALUES ('s1', 's1@x', 'p', 'Sami', 'Root', now(), 's1'), ('s2', 's2@x', 'p', 'Sara', 'Root', now(), 's2')`)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         prisma = (await import("@/lib/prisma")).prisma
         Comments = (await import("@/lib/services/obligation-comment.service")).ObligationCommentService
@@ -140,6 +144,26 @@ describe.skipIf(!ADMIN_URL)("comments on an obligation, in Postgres", () => {
         expect(await refusal(Comments.remove("elsewhere", c.id, EHAB as never))).toBe("COMMENT_NOT_FOUND")
         await Comments.remove("gone", c.id, EHAB as never)
         expect(await Comments.list("gone", EHAB as never)).toEqual([])
+    })
+
+    it("by a Super Admin keeps who wrote it, and only they delete it (review on PR 474)", async () => {
+        await put("root")
+        const c = await Comments.add("root", "Checked with the tax office.", SAMI as never)
+        expect(c).toMatchObject({ authorId: null, authorSuperAdminId: "s1", authorName: "Sami Root" })
+        expect(await refusal(Comments.remove("root", c.id, SARA as never))).toBe("NOT_YOUR_COMMENT")
+        expect(await refusal(Comments.remove("root", c.id, AMAL as never))).toBe("NOT_YOUR_COMMENT")
+        await Comments.remove("root", c.id, SAMI as never)
+        expect(await Comments.list("root", SAMI as never)).toEqual([])
+    })
+
+    it("deleted, marks the obligation changed, so the live channel draws it again (review on PR 474)", async () => {
+        await put("live-gone")
+        const c = await Comments.add("live-gone", "Wrong one.", EHAB as never)
+        await db.query(`UPDATE "Obligation" SET "updatedAt" = now() - interval '1 day' WHERE id = 'live-gone'`)
+        const before = (await db.query(`SELECT "updatedAt" FROM "Obligation" WHERE id = 'live-gone'`)).rows[0].updatedAt
+        await Comments.remove("live-gone", c.id, EHAB as never)
+        const after = (await db.query(`SELECT "updatedAt" FROM "Obligation" WHERE id = 'live-gone'`)).rows[0].updatedAt
+        expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime())
     })
 
     it("stays when its writer goes, with their name, and goes with the obligation", async () => {

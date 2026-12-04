@@ -19,8 +19,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh:
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: lang.locale, t: (key: string) => key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 
-const said = (id: string, authorId: string | null, text: string, at: string, names: [string, string | null] = ["Mona Adel", "منى عادل"]) =>
-    ({ id, authorId, authorName: names[0], authorNameAr: names[1], text, createdAt: at })
+const said = (id: string, authorId: string | null, text: string, at: string, names: [string, string | null] = ["Mona Adel", "منى عادل"], authorSuperAdminId: string | null = null) =>
+    ({ id, authorId, authorSuperAdminId, authorName: names[0], authorNameAr: names[1], text, createdAt: at })
 
 async function card(comments: ReturnType<typeof said>[], userId = "u2", locale: "en" | "ar" = "en") {
     lang.locale = locale
@@ -59,6 +59,18 @@ describe("an obligation's comments card", () => {
         expect(html.match(/>delete</g)).toHaveLength(1)
         const mineAt = html.indexOf("Mine")
         expect(html.lastIndexOf(">delete<", mineAt)).toBeGreaterThan(html.indexOf("Theirs"))
+    })
+
+    it("offers Delete to the Super Admin who wrote one (review on PR 474)", async () => {
+        const html = await card([said("root", null, "Checked", "2026-12-01T10:00:00Z", ["Sami Root", null], "s1")], "s1")
+        expect(html.match(/>delete</g)).toHaveLength(1)
+        expect((await card([said("root", null, "Checked", "2026-12-01T10:00:00Z", ["Sami Root", null], "s1")], "s2")).match(/>delete</g)).toBeNull()
+    })
+
+    it("clears the field after Post only if it still holds what was sent (review on PR 474)", () => {
+        const source = readFileSync("components/obligations/ObligationComments.tsx", "utf8")
+        expect(source).toContain("setText(current => current === sent ? '' : current)")
+        expect(source).not.toContain("setText('')")
     })
 })
 

@@ -11,8 +11,8 @@ import { commentTextOf, commentSnippet } from "@/lib/obligation-comment"
  * are told of a new one, never its writer.
  */
 
-const COMMENT = { id: true, authorId: true, authorName: true, authorNameAr: true, text: true, createdAt: true } as const
-export type ObligationCommentRow = { id: string; authorId: string | null; authorName: string; authorNameAr: string | null; text: string; createdAt: Date }
+const COMMENT = { id: true, authorId: true, authorSuperAdminId: true, authorName: true, authorNameAr: true, text: true, createdAt: true } as const
+export type ObligationCommentRow = { id: string; authorId: string | null; authorSuperAdminId: string | null; authorName: string; authorNameAr: string | null; text: string; createdAt: Date }
 
 /**
  * Who may open it, as its page lets them, and someone who sees only their own
@@ -54,7 +54,7 @@ export class ObligationCommentService {
 
         return prisma.$transaction(async (tx) => {
             const comment = await tx.obligationComment.create({
-                data: { obligationId, authorId: superAdmin ? null : userId, authorName, authorNameAr, text },
+                data: { obligationId, authorId: superAdmin ? null : userId, authorSuperAdminId: superAdmin ? userId : null, authorName, authorNameAr, text },
                 select: COMMENT,
             })
             // Changed, for the live channel to draw it again (33b).
@@ -74,9 +74,15 @@ export class ObligationCommentService {
     /** Its writer's, and only while it's on this obligation. */
     static async remove(obligationId: string, commentId: string, session: any): Promise<void> {
         await openFor(obligationId, session)
-        const comment = await prisma.obligationComment.findUnique({ where: { id: commentId }, select: { obligationId: true, authorId: true } })
+        const comment = await prisma.obligationComment.findUnique({ where: { id: commentId }, select: { obligationId: true, authorId: true, authorSuperAdminId: true } })
         if (!comment || comment.obligationId !== obligationId) throw new Error("COMMENT_NOT_FOUND")
-        if (!comment.authorId || comment.authorId !== session.user.id) throw new Error("NOT_YOUR_COMMENT")
-        await prisma.obligationComment.delete({ where: { id: commentId } })
+        // Its writer: a person by their account, a Super Admin by theirs (review on PR 474).
+        const writer = session.user.role === "SUPER_ADMIN" ? comment.authorSuperAdminId : comment.authorId
+        if (!writer || writer !== session.user.id) throw new Error("NOT_YOUR_COMMENT")
+        await prisma.$transaction([
+            prisma.obligationComment.delete({ where: { id: commentId } }),
+            // Changed, for the live channel to draw it again on others' open pages (review on PR 474).
+            prisma.obligation.update({ where: { id: obligationId }, data: { updatedAt: new Date() } }),
+        ])
     }
 }

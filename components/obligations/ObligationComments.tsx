@@ -15,6 +15,7 @@ import { OBLIGATION_COMMENT_MAX, commentTextOf } from '@/lib/obligation-comment'
 export type ObligationCommentView = {
     id: string
     authorId: string | null
+    authorSuperAdminId?: string | null
     authorName: string
     authorNameAr: string | null
     text: string
@@ -50,13 +51,15 @@ export default function ObligationComments({ obligationId, comments, userId }: {
     }
 
     const post = async () => {
+        const sent = text
         const res = await fetch(`/api/obligations/${obligationId}/comments`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify({ text: sent }),
         })
         if (!res.ok) return fail(res)
-        setText('')
+        // Only what was sent: words typed while it was on its way stay (review on PR 474).
+        setText(current => current === sent ? '' : current)
         showToast(t('obligation_comment_posted'), 'success')
         router.refresh()
     }
@@ -91,7 +94,7 @@ export default function ObligationComments({ obligationId, comments, userId }: {
                                 <div className="ui-note-head">
                                     <strong><bdi>{nameIn(locale, { en: comment.authorName, ar: comment.authorNameAr })}</bdi></strong>
                                     <span className="ui-hint"><SafeDate date={comment.createdAt} locale={locale} /></span>
-                                    {comment.authorId === userId && (
+                                    {(comment.authorId === userId || comment.authorSuperAdminId === userId) && (
                                         <Button size="sm" variant="quiet" icon={TrashIcon} onClick={() => setDeleting(comment)}>{t('delete')}</Button>
                                     )}
                                 </div>

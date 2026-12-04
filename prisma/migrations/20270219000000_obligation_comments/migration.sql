@@ -4,6 +4,7 @@ CREATE TABLE "ObligationComment" (
     "id" TEXT NOT NULL,
     "obligationId" TEXT NOT NULL,
     "authorId" TEXT,
+    "authorSuperAdminId" TEXT,
     "authorName" TEXT NOT NULL,
     "authorNameAr" TEXT,
     "text" TEXT NOT NULL,
@@ -18,6 +19,8 @@ CREATE INDEX "ObligationComment_obligationId_createdAt_idx" ON "ObligationCommen
 -- Gone with the obligation; its writer may go and leave it, their name kept.
 ALTER TABLE "ObligationComment" ADD CONSTRAINT "ObligationComment_obligationId_fkey" FOREIGN KEY ("obligationId") REFERENCES "Obligation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "ObligationComment" ADD CONSTRAINT "ObligationComment_authorId_fkey" FOREIGN KEY ("authorId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- A Super Admin is kept in their own table, so their comment keeps them here (review on PR 474).
+ALTER TABLE "ObligationComment" ADD CONSTRAINT "ObligationComment_authorSuperAdminId_fkey" FOREIGN KEY ("authorSuperAdminId") REFERENCES "SuperAdmin"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- What the schema can't say: words, trimmed, 1 to 1000 characters.
 ALTER TABLE "ObligationComment" ADD CONSTRAINT "ObligationComment_text_check" CHECK (length(btrim("text")) BETWEEN 1 AND 1000);

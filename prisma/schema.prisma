@@ -528,6 +528,7 @@ model SuperAdmin {
   auditLogs           AuditLog[]
   notifications       Notification[]
   roleChangeAnswers   RoleChangeRequest[]
+  obligationComments  ObligationComment[]
   accessReviewAnswers AccessReviewLine[]
   trustedDevices      TrustedDevice[]
   verificationCodes   VerificationCode[]
@@ -1102,6 +1103,9 @@ model ObligationComment {
   obligation   Obligation @relation(fields: [obligationId], references: [id], onDelete: Cascade)
   authorId     String?
   author       User?      @relation("ObligationCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  /// A Super Admin who wrote it, kept in their own table (review on PR 474).
+  authorSuperAdminId String?
+  authorSuperAdmin   SuperAdmin? @relation(fields: [authorSuperAdminId], references: [id], onDelete: SetNull)
   authorName   String
   authorNameAr String?
   text         String
