@@ -4,7 +4,9 @@ import { scopesToTeam } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { countingDeadline, extendDaysOf, EXTEND_REASON_MAX, moreTimeReasonOf } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
-import { approversOf, extendLocked, lockedForExtending } from "./obligation.service"
+import { holdersOf } from "@/lib/permissions/holders"
+import { sessionHasModule } from "@/lib/features/require"
+import { extendLocked, lockedForExtending } from "./obligation.service"
 
 /**
  * Asking for more time (LATER_CHANGES_PLAN.md §7.34, 34b-1; DESIGN.md, Asking
@@ -19,6 +21,30 @@ function rejectionOf(raw: unknown): string | null {
     const reason = typeof raw === "string" ? raw.trim() : ""
     if (reason.length > EXTEND_REASON_MAX) throw new Error("EXTEND_REASON_TOO_LONG")
     return reason || null
+}
+
+/**
+ * Whoever may decide a request for more time on it: in its company, those
+ * holding Extend obligations' deadlines over all of it, and those holding it
+ * over their team where the team is on it, as `decide` reaches them; one of
+ * its people too, only never whoever asked.
+ */
+async function decidersOf(db: any, companyId: string, people: { id: string; teamLeaderId: string | null }[], askerId: string): Promise<string[]> {
+    const team = [...new Set(people.flatMap(p => [p.id, p.teamLeaderId]).filter((id): id is string => !!id))]
+    const rows = await db.user.findMany({
+        where: {
+            companyId,
+            id: { not: askerId },
+            OR: [holdersOf("obligations.extend", "COMPANY"), { id: { in: team }, ...holdersOf("obligations.extend", "TEAM") }],
+        },
+        select: { id: true },
+    })
+    return rows.map((r: { id: string }) => r.id)
+}
+
+/** Requests for more time on obligations are the Obligations module's, as asking for one is. */
+function needsObligations(session: any) {
+    if (!sessionHasModule(session, "OBLIGATIONS")) throw new Error("ACCESS_DENIED")
 }
 
 function nameOf(session: any): string {
@@ -54,7 +80,7 @@ export class DeadlineRequestService {
                 data: { companyId: current.companyId!, userId, obligationId, days, reason },
                 select: { id: true },
             })
-            const told = (await approversOf(tx, current.companyId!, current.assignees, "obligations.extend")).filter(id => id !== userId)
+            const told = await decidersOf(tx, current.companyId!, current.assignees, userId)
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(told, "MORE_TIME_ASKED",
@@ -68,6 +94,7 @@ export class DeadlineRequestService {
     /** Taken back by whoever asked, while it waits. */
     static async withdraw(id: string, session: any) {
         const userId: string = session.user.id
+        needsObligations(session)
         return prisma.$transaction(async (tx) => {
             const request = await tx.deadlineRequest.findUnique({ where: { id }, select: { userId: true, status: true } })
             if (!request) throw new Error("REQUEST_NOT_FOUND")
@@ -92,6 +119,7 @@ export class DeadlineRequestService {
         const superAdmin = session.user.role === "SUPER_ADMIN"
         const approve = input.approve === true
         const rejection = approve ? null : rejectionOf(input.reason)
+        needsObligations(session)
 
         return prisma.$transaction(async (tx) => {
             const first = await tx.deadlineRequest.findUnique({ where: { id }, select: { obligationId: true } })

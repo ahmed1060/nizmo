@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { can, grantFor, type Actor, type Target } from "@/lib/permissions/can"
-import { and, teamMemberWhere } from "@/lib/team-scope"
+import { and, assignedToTeamWhere, teamMemberWhere } from "@/lib/team-scope"
 import { sessionHasModule } from "@/lib/features/require"
 import { dayOffListFilters } from "@/lib/services/day-off-query"
 import { addDays, toDateString } from "@/lib/attendance/calendar"
@@ -1423,7 +1423,8 @@ export function moreTimeWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "se
             const reach = grantFor(v, "obligations.extend")
             if (!reach || !v.companyId) return null
             where = { companyId: v.companyId }
-            if (reach === "TEAM") and(where, { user: teamMemberWhere(v.id) })
+            // Reached by the obligation's people, as deciding it is (DeadlineRequestService.decide).
+            if (reach === "TEAM") and(where, { obligation: assignedToTeamWhere(v.id) })
         }
         // Their own are on Mine.
         where.userId = q.personId ? (q.personId === v.id ? { in: [] } : q.personId) : { not: v.id }

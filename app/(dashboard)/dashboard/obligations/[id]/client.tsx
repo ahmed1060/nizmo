@@ -99,6 +99,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     // Changed elsewhere, it reads as it now is; the files picked and not yet
     // sent, and an open dialog, stay (REALTIME_PLAN.md, part 7; DESIGN.md §8).
     useLive('obligations', () => router.refresh())
+    // A request for more time decided or withdrawn elsewhere changes what it offers (§7.34, 34b-1).
+    useLive('requests', () => router.refresh())
     const action = useBusyAction()
     // From the role the page passed down, so the first paint is complete.
     // Someone without obligations.view acts on an obligation only as its

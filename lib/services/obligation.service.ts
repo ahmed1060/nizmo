@@ -135,14 +135,14 @@ export async function makeRepeat(db: Db, obl: { id: string; title: string; descr
  * (LATER_CHANGES_PLAN.md §7.33, 33a); `tell` leaves out whoever handed it
  * in. Never the Super Admin.
  */
-export async function approversOf(db: Db, companyId: string, people: { id: string; teamLeaderId: string | null }[], permission: "obligations.approve" | "obligations.extend" = "obligations.approve"): Promise<string[]> {
+async function approversOf(db: Db, companyId: string, people: { id: string; teamLeaderId: string | null }[]): Promise<string[]> {
     const leaders = [...new Set(people.map(p => p.teamLeaderId).filter((id): id is string => !!id))]
     const rows = await db.user.findMany({
         where: {
             companyId,
             OR: [
-                { AND: [holdersOf(permission, "COMPANY"), { id: { notIn: people.map(p => p.id) } }] },
-                ...(leaders.length > 0 ? [{ id: { in: leaders }, ...holdersOf(permission, "TEAM") }] : []),
+                { AND: [holdersOf("obligations.approve", "COMPANY"), { id: { notIn: people.map(p => p.id) } }] },
+                ...(leaders.length > 0 ? [{ id: { in: leaders }, ...holdersOf("obligations.approve", "TEAM") }] : []),
             ],
         },
         select: { id: true },

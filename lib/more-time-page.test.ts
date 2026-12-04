@@ -177,6 +177,22 @@ describe("on the Requests page", () => {
     })
 })
 
+describe("its notices", () => {
+    it("open the Requests page at the request, asked for or decided", async () => {
+        const { noticeTarget } = await import("./notice-target")
+        for (const type of ["MORE_TIME_ASKED", "MORE_TIME_APPROVED", "MORE_TIME_REJECTED"])
+            expect(noticeTarget({ id: "n1", type, relatedId: "dr1", messageKey: null, userId: "u2" }), type).toBe("/dashboard/requests?kind=moreTime&highlight=dr1")
+    })
+})
+
+describe("the obligation's page, left open", () => {
+    it("reads again when a request changes, as well as when the obligation does", () => {
+        const client = readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8")
+        expect(client).toContain("useLive('obligations', () => router.refresh())")
+        expect(client).toContain("useLive('requests', () => router.refresh())")
+    })
+})
+
 describe("in both languages", () => {
     it("says each in English and Arabic", () => {
         const keys = [

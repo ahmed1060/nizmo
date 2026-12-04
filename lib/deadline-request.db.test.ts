@@ -146,6 +146,12 @@ describe.skipIf(!ADMIN_URL)("asking for more time on an obligation, in Postgres"
             }
         })
 
+        it("tells an extender who's on it too, only not whoever asked", async () => {
+            await put("co-assigned", inDays(-1), "IN_PROGRESS", ["a1", "e2"])
+            const asked = await ask("co-assigned", EMAN)
+            expect((await told(asked.id)).map(n => n.userId)).toEqual(["a1"])
+        })
+
         it("is for whoever holds Ask for more time on obligations, on their own, in their company", async () => {
             await put("not-theirs", inDays(-1), "IN_PROGRESS", ["e1"])
             expect(await refusal(ask("not-theirs", EHAB_WITHOUT))).toBe("ACCESS_DENIED")
@@ -190,6 +196,18 @@ describe.skipIf(!ADMIN_URL)("asking for more time on an obligation, in Postgres"
             expect(await refusal(ask("once"))).toBeNull()
             // Two asked at the same moment: the table keeps one waiting all the same.
             await expect(db.query(`INSERT INTO "DeadlineRequest"(id, "companyId", "userId", "obligationId", days, reason, "updatedAt") VALUES ('twin', 'c1', 'e1', 'once', 3, 'Twin', now())`)).rejects.toThrow(/one_waiting_obligation/)
+        })
+    })
+
+    describe("without Obligations", () => {
+        const without = (who: { user: object }) => ({ user: { ...who.user, featureAccess: serializeAccess({ unrestricted: false, bundles: new Set() }) } })
+        it("isn't decided nor withdrawn", async () => {
+            await put("no-module-decide", inDays(-1), "IN_PROGRESS", ["e1"])
+            const { id } = await ask("no-module-decide")
+            expect(await refusal(Requests.decide(id, { approve: true }, without(AMAL) as never))).toBe("ACCESS_DENIED")
+            expect(await refusal(Requests.withdraw(id, without(EHAB) as never))).toBe("ACCESS_DENIED")
+            expect((await requestOf(id)).status).toBe("PENDING")
+            expect((await obligationOf("no-module-decide")).extendedTo).toBeNull()
         })
     })
 
@@ -342,6 +360,12 @@ describe.skipIf(!ADMIN_URL)("asking for more time on an obligation, in Postgres"
             const done = (await rowsFor(EHAB, "mine", "done"))[0]
             expect(done).toMatchObject({ status: "APPROVED", mayWithdraw: false })
             expect(done.moreTime!.extendedTo).not.toBeNull()
+            // A team's reaches a request by the obligation's people, as deciding does: Eman, in no team, asks on one Ehab is on too.
+            await put("review-mixed", inDays(-1), "IN_PROGRESS", ["e1", "e2"])
+            const mixed = await ask("review-mixed", EMAN)
+            expect((await rowsFor(TAREK, "review")).map(r => r.id)).toContain(mixed.id)
+            expect((await rowsFor(TAREK, "review")).find(r => r.id === mixed.id)!.mayDecide).toBe(true)
+            expect(await refusal(Requests.decide(mixed.id, { approve: false }, TAREK as never))).toBeNull()
             // Whoever may decide others' doesn't see their own there, nor decide it on Mine.
             await put("review-a1", inDays(-1), "IN_PROGRESS", ["a1"])
             const amalAsks = { user: { ...AMAL.user, grants: encodeGrants({ ...BUILT_IN_GRANTS.ADMIN, "obligations.ask_time": "OWN" }) } }
