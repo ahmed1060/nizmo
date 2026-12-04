@@ -1,3 +1,5 @@
+import { countingDeadline } from "./deadline-extension"
+
 /**
  * How the Tasks and Obligations lists are ordered (LATER_CHANGES_PLAN.md
  * §7.33, 33c-3; DESIGN.md, the lists' sort): across the whole list, by the
@@ -51,11 +53,27 @@ export async function pageInOrder<R extends { id: string }>(sort: ListSort, skip
     keys: () => Promise<{ id: string; status: string; updatedAt: Date }[]>
     byIds: (ids: string[]) => Promise<R[]>
     ordered: (orderBy: ReturnType<typeof orderByOf>) => Promise<R[]>
+    /**
+     * For a list whose rows may be extended (LATER_CHANGES_PLAN.md §7.34, 34a-1): each matching
+     * row's deadline and extension, so the deadline sorts go by the date that counts, the one shown,
+     * which the query can't order by (review on PR 477).
+     */
+    dueKeys?: () => Promise<{ id: string; deadline: Date; extendedTo?: Date | null }[]>
 }): Promise<R[]> {
+    if ((sort === 'deadline_asc' || sort === 'deadline_desc') && read.dueKeys) {
+        const way = sort === 'deadline_asc' ? 1 : -1
+        const due = (await read.dueKeys()).map(k => ({ id: k.id, at: countingDeadline(k).getTime() }))
+        due.sort((a, b) => (a.at - b.at) * way || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        return inOrder(due.slice(skip, skip + take).map(k => k.id), read.byIds)
+    }
     if (sort !== 'smart_asc') return read.ordered(orderByOf(sort))
-    const ids = activeFirst(await read.keys()).slice(skip, skip + take).map(k => k.id)
+    return inOrder(activeFirst(await read.keys()).slice(skip, skip + take).map(k => k.id), read.byIds)
+}
+
+/** The rows with these ids, in the order of the ids. */
+async function inOrder<R extends { id: string }>(ids: string[], byIds: (ids: string[]) => Promise<R[]>): Promise<R[]> {
     if (ids.length === 0) return []
-    const rows = await read.byIds(ids)
+    const rows = await byIds(ids)
     const at = new Map(ids.map((id, i) => [id, i]))
     return rows.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0))
 }

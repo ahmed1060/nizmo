@@ -119,6 +119,8 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
             keys: () => prisma.obligation.findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
             byIds: ids => prisma.obligation.findMany({ where: { id: { in: ids } }, select: shown }),
             ordered: orderBy => prisma.obligation.findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
+            // By the date that counts, the one shown: its extension once extended (§7.34, 34a-1).
+            dueKeys: () => prisma.obligation.findMany({ where: whereClause, select: { id: true, deadline: true, extendedTo: true } }),
         }),
         prisma.obligation.count({ where: whereClause })
     ])
