@@ -2744,6 +2744,29 @@ These are built once, in the building-blocks PR, and every page uses them
     the most recently changed first within each), Deadline (soonest or
     latest), Newest or Oldest. The same rows in the same order on every
     page; picking another sort goes back to the first page.
+- **An obligation's comments and history** (`LATER_CHANGES_PLAN.md`
+  §7.33, 33d):
+  - **One card at the end of its page,** "Comments and history"
+    («التعليقات والسجل»), for whoever may open the obligation: its people,
+    and whoever sees it by their role.
+  - **Adding a comment:** a field, "Add a comment" («إضافة تعليق»), up to
+    1000 characters, with Post («نشر»), which waits for words. Any status,
+    archived ones too. The toast: "Comment posted." («نُشر التعليق.»).
+  - **Each comment:** its writer's name in the page's language, when, and
+    the words in their own direction. Its writer may delete it, after "Delete
+    this comment?" («حذف هذا التعليق؟»); nobody edits one. A comment by
+    someone deleted keeps their name.
+  - **Who's told,** opening the obligation: the others on it and whoever
+    assigned it, never the writer: "{name} commented on {title}: {text}"
+    («علّق {name} على {title}: {text}»), the words cut at 80 characters.
+  - **History, in the same list** (33d-2), newest first, each a sentence
+    with who and when, from the obligation's audit log: opened and moved to
+    In progress, handed in, sent back or rejected with the reason, approved,
+    moved along, people added or taken off, files added or taken off, and
+    returned to In progress. Its creation is the last line. An entry from
+    before what changed was kept reads "Changed." («عُدّل.»).
+  - **Empty,** the card says "No comments yet." («لا توجد تعليقات بعد.»)
+    under the field.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4802,3 +4825,4 @@ changed:
 - **2026-12-03:** What the server says in the page's language (§7, `LATER_CHANGES_PLAN.md` §7.29). An Arabic page read an English sentence whenever the server refused something.
 - **2026-12-03:** Rejecting an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-2): Reject asks for a reason, shown on the obligation and in the notice; before its deadline it goes back to In progress to be done again, past it it stays rejected.
 - **2026-12-03:** An obligation's notification opens its page, and Tasks' and Obligations' sort orders the whole list, not the page shown (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-3).
+- **2026-12-04:** An obligation's comments and history (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33d): one card at the end of its page; anyone who may open it comments, its people and whoever assigned it are told; its history from the audit log in the same list.
