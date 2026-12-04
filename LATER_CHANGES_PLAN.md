@@ -3750,6 +3750,28 @@ the flows on a scratch database with made-up people, and the web audit:
      repeat's date for the warning comes from the deadline as set.
    - Elsewhere that reads "overdue" from the deadline (the lists, Home's My
      obligations) reads the date that counts.
+   **How 34a-2 is built,** as 34a-1, for tasks:
+   - `Task.extendedTo`, a nullable time (a new migration, additive).
+   - `tasks.extend`, Extend tasks' deadlines (code 106), for the team or the
+     company, implying View tasks. Its migration gives it to every role
+     holding `tasks.edit`, at that scope, and to the role templates naming
+     it. Built in: the Admin for the company, the Team Leader for the team.
+   - `TaskService.extend(id, days, reason, session)`, under the task's lock
+     (`SELECT … FOR UPDATE`, as its other writes): the same checks and the
+     same new date (`lib/deadline-extension.ts`, unchanged), one write that
+     sets `extendedTo` and adds a `TASK_EXTENDED` line to the task's log
+     (who, when, the new date and the reason, no words of its own), its
+     people told (`TASK_EXTENDED`, `notice_task_extended`, never whoever
+     extended it), and an `EXTEND_TASK` audit line.
+   - `POST /api/tasks/{id}/extend`, its refusals in the page's language.
+   - The page: overdue, the lock and the live clock read the date that
+     counts; Deadline reads "{date}, extended to {new}"; Extend deadline and
+     the shared dialog (no next-repeat warning); the log line in the page's
+     language.
+   - The Tasks list's overdue, its date and its deadline sorts, and Home's
+     overdue tasks and this week's tasks, read the date that counts.
+   - Not changed: the lateness flag on approving still reads the deadline
+     as set, until 34a-3's "Handed in late".
 2. **34b:** Ask for more time and its permissions, on the Requests page.
 3. **34c:** the obligations' reminder.
 
@@ -5330,3 +5352,4 @@ today.
 - **2026-12-04:** §7.34's 34a split into three PRs (34a-1 an obligation's extension, 34a-2 a task's, 34a-3 the rejected dialog's days and Handed in late); 34a-1 planned: `extendedTo`, Extend obligations' deadlines given to whoever moves them along, the new date counted from today at the deadline's time of day.
 - **2026-12-04:** §7.34's 34a-1, after Codex's review on #477: extending reads the obligation, its people and its status under the obligation's lock, in the same transaction as the write, so one reassigned meanwhile is checked and told as it now is; the dialog's preview counts from the time it was opened, and moves on each minute it stays open, so a page left open overnight shows the date the server saves.
 - **2026-12-04:** §7.34's 34a-1, after Codex's review on #477: the Obligations list's deadline sorts order by the date that counts, across the whole list: each matching row's id, deadline and extension are read and ordered, then the page's rows fetched by id, as In progress first is.
+- **2026-12-04:** §7.34's 34a-2 planned: `Task.extendedTo`, Extend tasks' deadlines given to whoever edits tasks, `TaskService.extend` under the task's lock with a `TASK_EXTENDED` log line, and the page, the Tasks list and Home reading the date that counts.
