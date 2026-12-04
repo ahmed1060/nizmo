@@ -3796,6 +3796,40 @@ the flows on a scratch database with made-up people, and the web audit:
      the deadline, and its card says "Handed in late" under its intro.
    - The task's approval stops adding its "Lateness detected" log line.
 2. **34b:** Ask for more time and its permissions, on the Requests page.
+   **In two PRs,** as 34a: 34b-1 an obligation's, with the table both use;
+   34b-2 a task's.
+   **How 34b-1 is built:**
+   - `DeadlineRequest`, a new table (RLS on, as every table): who asked, the
+     company, the obligation (a task's in 34b-2), the days, the reason, its
+     status (Pending, Approved, Rejected, Withdrawn), who decided it and
+     when, the rejection's reason, and the date it extended it to.
+   - `obligations.ask_time`, Ask for more time on obligations (code 107), one's
+     own only (`personal`), given to no role: no migration, and no catalogue
+     raise, as `dayoff.request`'s.
+   - `DeadlineRequestService` (`lib/services/deadline-request.service.ts`):
+     - `ask(obligationId, {days, reason}, session)`: its person holding the
+       permission, the obligation Pending or In progress and past the date
+       that counts, days 1 to 30, a reason of up to 500 characters, and none
+       of theirs waiting on it (under the obligation's lock). Whoever may
+       extend it is told (`notice_more_time_asked`).
+     - `withdraw(id, session)`: whoever asked, while it waits.
+     - `decide(id, {approve, reason}, session)`: whoever holds Extend
+       obligations' deadlines over it, never their own. Approving extends it
+       through the same code as Extend deadline (one shared step, under the
+       obligation's lock), with the reason they asked with, and keeps the new
+       date on the request; whoever asked is told (`notice_more_time_approved`),
+       its other people as Extend deadline tells them. Rejecting keeps the
+       reason; whoever asked is told (`notice_more_time_rejected`, or
+       `_plain` with none). Each writes one guarded update, so a request
+       decided twice at once is decided once.
+   - Routes: `POST /api/obligations/{id}/more-time`, and
+     `PATCH /api/deadline-requests/{id}` (`decision` APPROVE, REJECT or
+     WITHDRAW), their refusals in the page's language.
+   - The Requests page: a kind, `moreTime`, its source in the feed (Mine:
+     theirs; To review: whoever holds Extend obligations' deadlines, a team's
+     reaching the team's), its row, details, Approve, Reject and Withdraw.
+   - The obligation's page: Ask for more time and its dialog, and the note
+     while one waits.
 3. **34c:** the obligations' reminder.
 
 ### 7.35 Fake locations (To review again, last in the order)
@@ -5381,3 +5415,4 @@ today.
 - **2026-12-04:** §7.34's 34a-2, after Codex's note on #478: Home's Overdue tasks lists only tasks still being worked on (Pending or In progress) past the date that counts, as the Tasks list marks them; one handed in, rejected or decided no longer shows there.
 - **2026-12-04:** §7.34's 34a-2, after Codex's second review on #478: a deadline set anew clears the extension whatever Edit details read, so one granted after the read and before the write goes too.
 - **2026-12-04:** §7.34's 34a-3 planned: days to redo an obligation rejected past its deadline (none keeps it rejected), `handedInAt` on tasks and obligations, Handed in late on both pages and the rating card, and the task's "Lateness detected" line retired; a task rejected is decided, so it gets no days.
+- **2026-12-04:** §7.34's 34b split into two PRs (34b-1 an obligation's, with the `DeadlineRequest` table both use; 34b-2 a task's); 34b-1 planned: `obligations.ask_time` (code 107, one's own, no role holds it), asking from the obligation's page, deciding on the Requests page as a kind of its own, approving through Extend deadline's own step; notices name the obligation and the new date, not a count of days.
