@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { createElement as h, Fragment, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
@@ -94,6 +94,21 @@ describe("Extend deadline on an obligation's page", () => {
 })
 
 describe("the Extend the deadline dialog", () => {
+    // The browser's clock, as the page draws it: the dialog reads it as it opens (review on PR 477).
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it("counts from today as it opens, not from the page's clock, stopped once its deadline passed", async () => {
+        // The page was drawn on 30 Oct and left open; it opens the dialog on 31 Oct at 23:00 Cairo.
+        vi.setSystemTime(Date.parse("2026-10-31T21:00:00Z"))
+        const html = await dialog(obligation())
+        // 31 Oct plus 3 days: 3 Nov at 10:00 Cairo, 08:00 UTC; from the page's clock it would read 2 Nov.
+        expect(html).toContain("2026-11-03T08:00:00.000Z")
+        expect(html).not.toContain("2026-11-02T08:00:00.000Z")
+        const page = readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8")
+        expect(page).toContain("{mayExtendThis && extending && (")
+    })
+
     it("asks for days, 3 to start, from 1 to 30, and an optional reason", async () => {
         const html = await dialog(obligation())
         expect(html).toContain("obligation_extend_title")

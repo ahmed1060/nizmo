@@ -163,6 +163,30 @@ describe.skipIf(!ADMIN_URL)("extending an obligation's deadline, in Postgres", (
         expect((await db.query(`SELECT status FROM "Obligation" WHERE id = 'late-redo'`)).rows[0].status).toBe("REJECTED")
     })
 
+    it("checks and tells it as it is once a reassignment it waited for is saved (review on PR 477)", async () => {
+        // Tarek leads Ehab; while someone else holds the obligation's lock, it's given to Eman, outside
+        // his team. His extension waits for the lock, then reads it as it now is, and is refused.
+        await put("moved", new Date(Date.now() - 86_400_000), "IN_PROGRESS", ["e1"])
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        const other = new Client({ connectionString: url.toString() })
+        await other.connect()
+        try {
+            await other.query("BEGIN")
+            await other.query(`SELECT id FROM "Obligation" WHERE id = 'moved' FOR UPDATE`)
+            await other.query(`DELETE FROM "_ObligationAssignees" WHERE "A" = 'moved'`)
+            await other.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('moved', 'e2')`)
+            const extending = refusal(Obligations.extend("moved", { days: 2 }, TAREK as never))
+            await new Promise(r => setTimeout(r, 300))
+            await other.query("COMMIT")
+            expect(await extending).toBe("ACCESS_DENIED")
+        } finally {
+            await other.end()
+        }
+        expect((await rowOf("moved")).extendedTo).toBeNull()
+        expect(await told("moved")).toEqual([])
+    })
+
     it("is given by its migration to every role moving obligations along, at that scope", async () => {
         const grants = (await db.query(
             `SELECT r."builtIn", g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE g.permission = 'obligations.extend' AND r."companyId" = 'c1' ORDER BY r."builtIn"`)).rows

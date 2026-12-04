@@ -246,28 +246,30 @@ export class ObligationService {
         const reason = typeof input.reason === "string" ? input.reason.trim() : ""
         if (reason.length > EXTEND_REASON_MAX) throw new Error("EXTEND_REASON_TOO_LONG")
 
-        const current = await prisma.obligation.findUnique({
-            where: { id },
-            select: {
-                id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true,
-                company: { select: { timezone: true } },
-                assignees: { select: { id: true, teamLeaderId: true } },
-            },
-        })
-        if (!current) throw new Error("OBLIGATION_NOT_FOUND")
-        const superAdmin = session.user.role === "SUPER_ADMIN"
-        if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
-        if (!superAdmin && (!can(session.user, "obligations.extend")
-            || (scopesToTeam(session.user, "obligations.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
-        if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
-        const now = new Date()
-        if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
-
-        const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
-        const to = extendedDeadline(current, days, timeZone, now)
         return prisma.$transaction(async (tx) => {
-            // Only while it's as read: a second extension at once, or a status
-            // moved meanwhile, isn't written over.
+            // Read, checked and written under the obligation's lock, as an update is: one reassigned
+            // or moved meanwhile is checked, and told, as it now is (review on PR 477).
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+            const current = await tx.obligation.findUnique({
+                where: { id },
+                select: {
+                    id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true,
+                    company: { select: { timezone: true } },
+                    assignees: { select: { id: true, teamLeaderId: true } },
+                },
+            })
+            if (!current) throw new Error("OBLIGATION_NOT_FOUND")
+            const superAdmin = session.user.role === "SUPER_ADMIN"
+            if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
+            if (!superAdmin && (!can(session.user, "obligations.extend")
+                || (scopesToTeam(session.user, "obligations.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
+            if (!["PENDING", "IN_PROGRESS"].includes(current.status)) throw new Error("NOT_EXTENDABLE")
+            const now = new Date()
+            if (countingDeadline(current).getTime() > now.getTime()) throw new Error("NOT_PAST_DEADLINE")
+
+            const timeZone = current.company?.timezone || DEFAULT_TIME_ZONE
+            const to = extendedDeadline(current, days, timeZone, now)
+            // Held by the lock; the guard stays, for anything that writes without taking it.
             const moved = await tx.obligation.updateMany({
                 where: { id, extendedTo: current.extendedTo, status: current.status },
                 data: { extendedTo: to },

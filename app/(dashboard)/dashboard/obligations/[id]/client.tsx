@@ -584,7 +584,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                 <p>{t('obligation_revert_body')}</p>
             </Dialog>
 
-            {mayExtendThis && (
+            {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
+            {mayExtendThis && extending && (
                 <ExtendDeadlineDialog obligation={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={extending} onClose={() => setExtending(false)} />
             )}

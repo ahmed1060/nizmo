@@ -9,6 +9,7 @@ import { useBusyAction } from '@/lib/useBusyAction'
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import { EXTEND_DAYS_MAX, EXTEND_REASON_MAX, extendDaysOf, extendedDeadline } from '@/lib/deadline-extension'
 import { nextOccurrence } from '@/lib/recurrence'
+import { useNow } from '@/lib/useNow'
 
 /**
  * Extending an obligation's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1;
@@ -30,8 +31,13 @@ export default function ExtendDeadlineDialog({ obligation, timeZone, now, open, 
     const action = useBusyAction()
     const [days, setDays] = useState('3')
     const [reason, setReason] = useState('')
+    // Today as it is: the page's clock stops once its deadline has passed, so a page left open
+    // overnight would count from yesterday. The page draws this only while it's open, so the
+    // clock is read as it opens, then each minute, and the preview stays on the day the server
+    // saves from (review on PR 477).
+    const today = Math.max(now, useNow())
     const counted = extendDaysOf(days)
-    const to = counted === null ? null : extendedDeadline(obligation, counted, timeZone, new Date(now))
+    const to = counted === null ? null : extendedDeadline(obligation, counted, timeZone, new Date(today))
     // Its next repeat is worked out from the deadline as set, never the extension.
     const next = obligation.recurrence && obligation.recurrence !== 'ONE_TIME' ? nextOccurrence(new Date(obligation.deadline), obligation.recurrence) : null
     const nextFirst = !!(to && next && next.getTime() < to.getTime())
