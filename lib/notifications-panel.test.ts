@@ -48,7 +48,10 @@ describe("where a notification leads", () => {
 
     it("is the page of what it's about, as the bell's rows led", async () => {
         expect(await target({ type: "TASK_ASSIGNED", relatedId: "t1" })).toBe("/dashboard/tasks?highlight=t1")
-        expect(await target({ type: "OBLIGATION_APPROVED", relatedId: "o1" })).toBe("/dashboard/obligations?highlight=o1")
+        // An obligation's own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+        expect(await target({ type: "OBLIGATION_APPROVED", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
+        expect(await target({ type: "OBLIGATION_RATING_REMINDER", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
+        expect(await target({ type: "OBLIGATION_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/obligations/a%20b%26c")
         expect(await target({ type: "DAY_OFF_RESULT", relatedId: "d1" })).toBe("/dashboard/requests?kind=dayOff&highlight=d1")
         expect(await target({ type: "PROFILE_UPDATE_REJECTED", relatedId: "p1" })).toBe("/dashboard/requests?kind=nameChange&highlight=p1")
         expect(await target({ type: "NEW_REQUEST", relatedId: "q1" })).toBe("/dashboard/requests?highlight=q1")
@@ -80,7 +83,7 @@ describe("where a notification leads", () => {
         // Taken off an obligation, or told it's deleted, there's nothing of theirs to open (§7.33, 33a).
         expect(await target({ type: "OBLIGATION_REMOVED", relatedId: "o1" })).toBeNull()
         expect(await target({ type: "OBLIGATION_DELETED", relatedId: null })).toBeNull()
-        expect(await target({ type: "OBLIGATION_HANDED_IN", relatedId: "o1" })).toBe("/dashboard/obligations?highlight=o1")
+        expect(await target({ type: "OBLIGATION_HANDED_IN", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
         // An address on another site, written as one of the app's: never followed.
         for (const away of ["//elsewhere.example/x", "/\\elsewhere.example"]) {
             expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: away }), away).toBeNull()

@@ -10,6 +10,7 @@ import { dayRangeIn } from "@/lib/services/filter-zone"
 import { redirect } from "next/navigation"
 import { askedPage, pageRedirect } from "@/lib/list-page"
 import { placeFilters } from "@/lib/place-filters"
+import { listSortOf, pageInOrder } from "@/lib/list-sort"
 
 export default async function ObligationsPage(props: { searchParams: Promise<{ company?: string, page?: string, status?: string, search?: string, view?: string, highlight?: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -101,21 +102,23 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
 
+    // What the list shows, and nothing else of the row.
+    const shown = {
+        id: true, title: true, status: true, deadline: true, recurrence: true,
+        createdAt: true, updatedAt: true, lastStatusUpdateBy: true,
+        // Each name in Arabic too, for the page's language (PR 415).
+        assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
+        // Its client, in both languages (LATER_CHANGES_PLAN.md §7.7, 7a).
+        client: { select: { name: true, nameAr: true } },
+    } as const
+    // In the order picked, across the whole list, not the page shown
+    // (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)
     const [obligations, total] = await Promise.all([
-        prisma.obligation.findMany({
-            where: whereClause,
-            // What the list shows, and nothing else of the row.
-            select: {
-                id: true, title: true, status: true, deadline: true, recurrence: true,
-                createdAt: true, updatedAt: true, lastStatusUpdateBy: true,
-                // Each name in Arabic too, for the page's language (PR 415).
-                assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
-                // Its client, in both languages (LATER_CHANGES_PLAN.md §7.7, 7a).
-                client: { select: { name: true, nameAr: true } },
-            },
-            orderBy: { deadline: 'asc' },
-            skip,
-            take: limit
+        pageInOrder(sort, skip, limit, {
+            keys: () => prisma.obligation.findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
+            byIds: ids => prisma.obligation.findMany({ where: { id: { in: ids } }, select: shown }),
+            ordered: orderBy => prisma.obligation.findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
         }),
         prisma.obligation.count({ where: whereClause })
     ])

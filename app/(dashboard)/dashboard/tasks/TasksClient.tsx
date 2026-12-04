@@ -23,6 +23,7 @@ import { withChanges } from '@/components/filters/address'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
+import { LIST_SORTS, listSortOf, type ListSort } from '@/lib/list-sort'
 import { useArrivals } from '@/components/useArrivals'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
@@ -61,18 +62,6 @@ interface TasksClientProps {
     now: number
 }
 
-/** How the list is ordered, within the page shown. */
-const SORTS = {
-    smart_asc: 'list_sort_smart',
-    deadline_asc: 'list_sort_deadline_soonest',
-    deadline_desc: 'list_sort_deadline_latest',
-    createdAt_desc: 'list_sort_newest',
-    createdAt_asc: 'list_sort_oldest',
-} as const satisfies Record<string, TranslationKey>
-type SortKey = keyof typeof SORTS
-
-/** In progress first, then waiting for review, then not started, then done. */
-const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'COMPLETED']
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses that a task past its deadline is overdue in. */
 const OPEN = ['PENDING', 'IN_PROGRESS']
@@ -129,17 +118,9 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
         go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '' })
     }
 
-    const sortParam = `${picked.get('sortBy') || 'smart'}_${picked.get('sortOrder') || 'asc'}`
-    const sortKey: SortKey = sortParam in SORTS ? sortParam as SortKey : 'smart_asc'
-    const [sortBy, sortOrder] = sortKey.split('_') as [string, 'asc' | 'desc']
-    const sorted = [...tasks].sort((a, b) => {
-        const comparison = sortBy === 'smart'
-            // Then the most recently changed first.
-            ? (ACTIVE_FIRST.indexOf(a.status) - ACTIVE_FIRST.indexOf(b.status)) || (time(b.updatedAt) - time(a.updatedAt))
-            : sortBy === 'deadline' ? time(a.deadline) - time(b.deadline)
-                    : time(a.createdAt) - time(b.createdAt)
-        return sortOrder === 'asc' || sortBy === 'smart' ? comparison : -comparison
-    })
+    // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+    const sortKey: ListSort = listSortOf(picked.get('sortBy'), picked.get('sortOrder'))
+    const sorted = tasks
     // What someone else assigned, changed or did is shown for a moment
     // (DESIGN.md §8; REALTIME_PLAN.md, part 5). Nothing on this list changes
     // a task: the person's own changes are made on its page, and the list
@@ -266,8 +247,8 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
-                            <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order, page: String(page) }) }}
-                                options={(Object.keys(SORTS) as SortKey[]).map(k => ({ value: k, label: t(SORTS[k]) }))} />
+                            <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
+                                options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
                         )}</Field>
                     </>
                 )}

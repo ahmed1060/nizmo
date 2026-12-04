@@ -2733,6 +2733,17 @@ These are built once, in the building-blocks PR, and every page uses them
     («رُفض الالتزام {title}: {reason}»).
   - **The toast:** "Sent back to be done again." («أُعيد لإعادة العمل
     عليه.») or "Rejected." («رُفض.»).
+- **Where an obligation's notification leads, and the lists' sort**
+  (`LATER_CHANGES_PLAN.md` §7.33, 33c-3):
+  - **A notification about an obligation opens its own page,** not the
+    Obligations list, where it might not be on the page shown. Taken off
+    one, or told it's deleted, there's still nothing to open.
+  - **Sort orders the whole list,** on Tasks and Obligations alike, not
+    only the rows on the page shown: In progress first (then handed in,
+    not started, approved, awaiting rating, rejected and completed,
+    the most recently changed first within each), Deadline (soonest or
+    latest), Newest or Oldest. The same rows in the same order on every
+    page; picking another sort goes back to the first page.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.
@@ -4790,3 +4801,4 @@ changed:
 - **2026-12-03:** Adding someone to the owners with a repeating obligation: at once, with whoever's picked in their place in each one's next (the owner's word).
 - **2026-12-03:** What the server says in the page's language (§7, `LATER_CHANGES_PLAN.md` §7.29). An Arabic page read an English sentence whenever the server refused something.
 - **2026-12-03:** Rejecting an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-2): Reject asks for a reason, shown on the obligation and in the notice; before its deadline it goes back to In progress to be done again, past it it stays rejected.
+- **2026-12-03:** An obligation's notification opens its page, and Tasks' and Obligations' sort orders the whole list, not the page shown (§5.5, `LATER_CHANGES_PLAN.md` §7.33, 33c-3).

@@ -11,6 +11,7 @@ import { countOf } from '@/lib/plural'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { useFadingHighlight } from '@/lib/useFadingHighlight'
 import { useLive } from '@/components/LiveUpdates'
+import { LIST_SORTS, listSortOf, type ListSort } from '@/lib/list-sort'
 import { useArrivals } from '@/components/useArrivals'
 import type { TranslationKey } from '@/lib/translations'
 import { decidedByName } from '@/lib/decided-by'
@@ -57,18 +58,6 @@ interface ObligationsClientProps {
     now: number
 }
 
-/** How the list is ordered, within the page shown. */
-const SORTS = {
-    smart_asc: 'list_sort_smart',
-    deadline_asc: 'list_sort_deadline_soonest',
-    deadline_desc: 'list_sort_deadline_latest',
-    createdAt_desc: 'list_sort_newest',
-    createdAt_asc: 'list_sort_oldest',
-} as const satisfies Record<string, TranslationKey>
-type SortKey = keyof typeof SORTS
-
-/** In progress first, then waiting for review, then not started, then done. */
-const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'COMPLETED']
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses an obligation is decided in: past its deadline in any other, it's overdue. */
 const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
@@ -116,17 +105,9 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '' })
     }
 
-    const sortParam = `${picked.get('sortBy') || 'smart'}_${picked.get('sortOrder') || 'asc'}`
-    const sortKey: SortKey = sortParam in SORTS ? sortParam as SortKey : 'smart_asc'
-    const [sortBy, sortOrder] = sortKey.split('_') as [string, 'asc' | 'desc']
-    const sorted = [...obligations].sort((a, b) => {
-        const comparison = sortBy === 'smart'
-            // Then the most recently changed first.
-            ? (ACTIVE_FIRST.indexOf(a.status) - ACTIVE_FIRST.indexOf(b.status)) || (time(b.updatedAt) - time(a.updatedAt))
-            : sortBy === 'deadline' ? time(a.deadline) - time(b.deadline)
-                : time(a.createdAt) - time(b.createdAt)
-        return sortOrder === 'asc' || sortBy === 'smart' ? comparison : -comparison
-    })
+    // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+    const sortKey: ListSort = listSortOf(picked.get('sortBy'), picked.get('sortOrder'))
+    const sorted = obligations
     // What someone else gave, changed or decided is shown for a moment
     // (DESIGN.md §8; REALTIME_PLAN.md, parts 5 and 7). Nothing on this list
     // changes an obligation: the person's own changes are made on its page,
@@ -237,8 +218,8 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                         <ExtraFilterSelects filters={clientFilter} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
-                            <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order, page: String(page) }) }}
-                                options={(Object.keys(SORTS) as SortKey[]).map(k => ({ value: k, label: t(SORTS[k]) }))} />
+                            <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
+                                options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
                         )}</Field>
                     </>
                 )}
