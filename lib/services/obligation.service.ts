@@ -42,6 +42,9 @@ const OBLIGATION_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', '
  */
 const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 
+/** How many of one series the overnight run makes at most, catching up (§7.39). */
+export const CATCH_UP = 31
+
 /** The ones its people are still working on, or that wait for a decision. */
 const OPEN_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION']
 /** Decided or done: nobody moves these, so marking an owner waits on their next one. */
@@ -632,7 +635,18 @@ export class ObligationService {
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
-                return { id: await makeRepeat(tx, obl, nextDeadline, people), people }
+                // A series behind catches up in this run (LATER_CHANGES_PLAN.md
+                // §7.39): each missed one made from the one before it, until the
+                // newest is still ahead, at most CATCH_UP a run.
+                let id = await makeRepeat(tx, obl, nextDeadline, people)
+                let deadline: Date | null = nextDeadline
+                const now = Date.now()
+                for (let count = 1; count < CATCH_UP && deadline.getTime() <= now; count++) {
+                    deadline = nextOccurrence(deadline, obl.recurrence)
+                    if (!deadline) break
+                    id = await makeRepeat(tx, { ...obl, id }, deadline, people)
+                }
+                return { id, people }
             }).catch((error: { code?: string }) => {
                 // Made meanwhile by another run: its link is unique.
                 if (error?.code === 'P2002') return null
