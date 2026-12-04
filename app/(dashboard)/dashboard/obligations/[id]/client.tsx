@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CheckIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import SafeDate from '@/components/SafeDate'
@@ -25,6 +25,9 @@ import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { useLive } from '@/components/LiveUpdates'
 import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
 import ObligationComments, { type ObligationCommentView, type ObligationHistoryView } from '@/components/obligations/ObligationComments'
+import ExtendDeadlineDialog from '@/components/obligations/ExtendDeadlineDialog'
+import { countingDeadline, mayExtend } from '@/lib/deadline-extension'
+import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -116,7 +119,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const mayDeleteThis = ownRule('obligations.delete')
 
     // Moved on at the deadline, so a page left open across it locks then (lib/useDeadlineClock.ts).
-    const deadlineAt = new Date(obligation.deadline).getTime()
+    // The date that counts: its extension once extended (LATER_CHANGES_PLAN.md §7.34, 34a-1).
+    const deadlineAt = countingDeadline(obligation).getTime()
     const clock = useDeadlineClock(deadlineAt, now)
     const isOverdue = deadlineAt < clock && ['PENDING', 'IN_PROGRESS'].includes(obligation.status)
     // Past its deadline, whoever does it can't add to it any more, nor take
@@ -124,6 +128,11 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const isUserAssignee = obligation.assignees?.some((a: any) => a.id === userId)
     const isRestrictedRole = !seesOthers || (teamReach && isUserAssignee)
     const locked = isRestrictedRole && isOverdue
+    // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-1).
+    const mayExtendThis = can('obligations.extend')
+        && (scope('obligations.extend') !== 'TEAM' || !!obligation.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
+        && mayExtend(obligation, new Date(clock))
+    const [extending, setExtending] = useState(false)
 
     const [pendingFiles, setPendingFiles] = useState<File[]>([])
     const [sending, setSending] = useState<'DRAFT' | 'SUBMIT' | null>(null)
@@ -436,14 +445,22 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
 
             <Card
                 title={t('obligation_details')}
-                actions={menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', obligation.title)} tooltip={t('ui_more_actions')} items={menu} />}
+                actions={(mayExtendThis || menu.length > 0) && <>
+                    {mayExtendThis && <Button size="sm" variant="quiet" icon={CalendarPlusIcon} onClick={() => setExtending(true)}>{t('obligation_extend_button')}</Button>}
+                    {menu.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', obligation.title)} tooltip={t('ui_more_actions')} items={menu} />}
+                </>}
             >
                 {obligation.description && <p className="ui-prose" dir="auto">{obligation.description}</p>}
                 <Details items={[
                     // Its client first, as a task's place is (LATER_CHANGES_PLAN.md §7.7, 7a).
                     ...(obligation.client ? [{ label: t('client_label'), value: <bdi>{clientName(obligation.client, locale)}</bdi> }] : []),
                     { label: t('assigned_by'), value: creatorName ? <bdi>{creatorName}</bdi> : creatorUnknown ? t('assigned_by_unknown') : t('role_super_admin') },
-                    { label: t('deadline_label'), value: <DueDate overdue={isOverdue}><SafeDate date={obligation.deadline} locale={locale} showTime /></DueDate> },
+                    // As set, and its extension beside it (§7.34, 34a-1).
+                    // Only the date that counts is held on one line, with its overdue mark; the line may wrap between the two.
+                    { label: t('deadline_label'), value: obligation.extendedTo ? <>
+                        <SafeDate date={obligation.deadline} locale={locale} showTime />
+                        {locale === 'ar' ? ' ' : ', '}{t('obligation_deadline_extended_to').split('{date}')[0]}<DueDate overdue={isOverdue}><SafeDate date={obligation.extendedTo} locale={locale} showTime /></DueDate>{t('obligation_deadline_extended_to').split('{date}')[1]}
+                    </> : <DueDate overdue={isOverdue}><SafeDate date={obligation.deadline} locale={locale} showTime /></DueDate> },
                     ...(recurrence ? [{ label: t('recurrence_label'), value: t(recurrence.labelKey as TranslationKey) }] : []),
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(obligation.status, !!obligation.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') }] : []),
@@ -566,6 +583,12 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             >
                 <p>{t('obligation_revert_body')}</p>
             </Dialog>
+
+            {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
+            {mayExtendThis && extending && (
+                <ExtendDeadlineDialog obligation={obligation} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
+                    now={clock} open={extending} onClose={() => setExtending(false)} />
+            )}
 
             <Dialog
                 open={reassigning}

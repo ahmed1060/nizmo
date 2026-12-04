@@ -354,6 +354,12 @@ export const SENTENCES_AR: Record<string, string> = {
     "You must be part of a company to create obligations": "يلزم الانتماء إلى شركة لإنشاء التزامات.",
     "Your role doesn't ask for leave": "لا يطلب دورك إجازات.",
     "A comment needs words, up to 1000 characters": "يُرجى كتابة التعليق، بحد أقصى ١٠٠٠ حرف.",
+    "You may not extend this obligation's deadline": "لا يمكن تمديد موعد هذا الالتزام بهذه الصلاحيات.",
+    "Days run from 1 to 30": "عدد الأيام من ١ إلى ٣٠.",
+    "A reason can be up to 500 characters": "السبب بحد أقصى ٥٠٠ حرف.",
+    "Its deadline hasn't passed yet": "لم يحِن الموعد النهائي بعد.",
+    "Only a pending or in-progress obligation can be extended": "التمديد متاح للالتزام المعلق أو قيد التنفيذ فقط.",
+    "It changed meanwhile; please reload it": "تغيّر الالتزام في الأثناء؛ يُرجى إعادة تحميله.",
     "Only whoever wrote a comment may delete it": "لا يحذف التعليق إلا كاتبه.",
     "That comment isn't there any more": "لم يعد هذا التعليق موجودًا.",
 }

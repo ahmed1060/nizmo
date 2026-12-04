@@ -16,6 +16,7 @@ export type HistorySentence =
     | { kind: "peopleAdded" | "peopleRemoved"; ids: string[] }
     | { kind: "filesAdded" | "filesRemoved"; names: string[] }
     | { kind: "reason"; reason: string }
+    | { kind: "extended"; to: string }
 
 const KEY = {
     created: "obligation_history_created",
@@ -32,11 +33,12 @@ const KEY = {
     filesAdded: "obligation_history_files_added",
     filesRemoved: "obligation_history_files_removed",
     reason: "obligation_history_reason",
+    extended: "obligation_history_extended",
 } as const
 export const HISTORY_KEYS = [...Object.values(KEY), "obligation_history_someone_gone"]
 
 /** The actions an obligation's history reads. */
-export const HISTORY_ACTIONS = ["UPDATE_OBLIGATION", "REVERT_OBLIGATION"]
+export const HISTORY_ACTIONS = ["UPDATE_OBLIGATION", "REVERT_OBLIGATION", "EXTEND_OBLIGATION"]
 
 const APPROVED = ["APPROVED", "COMPLETED", "AWAITING_RATING"]
 const record = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null
@@ -45,6 +47,12 @@ const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is 
 /** What one audit line says, or null when it's left out. */
 export function historySentences(action: string, raw: unknown): HistorySentence[] | null {
     const details = record(raw)
+    if (action === "EXTEND_OBLIGATION") {
+        // Its deadline extended (§7.34, 34a-1): the new date, and why when said.
+        if (!details || typeof details.to !== "string") return null
+        const why = typeof details.reason === "string" && details.reason.trim() ? details.reason : null
+        return [{ kind: "extended", to: details.to }, ...(why ? [{ kind: "reason" as const, reason: why }] : [])]
+    }
     if (action === "REVERT_OBLIGATION") {
         // Reverting writes two lines: the service's, with its statuses, and the
         // route's own, with the request. Only the service's is read.
@@ -101,6 +109,9 @@ export function sayHistory(sentence: HistorySentence, t: (key: any) => string, l
             return words.replace("{names}", list(locale, sentence.names))
         case "reason":
             return words.replace("{reason}", sentence.reason)
+        case "extended":
+            // The date is drawn by the card, in the reader's format, where {date} stands.
+            return words
         default:
             return words
     }

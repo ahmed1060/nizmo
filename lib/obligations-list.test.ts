@@ -31,6 +31,8 @@ vi.mock("@/lib/useCan", () => ({
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null }) }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null }) }))
 vi.mock("@/components/DateRangePicker", () => ({ default: () => null }))
+// Dates draw once in the browser; here, the instant each is drawn for.
+vi.mock("@/components/SafeDate", () => ({ default: ({ date }: { date: string | Date }) => h("time", null, new Date(date).toISOString()) }))
 
 const NOW = Date.parse("2026-10-30T12:00:00Z")
 const me = { id: "me", firstName: "Tarek", lastName: "Ali" }
@@ -82,6 +84,15 @@ describe("the Obligations list", () => {
         expect(late).toContain('data-tone="overdue"')
         expect(late).toContain("ui_overdue")
         expect(await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status: "APPROVED" })])).not.toContain('data-tone="overdue"')
+    })
+
+    it("judges and shows the date that counts: its extension once extended (§7.34, 34a-1)", async () => {
+        const extended = await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", extendedTo: "2026-11-03T09:00:00Z", status: "IN_PROGRESS" })])
+        expect(extended).not.toContain('data-tone="overdue"')
+        expect(extended).toContain("2026-11-03")
+        expect(extended).not.toContain("2026-10-29")
+        const lapsed = await obligationsList([obligation({ deadline: "2026-10-20T09:00:00Z", extendedTo: "2026-10-29T09:00:00Z", status: "IN_PROGRESS" })])
+        expect(lapsed).toContain('data-tone="overdue"')
     })
 
     it("offers starting one to whoever it's for, and viewing it to anyone else, on the phone's card too", async () => {

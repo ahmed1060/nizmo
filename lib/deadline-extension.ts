@@ -1,0 +1,47 @@
+import { calendarParts, offsetMsIn } from "@/lib/time"
+
+/**
+ * Extending a deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1; DESIGN.md,
+ * Extending an obligation's deadline). The deadline as set stays; an
+ * extension is kept beside it and is the date that counts for overdue and the
+ * lock. It may be extended once that date has passed, while it's Pending or In
+ * progress, by whole days on the company's clock, from today at the deadline's
+ * own time of day. No database here: the service and the page read it alike.
+ */
+
+export const EXTEND_DAYS_MAX = 30
+export const EXTEND_REASON_MAX = 500
+const OPEN = ["PENDING", "IN_PROGRESS"]
+
+type Dated = { deadline: Date | string; extendedTo?: Date | string | null }
+
+/** The extension once there is one, else the deadline. */
+export function countingDeadline(item: Dated): Date {
+    return new Date(item.extendedTo ?? item.deadline)
+}
+
+/** Past the date that counts, and still being worked on. */
+export function mayExtend(item: Dated & { status: string }, now: Date = new Date()): boolean {
+    return OPEN.includes(item.status) && countingDeadline(item).getTime() <= now.getTime()
+}
+
+/** Whole days from 1 to 30, or null. */
+export function extendDaysOf(raw: unknown): number | null {
+    const days = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw
+    return typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= EXTEND_DAYS_MAX ? days : null
+}
+
+/**
+ * Today on the company's clock, at the time of day of the date that counts,
+ * plus the days: the time stays, and a deadline weeks past still gets the days.
+ */
+export function extendedDeadline(item: Dated, days: number, timeZone: string, now: Date = new Date()): Date {
+    const from = countingDeadline(item)
+    const at = calendarParts(from, timeZone)
+    const today = calendarParts(now, timeZone)
+    // Seconds aren't in a wall clock's parts; an instant's are the same in every zone.
+    const wall = Date.UTC(today.year, today.month - 1, today.day + days, at.hour, at.minute, from.getUTCSeconds())
+    // Wall time to an instant, by the offset in effect then (DST moves it).
+    const guess = wall - offsetMsIn(new Date(wall), timeZone)
+    return new Date(wall - offsetMsIn(new Date(guess), timeZone))
+}

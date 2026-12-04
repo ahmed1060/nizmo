@@ -2784,6 +2784,31 @@ These are built once, in the building-blocks PR, and every page uses them
     («شخص محذوف»).
   - **Empty,** the card says "No comments yet." («لا توجد تعليقات بعد.»)
     under the field.
+- **Extending an obligation's deadline** (`LATER_CHANGES_PLAN.md` §7.34,
+  34a-1; tasks follow in 34a-2):
+  - **Extend deadline** («تمديد الموعد»), a quiet button in the details
+    card's header, for whoever holds Extend obligations' deadlines
+    («تمديد مواعيد الالتزامات») over it, only once its deadline (or its last
+    extension) has passed and it's Pending or In progress.
+  - **Its dialog,** "Extend the deadline" («تمديد الموعد النهائي»): Days
+    («عدد الأيام»), 1 to 30, 3 to start, with "From 1 to 30." («من ١ إلى
+    ٣٠.») under it; Reason, optional («السبب (اختياري)»), up to 500
+    characters; and, as the days change, "New deadline: {date}" («الموعد
+    الجديد: {date}»), date and time. Counted in whole days on the company's
+    clock from today, at the deadline's own time of day, so a deadline
+    weeks past still gets the days asked for, and the time stays. A repeating one whose next one is due before the new date
+    adds, before saving: "The next one is due {date}, before this new
+    deadline." («يحين موعد التالي في {date}، قبل هذا الموعد الجديد.»).
+    Extend («تمديد»); the toast: "Deadline extended." («مُدّد الموعد.»).
+  - **How it reads:** the deadline as set stays, and Deadline reads "{date},
+    extended to {new}" («{date}، ومُدّد إلى {new}»). Overdue, the lock on
+    adding and handing in, and its live clock read the extension; the next
+    repeat is worked out from the deadline as set, never the extension.
+  - **Who's told,** opening the obligation: its people, never whoever
+    extended it: "The deadline for {title} was extended to {date}."
+    («مُدّد الموعد النهائي لـ {title} إلى {date}.»).
+  - **History** (33d): "Deadline extended to {date}." («مُدّد الموعد إلى
+    {date}.»), with "Reason: {reason}" when given.
 - **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
   permission of its own, Answer access reviews, beside Assign roles in the
   role editor's Employees.

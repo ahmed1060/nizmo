@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TrashIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
@@ -124,7 +124,18 @@ export default function ObligationComments({ obligationId, comments, history = n
                                 <span className="ui-hint"><SafeDate date={item.entry.at} locale={locale} /></span>
                             </div>
                             <p className="ui-note-text ui-hint">
-                                {item.entry.sentences.map(sentence => sayHistory(sentence, t, locale, history?.people ?? {})).join(' ')}
+                                {item.entry.sentences.map((sentence, i) => {
+                                    const words = sayHistory(sentence, t, locale, history?.people ?? {})
+                                    const [before, after] = words.split('{date}')
+                                    return (
+                                        <Fragment key={i}>
+                                            {i > 0 && ' '}
+                                            {sentence.kind === 'extended' && after !== undefined
+                                                ? <>{before}<SafeDate date={sentence.to} locale={locale} />{after}</>
+                                                : words}
+                                        </Fragment>
+                                    )
+                                })}
                             </p>
                         </li>
                     ))}

@@ -3724,7 +3724,32 @@ save, and is told to see whoever assigned it.
 the flows on a scratch database with made-up people, and the web audit:
 1. **34a:** the extension (its column on tasks and obligations, additive),
    its permissions and their migration, the button, the rejected dialog's
-   days, Handed in late, who's told and the audit log.
+   days, Handed in late, who's told and the audit log. **In three PRs:**
+   34a-1 an obligation's extension; 34a-2 a task's; 34a-3 the rejected
+   dialog's days and Handed in late.
+   **How 34a-1 is built:**
+   - `Obligation.extendedTo`, a nullable time (a new migration, additive).
+     Null until extended; each extension sets it again.
+   - `obligations.extend`, Extend obligations' deadlines, for the team or the
+     company, implying View obligations. Its migration gives it to every role
+     holding `obligations.move`, at that scope, and to the role templates
+     naming it, as `obligations.move`'s did from `obligations.edit`.
+   - `lib/deadline-extension.ts`, with no database: the deadline that counts
+     (the extension, else the deadline), whether it may be extended (past it,
+     Pending or In progress), and the new date: today on the company's
+     clock at the deadline's time of day, plus the days, 1 to 30.
+   - `ObligationService.extend(id, days, reason, session)`: the permission
+     over it (a team's reaches the team's), the checks above, one write that
+     sets `extendedTo` only while it's still the same, the people told
+     (`notice_obligation_extended`), and an `EXTEND_OBLIGATION` audit line
+     with the days, the new date and the reason, which the history reads.
+   - `POST /api/obligations/{id}/extend`, its refusals in the page's
+     language (§7.29).
+   - The page: its overdue and lock read the date that counts; Deadline
+     reads "{date}, extended to {new}"; the button and its dialog; the next
+     repeat's date for the warning comes from the deadline as set.
+   - Elsewhere that reads "overdue" from the deadline (the lists, Home's My
+     obligations) reads the date that counts.
 2. **34b:** Ask for more time and its permissions, on the Requests page.
 3. **34c:** the obligations' reminder.
 
@@ -5302,3 +5327,6 @@ today.
 - **2026-12-04:** §7.33's 33d split into two PRs, comments and then history; 33d-1 planned: a table of comments, anyone who may open the obligation comments, its writer deletes, its people and whoever assigned it told.
 - **2026-12-04:** §7.33's 33d-1, after Codex's review on #474: a Super Admin's comment keeps who wrote it (`authorSuperAdminId`), so they may delete their own; deleting one marks the obligation changed, for the live channel; the field clears after Post only if it still holds what was sent.
 - **2026-12-04:** §7.39 added at the owner's word, from the morning check: a daily series that fell behind catches up in the overnight run, up to 31 a night, its people told once; next, before §7.34.
+- **2026-12-04:** §7.34's 34a split into three PRs (34a-1 an obligation's extension, 34a-2 a task's, 34a-3 the rejected dialog's days and Handed in late); 34a-1 planned: `extendedTo`, Extend obligations' deadlines given to whoever moves them along, the new date counted from today at the deadline's time of day.
+- **2026-12-04:** §7.34's 34a-1, after Codex's review on #477: extending reads the obligation, its people and its status under the obligation's lock, in the same transaction as the write, so one reassigned meanwhile is checked and told as it now is; the dialog's preview counts from the time it was opened, and moves on each minute it stays open, so a page left open overnight shows the date the server saves.
+- **2026-12-04:** §7.34's 34a-1, after Codex's review on #477: the Obligations list's deadline sorts order by the date that counts, across the whole list: each matching row's id, deadline and extension are read and ordered, then the page's rows fetched by id, as In progress first is.

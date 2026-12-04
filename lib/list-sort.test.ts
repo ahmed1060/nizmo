@@ -68,6 +68,33 @@ describe("In progress first", () => {
         expect(ordered).toHaveBeenCalledWith([{ deadline: "desc" }, { id: "asc" }])
         expect(keys).not.toHaveBeenCalled()
     })
+
+    it("the deadline sorts go by the date that counts, its extension once extended, across the whole list (review on PR 477)", async () => {
+        const d = (s: string) => new Date(s)
+        // "late" was due first but is extended past the others; "tie" and "a-tie" fall due together.
+        const due = [
+            { id: "late", deadline: d("2026-12-01T09:00:00Z"), extendedTo: d("2026-12-20T09:00:00Z") },
+            { id: "soon", deadline: d("2026-12-05T09:00:00Z"), extendedTo: null },
+            { id: "tie", deadline: d("2026-12-10T09:00:00Z") },
+            { id: "a-tie", deadline: d("2026-12-03T09:00:00Z"), extendedTo: d("2026-12-10T09:00:00Z") },
+        ]
+        const ordered = vi.fn(async () => [])
+        const byIds = vi.fn(async (ids: string[]) => [...ids].reverse().map(id => ({ id })))
+        const read = { keys: async () => [], byIds, ordered, dueKeys: async () => due }
+        expect((await pageInOrder("deadline_asc", 0, 10, read)).map(r => r.id)).toEqual(["soon", "a-tie", "tie", "late"])
+        expect((await pageInOrder("deadline_desc", 0, 10, read)).map(r => r.id)).toEqual(["late", "a-tie", "tie", "soon"])
+        // Paged after ordering, not before.
+        expect((await pageInOrder("deadline_asc", 1, 2, read)).map(r => r.id)).toEqual(["a-tie", "tie"])
+        expect(ordered).not.toHaveBeenCalled()
+        // Newest and oldest are still the query's own.
+        await pageInOrder("createdAt_desc", 0, 10, read)
+        expect(ordered).toHaveBeenCalledWith([{ createdAt: "desc" }, { id: "asc" }])
+    })
+
+    it("the Obligations list passes each row's extension for its deadline sorts", () => {
+        const page = readFileSync("app/(dashboard)/dashboard/obligations/page.tsx", "utf8")
+        expect(page).toContain("dueKeys: () => prisma.obligation.findMany({ where: whereClause, select: { id: true, deadline: true, extendedTo: true } }),")
+    })
 })
 
 describe("the lists", () => {

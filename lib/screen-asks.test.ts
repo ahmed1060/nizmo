@@ -250,6 +250,9 @@ const SCREENS: Record<string, Screen> = {
             // card itself shows to those who move it along too, §7.33, 33c-1).
             "GET /api/assignees": { when: ["obligations.edit"], routeChecks: ASSIGNEES,
                 gates: ["const canEdit = can('obligations.edit')", "{canEdit && <Button variant=\"primary\" icon={UserSwitchIcon} onClick={() => setReassigning(true)}>"] },
+            // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-1), for whoever holds it over this one.
+            "POST /api/obligations/[x]/extend": { when: ["obligations.extend"], routeChecks: "lib/services/obligation.service.ts",
+                gates: ["const mayExtendThis = can('obligations.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
             "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
             "POST /api/obligations/[x]/rating": RATE_OBLIGATION,

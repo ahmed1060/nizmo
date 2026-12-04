@@ -151,13 +151,15 @@ const asParts = (rows: { permission: string; scope: string }[]) => {
  * LOCATION_DELETE_GRANTED); Rate tasks and Rate obligations, to whoever holds
  * Review submitted tasks or Approve or reject obligations, at its scope
  * (LATER_CHANGES_PLAN.md §7.6, RATE_GRANTED); Move obligations along, to
- * whoever holds Reassign obligations, at its scope (§7.33, 33c-1, MOVE_GRANTED).
+ * whoever holds Reassign obligations, at its scope (§7.33, 33c-1, MOVE_GRANTED);
+ * Extend obligations' deadlines, to whoever holds Move obligations along, at
+ * its scope (§7.34, 34a-1).
  */
 const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
         : [...rows]
-    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"]]) {
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"]]) {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }
