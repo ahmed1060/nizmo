@@ -793,9 +793,11 @@ export class ObligationService {
      * The reminder (LATER_CHANGES_PLAN.md §7.34, 34c): each obligation Pending
      * or In progress, not yet reminded, whose date that counts (its extension
      * once it has one) is after now and no more than a day away. Each is
-     * marked reminded by one guarded write, so two runs at once tell its
-     * people once; then they're told "{title} is due {date}.", the date as its
-     * company's calendar reads it. How many were reminded.
+     * read again under its lock, as editing it takes it, and marked reminded
+     * by one guarded write, so two runs at once tell its people once, and
+     * one reassigned or extended meanwhile is as it now is; then they're told
+     * "{title} is due {date}.", the date as its company's calendar reads it.
+     * How many were reminded.
      */
     static async remindDue(now: Date = new Date()): Promise<number> {
         const until = new Date(now.getTime() + REMIND_AHEAD_MS)
@@ -808,18 +810,29 @@ export class ObligationService {
                     { extendedTo: { gt: now, lte: until } },
                 ],
             },
-            select: {
-                id: true, title: true, deadline: true, extendedTo: true,
-                company: { select: { timezone: true } },
-                assignees: { select: { id: true } },
-            },
+            select: { id: true },
         })
         let reminded = 0
-        for (const obl of due) {
+        for (const { id } of due) {
             const sent = await prisma.$transaction(async (tx) => {
-                // Taken by another run meanwhile, or moved on: left as it is.
+                // Under its lock, as editing it is, and read again: reassigned,
+                // extended, handed in or reminded meanwhile, it's as it now is
+                // (review on PR 482).
+                await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+                const obl = await tx.obligation.findUnique({
+                    where: { id },
+                    select: {
+                        id: true, title: true, status: true, remindedAt: true, deadline: true, extendedTo: true,
+                        company: { select: { timezone: true } },
+                        assignees: { select: { id: true } },
+                    },
+                })
+                if (!obl || obl.remindedAt || !['PENDING', 'IN_PROGRESS'].includes(obl.status)) return false
+                const at = countingDeadline(obl).getTime()
+                if (at <= now.getTime() || at > until.getTime()) return false
+                // Held by the lock; the guard stays, for anything that writes without taking it.
                 const taken = await tx.obligation.updateMany({
-                    where: { id: obl.id, remindedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+                    where: { id, remindedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
                     data: { remindedAt: now },
                 })
                 if (taken.count === 0) return false

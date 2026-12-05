@@ -134,6 +134,40 @@ describe.skipIf(!ADMIN_URL)("an obligation's reminder, in Postgres", () => {
         for (const status of ["PENDING_CONFIRMATION", "APPROVED", "AWAITING_RATING", "COMPLETED", "REJECTED"]) expect(await told(status), status).toEqual([])
     })
 
+    // Codex's first review on PR 482: one reassigned, or extended away, while
+    // the run is on its way to it reminds its people as they now are.
+    it("reads it again under its lock: reassigned or extended meanwhile, as it now is", async () => {
+        await clear()
+        await put("reassigned", hours(12), { people: ["e1"] })
+        await put("extended-meanwhile", hours(12), { people: ["e1"] })
+        await put("moved-back", hours(12), { people: ["e1"] })
+        // Held as editing it holds it, while the run reads what's due.
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        const held = new Client({ connectionString: url.toString() })
+        await held.connect()
+        try {
+            await held.query("BEGIN")
+            await held.query(`SELECT id FROM "Obligation" WHERE id IN ('reassigned', 'extended-meanwhile', 'moved-back') FOR UPDATE`)
+            const running = Obligations.remindDue(NOW)
+            // The run has read what's due, and now waits for the lock.
+            await new Promise(resolve => setTimeout(resolve, 500))
+            await held.query(`DELETE FROM "_ObligationAssignees" WHERE "A" = 'reassigned'`)
+            await held.query(`INSERT INTO "_ObligationAssignees"("A", "B") VALUES ('reassigned', 'e2')`)
+            await held.query(`UPDATE "Obligation" SET "extendedTo" = $1 WHERE id = 'extended-meanwhile'`, [hours(72)])
+            // Its deadline set earlier, now passed.
+            await held.query(`UPDATE "Obligation" SET deadline = $1 WHERE id = 'moved-back'`, [hours(-1)])
+            await held.query("COMMIT")
+            expect(await running).toBe(1)
+        } finally {
+            await held.end()
+        }
+        expect((await told("reassigned")).map(n => n.userId)).toEqual(["e2"])
+        expect(await told("extended-meanwhile")).toEqual([])
+        expect(await reminded("extended-meanwhile")).toBeNull()
+        expect(await told("moved-back")).toEqual([])
+    })
+
     it("is once: a later run, or two at once, tells its people no more", async () => {
         await clear()
         await put("once", hours(12))
