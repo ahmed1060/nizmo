@@ -1,6 +1,7 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import useSWR from 'swr'
@@ -55,6 +56,8 @@ type Punch = {
     id: string; userId: string | null; name: string | null; nameAr?: string | null; hardwareUserId: string | null
     source: string; at: string; direction: 'IN' | 'OUT' | null; note: string | null; deviceName?: string | null
     placeName?: string | null; status?: string; flagReasons?: string[]
+    /** The task a task's check-in came from (LATER_CHANGES_PLAN.md §7.24). */
+    taskId?: string | null; taskTitle?: string | null
     voidedAt: string | null; voidReason: string | null
 }
 type Tab = 'exceptions' | 'days' | 'punches' | 'requests' | 'face' | 'import' | 'numbers'
@@ -519,10 +522,17 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     const whose = (x: Punch) => (x.name ? nameIn(locale, { en: x.name, ar: x.nameAr }) : t('punch_number').replace('{code}', x.hardwareUserId ?? ''))
     const direction = (x: Punch) => (x.direction === 'IN' ? t('punch_in') : x.direction === 'OUT' ? t('punch_out') : t('punch_direction_unknown'))
     // A terminal's scan reads the same whichever way it came: through the agent, or from the terminal itself (PR 290).
-    const source = (x: Punch) => (x.source === 'AGENT' || x.source === 'DEVICE_PUSH' ? t('punch_source_terminal').replace('{name}', x.deviceName ?? '—')
+    const source = (x: Punch): ReactNode => (x.source === 'TASK' ? taskSource(x) : x.source === 'AGENT' || x.source === 'DEVICE_PUSH' ? t('punch_source_terminal').replace('{name}', x.deviceName ?? '—')
         // From the app, with the place it was at when there's one (found in the interface audit, PR 150).
         : x.source === 'MOBILE' ? (x.placeName ? t('punch_source_app').replace('{place}', x.placeName) : t('punch_source_app_only'))
             : t(x.source === 'MANUAL' ? 'punch_source_manual' : 'punch_source_import'))
+    // A task's check-in, named for its task, a link to it (LATER_CHANGES_PLAN.md §7.24); its title
+    // as it was, should the task have gone.
+    const taskSource = (x: Punch) => {
+        const [before, after] = t('punch_source_task').split('{title}')
+        const title = x.taskTitle ?? '—'
+        return <>{before}{x.taskId ? <Link className="ui-row-link" href={`/dashboard/tasks/${x.taskId}`}>{title}</Link> : title}{after}</>
+    }
     // One that doesn't count yet, or won't, or no longer does: a badge, and why below it (§9.6).
     const badge = (x: Punch) => {
         if (x.voidedAt) return <StatusBadge tone="neutral">{t('punch_badge_WITHDRAWN')}</StatusBadge>
@@ -531,7 +541,8 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     }
     const notes = (x: Punch) => [
         x.voidedAt ? x.voidReason : null,
-        !x.voidedAt && x.status && PUNCH_BADGE[x.status] ? t(`punch_status_${x.status}` as TranslationKey) : null,
+        // A task's that doesn't count says so in its own words (§7.24).
+        !x.voidedAt && x.status && PUNCH_BADGE[x.status] ? t((x.source === 'TASK' && x.status === 'REJECTED' ? 'punch_status_TASK_REJECTED' : `punch_status_${x.status}`) as TranslationKey) : null,
         !x.voidedAt && (x.flagReasons ?? []).length > 0 ? (x.flagReasons ?? []).map(r => t(`att_flag_${r}` as TranslationKey)).join(', ') : null,
         x.note,
     ].filter((n): n is string => !!n)

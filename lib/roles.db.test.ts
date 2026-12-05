@@ -223,6 +223,9 @@ const MOVE_GRANTED = "20270217000000_obligation_move_permission"
 // whoever pays task costs (LATER_CHANGES_PLAN.md §7.25, step 25a). Run with
 // the others: Pay task costs was never split.
 const EXPENSES = "20270210000000_expenses"
+// A task's check-in as attendance: its punch source, the punch's task, and the
+// company's switch (LATER_CHANGES_PLAN.md §7.24, 24a).
+const TASK_CHECK_INS = "20270225000000_task_check_ins"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -321,6 +324,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(EXPENSES))
         await db.query(sql(EXPENSES_GRANTED))
         await db.query(sql(WHATS_NEW_SWITCH))
+        await db.query(sql(TASK_CHECK_INS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

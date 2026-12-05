@@ -132,7 +132,7 @@ async function deriveMonth(
                 companyId, status: "ACCEPTED", voidedAt: null, userId: { not: null }, ...scope,
                 punchAtLocal: { gte: wallClock(`${loadFrom}T00:00:00`), lt: wallClock(`${addDays(loadTo, 1)}T00:00:00`) },
             },
-            select: { id: true, userId: true, punchAtLocal: true, direction: true },
+            select: { id: true, userId: true, punchAtLocal: true, direction: true, source: true },
         }),
         tx.dayOffRequest.findMany({
             where: { status: "APPROVED", user: { companyId }, ...scope, date: { lte: wallClock(`${loadTo}T23:59:59`) } },
@@ -200,7 +200,7 @@ async function deriveMonth(
             const schedule = scheduleId ? bySchedule.get(scheduleId) ?? null : null
             plans.set(date, { scheduleId, schedule, expected: expectedDay({ date, schedule, companyWorkWeek: companyWeekOn(weeks, date), holiday: holidays.get(date) ?? null }) })
         }
-        const own: EnginePunch[] = punches.filter(p => p.userId === person.id).map(p => ({ id: p.id, at: wallClockText(p.punchAtLocal), direction: p.direction }))
+        const own: EnginePunch[] = punches.filter(p => p.userId === person.id).map(p => ({ id: p.id, at: wallClockText(p.punchAtLocal), direction: p.direction, ...(p.source === "TASK" ? { fromTask: true } : {}) }))
         const grouped = assignPunches(own, new Map([...plans].map(([d, p]) => [d, p.expected])))
         const employed = employmentSpans(person.EmploymentEvent as any)
         const suspended = suspensionSpans(person.EmploymentEvent as any)

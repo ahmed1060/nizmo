@@ -18,6 +18,7 @@ import HighRiskCard from '@/components/HighRiskCard'
 import TerminalsSetupCard from '@/components/TerminalsSetupCard'
 import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
+import TaskCheckInsCard from '@/components/TaskCheckInsCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
 import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
@@ -79,6 +80,7 @@ export type CompanySettings = {
     terminalsDirectAllowed?: boolean
     /** Whether each person sees what's left of their own permission hours (LATER_CHANGES_PLAN.md §7.18). */
     permissionLeftShown?: boolean
+    taskCheckInsCount?: boolean
     ratingDetailsShown?: boolean
     /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
     receiptsAsked?: boolean
@@ -274,6 +276,7 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                             </>
                         )}
                         permissionLeft={<PermissionLeftCard companyId={companyId} on={company.permissionLeftShown !== false} readOnly={readOnly} onSaved={onSaved} />}
+                        taskCheckIns={<TaskCheckInsCard companyId={companyId} on={company.taskCheckInsCount === true} readOnly={readOnly} onSaved={onSaved} />}
                     />
                 )}
 

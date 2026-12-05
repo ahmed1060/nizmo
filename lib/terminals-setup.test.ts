@@ -78,7 +78,7 @@ describe("the company's switch", () => {
         const tab = settingsTab("attendance")!
         // With the straight-to-Nizmo switch beside it (PR 295, lib/terminals-direct-switch.test.ts),
         // and the company's own switch for what's left of permission hours (PR 446, lib/permission-left.test.ts).
-        expect(tab.fields).toEqual(["terminalsSetupByCompany", "terminalsDirectAllowed", "permissionLeftShown"])
+        expect(tab.fields).toEqual(["terminalsSetupByCompany", "terminalsDirectAllowed", "permissionLeftShown", "taskCheckInsCount"])
         expect(tab.superAdminOnly).toEqual(["terminalsSetupByCompany", "terminalsDirectAllowed"])
         expect(maySetField({ role: "ADMIN", companyId: "c1" }, "attendance", "terminalsSetupByCompany")).toBe(false)
         expect(maySetField({ role: "SUPER_ADMIN" }, "attendance", "terminalsSetupByCompany")).toBe(true)

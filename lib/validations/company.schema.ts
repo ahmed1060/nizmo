@@ -151,6 +151,7 @@ export const updateCompanySchema = z.object({
     terminalsDirectAllowed: z.boolean().optional(),
     // Whether each person sees what's left of their own permission hours (LATER_CHANGES_PLAN.md §7.18).
     permissionLeftShown: z.boolean().optional(),
+    taskCheckInsCount: z.boolean().optional(),
     // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
     ratingDetailsShown: z.boolean().optional(),
     // Ask for receipts, and from what amount in EGP: 0 for every expense (LATER_CHANGES_PLAN.md §7.25).

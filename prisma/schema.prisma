@@ -278,6 +278,10 @@ model Company {
   /// (LATER_CHANGES_PLAN.md §7.18): on unless the company turns it off. Off,
   /// the pages aren't sent it; a request is still held to the policy.
   permissionLeftShown Boolean @default(true)
+  /// Whether a task's location marked Correct counts as a fingerprint
+  /// (LATER_CHANGES_PLAN.md §7.24, 24a): off unless turned on. Only a location
+  /// sent while it's on is stamped to count, so turning it changes no past day.
+  taskCheckInsCount Boolean @default(false)
   /// The first month whose attendance reaches payroll (ATTENDANCE_PLAN.md
   /// §20, Phase 1): the 1st of that month. Null: attendance is measured and
   /// priced, and the register shows what it would cost, but nothing is
@@ -795,6 +799,8 @@ model Task {
   /// Each person's rating, once it's rated (LATER_CHANGES_PLAN.md §7.6).
   ratings             WorkRating[]
   ratingLater         RatingLater[]
+  /// Its check-ins counted as attendance (LATER_CHANGES_PLAN.md §7.24, 24a).
+  checkInPunches      AttendancePunch[]
 
   @@index([createdBy])
   @@index([companyId])
@@ -2773,6 +2779,9 @@ enum PunchSource {
   AGENT
   DEVICE_PUSH
   MANUAL
+  /// A task's check-in (LATER_CHANGES_PLAN.md §7.24): a location sent from a
+  /// task, counted while it's Correct. sourceKey: "<taskId>:<the entry's time>".
+  TASK
 }
 
 enum PunchDirection {
@@ -2854,8 +2863,13 @@ model AttendancePunch {
   /// fields Nizmo knows, each a short text, a number or a yes or no. Never
   /// a name, a card's number or a picture. Empty for every other punch.
   rawPayload           Json?
+  /// The task a TASK punch came from (LATER_CHANGES_PLAN.md §7.24). Its
+  /// punches are withdrawn before a task is deleted, so this goes null only then.
+  taskId               String?
+  task                 Task?             @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
   @@unique([companyId, source, sourceKey])
+  @@index([taskId])
   @@index([companyId, userId, punchAtLocal])
   @@index([companyId, hardwareUserId])
   @@index([importId])

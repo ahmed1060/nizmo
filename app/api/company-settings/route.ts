@@ -40,6 +40,8 @@ export const GET = withStandardHandler(async (req, session) => {
             terminalsDirectAllowed: true,
             // Whether each person sees what's left of their permission hours (LATER_CHANGES_PLAN.md §7.18).
             permissionLeftShown: true,
+            // Whether a task's check-in counts as attendance (LATER_CHANGES_PLAN.md §7.24).
+            taskCheckInsCount: true,
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
