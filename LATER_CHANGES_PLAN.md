@@ -5456,3 +5456,4 @@ today.
 - **2026-12-04:** §7.34's 34b-1, after Codex's second review on #480: a request for more time's notice opens the Requests page on its tab and status, Mine or To review, Waiting or Done, as a salary advance's does.
 - **2026-12-04:** §7.34's 34b-2 planned: `tasks.ask_time` (code 108, one's own, no role holds it), the task's Extend deadline step shared with approving, asking from the task's page, deciding on the Requests page as the same kind, on the same table and routes.
 - **2026-12-04:** §7.34's 34c planned: `Obligation.remindedAt`, `ObligationService.remindDue` in the overnight obligations run, its people told once, up to a day before it's due.
+- **2026-12-05:** §7.34's 34c, after Codex's first review on #482: the reminder takes the obligation's lock, as editing it does, and reads it again under the lock (its people, status, dates, whether reminded), so one reassigned or extended meanwhile reminds its people as they now are, or isn't reminded.
