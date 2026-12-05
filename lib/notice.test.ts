@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { renderNotice, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
+import { renderNotice, noticeDate, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
 import { englishNotice, noticeRow } from "./notice-row"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -12,6 +12,13 @@ const day = (s: string) => ({ date: new Date(s).toISOString() })
 const d = (s: string) => new Date(s).toLocaleDateString()
 
 describe("a notification's message, in either language", () => {
+    it("writes a date as its reader reads it: day, month, year, in Arabic digits in Arabic", () => {
+        expect(noticeDate("ar")("2026-12-05T00:00:00.000Z")).toBe("٥\u200f/١٢\u200f/٢٠٢٦")
+        expect(noticeDate("en")("2026-12-05T00:00:00.000Z")).toBe("05/12/2026")
+        // The day it was sent for, wherever it's read: 5 Dec at 23:30 in UTC is 5 Dec.
+        expect(noticeDate("en")("2026-12-05T23:30:00.000Z")).toBe("05/12/2026")
+    })
+
     it("fills in names, numbers, dates and labels", () => {
         expect(englishNotice({ key: "notice_role_request_asked", params: { by: "Huda Ali", person: "Omar Said", role: roleParam({ name: "Admin", builtIn: "ADMIN" }) } }))
             .toBe("Huda Ali asks to give Omar Said the role Admin.")
