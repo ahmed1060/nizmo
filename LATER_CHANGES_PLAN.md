@@ -3103,6 +3103,37 @@ by itself counts, as above; it isn't held back for a reviewer to confirm
 by hand while §7.35 waits. The owner knows coordinates sent by hand can
 pass until then.
 
+#### How 24a is built
+
+- **The data,** one additive migration: `TASK` added to `PunchSource`;
+  `AttendancePunch.taskId`, the task it came from (set to nothing if the
+  task row goes, its punches withdrawn first); `Company.taskCheckInsCount`,
+  off unless turned on, in the Attendance tab's fields.
+- **The stamp on the location:** a location sent while the switch is on,
+  by someone in a company with attendance who isn't an owner that month,
+  gets `attendance: true` on its entry in the task's `comments`. Only a
+  stamped entry ever becomes a punch, so turning the switch off, or on,
+  changes no location sent before.
+- **One step keeps a task's punches in step with its entries**
+  (`lib/services/task-check-in.ts`, `syncTaskCheckIns(tx, task)`), called
+  in the same transaction wherever entries change: one sent, marked by
+  hand (`verifyLocation`), marked again as the task's place changes, taken
+  off the task, and the task deleted (with no entries). For each stamped
+  entry, its punch, keyed `<taskId>:<the entry's time>`: Accepted while
+  Correct, Not counted (`REJECTED`) otherwise, made the first time it's
+  Correct. A punch whose entry is gone is withdrawn. Each punch's months
+  are locked as a punch added by hand's are, and one in a month whose
+  payroll is approved or paid, or on a day a final settlement counted, is
+  left as it is. The days changed are read again once it commits.
+- **The day's reading:** `EnginePunch` says it's a task's; `measureDay`
+  leaves those out on a rest day, a holiday, leave or a mission, and reads
+  them as any other punch on a working day.
+- **The switch:** `TaskCheckInsCard` on the Attendance tab, as
+  `PermissionLeftCard`, saved through the company settings route, the
+  audit log on the company.
+- **The punch list:** a task's punch says Task check-in and the task's
+  title, a link to it, and its own note while it's Not counted.
+
 ### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
@@ -5458,3 +5489,4 @@ today.
 - **2026-12-04:** §7.34's 34c planned: `Obligation.remindedAt`, `ObligationService.remindDue` in the overnight obligations run, its people told once, up to a day before it's due.
 - **2026-12-05:** §7.34's 34c, after Codex's first review on #482: the reminder takes the obligation's lock, as editing it does, and reads it again under the lock (its people, status, dates, whether reminded), so one reassigned or extended meanwhile reminds its people as they now are, or isn't reminded.
 - **2026-12-05:** The bell wrote a date in a notification's words with Latin digits in Arabic («في 5‏/12‏/2026»), as `toLocaleDateString("ar")` does. It now writes it as the phone's notice does (`lib/services/push.service.ts`), with `ar-EG` and `en-GB`, through one helper in `lib/notice.ts` the two share. Its own small PR, before §7.24.
+- **2026-12-05:** §7.24's 24a planned in detail: the `TASK` punch source, `AttendancePunch.taskId` and `Company.taskCheckInsCount`; a location stamped as it's sent while the switch is on; one sync step in the same transaction wherever a task's locations change; task punches left out on a rest day, a holiday, leave or a mission; the switch's card and the punch list's From.
