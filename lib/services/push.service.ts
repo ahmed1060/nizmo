@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { renderNotice, type NoticeParam } from "@/lib/notice"
+import { renderNotice, noticeDate, type NoticeParam } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
@@ -81,11 +81,10 @@ const DICTS = { en, ar } as Record<string, Record<TranslationKey, string>>
 function textOf(n: { message: string; messageKey: string | null; messageParams: unknown }, language: string): string {
     if (!n.messageKey) return n.message
     const dict = DICTS[language] ?? en
-    const locale = language === "ar" ? "ar-EG" : "en-GB"
     return renderNotice(
         { key: n.messageKey as TranslationKey, params: (n.messageParams ?? {}) as Record<string, NoticeParam> },
         key => dict[key] ?? (en as Record<TranslationKey, string>)[key] ?? key,
-        iso => new Date(iso).toLocaleDateString(locale, { timeZone: "UTC" }),
+        noticeDate(language),
     )
 }
 

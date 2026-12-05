@@ -446,7 +446,10 @@ These are built once, in the building-blocks PR, and every page uses them
       Then what it says, in `--ink` at `--text-md`, and under it
       when, in `--muted` at `--text-sm`: "Just now", "10 minutes ago",
       "3 hours ago", "Yesterday", "4 days ago", and from a week on the
-      date, "28 Oct 2026", with the exact date and time on hover;
+      date, "28 Oct 2026", with the exact date and time on hover. A
+      date in what it says is written as the phone's notice writes it,
+      day, month, year: "05/12/2026" in English and "٥‏/١٢‏/٢٠٢٦" in
+      Arabic, in Arabic digits as all Arabic copy is (§3.3);
     - an unread one is on `--brand-tint`, what it says at weight 500, its
       circle in `--brand-text` on `--brand-tint-strong`, with an 8px
       `--brand` dot at its end, and a screen reader hears "Unread" before
@@ -4999,3 +5002,4 @@ changed:
 - **2026-12-04:** Asking for more time on an obligation (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-1): its person asks from its page once its deadline has passed, with a permission no role holds until a company gives it; whoever may extend it decides on the Requests page.
 - **2026-12-04:** Asking for more time on a task (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-2): as an obligation's, with Ask for more time on tasks, decided by whoever may extend the task, its log reading the extension under whoever approved it.
 - **2026-12-04:** An obligation's reminder (§5.1, `LATER_CHANGES_PLAN.md` §7.34, 34c): its people told once, up to a day before it's due, by the overnight run; the bell's row opens it.
+- **2026-12-05:** A date in a notification's words, in the bell (§5.1), written as the phone's notice writes it: day, month, year, in Arabic digits in Arabic.

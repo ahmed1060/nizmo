@@ -195,6 +195,17 @@ describe("the panel", () => {
         expect(html).toContain(">قبل ١٠ دقائق<")
     })
 
+    it("writes a date in what it says day, month, year, in Arabic digits in Arabic, as the phone's notice does", async () => {
+        const due = notice({ messageKey: "notice_obligation_due", message: "old English", messageParams: { title: "Rent", date: { date: "2026-12-05T00:00:00.000Z" } } })
+        const arabic = await panel({ notices: [due] }, "ar")
+        expect(arabic).toContain(`<span class="ui-notice-text">${ar.notice_obligation_due.replace("{title}", "Rent").replace("{date}", "٥\u200f/١٢\u200f/٢٠٢٦")}</span>`)
+        expect(arabic.match(/<span class="ui-notice-text">([^<]*)<\/span>/)![1]).not.toMatch(/[0-9]/)
+        expect(await panel({ notices: [due] })).toContain('<span class="ui-notice-text">Rent is due 05/12/2026.</span>')
+        // One helper, for the bell and the phone, so the two can't drift apart.
+        expect(source()).toContain("noticeDate(locale)")
+        expect(stripComments(readFileSync("lib/services/push.service.ts", "utf8"))).toContain("noticeDate(language)")
+    })
+
     it("says when there are none, while they're on their way, and when they didn't load, with Try again", async () => {
         expect(await panel({ notices: [] })).toContain('<p class="ui-notices-note">No notifications</p>')
         expect(await panel({ status: "loading" })).toContain('<p class="ui-notices-note" role="status">Loading…</p>')

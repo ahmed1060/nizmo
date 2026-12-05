@@ -27,6 +27,16 @@ export type NoticeText = { key: NoticeKey; params?: Record<string, NoticeParam> 
 /** A date in the reader's format. Dates are sent as ISO strings. */
 export type DateFormat = (iso: string) => string
 
+/**
+ * A date as the bell and the phone's notice write it, in the reader's
+ * language: day, month, year, in Arabic digits in Arabic (DESIGN.md §3.3,
+ * §5.1). In UTC, the day it was sent for, wherever it's read.
+ */
+export function noticeDate(language: string): DateFormat {
+    const locale = language === "ar" ? "ar-EG" : "en-GB"
+    return iso => new Date(iso).toLocaleDateString(locale, { timeZone: "UTC" })
+}
+
 export function renderNotice(
     text: { key: TranslationKey; params?: Record<string, NoticeParam> },
     t: (key: TranslationKey) => string,
