@@ -1491,8 +1491,10 @@ export class TaskService {
                 // §2.7); a typed one is no more, and its text below takes the
                 // place of any the request carried. Its saved title is found
                 // here, never taken from the request.
-                const { assigneeIds, deadline, clientId, locationId, ...rest } = task
-                delete rest.titleEntryId
+                // Only what an import carries: never its comments, where a
+                // location stamped to count as attendance is kept (§7.24, PR 484).
+                const { assigneeIds, deadline, clientId, locationId } = task
+                const rest = { title: task.title, description: task.description, attachments: task.attachments }
                 if (!locationId) throw new Error(`TASK_LOCATION_REQUIRED: ${task.title}`)
                 if ((assigneeIds as string[]).some(id => owners.has(id))) throw new Error(`ASSIGNEE_IS_OWNER: ${task.title}`)
                 const deadlineDate = new Date(deadline)
@@ -1534,11 +1536,10 @@ export class TaskService {
                         location: place.text,
                         locationId: place.id,
                         clientId: resolvedClientId,
-                        // rest.attachments/comments may still arrive as a JSON
-                        // string from the bulk-import payload (same shape as
-                        // the single-task create path) — normalize the same way.
+                        // rest.attachments may still arrive as a JSON string from
+                        // the bulk-import payload (same shape as the single-task
+                        // create path) — normalize the same way.
                         ...(rest.attachments !== undefined ? { attachments: normalizeJsonInput(rest.attachments) } : {}),
-                        ...(rest.comments !== undefined ? { comments: normalizeJsonInput(rest.comments) } : {}),
                         status: "PENDING",
                         deadline: deadlineDate,
                         difficulty: difficulty,

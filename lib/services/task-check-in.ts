@@ -94,8 +94,9 @@ export async function syncTaskCheckIns(
         const status = e.correct ? "ACCEPTED" : "REJECTED"
         if (!punch) {
             if (e.correct) changes.push({ kind: "create", userId: e.userId, local, at, key })
-        } else if (!punch.voidedAt && punch.status !== status) {
-            changes.push({ kind: "status", id: punch.id, userId: e.userId, local, status })
+        } else if (!punch.voidedAt && punch.status !== status && punch.userId) {
+            // On the day it's stored on, as a withdrawal is: the company's time zone may have changed since.
+            changes.push({ kind: "status", id: punch.id, userId: punch.userId, local: punch.punchAtLocal.toISOString().slice(0, 19), status })
         }
     }
     for (const p of existing) {

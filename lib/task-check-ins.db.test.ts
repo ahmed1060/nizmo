@@ -212,4 +212,29 @@ describe.skipIf(!ADMIN_URL)("a task's check-in as attendance, in Postgres", () =
         await mark(id, entry.date, "CORRECT")
         expect(await punches(id)).toEqual([])
     })
+    it("isn't taken from an import: one stamped in its request is never kept, so never counts", async () => {
+        const date = new Date(Date.now() - 3_600_000).toISOString()
+        const forged = [{ type: "LOCATION_ADDED", date, authorId: "e1", author: "Ehab One", attendance: true, verificationStatus: "CORRECT", location: NEAR }]
+        const [made] = await Tasks.bulkCreate([{ title: "Imported stock count", description: "At the gate", assigneeIds: ["e1"], deadline: later(), locationId: "gate", comments: forged }], admin)
+        expect((await db.query(`SELECT comments FROM "Task" WHERE id = $1`, [made.id])).rows[0].comments).toBeNull()
+        await Tasks.submit(made.id, "e1", ehab, { isDraft: true, note: "Started" })
+        expect(await punches(made.id)).toEqual([])
+    })
+
+    it("marked again, is locked on the day it's stored on, though the company's time zone has moved it since", async () => {
+        const id = await newTask()
+        const entry = await send(id, NEAR)
+        const [punch] = await punches(id)
+        // As if the company's clock had moved: its stored day a year before the day its location reads now.
+        await db.query(`UPDATE "AttendancePunch" SET "punchAtLocal" = "punchAtLocal" - interval '1 year' WHERE id = $1`, [punch.id])
+        const stored = new Date(`${punch.local}Z`)
+        stored.setUTCFullYear(stored.getUTCFullYear() - 1)
+        const months = [...new Set([-1, 0, 1].map(n => { const d = new Date(stored); d.setUTCMonth(d.getUTCMonth() + n, 1); return [d.getUTCFullYear(), d.getUTCMonth() + 1] as const }).map(String))]
+        for (const [i, ym] of months.entries()) {
+            const [year, month] = ym.split(",").map(Number)
+            await db.query(`INSERT INTO "PayrollRun"(id, "companyId", year, month, status, "payrollDay", "updatedAt") VALUES ($1, 'c1', $2, $3, 'APPROVED', 1, now())`, [`moved${i}`, year, month])
+        }
+        await mark(id, entry.date, "WRONG")
+        expect((await punches(id))[0]).toMatchObject({ status: "ACCEPTED", withdrawn: false })
+    })
 })
