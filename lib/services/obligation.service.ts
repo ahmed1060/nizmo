@@ -219,6 +219,9 @@ export async function extendLocked(tx: Db, current: ExtendableObligation, how: {
     return to
 }
 
+/** How far ahead an obligation is reminded: up to a day before it's due (§7.34, 34c). */
+const REMIND_AHEAD_MS = 24 * 60 * 60 * 1000
+
 export class ObligationService {
     static async create(input: CreateObligationInput, session: any) {
         const userRole = session.user.role
@@ -784,6 +787,55 @@ export class ObligationService {
         }
 
         return creationResults
+    }
+
+    /**
+     * The reminder (LATER_CHANGES_PLAN.md §7.34, 34c): each obligation Pending
+     * or In progress, not yet reminded, whose date that counts (its extension
+     * once it has one) is after now and no more than a day away. Each is
+     * marked reminded by one guarded write, so two runs at once tell its
+     * people once; then they're told "{title} is due {date}.", the date as its
+     * company's calendar reads it. How many were reminded.
+     */
+    static async remindDue(now: Date = new Date()): Promise<number> {
+        const until = new Date(now.getTime() + REMIND_AHEAD_MS)
+        const due = await prisma.obligation.findMany({
+            where: {
+                status: { in: ['PENDING', 'IN_PROGRESS'] },
+                remindedAt: null,
+                OR: [
+                    { extendedTo: null, deadline: { gt: now, lte: until } },
+                    { extendedTo: { gt: now, lte: until } },
+                ],
+            },
+            select: {
+                id: true, title: true, deadline: true, extendedTo: true,
+                company: { select: { timezone: true } },
+                assignees: { select: { id: true } },
+            },
+        })
+        let reminded = 0
+        for (const obl of due) {
+            const sent = await prisma.$transaction(async (tx) => {
+                // Taken by another run meanwhile, or moved on: left as it is.
+                const taken = await tx.obligation.updateMany({
+                    where: { id: obl.id, remindedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+                    data: { remindedAt: now },
+                })
+                if (taken.count === 0) return false
+                const people = obl.assignees.map(a => a.id)
+                if (people.length > 0) {
+                    const timeZone = obl.company?.timezone || DEFAULT_TIME_ZONE
+                    const { NotificationService } = await import("./notification.service")
+                    await NotificationService.notifyMany(people, 'OBLIGATION_DUE',
+                        { key: 'notice_obligation_due' as never, params: { title: obl.title, date: { date: `${calendarDateStr(countingDeadline(obl), timeZone)}T00:00:00.000Z` } } },
+                        obl.id, tx)
+                }
+                return true
+            })
+            if (sent) reminded++
+        }
+        return reminded
     }
 
     /**

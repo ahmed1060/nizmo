@@ -5042,6 +5042,7 @@ export const ar = {
         notice_obligation_removed: "أُزيل اسمك من الالتزام: {title}",
         notice_obligation_comment: "علّق {name} على {title}: {text}",
         notice_obligation_extended: "مُدّد الموعد النهائي لـ {title} إلى {date}.",
+        notice_obligation_due: "يحين الموعد النهائي لـ {title} في {date}.",
         notice_more_time_asked: "طُلبت مهلة إضافية على {title} من {name}.",
         notice_more_time_approved: "اعتُمد طلب المهلة على {title}: الموعد الجديد {date}.",
         notice_more_time_rejected: "رُفض طلب المهلة على {title}: {reason}",

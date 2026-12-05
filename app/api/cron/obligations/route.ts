@@ -9,7 +9,8 @@ import { JobHeartbeatService } from "@/lib/services/job-heartbeat.service"
 
 /**
  * Advances recurring obligations: closes the one that just came due and opens
- * the next occurrence.
+ * the next occurrence. Then reminds the people on each obligation due within a
+ * day, once (LATER_CHANGES_PLAN.md §7.34, 34c).
  *
  * New, because this had no trigger at all. It was called from
  * CronService.dailyCheck(), which nothing has ever invoked — so every other job
@@ -30,7 +31,12 @@ export async function GET(req: Request) {
             return ApiResponse.unauthorized("Unauthorized")
         }
 
-        const result = await JobHeartbeatService.run("obligations", () => ObligationService.processRecurrentObligations())
+        // The repeats first, then the reminders, so a repeat just made and due within a day is reminded too (LATER_CHANGES_PLAN.md §7.34, 34c).
+        const result = await JobHeartbeatService.run("obligations", async () => {
+            const created = await ObligationService.processRecurrentObligations()
+            const reminded = await ObligationService.remindDue()
+            return { created, reminded }
+        })
         return ApiResponse.success({ ...result, checkedAt: new Date().toISOString() })
     } catch (error: any) {
         if (isNextInternalError(error)) throw error
