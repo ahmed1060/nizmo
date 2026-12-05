@@ -3853,6 +3853,20 @@ the flows on a scratch database with made-up people, and the web audit:
      component, its route passed in), the note while one waits, read again
      when a request changes.
 3. **34c:** the obligations' reminder.
+   **How 34c is built:**
+   - `Obligation.remindedAt`, a new column, null until its people are
+     reminded (additive migration).
+   - `ObligationService.remindDue(now)`: each obligation Pending or In
+     progress, not reminded, whose date that counts (its extension once it
+     has one) is after now and no later than a day from now. Each is marked
+     reminded by one guarded update (`remindedAt` still null), so two runs at
+     once tell its people once; then each of its people is told
+     `notice_obligation_due` ("{title} is due {date}."), type `OBLIGATION_DUE`,
+     the date as its company's calendar reads it. How many were reminded.
+   - Called by the overnight obligations run (`/api/cron/obligations`, 03:00
+     UTC) after the repeats are made, so a new repeat due within the day is
+     reminded too. Its result names how many.
+   - The bell's row opens the obligation's page (`OBLIGATION` in its type).
 
 ### 7.35 Fake locations (To review again, last in the order)
 
@@ -5441,3 +5455,5 @@ today.
 - **2026-12-04:** §7.34's 34b-1, after Codex's first review on #480: its notices open the Requests page at it; To review reaches a team's request by the obligation's people, as deciding does; the obligation's page reads again when a request changes; deciding or withdrawing one needs the Obligations module; whoever may decide it is told, an extender on the obligation too, never whoever asked.
 - **2026-12-04:** §7.34's 34b-1, after Codex's second review on #480: a request for more time's notice opens the Requests page on its tab and status, Mine or To review, Waiting or Done, as a salary advance's does.
 - **2026-12-04:** §7.34's 34b-2 planned: `tasks.ask_time` (code 108, one's own, no role holds it), the task's Extend deadline step shared with approving, asking from the task's page, deciding on the Requests page as the same kind, on the same table and routes.
+- **2026-12-04:** §7.34's 34c planned: `Obligation.remindedAt`, `ObligationService.remindDue` in the overnight obligations run, its people told once, up to a day before it's due.
+- **2026-12-05:** §7.34's 34c, after Codex's first review on #482: the reminder takes the obligation's lock, as editing it does, and reads it again under the lock (its people, status, dates, whether reminded), so one reassigned or extended meanwhile reminds its people as they now are, or isn't reminded.

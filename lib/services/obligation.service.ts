@@ -219,6 +219,9 @@ export async function extendLocked(tx: Db, current: ExtendableObligation, how: {
     return to
 }
 
+/** How far ahead an obligation is reminded: up to a day before it's due (§7.34, 34c). */
+const REMIND_AHEAD_MS = 24 * 60 * 60 * 1000
+
 export class ObligationService {
     static async create(input: CreateObligationInput, session: any) {
         const userRole = session.user.role
@@ -784,6 +787,68 @@ export class ObligationService {
         }
 
         return creationResults
+    }
+
+    /**
+     * The reminder (LATER_CHANGES_PLAN.md §7.34, 34c): each obligation Pending
+     * or In progress, not yet reminded, whose date that counts (its extension
+     * once it has one) is after now and no more than a day away. Each is
+     * read again under its lock, as editing it takes it, and marked reminded
+     * by one guarded write, so two runs at once tell its people once, and
+     * one reassigned or extended meanwhile is as it now is; then they're told
+     * "{title} is due {date}.", the date as its company's calendar reads it.
+     * How many were reminded.
+     */
+    static async remindDue(now: Date = new Date()): Promise<number> {
+        const until = new Date(now.getTime() + REMIND_AHEAD_MS)
+        const due = await prisma.obligation.findMany({
+            where: {
+                status: { in: ['PENDING', 'IN_PROGRESS'] },
+                remindedAt: null,
+                OR: [
+                    { extendedTo: null, deadline: { gt: now, lte: until } },
+                    { extendedTo: { gt: now, lte: until } },
+                ],
+            },
+            select: { id: true },
+        })
+        let reminded = 0
+        for (const { id } of due) {
+            const sent = await prisma.$transaction(async (tx) => {
+                // Under its lock, as editing it is, and read again: reassigned,
+                // extended, handed in or reminded meanwhile, it's as it now is
+                // (review on PR 482).
+                await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+                const obl = await tx.obligation.findUnique({
+                    where: { id },
+                    select: {
+                        id: true, title: true, status: true, remindedAt: true, deadline: true, extendedTo: true,
+                        company: { select: { timezone: true } },
+                        assignees: { select: { id: true } },
+                    },
+                })
+                if (!obl || obl.remindedAt || !['PENDING', 'IN_PROGRESS'].includes(obl.status)) return false
+                const at = countingDeadline(obl).getTime()
+                if (at <= now.getTime() || at > until.getTime()) return false
+                // Held by the lock; the guard stays, for anything that writes without taking it.
+                const taken = await tx.obligation.updateMany({
+                    where: { id, remindedAt: null, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+                    data: { remindedAt: now },
+                })
+                if (taken.count === 0) return false
+                const people = obl.assignees.map(a => a.id)
+                if (people.length > 0) {
+                    const timeZone = obl.company?.timezone || DEFAULT_TIME_ZONE
+                    const { NotificationService } = await import("./notification.service")
+                    await NotificationService.notifyMany(people, 'OBLIGATION_DUE',
+                        { key: 'notice_obligation_due' as never, params: { title: obl.title, date: { date: `${calendarDateStr(countingDeadline(obl), timeZone)}T00:00:00.000Z` } } },
+                        obl.id, tx)
+                }
+                return true
+            })
+            if (sent) reminded++
+        }
+        return reminded
     }
 
     /**

@@ -5068,6 +5068,7 @@ export const en = {
         notice_obligation_removed: "You're no longer on the obligation: {title}.",
         notice_obligation_comment: "{name} commented on {title}: {text}",
         notice_obligation_extended: "The deadline for {title} was extended to {date}.",
+        notice_obligation_due: "{title} is due {date}.",
         notice_more_time_asked: "{name} asked for more time on {title}.",
         notice_more_time_approved: "Your request for more time on {title} was approved: due {date}.",
         notice_more_time_rejected: "Your request for more time on {title} was rejected: {reason}",

@@ -1068,6 +1068,8 @@ model Obligation {
   extendedTo         DateTime?
   // When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
   handedInAt         DateTime?
+  // When its people were told it's due within a day; once (LATER_CHANGES_PLAN.md §7.34, 34c).
+  remindedAt         DateTime?
   difficulty         Int                  @default(0)
   status             String
   attachments        String?
