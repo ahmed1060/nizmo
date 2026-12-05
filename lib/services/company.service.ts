@@ -271,7 +271,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, ratingDetailsShown, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, receiptsAsked, receiptFrom } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -364,6 +364,7 @@ export class CompanyService {
             // Whether its terminals may send their scans straight to Nizmo (§17.8, PR 295).
             ...(terminalsDirectAllowed !== undefined && { terminalsDirectAllowed }),
             ...(permissionLeftShown !== undefined && { permissionLeftShown }),
+            ...(taskCheckInsCount !== undefined && { taskCheckInsCount }),
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
@@ -472,6 +473,9 @@ export class CompanyService {
         }
         if (permissionLeftShown !== undefined && permissionLeftShown !== existing.permissionLeftShown) {
             changes.permissionLeftShown = { old: existing.permissionLeftShown, new: permissionLeftShown }
+        }
+        if (taskCheckInsCount !== undefined && taskCheckInsCount !== existing.taskCheckInsCount) {
+            changes.taskCheckInsCount = { old: existing.taskCheckInsCount, new: taskCheckInsCount }
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }

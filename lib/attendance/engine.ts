@@ -25,8 +25,12 @@ import { DEFAULT_DEPARTURE_THRESHOLD_MINUTES, DEFAULT_SCAN_WINDOW_MINUTES, dayFr
  * read as the arrival or the departure as its part of the day says.
  */
 
-/** A punch as the engine reads it: the wall-clock time where it happened. */
-export type EnginePunch = { id: string; at: string; direction: "IN" | "OUT" | null }
+/**
+ * A punch as the engine reads it: the wall-clock time where it happened, and
+ * whether it's a task's check-in (LATER_CHANGES_PLAN.md §7.24), which counts
+ * only on a working day.
+ */
+export type EnginePunch = { id: string; at: string; direction: "IN" | "OUT" | null; fromTask?: boolean }
 
 export type DayStatus =
     | "PRESENT" | "ABSENT" | "INCOMPLETE" | "TO_CONFIRM" | "LEAVE" | "SUSPENDED" | "MISSION"
@@ -218,7 +222,10 @@ export function measureDay(input: {
     mission?: DayMission
 }): MeasuredDay {
     const { date, expected } = input
-    const punches = debounce(input.punches, input.windowMinutes)
+    // A task's check-in counts as a fingerprint only on a working day: on a rest day, a holiday,
+    // leave or a mission the day is read from its other punches (LATER_CHANGES_PLAN.md §7.24).
+    const workingDay = expected.kind !== "REST" && expected.kind !== "HOLIDAY" && !input.onLeave && !input.mission
+    const punches = debounce(workingDay ? input.punches : input.punches.filter(p => !p.fromTask), input.windowMinutes)
     const firstIn = punches[0]?.at ?? null
     const lastOut = punches.length >= 2 ? punches.at(-1)!.at : null
     const base: MeasuredDay = {

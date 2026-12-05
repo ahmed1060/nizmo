@@ -29,6 +29,8 @@ import { snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, costsWithinLimit, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
+import { LOCK_WAIT } from "./attendance-lock"
+import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
 
 /**
  * Where a task's check measures from (CLIENTS_PLAN.md §2.5): its location's
@@ -414,7 +416,9 @@ export class TaskService {
             updateData.assignees = { set: assigneeIds.map((uid: string) => ({ id: uid })) }
         }
 
-        return await prisma.$transaction(async (tx) => {
+        // The days its check-ins changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).
+        let checkInDays: CheckInDays = []
+        const saved = await prisma.$transaction(async (tx) => {
             // Nobody new on it is an owner, held so none is marked one
             // meanwhile (PR 428). New against who it has now, read under its
             // hold: someone taken off it since it was read above is new again.
@@ -442,6 +446,8 @@ export class TaskService {
                 where: { id },
                 data: updateData
             })
+            // Its locations measured again from a new place count, or stop counting, as attendance (§7.24).
+            checkInDays = await syncTaskCheckIns(tx, task, session.user.id)
 
             // Audit Log (Centralized)
             const { AuditLogService } = await import("./audit-log.service")
@@ -463,7 +469,9 @@ export class TaskService {
                 })
             }
             return task
-        })
+        }, LOCK_WAIT)
+        await recomputeCheckInDays(checkInDays)
+        return saved
     }
 
     /**
@@ -491,7 +499,9 @@ export class TaskService {
             await checkReceipts(receipts, owner.companyId, session.user.role === 'SUPER_ADMIN')
         }
 
-        return await prisma.$transaction(async (tx) => {
+        // The days its check-in changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).
+        let checkInDays: CheckInDays = []
+        const saved = await prisma.$transaction(async (tx) => {
             // Held while its comments are read and written back: two people
             // saving at once each wrote the comments as they'd read them, so
             // one's costs went from the list while their total stayed.
@@ -611,6 +621,9 @@ export class TaskService {
                         locationComment.autoVerified = true
                     }
                 }
+                // Sent while the company counts task check-ins as attendance, by someone
+                // whose attendance counts: stamped so, and only then a punch (§7.24, 24a).
+                if (await countsAsAttendance(tx, currentTask.companyId, userId, new Date(locationComment.date))) locationComment.attendance = true
                 comments.push(locationComment)
             }
 
@@ -636,6 +649,7 @@ export class TaskService {
             }
 
             const task = await tx.task.update({ where: { id }, data: updateData })
+            checkInDays = await syncTaskCheckIns(tx, task, userId)
             // A receipt on another cost already is that cost's (receiptUrl is
             // unique), and one on an expense is that expense's (§7.25).
             if (await receiptTaken(tx, rows.flatMap(r => r.receiptUrl ? [r.receiptUrl] : []), currentTask.companyId)) throw new Error("COST_RECEIPT_INVALID")
@@ -653,7 +667,9 @@ export class TaskService {
             }
 
             return task
-        })
+        }, LOCK_WAIT)
+        await recomputeCheckInDays(checkInDays)
+        return saved
     }
 
     /**
@@ -1009,6 +1025,7 @@ export class TaskService {
         // Its costs' receipts, removed from storage once it's gone (CLIENTS_PLAN.md §6.2).
         let receipts: { urls: (string | null)[]; companyId: string | null } = { urls: [], companyId: null }
 
+        let checkInDays: CheckInDays = []
         const deleted = await prisma.$transaction(async (tx) => {
             // Held until it's gone, as paying holds it: a payment recorded
             // meanwhile is read below, rather than deleted with the task.
@@ -1069,6 +1086,8 @@ export class TaskService {
             receipts = { urls: withReceipts.map(c => c.receiptUrl), companyId: task.companyId }
             // Rated, the points its ratings gave go back with it (LATER_CHANGES_PLAN.md §7.6).
             if (task.ratingDue) await RatingService.takeBack(tx, 'TASK', id)
+            // Its check-ins withdrawn first, as attendance (LATER_CHANGES_PLAN.md §7.24).
+            checkInDays = await syncTaskCheckIns(tx, { id, companyId: task.companyId, comments: null }, userId, { gone: true })
             await tx.task.delete({ where: { id } })
 
             // Audit Log (Centralized)
@@ -1086,7 +1105,8 @@ export class TaskService {
             })
 
             return { success: true, id }
-        })
+        }, LOCK_WAIT)
+        await recomputeCheckInDays(checkInDays)
         await removeReceipts(receipts.urls, receipts.companyId)
         return deleted
     }
@@ -1268,6 +1288,7 @@ export class TaskService {
         // A cost's receipt, removed from storage once the cost is gone (CLIENTS_PLAN.md §6.2).
         let receipt: string | null = null
 
+        let checkInDays: CheckInDays = []
         const updated = await prisma.$transaction(async (tx) => {
             // Held while its comments are read and written back.
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
@@ -1360,6 +1381,8 @@ export class TaskService {
             }
 
             const updated = await tx.task.update({ where: { id }, data: updateData })
+            // A location taken off it is withdrawn as attendance (LATER_CHANGES_PLAN.md §7.24).
+            checkInDays = await syncTaskCheckIns(tx, updated, userId)
             if (costRow) {
                 receipt = (await tx.taskCost.findFirst({ where: { id: costRow, taskId: id }, select: { receiptUrl: true } }))?.receiptUrl ?? null
                 await tx.taskCost.deleteMany({ where: { id: costRow, taskId: id } })
@@ -1378,7 +1401,8 @@ export class TaskService {
             })
 
             return updated
-        })
+        }, LOCK_WAIT)
+        await recomputeCheckInDays(checkInDays)
         await removeReceipts([receipt], updated.companyId)
         return updated
     }
@@ -1387,7 +1411,10 @@ export class TaskService {
      * Verifies a location entry.
      */
     static async verifyLocation(id: string, session: any, timestamp: string, status: string) {
-        return await prisma.$transaction(async (tx) => {
+        let checkInDays: CheckInDays = []
+        const updated = await prisma.$transaction(async (tx) => {
+            // Held while its comments are read and written back, as when one is sent.
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const task = await tx.task.findUnique({ where: { id } })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1396,8 +1423,13 @@ export class TaskService {
             if (idx === -1) throw new Error("ITEM_NOT_FOUND")
 
             comments[idx].verificationStatus = status
-            return await tx.task.update({ where: { id }, data: { comments } })
-        })
+            const saved = await tx.task.update({ where: { id }, data: { comments } })
+            // Marked Correct, it counts as attendance; marked otherwise, it stops (LATER_CHANGES_PLAN.md §7.24).
+            checkInDays = await syncTaskCheckIns(tx, saved, session.user.id)
+            return saved
+        }, LOCK_WAIT)
+        await recomputeCheckInDays(checkInDays)
+        return updated
     }
     /**
      * Bulk creates tasks.
@@ -1459,8 +1491,10 @@ export class TaskService {
                 // §2.7); a typed one is no more, and its text below takes the
                 // place of any the request carried. Its saved title is found
                 // here, never taken from the request.
-                const { assigneeIds, deadline, clientId, locationId, ...rest } = task
-                delete rest.titleEntryId
+                // Only what an import carries: never its comments, where a
+                // location stamped to count as attendance is kept (§7.24, PR 484).
+                const { assigneeIds, deadline, clientId, locationId } = task
+                const rest = { title: task.title, description: task.description, attachments: task.attachments }
                 if (!locationId) throw new Error(`TASK_LOCATION_REQUIRED: ${task.title}`)
                 if ((assigneeIds as string[]).some(id => owners.has(id))) throw new Error(`ASSIGNEE_IS_OWNER: ${task.title}`)
                 const deadlineDate = new Date(deadline)
@@ -1502,11 +1536,10 @@ export class TaskService {
                         location: place.text,
                         locationId: place.id,
                         clientId: resolvedClientId,
-                        // rest.attachments/comments may still arrive as a JSON
-                        // string from the bulk-import payload (same shape as
-                        // the single-task create path) — normalize the same way.
+                        // rest.attachments may still arrive as a JSON string from
+                        // the bulk-import payload (same shape as the single-task
+                        // create path) — normalize the same way.
                         ...(rest.attachments !== undefined ? { attachments: normalizeJsonInput(rest.attachments) } : {}),
-                        ...(rest.comments !== undefined ? { comments: normalizeJsonInput(rest.comments) } : {}),
                         status: "PENDING",
                         deadline: deadlineDate,
                         difficulty: difficulty,

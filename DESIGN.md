@@ -2338,6 +2338,36 @@ These are built once, in the building-blocks PR, and every page uses them
     - the check-in page's late arrival offers Ask for permission without
       what's left.
   - Each change is in the audit log, on the company.
+- **A task's check-in as attendance** (`LATER_CHANGES_PLAN.md` §7.24,
+  24a): a location sent from a task, once it's Correct, counts as a
+  fingerprint.
+  - **The switch,** a card of its own on the Attendance tab, titled Task
+    check-ins, under Permission hours left. One row, Count task check-ins
+    as attendance. Its line, while on: a task's location marked Correct
+    counts as a fingerprint, at the time it was taken. While off: they
+    don't count, and turned on, those sent from then on do. On the end
+    side the On or Off badge and Turn on or Turn off, as the company's
+    other switches are; neither asks first. Off unless turned on. Each
+    change is in the audit log, on the company.
+  - **What counts:** each location sent from a task while the switch is
+    on, by someone whose attendance counts (not an owner that month), is
+    a punch of its own, at the time it was taken. It counts while the
+    location is Correct, marked so by the automatic check or by the
+    task's reviewer: the day's check-in is the earliest of all its
+    punches and its check-out the latest, and the policy reads the day as
+    any other, lateness, leaving early and overtime included. Wrong, or
+    waiting for the reviewer, it doesn't count; marked Correct again, it
+    counts again. Taken off the task, or the task deleted, it's
+    withdrawn. Turning the switch off changes no day already counted.
+  - **Not on** a rest day, a holiday, approved leave or a mission: the
+    day is read from its other punches.
+  - **A paid month stays as it is:** in a month whose payroll is approved
+    or paid, or a day a final settlement counted, marking a location
+    changes nothing.
+  - **In the punch list,** From says Task check-in and the task's title,
+    a link to the task. While it doesn't count, the Not counted badge,
+    and under it: counts only while the task's location is marked
+    Correct.
 - **From when, for the policy and the schedules**
   (`LATER_CHANGES_PLAN.md` §7.19): the date the attendance policy, or a
   schedule's hours, starts from, asked as From when? in their dialogs.
@@ -5003,3 +5033,4 @@ changed:
 - **2026-12-04:** Asking for more time on a task (§5.5, `LATER_CHANGES_PLAN.md` §7.34, 34b-2): as an obligation's, with Ask for more time on tasks, decided by whoever may extend the task, its log reading the extension under whoever approved it.
 - **2026-12-04:** An obligation's reminder (§5.1, `LATER_CHANGES_PLAN.md` §7.34, 34c): its people told once, up to a day before it's due, by the overnight run; the bell's row opens it.
 - **2026-12-05:** A date in a notification's words, in the bell (§5.1), written as the phone's notice writes it: day, month, year, in Arabic digits in Arabic.
+- **2026-12-05:** A task's check-in as attendance (§5.5, `LATER_CHANGES_PLAN.md` §7.24, 24a): the Attendance tab's Task check-ins switch; a task's location marked Correct counts as a fingerprint at the time it was taken, withdrawn or not counted with its mark; Task check-in and the task in the punch list.

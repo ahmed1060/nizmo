@@ -277,15 +277,19 @@ export class AttendancePunchService {
                 user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
                 device: { select: { name: true } },
                 workLocation: { select: { name: true } },
+                // The task a task's check-in came from (LATER_CHANGES_PLAN.md §7.24).
+                task: { select: { id: true, title: true } },
             },
         })
-        return rows.map(({ user, punchAtLocal, device, workLocation, ...r }) => ({
+        return rows.map(({ user, punchAtLocal, device, workLocation, task, ...r }) => ({
             ...r, at: wallClockText(punchAtLocal), name: user ? `${user.firstName} ${user.lastName}`.trim() : null,
             // Whose, in Arabic too where they have it (PR 419).
             nameAr: user ? nameInArabic(user) : null,
             // Which terminal, for a punch from one (§17); which place, for a check-in from the app (§9).
             deviceName: device?.name ?? null,
             placeName: workLocation?.name ?? null,
+            taskId: task?.id ?? null,
+            taskTitle: task?.title ?? null,
         }))
     }
 
