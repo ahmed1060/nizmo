@@ -2028,11 +2028,14 @@ model Expense {
   /// approved meanwhile, or one that left them out, passes it to the next.
   payslipYear     Int?
   payslipMonth    Int?
+  /// Reserved for or reimbursed on a final settlement (§7.25, 25b-3).
+  finalSettlementId String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user            User          @relation("ExpenseOwner", fields: [userId], references: [id], onDelete: Cascade)
   paidBy          User?         @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: SetNull)
+  finalSettlement FinalSettlement? @relation(fields: [finalSettlementId], references: [id], onDelete: NoAction)
   custodySpent    CashAdvanceEntry[]
   addedBy         User?         @relation("ExpenseAdder", fields: [addedById], references: [id], onDelete: SetNull)
   decidedBy       User?         @relation("ExpenseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
@@ -2041,6 +2044,7 @@ model Expense {
   @@index([companyId, status])
   @@index([userId, status])
   @@index([nameEntryId])
+  @@index([finalSettlementId])
 }
 
 /// Where an expense is up to (§7.25): waiting for approval, then approved or
@@ -2057,6 +2061,7 @@ enum ExpensePayWay {
   CUSTODY
   CASH
   PAYSLIP
+  SETTLEMENT
 }
 
 /// How an approved salary advance is paid out (§7.5, step 3b, PR 452).
@@ -2206,6 +2211,9 @@ model FinalSettlement {
   /// (LATER_CHANGES_PLAN.md §7.12, step 9c): its source, sourceId, label and
   /// amount. An empty list for one made before, which took none.
   payrollDeductions        Json        @default("[]")
+  /// Approved expenses included in the net, after calculating salary deductions.
+  expenseReimbursementAmount Decimal @default(0) @db.Decimal(12, 2)
+  expenses            Expense[]
   status              SettlementStatus @default(PENDING)
   /// Defaults to the settlement date and is editable when something else is
   /// agreed, so the list of what is outstanding is a queue rather than a pile.

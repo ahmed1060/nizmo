@@ -220,4 +220,55 @@ describe.skipIf(!ADMIN_URL)("a final settlement's payroll deductions, in Postgre
         }
         expect(await broken()).toMatch(/FinalSettlement_payroll_deductions/)
     })
+
+    it("requires expense decisions and reserves unpaid reimbursements until the settlement is paid", async () => {
+        await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", amount, "spentOn", purpose, status, "decidedAt", "payWay", "payslipYear", "payslipMonth", "updatedAt") VALUES
+            ('waiting', 'c1', 'e5', 25, '2026-10-01', 'Train', 'WAITING', NULL, NULL, NULL, NULL, now()),
+            ('scheduled', 'c1', 'e5', 90, '2026-10-02', 'Taxi', 'APPROVED', now(), 'PAYSLIP', 2026, 11, now()),
+            ('elsewhere', 'c1', 'e2', 50, '2026-10-02', 'Supplies', 'APPROVED', now(), NULL, NULL, NULL, now())`)
+        const start = await Settlements.preview("e5", LAST_DAY)
+        expect(start).toMatchObject({ waitingExpenses: 1 })
+        expect(await refusal(end("e5", 206_000))).toBe("SETTLEMENT_EXPENSES_WAITING")
+        await db.query(`UPDATE "Expense" SET status = 'APPROVED', "decidedAt" = now() WHERE id = 'waiting'`)
+        await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", amount, "spentOn", purpose, status, "decidedAt", "updatedAt")
+            VALUES ('cash', 'c1', 'e5', 10, '2026-10-03', 'Parking', 'APPROVED', now(), now())`)
+        const beforeCash = await Settlements.preview("e5", LAST_DAY)
+        if (!beforeCash.settles) throw new Error("no settlement worked out")
+        await db.query("BEGIN")
+        let ending: Promise<string> | null = null
+        try {
+            await db.query(`SELECT pg_advisory_xact_lock(hashtext('expense-payslip:c1'))`)
+            await db.query(`UPDATE "Expense" SET status = 'PAID', "payWay" = 'CASH', "paidAt" = now() WHERE id = 'cash'`)
+            ending = refusal(Settlements.settleAndEnd({
+                userId: "e5", lastWorkingDay: LAST_DAY, payrollDeductionsShown: beforeCash.payrollDeductionsMinor,
+                expenseSnapshot: beforeCash.expenseSnapshot,
+            }))
+            expect(await someoneWaits()).toBe(true)
+        } finally {
+            await db.query("COMMIT")
+        }
+        expect(await ending).toBe("SETTLEMENT_EXPENSES_CHANGED")
+        expect(await settlementOf("e5")).toEqual([])
+        const shown = await Settlements.preview("e5", LAST_DAY)
+        if (!shown.settles) throw new Error("no settlement worked out")
+        expect(shown).toMatchObject({ waitingExpenses: 0, expenseReimbursementMinor: 11_500, payableMinor: 11_500 })
+        expect(await refusal(end("e5", shown.payrollDeductionsMinor))).toBe("SETTLEMENT_EXPENSES_CHANGED")
+        const result = await Settlements.settleAndEnd({
+            userId: "e5", lastWorkingDay: LAST_DAY, createdById: "a1", actorRole: "ADMIN",
+            payrollDeductionsShown: shown.payrollDeductionsMinor, expenseSnapshot: shown.expenseSnapshot,
+        })
+        expect(Number(result.settlement?.expenseReimbursementAmount)).toBe(115)
+        expect((await db.query(`SELECT id, status, "payWay", "payslipMonth", "paidAt" FROM "Expense" WHERE "finalSettlementId" = $1 ORDER BY id`, [result.settlement?.id])).rows)
+            .toEqual(["scheduled", "waiting"].map(id => ({ id, status: "APPROVED", payWay: "SETTLEMENT", payslipMonth: null, paidAt: null })))
+        const { ExpensePayslipService } = await import("@/lib/services/expense-payslip.service")
+        expect(await ExpensePayslipService.dueIn("c1", 2026, 11)).toEqual(new Map())
+
+        const { PayrollDeliveryService } = await import("@/lib/services/payroll-delivery.service")
+        await db.query(`INSERT INTO "PayrollRun"(id, "companyId", year, month, status, "payrollDay", "updatedAt")
+            VALUES ('pay-ending', 'c1', 2026, 11, 'APPROVED', 28, now())`)
+        await db.query(`UPDATE "FinalSettlement" SET status = 'APPROVED', "payrollRunId" = 'pay-ending' WHERE id = $1`, [result.settlement?.id])
+        await PayrollDeliveryService.markPaid("c1", 2026, 11, { user: { id: "a1", role: "ADMIN" } }, new Date("2026-12-01T10:00:00Z"))
+        expect((await db.query(`SELECT id, status, "paidAt" IS NOT NULL AS paid FROM "Expense" ORDER BY id`)).rows)
+            .toEqual([{ id: "cash", status: "PAID", paid: true }, { id: "elsewhere", status: "APPROVED", paid: false }, { id: "scheduled", status: "PAID", paid: true }, { id: "waiting", status: "PAID", paid: true }])
+    })
 })

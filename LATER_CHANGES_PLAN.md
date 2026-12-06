@@ -3254,6 +3254,14 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
    marked paid once that payroll is approved; and at a contract's end,
    one approved and not paid on the final settlement, one waiting decided
    first.
+   **25b-3 implementation:** pending expenses hold the contract ending.
+   The final settlement includes approved unpaid claims, including claims
+   queued for a payslip, after calculating salary deductions and recovery.
+   They reduce a final salary overpayment before a debt is recorded.
+   The expense rows are reserved with the settlement under payroll's
+   expense lock and marked paid when the run carrying it is marked paid.
+   If the company has no Payroll, approved expenses stay available for
+   direct payment. Amounts and claim IDs are rechecked at confirmation.
 3. **25c, the expenses report** (the owner, 30 November), after 25b: an
    Expenses statement like a client's statement, for a period, with the
    totals per cost name and each expense under its name, to print or save
