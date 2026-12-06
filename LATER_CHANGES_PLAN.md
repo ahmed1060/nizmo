@@ -3480,8 +3480,9 @@ scratch database with made-up people, and the web audit.
 
 **Implementation:** Edit obligations is `obligations.edit_details`. It
 starts with the same scope as Reassign obligations in existing roles and
-templates. The shared form shows the saved fields. The server checks the
-version, permission and status inside the obligation's lock, keeps an
+templates. The shared form shows the saved fields and keeps their version
+when switching languages. The server checks the version, permission and
+status inside the obligation's lock, keeps an
 unchanged deadline and its extension, and records the changed fields and
 assignee notices in the same transaction. Before creating a repeat, the
 overnight job waits for any edit in progress and checks the saved schedule

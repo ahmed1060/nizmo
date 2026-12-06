@@ -33,7 +33,7 @@ export default async function EditObligationPage({ params }: { params: Promise<{
 
     const seesClients = can(user, "clients.view")
     const locale = resolveLocale((await cookies()).get("NEXT_LOCALE")?.value, (await headers()).get("accept-language"))
-    return <ObligationForm initial={{
+    return <ObligationForm key={item.id} initial={{
         id: item.id, companyId: item.companyId, title: item.title, description: item.description,
         difficulty: item.difficulty, recurrence: item.recurrence, deadline: item.deadline.toISOString(),
         clientId: seesClients ? item.clientId : null,

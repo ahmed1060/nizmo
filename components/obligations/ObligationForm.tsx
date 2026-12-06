@@ -35,12 +35,15 @@ const RECURRENCES = ['ONE_TIME', 'DAILY', 'WEEKLY', 'MONTHLY'] as const
 /** The server's refusals of its client, said under the select (LATER_CHANGES_PLAN.md §7.7, 7a). */
 const CLIENT_REFUSALS = ['CLIENT_NOT_FOUND', 'CROSS_COMPANY_CLIENT_FORBIDDEN', 'CLIENT_ARCHIVED']
 
-export default function ObligationForm({ initial }: { initial?: InitialObligation }) {
+export default function ObligationForm({ initial: latest }: { initial?: InitialObligation }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
     // The deadline floor offered to the picker, kept current while the form
     // stays open. See lib/useNow.ts.
     const now = useNow()
+    // A router refresh (including a language switch) can deliver newer props
+    // while these inputs still hold the original record's values.
+    const [initial] = useState(latest)
     const [title, setTitle] = useState(initial?.title ?? '')
     const [description, setDescription] = useState(initial?.description ?? '')
     const [difficulty, setDifficulty] = useState(String(initial?.difficulty ?? 0))
@@ -77,6 +80,9 @@ export default function ObligationForm({ initial }: { initial?: InitialObligatio
     const clientCompany = initial ? initial.companyId : selectedCompanyId ?? null
     const seesClients = permissions.can('clients.view') && !(superAdmin && !clientCompany)
     const clients = useClientOptions(allowed && seesClients, false, initial?.companyId)
+    const originalClientLabel = latest?.clientId === initial?.clientId
+        ? latest?.clientLabel
+        : initial?.clientLabel
     // The one picked in the company chosen now, while the select is shown:
     // switching company leaves none, not the last one's (Codex review of PR 435).
     const clientId = seesClients ? clientPickedIn(clientPick, clientCompany) : ''
@@ -251,7 +257,7 @@ export default function ObligationForm({ initial }: { initial?: InitialObligatio
                                             options={[
                                                 { value: '', label: t('task_no_client') },
                                                 ...(initial?.clientId && !clients.clients.some(c => c.id === initial.clientId && !c.archived)
-                                                    ? [{ value: initial.clientId, label: initial.clientLabel ?? initial.clientId }] : []),
+                                                    ? [{ value: initial.clientId, label: originalClientLabel ?? initial.clientId }] : []),
                                                 ...clients.clients.filter(c => !c.archived).map(c => ({ value: c.id, label: c.name })),
                                             ]} />
                                     )}</Field>
