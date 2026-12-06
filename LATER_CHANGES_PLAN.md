@@ -3453,6 +3453,14 @@ saved.
 
 **Steps:** one PR, its tests first, the web audit.
 
+**Implementation (6 December):** the root connection bar listens for the
+browser's connection state. The existing fetch interceptor refuses
+same-origin API writes while offline, before sending them. User actions
+get the shared error toast, and background activity stays quiet. If an
+in-flight request loses its response, its toast says to check whether it
+was saved. Reads keep their existing behavior, and no write is replayed
+when the connection returns.
+
 ### 7.32 Editing an obligation (Decided)
 
 The owner, 2 December: "I want to be able to edit an obligation", with a

@@ -1193,6 +1193,13 @@ These are built once, in the building-blocks PR, and every page uses them
     line, as paper can't scroll, so it's read whole. Every Show me how
     and What it shows is open, without its button and on white, its
     list under its line, so the paper holds every click.
+- **Connection status (§7.31):** a thin, full-width status bar above the
+  page when the browser is offline. It stays in view and leaves room for
+  the app's controls. Use Waiting colours for “No connection” and Good
+  colours for “Back online”, which disappears after three seconds.
+  An offline save shows an error toast. If the request was sent and its
+  answer was lost, the toast asks the person to check whether it was saved
+  before trying again. Nothing is sent on reconnect without their action.
 - **Toast:** a few words on what an action did, such as "Saved", or why it
   couldn't be done, at the top of the screen on its end side, over every
   dialog. It's a level-2 panel (§4.3) on `--panel-raised`, with 8px
