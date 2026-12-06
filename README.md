@@ -58,3 +58,33 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) and log in with the `SEED_ADMIN_EMAIL_1` / `SEED_ADMIN_PASSWORD_1` you set above.
+
+### Development email with Mailpit
+
+For local development branches, capture verification codes, password resets,
+invitations, and other emails without Gmail credentials or real delivery:
+
+```bash
+docker compose -f compose.mailpit.yml up -d
+```
+
+Add `EMAIL_TRANSPORT=mailpit` to your ignored `.env.local`, then restart
+`npm run dev`. Open the Mailpit inbox on port **8025** on the same computer.
+Its SMTP listener is on port **1025**. Both ports are bound to loopback only;
+use the Cloud environment's supported connection controls if accessing it remotely.
+
+Mailpit mode sends only to `127.0.0.1:1025`, ignores Gmail and custom SMTP
+credentials, and uses `dev@nizmo.test` as the sender. Reserved recipient addresses
+such as `admin@nizmo.test` are captured too, so development accounts can exercise
+email flows. Treat the inbox as disposable; it contains verification codes and
+reset links. Stop it with `docker compose -f compose.mailpit.yml down`.
+
+Leave this setting out of production: Gmail remains the default using
+`GMAIL_USER` and `GMAIL_APP_PASSWORD`. Other external SMTP servers can use the
+`SMTP_*` settings documented in `.env.example`; reserved recipients remain blocked
+for those transports. TLS and certificate verification remain enabled for
+external SMTP.
+
+Mailpit runs on your development computer. Vercel preview deployments cannot
+reach this loopback inbox; they need their own reachable test email service if
+email testing on Vercel is required. Do not set `EMAIL_TRANSPORT=mailpit` there.
