@@ -174,11 +174,13 @@ export default function ObligationForm({ initial: latest }: { initial?: InitialO
             } : {
                 ...fields, clientId: clientId || null, assigneeIds, attachments: [],
             }
-            const res = await fetch(initial ? `/api/obligations/${initial.id}/details` : '/api/obligations', {
-                method: initial ? 'PUT' : 'POST',
+            const request = {
                 body: JSON.stringify(payload),
                 headers: { 'Content-Type': 'application/json' },
-            })
+            }
+            const res = initial
+                ? await fetch(`/api/obligations/${initial.id}/details`, { ...request, method: 'PUT' })
+                : await fetch('/api/obligations', { ...request, method: 'POST' })
 
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))

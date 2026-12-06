@@ -92,6 +92,10 @@ const TASK_PLACE_LOCATIONS = "const seesLocations = can('locations.view')"
 const TASK_PLACE_NEW = "{can('locations.create') && ("
 // The picker opens the place form only to add one, for the task, so the form's editing is never sent from it.
 const TASK_PLACE_NO_EDIT = notHere("forTask={{ clientId: value.clientId || null, clientName, companyId }}", { in: "components/locations/LocationForm.tsx", code: "method: editing ? 'PUT' : 'POST'" })
+const OBLIGATION_FORM_CLIENTS = when("clients.view",
+    "const seesClients = permissions.can('clients.view') && !(superAdmin && !clientCompany)",
+    "const clients = useClientOptions(allowed && seesClients, false, initial?.companyId)")
+const OBLIGATION_DETAILS_CALL = "await fetch(`/api/obligations/${initial.id}/details`, { ...request, method: 'PUT' })"
 // The request feed gives each row what may be done with it, for whoever may (lib/requests/feed.ts, PR 389).
 const FEED = "lib/requests/feed.ts"
 const feed = (code: string): Gate => ({ in: FEED, code })
@@ -283,7 +287,17 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/obligations": { needs: ["obligations.create"], routeChecks: "lib/services/obligation.service.ts" },
             "GET /api/assignees": { needs: ["obligations.create"], routeChecks: ASSIGNEES },
             // Its client, for whoever may see clients (LATER_CHANGES_PLAN.md §7.7, 7a).
-            "GET /api/clients": when("clients.view", "const seesClients = useCan().can('clients.view') && !(superAdmin && !selectedCompanyId)", "const clients = useClientOptions(mayCreate && seesClients)"),
+            "GET /api/clients": OBLIGATION_FORM_CLIENTS,
+            "PUT /api/obligations/[x]/details": notHere("<ObligationForm />", OBLIGATION_DETAILS_CALL),
+        },
+    },
+    "obligations/[id]/edit": {
+        opens: ["obligations.edit_details"],
+        asks: {
+            "PUT /api/obligations/[x]/details": { needs: ["obligations.edit_details"], routeChecks: "lib/services/obligation.service.ts" },
+            "GET /api/clients": OBLIGATION_FORM_CLIENTS,
+            "GET /api/assignees": notHere("if (initial || !mayCreate) return", "<ObligationForm key={item.id} initial={{"),
+            "POST /api/obligations": notHere("<ObligationForm key={item.id} initial={{", ": await fetch('/api/obligations', { ...request, method: 'POST' })"),
         },
     },
     "records": {

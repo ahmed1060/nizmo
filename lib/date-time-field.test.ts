@@ -160,7 +160,7 @@ describe("the date and time field (components/DateTimePicker.tsx)", () => {
 })
 
 describe("where a deadline is picked", () => {
-    const PAGES = ["app/(dashboard)/dashboard/tasks/new/page.tsx", "app/(dashboard)/dashboard/obligations/new/page.tsx", "components/TaskEditDetailsModal.tsx", "components/BulkTaskReviewModal.tsx"]
+    const PAGES = ["app/(dashboard)/dashboard/tasks/new/page.tsx", "components/obligations/ObligationForm.tsx", "components/TaskEditDetailsModal.tsx", "components/BulkTaskReviewModal.tsx"]
 
     it.each(PAGES)("%s uses the field as it is, with its label", file => {
         const s = readFileSync(file, "utf8")

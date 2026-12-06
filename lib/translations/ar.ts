@@ -4809,6 +4809,7 @@ export const ar = {
         roles_less_item: "{permission} دون {without}: {effect}",
         roles_less_tasks_create_clients_view: "لا يمكن اختيار عميل للمهمة.",
         roles_less_obligations_create_clients_view: "لا يمكن اختيار عميل للالتزام.",
+        roles_less_obligations_edit_details_clients_view: "لا يمكن تغيير العميل المرتبط بالالتزام.",
         roles_less_salary_view_employees_view: "لا تظهر الرواتب في قائمة الموظفين ولا في الملف الشخصي.",
         roles_less_settings_edit_salary_view: "تعرض معاينة سياسة الحضور الأيام دون المبالغ.",
         roles_less_acknowledge: "أفهم ذلك، وأُبقيه كما هو",

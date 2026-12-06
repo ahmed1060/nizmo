@@ -2071,6 +2071,8 @@ Built in two PRs:
     sends none (Codex's review of #435).
   - `obligations.create` works with less without `clients.view` (no
     client can be picked), as `tasks.create` does (§5.1, rule 3).
+    Editing an obligation (§7.32) also works with less without
+    `clients.view`: the client stays as saved.
   - **Coming round:** the next one of a repeating obligation has its
     client, archived since or not.
   - **Shown:** in the list, under the title, for anyone who sees the

@@ -16,7 +16,8 @@ export default async function EditObligationPage({ params }: { params: Promise<{
     const session = await getServerSession(authOptions)
     const user = session?.user
     if (!user?.id) redirect(SESSION_ENDED_PATH)
-    if (accountRefusal(user) || !can(user, "obligations.edit_details")) return <AccessDenied />
+    if (accountRefusal(user)) return <AccessDenied />
+    if (!can(user, "obligations.edit_details")) return <AccessDenied />
     const { id } = await params
     const item = await prisma.obligation.findUnique({
         where: { id },

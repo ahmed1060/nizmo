@@ -4833,6 +4833,7 @@ export const en = {
         roles_less_item: "{permission} without {without}: {effect}",
         roles_less_tasks_create_clients_view: "no client can be picked for a task.",
         roles_less_obligations_create_clients_view: "no client can be picked for an obligation.",
+        roles_less_obligations_edit_details_clients_view: "the client on an obligation cannot be changed.",
         roles_less_salary_view_employees_view: "salaries don't show on the Employees list or a profile.",
         roles_less_settings_edit_salary_view: "the attendance policy's preview shows days, not money.",
         roles_less_acknowledge: "I understand, keep it this way",
