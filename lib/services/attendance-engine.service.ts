@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { addDays, expectedDay, observedHolidays, scheduleIdOn, toDateString, versionOn, companyWeekOn, type ExpectedDay, type Schedule } from "@/lib/attendance/calendar"
 import { policyOn, type PolicyBody } from "@/lib/attendance/policy"
-import { assignPunches, measureDay, priceMonth, paidMinutesOf, type DayMission, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
+import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { employmentSpans, suspensionSpans } from "@/lib/employment"
 import { rateAt } from "@/lib/salary-history"
@@ -247,8 +247,9 @@ async function deriveMonth(
             // together, and its threshold for a departure to confirm (§6.9).
             const policy = policyOn(policies, date)
             const onLeave = leaveDays.has(date), isSuspended = suspended.some(covers)
+            const punchesForDay = grouped.get(date) ?? []
             const day = measureDay({
-                date, expected: plan.expected, punches: grouped.get(date) ?? [],
+                date, expected: plan.expected, punches: punchesForDay,
                 onLeave, suspended: isSuspended,
                 permissions: permissions.filter(p => p.userId === person.id && toDateString(p.date) === date),
                 excused: excusedOn(person.id, date),
@@ -262,8 +263,15 @@ async function deriveMonth(
                 if (checkInsByDay && !onLeave && !isSuspended && !missionOn.has(date)
                     && plan.expected.kind !== "HOLIDAY" && plan.expected.kind !== "REST") {
                     for (const candidate of checkInsByDay.get(date) ?? []) {
-                        const movesBoundary = day.firstIn === null || candidate.at < day.firstIn
+                        const outside = day.firstIn === null || candidate.at < day.firstIn
                             || candidate.at > (day.lastOut ?? day.firstIn)
+                        // Close scans may be combined. Review matters only if
+                        // this scan would actually move an end of the day.
+                        const measured = outside ? debounce(
+                            [...punchesForDay, candidate].sort((a, b) => a.at.localeCompare(b.at)), policy?.body.scanWindowMinutes,
+                        ) : null
+                        const movesBoundary = measured !== null && (measured[0]?.at !== day.firstIn
+                            || (measured.length > 1 ? measured.at(-1)!.at : null) !== day.lastOut)
                         checkIns.days.push({ key: candidate.id, date, movesBoundary })
                     }
                 }
