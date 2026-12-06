@@ -3487,8 +3487,9 @@ when switching languages. The server checks the version, permission and
 status inside the obligation's lock, keeps an
 unchanged deadline and its extension, and records the changed fields and
 assignee notices in the same transaction. Before creating a repeat, the
-overnight job waits for any edit in progress and checks the saved schedule
-and whether a repeat already exists.
+overnight job and the workflow that marks an owner check the saved schedule
+and whether a repeat already exists under the obligation's lock. Marking
+an owner releases its locks and retries if the obligation is busy.
 
 ### 7.33 Obligations, reviewed (Decided)
 

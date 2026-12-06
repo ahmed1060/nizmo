@@ -230,4 +230,56 @@ describe.skipIf(!ADMIN_URL)("the work an owner isn't given, in Postgres", () => 
         expect(await ObligationService.processRecurrentObligations()).toEqual([])
         expect((await obligationsOf("e1")).every(o => o.status === "COMPLETED")).toBe(true)
     })
+
+    it.each([
+        { before: "DAILY", after: "ONE_TIME" },
+        { before: "DAILY", after: "WEEKLY" },
+        { before: "ONE_TIME", after: "MONTHLY" },
+    ] as const)("marks an owner when a concurrent edit changes $before to $after", async ({ before, after }) => {
+        const { nextOccurrence } = await import("@/lib/recurrence")
+        const id = `concurrent-${after}`
+        const deadline = new Date(inDays(-2))
+        await prisma.obligation.create({
+            data: {
+                id, title: "Before edit", description: "Made up", companyId: "c1",
+                deadline, status: "REJECTED", recurrence: before, assignees: { connect: [{ id: "e5" }] },
+            },
+        })
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        const editor = new Client({ connectionString: url.toString() })
+        await editor.connect()
+        let marking: ReturnType<typeof Owners.set> | undefined
+        try {
+            await editor.query("BEGIN")
+            const editorPid = (await editor.query("SELECT pg_backend_pid() AS pid")).rows[0].pid
+            // Only a non-key lock: creating a successor can still acquire the foreign key's key-share lock.
+            await editor.query(`UPDATE "Obligation" SET recurrence = $2, title = $3 WHERE id = $1`, [id, after, `After edit: ${after}`])
+            marking = Owners.set("e5", true, by, { [id]: "e4" })
+            await expect.poll(async () => {
+                const { rows } = await db.query(`SELECT EXISTS (
+                    SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+                      AND wait_event_type = 'Lock' AND query LIKE '%FOR NO KEY UPDATE%'
+                      AND $1::int = ANY(pg_blocking_pids(pid))
+                ) AS waiting`, [editorPid])
+                return rows[0].waiting
+            }, { timeout: 5_000 }).toBe(true)
+            // The job can hold the source row first and still acquire its
+            // assignee lock while marking waits to retry.
+            const lock = await editor.query("SELECT pg_try_advisory_xact_lock_shared(hashtext('owner:e5')) AS acquired")
+            expect(lock.rows[0].acquired).toBe(true)
+            await editor.query("COMMIT")
+            expect(await marking).toMatchObject({ owner: true })
+            const successors = await prisma.obligation.findMany({
+                where: { repeatOfId: id }, select: { recurrence: true, title: true, deadline: true },
+            })
+            expect(successors).toEqual(after === "ONE_TIME" ? [] : [
+                { recurrence: after, title: `After edit: ${after}`, deadline: nextOccurrence(deadline, after) },
+            ])
+        } finally {
+            await editor.end()
+            await marking
+            if (await Owners.of("e5")) await Owners.set("e5", false, by)
+        }
+    })
 })
