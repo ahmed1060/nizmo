@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, HourglassMediumIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, HourglassMediumIcon, PencilSimpleIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import SafeDate from '@/components/SafeDate'
@@ -73,7 +73,7 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false }: {
+export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false, mayEditDetails = false, editChanged = false }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -91,6 +91,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     history?: ObligationHistoryView | null
     /** Whether one of this person's requests for more time on it waits (LATER_CHANGES_PLAN.md §7.34, 34b-1). */
     moreTimeAsked?: boolean
+    mayEditDetails?: boolean
+    editChanged?: boolean
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -409,6 +411,10 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const rejectedByName = obligation.rejectedBy ? personName(obligation.rejectedBy, locale) : null
 
     const menu: MenuItem[] = [
+        ...(mayEditDetails ? [{
+            key: 'edit-details', icon: PencilSimpleIcon, label: t('edit_obligation'),
+            href: `/dashboard/obligations/${obligation.id}/edit`,
+        }] : []),
         // Moved to someone else while it's open, for whoever edits obligations,
         // so an owner's can be moved first (LATER_CHANGES_PLAN.md §7.3, step
         // 3b2, PR 428). A finished one isn't: it would rewrite who did it, and
@@ -445,6 +451,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
+            {editChanged && <p className="ui-hint" role="status">{t('obligation_edit_changed')}</p>}
             <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
 
             {/* Someone it's for was deleted: a manager settles it. */}

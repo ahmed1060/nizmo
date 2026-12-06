@@ -18,5 +18,15 @@ export const updateObligationSchema = partialWithoutDefaults(createObligationSch
     status: z.enum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']).optional(),
 })
 
+export const editObligationDetailsSchema = createObligationSchema.pick({
+    title: true, description: true, deadline: true, recurrence: true, clientId: true,
+}).extend({
+    difficulty: z.number().int().min(0).max(10),
+    recurrence: z.enum(["ONE_TIME", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]),
+    updatedAt: z.iso.datetime(),
+}).strict()
+
+export type EditObligationDetailsInput = z.infer<typeof editObligationDetailsSchema>
+
 export type CreateObligationInput = z.infer<typeof createObligationSchema>
 export type UpdateObligationInput = z.infer<typeof updateObligationSchema>

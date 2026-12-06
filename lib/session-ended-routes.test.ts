@@ -85,7 +85,8 @@ describe("the pages", () => {
             "app/(dashboard)/dashboard/requests/page.tsx",
             "app/(dashboard)/dashboard/roles-and-access/page.tsx",
             "app/(dashboard)/layout.tsx",
-        ])
+            "app/(dashboard)/dashboard/obligations/[id]/edit/page.tsx",
+        ].sort())
         expect(source("lib/session-ended.ts")).toContain("export const SESSION_ENDED_PATH = '/api/auth/ended'")
     })
 

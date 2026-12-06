@@ -2528,6 +2528,12 @@ These are built once, in the building-blocks PR, and every page uses them
     to 28 November." The focus goes back to the date.
   - **On Attendance,** a day's Report a missing punch is there only on a
     day its calendar offers, as Ask for permission is.
+- **Editing an obligation (§7.32):** its action menu opens the same form
+  as Add obligation, with its current title, description, client, deadline
+  and recurrence, plus difficulty. Reassignment stays in its own action.
+  Settled obligations do not offer the edit. If the record was changed
+  while the form was open, show the current obligation with a note that the
+  edit was not saved.
 - **An obligation's client** (`LATER_CHANGES_PLAN.md` §7.7, 7a), as a
   task's is:
   - **On Add obligation,** for whoever may see clients: Client, a select

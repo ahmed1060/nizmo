@@ -3478,6 +3478,13 @@ permission past adding, Reassign obligations and move them along
 **Steps:** one PR, its tests first, a control for each rule, the flows on a
 scratch database with made-up people, and the web audit.
 
+**Implementation:** Edit obligations is `obligations.edit_details`. It
+starts with the same scope as Reassign obligations in existing roles and
+templates. The shared form shows the saved fields. The server checks the
+version, permission and status inside the obligation's lock, keeps an
+unchanged deadline and its extension, and records the changed fields and
+assignee notices in the same transaction.
+
 ### 7.33 Obligations, reviewed (Decided)
 
 The owner asked on 2 December for a full review of the obligations

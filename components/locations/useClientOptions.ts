@@ -15,8 +15,9 @@ import type { ClientOption } from './types'
  * Super Admin picks another: a location could be added to the last one's
  * client. Each in the page's language, in the page's order (PR 412).
  */
-export function useClientOptions(on: boolean, withArchived = false) {
-    const { selectedCompanyId } = useCompany()
+export function useClientOptions(on: boolean, withArchived = false, companyOverride?: string | null) {
+    const { selectedCompanyId: activeCompany } = useCompany()
+    const selectedCompanyId = companyOverride === undefined ? activeCompany : companyOverride
     const { locale } = useLanguage()
     // A filter keeps archived clients; a form adds only to those in use (CLIENTS_PLAN.md §4.3).
     const params = new URLSearchParams()

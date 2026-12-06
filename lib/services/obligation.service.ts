@@ -10,7 +10,9 @@ import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
 import type { Prisma } from "@prisma/client"
 import { nextOccurrence } from "@/lib/recurrence"
-import { CreateObligationInput } from "../validations/obligation.schema"
+import { canEditObligationDetails, obligationDetailsEditable } from "@/lib/obligation-edit"
+import { loggedAs } from "@/lib/client-session"
+import type { CreateObligationInput, EditObligationDetailsInput } from "../validations/obligation.schema"
 import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
@@ -346,6 +348,56 @@ export class ObligationService {
                 details: { status: { from: 'PENDING', to: 'IN_PROGRESS' }, onOpening: true },
             })
             return true
+        })
+    }
+
+    static async editDetails(id: string, input: EditObligationDetailsInput, session: any) {
+        if (!can(session.user, "obligations.edit_details")) throw new Error("ACCESS_DENIED")
+        return prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+            const current = await tx.obligation.findUnique({
+                where: { id }, include: { assignees: { select: { id: true, teamLeaderId: true } } },
+            })
+            if (!current) throw new Error("OBLIGATION_NOT_FOUND")
+            if (!canEditObligationDetails(session.user, current)) throw new Error("ACCESS_DENIED")
+            if (current.updatedAt.getTime() !== Date.parse(input.updatedAt)) throw new Error("OBLIGATION_CHANGED")
+            if (!obligationDetailsEditable(current.status)) throw new Error("OBLIGATION_DETAILS_LOCKED")
+
+            const deadline = new Date(input.deadline)
+            const deadlineChanged = deadline.getTime() !== current.deadline.getTime()
+            if (deadlineChanged && deadline < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
+            const clientId = input.clientId === undefined ? current.clientId : input.clientId
+            if (clientId !== current.clientId) {
+                if (!can(session.user, "clients.view")) throw new Error("ACCESS_DENIED")
+                if (clientId) {
+                    await clientFor(clientId, current.companyId, tx)
+                    await holdClientInUse(tx, clientId)
+                }
+            }
+            const data = {
+                title: input.title, description: input.description, difficulty: input.difficulty,
+                recurrence: input.recurrence, deadline, clientId,
+                extendedTo: deadlineChanged ? null : current.extendedTo,
+            }
+            const changes = Object.fromEntries(Object.entries(data).flatMap(([field, to]) => {
+                const from = current[field as keyof typeof data]
+                const value = (item: typeof from) => item instanceof Date ? item.toISOString() : item
+                return value(from) === value(to) ? [] : [[field, { from: value(from), to: value(to) }]]
+            }))
+            if (!Object.keys(changes).length) return { id, updatedAt: current.updatedAt }
+            const saved = await tx.obligation.update({
+                where: { id }, data: { ...data, ...(deadlineChanged && { remindedAt: null }),
+                    updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)) },
+                select: { id: true, updatedAt: true },
+            })
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("UPDATE_OBLIGATION", "OBLIGATION", id, {
+                tx, ...loggedAs(session.user), details: { changes },
+            })
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(current.assignees.map(person => person.id), "OBLIGATION_EDITED",
+                { key: "notice_obligation_edited", params: { title: data.title } }, id, tx)
+            return saved
         })
     }
 
