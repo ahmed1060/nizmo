@@ -2991,6 +2991,14 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Income tax** and **Social insurance:** a percentage each, 0 unless
     changed, 0 to 100 with up to two decimals, side by side on computers
     and one under the other on phones.
+  - **Monthly income tax brackets:** each row has a starting amount and
+    a rate. The first starts at zero and each rate applies to its own
+    portion of pre-deduction pay. An empty list uses the flat rate.
+  - **Monthly insured wage limits:** optional minimum and maximum in the
+    company's currency. Social insurance applies its rate to pay within
+    those limits. With both blank it uses the full pre-deduction pay.
+    An employee can keep a flat tax override, their own insurance rate
+    on the insured wage, or opt out of either deduction.
   - **More deductions,** under them, headed as a titled part, one block
     each: its Name, up to 40 characters; How it's taken, a choice of two,
     A percentage or A fixed amount; the figure, its label saying which;
@@ -3029,7 +3037,10 @@ These are built once, in the building-blocks PR, and every page uses them
       month's close included, and each fixed amount for the days worked
       out of the month's days (300.00 a month, leaving on 20 October, is
       193.55); their own figure where they have one, none where it's not
-      applied to them, and never more than that pay;
+      applied to them, and never more than that pay. Monthly bracket
+      thresholds and insured wage limits are prorated for the days worked.
+      If the settlement only includes attendance carried from earlier
+      days, it uses the full month's brackets and limits;
     - where the month's payslip was already paid, what it paid is set
       against the pay for the days worked after their deductions, so what
       they were paid for days not worked is owed back, and no deduction

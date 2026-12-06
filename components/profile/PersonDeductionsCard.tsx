@@ -56,7 +56,8 @@ export function entriesAfterChange(entries: Entry[], now: PersonDeductionsView):
 }
 
 /** What's there to say about them: something taken from them, or something set for them. */
-export const anythingToSay = (view: PersonDeductionsView) => view.deductions.some(d => d.mode !== 'COMPANY' || d.company > 0)
+export const anythingToSay = (view: PersonDeductionsView) => view.deductions.some(d =>
+    d.mode !== 'COMPANY' || d.company > 0 || (d.calculation && 'brackets' in d.calculation))
 
 function useFigures() {
     const { t, locale } = useLanguage()
@@ -67,7 +68,12 @@ function useFigures() {
     const nameOf = (d: PersonDeductionRow) =>
         d.kind === 'INCOME_TAX' ? t('payslip_line_income_tax') : d.kind === 'SOCIAL_INSURANCE' ? t('payslip_line_social_insurance') : d.name ?? ''
     const said = (key: TranslationKey, v: string) => t(key).replace('{figure}', v)
-    return { t, figureOf, nameOf, said }
+    const companyOf = (d: PersonDeductionRow) => {
+        if (d.calculation && 'brackets' in d.calculation) return t('person_deduction_company_brackets')
+        const key = d.calculation ? 'person_deduction_company_insured_wage' : 'person_deduction_company'
+        return said(key, figureOf(d.basis, d.company))
+    }
+    return { t, figureOf, nameOf, said, companyOf }
 }
 
 export default function PersonDeductionsCard({ userId, own, change }: { userId: string; own: boolean; change: boolean }) {
@@ -92,13 +98,13 @@ export default function PersonDeductionsCard({ userId, own, change }: { userId: 
 }
 
 function DeductionsSeen({ view, own }: { view: PersonDeductionsView; own: boolean }) {
-    const { t, figureOf, nameOf, said } = useFigures()
+    const { t, figureOf, nameOf, said, companyOf } = useFigures()
     if (!anythingToSay(view)) return null
     const items = view.deductions.map(d => ({
         label: nameOf(d),
         value: d.mode === 'NONE' ? t('person_deduction_none')
             : d.mode === 'OWN' ? said(own ? 'person_deduction_own_self' : 'person_deduction_own', figureOf(d.basis, d.value ?? 0))
-            : said('person_deduction_company', figureOf(d.basis, d.company)),
+            : companyOf(d),
     }))
     return (
         <Card title={t('deductions_title')}>
@@ -108,7 +114,7 @@ function DeductionsSeen({ view, own }: { view: PersonDeductionsView; own: boolea
 }
 
 function DeductionsForm({ userId, initial, onSaved }: { userId: string; initial: PersonDeductionsView; onSaved: (view: PersonDeductionsView) => void }) {
-    const { t, figureOf, nameOf, said } = useFigures()
+    const { t, nameOf, companyOf } = useFigures()
     const { showToast } = useToast()
     const form = useRef<HTMLFormElement>(null)
 
@@ -204,7 +210,7 @@ function DeductionsForm({ userId, initial, onSaved }: { userId: string; initial:
                                 value={entry.mode}
                                 onChange={mode => change(d.ref, { mode })}
                                 options={[
-                                    { value: 'COMPANY', label: said('person_deduction_company', figureOf(d.basis, d.company)) },
+                                    { value: 'COMPANY', label: companyOf(d) },
                                     { value: 'OWN', label: t(`person_deduction_choice_own_${d.basis}`) },
                                     { value: 'NONE', label: t('person_deduction_none') },
                                 ]}

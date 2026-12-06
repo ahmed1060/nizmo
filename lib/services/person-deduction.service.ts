@@ -79,6 +79,7 @@ export class PersonDeductionService {
             return {
                 ref: refOf(rule), kind: rule.kind, name: rule.name, basis: rule.basis, company: rule.value,
                 mode: s?.mode ?? "COMPANY", value: s?.mode === "OWN" ? Number(s.value) : null,
+                ...(rule.calculation && { calculation: rule.calculation }),
             }
         }
         const builtIns = BUILT_IN.map(kind => {

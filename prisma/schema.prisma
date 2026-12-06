@@ -1808,6 +1808,8 @@ model PayrollDeduction {
   basis     PayrollDeductionBasis @default(PERCENT)
   /// A percentage, 0 to 100, or an amount in the company's money.
   value     Decimal               @db.Decimal(12, 2)
+  /// Optional monthly tax brackets or insured wage limits (§7.12).
+  calculation Json?
   /// The card's order, among the company's own.
   sortOrder Int                   @default(0)
   createdAt DateTime              @default(now())
