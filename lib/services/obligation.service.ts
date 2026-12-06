@@ -795,15 +795,22 @@ export class ObligationService {
      */
     static async processRecurrentObligations() {
         // Every repeating one past its deadline whose next isn't made yet (§7.33, 33a).
-        const checkPayloads = await stillToRecur(prisma, {}, new Date())
+        const dueBy = new Date()
+        const checkPayloads = await stillToRecur(prisma, {}, dueBy)
 
         const creationResults = []
 
-        for (const { obl, nextDeadline } of checkPayloads) {
+        for (const { obl: { id: originalId } } of checkPayloads) {
             // Never for an owner, held so none is marked one meanwhile
             // (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428): the others on
             // it get it, and with only owners on it, none is made.
             const made = await prisma.$transaction(async (tx) => {
+                // Wait for edits while allowing the owner workflow to link a repeat
+                // through the foreign key even while it holds the assignee locks.
+                await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${originalId} FOR NO KEY UPDATE`
+                const [current] = await stillToRecur(tx, { id: originalId }, dueBy)
+                if (!current) return null
+                const { obl, nextDeadline } = current
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
@@ -818,7 +825,7 @@ export class ObligationService {
                     if (!deadline) break
                     id = await makeRepeat(tx, { ...obl, id }, deadline, people)
                 }
-                return { id, people }
+                return { id, people, title: obl.title }
             }).catch((error: { code?: string }) => {
                 // Made meanwhile by another run: its link is unique.
                 if (error?.code === 'P2002') return null
@@ -831,11 +838,11 @@ export class ObligationService {
             await NotificationService.notifyMany(
                 made.people,
                 'OBLIGATION_ASSIGNED',
-                { key: 'notice_obligation_given', params: { title: obl.title } },
+                { key: 'notice_obligation_given', params: { title: made.title } },
                 made.id
             )
 
-            creationResults.push({ originalId: obl.id, nextId: made.id })
+            creationResults.push({ originalId, nextId: made.id })
         }
 
         return creationResults

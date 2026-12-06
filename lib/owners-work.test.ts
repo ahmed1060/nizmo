@@ -121,7 +121,7 @@ describe("a repeating obligation", () => {
     })
 
     it("is found as the overnight run finds it", () => {
-        expect(source("lib/services/obligation.service.ts")).toContain("const checkPayloads = await stillToRecur(prisma, {}, new Date())")
+        expect(source("lib/services/obligation.service.ts")).toContain("const checkPayloads = await stillToRecur(prisma, {}, dueBy)")
     })
 
     it("is made by the overnight run for no owner, held as other new work is", () => {
