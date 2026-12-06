@@ -2371,8 +2371,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Before approving payroll,** a check-in waiting for its reviewer
     appears under days to settle when it could change an attendance day's
     first or last punch. The row gives the employee and date, shows the task
-    title, and opens the task for review. Check-ins between the two punches
-    do not hold approval. The Requests page keeps its existing lists.
+    title, and opens the task for review. Check-ins that leave both ends
+    unchanged after grouping nearby scans do not hold approval. The Requests
+    page keeps its existing lists.
   - **When a reviewer changes the mark,** the audit log shows the reviewer,
     task, location time, and previous and new marks. When a check-in starts
     counting, the employee's bell tells them the task, date and time.

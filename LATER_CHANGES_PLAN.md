@@ -3139,7 +3139,9 @@ pass until then.
 - **Approving waits:** a stamped location without a decision is matched to
   its attendance shift, using the same calendar and punch boundaries as
   payroll. When it can change either end of the day, payroll lists the
-  employee, date and a link to the task. Approval checks again under its
+  employee, date and a link to the task. The scan window applies, so a
+  candidate near the last scan waits only if it would move the departure.
+  Approval checks again under its
   attendance locks. No payroll or attendance history is rewritten to list
   these locations. The Requests page and its existing warnings are unchanged.
 - **Marking by hand:** write the actor, task, location timestamp, and both

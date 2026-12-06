@@ -155,6 +155,10 @@ describe.skipIf(!ADMIN_URL)("a task's check-in as attendance, in Postgres", () =
             expect(await waiting()).toHaveLength(1) // Can supply the missing out punch.
             await prisma.attendancePunch.create({ data: scans[1] })
             expect(await waiting()).toEqual([]) // Now between the two scans.
+            await set([entry("15:01", "UNVERIFIED")])
+            expect(await waiting()).toEqual([]) // Too close to the last scan to move it.
+            await set([entry("14:58", "UNVERIFIED")])
+            expect(await waiting()).toHaveLength(1) // Would replace the 17:00 scan with 16:58.
             await set([entry("06:00", "UNVERIFIED")])
             expect(await waiting()).toHaveLength(1)
             await set([entry("17:00", "UNVERIFIED"), entry("18:00", "WRONG"), entry("19:00", undefined, false)])

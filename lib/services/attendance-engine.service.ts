@@ -263,15 +263,13 @@ async function deriveMonth(
                 if (checkInsByDay && !onLeave && !isSuspended && !missionOn.has(date)
                     && plan.expected.kind !== "HOLIDAY" && plan.expected.kind !== "REST") {
                     for (const candidate of checkInsByDay.get(date) ?? []) {
-                        const outside = day.firstIn === null || candidate.at < day.firstIn
-                            || candidate.at > (day.lastOut ?? day.firstIn)
-                        // Close scans may be combined. Review matters only if
-                        // this scan would actually move an end of the day.
-                        const measured = outside ? debounce(
+                        // An earlier scan can replace the last scan inside
+                        // the grouping window. Compare the actual boundaries.
+                        const measured = debounce(
                             [...punchesForDay, candidate].sort((a, b) => a.at.localeCompare(b.at)), policy?.body.scanWindowMinutes,
-                        ) : null
-                        const movesBoundary = measured !== null && (measured[0]?.at !== day.firstIn
-                            || (measured.length > 1 ? measured.at(-1)!.at : null) !== day.lastOut)
+                        )
+                        const movesBoundary = measured[0]?.at !== day.firstIn
+                            || (measured.length > 1 ? measured.at(-1)!.at : null) !== day.lastOut
                         checkIns.days.push({ key: candidate.id, date, movesBoundary })
                     }
                 }
