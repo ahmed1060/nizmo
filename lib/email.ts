@@ -1,26 +1,13 @@
-import nodemailer from 'nodemailer'
+import { configureEmail } from './email-transport'
 import { isUnroutableAddress } from './unroutable-address'
 import { escapeHtml } from "./html-text"
 
-// F-27, Phase 0: the app's first-ever outbound email capability. Sends
-// through a dedicated Gmail account (GMAIL_USER/GMAIL_APP_PASSWORD) rather
-// than a transactional email provider — deliberately, since the app has no
-// domain to verify with one (see the remediation log). No queue/retry
-// infra at this scale; a failed send is surfaced as a retryable error to
-// whoever triggered it, same as any other transient failure in this app.
-if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-    console.warn("⚠️ Gmail credentials missing (GMAIL_USER/GMAIL_APP_PASSWORD). Outbound email will fail.")
+// Gmail remains the default. Development can explicitly select the local
+// Mailpit catcher; custom SMTP is also supported. Failures reach the caller.
+const { transporter, fromAddress, captureOnly } = configureEmail()
+if (!transporter) {
+    console.warn("⚠️ Email transport is not configured. Outbound email will fail.")
 }
-
-const transporter = (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
-    ? nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-            user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
-        },
-    })
-    : null
 
 // Mirrors the Prisma VerificationPurpose enum. Kept as a separate type
 // here rather than importing the Prisma one, so this module doesn't pull
@@ -48,6 +35,8 @@ export type SendOutcome = 'SENT' | 'SKIPPED_UNROUTABLE'
  * send something.
  */
 function refuseUnroutable(to: string, what: string): boolean {
+    // Only the fixed loopback catcher can receive reserved development addresses.
+    if (captureOnly) return false
     if (!isUnroutableAddress(to)) return false
     console.warn(`✉️  Not sending ${what}: ${to} is a reserved address that cannot reach anybody.`)
     return true
@@ -90,7 +79,7 @@ export async function sendVerificationCodeEmail(to: string, code: string, purpos
     `
 
     await transporter.sendMail({
-        from: `Nizmo <${process.env.GMAIL_USER}>`,
+        from: `Nizmo <${fromAddress}>`,
         to,
         subject: SUBJECTS[purpose],
         text,
@@ -136,7 +125,7 @@ export async function sendPlainEmail(to: string, subject: string, text: string):
     `
 
     await transporter.sendMail({
-        from: `Nizmo <${process.env.GMAIL_USER}>`,
+        from: `Nizmo <${fromAddress}>`,
         to,
         subject,
         text,
@@ -175,7 +164,7 @@ export async function sendOfficeEmail(message: OfficeEmail): Promise<SendOutcome
     }
 
     await transporter.sendMail({
-        from: { name: message.fromName, address: process.env.GMAIL_USER! },
+        from: { name: message.fromName, address: fromAddress! },
         to: message.to,
         ...(message.replyTo ? { replyTo: message.replyTo } : {}),
         subject: message.subject,
