@@ -3258,6 +3258,9 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
    Expenses statement like a client's statement, for a period, with the
    totals per cost name and each expense under its name, to print or save
    as a PDF; and the same as an Excel sheet. Its own mockup first.
+   The statement follows the Expenses tab's scope, defaults to last month
+   and groups all claims by cost name using the date spent. The statement
+   and workbook show the claim status and label the figures as claimed.
 
 Apart from these, a small fix for task costs (the owner agreed, 30
 November): a cost name typed as a saved one is linked to it even where the

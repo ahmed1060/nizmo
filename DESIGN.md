@@ -3587,6 +3587,14 @@ These are built once, in the building-blocks PR, and every page uses them
     figures are on the expense.
   - In the audit log: sent, changed, withdrawn, approved, rejected (with
     the reason) and paid (and how), each with whose it is and who did it.
+  - **Expense statement (25c),** from the Expenses tab, uses its permissions
+    and shows the company or team scope. Pick a period by expense date, with
+    last month shown first. A summary gives the count and claimed amount per
+    cost name. Each group lists the date, person, details, status and claimed
+    amount. The totals include every status. Print or Save as PDF uses the
+    document layout, and Download Excel gives the same summary and rows on
+    two sheets. For periods with more than 500 claims, ask for a shorter
+    period before showing or exporting figures.
 - **Check-in:** the Nizmo app's first screen, for one task: recording
   arrival and departure.
   - The page header names it, with a line on what it's for. Its cards are

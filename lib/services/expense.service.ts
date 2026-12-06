@@ -12,6 +12,9 @@ import {
 import { filterTimeZone } from "./filter-zone"
 import { ListService } from "./list.service"
 import { expenseNamed } from "@/lib/saved-lists"
+import { statementPeriod } from "@/lib/client-statement"
+import { toMinor } from "@/lib/payroll"
+import { EXPENSE_STATEMENT_LIMIT, expenseStatementGroups, type ExpenseStatement } from "@/lib/expense-statement"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
 import { assertStepUp } from "@/lib/step-up"
@@ -521,6 +524,42 @@ export class ExpenseService {
         } catch (e) {
             if ((e as Error).message === "FORBIDDEN") return 0
             throw e
+        }
+    }
+
+    /** The Expenses tab's reach, reported by date spent, with all claim statuses. */
+    static async statement(actor: ExpenseActor, options: {
+        companyId?: string | null; from?: string | null; to?: string | null; locale: Locale
+    }, now = new Date()): Promise<ExpenseStatement> {
+        if (isSuperAdmin(actor) && !options.companyId) throw new Error("EXPENSE_STATEMENT_COMPANY_REQUIRED")
+        const reach = this.reach(actor, { companyId: options.companyId })
+        const companyId = isSuperAdmin(actor) ? options.companyId : actor.user.companyId
+        if (!companyId) throw new Error("FORBIDDEN")
+        const company = await prisma.company.findUnique({
+            where: { id: companyId }, select: { name: true, nameAr: true, logoUrl: true, timezone: true },
+        })
+        if (!company) throw new Error("EXPENSE_STATEMENT_COMPANY_NOT_FOUND")
+        const { timezone, ...identity } = company
+        const issuedOn = calendarDateStr(now, timezone)
+        const period = statementPeriod(options.from, options.to, issuedOn)
+        const rows = await prisma.expense.findMany({
+            where: { ...reach, companyId, spentOn: { gte: asDay(period.from), lte: asDay(period.to) } },
+            select: {
+                id: true, spentOn: true, purpose: true, details: true, status: true, amount: true,
+                nameEntry: { select: { name: true, companyId: true } }, user: { select: NAME },
+            },
+            orderBy: [{ spentOn: "asc" }, { id: "asc" }],
+            take: EXPENSE_STATEMENT_LIMIT + 1,
+        })
+        if (rows.length > EXPENSE_STATEMENT_LIMIT) throw new Error("EXPENSE_STATEMENT_TOO_MANY")
+        const groups = expenseStatementGroups(rows.map(r => ({
+            id: r.id, day: r.spentOn.toISOString().slice(0, 10), person: personName(r.user, options.locale),
+            name: r.purpose, savedName: r.nameEntry?.companyId === companyId ? r.nameEntry.name : null,
+            details: r.details, status: r.status, amountMinor: toMinor(r.amount.toString()),
+        })))
+        return {
+            company: identity, scope: reach.OR ? "team" : "company", issuedOn, period, groups, count: rows.length,
+            totalMinor: groups.reduce((sum, group) => sum + group.totalMinor, 0),
         }
     }
 

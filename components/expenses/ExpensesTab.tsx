@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { BuildingsIcon, CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, UserIcon, WalletIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import {
-    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, Select, StatusBadge, TotalTiles, type Column,
+    Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, Select, StatusBadge, TotalTiles, type Column,
 } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
@@ -118,7 +118,10 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
 
     return (
         <Page>
-            <CostsHeader action={adds && data ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button> : undefined} />
+            <CostsHeader action={url && <div className="ui-row-actions">
+                <ButtonLink href="/dashboard/costs/expenses/statement">{t('expense_statement_title')}</ButtonLink>
+                {adds && data && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button>}
+            </div>} />
             {tabs.length > 1 && <CostsTabs current="expenses" tabs={tabs} waiting={data?.waiting ?? waiting} />}
             {!url
                 ? <div className="ui-panel"><EmptyState icon={BuildingsIcon} title={t('expenses_pick_company')} /></div>
