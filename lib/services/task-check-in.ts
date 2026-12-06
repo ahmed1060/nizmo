@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client"
+import { NotificationService } from "./notification.service"
 import { offsetMsIn } from "@/lib/time"
 import { addDays } from "@/lib/attendance/calendar"
 import { lockPunchMonthsOf, lockedMonths } from "./attendance-lock"
@@ -21,7 +22,7 @@ import { recomputeAfter } from "./attendance-recompute"
  * approved or paid, or a day a final settlement counted, is left as it is.
  */
 
-type Entry = { type?: unknown; date?: unknown; authorId?: unknown; verificationStatus?: unknown; attendance?: unknown }
+type Entry = { type?: unknown; date?: unknown; authorId?: unknown; verificationStatus?: unknown; attendance?: unknown; attendanceNotified?: unknown }
 
 /** The days a sync changed, per person, to read again once it has committed. */
 export type CheckInDays = { companyId: string; userId: string; date: string }[]
@@ -41,6 +42,14 @@ export function stampedEntries(comments: unknown): { date: string; userId: strin
             && !isNaN(Date.parse(c.date))
             ? [{ date: c.date, userId: c.authorId, correct: c.verificationStatus === "CORRECT" }]
             : [])
+}
+
+function pendingEntries(comments: unknown) {
+    if (!Array.isArray(comments)) return []
+    return comments.flatMap((entry: Entry) => {
+        if (!entry || (entry.verificationStatus != null && entry.verificationStatus !== "UNVERIFIED")) return []
+        return stampedEntries([entry])
+    })
 }
 
 /**
@@ -63,7 +72,7 @@ export async function countsAsAttendance(tx: Prisma.TransactionClient, companyId
 
 export async function syncTaskCheckIns(
     tx: Prisma.TransactionClient,
-    task: { id: string; companyId: string | null; comments: unknown },
+    task: { id: string; companyId: string | null; comments: unknown; title?: string },
     actorId: string | null,
     { gone = false }: { gone?: boolean } = {},
 ): Promise<CheckInDays> {
@@ -103,12 +112,19 @@ export async function syncTaskCheckIns(
         if (wanted.has(p.sourceKey) || p.voidedAt || !p.userId) continue
         changes.push({ kind: "void", id: p.id, userId: p.userId, local: p.punchAtLocal.toISOString().slice(0, 19) })
     }
-    if (changes.length === 0) return []
+    // A location that starts waiting can also affect approval, even before it
+    // has a punch. Hold those months with the writes, in the same lock order.
+    const pending = gone ? [] : pendingEntries(task.comments).map(entry => ({
+        userId: entry.userId,
+        local: byKey.get(keyOf(task.id, entry.date))?.punchAtLocal.toISOString().slice(0, 19)
+            ?? localAt(new Date(entry.date), company.timezone),
+    }))
+    if (changes.length === 0 && pending.length === 0) return []
 
-    // As a punch added by hand: each one's months locked, and none written into a paid month.
-    const months = await lockPunchMonthsOf(tx, companyId, changes.map(c => ({ userId: c.userId, local: c.local })))
+    const months = (await lockPunchMonthsOf(tx, companyId, [...changes, ...pending])).slice(0, changes.length)
     const locked = await lockedMonths(tx, companyId, months.flat())
     const days: CheckInDays = []
+    const accepted: { key: string; userId: string; local: string }[] = []
     for (const [i, c] of changes.entries()) {
         if (months[i].some(m => locked.has(m))) continue
         if (c.kind === "create") {
@@ -119,8 +135,10 @@ export async function syncTaskCheckIns(
                     status: "ACCEPTED", createdById: actorId,
                 },
             })
+            accepted.push(c)
         } else if (c.kind === "status") {
-            await tx.attendancePunch.update({ where: { id: c.id }, data: { status: c.status } })
+            const punch = await tx.attendancePunch.update({ where: { id: c.id }, data: { status: c.status }, select: { sourceKey: true } })
+            if (c.status === "ACCEPTED" && punch.sourceKey) accepted.push({ ...c, key: punch.sourceKey })
         } else {
             await tx.attendancePunch.update({
                 where: { id: c.id },
@@ -128,6 +146,34 @@ export async function syncTaskCheckIns(
             })
         }
         days.push({ companyId, userId: c.userId, date: c.local.slice(0, 10) })
+    }
+    if (accepted.length && task.title !== undefined && Array.isArray(task.comments)) {
+        const comments: Entry[] = task.comments
+        const entriesByKey = new Map(comments.flatMap(entry =>
+            entry?.type === "LOCATION_ADDED" && typeof entry.date === "string"
+                ? [[keyOf(task.id, entry.date), entry] as const] : []))
+        const untold = accepted.filter(punch => entriesByKey.get(punch.key)?.attendanceNotified !== true)
+        if (untold.length) {
+            const { AttendanceEngineService } = await import("./attendance-engine.service")
+            const dates = untold.map(p => p.local.slice(0, 10)).sort()
+            const eligible = await AttendanceEngineService.taskCheckInDays(tx, companyId, company.timezone,
+                addDays(dates[0], -1), addDays(dates[dates.length - 1], 1), untold)
+            const keys = new Set(eligible.map(d => d.key))
+            let told = false
+            for (const punch of untold) {
+                const entry = entriesByKey.get(punch.key)
+                if (!entry || !keys.has(punch.key)) continue
+                await NotificationService.notify(punch.userId, "TASK_CHECK_IN_COUNTED", {
+                    key: "notice_task_check_in_counted",
+                    params: { title: task.title, date: { date: punch.local.slice(0, 10) }, time: punch.local.slice(11, 16) },
+                }, task.id, tx)
+                entry.attendanceNotified = true
+                told = true
+            }
+            // The task row is already held. Keep this on the source entry so
+            // a re-mark cannot send the notice again after the bell is pruned.
+            if (told) await tx.task.update({ where: { id: task.id }, data: { comments: comments as Prisma.InputJsonValue } })
+        }
     }
     return days
 }

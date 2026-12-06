@@ -1838,6 +1838,8 @@ export const en = {
         payroll_approve_msg: "Approving freezes these figures. Payslips become records, the month closes to corrections, and adjustments against it can no longer be undone — a correction after this is a new adjustment in an open month.",
         // Approve while days of the month wait (ATTENDANCE_PLAN.md §6.9, decisions 14 and 24, PR 276).
         payroll_settle_title: "Days to settle first",
+        payroll_settle_task_msg: "Review the task check-ins and settle any attendance exceptions below before approving this month.",
+        payroll_settle_task_check_in: "Task check-in to review",
         payroll_settle_msg: "This month can be approved once these days are settled. Each still waits on a scan or a decision, and would otherwise be charged nothing.",
         payroll_settle_more: "See {n} more under {kind} on attendance's Exceptions screen",
         payroll_undecided_title: "Requests not yet decided",
@@ -5056,6 +5058,7 @@ export const en = {
         notice_subscription_expiring_operator: "Subscription for {company} will expire in {days} day(s) ({date}).",
         notice_subscription_expiring: "Your subscription expires in {days} day(s) ({date}). Please renew to avoid interruption.",
         notice_access_review_ready: "An access review is ready: {count} lines to confirm.",
+        notice_task_check_in_counted: "Your check-in on {title} counted as your attendance on {date}, at {time}.",
         notice_task_assigned: "You have been assigned a new task: {title}",
         notice_task_updated: "Task \"{title}\" updated by {role} {name}.",
         notice_task_submitted: "Task \"{title}\" has been submitted by {name}",

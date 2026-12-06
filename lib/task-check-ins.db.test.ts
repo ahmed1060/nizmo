@@ -128,6 +128,65 @@ describe.skipIf(!ADMIN_URL)("a task's check-in as attendance, in Postgres", () =
         expect((await db.query(`SELECT "taskId", "companyId" FROM "AttendancePunch" WHERE id = $1`, [punch.id])).rows[0]).toEqual({ taskId: id, companyId: "c1" })
     })
 
+    it("only holds payroll for pending check-ins that could move a boundary", async () => {
+        const id = await newTask()
+        const { prisma } = await import("@/lib/prisma")
+        const { daysToSettle } = await import("@/lib/services/attendance-payroll")
+        const date = "2026-11-23"
+        const entry = (time: string, verificationStatus?: string, attendance = true) => ({
+            type: "LOCATION_ADDED", date: `${date}T${time}:00.000Z`,
+            authorId: "e1", verificationStatus, attendance,
+        })
+        const set = (comments: ReturnType<typeof entry>[]) => prisma.task.update({ where: { id }, data: { comments } })
+        const waiting = async () => (await daysToSettle(prisma, "c1", { from: date, to: date }, ["e1"])).taskCheckIns ?? []
+        await set([entry("07:00")])
+        expect(await waiting()).toMatchObject([{ date, taskId: id, taskTitle: "Count the stock", userId: "e1" }])
+        const scans = ["09:00", "17:00"].map((time, i) => ({
+            id: `24b-${i}`, companyId: "c1", userId: "e1", source: "MANUAL" as const,
+            sourceKey: `24b-${i}`, punchAtLocal: new Date(`${date}T${time}:00Z`),
+            punchAt: new Date(`${date}T${time}:00+02:00`), resolvedWithTimeZone: "Africa/Cairo",
+            status: "ACCEPTED" as const,
+        }))
+        try {
+            await prisma.attendancePunch.createMany({ data: scans.slice(0, 1) })
+            await set([entry("07:00", "UNVERIFIED")])
+            expect(await waiting()).toEqual([]) // Equal to the only scan.
+            await set([entry("11:00", "UNVERIFIED")])
+            expect(await waiting()).toHaveLength(1) // Can supply the missing out punch.
+            await prisma.attendancePunch.create({ data: scans[1] })
+            expect(await waiting()).toEqual([]) // Now between the two scans.
+            await set([entry("06:00", "UNVERIFIED")])
+            expect(await waiting()).toHaveLength(1)
+            await set([entry("17:00", "UNVERIFIED"), entry("18:00", "WRONG"), entry("19:00", undefined, false)])
+            expect(await waiting()).toHaveLength(1) // Only the one after the last scan.
+            await set([entry("06:00", "WRONG"), entry("19:00", undefined, false)])
+            expect(await waiting()).toEqual([])
+        } finally {
+            await prisma.attendancePunch.deleteMany({ where: { id: { in: scans.map(s => s.id) } } })
+        }
+    })
+
+    it("audits a manual change once, and tells the employee when the check-in counts", async () => {
+        const id = await newTask()
+        const entry = await send(id, VAGUE)
+        await mark(id, entry.date, "CORRECT")
+        await mark(id, entry.date, "CORRECT")
+        expect((await db.query(
+            `SELECT "userId", details FROM "AuditLog" WHERE action = 'VERIFY_LOCATION' AND "entityId" = $1`, [id],
+        )).rows).toEqual([{ userId: "a1", details: expect.objectContaining({
+            timestamp: entry.date, previousStatus: "UNVERIFIED", newStatus: "CORRECT",
+        }) }])
+        expect((await db.query(
+            `SELECT "userId", message FROM "Notification" WHERE type = 'TASK_CHECK_IN_COUNTED' AND "relatedId" = $1`, [id],
+        )).rows).toEqual([{ userId: "e1", message: expect.stringContaining("Count the stock") }])
+        await db.query(`DELETE FROM "Notification" WHERE type = 'TASK_CHECK_IN_COUNTED' AND "relatedId" = $1`, [id])
+        await mark(id, entry.date, "WRONG")
+        await mark(id, entry.date, "CORRECT")
+        expect((await db.query(
+            `SELECT 1 FROM "Notification" WHERE type = 'TASK_CHECK_IN_COUNTED' AND "relatedId" = $1`, [id],
+        )).rowCount).toBe(0)
+    })
+
     it("Wrong, or waiting for its reviewer, it doesn't count until marked Correct, and stops when marked otherwise", async () => {
         const id = await newTask()
         const wrong = await send(id, FAR)
@@ -211,6 +270,9 @@ describe.skipIf(!ADMIN_URL)("a task's check-in as attendance, in Postgres", () =
         }
         await mark(id, entry.date, "CORRECT")
         expect(await punches(id)).toEqual([])
+        expect((await db.query(
+            `SELECT 1 FROM "Notification" WHERE type = 'TASK_CHECK_IN_COUNTED' AND "relatedId" = $1`, [id],
+        )).rowCount).toBe(0)
     })
     it("isn't taken from an import: one stamped in its request is never kept, so never counts", async () => {
         const date = new Date(Date.now() - 3_600_000).toISOString()

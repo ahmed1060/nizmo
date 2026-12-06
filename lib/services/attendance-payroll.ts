@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client"
 import { nameInArabic } from "@/lib/names"
+import { addDays } from "@/lib/attendance/calendar"
+import { calendarDateStr } from "@/lib/time"
 import type { AttendanceMoney } from "@/lib/register"
 
 /**
@@ -84,13 +86,78 @@ export type DayToSettle = {
     date: string; status: "INCOMPLETE" | "TO_CONFIRM"
     firstIn: string | null; lastOut: string | null
 }
+export type TaskCheckInToSettle = {
+    userId: string; name: string; nameAr: string | null
+    date: string; taskId: string; taskTitle: string
+}
+
 export type ToSettle = {
     count: number
     /** How many of each kind, so what's left over past the list opens its own (review on PR 276). */
     byStatus: { INCOMPLETE: number; TO_CONFIRM: number }
     days: DayToSettle[]
+    taskCheckIns?: TaskCheckInToSettle[]
     /** The month's requests not yet decided: a warning, not a reason to wait (decision 24). */
     requests: { permissions: number; missing: number; overtime: number; missions: number }
+}
+
+async function pendingTaskCheckIns(db: Db, companyId: string, period: Period, userIds: string[]): Promise<TaskCheckInToSettle[]> {
+    if (!userIds.length) return []
+    // A candidate may belong to a shift on either side of its local date.
+    // Compare ISO timestamps as text so historical task JSON is never cast by SQL.
+    const from = addDays(period.from, -2), to = addDays(period.to, 3)
+    const rows = await db.$queryRaw<{ taskId: string; taskTitle: string; timestamp: string; userId: string; storedAt: Date | null }[]>`
+        SELECT t.id AS "taskId", t.title AS "taskTitle", c.value->>'date' AS "timestamp",
+            c.value->>'authorId' AS "userId", p."punchAtLocal" AS "storedAt"
+        FROM "Task" t
+        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(t.comments) = 'array' THEN t.comments ELSE '[]'::jsonb END) c(value)
+        LEFT JOIN "AttendancePunch" p ON p."companyId" = t."companyId" AND p.source = 'TASK'
+            AND p."sourceKey" = t.id || ':' || (c.value->>'date')
+        WHERE t."companyId" = ${companyId}
+            AND c.value @> '{"type":"LOCATION_ADDED","attendance":true}'::jsonb
+            AND (c.value->>'authorId') = ANY(${userIds}::text[])
+            AND COALESCE(c.value->>'verificationStatus', 'UNVERIFIED') = 'UNVERIFIED'
+            AND ((c.value->>'date') >= ${from} AND (c.value->>'date') < ${to}
+                OR (p."punchAtLocal" >= ${new Date(from)} AND p."punchAtLocal" < ${new Date(to)}))
+            AND (p.id IS NULL OR p."voidedAt" IS NULL)
+    `
+    if (!rows.length) return []
+    const company = await db.company.findUniqueOrThrow({ where: { id: companyId }, select: { timezone: true } })
+    const { localAt } = await import("./task-check-in")
+    const candidates = rows.flatMap((row, index) => {
+        if (!Number.isFinite(Date.parse(row.timestamp))) return []
+        const local = row.storedAt?.toISOString().slice(0, 19) ?? localAt(new Date(row.timestamp), company.timezone)
+        return [{ key: String(index), userId: row.userId, local }]
+    })
+    const { AttendanceEngineService } = await import("./attendance-engine.service")
+    const today = calendarDateStr(new Date(), company.timezone)
+    const days = (await AttendanceEngineService.taskCheckInDays(db, companyId, company.timezone, period.from,
+        today < period.to ? today : period.to, candidates)).filter(day => day.movesBoundary)
+    if (!days.length) return []
+    const frozen = await db.attendanceDay.findMany({
+        where: { companyId, userId: { in: userIds }, date: daysOf(period), OR: [
+            { lockedByPayrollRunId: { not: null } }, { lockedBySettlementId: { not: null } },
+        ] },
+        select: { userId: true, date: true },
+    })
+    const locked = new Set(frozen.map(d => `${d.userId}:${d.date.toISOString().slice(0, 10)}`))
+    const people = await db.user.findMany({
+        where: { companyId, id: { in: userIds } },
+        select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
+    })
+    const names = new Map(people.map(person => [person.id, person]))
+    const results = new Map<string, TaskCheckInToSettle>()
+    for (const day of days) {
+        const { userId, taskId, taskTitle } = rows[Number(day.key)]
+        const person = names.get(userId)
+        if (!person || locked.has(`${userId}:${day.date}`)) continue
+        results.set(`${userId}:${day.date}:${taskId}`, {
+            userId, taskId, taskTitle, date: day.date,
+            name: [person.firstName, person.lastName].filter(Boolean).join(" "), nameAr: nameInArabic(person),
+        })
+    }
+    return [...results.values()].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)
+        || a.taskTitle.localeCompare(b.taskTitle) || a.taskId.localeCompare(b.taskId))
 }
 
 /**
@@ -100,7 +167,7 @@ export type ToSettle = {
  * many of its requests are not yet decided. From the days as stored, so
  * inside approval's transaction it reads the month's last recompute.
  */
-export async function daysToSettle(db: Db, companyId: string, period: Period, userIds: string[], take = 50): Promise<ToSettle> {
+export async function daysToSettle(db: Db, companyId: string, period: Period, userIds: string[], take = 50, includeTaskCheckIns = true): Promise<ToSettle> {
     const date = daysOf(period)
     const people = { companyId, userId: { in: userIds }, date }
     const waiting = { ...people, status: { in: ["INCOMPLETE", "TO_CONFIRM"] as ("INCOMPLETE" | "TO_CONFIRM")[] } }
@@ -110,8 +177,14 @@ export async function daysToSettle(db: Db, companyId: string, period: Period, us
         INCOMPLETE: await db.attendanceDay.count({ where: { ...people, status: "INCOMPLETE" } }),
         TO_CONFIRM: await db.attendanceDay.count({ where: { ...people, status: "TO_CONFIRM" } }),
     }
-    const count = byStatus.INCOMPLETE + byStatus.TO_CONFIRM
-    const days = count === 0 ? [] : await db.attendanceDay.findMany({
+    const taskCheckIns = includeTaskCheckIns ? await pendingTaskCheckIns(db, companyId, period, userIds) : []
+    const taskDays = new Map(taskCheckIns.map(d => [`${d.userId}:${d.date}`, d]))
+    const alsoWaiting = taskDays.size ? await db.attendanceDay.count({
+        where: { ...waiting, OR: [...taskDays.values()].map(d => ({ userId: d.userId, date: new Date(d.date) })) },
+    }) : 0
+    const scanCount = byStatus.INCOMPLETE + byStatus.TO_CONFIRM
+    const count = scanCount + taskDays.size - alsoWaiting
+    const days = scanCount === 0 ? [] : await db.attendanceDay.findMany({
         where: waiting,
         orderBy: [{ date: "asc" }, { user: { firstName: "asc" } }, { userId: "asc" }],
         take,
@@ -136,15 +209,16 @@ export async function daysToSettle(db: Db, companyId: string, period: Period, us
             firstIn: d.firstInAt?.toISOString() ?? null,
             lastOut: d.lastOutAt?.toISOString() ?? null,
         })),
+        ...(taskCheckIns.length ? { taskCheckIns } : {}),
         requests: { permissions, missing, overtime, missions },
     }
 }
 
 /** Whose days a refusal names: each once, in the order listed. */
-export const namesOf = (days: DayToSettle[]) => days.map(d => d.name).filter((n, i, all) => all.indexOf(n) === i)
+export const namesOf = (days: { name: string }[]) => days.map(d => d.name).filter((n, i, all) => all.indexOf(n) === i)
 
 /** What a refusal carries of what waits: how many, whose, of each kind, and the first of them. */
-export const waitingOf = (t: ToSettle) => ({ count: t.count, names: namesOf(t.days), byStatus: t.byStatus, days: t.days })
+export const waitingOf = (t: ToSettle) => ({ count: t.count, names: namesOf([...t.days, ...(t.taskCheckIns ?? [])]), byStatus: t.byStatus, days: t.days, taskCheckIns: t.taskCheckIns })
 
 /**
  * Overtime still waiting for a decision when the month's payroll is approved

@@ -1775,6 +1775,8 @@ export const ar = {
         payroll_approve_msg: "الاعتماد يُثبّت هذه الأرقام. تصبح القسائم سجلات، ويُغلق الشهر أمام التعديل، ولا يمكن التراجع عن التعديلات الخاصة به — أي تصحيح بعد ذلك يكون تعديلاً جديداً في شهر مفتوح.",
         // الاعتماد بينما أيام من الشهر تنتظر (القراران 14 و24، PR 276).
         payroll_settle_title: "أيام يلزم البتّ فيها أولًا",
+        payroll_settle_task_msg: "راجع تسجيلات الوصول من المهام وعالج استثناءات الحضور أدناه قبل اعتماد هذا الشهر.",
+        payroll_settle_task_check_in: "تسجيل وصول من مهمة للمراجعة",
         payroll_settle_msg: "يمكن اعتماد هذا الشهر بعد البتّ في هذه الأيام، فكلٌّ منها ما زال ينتظر بصمة أو قرارًا، ولن يُخصم منه شيء إن بقي كما هو.",
         payroll_settle_more: "{n} غيرها تحت «{kind}» في شاشة الاستثناءات بالحضور",
         payroll_undecided_title: "طلبات لم يُبتّ فيها بعد",
@@ -5030,6 +5032,7 @@ export const ar = {
         notice_subscription_expiring_operator: "ينتهي اشتراك شركة {company} خلال {days} يوم ({date}).",
         notice_subscription_expiring: "ينتهي اشتراككم خلال {days} يوم ({date}). يُرجى التجديد لتجنّب انقطاع الخدمة.",
         notice_access_review_ready: "مراجعة الصلاحيات جاهزة، وعدد البنود المطلوب تأكيدها: {count}.",
+        notice_task_check_in_counted: "احتُسب تسجيل وصولك في مهمة «{title}» ضمن حضورك يوم {date}، الساعة {time}.",
         notice_task_assigned: "أُسندت إليك مهمة جديدة: {title}",
         notice_task_updated: "تم تحديث المهمة \"{title}\" بواسطة {role} {name}.",
         notice_task_submitted: "تم تسليم المهمة \"{title}\" بواسطة {name}",

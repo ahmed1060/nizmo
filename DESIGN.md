@@ -2368,6 +2368,14 @@ These are built once, in the building-blocks PR, and every page uses them
     a link to the task. While it doesn't count, the Not counted badge,
     and under it: counts only while the task's location is marked
     Correct.
+  - **Before approving payroll,** a check-in waiting for its reviewer
+    appears under days to settle when it could change an attendance day's
+    first or last punch. The row gives the employee and date, shows the task
+    title, and opens the task for review. Check-ins between the two punches
+    do not hold approval. The Requests page keeps its existing lists.
+  - **When a reviewer changes the mark,** the audit log shows the reviewer,
+    task, location time, and previous and new marks. When a check-in starts
+    counting, the employee's bell tells them the task, date and time.
 - **From when, for the policy and the schedules**
   (`LATER_CHANGES_PLAN.md` §7.19): the date the attendance policy, or a
   schedule's hours, starts from, asked as From when? in their dialogs.

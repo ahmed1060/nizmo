@@ -1,3 +1,4 @@
+import { loggedAs } from "@/lib/client-session"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
@@ -1422,10 +1423,19 @@ export class TaskService {
             const idx = comments.findIndex((c: any) => c.type === 'LOCATION_ADDED' && c.date === timestamp)
             if (idx === -1) throw new Error("ITEM_NOT_FOUND")
 
-            comments[idx].verificationStatus = status
+            const entry = comments[idx]
+            const previousStatus = entry.verificationStatus ?? null
+            entry.verificationStatus = status
+            entry.autoVerified = false
             const saved = await tx.task.update({ where: { id }, data: { comments } })
             // Marked Correct, it counts as attendance; marked otherwise, it stops (LATER_CHANGES_PLAN.md §7.24).
             checkInDays = await syncTaskCheckIns(tx, saved, session.user.id)
+            if (previousStatus !== status) {
+                const { AuditLogService } = await import("./audit-log.service")
+                await AuditLogService.log("VERIFY_LOCATION", "TASK", id, {
+                    tx, ...loggedAs(session.user), details: { timestamp, previousStatus, newStatus: status },
+                })
+            }
             return saved
         }, LOCK_WAIT)
         await recomputeCheckInDays(checkInDays)
