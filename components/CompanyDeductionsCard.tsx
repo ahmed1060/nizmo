@@ -10,9 +10,8 @@ import { fetcher } from '@/lib/swr-fetcher'
 import { useReportUnsaved } from '@/lib/useUnsavedChanges'
 import {
     deductionErrors, figure, DEDUCTION_NAME_MAX, MAX_MORE_DEDUCTIONS, MAX_TAX_BRACKETS,
-    type DeductionErrors, type DeductionsDraft, type InsuredWage, type PayrollDeductionBasis, type TaxBracket,
+    type DeductionErrors, type DeductionsDraft, type DeductionsView, type InsuredWage, type PayrollDeductionBasis, type TaxBracket,
 } from '@/lib/payroll-deductions'
-import type { DeductionsView } from '@/lib/services/payroll-deduction.service'
 import type { TranslationKey } from '@/lib/translations'
 
 /**

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import {
     deductionCalculationOf, deductionErrors, figure, type DeductionCalculation, type DeductionErrors, type DeductionsDraft,
-    type InsuredWage, type PayrollDeductionBasis, type PayrollDeductionRule, type TaxBracket,
+    type DeductionsView, type PayrollDeductionBasis, type PayrollDeductionRule,
 } from "@/lib/payroll-deductions"
 
 /**
@@ -13,14 +13,6 @@ import {
  * payslip keeps its lines, so nothing here reaches a month already
  * approved, whatever is changed or removed.
  */
-
-export interface DeductionsView {
-    incomeTax: number
-    socialInsurance: number
-    taxBrackets?: TaxBracket[]
-    insuredWage?: InsuredWage
-    more: { id: string; name: string; basis: PayrollDeductionBasis; value: number }[]
-}
 
 /** Refused, with what's wrong under each field, as the card says it. */
 export class DeductionsInvalid extends Error {

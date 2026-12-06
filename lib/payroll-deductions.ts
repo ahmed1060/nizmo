@@ -186,6 +186,14 @@ export interface DeductionsDraft {
     more: DeductionDraft[]
 }
 
+export interface DeductionsView {
+    incomeTax: number
+    socialInsurance: number
+    taxBrackets?: TaxBracket[]
+    insuredWage?: InsuredWage
+    more: { id: string; name: string; basis: PayrollDeductionBasis; value: number }[]
+}
+
 export type DeductionErrorKey =
     | "deduction_percent_invalid" | "deduction_amount_invalid"
     | "deduction_name_required" | "deduction_name_too_long" | "deduction_name_taken"
