@@ -5709,6 +5709,8 @@ export const en = {
         audit_field_oldFirstName: "Old first name",
         audit_field_oldLastName: "Old last name",
         audit_field_oldName: "Old name",
+        audit_field_timestamp: "Location check-in time",
+        audit_field_previousStatus: "Previous status",
         audit_field_oldStatus: "Old status",
         audit_field_oldYear: "Old year",
         audit_field_originalReason: "Original reason",

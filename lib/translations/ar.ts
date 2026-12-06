@@ -1775,7 +1775,7 @@ export const ar = {
         payroll_approve_msg: "الاعتماد يُثبّت هذه الأرقام. تصبح القسائم سجلات، ويُغلق الشهر أمام التعديل، ولا يمكن التراجع عن التعديلات الخاصة به — أي تصحيح بعد ذلك يكون تعديلاً جديداً في شهر مفتوح.",
         // الاعتماد بينما أيام من الشهر تنتظر (القراران 14 و24، PR 276).
         payroll_settle_title: "أيام يلزم البتّ فيها أولًا",
-        payroll_settle_task_msg: "راجع تسجيلات الوصول من المهام وعالج استثناءات الحضور أدناه قبل اعتماد هذا الشهر.",
+        payroll_settle_task_msg: "يتطلب اعتماد هذا الشهر مراجعة تسجيلات الوصول من المهام ومعالجة استثناءات الحضور أدناه.",
         payroll_settle_task_check_in: "تسجيل وصول من مهمة للمراجعة",
         payroll_settle_msg: "يمكن اعتماد هذا الشهر بعد البتّ في هذه الأيام، فكلٌّ منها ما زال ينتظر بصمة أو قرارًا، ولن يُخصم منه شيء إن بقي كما هو.",
         payroll_settle_more: "{n} غيرها تحت «{kind}» في شاشة الاستثناءات بالحضور",
@@ -5683,6 +5683,8 @@ export const ar = {
         audit_field_oldFirstName: "الاسم الأول السابق",
         audit_field_oldLastName: "اسم العائلة السابق",
         audit_field_oldName: "الاسم السابق",
+        audit_field_timestamp: "وقت تسجيل الوصول",
+        audit_field_previousStatus: "الحالة السابقة",
         audit_field_oldStatus: "الحالة السابقة",
         audit_field_oldYear: "السنة السابقة",
         audit_field_originalReason: "السبب الأصلي",
