@@ -18,7 +18,7 @@ const SESSION_COOKIE = /^(__Secure-)?next-auth\.session-token(\.\d+)?$/
  */
 export async function GET(req: NextRequest) {
     const session = await getServerSession(authOptions)
-    if (session) return NextResponse.redirect(new URL("/dashboard", req.url))
+    if (session?.user?.id) return NextResponse.redirect(new URL("/dashboard", req.url))
 
     // Where it's told its session ended (DESIGN.md §5.5, Sign-in).
     const res = NextResponse.redirect(new URL(SESSION_ENDED_SIGN_IN, req.url))
