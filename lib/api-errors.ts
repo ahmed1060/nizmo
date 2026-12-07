@@ -22,6 +22,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     WORK_REVERT_STATUS: { status: 409, message: "This work can't be sent back from its current status." },
     WORK_REVERT_ACTION_REQUIRED: { status: 409, message: "Use Return to in progress and give a reason to send this work back." },
     WORK_REVERT_TASK_PAID: { status: 409, message: "A task with paid costs can't be sent back." },
+    WORK_REVERT_OVERDUE: { status: 409, message: "The deadline has passed. Use Extend deadline if it's available." },
+    WORK_REVERT_DEADLINE_NEEDED: { status: 409, message: "Choose a new deadline to send this work back." },
     RATING_NOT_ALLOWED: { status: 403, message: "Only someone who may rate everyone on it, and isn't on it, can rate this." },
     RATING_NOT_AWAITING: { status: 409, message: "It was rated meanwhile, or it changed. The page shows it as it is now." },
     RATINGS_NOT_EVERYONE: { status: 400, message: "Rate each person on it, once." },

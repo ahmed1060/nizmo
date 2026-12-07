@@ -14,7 +14,7 @@ import { countOf } from '@/lib/plural'
 import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
-import { canReopenStatus, mayReopen } from '@/lib/work-reopen'
+import { mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
@@ -136,7 +136,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
     const isRestrictedRole = !seesOthers || (teamReach && isUserAssignee)
     const locked = isRestrictedRole && isOverdue
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-1).
-    const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation) && canReopenStatus(obligation.status)
+    const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation) && reopenDeadlineMode(obligation, clock) !== 'blocked'
     const mayExtendThis = can('obligations.extend')
         && (scope('obligations.extend') !== 'TEAM' || !!obligation.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(obligation, new Date(clock))

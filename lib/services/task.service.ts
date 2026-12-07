@@ -1173,7 +1173,10 @@ export class TaskService {
                 tx,
                 superAdminId: superAdmin ? actor.id : null,
                 userId: superAdmin ? null : actor.id,
-                details: { oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason, ...(extendedTo && { to: extendedTo.toISOString() }) },
+                details: {
+                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
+                },
             })
 
             return extendedTo === null ? updated : await tx.task.findUniqueOrThrow({ where: { id } })

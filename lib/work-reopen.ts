@@ -10,6 +10,14 @@ export function canReopenStatus(status: string) {
     return REOPENABLE.includes(status)
 }
 
+type ReopenableWork = Parameters<typeof countingDeadline>[0] & { status: string }
+
+export function reopenDeadlineMode(item: ReopenableWork, now: number): "keep" | "extend" | "blocked" {
+    if (!canReopenStatus(item.status)) return "blocked"
+    if (countingDeadline(item).getTime() > now) return "keep"
+    return item.status === "COMPLETED" || item.status === "AWAITING_RATING" ? "extend" : "blocked"
+}
+
 export function mayReopen(
     can: (permission: ReopenPermission, target: Target) => boolean,
     permission: ReopenPermission,
@@ -26,11 +34,14 @@ export function hasPaidTaskCosts(task: { paymentStatus: string; memberPaymentSta
         (!!shares && typeof shares === "object" && Object.values(shares).some(status => status === "PAID"))
 }
 
-export function readReopenDetails(input: ReopenInput | undefined, item: Parameters<typeof countingDeadline>[0]) {
+export function readReopenDetails(input: ReopenInput | undefined, item: ReopenableWork) {
     const reason = moreTimeReasonOf(input?.reason)
     if (!reason) throw new Error("WORK_REVERT_REASON_NEEDED")
+    const mode = reopenDeadlineMode(item, Date.now())
+    if (mode === "blocked") throw new Error("WORK_REVERT_OVERDUE")
     const extension = redoDaysOf(input?.days)
     if (!extension) throw new Error("EXTEND_DAYS_INVALID")
-    if (extension.days !== null && countingDeadline(item).getTime() > Date.now()) throw new Error("NOT_PAST_DEADLINE")
+    if (mode === "extend" && extension.days === null) throw new Error("WORK_REVERT_DEADLINE_NEEDED")
+    if (mode === "keep" && extension.days !== null) throw new Error("NOT_PAST_DEADLINE")
     return { reason, days: extension.days }
 }

@@ -22,7 +22,7 @@ import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useLive } from '@/components/LiveUpdates'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
-import { canReopenStatus, hasPaidTaskCosts, mayReopen } from '@/lib/work-reopen'
+import { hasPaidTaskCosts, mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
@@ -211,7 +211,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const clock = useDeadlineClock(deadlineAt, now)
     const isOverdue = deadlineAt < clock && ['PENDING', 'IN_PROGRESS'].includes(task.status)
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-2).
-    const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && canReopenStatus(task.status) && !hasPaidTaskCosts(task)
+    const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && reopenDeadlineMode(task, clock) !== 'blocked' && !hasPaidTaskCosts(task)
     const mayExtendThis = can('tasks.extend')
         && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(task, new Date(clock))

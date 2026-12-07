@@ -350,6 +350,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
 
                 await db.query(`UPDATE "Task" SET deadline = now() - interval '6 day' WHERE id = 'return-task'`)
                 const { deadline } = (await prisma.task.findUniqueOrThrow({ where: { id: "return-task" } }))
+                expect(await refusal(Tasks.revert("return-task", lead, { reason }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
                 route.session = lead
                 const { POST } = await import("@/app/api/tasks/[id]/revert/route")
                 const request = () => POST(new Request("http://localhost/api/tasks/return-task/revert", {
@@ -366,7 +367,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                     { userId: "e1", messageKey: "notice_work_sent_back", messageParams: { title: saved.title, reason } },
                 ])
                 expect(await prisma.auditLog.findMany({ where: { entityId: saved.id, action: "REVERT_TASK" } })).toMatchObject([
-                    { userId: "t1", details: { reason, to: saved.extendedTo!.toISOString() } },
+                    { userId: "t1", details: { reason, from: deadline.toISOString(), to: saved.extendedTo!.toISOString() } },
                 ])
             } finally {
                 await db.query(`DELETE FROM "Task" WHERE id LIKE 'return-%'`)
@@ -394,6 +395,34 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
 
             } finally {
                 await db.query(`DELETE FROM "Obligation" WHERE id LIKE 'return-%'`)
+            }
+        })
+
+        it("requires a future deadline for overdue Awaiting rating and Completed work and refuses other overdue returns", async () => {
+            for (const { table, create, revert } of [
+                { table: "Task", create: task, revert: Tasks.revert },
+                { table: "Obligation", create: obligation, revert: Obligations.revert },
+            ]) {
+                const id = `return-overdue-${table}`
+                await create(id, ["e1"], { status: "PENDING_CONFIRMATION" })
+                try {
+                    // The extension is the date that counts, including when one has expired.
+                    await db.query(`UPDATE "${table}" SET deadline = now() - interval '6 days',
+                        "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id])
+                    const root = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }
+                    expect(await refusal(revert(id, root, { reason, days: 2 }))).toBe("WORK_REVERT_OVERDUE")
+                    for (const status of ["AWAITING_RATING", "COMPLETED"]) {
+                        // Reuse the same row, restoring its expired effective deadline for each status.
+                        await db.query(`UPDATE "${table}" SET status = $2, "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id, status])
+                        expect(await refusal(revert(id, lead, { reason }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
+                        const saved = await revert(id, lead, { reason, days: 2 })
+                        expect(saved).toMatchObject({ status: "IN_PROGRESS" })
+                        expect(saved.extendedTo!.getTime()).toBeGreaterThan(Date.now())
+                        expect(saved.deadline.getTime()).toBeLessThan(Date.now())
+                    }
+                } finally {
+                    await db.query(`DELETE FROM "${table}" WHERE id = $1`, [id])
+                }
             }
         })
     })
