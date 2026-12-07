@@ -368,6 +368,8 @@ model Company {
   /// What people see of their own ratings: their points with the tags and the note, or
   /// their points only (LATER_CHANGES_PLAN.md §7.6).
   ratingDetailsShown   Boolean                   @default(true)
+  employeeAppraisal    Boolean                   @default(false)
+  appraisalTopForEveryone Boolean                @default(false)
   /// Ask for receipts (LATER_CHANGES_PLAN.md §7.25): off as it starts. On, an
   /// expense of this amount or more waits for its receipt; 0 for every one.
   receiptsAsked        Boolean                   @default(false)

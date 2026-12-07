@@ -126,6 +126,7 @@ export const PERMISSIONS = {
     // Answering access reviews (LATER_CHANGES_PLAN.md §7.15, PR 439; ROLES_PLAN.md §6.14): the company's
     // reviews, a line confirmed or a change asked for, and being told when one opens. It was Assign roles'.
     // Nobody answers their own line, which AccessReviewService.answer keeps.
+    "employees.view_appraisal": { code: 110, module: "EMPLOYEES", scopes: TEAM_OR_COMPANY },
     "employees.review_access": { code: 95, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
 
     // --- Profile requests and internal requests ---------------------------
@@ -473,7 +474,9 @@ export type Permission = keyof typeof PERMISSIONS
  * 24: tasks.extend (code 106, LATER_CHANGES_PLAN.md §7.34, 34a-2), which its
  * own migration gives every role holding tasks.edit, at its scope.
  */
-export const CATALOGUE_VERSION = 24
+// 25 is reserved by §7.32, which precedes employee appraisal in the merge order.
+// 26: employees.view_appraisal (code 110, LATER_CHANGES_PLAN.md §7.38).
+export const CATALOGUE_VERSION = 26
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

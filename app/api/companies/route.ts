@@ -122,6 +122,7 @@ export const PUT = withStandardHandler(async (req, session, json) => {
 
         return ApiResponse.success(result)
     } catch (error: any) {
+        if (error.message === "APPRAISAL_DISABLED") return ApiResponse.badRequest("Turn on employee appraisal first.")
         if (error.message === 'COMPANY_NOT_FOUND') return ApiResponse.notFound("Company not found")
         if (error.message === 'COMPANY_HAS_NO_TRIAL') return ApiResponse.badRequest("This company has no trial to extend")
         if (error.message === 'CANNOT_RENAME_SHSD') return ApiResponse.forbidden("Cannot rename the system company (SHSD)")

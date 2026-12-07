@@ -155,7 +155,7 @@ describe("the permission", () => {
         expect(PERMISSIONS["salary_advances.manage"]).toEqual({ code: 98, module: "PAYROLL", scopes: ["COMPANY"], highRisk: PERMISSIONS["salary_advances.approve"].highRisk, notOnOwn: true })
         // 20 since tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6), 21 since the expenses' three (§7.25),
         // 22 since obligations.move (§7.33), 23 since obligations.extend (§7.34, 34a-1), 24 since tasks.extend (34a-2).
-        expect(CATALOGUE_VERSION).toBe(24)
+        expect(CATALOGUE_VERSION).toBe(26)
         expect(tEn("perm_salary_advances_manage" as TranslationKey)).toBe("Manage salary advances")
         expect(tAr("perm_salary_advances_manage" as TranslationKey)).toBe("إدارة سُلف الراتب")
     })

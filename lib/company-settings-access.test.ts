@@ -28,7 +28,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 const C1 = {
     id: "c1", name: "One", isBanned: false,
     autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png",
-    terminalsSetupByCompany: false,
+    terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false,
     payrollDay: 25, payslipsVisible: false, timezone: "Africa/Cairo", debtRecoveryPercent: 100,
     // Paid in the month after, its payroll closing on the month's last day (LATER_CHANGES_PLAN.md §7.10, PR 430).
     paydayLastDay: false, paydayNextMonth: true, paydayMove: "BEFORE", payrollCloseDay: null,
@@ -224,8 +224,25 @@ describe("the company settings API", () => {
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
             "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
-            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "id", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "timezone",
+            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "timezone",
         ])
+    })
+
+    it("only lets an owner or Super Admin enable sharing, with appraisal on", async () => {
+        as("admin")
+        expect((await put({ tab: "general", employeeAppraisal: true })).status).toBe(200)
+        expect((await get()).status).toBe(200)
+        expect((await put({ tab: "general", appraisalTopForEveryone: true })).status).toBe(403)
+        const hidden = (await (await get()).json()).data.company
+        expect(hidden).toMatchObject({ employeeAppraisal: true, mayShareAppraisal: false })
+        expect(hidden).not.toHaveProperty("appraisalTopForEveryone")
+
+        as("superAdmin")
+        expect((await put({ companyId: "c1", tab: "general", appraisalTopForEveryone: true })).status).toBe(200)
+        expect((await (await get("?companyId=c1")).json()).data.company).toMatchObject({
+            employeeAppraisal: true, mayShareAppraisal: true, appraisalTopForEveryone: true,
+        })
+        expect((await put({ companyId: "c1", tab: "general", employeeAppraisal: false, appraisalTopForEveryone: true })).status).toBe(400)
     })
 
     it("answers nothing while the switch is off, or to someone without settings.view", async () => {

@@ -19,6 +19,7 @@ import TerminalsSetupCard from '@/components/TerminalsSetupCard'
 import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
 import TaskCheckInsCard from '@/components/TaskCheckInsCard'
+import AppraisalSettingsCard from '@/components/appraisal/AppraisalSettingsCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
 import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
@@ -82,6 +83,9 @@ export type CompanySettings = {
     permissionLeftShown?: boolean
     taskCheckInsCount?: boolean
     ratingDetailsShown?: boolean
+    employeeAppraisal?: boolean
+    appraisalTopForEveryone?: boolean
+    mayShareAppraisal?: boolean
     /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
     receiptsAsked?: boolean
     receiptFrom?: number
@@ -204,6 +208,8 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         />
                         {/* What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6). */}
                         <RatingsShownCard companyId={companyId} detailsShown={company.ratingDetailsShown !== false} readOnly={readOnly} onSaved={onSaved} />
+                        <AppraisalSettingsCard key={companyId} companyId={companyId} enabled={!!company.employeeAppraisal}
+                            shared={!!company.appraisalTopForEveryone} mayShare={!!company.mayShareAppraisal} readOnly={readOnly} onSaved={onSaved} />
                         {/* Ask for receipts, for a company with Costs (LATER_CHANGES_PLAN.md §7.25). */}
                         {company.costNamesOffered && <ReceiptsAskedCard companyId={companyId} asked={!!company.receiptsAsked} from={company.receiptFrom ?? 0} readOnly={readOnly} onSaved={onSaved} />}
                     </>
