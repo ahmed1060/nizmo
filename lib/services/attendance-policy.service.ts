@@ -65,9 +65,8 @@ export class AttendancePolicyService {
     }
 
     /**
-     * A new version from a date. A version not yet in force may be replaced by
-     * saving again on its date; one already in force stays, and a change to it
-     * is a new version from a later date.
+     * Saves a new version or updates the version on that date while the
+     * affected payroll periods are open.
      */
     static async saveVersion(
         companyId: string,
@@ -88,14 +87,14 @@ export class AttendancePolicyService {
             const { FaceVerificationService } = await import("./face-verification.service")
             if (!(await FaceVerificationService.hasMobileApp(companyId))) fail("FACE_NOT_ALLOWED")
         }
-        const today = await AttendanceCalendarService.today(companyId)
-
         const out = await prisma.$transaction(async tx => {
+            // Payroll approval holds this row FOR SHARE while it rebuilds and
+            // freezes attendance. Wait for that approval before checking the span.
+            await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR NO KEY UPDATE`
             const dates = await otherDates(tx, companyId, input.effectiveFrom)
             await AttendanceCalendarService.assertSpanUnlocked(companyId, spanOf(dates, input.effectiveFrom), tx)
             const key = { companyId_effectiveFrom: { companyId, effectiveFrom: DATE_ONLY(input.effectiveFrom) } }
             const existing = await tx.attendancePolicy.findUnique({ where: key })
-            if (existing && input.effectiveFrom <= today) fail("VERSION_DATE_TAKEN")
             const template = input.appliedTemplateId
                 ? await tx.policyTemplate.findUnique({ where: { id: input.appliedTemplateId }, select: { id: true, name: true } })
                 : null

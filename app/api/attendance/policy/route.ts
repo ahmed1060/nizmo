@@ -32,7 +32,7 @@ const saveSchema = z.object({
     appliedTemplateId: z.string().nullable().optional(),
 })
 
-/** A new version from a date, typed or copied from a template (§6.1, §6.8). */
+/** Creates or updates a version on the selected date (§6.1, §6.8). */
 export const POST = withStandardHandler(async (_req, session, json) => {
     const validation = saveSchema.safeParse(json)
     if (!validation.success) return ApiResponse.badRequest("Validation Error", validation.error.format())
