@@ -175,9 +175,16 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
         const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
         const payer = { user: stepUpConfirmed(admin) }
+        await db.query(`CREATE TABLE live_seen (topic text, event text);
+            CREATE OR REPLACE FUNCTION live_signal(topic text, event text) RETURNS void LANGUAGE plpgsql AS $$
+            BEGIN
+                INSERT INTO live_seen VALUES (topic, event);
+            END
+            $$`)
         await task("cash-items", { e1: 40 }, {})
         await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
             ('cash1', 'cash-items', 'e1', 'Travel', 15), ('cash2', 'cash-items', 'e1', 'Taxi', 25)`)
+        await db.query("TRUNCATE live_seen")
         const first = { costId: "cash1" }
         const { digest } = await taskCostPaymentQuote(admin, {}, first)
         const results = await Promise.allSettled([
@@ -187,6 +194,8 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         expect(results.filter(result => result.status === "fulfilled")).toEqual([{ status: "fulfilled", value: { count: 1, amount: 15 } }])
         expect(results.filter(result => result.status === "rejected")).toEqual([{ status: "rejected", reason: new Error("PAYMENT_LIST_CHANGED") }])
         expect(await row("cash-items")).toMatchObject({ task: "PENDING_PAYMENT" })
+        expect((await db.query("SELECT topic, event FROM live_seen WHERE event = 'costs'")).rows)
+            .toContainEqual({ topic: "tasks:c1", event: "costs" })
         await expect(TaskService.bulkUpdatePayment(["cash-items"], session)).rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
         await expect(TaskService.updatePayment("cash-items", session, { targetUserId: "e1", paymentStatus: "PAID" })).rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
 

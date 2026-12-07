@@ -5341,7 +5341,7 @@ export const ar = {
         costs_pay_legacy_short: "تحتاج إلى مراجعة",
         costs_pay_legacy_review: "تحتاج بعض التكاليف إلى مراجعة المستلم أو المبلغ قبل إدراجها.",
         costs_pay_no_items: "لا توجد تكاليف متاحة لهذه الدفعة.",
-        costs_pay_cash_handed_over: "سجّل الدفع نقدًا بعد تسليم المبلغ.",
+        costs_pay_cash_handed_over: "يُسجّل الدفع النقدي بعد تسليم المبلغ.",
         expenses_pay_back: "سداد",
         expenses_pay_title: "سداد {amount} إلى {name}",
         expenses_pay_how: "طريقة السداد",

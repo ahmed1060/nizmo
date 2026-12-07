@@ -1,3 +1,5 @@
+import type { CostFilters } from "@/lib/task-cost-payment"
+export type { CostFilters } from "@/lib/task-cost-payment"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
@@ -26,26 +28,6 @@ export const unpaidShareOf = (userId: string) => ({
         },
     ],
 })
-
-/** The Costs page's filters, as its address carries them. */
-export type CostFilters = {
-    /** A Super Admin's chosen company, by name (`?company=`). */
-    company?: string
-    employeeId?: string
-    search?: string
-    dateFrom?: string
-    dateTo?: string
-    /** A client's tasks, or "none" for those with no client (CLIENTS_PLAN.md §3). */
-    clientId?: string
-    /** The tasks done at one location. */
-    locationId?: string
-    /**
-     * The tasks with a cost of one saved name (CLIENTS_PLAN.md §5.9), and
-     * what those costs come to. Mark all as paid isn't offered with it: a
-     * payment is a person's share of a task, not one of its costs.
-     */
-    costNameId?: string
-}
 
 /**
  * The company whose costs these are: the payer's own, or a Super Admin's

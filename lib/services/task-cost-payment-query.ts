@@ -1,6 +1,7 @@
+import type { CostFilters, TaskCostPaymentScope } from "@/lib/task-cost-payment"
 import { createHash } from "node:crypto"
 import type { Prisma } from "@prisma/client"
-import { costNameOf, pendingCostsWhere, type CostFilters } from "@/lib/services/costs-query"
+import { costNameOf, pendingCostsWhere } from "@/lib/services/costs-query"
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { costNamed } from "@/lib/saved-lists"
@@ -30,8 +31,6 @@ const taskSelect = {
 } satisfies Prisma.TaskSelect
 
 const noQuote = { rows: [], legacy: [], unresolvedCount: 0, total: 0, digest: null }
-
-export type TaskCostPaymentScope = { costId: string } | { all: true }
 
 export async function taskCostPaymentQuote(
     actor: Actor & { id: string },

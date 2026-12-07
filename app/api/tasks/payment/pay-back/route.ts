@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { ApiResponse } from "@/lib/api-response"
 import { withStandardHandler } from "@/lib/api-utils"
+import { can } from "@/lib/permissions/can"
 import { requestLocale } from "@/lib/locale"
 import { previewTaskCostsPayment, recordTaskCostsPayment } from "@/lib/services/task-cost-payment.service"
 
@@ -26,6 +27,7 @@ const request = z.discriminatedUnion("action", [
 ])
 
 export const POST = withStandardHandler(async (req, session, json) => {
+    if (!can(session.user, "tasks.pay")) return ApiResponse.forbidden()
     const input = request.safeParse(json)
     if (!input.success) return ApiResponse.badRequest("Invalid task cost payment")
     const { action, filters, scope } = input.data

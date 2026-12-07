@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useLive } from '@/components/LiveUpdates'
 import { CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, DataList, EmptyState, ListCard, Page, PageHeader, Pager, pageInRange, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
@@ -35,6 +36,7 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
     const [page, setPage] = useState(1)
     const [taskPage, setTaskPage] = useState(1)
     const { data, failed, isLoading, isValidating, reload } = useExpenses(true, false, { page, taskPage })
+    useLive('costs', () => { void reload() })
     const [tab, setTab] = useState<Tab>('expenses')
     const [adding, setAdding] = useState(false)
     const [changing, setChanging] = useState<ExpenseRow | null>(null)

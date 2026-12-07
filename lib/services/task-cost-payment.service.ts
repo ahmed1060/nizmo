@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma"
 import { assertStepUp } from "@/lib/step-up"
 import { DEFAULT_TIME_ZONE, calendarDateStr } from "@/lib/time"
-import type { CostFilters } from "./costs-query"
+import type { CostFilters, TaskCostPaymentPreview, TaskCostPaymentScope } from "@/lib/task-cost-payment"
 import { updateReimbursedTaskShares } from "./task-cost-payment-state"
-import { taskCostPaymentQuote, type TaskCostPaymentScope } from "./task-cost-payment-query"
+import { taskCostPaymentQuote } from "./task-cost-payment-query"
 import { can } from "@/lib/permissions/can"
 import type { Locale } from "@/lib/translations"
 import { personName } from "@/lib/names"
@@ -161,7 +161,7 @@ export async function previewTaskCostsPayment(
     filters: CostFilters,
     scope: TaskCostPaymentScope,
     locale: Locale,
-) {
+): Promise<TaskCostPaymentPreview> {
     const quote = await taskCostPaymentQuote(payer, filters, scope)
     const people = new Map(quote.rows.map(({ userId, recipient, companyId }) => [userId, { recipient, companyId }]))
     const eligiblePeople = await prisma.user.findMany({

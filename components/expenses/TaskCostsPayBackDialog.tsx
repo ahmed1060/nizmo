@@ -7,12 +7,8 @@ import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { custodyPartOf, type PayBackWay } from '@/lib/expenses'
 import { payslipMonthName } from '@/lib/expense-payslip'
-import type { CostFilters } from '@/lib/services/costs-query'
-import type { previewTaskCostsPayment } from '@/lib/services/task-cost-payment.service'
+import type { CostFilters, TaskCostPaymentPreview as Preview, TaskCostPaymentScope } from '@/lib/task-cost-payment'
 import { moneyIn, refusalWords } from './shared'
-
-import type { TaskCostPaymentScope } from '@/lib/services/task-cost-payment-query'
-type Preview = Awaited<ReturnType<typeof previewTaskCostsPayment>>
 
 async function send(body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
     return fetch('/api/tasks/payment/pay-back', {

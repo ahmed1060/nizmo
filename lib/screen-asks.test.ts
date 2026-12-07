@@ -203,10 +203,10 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
                 "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("),
             // Paid or not, the whole task's for the company's payer, each person's share for whoever pays.
-            "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
+            "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !hasReimbursements && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
                 "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
-            "POST /api/tasks/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
+            "POST /api/tasks/[x]/revert": superAdmin("...(!hasReimbursements && userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
             "POST /api/tasks/[x]/extend": { when: ["tasks.extend"], routeChecks: "lib/services/task.service.ts",
                 gates: ["const mayExtendThis = can('tasks.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
@@ -730,6 +730,9 @@ const SCREENS: Record<string, Screen> = {
         opens: ["tasks.pay", "charges.view", "cash_advances.view", "expenses.add_own", "expenses.approve", "expenses.pay"],
         asks: {
             // Paying, from Employee costs, or with an advance given, where the server says what's owed only to whoever pays.
+            "POST /api/tasks/payment/pay-back": when("tasks.pay",
+                { in: "app/(dashboard)/dashboard/costs/CostsClient.tsx", code: "companyWide('tasks.pay') && canPayBatch" },
+                { in: "lib/services/task-cost-payment-query.ts", code: 'if ("all" in scope ? !canCompanyWide(actor, "tasks.pay") : !can(actor, "tasks.pay"))' }),
             "POST /api/tasks/payment/bulk": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
                 { in: "lib/services/costs-query.ts", code: 'if (!can(user, "tasks.pay")) return null' }),
             "GET /api/charges": when("charges.view", "const seesCharges = can(session.user as any, 'charges.view')"),

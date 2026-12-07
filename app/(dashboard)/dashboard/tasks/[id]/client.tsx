@@ -192,6 +192,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // Changed elsewhere, as by its being assigned, submitted or reviewed, it
     // shows as it now is (REALTIME_PLAN.md).
     useLive('tasks', () => router.refresh())
+    useLive('costs', () => router.refresh())
     // A request for more time on it decided or withdrawn elsewhere, its note and button as they now are (§7.34, 34b-2).
     useLive('requests', () => router.refresh())
 
