@@ -4,6 +4,7 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
+import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
 import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
@@ -358,11 +359,12 @@ export class ObligationService {
         const userName = session.user.name
 
         return await prisma.$transaction(async (tx) => {
+            if (status === "APPROVED") await lockRatingApproval(tx, "OBLIGATION", id)
             // Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const current = await tx.obligation.findUnique({
                 where: { id },
-                include: { assignees: true, company: { select: { timezone: true } } }
+                include: { assignees: true, company: { select: { timezone: true, obligationRatingOptional: true } } }
             })
             if (!current) throw new Error("OBLIGATION_NOT_FOUND")
 
@@ -465,22 +467,24 @@ export class ObligationService {
                 finalAttachments = [...finalAttachments, ...newAttachments]
             }
 
-            // 4. Update Data Preparation. Approved, it's rated work, and waits for
-            // its rating (§7.6); rejected, or moved back, it isn't.
-            const newStatus = status === 'APPROVED' ? 'AWAITING_RATING' : sentBack ? 'IN_PROGRESS' : status
-            const newRatingDue = status === 'APPROVED' ? true
+            // Approval makes the obligation eligible for rating. Optional
+            // ratings let it complete at approval.
+            const approving = status === 'APPROVED'
+            const optionalCompletion = approving && !!current.company?.obligationRatingOptional
+            const newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack ? 'IN_PROGRESS' : status
+            const newRatingDue = approving ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
-            // Rated work that's moved back or rejected isn't rated work any more,
-            // and approved again it waits for a new rating: either way the
-            // ratings it had, and the points they gave, are taken back (review
-            // on PR 457). Archived, it keeps them.
-            if (current.ratingDue && newStatus && (newRatingDue === false || (newStatus === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING'))) {
+            // A new approval clears prior ratings in either mode. Repeating
+            // an approval already awaiting a required rating keeps its reminder.
+            const reapproving = approving && (optionalCompletion || current.status !== 'AWAITING_RATING')
+            if (current.ratingDue && newStatus && (newRatingDue === false || reapproving)) {
                 await RatingService.takeBack(tx, 'OBLIGATION', id)
             }
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
+                ...((approving || newRatingDue === false) && { completedUnratedAt: optionalCompletion ? now : null }),
                 ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
                 // Why, when and by whom it was rejected; approved, that goes.
                 ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),
@@ -533,7 +537,8 @@ export class ObligationService {
             }
 
             // 6. Notifications (Centralized)
-            if (['APPROVED', 'REJECTED'].includes(status)) {
+            if (optionalCompletion) await tellCompletedUnrated(tx, 'OBLIGATION', [updated])
+            else if (['APPROVED', 'REJECTED'].includes(status)) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(
                     updated.assignees.map((a: any) => a.id),
@@ -696,6 +701,7 @@ export class ObligationService {
                 data: {
                     status: 'IN_PROGRESS',
                     ratingDue: false,
+                    completedUnratedAt: null,
                     lastStatusUpdateBy: `SUPER_ADMIN ${userName}`
                 }
             })

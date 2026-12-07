@@ -19,6 +19,7 @@ import { bucketPathFor, logoExtension, validateLogo } from "@/lib/company-logo"
 import type { CompanyBranding } from "@/lib/company-scope"
 import { uploadToCloud } from "@/lib/storage"
 import { codeInUse, firstNumber, suggestCode } from "@/lib/username"
+import { applyOptionalRatings, lockRatingSettings } from "./optional-rating.service"
 import { learnSpellings } from "./name-spelling.service"
 
 // cost is a Prisma.Decimal (F-07); Decimal.toJSON() returns a string, which
@@ -271,7 +272,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -373,6 +374,8 @@ export class CompanyService {
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
             ...(employeeAppraisal !== undefined && { employeeAppraisal }),
             ...(appraisalTopForEveryone !== undefined && { appraisalTopForEveryone }),
+            ...(taskRatingOptional !== undefined && { taskRatingOptional }),
+            ...(obligationRatingOptional !== undefined && { obligationRatingOptional }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             ...(receiptsAsked !== undefined && { receiptsAsked }),
             ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
@@ -384,8 +387,10 @@ export class CompanyService {
         // name another company has) leaves it as it was (Codex on PR 184).
         // It's moved only while the counter hasn't, in the same statement
         // as that's checked, so a username given meanwhile fixes it.
-        const updated = advancesOff || newCode !== undefined
+        const setsOptionalRatings = taskRatingOptional !== undefined || obligationRatingOptional !== undefined
+        const updated = advancesOff || newCode !== undefined || setsOptionalRatings
             ? await prisma.$transaction(async tx => {
+                if (setsOptionalRatings) await lockRatingSettings(tx, id)
                 if (advancesOff) {
                     const { CashAdvanceService } = await import("./cash-advance.service")
                     await CashAdvanceService.assertNoneHeld(tx, id)
@@ -397,7 +402,11 @@ export class CompanyService {
                     })
                     if (moved.count === 0) throw new Error("COMPANY_CODE_LOCKED")
                 }
-                return tx.company.update({ where: { id }, data })
+                const saved = await tx.company.update({ where: { id }, data })
+                if (taskRatingOptional || obligationRatingOptional) {
+                    await applyOptionalRatings(tx, id, { taskRatingOptional, obligationRatingOptional })
+                }
+                return saved
             }).catch(error => {
                 if (onUsernameCode(error)) throw new Error("COMPANY_CODE_TAKEN")
                 throw error
@@ -482,6 +491,12 @@ export class CompanyService {
         }
         if (taskCheckInsCount !== undefined && taskCheckInsCount !== existing.taskCheckInsCount) {
             changes.taskCheckInsCount = { old: existing.taskCheckInsCount, new: taskCheckInsCount }
+        }
+        if (taskRatingOptional !== undefined && taskRatingOptional !== existing.taskRatingOptional) {
+            changes.taskRatingOptional = { old: existing.taskRatingOptional, new: taskRatingOptional }
+        }
+        if (obligationRatingOptional !== undefined && obligationRatingOptional !== existing.obligationRatingOptional) {
+            changes.obligationRatingOptional = { old: existing.obligationRatingOptional, new: obligationRatingOptional }
         }
         if (employeeAppraisal !== undefined && employeeAppraisal !== existing.employeeAppraisal) {
             changes.employeeAppraisal = { old: existing.employeeAppraisal, new: employeeAppraisal }

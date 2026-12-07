@@ -2685,6 +2685,19 @@ These are built once, in the building-blocks PR, and every page uses them
   - **This month,** on Home for someone rated this month: the month's
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
+- **Optional ratings** (`LATER_CHANGES_PLAN.md` §7.36): the Tasks and
+  Obligations tabs in Company Settings have separate switches, both off at
+  first. With a switch on, approved work completes without a rating as soon
+  as any required task payments are recorded. Turning it on completes work
+  already awaiting a rating and clears its rating reminders. The person
+  doing the work receives a completion notice.
+  - Completed work awaiting an optional rating shows “Not rated yet” in
+    lists and on its page. An assignee sees “Not rated yet, 0 points.”
+    The status filter finds these items even if the company later turns the
+    switch off.
+  - The rating card is still available to an authorized rater. Points count
+    in the company calendar month of completion. Unrated work contributes
+    no appraisal score. Turning the setting off applies to later approvals.
 - **Employee appraisal** (`LATER_CHANGES_PLAN.md` §7.38): the company
   switch starts off. When on, an Employees column shows all-time percentages,
   with a thin bar and the number rated, and sorts across all pages. The

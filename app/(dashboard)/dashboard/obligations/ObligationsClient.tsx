@@ -1,4 +1,6 @@
 'use client'
+
+import { NOT_RATED_YET } from '@/lib/rating'
 import { useEffect } from 'react'
 import { countingDeadline } from '@/lib/deadline-extension'
 import Link from 'next/link'
@@ -35,6 +37,7 @@ type ObligationRow = {
     id: string
     title: string
     status: string
+    completedUnratedAt?: Date | string | null
     deadline: string | Date
     /** Its extension, the date that counts once extended (LATER_CHANGES_PLAN.md §7.34, 34a-1). */
     extendedTo?: string | Date | null
@@ -141,7 +144,10 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     }
 
     const title = (o: ObligationRow) => <Link href={`/dashboard/obligations/${o.id}`} prefetch={false} className="ui-item-link"><bdi>{o.title}</bdi></Link>
-    const badge = (o: ObligationRow) => <StatusBadge tone={taskStatusTone(o.status)}>{t(`status_${o.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+    const badge = (o: ObligationRow) => <>
+        <StatusBadge tone={taskStatusTone(o.status)}>{t(`status_${o.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+        {o.completedUnratedAt && o.status === 'COMPLETED' && <StatusBadge tone="neutral">{t('rating_not_rated_yet')}</StatusBadge>}
+    </>
     // Who approved, completed or rejected it.
     const decidedBy = (o: ObligationRow) => DECIDED.includes(o.status) && o.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(o.lastStatusUpdateBy))
@@ -214,7 +220,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+                                options={[{ value: '', label: t('all_statuses') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
                         <ExtraFilterSelects filters={clientFilter} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />

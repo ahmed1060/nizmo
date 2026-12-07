@@ -155,6 +155,8 @@ export const updateCompanySchema = z.object({
     // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
     ratingDetailsShown: z.boolean().optional(),
     employeeAppraisal: z.boolean().optional(),
+    taskRatingOptional: z.boolean().optional(),
+    obligationRatingOptional: z.boolean().optional(),
     appraisalTopForEveryone: z.boolean().optional(),
     // Ask for receipts, and from what amount in EGP: 0 for every expense (LATER_CHANGES_PLAN.md §7.25).
     receiptsAsked: z.boolean().optional(),

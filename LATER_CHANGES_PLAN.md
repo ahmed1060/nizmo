@@ -3987,7 +3987,7 @@ all. The fix: the server never takes a location's word for itself.
   with coordinates and no proof, one with another task's challenge, one
   replayed, and one with a mocked location.
 
-### 7.36 Rating optional (To review with the owner)
+### 7.36 Rating optional (Decided)
 
 The owner, 3 December: "in the company settings for the review of the task
 that i can be optional so the task can be marked completed and until it is
@@ -4020,7 +4020,7 @@ Only the last step, Awaiting rating, is skipped.
   to Awaiting rating. Work already completed without a rating stays
   completed and can still be rated.
 
-**To review with the owner:**
+**The owner’s decisions:**
 1. **Turning the switch on (decided, the owner, 3 December):** work
    already Awaiting rating moves to Completed, not rated yet, at once: its
    reminders stop and the people on it have 0 points for it until it's
@@ -4032,9 +4032,11 @@ Only the last step, Awaiting rating, is skipped.
 3. **Who's told (decided):** the people on it are told it's completed,
    without points: "Your task {title} was completed. It isn't rated yet."
 
-**Steps,** once reviewed: DESIGN.md (the two switches, "Not rated yet",
-the filter, the notice), then one PR with its tests first, a control for
-each rule, the flows and the web audit.
+The implementation records completion before ratings are sent. On the Home
+rating summary and in appraisal, a late rating uses that recorded completion
+month. Tasks already approved while optional keep that choice through payment
+after the switch is turned off. Both switches and the conversion run in the
+same transaction. See DESIGN.md for the controls and notices.
 
 ### 7.37 Back to In progress (Decided)
 

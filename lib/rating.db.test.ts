@@ -196,6 +196,133 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         })
     })
 
+    describe("optional ratings", () => {
+        it("converts existing waiting work, stops reminders, keeps approval and payment, and credits the completion month", async () => {
+            const { CompanyService } = await import("@/lib/services/company.service")
+            const { AppraisalService } = await import("@/lib/services/appraisal.service")
+            const company = (values: { taskRatingOptional?: boolean; obligationRatingOptional?: boolean; employeeAppraisal?: boolean }) =>
+                CompanyService.update({ id: "c1", ...values }, ADMIN)
+            const id = (name: string) => `optional-${name}`
+            const at = new Date("2026-11-30T21:58:00Z")
+            const november = new Date("2026-11-30T21:59:00Z")
+            const original = await prisma.user.findMany({
+                where: { id: { in: ["e1", "e2"] } }, select: { id: true, totalDifficultyPoints: true },
+            })
+            try {
+                expect(await prisma.company.findUnique({ where: { id: "c1" } })).toMatchObject({
+                    taskRatingOptional: false, obligationRatingOptional: false,
+                })
+                await task(id("waiting"), ["e1"])
+                await obligation(id("waiting-ob"), ["e2"])
+                await Tasks.review(id("waiting"), ADMIN, { status: "APPROVED" })
+                await Obligations.update(id("waiting-ob"), { status: "APPROVED" }, ADMIN)
+                await Rating.later("TASK", id("waiting"), ADMIN)
+                await Rating.later("OBLIGATION", id("waiting-ob"), ADMIN)
+                expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 1, obligations: 1 })
+                const unchanged = await points("e1", "e2")
+
+                await company({ taskRatingOptional: true, employeeAppraisal: true })
+                expect(await taskOf(id("waiting"))).toMatchObject({ status: "COMPLETED", due: true })
+                expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "AWAITING_RATING" })
+                expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 0, obligations: 1 })
+                expect(await Rating.pageFor("TASK", id("waiting"), ADMIN.user)).toMatchObject({ mayRate: true, mayDefer: false, unrated: true })
+                expect(await Rating.pageFor("TASK", id("waiting"), as("e1", "EMPLOYEE").user)).toMatchObject({
+                    mayRate: false, unrated: true, ownUnrated: true, ratings: [],
+                })
+                expect(await refusal(Rating.later("TASK", id("waiting"), ADMIN))).toBe("RATING_NOT_AWAITING")
+                await company({ obligationRatingOptional: true })
+                expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "COMPLETED", due: true })
+                expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 0, obligations: 0 })
+                expect(await Rating.remind(new Date(Date.now() + 86_400_000))).toBe(0)
+                expect(await points("e1", "e2")).toEqual(unchanged)
+
+                await task(id("costly"), ["e1"], { cost: 120 })
+                await task(id("bulk"), ["e2"], { cost: 90 })
+                await obligation(id("approved-ob"), ["e2"])
+                await Tasks.review(id("costly"), ADMIN, { status: "APPROVED" })
+                await Tasks.review(id("bulk"), ADMIN, { status: "APPROVED" })
+                await Obligations.update(id("approved-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await taskOf(id("costly"))).toMatchObject({ status: "APPROVED", paid: "PENDING_PAYMENT" })
+                expect(await obligationOf(id("approved-ob"))).toMatchObject({ status: "COMPLETED", due: true })
+                await company({ taskRatingOptional: false, obligationRatingOptional: false })
+                await Tasks.updatePayment(id("costly"), ADMIN, { paymentStatus: "PAID" })
+                await Tasks.bulkUpdatePayment([id("bulk")], ADMIN, "e2")
+                expect(await taskOf(id("costly"))).toMatchObject({ status: "COMPLETED", paid: "PAID" })
+                expect(await taskOf(id("bulk"))).toMatchObject({ status: "COMPLETED", paid: "PAID" })
+                await Tasks.updatePayment(id("costly"), ADMIN, { paymentStatus: "PENDING_PAYMENT" })
+                await Tasks.updatePayment(id("costly"), ADMIN, { paymentStatus: "PAID" })
+                expect(await points("e1", "e2")).toEqual(unchanged)
+
+                const notices = (await db.query(`SELECT "relatedId", type FROM "Notification"
+                    WHERE "relatedId" LIKE 'optional-%' AND type LIKE '%COMPLETED_UNRATED' ORDER BY "relatedId"`)).rows
+                expect(notices.map(r => r.relatedId)).toEqual(["approved-ob", "bulk", "costly", "waiting", "waiting-ob"].map(id))
+                await task(id("required"), ["e1"])
+                await obligation(id("required-ob"), ["e2"])
+                await Tasks.review(id("required"), ADMIN, { status: "APPROVED" })
+                await Obligations.update(id("required-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await taskOf(id("required"))).toMatchObject({ status: "AWAITING_RATING" })
+                expect(await obligationOf(id("required-ob"))).toMatchObject({ status: "AWAITING_RATING" })
+
+                const listUnrated = async (kind: "tasks" | "obligations") => {
+                    const handler = kind === "tasks" ? await import("@/app/api/tasks/route") : await import("@/app/api/obligations/route")
+                    route.session = ADMIN
+                    const result = await handler.GET(new Request(`http://localhost/api/${kind}?status=NOT_RATED_YET`))
+                    expect(result.status).toBe(200)
+                    const body = (await result.json()).data
+                    return body.data.map((row: { id: string }) => row.id).sort()
+                }
+                expect(await listUnrated("tasks")).toEqual(["bulk", "costly", "waiting"].map(id))
+                expect(await listUnrated("obligations")).toEqual(["approved-ob", "waiting-ob"].map(id))
+
+                await db.query(`UPDATE "Task" SET "completedUnratedAt" = $1 WHERE id = $2`, [at, id("waiting")])
+                const e1 = { id: "e1", companyId: "c1", teamLeaderId: "t1" }
+                expect((await AppraisalService.profile(ADMIN.user, e1, november))?.month).toMatchObject({
+                    overall: { count: 0, percent: null }, unrated: 1,
+                })
+                await Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)])
+                expect(await Rating.pageFor("TASK", id("waiting"), ADMIN.user)).toMatchObject({ mayRate: false, ratings: [{ points: 8 }] })
+                expect(await listUnrated("tasks")).toEqual(["bulk", "costly"].map(id))
+                expect(await refusal(Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)]))).toBe("RATING_NOT_AWAITING")
+                expect(await Rating.monthFor("e1", "Africa/Cairo", november)).toMatchObject({ points: 8, count: 1 })
+                expect((await AppraisalService.profile(ADMIN.user, e1, november))?.month).toMatchObject({
+                    overall: { count: 1, percent: 80 }, unrated: 0,
+                })
+                expect(await Rating.monthFor("e1", "Africa/Cairo", new Date("2026-12-02T12:00:00Z"))).toMatchObject({ points: 0, count: 0 })
+                await Rating.rate("OBLIGATION", id("waiting-ob"), ADMIN, [good("e2", 9)])
+                expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "COMPLETED" })
+
+                await company({ obligationRatingOptional: true })
+                await Obligations.update(id("waiting-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await Rating.pageFor("OBLIGATION", id("waiting-ob"), ADMIN.user)).toMatchObject({
+                    mayRate: true, mayDefer: false, unrated: true, ratings: [],
+                })
+                expect(await points("e2")).toEqual(unchanged.filter(row => row.startsWith("e2 ")))
+                await Rating.rate("OBLIGATION", id("waiting-ob"), ADMIN, [good("e2", 7)])
+                expect(await Rating.pageFor("OBLIGATION", id("waiting-ob"), ADMIN.user)).toMatchObject({ ratings: [{ points: 7 }] })
+                const restored = original.find(row => row.id === "e2")!.totalDifficultyPoints + 7
+                expect(await points("e2")).toEqual([`e2 ${restored}`])
+
+                await company({ obligationRatingOptional: false })
+                await Obligations.update(id("approved-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await prisma.obligation.findUnique({ where: { id: id("approved-ob") } })).toMatchObject({
+                    status: "AWAITING_RATING", completedUnratedAt: null,
+                })
+                await Rating.rate("OBLIGATION", id("approved-ob"), ADMIN, [good("e2", 8)])
+                expect(await prisma.workRating.findFirst({ where: { obligationId: id("approved-ob") } })).toMatchObject({
+                    points: 8, workCompletedAt: null,
+                })
+            } finally {
+                for (const { id, totalDifficultyPoints } of original) {
+                    await prisma.user.update({ where: { id }, data: { totalDifficultyPoints } })
+                }
+                await db.query(`DELETE FROM "Notification" WHERE "relatedId" LIKE 'optional-%'`)
+                await db.query(`DELETE FROM "Task" WHERE id LIKE 'optional-%'`)
+                await db.query(`DELETE FROM "Obligation" WHERE id LIKE 'optional-%'`)
+                await company({ taskRatingOptional: false, obligationRatingOptional: false, employeeAppraisal: false })
+            }
+        }, 30_000)
+    })
+
     describe("a task", () => {
         it("approved with nothing to pay waits for its rating, with no points given yet", async () => {
             await task("free", ["e1"], { difficulty: 5 })
