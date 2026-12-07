@@ -13,7 +13,8 @@ const personName = { id: true, firstName: true, lastName: true, firstNameAr: tru
 function finished(companyId: string): Prisma.WorkRatingWhereInput {
     return { OR: [
         { task: { companyId, status: "COMPLETED" } },
-        { obligation: { companyId, status: "COMPLETED" } },
+        // Archiving finished obligations preserves their ratings.
+        { obligation: { companyId, status: { in: ["COMPLETED", "ARCHIVED"] } } },
     ] }
 }
 

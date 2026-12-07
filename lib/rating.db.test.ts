@@ -176,6 +176,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect((await service.top(e1Actor, "c1", now)).map(r => [r.id, r.link])).toEqual([
                     ["e3", false], ["e1", true], ["e2", false],
                 ])
+                const beforeArchive = await service.profile(LEADER.user, e1, now)
+                const topBeforeArchive = await service.top(ADMIN.user, "c1", now)
+                const listBeforeArchive = await list(ADMIN, 2)
+                await Obligations.update("appraisal-obligation", { status: "ARCHIVED" }, ADMIN)
+                expect(await service.profile(LEADER.user, e1, now)).toEqual(beforeArchive)
+                expect(await service.top(ADMIN.user, "c1", now)).toEqual(topBeforeArchive)
+                expect((await list(ADMIN, 2)).data[0].performance).toEqual(listBeforeArchive.data[0].performance)
+
                 await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 'e3' AND id LIKE 'appraisal-%'`)
                 expect(await service.top(e1Actor, "c1", now)).toEqual([])
                 expect(await service.profile(e1Actor, e2, now)).toBeNull()

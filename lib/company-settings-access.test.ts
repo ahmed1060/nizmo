@@ -245,6 +245,33 @@ describe("the company settings API", () => {
         expect((await put({ companyId: "c1", tab: "general", employeeAppraisal: false, appraisalTopForEveryone: true })).status).toBe(400)
     })
 
+    it("reloads the saved appraisal switches on the Super Admin company settings page", async () => {
+        as("superAdmin")
+        const { GET } = await import("@/app/api/companies/route")
+        const find = prismaMock.company.findUnique
+        prismaMock.company.findUnique = async (args: any) => {
+            const row = await find(args)
+            return row && args.select
+                ? Object.fromEntries(Object.entries(row).filter(([key]) => args.select[key]))
+                : row
+        }
+        const companyId = "c1"
+        const shown = async () => {
+            const res = await GET(new Request(url(`/api/companies?id=${companyId}`)))
+            expect(res.status).toBe(200)
+            return (await res.json()).data
+        }
+        expect(await shown()).toMatchObject({
+            employeeAppraisal: false, appraisalTopForEveryone: false, mayShareAppraisal: true,
+        })
+        expect((await put({ companyId, tab: "general", employeeAppraisal: true, appraisalTopForEveryone: true })).status).toBe(200)
+        expect(await shown()).toMatchObject({
+            employeeAppraisal: true, appraisalTopForEveryone: true, mayShareAppraisal: true,
+        })
+        expect((await put({ companyId, tab: "general", employeeAppraisal: false })).status).toBe(200)
+        expect(await shown()).toMatchObject({ employeeAppraisal: false })
+    })
+
     it("answers nothing while the switch is off, or to someone without settings.view", async () => {
         as("employee")
         expect((await get()).status).toBe(403)
