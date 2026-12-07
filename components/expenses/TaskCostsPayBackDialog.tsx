@@ -31,7 +31,7 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
     const [preview, setPreview] = useState<Preview | null>(null)
     const [failed, setFailed] = useState(false)
     const [attempt, retry] = useState(0)
-    const [way, setWay] = useState<PayBackWay>('CASH')
+    const [way, setWay] = useState<PayBackWay | null>(null)
     const [input, setInput] = useState('')
     const [note, setNote] = useState('')
     const money = moneyIn(locale, t('egp'))
@@ -61,15 +61,16 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
     }
     const first = preview?.rows.length === 1 ? preview.rows[0] : null
     const total = preview?.total ?? 0
-    const part = first ? custodyPartOf(input === '' ? first.amount : input, first.amount) : null
-    const canUse = (key: 'running' | 'payslip') => preview?.offers.length === groups.size && groups.size > 0 && preview.offers.every(offer => offer[key] !== null)
+    const canUse = (way: PayBackWay) => preview?.offers.length === groups.size && groups.size > 0 && preview.offers.every(offer => offer.methods.includes(way))
+    const cash = canUse('CASH')
+    const part = first ? custodyPartOf(!cash || input === '' ? first.amount : input, first.amount) : null
     const options = [
-        { value: 'CASH' as const, label: t('expenses_pay_way_CASH') },
-        ...(canUse('running') ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
-        ...(canUse('payslip') ? [{ value: 'PAYSLIP' as const, label: t('expenses_pay_way_PAYSLIP') }] : []),
+        ...(cash ? [{ value: 'CASH' as const, label: t('expenses_pay_way_CASH') }] : []),
+        ...(canUse('CUSTODY') ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
+        ...(canUse('PAYSLIP') ? [{ value: 'PAYSLIP' as const, label: t('expenses_pay_way_PAYSLIP') }] : []),
     ]
-    const offered = options.some(option => option.value === way)
-    const selected = way
+    const selected = way ?? options[0]?.value ?? 'CASH'
+    const offered = options.some(option => option.value === selected)
     const ready = !failed && offered && !!preview?.digest && (selected !== 'CUSTODY' || !first || part !== null)
     const reload = () => { setPreview(null); setFailed(false); retry(value => value + 1) }
 
@@ -142,17 +143,18 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
                             </span>}
                         </div>
                     })}
-                    <Choice<PayBackWay> name="task-cost-pay-way" legend={t('expenses_pay_how')}
+                    {options.length === 0 ? <p className="ui-hint" role="alert">{t('costs_pay_method_unavailable')}</p>
+                    : <Choice<PayBackWay> name="task-cost-pay-way" legend={t('expenses_pay_how')}
                         value={selected} onChange={setWay} options={options}
                         hint={selected === 'CASH' ? t('costs_pay_cash_handed_over') : undefined}
-                    />
-                    {selected === 'CUSTODY' && first && <Field label={t('expenses_pay_from_custody')}
+                    />}
+                    {selected === 'CUSTODY' && cash && first && <Field label={t('expenses_pay_from_custody')}
                         hint={t('expenses_pay_custody_hint')}
                         error={part === null ? t('expenses_err_custody_invalid') : undefined}>
                         {props => <TextInput {...props} inputMode="decimal" value={input}
                             placeholder={first.amount.toFixed(2)} onChange={event => setInput(event.target.value)} />}
                     </Field>}
-                    {selected === 'CUSTODY' && first && part !== null && <p className="ui-hint">
+                    {selected === 'CUSTODY' && cash && first && part !== null && <p className="ui-hint">
                         {t('expenses_pay_rest_cash')} <strong>{money(total - part)}</strong>
                     </p>}
                 </>}

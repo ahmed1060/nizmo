@@ -21,6 +21,8 @@ import PermissionLeftCard from '@/components/PermissionLeftCard'
 import TaskCheckInsCard from '@/components/TaskCheckInsCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
 import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
+import ReimbursementMethodsCard from '@/components/expenses/ReimbursementMethodsCard'
+import type { PayBackWay } from '@/lib/expenses'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
@@ -85,6 +87,8 @@ export type CompanySettings = {
     /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
     receiptsAsked?: boolean
     receiptFrom?: number
+    reimbursementMethods?: PayBackWay[]
+    reimbursementPayrollAvailable?: boolean
     moduleLabels: unknown
     moduleIcons: unknown
     logoUrl: string | null
@@ -206,6 +210,11 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         <RatingsShownCard companyId={companyId} detailsShown={company.ratingDetailsShown !== false} readOnly={readOnly} onSaved={onSaved} />
                         {/* Ask for receipts, for a company with Costs (LATER_CHANGES_PLAN.md §7.25). */}
                         {company.costNamesOffered && <ReceiptsAskedCard companyId={companyId} asked={!!company.receiptsAsked} from={company.receiptFrom ?? 0} readOnly={readOnly} onSaved={onSaved} />}
+                        {company.costNamesOffered && <ReimbursementMethodsCard key={companyId}
+                            companyId={companyId} configured={company.reimbursementMethods ?? []}
+                            custody={!!company.cashAdvancesAllowed && company.cashAdvancesOn !== false}
+                            payslip={!!company.reimbursementPayrollAvailable} readOnly={readOnly} onSaved={onSaved}
+                        />}
                     </>
                 )}
 

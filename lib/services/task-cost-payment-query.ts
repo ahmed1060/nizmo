@@ -22,7 +22,7 @@ const taskSelect = {
     },
     costs: {
         select: {
-            id: true, authorId: true, description: true, amount: true, fromAdvance: true,
+            id: true, authorId: true, description: true, amount: true, fromAdvance: true, automaticPaymentFailure: true,
             reimbursement: {
                 select: { userId: true, amount: true, status: true, payWay: true, payslipYear: true, payslipMonth: true },
             },
@@ -81,7 +81,7 @@ export async function taskCostPaymentQuote(
                 return []
             }
             if (("costId" in scope && part.costId !== scope.costId) || (named && !named.has(part.costId))) return []
-            return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: task.status, updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0) }]
+            return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: task.status, updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0), automaticPaymentFailure: costs.get(part.costId)?.automaticPaymentFailure }]
         })
     })
     const lines = rows.map(row => JSON.stringify([row.companyId, row.taskId, row.costId, row.userId, row.amount.toFixed(2)])).sort()

@@ -81,6 +81,9 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     )
     const what = (r: ExpenseRow) => <>
         {costNameOf(r)}
+        {r.automaticPaymentFailure && <div className="ui-hint">{t(r.automaticPaymentFailure === 'CASH_ADVANCES_OFF'
+            ? 'costs_auto_custody_unavailable' : r.automaticPaymentFailure === 'EXPENSE_PAYSLIP_UNAVAILABLE'
+            ? 'costs_auto_payslip_unavailable' : 'costs_auto_recipient_unavailable')}</div>}
         {r.status === 'REJECTED' && r.rejectionReason && <div className="ui-error">{whyRejected(t, r.rejectionReason)}</div>}
         {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>

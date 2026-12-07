@@ -298,6 +298,8 @@ model Company {
   /// while both are on. Neither goes off while anyone holds advance money.
   cashAdvancesAllowed  Boolean                   @default(false)
   cashAdvancesOn       Boolean                   @default(true)
+  /// Empty keeps all eligible reimbursement methods available for manual selection.
+  reimbursementMethods ExpensePayWay[]          @default([])
   /// Whether the company's people holding attendance.manage_terminals set its
   /// fingerprint terminals up, or the Super Admin alone does: the Super
   /// Admin's switch, off to start (ATTENDANCE_PLAN.md §17.10).
@@ -1554,6 +1556,9 @@ model TaskCost {
   /// (CLIENTS_PLAN.md §7.2), never more than it: only the rest is paid back,
   /// and only the rest is in the task's shares and total.
   fromAdvance   Decimal  @default(0) @db.Decimal(12, 2)
+  /// The first review that made this cost payable, including before automation.
+  payableAt   DateTime?
+  automaticPaymentFailure String?
   createdAt   DateTime @default(now())
   task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   nameEntry   ListEntry? @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)
@@ -2031,6 +2036,7 @@ model Expense {
   /// approved meanwhile, or one that left them out, passes it to the next.
   payslipYear     Int?
   payslipMonth    Int?
+  automaticPaymentFailure String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)

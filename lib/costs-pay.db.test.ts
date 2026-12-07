@@ -290,4 +290,20 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
             .rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
     })
 
+    it("applies automatic custody to task costs becoming payable for the first time", async () => {
+        await task("automatic-task", { e1: 30 }, {})
+        await db.query(`UPDATE "Task" SET status = 'PENDING_CONFIRMATION' WHERE id = 'automatic-task';
+            INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount, "payableAt") VALUES
+                ('auto1', 'automatic-task', 'e1', 'New item', 10, NULL),
+                ('old1', 'automatic-task', 'e1', 'Existing item', 20, now());
+            UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesOn" = true,
+                "reimbursementMethods" = ARRAY['CUSTODY']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await TaskService.review("automatic-task", session, { status: "APPROVED" })
+        const ledger = () => db.query(`SELECT "taskCostId", amount FROM "Expense" WHERE "taskCostId" IN ('auto1','old1')`)
+        expect((await ledger()).rows).toEqual([{ taskCostId: "auto1", amount: "10.00" }])
+        expect(await row("automatic-task")).toMatchObject({ task: "PENDING_PAYMENT" })
+        await TaskService.review("automatic-task", session, { status: "APPROVED" })
+        expect((await ledger()).rows).toEqual([{ taskCostId: "auto1", amount: "10.00" }])
+    })
+
 })

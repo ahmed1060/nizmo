@@ -686,11 +686,17 @@ export class TaskService {
         if (!['APPROVED', 'REJECTED', 'COMPLETED'].includes(status)) throw new Error("INVALID_REVIEW_STATUS")
 
         return await prisma.$transaction(async (tx) => {
+            const inCompany = (await tx.task.findUnique({ where: { id }, select: { companyId: true } }))?.companyId
+            if (userRole !== "SUPER_ADMIN" && inCompany !== session.user.companyId) throw new Error("ACCESS_DENIED")
+            const { autoReimburseNewTaskCosts, taskReimbursementMethod } = await import("./task-cost-automatic-payment")
+            const automaticMethod = inCompany ? await taskReimbursementMethod(tx, inCompany) : null
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
                 select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, ratingDue: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
+            if (oldTask.companyId !== inCompany && oldTask.companyId !== null) throw new Error("PAYMENT_LIST_CHANGED")
             // Waiting for its rating, or rated, it's decided: what's left is the rating (LATER_CHANGES_PLAN.md §7.6).
             if (oldTask.status === 'AWAITING_RATING' || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
             // Rated, it stays decided when its payment is marked pending again and
@@ -741,6 +747,13 @@ export class TaskService {
             // Approved, what anyone still holds for it in cash advances joins
             // their running balance (CLIENTS_PLAN.md §7.9). Rejected, it
             // stays: the task can be handed in again.
+            if (automaticMethod === "CUSTODY" && !isReviewed(oldTask.status)) {
+                const holders = await tx.cashAdvanceEntry.findMany({
+                    where: { forTaskId: id }, select: { userId: true }, distinct: ["userId"],
+                })
+                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
+                for (const personId of people) await CashAdvanceService.lockPerson(tx, personId)
+            }
             if (approving && oldTask.companyId) {
                 await CashAdvanceService.movePart(tx, oldTask.companyId, { taskId: id, clientId: null }, "TASK_APPROVED", { id: userId, name: session.user.name, role: userRole })
             }
@@ -764,8 +777,12 @@ export class TaskService {
             // rating card ("Handed in late", LATER_CHANGES_PLAN.md §7.34, 34a-3),
             // not flagged in its log on approving.
 
+            if (!isReviewed(oldTask.status) && Number(oldTask.totalCost) > 0) {
+                await autoReimburseNewTaskCosts(tx, id, automaticMethod, { id: userId, name: session.user.name, role: userRole })
+                return tx.task.findUniqueOrThrow({ where: { id }, include: { assignees: { select: { id: true } } } })
+            }
             return task
-        })
+        }, { timeout: 120_000 })
     }
 
     /**

@@ -51,6 +51,7 @@ type CostRow = {
     assignees?: PersonNames[]
     userId: string | null
     fromAdvance?: number
+    automaticPaymentFailure?: string | null
 }
 
 type Entry = CostRow & { displayCost: number; displayAssignee: { id: string | null; name: string } }
@@ -154,9 +155,14 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
     // What their cash advance paid of it, never paid again (CLIENTS_PLAN.md §7.2).
     const advanced = (e: Entry) => !listed.costNameId && (e.fromAdvance ?? 0) > 0
 
-    const detail = (e: Entry) => e.description
-        ? <bdi>{e.description}</bdi>
-        : e.costId ? undefined : t('costs_pay_legacy_short')
+    const detail = (e: Entry) => {
+        const label = e.description ? <bdi>{e.description}</bdi> : e.costId ? undefined : t('costs_pay_legacy_short')
+        const failure = e.automaticPaymentFailure
+        if (!failure) return label
+        return <>{label}<span className="ui-hint">{t(failure === 'CASH_ADVANCES_OFF'
+            ? 'costs_auto_custody_unavailable' : failure === 'EXPENSE_PAYSLIP_UNAVAILABLE'
+            ? 'costs_auto_payslip_unavailable' : 'costs_auto_recipient_unavailable')}</span></>
+    }
     const pay = (e: Entry) => e.costId && <Button size="sm" onClick={() => openPayment({ costId: e.costId! })}>
         {t('expenses_pay_back')}
     </Button>

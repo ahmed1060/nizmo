@@ -372,4 +372,29 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             expect(row?.paidAt).toBeTruthy()
         })
     })
+
+    it("applies a sole custody setting only as an expense becomes payable", async () => {
+        const { id: outstanding } = await Expenses.add(EHAB, { ...taxi, amount: "40.00" })
+        await Expenses.approve(outstanding, ADMIN)
+        await custodyUsed(true)
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CUSTODY']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        const { id } = await Expenses.add(EHAB, { ...taxi, amount: "25.00" })
+        const before = await held()
+        await Expenses.approve(id, ADMIN)
+        expect(await held()).toBe(before - 25)
+        expect(await expenseOf(id)).toMatchObject({ status: "PAID" })
+        expect(await expenseOf(outstanding)).toMatchObject({ status: "APPROVED" })
+        await expect(Expenses.approve(id, ADMIN)).rejects.toThrow("EXPENSE_ALREADY_DECIDED")
+        expect(await held()).toBe(before - 25)
+    })
+
+    it("leaves an expense unpaid and explains why if the automatic method is unavailable", async () => {
+        await custodyUsed(false)
+        const { id } = await Expenses.add(EHAB, { ...taxi, amount: "25.00" })
+        await Expenses.approve(id, ADMIN)
+        expect(await expenseOf(id)).toMatchObject({ status: "APPROVED" })
+        expect((await prisma.expense.findUniqueOrThrow({ where: { id }, select: { automaticPaymentFailure: true } })).automaticPaymentFailure)
+            .toBe("CASH_ADVANCES_OFF")
+    })
+
 })
