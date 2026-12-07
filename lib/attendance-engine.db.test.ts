@@ -377,6 +377,8 @@ describe.skipIf(!ADMIN_URL)("the attendance engine, a month in Postgres", () => 
                 if (blocking.waiting) break
                 await new Promise(resolve => setTimeout(resolve, 50))
             }
+            // An approval can hold the lock beyond Prisma's default five seconds.
+            await new Promise(resolve => setTimeout(resolve, 5_500))
             await db.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt")
                 VALUES ('dec-locked', 'c1', 12, 2026, 'APPROVED', 25, now())`)
             await db.query("COMMIT")

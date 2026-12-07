@@ -108,7 +108,7 @@ export class AttendancePolicyService {
                 details: { companyId, effectiveFrom: input.effectiveFrom, ...(template ? { template: template.name } : {}) },
             })
             return { id: saved.id, effectiveFrom: input.effectiveFrom, body }
-        })
+        }, { timeout: 150_000 }) // Payroll approval can hold the lock for up to 120 seconds.
         await recomputeAfter(companyId, input.effectiveFrom)
         return out
     }
