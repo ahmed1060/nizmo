@@ -197,7 +197,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const orderBy = buildUserOrderBy(appraisalSort || (enabled && searchParams.get('sort') === 'points')
         ? new URLSearchParams({ sort: 'name', lang: searchParams.get('lang') ?? 'en' })
         : searchParams)
-    const select = {
+    const listSelect = {
         id: true, firstName: true, lastName: true, email: true, status: true,
         // Each name in Arabic too, for the page's language (PR 405).
         firstNameAr: true, lastNameAr: true,
@@ -220,12 +220,12 @@ export const GET = withStandardHandler(async (req, session) => {
     const rankedIds = ranked.map(r => r.id)
     const inPage = rankedIds.slice(skip, skip + limit)
     const pageUsers = async () => {
-        if (!ranked.length) return prisma.user.findMany({ where: whereClause, select, orderBy, skip, take: limit })
+        if (!ranked.length) return prisma.user.findMany({ where: whereClause, select: listSelect, orderBy, skip, take: limit })
         const tail = limit - inPage.length
         const [head, rest] = await Promise.all([
-            inPage.length ? prisma.user.findMany({ where: matching(whereClause, { id: { in: inPage } }), select }) : [],
+            inPage.length ? prisma.user.findMany({ where: matching(whereClause, { id: { in: inPage } }), select: listSelect }) : [],
             tail ? prisma.user.findMany({
-                where: matching(whereClause, { id: { notIn: rankedIds } }), select, orderBy,
+                where: matching(whereClause, { id: { notIn: rankedIds } }), select: listSelect, orderBy,
                 skip: Math.max(skip - ranked.length, 0), take: tail,
             }) : [],
         ])
