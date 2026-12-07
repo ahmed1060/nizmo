@@ -96,7 +96,7 @@ vi.mock("@/lib/prisma", () => {
         // What a cash advance paid of each cost (CLIENTS_PLAN.md §7.8): none here.
         taskCost: { groupBy: async () => [] },
         // Expenses waiting, counted on the Costs page's tabs (LATER_CHANGES_PLAN.md §7.25): none here.
-        expense: { count: async () => 0, findFirst: async () => null },
+        expense: { count: async () => 0, findFirst: async () => null, findMany: async () => [] },
         // The rows it pays, locked first.
         $queryRaw: async () => { onHold.run(); return [] },
     }

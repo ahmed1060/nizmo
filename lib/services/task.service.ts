@@ -1227,7 +1227,12 @@ export class TaskService {
                 if (!can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId })) throw new Error("OUTSIDE_TEAM")
             }
 
-            if (await tx.expense.findFirst({ where: { taskCost: { taskId: id }, ...(targetUserId && { userId: targetUserId }) }, select: { id: true } })) {
+            const reimbursements = await tx.expense.findMany({
+                where: { taskCost: { taskId: id }, ...(targetUserId && { userId: targetUserId }) },
+                select: { userId: true },
+            })
+            const paidMembers = asRecord(task.memberPaymentStatus)
+            if (reimbursements.some(receipt => paymentStatus !== "PAID" || targetUserId || paidMembers[receipt.userId] !== "PAID")) {
                 throw new Error("TASK_COST_PAYMENT_RECORDED")
             }
 
@@ -1647,10 +1652,14 @@ export class TaskService {
                 throw new Error("SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED")
             }
 
-            if (await tx.expense.findFirst({
+            const reimbursements = await tx.expense.findMany({
                 where: { taskCost: { taskId: { in: tasks.map(task => task.id) } }, ...(memberId && { userId: memberId }) },
-                select: { id: true },
-            })) throw new Error("TASK_COST_PAYMENT_RECORDED")
+                select: { userId: true, taskCost: { select: { taskId: true } } },
+            })
+            const paidByTask = new Map(tasks.map(task => [task.id, asRecord(task.memberPaymentStatus)]))
+            if (reimbursements.some(receipt => receipt.taskCost && paidByTask.get(receipt.taskCost.taskId)?.[receipt.userId] !== "PAID")) {
+                throw new Error("TASK_COST_PAYMENT_RECORDED")
+            }
 
             let count = 0
             // Completed here, from not decided: their cash advance money moves below.

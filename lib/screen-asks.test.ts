@@ -203,7 +203,7 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
                 "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("),
             // Paid or not, the whole task's for the company's payer, each person's share for whoever pays.
-            "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !hasReimbursements && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
+            "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
                 "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
             "POST /api/tasks/[x]/revert": superAdmin("...(!hasReimbursements && userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),

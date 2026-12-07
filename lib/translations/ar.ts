@@ -5336,6 +5336,7 @@ export const ar = {
         expenses_reject_confirm: "رفض المصروف",
         expenses_approved_toast: "اعتُمد. يُبلَّغ {name}.",
         expenses_rejected_toast: "رُفض. يُبلَّغ {name} مع السبب.",
+        costs_pay_remaining_only: "تسجيل دفع التكاليف المتبقية",
         costs_pay_recorded: "تم تسجيل الدفع.",
         costs_pay_queued: "أُضيف المبلغ إلى قسيمة الراتب التالية.",
         costs_pay_legacy_short: "تحتاج إلى مراجعة",

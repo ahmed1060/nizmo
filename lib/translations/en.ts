@@ -5362,6 +5362,7 @@ export const en = {
         expenses_reject_confirm: "Reject expense",
         expenses_approved_toast: "Approved. {name} is told.",
         expenses_rejected_toast: "Rejected. {name} is told, with the reason.",
+        costs_pay_remaining_only: "Mark remaining costs as paid",
         costs_pay_recorded: "The payment was recorded.",
         costs_pay_queued: "Added to the next payslip.",
         costs_pay_legacy_short: "Needs review",

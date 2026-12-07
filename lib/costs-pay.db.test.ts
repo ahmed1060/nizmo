@@ -269,4 +269,25 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         expect(await row("payslip-items")).toMatchObject({ task: "PAID", paid: { e1: "PAID" }, status: "COMPLETED" })
     })
 
+
+    it("can settle an unallocated balance after an individual reimbursement", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("mixed-legacy", { e1: 50 }, {}, 150)
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('mixed1', 'mixed-legacy', 'e1', 'Travel', 50)`)
+        const scope = { costId: "mixed1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, scope)
+        await recordTaskCostsPayment(payer, {}, scope, digest!, { way: "CASH" })
+        expect(await row("mixed-legacy")).toMatchObject({ task: "PENDING_PAYMENT", paid: { e1: "PAID" } })
+        expect(await taskCostPaymentQuote(admin, { search: "mixed-legacy" }, { all: true })).toMatchObject({
+            total: 0, unresolvedCount: 1, legacy: [{ amount: 100, userId: null }],
+        })
+        await TaskService.updatePayment("mixed-legacy", session, { paymentStatus: "PAID" })
+        expect(await row("mixed-legacy")).toMatchObject({ task: "PAID" })
+        await expect(TaskService.updatePayment("mixed-legacy", session, { paymentStatus: "PENDING_PAYMENT" }))
+            .rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
+    })
+
 })
