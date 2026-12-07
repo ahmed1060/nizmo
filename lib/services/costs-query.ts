@@ -84,6 +84,7 @@ export async function costNameOf(user: Actor & { id: string }, filters: CostFilt
 export async function pendingCostsWhere(
     user: Actor & { id: string },
     filters: CostFilters,
+    options?: { requireTaskCompany?: boolean },
 ): Promise<{ AND: any[] } | null> {
     const companyId = await companyInView(user, filters)
     if (companyId === undefined) return null
@@ -95,7 +96,11 @@ export async function pendingCostsWhere(
             { paymentStatus: "PENDING_PAYMENT" },
         ] as any[],
     }
-    if (companyId) where.AND.push({ assignees: { some: { companyId } } })
+    if (options?.requireTaskCompany) {
+        where.AND.push({ companyId: companyId ?? { not: null } })
+    } else if (companyId) {
+        where.AND.push({ assignees: { some: { companyId } } })
+    }
 
     // A Team Leader pays their team's tasks — tasks.pay at TEAM scope, the rule
     // every single-task payment route applies through verifyResourceAccess.

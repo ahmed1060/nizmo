@@ -71,6 +71,7 @@ export const POST = withStandardHandler(async (req, session, json) => {
         const result = await TaskService.bulkUpdatePayment(finalTaskIds, session, memberId, confirmed)
         return ApiResponse.success(result)
     } catch (error: any) {
+        if (error?.message === "TASK_COST_PAYMENT_RECORDED") throw error
         if (error?.message === "PAYMENT_LIST_CHANGED") return refuse(req, "PAYMENT_LIST_CHANGED")
         console.error("Bulk payment status update failed", error)
         return ApiResponse.error("Failed to update payment status")

@@ -184,6 +184,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     TASK_LOCATION_OTHER_CLIENT: { status: 400, message: "That location is another client's. Pick one of this client's locations, or a shared one." },
     COMPANY_SELECTION_REQUIRED: { status: 400, message: "Choose a company first." },
     // Mark all as paid pays exactly what was confirmed (CLIENTS_PLAN.md §4.1).
+    TASK_COST_PAYMENT_RECORDED: { status: 409, message: "A payment has already been recorded or queued for these costs. Open Employee Costs to review what remains." },
     PAYMENT_LIST_CHANGED: { status: 409, message: "The costs to pay changed since you looked. Look at the list again, then pay." },
     PAYMENT_CONFIRMATION_REQUIRED: { status: 400, message: "Confirm what's paid first." },
     // A payment is a person's share of a task, not one of its costs (CLIENTS_PLAN.md §5.9).

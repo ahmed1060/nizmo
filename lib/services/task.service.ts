@@ -1053,7 +1053,10 @@ export class TaskService {
             // (CLIENTS_PLAN.md §4.2): paid in full, or anyone's part of it,
             // their payments read as the task's page reads them.
             const paidParts = Object.values(asRecord(task.memberPaymentStatus))
-            if (task.paymentStatus === 'PAID' || paidParts.includes('PAID')) throw new Error("TASK_HAS_PAID_COSTS")
+            if (task.paymentStatus === 'PAID' || paidParts.includes('PAID') ||
+                await tx.expense.findFirst({ where: { taskCost: { taskId: id } }, select: { id: true } })) {
+                throw new Error("TASK_HAS_PAID_COSTS")
+            }
             // Its costs charged to its client, it stays, as what the client owes (CLIENTS_PLAN.md §6.5).
             if (task.clientId && await tx.taskCost.count({ where: { taskId: id, notCharged: false } })) throw new Error("TASK_HAS_CHARGES")
             // What its costs took from cash advances goes back on them, as
@@ -1118,6 +1121,7 @@ export class TaskService {
         const userName = session.user.name
 
         return await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const task = await (tx.task as any).findUnique({
                 where: { id },
                 include: { assignees: { select: { id: true } } }
@@ -1134,7 +1138,10 @@ export class TaskService {
             if (!['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status)) {
                 throw new Error(`CANNOT_REVERT_STATUS_${task.status}`)
             }
-            if (task.paymentStatus !== 'PENDING_PAYMENT') throw new Error("TASK_ALREADY_PAID")
+            if (task.paymentStatus !== 'PENDING_PAYMENT' ||
+                await tx.expense.findFirst({ where: { taskCost: { taskId: id } }, select: { id: true } })) {
+                throw new Error("TASK_ALREADY_PAID")
+            }
 
             // The points it gave go back: by the old way, its typed points; rated work, each rating's (§7.6).
             const pointDeduction = holdsTypedPoints(task.status, task.ratingDue) ? task.difficulty : 0
@@ -1218,6 +1225,10 @@ export class TaskService {
                 // task shared with someone outside a team payer's team, that
                 // person's payment is not theirs to record.
                 if (!can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId })) throw new Error("OUTSIDE_TEAM")
+            }
+
+            if (await tx.expense.findFirst({ where: { taskCost: { taskId: id }, ...(targetUserId && { userId: targetUserId }) }, select: { id: true } })) {
+                throw new Error("TASK_COST_PAYMENT_RECORDED")
             }
 
             const updateData: any = {}
@@ -1353,7 +1364,14 @@ export class TaskService {
                 const paid: Record<string, string> = (task.memberPaymentStatus as any) || {}
                 if (isCost && (task.paymentStatus === 'PAID' || (item.authorId && paid[item.authorId] === 'PAID'))) throw new Error("COST_ALREADY_PAID")
                 // Its charge collected from the client, it stays (CLIENTS_PLAN.md §6.5).
-                if (isCost && typeof item.costId === 'string' && (await tx.taskCost.findFirst({ where: { id: item.costId, taskId: id }, select: { collectedAt: true } }))?.collectedAt) throw new Error("COST_CHARGE_COLLECTED")
+                if (isCost && typeof item.costId === 'string') {
+                    const cost = await tx.taskCost.findFirst({
+                        where: { id: item.costId, taskId: id },
+                        select: { collectedAt: true, reimbursement: { select: { id: true } } },
+                    })
+                    if (cost?.reimbursement) throw new Error("TASK_COST_PAYMENT_RECORDED")
+                    if (cost?.collectedAt) throw new Error("COST_CHARGE_COLLECTED")
+                }
 
                 if (index >= 0) updateData.comments = comments.filter((_, i) => i !== index)
 
@@ -1622,12 +1640,17 @@ export class TaskService {
 
             const tasks = await tx.task.findMany({
                 where: whereClause,
-                select: { id: true, companyId: true, status: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
+                select: { id: true, companyId: true, status: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } }
             })
 
             if (tasks.length !== taskIds.length && userRole !== 'SUPER_ADMIN') {
                 throw new Error("SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED")
             }
+
+            if (await tx.expense.findFirst({
+                where: { taskCost: { taskId: { in: tasks.map(task => task.id) } }, ...(memberId && { userId: memberId }) },
+                select: { id: true },
+            })) throw new Error("TASK_COST_PAYMENT_RECORDED")
 
             let count = 0
             // Completed here, from not decided: their cash advance money moves below.

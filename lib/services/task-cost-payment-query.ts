@@ -1,0 +1,96 @@
+import { createHash } from "node:crypto"
+import type { Prisma } from "@prisma/client"
+import { costNameOf, pendingCostsWhere, type CostFilters } from "@/lib/services/costs-query"
+import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
+import { prisma } from "@/lib/prisma"
+import { costNamed } from "@/lib/saved-lists"
+import { namedParts } from "@/lib/costs-total"
+import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
+
+const taskSelect = {
+    id: true,
+    companyId: true,
+    title: true,
+    status: true,
+    updatedAt: true,
+    totalCost: true,
+    memberCosts: true,
+    memberPaymentStatus: true,
+    assignees: {
+        select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
+    },
+    costs: {
+        select: {
+            id: true, authorId: true, description: true, amount: true, fromAdvance: true,
+            reimbursement: {
+                select: { userId: true, amount: true, status: true, payWay: true, payslipYear: true, payslipMonth: true },
+            },
+        },
+    },
+} satisfies Prisma.TaskSelect
+
+const noQuote = { rows: [], legacy: [], unresolvedCount: 0, total: 0, digest: null }
+
+export type TaskCostPaymentScope = { costId: string } | { all: true }
+
+export async function taskCostPaymentQuote(
+    actor: Actor & { id: string },
+    filters: CostFilters,
+    scope: TaskCostPaymentScope | { list: true },
+    db: Prisma.TransactionClient = prisma,
+) {
+    if ("all" in scope ? !canCompanyWide(actor, "tasks.pay") : !can(actor, "tasks.pay")) {
+        throw new Error("FORBIDDEN")
+    }
+    const base = await pendingCostsWhere(actor, filters, { requireTaskCompany: true })
+    if (!base || (actor.role !== "SUPER_ADMIN" && !actor.companyId)) return noQuote
+
+    const where: Prisma.TaskWhereInput = {
+        AND: [
+            base,
+            ...("costId" in scope ? [{ costs: { some: { id: scope.costId } } }] : []),
+        ],
+    }
+    const tasks = await db.task.findMany({ where, select: taskSelect })
+    const name = filters.costNameId ? await costNameOf(actor, filters) : null
+    if (filters.costNameId && !name) return noQuote
+    const named = name ? new Set((await db.taskCost.findMany({ where: { task: where, ...costNamed(name) }, select: { id: true } })).map(cost => cost.id)) : null
+
+    const legacy: {
+        taskId: string; userId: string | null; amount: number; title: string; status: string; updatedAt: string
+        recipient?: (typeof tasks)[number]["assignees"][number]
+        assignees?: (typeof tasks)[number]["assignees"]
+    }[] = []
+    const rows = tasks.flatMap(task => {
+        const assignees = new Map(task.assignees.map(person => [person.id, person]))
+        const costs = new Map(task.costs.map(cost => [cost.id, cost]))
+        const namedLegacy = named
+            ? new Map(namedParts([{ ...task, costs: task.costs.filter(cost => named.has(cost.id) && !cost.reimbursement) }], filters.employeeId)
+                .map(part => [part.userId, part.amount]))
+            : null
+        return taskCostsForPayment(task, filters.employeeId).flatMap(part => {
+            const recipient = part.userId ? assignees.get(part.userId) : undefined
+            const target = { companyId: task.companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId }
+            if (!can(actor, "tasks.pay", target) || (recipient && recipient.companyId !== task.companyId)) return []
+            if (part.kind === "legacy") {
+                if ("costId" in scope) return []
+                const amount = namedLegacy ? namedLegacy.get(part.userId) ?? 0 : part.amount
+                if (amount > 0) legacy.push({
+                    taskId: task.id, userId: part.userId, amount, title: task.title, status: task.status,
+                    updatedAt: task.updatedAt.toISOString(), recipient, ...(part.userId === null && { assignees: task.assignees }),
+                })
+                return []
+            }
+            if (("costId" in scope && part.costId !== scope.costId) || (named && !named.has(part.costId))) return []
+            return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: task.status, updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0) }]
+        })
+    })
+    const lines = rows.map(row => JSON.stringify([row.companyId, row.taskId, row.costId, row.userId, row.amount.toFixed(2)])).sort()
+    return {
+        rows,
+        legacy,
+        unresolvedCount: legacy.length,
+        total: rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100,
+        digest: rows.length ? createHash("sha256").update(lines.join("\n")).digest("hex") : null,
+    }
+}
