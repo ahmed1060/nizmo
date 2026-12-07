@@ -173,6 +173,10 @@ export async function owedTo(user: Actor & { id: string }, personId: string) {
     if (!can(user, "tasks.pay")) return null
     const where = await pendingCostsWhere(user, { employeeId: personId })
     if (!where) return null
-    const { count, amount, digest } = await pendingCostsSnapshot(where, personId)
-    return count > 0 ? { count, amount, digest } : null
+    const { count, amount, digest, taskIds } = await pendingCostsSnapshot(where, personId)
+    if (count === 0 || await prisma.expense.findFirst({
+        where: { userId: personId, taskCost: { taskId: { in: taskIds } } },
+        select: { id: true },
+    })) return null
+    return { count, amount, digest }
 }

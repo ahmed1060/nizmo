@@ -125,7 +125,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
         : { ...parseTaskLocation(src.location || ''), ofClient: false }
     const [task, setTask] = useState(initialTask)
-    const hasPaidCosts = task.paymentStatus === 'PAID' || Object.values(getMemberPaymentStatus(task) ?? {}).includes('PAID')
+    const hasReimbursements = (task.costs ?? []).some((cost: { reimbursement?: unknown }) => Boolean(cost.reimbursement))
+    const hasPaidCosts = hasReimbursements || task.paymentStatus === 'PAID' || Object.values(getMemberPaymentStatus(task) ?? {}).includes('PAID')
 
     // From the role the page passed down, so the first paint is complete.
     // Someone without tasks.view acts on a task only as one of its assignees.
@@ -884,10 +885,10 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
     const menu: MenuItem[] = [
         ...(transferable ? [{ key: 'transfer', icon: UserSwitchIcon, label: t('transfer_to_another_employee'), onSelect: openTransfer }] : []),
-        ...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
+        ...(owesCosts && !hasReimbursements && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
             ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t('mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
             : []),
-        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'
+        ...(!hasReimbursements && userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).

@@ -50,6 +50,7 @@ export type CostRow = {
     receiptUrl: string | null
     /** The part of it paid from its author's cash advance (CLIENTS_PLAN.md §7.2). */
     fromAdvance?: number
+    reimbursement?: { status: string } | null
     /** When it was added, which costs added together share. */
     createdAt: string
 }
