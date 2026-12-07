@@ -157,12 +157,14 @@ const portal: Ask = { when: ["client_messages.manage"], gates: CLIENT_PORTAL_TAB
 /** Check-in's (PR 393): it imports one dialog from attendance's Requests tab, asking for a permission when late. */
 // Rating finished work (LATER_CHANGES_PLAN.md §7.6): the server gives the card
 // only to whoever may rate it now, and the routes are RatingService's to check.
-const RATING_GATES = [
-    { in: "lib/services/rating.service.ts", code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
-    { in: "lib/services/rating.service.ts", code: 'const rateNow = may && work.status === "AWAITING_RATING"' },
-]
-const RATE_TASK: Ask = { when: ["tasks.rate"], routeChecks: "lib/services/rating.service.ts", gates: RATING_GATES }
-const RATE_OBLIGATION: Ask = { when: ["obligations.rate"], routeChecks: "lib/services/rating.service.ts", gates: RATING_GATES }
+function rateWork(permission: "tasks.rate" | "obligations.rate", defer = false): Ask {
+    const service = "lib/services/rating.service.ts"
+    return whenIn(service, permission,
+        { in: service, code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
+        { in: service, code: defer
+            ? 'mayDefer: waiting && viewer.role !== "SUPER_ADMIN"'
+            : 'const rateNow = waiting || (may && unrated)' })
+}
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 
 const SCREENS: Record<string, Screen> = {
@@ -214,8 +216,8 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/more-time": { when: ["tasks.ask_time"], routeChecks: "lib/services/deadline-request.service.ts",
                 gates: ["const mayAskTime = can('tasks.ask_time') && !!isOnTask && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
             // Rating it (LATER_CHANGES_PLAN.md §7.6): the card is for whoever may rate it, as the server says on the page.
-            "POST /api/tasks/[x]/rating": RATE_TASK,
-            "POST /api/tasks/[x]/rating/later": RATE_TASK,
+            "POST /api/tasks/[x]/rating": rateWork("tasks.rate"),
+            "POST /api/tasks/[x]/rating/later": rateWork("tasks.rate", true),
             "POST /api/obligations/[x]/rating": notHere('<WorkRating kind="TASK"'),
             "POST /api/obligations/[x]/rating/later": notHere('<WorkRating kind="TASK"'),
             // Its place, when its details are edited.
@@ -264,8 +266,8 @@ const SCREENS: Record<string, Screen> = {
                 gates: ["const mayAskTime = can('obligations.ask_time') && !!isOnIt && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
             "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
-            "POST /api/obligations/[x]/rating": RATE_OBLIGATION,
-            "POST /api/obligations/[x]/rating/later": RATE_OBLIGATION,
+            "POST /api/obligations/[x]/rating": rateWork("obligations.rate"),
+            "POST /api/obligations/[x]/rating/later": rateWork("obligations.rate", true),
             "POST /api/tasks/[x]/rating": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/tasks/[x]/rating/later": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/upload": ANYONE,

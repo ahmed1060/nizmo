@@ -45,6 +45,7 @@ export const GET = withStandardHandler(async (req, session) => {
             taskCheckInsCount: true,
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true,
+            taskRatingOptional: true, obligationRatingOptional: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             receiptsAsked: true, receiptFrom: true,
         },

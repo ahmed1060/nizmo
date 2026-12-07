@@ -4,6 +4,7 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
+import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
 import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
@@ -358,11 +359,12 @@ export class ObligationService {
         const userName = session.user.name
 
         return await prisma.$transaction(async (tx) => {
+            if (status === "APPROVED") await lockRatingApproval(tx, "OBLIGATION", id)
             // Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const current = await tx.obligation.findUnique({
                 where: { id },
-                include: { assignees: true, company: { select: { timezone: true } } }
+                include: { assignees: true, company: { select: { timezone: true, obligationRatingOptional: true } } }
             })
             if (!current) throw new Error("OBLIGATION_NOT_FOUND")
 
@@ -467,7 +469,8 @@ export class ObligationService {
 
             // 4. Update Data Preparation. Approved, it's rated work, and waits for
             // its rating (§7.6); rejected, or moved back, it isn't.
-            const newStatus = status === 'APPROVED' ? 'AWAITING_RATING' : sentBack ? 'IN_PROGRESS' : status
+            const optionalCompletion = status === 'APPROVED' && !!current.company?.obligationRatingOptional
+            const newStatus = status === 'APPROVED' ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack ? 'IN_PROGRESS' : status
             const newRatingDue = status === 'APPROVED' ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
@@ -481,6 +484,7 @@ export class ObligationService {
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
+                ...(optionalCompletion ? { completedUnratedAt: now } : newRatingDue === false && { completedUnratedAt: null }),
                 ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
                 // Why, when and by whom it was rejected; approved, that goes.
                 ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),
@@ -533,7 +537,8 @@ export class ObligationService {
             }
 
             // 6. Notifications (Centralized)
-            if (['APPROVED', 'REJECTED'].includes(status)) {
+            if (optionalCompletion) await tellCompletedUnrated(tx, 'OBLIGATION', [updated])
+            else if (['APPROVED', 'REJECTED'].includes(status)) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(
                     updated.assignees.map((a: any) => a.id),
@@ -696,6 +701,7 @@ export class ObligationService {
                 data: {
                     status: 'IN_PROGRESS',
                     ratingDue: false,
+                    completedUnratedAt: null,
                     lastStatusUpdateBy: `SUPER_ADMIN ${userName}`
                 }
             })

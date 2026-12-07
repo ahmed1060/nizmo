@@ -1,3 +1,4 @@
+import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -103,7 +104,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     }
 
     // Apply Filters from searchParams
-    if (searchParams.status) {
+    if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    else if (searchParams.status) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless
         // zero-match a plain String column gave a garbage filter value.
@@ -144,7 +146,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, deadline: true, extendedTo: true,
+        id: true, title: true, status: true, completedUnratedAt: true, deadline: true, extendedTo: true,
         createdAt: true, updatedAt: true, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
