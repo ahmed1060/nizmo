@@ -5528,6 +5528,8 @@ export const en = {
         audit_field_taxUpdateEmails: "Email when the tax position is updated",
         audit_field_entryId: "Entry",
         audit_field_balance: "Balance",
+        audit_field_runningBefore: "Running custody before",
+        audit_field_runningAfter: "Running custody after",
         audit_field_avatar: "Picture",
         audit_field_baseDayOffCredit: "Yearly day-off credit",
         audit_field_baseRole: "Kind of role",

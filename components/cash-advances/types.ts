@@ -51,4 +51,4 @@ export type AdvanceClient = { id: string; name: string; nameAr?: string | null }
 export type Owed = { count: number; amount: number; digest: string }
 
 /** Whose advance a dialog records on, named in the page's language, and what they hold. */
-export type AdvancePerson = { id: string; name: string; balance: number }
+export type AdvancePerson = { id: string; name: string; balance: number; running?: number }

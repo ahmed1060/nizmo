@@ -276,7 +276,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
 
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: advance.person.id, name: whose, balance: recording === 'SETTLED' ? advance.running : advance.balance } : null}
+                    person={recording ? { id: advance.person.id, name: whose, balance: advance.balance, running: advance.running } : null}
                     kind={recording ?? 'GIVEN'}
                     today={advance.today}
                     onClose={() => setRecording(null)}

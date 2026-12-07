@@ -5502,6 +5502,8 @@ export const ar = {
         audit_field_taxUpdateEmails: "بريد عند تحديث الموقف الضريبي",
         audit_field_entryId: "الحركة",
         audit_field_balance: "الرصيد",
+        audit_field_runningBefore: "رصيد العهدة الجاري قبل التسوية",
+        audit_field_runningAfter: "رصيد العهدة الجاري بعد التسوية",
         audit_field_avatar: "الصورة",
         audit_field_baseDayOffCredit: "رصيد الإجازات السنوي",
         audit_field_baseRole: "نوع الدور",

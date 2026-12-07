@@ -83,7 +83,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         : clientChoices(offered?.data?.clients ?? [], locale)
 
     useAdjustOnChange([person?.id, kind], () => {
-        setAmount(kind === 'SETTLED' && person && person.balance < 0 ? (-person.balance).toFixed(2) : '')
+        const snapshot = person?.running ?? person?.balance ?? 0
+        setAmount(kind === 'SETTLED' && snapshot < 0 ? (-snapshot).toFixed(2) : '')
         setSettlementId(null)
         setDirection('add'); setDate(today); setNote(''); setPhoto(null); setUploaded(null); setPayOwed('no')
         setForKind('any'); setForId(''); setFrom(''); setChosen(null)
@@ -92,10 +93,14 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     // A return or a correction is on the part picked: the running balance, or what's for a task or a client.
     const parts = partsToPick(held, from, chosen)
     const picked = parts.find(part => heldPartKey(part) === from)
+    const earmarking = kind === 'GIVEN' && forKind !== 'any'
+    const earmarked = earmarking ? held.find(part => heldPartKey(part) === `${forKind}:${forId}`) : undefined
     // As the server says now, once it's answered: the list's row may be older.
-    const balance = kind === 'GIVEN' ? about?.data?.balance ?? person?.balance ?? 0 : picked ? picked.amount : about?.data?.running ?? person?.balance ?? 0
-    const balanceLabel = kind === 'GIVEN' || parts.length === 0 ? t('advances_col_balance')
-        : picked ? t('advances_for_name').replace('{name}', partName(picked)) : t('advances_running')
+    const running = about?.data?.running ?? person?.running ?? person?.balance ?? 0
+    const balance = earmarking ? earmarked?.amount ?? 0 : picked?.amount ?? running
+    const selectedPart = earmarked ?? picked
+    const balanceLabel = selectedPart ? t('advances_for_name').replace('{name}', partName(selectedPart))
+        : earmarking || (!parts.length && kind !== 'SETTLED') ? t('advances_col_balance') : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
     const after = signed === null ? null : kind === 'SETTLED' ? settlementBalanceAfter(balance, signed) : balanceAfter(balance, signed)

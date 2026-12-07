@@ -187,7 +187,7 @@ export default function CashAdvancesList() {
             {/* What's recorded here is the person's own change: not tinted. */}
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: recording.holder.id, name: named(recording.holder), balance: recording.kind === 'SETTLED' ? recording.holder.running : recording.holder.balance } : null}
+                    person={recording ? { id: recording.holder.id, name: named(recording.holder), balance: recording.holder.balance, running: recording.holder.running } : null}
                     kind={recording?.kind ?? 'GIVEN'}
                     today={result?.data?.today}
                     onClose={() => setRecording(null)}
