@@ -149,6 +149,7 @@ export const PERMISSIONS = {
     "tasks.pay":                { code: 21, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: MOVES_MONEY },
     "tasks.penalize":           { code: 22, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], highRisk: "Affects pay" },
     // Rating a task's people once it's done, which gives their points (LATER_CHANGES_PLAN.md §7.6).
+    "tasks.revert": { code: 111, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], notOnOwn: true },
     "tasks.rate":               { code: 99, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"] },
     // The company's saved lists of cost names and task titles (CLIENTS_PLAN.md
     // §5.7): adding a name to one, as "+ Add" does, and changing them, split
@@ -180,6 +181,7 @@ export const PERMISSIONS = {
     "obligations.approve":      { code: 77, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.delete":       { code: 78, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // Rating an obligation's people once it's done, as tasks.rate (LATER_CHANGES_PLAN.md §7.6).
+    "obligations.revert": { code: 112, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"], notOnOwn: true },
     "obligations.rate":         { code: 100, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // A client's records (CLIENTS_PLAN.md §0.2) are a shared notebook as much
     // as a register, so adding to them is its own right, apart from renaming
@@ -476,7 +478,8 @@ export type Permission = keyof typeof PERMISSIONS
  */
 // 25 is reserved by §7.32, which precedes employee appraisal in the merge order.
 // 26: employees.view_appraisal (code 110, LATER_CHANGES_PLAN.md §7.38).
-export const CATALOGUE_VERSION = 26
+// 27: tasks.revert and obligations.revert (codes 111 and 112, §7.37).
+export const CATALOGUE_VERSION = 27
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

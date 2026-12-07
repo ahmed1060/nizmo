@@ -5,6 +5,7 @@ import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
 import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
+import { canReopenStatus, mayReopen, readReopenDetails, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
@@ -402,6 +403,8 @@ export class ObligationService {
             if (status && (['APPROVED', 'REJECTED'].includes(status) || decided) && !isApprover) {
                 throw new Error("ONLY_MANAGERS_DECIDE")
             }
+            // The dedicated action applies the scoped grant, reason and audit.
+            if (status === 'IN_PROGRESS' && canReopenStatus(current.status)) throw new Error("WORK_REVERT_ACTION_REQUIRED")
             // Waiting for its rating, only the rating completes it.
             if (status === 'COMPLETED' && current.status === 'AWAITING_RATING') throw new Error("OBLIGATION_AWAITING_RATING")
             // And it waits for one only by being approved, which makes it rated
@@ -670,79 +673,66 @@ export class ObligationService {
     /**
      * Reverts an obligation to IN_PROGRESS.
      */
-    static async revert(id: string, session: any) {
-        const userId = session.user.id
-        const userName = session.user.name
+    static async revert(id: string, session: any, input: ReopenInput) {
+        const actor = session.user
+        const superAdmin = actor.role === 'SUPER_ADMIN'
 
-        return await prisma.$transaction(async (tx) => {
-            const obligation = await (tx.obligation as any).findUnique({
+        return await prisma.$transaction(async tx => {
+            // Check payment, permissions, status and ratings on the same
+            // version that will move back. Payment and rating take this lock.
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+            const work = await tx.obligation.findUnique({
                 where: { id },
-                include: { assignees: { select: { id: true } } }
-            }) as any
-
-            if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
-
-            // Security: Company Isolation
-            if (session.user.role !== 'SUPER_ADMIN') {
-                if (obligation.companyId !== (session.user as any).companyId) {
-                    throw new Error("ACCESS_DENIED")
-                }
+                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true } } },
+            })
+            if (!work) throw new Error(superAdmin ? "OBLIGATION_NOT_FOUND" : "WORK_REVERT_NOT_ALLOWED")
+            if (!mayReopen((permission, target) => can(actor, permission, target), "obligations.revert", work)) {
+                throw new Error("WORK_REVERT_NOT_ALLOWED")
             }
-            if (!['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)) {
-                throw new Error(`CANNOT_REVERT_STATUS_${obligation.status}`)
+            if (!canReopenStatus(work.status)) throw new Error("WORK_REVERT_STATUS")
+            const { reason, days } = readReopenDetails(input, work)
+            const assignees = work.assignees.map(a => a.id)
+            const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
+            if (work.ratingDue) await RatingService.takeBack(tx, "OBLIGATION", id)
+            if (pointsDeducted > 0) {
+                await tx.user.updateMany({
+                    where: { id: { in: assignees } },
+                    data: { totalDifficultyPoints: { decrement: pointsDeducted } },
+                })
             }
 
-            // The points it gave go back: by the old way, its typed points; rated work, each rating's (§7.6).
-            const pointDeduction = holdsTypedPoints(obligation.status, obligation.ratingDue) ? obligation.difficulty : 0
-            if (obligation.ratingDue) await RatingService.takeBack(tx, 'OBLIGATION', id)
-
-            const updatedObligation = await tx.obligation.update({
+            const updated = await tx.obligation.update({
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
                     ratingDue: false,
                     completedUnratedAt: null,
-                    lastStatusUpdateBy: `SUPER_ADMIN ${userName}`
-                }
+                    lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
+                },
+            })
+            const extendedTo = days === null ? null : await extendLocked(tx, { ...work, status: updated.status }, {
+                days, reason, actorId: actor.id, superAdmin, quiet: assignees,
             })
 
-            if (pointDeduction > 0) {
-                const assigneeIds = obligation.assignees.map((a: any) => a.id)
-                await tx.user.updateMany({
-                    where: { id: { in: assigneeIds } },
-                    data: {
-                        totalDifficultyPoints: {
-                            decrement: pointDeduction
-                        }
-                    }
-                })
-            }
-
-            // Through the same notifications as the rest (§7.33, 33a).
             const { NotificationService } = await import("./notification.service")
-            await NotificationService.notifyMany(
-                obligation.assignees.map((a: any) => a.id),
-                'OBLIGATION_REVERTED',
-                { key: 'notice_obligation_reverted', params: { title: obligation.title } },
-                obligation.id,
-                tx
-            )
+            await NotificationService.notifyMany(assignees, 'OBLIGATION_REVERTED',
+                { key: 'notice_work_sent_back', params: { title: work.title, reason } }, id, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log('REVERT_OBLIGATION', 'OBLIGATION', obligation.id, {
+            await AuditLogService.log('REVERT_OBLIGATION', 'OBLIGATION', id, {
                 tx,
-                superAdminId: session.user.role === 'SUPER_ADMIN' ? userId : null,
-                userId: session.user.role !== 'SUPER_ADMIN' ? userId : null,
+                superAdminId: superAdmin ? actor.id : null,
+                userId: superAdmin ? null : actor.id,
                 details: {
-                    oldStatus: obligation.status,
-                    newStatus: 'IN_PROGRESS',
-                    pointsDeducted: pointDeduction
-                }
+                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
+                },
             })
 
-            return updatedObligation
+            return extendedTo === null ? updated : await tx.obligation.findUniqueOrThrow({ where: { id } })
         })
     }
+
     /**
      * Processes recurrent obligations and creates the next instance if due.
      * This is intended to be called by a cron job.

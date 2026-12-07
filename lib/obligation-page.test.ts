@@ -17,11 +17,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh:
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: () => "Obligations" }) }))
-const viewer = { sees: true, manages: true, reach: "COMPANY" as "COMPANY" | "TEAM", without: new Set<string>() }
+const viewer = { sees: true, manages: true, reverts: false, reach: "COMPANY" as "COMPANY" | "TEAM", without: new Set<string>() }
 vi.mock("@/lib/useCan", () => ({
     useCan: () => ({
         can: (p: string) => viewer.without.has(p) ? false : p === "obligations.view" ? viewer.sees
             // Each part of obligations.manage (PR 367), and moving one along apart from reassigning it (§7.33, 33c-1).
+            : p === "obligations.revert" ? viewer.reverts
             : ["obligations.create", "obligations.edit", "obligations.move", "obligations.approve", "obligations.delete"].includes(p) ? viewer.manages : false,
         companyWide: () => viewer.reach === "COMPANY",
         scope: () => viewer.reach,
@@ -42,11 +43,11 @@ type Who = "manager" | "assignee" | "superAdmin"
 async function page(o: ReturnType<typeof obligation>, who: Who = "manager", rating: RatingPage | null = null) {
     viewer.sees = who !== "assignee"
     viewer.manages = who !== "assignee"
+    viewer.reverts = who === "superAdmin"
     viewer.reach = "COMPANY"
     const { default: ObligationDetailClient } = await import("@/app/(dashboard)/dashboard/obligations/[id]/client")
     return renderToStaticMarkup(h(ObligationDetailClient, {
         obligation: o, now: NOW,
-        userRole: who === "superAdmin" ? "SUPER_ADMIN" : who === "assignee" ? "EMPLOYEE" : "ADMIN",
         userId: who === "assignee" ? mona.id : "admin", userName: "Hana Saad",
         creator: { firstName: "Hana", lastName: "Saad" }, creatorUnknown: false,
         rating,

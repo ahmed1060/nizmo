@@ -69,7 +69,7 @@ describe("an obligation's page", () => {
     }
     const page = async (locale: "en" | "ar", fields: object = {}) => {
         const { default: ObligationDetailClient } = await import("@/app/(dashboard)/dashboard/obligations/[id]/client")
-        return render(h(ObligationDetailClient, { obligation: { ...obligation, ...fields }, now: NOW, userRole: "ADMIN", userId: "admin", userName: "Admin", creator: OMAR, creatorUnknown: false }), locale)
+        return render(h(ObligationDetailClient, { obligation: { ...obligation, ...fields }, now: NOW, userId: "admin", userName: "Admin", creator: OMAR, creatorUnknown: false }), locale)
     }
 
     it("names who it's for, and who assigned it, in the page's language", async () => {
