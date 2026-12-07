@@ -276,8 +276,8 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         const o = await Obligations.create(made("Made-up revert", ["e1"]), AMAL)
         await db.query(`UPDATE "Obligation" SET status = 'REJECTED' WHERE id = $1`, [o.id])
         await db.query(`DELETE FROM "Notification"`)
-        await Obligations.revert(o.id, { user: { id: "sa", role: "SUPER_ADMIN", companyId: null, name: "Sam" } })
-        expect(await told(o.id)).toEqual(["e1 OBLIGATION_REVERTED notice_obligation_reverted"])
+        await Obligations.revert(o.id, { user: { id: "sa", role: "SUPER_ADMIN", companyId: null, name: "Sam" } }, { reason: "More work needed" })
+        expect(await told(o.id)).toEqual(["e1 OBLIGATION_REVERTED notice_work_sent_back"])
     })
 
     it("counts those waiting for approval within reach, and lists one's open ones only", async () => {

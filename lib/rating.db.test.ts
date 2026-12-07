@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
+import { encodeGrants } from "./permissions/grants"
 import { withGrants } from "./permissions/test-actors"
 
 /**
@@ -323,6 +324,80 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         }, 30_000)
     })
 
+    describe("return to in progress", () => {
+        const reason = "The report needs corrections"
+        const lead = { user: { ...LEADER.user, grants: encodeGrants({ "tasks.revert": "TEAM", "obligations.revert": "TEAM" }) } }
+        const manager = { user: { ...ADMIN.user, grants: encodeGrants({ "tasks.revert": "COMPANY", "obligations.revert": "COMPANY" }) } }
+
+        it("checks task scope, assignees and paid shares under the work lock", async () => {
+            await task("return-task", ["e1"])
+            await task("return-mixed", ["e1", "e3"], { status: "COMPLETED" })
+            await task("return-own", ["a1"], { status: "COMPLETED" })
+            await task("return-paid", ["e1", "e2"], { status: "APPROVED", cost: 20 })
+            await task("return-cross", ["o1"], { status: "COMPLETED", companyId: "c2" })
+            try {
+                await db.query(`UPDATE "Task" SET "memberPaymentStatus" = '{"e1":"PAID","e2":"PENDING_PAYMENT"}' WHERE id = 'return-paid'`)
+                await Tasks.review("return-task", ADMIN, { status: "APPROVED" })
+                const before = await points("e1")
+                await Rating.rate("TASK", "return-task", ADMIN, [good("e1", 8)])
+                expect(await refusal(Tasks.revert("return-task", ADMIN, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                expect(await refusal(Tasks.revert("return-task", lead, { reason: "  " }))).toBe("WORK_REVERT_REASON_NEEDED")
+                expect(await refusal(Tasks.revert("return-task", lead, { reason, days: 2 }))).toBe("NOT_PAST_DEADLINE")
+                expect(await refusal(Tasks.revert("return-mixed", lead, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                expect(await refusal(Tasks.revert("return-own", manager, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                expect(await refusal(Tasks.revert("return-cross", manager, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                expect(await refusal(Tasks.revert("return-paid", lead, { reason }))).toBe("WORK_REVERT_TASK_PAID")
+
+                await db.query(`UPDATE "Task" SET deadline = now() - interval '6 day' WHERE id = 'return-task'`)
+                const { deadline } = (await prisma.task.findUniqueOrThrow({ where: { id: "return-task" } }))
+                route.session = lead
+                const { POST } = await import("@/app/api/tasks/[id]/revert/route")
+                const request = () => POST(new Request("http://localhost/api/tasks/return-task/revert", {
+                    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: `  ${reason}  `, days: 2 }),
+                }), { params: Promise.resolve({ id: "return-task" }) })
+                expect((await request()).status).toBe(200)
+                expect((await request()).status).toBe(409)
+                const saved = await prisma.task.findUniqueOrThrow({ where: { id: "return-task" } })
+                expect(saved).toMatchObject({ status: "IN_PROGRESS", deadline, ratingDue: false, ratingOptional: false, lastStatusUpdateBy: "TEAM_LEADER TEAM_LEADER t1" })
+                expect(saved.extendedTo!.getTime()).toBeGreaterThan(Date.now())
+                expect(await points("e1")).toEqual(before)
+                expect(await prisma.workRating.count({ where: { taskId: saved.id } })).toBe(0)
+                expect(await prisma.notification.findMany({ where: { relatedId: saved.id, type: "TASK_REVERTED" } })).toMatchObject([
+                    { userId: "e1", messageKey: "notice_work_sent_back", messageParams: { title: saved.title, reason } },
+                ])
+                expect(await prisma.auditLog.findMany({ where: { entityId: saved.id, action: "REVERT_TASK" } })).toMatchObject([
+                    { userId: "t1", details: { reason, to: saved.extendedTo!.toISOString() } },
+                ])
+            } finally {
+                await db.query(`DELETE FROM "Task" WHERE id LIKE 'return-%'`)
+            }
+        })
+
+        it("keeps the next repeat and requires the scoped, reasoned action for obligations", async () => {
+            await obligation("return-obligation", ["e2"], { recurrence: "DAILY", status: "PENDING_CONFIRMATION" })
+            await obligation("return-repeat", ["e2"], { recurrence: "DAILY", status: "PENDING" })
+            await obligation("return-own-obligation", ["a1"], { status: "PENDING_CONFIRMATION" })
+            try {
+                await db.query(`UPDATE "Obligation" SET "repeatOfId" = 'return-obligation' WHERE id = 'return-repeat'`)
+                expect(await refusal(Obligations.update("return-obligation", { status: "IN_PROGRESS" }, ADMIN))).toBe("WORK_REVERT_ACTION_REQUIRED")
+                expect(await refusal(Obligations.revert("return-obligation", ADMIN, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                expect(await refusal(Obligations.revert("return-own-obligation", manager, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
+                const before = await prisma.obligation.findUniqueOrThrow({ where: { id: "return-obligation" } })
+                const saved = await Obligations.revert("return-obligation", lead, { reason })
+                expect(saved).toMatchObject({ status: "IN_PROGRESS", deadline: before.deadline, extendedTo: before.extendedTo })
+                expect(await prisma.obligation.findUniqueOrThrow({ where: { id: "return-repeat" } })).toMatchObject({ repeatOfId: saved.id })
+                expect(await prisma.notification.findMany({ where: { relatedId: saved.id, type: "OBLIGATION_REVERTED" } })).toMatchObject([
+                    { userId: "e2", messageKey: "notice_work_sent_back", messageParams: { title: saved.title, reason } },
+                ])
+                await Obligations.update(saved.id, { status: "APPROVED" }, ADMIN)
+                expect(await stillToRecur(prisma, { id: saved.id })).toEqual([])
+
+            } finally {
+                await db.query(`DELETE FROM "Obligation" WHERE id LIKE 'return-%'`)
+            }
+        })
+    })
+
     describe("a task", () => {
         it("approved with nothing to pay waits for its rating, with no points given yet", async () => {
             await task("free", ["e1"], { difficulty: 5 })
@@ -471,7 +546,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
 
         it("reverted by the Super Admin, takes back the points its ratings gave", async () => {
             const before = await points("e1", "e2")
-            await Tasks.revert("team", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            await Tasks.revert("team", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await taskOf("team")).toMatchObject({ status: "IN_PROGRESS", due: false })
             const after = await points("e1", "e2")
             expect(after.map(r => Number(r.split(" ")[1]))).toEqual(before.map(r => Number(r.split(" ")[1]) - 8))
@@ -482,7 +557,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await task("back", ["e1"])
             await Tasks.review("back", ADMIN, { status: "APPROVED" })
             await Rating.later("TASK", "back", ADMIN)
-            await Tasks.revert("back", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            await Tasks.revert("back", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await taskOf("back")).toMatchObject({ status: "IN_PROGRESS", due: false })
             expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'back'`)).rows[0].n).toBe(0)
         })
@@ -498,7 +573,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 await rater.query("BEGIN")
                 await rater.query(`SELECT 1 FROM "Task" WHERE id = 'held' FOR UPDATE`)
                 let done = false
-                const taking = Tasks.revert("held", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }).then(() => { done = true })
+                const taking = Tasks.revert("held", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" }).then(() => { done = true })
                 await new Promise(r => setTimeout(r, 400))
                 expect(done).toBe(false)
                 await rater.query(`INSERT INTO "WorkRating"(id, "taskId", "userId", points, tags, "ratedById") VALUES ('wr-held', 'held', 'e3', 7, ARRAY['ON_TIME'], 'a1')`)
@@ -557,7 +632,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         it("moved back once approved, isn't rated work any more", async () => {
             await obligation("undo", ["e3"])
             await Obligations.update("undo", { status: "APPROVED" }, ADMIN)
-            await Obligations.update("undo", { status: "IN_PROGRESS" }, ADMIN)
+            await Obligations.revert("undo", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await obligationOf("undo")).toEqual({ status: "IN_PROGRESS", due: false })
         })
 
@@ -568,7 +643,11 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 await Obligations.update(id, { status: "APPROVED" }, ADMIN)
                 const before = await points("e3")
                 await Rating.rate("OBLIGATION", id, ADMIN, [good("e3", 7)])
-                await Obligations.update(id, { status: to, ...(to === "REJECTED" && { rejectionReason: "Not right yet" }) }, ADMIN)
+                if (to === "IN_PROGRESS") {
+                    await Obligations.revert(id, { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
+                } else {
+                    await Obligations.update(id, { status: to, ...(to === "REJECTED" && { rejectionReason: "Not right yet" }) }, ADMIN)
+                }
                 expect(await obligationOf(id)).toEqual({ status: saved, due: false })
                 expect(await points("e3")).toEqual(before)
                 expect((await db.query(`SELECT 1 FROM "WorkRating" WHERE "obligationId" = $1`, [id])).rows).toHaveLength(0)
@@ -615,7 +694,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
 
         it("reverted, takes back the points its ratings gave", async () => {
             const before = await points("e1")
-            await Obligations.revert("vat", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } })
+            await Obligations.revert("vat", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await obligationOf("vat")).toEqual({ status: "IN_PROGRESS", due: false })
             expect(Number((await points("e1"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) - 8)
         })

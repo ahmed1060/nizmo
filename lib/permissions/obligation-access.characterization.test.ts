@@ -47,7 +47,7 @@ const ON_OBLIGATION: [string, string, (o: string) => Promise<Response>][] = [
     ["approve",           "COMPLETED",   async o => (await route()).PUT(withBody("PUT", `/api/obligations/${o}`, { status: "APPROVED" }), P(o))],
     ["reassign",          "IN_PROGRESS", async o => (await route()).PUT(withBody("PUT", `/api/obligations/${o}`, { assigneeIds: ["loner"] }), P(o))],
     ["delete",            "IN_PROGRESS", async o => (await route()).DELETE(new Request(url(`/api/obligations/${o}`), { method: "DELETE" }), P(o))],
-    ["revert",            "APPROVED",    async o => (await import("@/app/api/obligations/[id]/revert/route")).POST(withBody("POST", `/api/obligations/${o}/revert`, {}), P(o))],
+    ["revert",            "APPROVED",    async o => (await import("@/app/api/obligations/[id]/revert/route")).POST(withBody("POST", `/api/obligations/${o}/revert`, { reason: "More work needed" }), P(o))],
 ]
 
 /** Observed. Columns: Super Admin, Admin (c1), Admin (c2), Team Leader (leads emp), Employee (emp). */

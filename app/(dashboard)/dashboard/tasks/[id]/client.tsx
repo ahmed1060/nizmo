@@ -21,6 +21,8 @@ import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/sessi
 import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useLive } from '@/components/LiveUpdates'
+import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
+import { canReopenStatus, hasPaidTaskCosts, mayReopen } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
@@ -172,7 +174,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
     const [itemToDelete, setItemToDelete] = useState<{ type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string } | null>(null)
     const [locationToDelete, setLocationToDelete] = useState<{ index?: number, date?: string } | null>(null)
-    const [isReverting, setIsReverting] = useState(false)
     const action = useBusyAction()
 
     const router = useRouter()
@@ -210,6 +211,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const clock = useDeadlineClock(deadlineAt, now)
     const isOverdue = deadlineAt < clock && ['PENDING', 'IN_PROGRESS'].includes(task.status)
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-2).
+    const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && canReopenStatus(task.status) && !hasPaidTaskCosts(task)
     const mayExtendThis = can('tasks.extend')
         && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(task, new Date(clock))
@@ -791,30 +793,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
-    const handleRevert = async () => {
-        setIsReverting(true)
-        try {
-            const res = await fetch(`/api/tasks/${task.id}/revert`, { method: 'POST' })
-            if (!res.ok) {
-                if (res.status === 401) {
-                    showToast(SESSION_EXPIRED_MESSAGE, 'error')
-                    redirectAfterSessionExpiry(router)
-                    return
-                }
-                const data = await res.json().catch(() => ({}))
-                throw new Error(data.error || 'Revert failed')
-            }
-            showToast(t('task_reverted_success'), 'success')
-            router.refresh()
-        } catch (e: any) {
-            console.error(e)
-            showToast(e.message || t('failed_revert_task'), 'error')
-        } finally {
-            setIsReverting(false)
-            setShowRevertConfirm(false)
-        }
-    }
-
     const handleDeleteItem = (type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string) => {
         setItemToDelete({ type, itemId })
     }
@@ -887,7 +865,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         ...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
             ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t('mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
             : []),
-        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'
+        ...(mayReturnToProgress
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).
@@ -1137,11 +1115,10 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 setLocationToDelete={setLocationToDelete}
                 onConfirmDeleteLocation={confirmDeleteLocation}
 
-                showRevertConfirm={showRevertConfirm}
-                setShowRevertConfirm={setShowRevertConfirm}
-                onRevert={() => action.run('revert', handleRevert)}
-                isReverting={isReverting}
             />
+            {mayReturnToProgress && showRevertConfirm && <ReturnToProgressDialog kind="task" item={task}
+                revertUrl={() => `/api/tasks/${task.id}/revert`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
+                onClose={() => setShowRevertConfirm(false)} />}
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
             {mayExtendThis && extending && (
                 <ExtendDeadlineDialog item={task} endpoint={() => `/api/tasks/${task.id}/extend`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}

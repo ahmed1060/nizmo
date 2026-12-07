@@ -36,11 +36,6 @@ interface TaskConfirmModalsProps {
     setLocationToDelete: (v: null) => void
     onConfirmDeleteLocation: () => Promise<void>
 
-    // Revert to in-progress
-    showRevertConfirm: boolean
-    setShowRevertConfirm: (v: boolean) => void
-    onRevert: () => void
-    isReverting: boolean
 }
 
 export default function TaskConfirmModals({
@@ -49,7 +44,6 @@ export default function TaskConfirmModals({
     showSubmitConfirm, setShowSubmitConfirm, onConfirmSubmit,
     itemToDelete, setItemToDelete, onConfirmDeleteItem,
     locationToDelete, setLocationToDelete, onConfirmDeleteLocation,
-    showRevertConfirm, setShowRevertConfirm, onRevert, isReverting,
 }: TaskConfirmModalsProps) {
     const { t } = useLanguage()
     const action = useBusyAction()
@@ -124,17 +118,6 @@ export default function TaskConfirmModals({
                 <p>{t('delete_location_warning')}</p>
             </Dialog>
 
-            <Dialog
-                open={showRevertConfirm}
-                onClose={() => setShowRevertConfirm(false)}
-                title={t('return_to_in_progress')}
-                actions={<>
-                    <Button onClick={() => setShowRevertConfirm(false)}>{t('cancel')}</Button>
-                    <Button variant="primary" onClick={onRevert} busy={isReverting}>{t('return_to_in_progress')}</Button>
-                </>}
-            >
-                <p>{t('task_revert_body')}</p>
-            </Dialog>
         </>
     )
 }

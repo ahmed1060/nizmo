@@ -4066,6 +4066,11 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
+The same action handles Super Admin and delegated returns. It requires a
+reason and checks every assignee under the record lock, along with any
+paid task shares. If extra days are given, the existing deadline extension
+records them in the same transaction.
+
 ### 7.38 Employee appraisal, a performance score (Decided)
 
 The owner, 3 December: "each employee gets (the tasks and obligations that

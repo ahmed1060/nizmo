@@ -20,6 +20,7 @@ import { isTeamWork } from "@/lib/security"
 import { isReviewed } from "@/lib/task-reviewed"
 import { statusAfterApproval, holdsTypedPoints, isApproved } from "@/lib/rating"
 import { lockRatingApproval, paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
+import { canReopenStatus, hasPaidTaskCosts, mayReopen, readReopenDetails, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
@@ -1120,66 +1121,62 @@ export class TaskService {
     /**
      * Reverts a task to IN_PROGRESS.
      */
-    static async revert(id: string, session: any) {
-        const userId = session.user.id
-        const userName = session.user.name
+    static async revert(id: string, session: any, input: ReopenInput) {
+        const actor = session.user
+        const superAdmin = actor.role === 'SUPER_ADMIN'
 
-        return await prisma.$transaction(async (tx) => {
-            const task = await (tx.task as any).findUnique({
+        return await prisma.$transaction(async tx => {
+            // Check payment, permissions, status and ratings on the same
+            // version that will move back. Payment and rating take this lock.
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
+            const work = await tx.task.findUnique({
                 where: { id },
-                include: { assignees: { select: { id: true } } }
-            }) as any
-
-            if (!task) throw new Error("TASK_NOT_FOUND")
-
-            // Security: Company Isolation
-            if (session.user.role !== 'SUPER_ADMIN') {
-                if (task.companyId !== session.user.companyId) {
-                    throw new Error("ACCESS_DENIED")
-                }
-            }
-            if (!['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status)) {
-                throw new Error(`CANNOT_REVERT_STATUS_${task.status}`)
-            }
-            if (task.paymentStatus !== 'PENDING_PAYMENT') throw new Error("TASK_ALREADY_PAID")
-
-            // The points it gave go back: by the old way, its typed points; rated work, each rating's (§7.6).
-            const pointDeduction = holdsTypedPoints(task.status, task.ratingDue) ? task.difficulty : 0
-            if (task.ratingDue) await RatingService.takeBack(tx, 'TASK', id)
-
-            const updatedTask = await tx.task.update({
-                where: { id },
-                data: { status: 'IN_PROGRESS', ratingDue: false, ratingOptional: false, completedUnratedAt: null, lastStatusUpdateBy: `SUPER_ADMIN ${userName}` }
+                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true } } },
             })
-
-            if (pointDeduction > 0) {
-                const assigneeIds = task.assignees.map((a: any) => a.id)
+            if (!work) throw new Error(superAdmin ? "TASK_NOT_FOUND" : "WORK_REVERT_NOT_ALLOWED")
+            if (!mayReopen((permission, target) => can(actor, permission, target), "tasks.revert", work)) {
+                throw new Error("WORK_REVERT_NOT_ALLOWED")
+            }
+            if (!canReopenStatus(work.status)) throw new Error("WORK_REVERT_STATUS")
+            if (hasPaidTaskCosts(work)) throw new Error("WORK_REVERT_TASK_PAID")
+            const { reason, days } = readReopenDetails(input, work)
+            const assignees = work.assignees.map(a => a.id)
+            const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
+            if (work.ratingDue) await RatingService.takeBack(tx, "TASK", id)
+            if (pointsDeducted > 0) {
                 await tx.user.updateMany({
-                    where: { id: { in: assigneeIds } },
-                    data: { totalDifficultyPoints: { decrement: pointDeduction } }
+                    where: { id: { in: assignees } },
+                    data: { totalDifficultyPoints: { decrement: pointsDeducted } },
                 })
             }
 
-            await tx.notification.createMany({
-                data: task.assignees.map((a: any) => ({
-                    userId: a.id,
-                    type: 'TASK_REVERTED',
-                    ...noticeRow({ key: 'notice_task_reverted', params: { title: task.title } }),
-                    relatedId: task.id
-                }))
+            const updated = await tx.task.update({
+                where: { id },
+                data: {
+                    status: 'IN_PROGRESS',
+                    ratingDue: false,
+                    ratingOptional: false,
+                    completedUnratedAt: null,
+                    lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
+                },
+            })
+            const extendedTo = days === null ? null : await extendTaskLocked(tx, { ...work, status: updated.status }, {
+                days, reason, actorId: actor.id, actorName: actor.name, superAdmin, quiet: assignees,
             })
 
-            const isSuperAdminEntity = await tx.superAdmin.findUnique({ where: { id: userId } })
-            // Audit Log (Centralized)
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(assignees, 'TASK_REVERTED',
+                { key: 'notice_work_sent_back', params: { title: work.title, reason } }, id, tx)
+
             const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log('REVERT_TASK', 'TASK', task.id, {
+            await AuditLogService.log('REVERT_TASK', 'TASK', id, {
                 tx,
-                superAdminId: isSuperAdminEntity ? userId : null,
-                userId: isSuperAdminEntity ? null : userId,
-                details: { oldStatus: task.status, newStatus: 'IN_PROGRESS', pointsDeducted: pointDeduction }
+                superAdminId: superAdmin ? actor.id : null,
+                userId: superAdmin ? null : actor.id,
+                details: { oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason, ...(extendedTo && { to: extendedTo.toISOString() }) },
             })
 
-            return updatedTask
+            return extendedTo === null ? updated : await tx.task.findUniqueOrThrow({ where: { id } })
         })
     }
 
