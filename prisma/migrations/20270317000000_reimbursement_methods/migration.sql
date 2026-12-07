@@ -12,4 +12,11 @@ UPDATE "TaskCost" AS cost
 SET "payableAt" = task."updatedAt"
 FROM "Task" AS task
 WHERE cost."taskId" = task.id
-  AND task.status IN ('APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED');
+  AND (
+      task.status IN ('APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED')
+      OR EXISTS (
+          SELECT 1 FROM "AuditLog" AS review
+          WHERE review."entityType" = 'TASK' AND review."entityId" = task.id
+            AND review.action = 'REVIEW_TASK' AND review."createdAt" >= cost."createdAt"
+      )
+  );

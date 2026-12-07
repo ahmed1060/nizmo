@@ -306,4 +306,17 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         expect((await ledger()).rows).toEqual([{ taskCostId: "auto1", amount: "10.00" }])
     })
 
+
+    it("automatically queues a newly payable task cost when payslip is the only method", async () => {
+        await task("automatic-payslip", { e1: 22 }, {})
+        await db.query(`UPDATE "Task" SET status = 'PENDING_CONFIRMATION' WHERE id = 'automatic-payslip';
+            INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount)
+            VALUES ('auto-payroll', 'automatic-payslip', 'e1', 'Transport', 22);
+            UPDATE "Company" SET "reimbursementMethods" = ARRAY['PAYSLIP']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await TaskService.review("automatic-payslip", session, { status: "APPROVED" })
+        expect(await row("automatic-payslip")).toMatchObject({ task: "PENDING_PAYMENT" })
+        expect((await db.query(`SELECT "payWay", status, "payslipYear", "payslipMonth" FROM "Expense" WHERE "taskCostId" = 'auto-payroll'`)).rows)
+            .toMatchObject([{ payWay: "PAYSLIP", status: "APPROVED", payslipYear: expect.any(Number), payslipMonth: expect.any(Number) }])
+    })
+
 })

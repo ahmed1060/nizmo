@@ -686,7 +686,9 @@ export class TaskService {
         if (!['APPROVED', 'REJECTED', 'COMPLETED'].includes(status)) throw new Error("INVALID_REVIEW_STATUS")
 
         return await prisma.$transaction(async (tx) => {
-            const inCompany = (await tx.task.findUnique({ where: { id }, select: { companyId: true } }))?.companyId
+            const seed = await tx.task.findUnique({ where: { id }, select: { companyId: true } })
+            if (!seed) throw new Error("TASK_NOT_FOUND")
+            const inCompany = seed.companyId
             if (userRole !== "SUPER_ADMIN" && inCompany !== session.user.companyId) throw new Error("ACCESS_DENIED")
             const { autoReimburseNewTaskCosts, taskReimbursementMethod } = await import("./task-cost-automatic-payment")
             const automaticMethod = inCompany ? await taskReimbursementMethod(tx, inCompany) : null
