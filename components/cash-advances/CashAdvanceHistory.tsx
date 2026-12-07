@@ -31,6 +31,7 @@ const LIMIT = 20
 const KIND_LABEL: Record<EntryKind, TranslationKey> = {
     GIVEN: 'advances_kind_given', SPENT: 'advances_kind_spent', RETURNED: 'advances_kind_returned', CORRECTION: 'advances_kind_correction',
     DEBT: 'advances_kind_debt', MOVED: 'advances_kind_moved', TRANSFERRED: 'advances_kind_transferred',
+    SETTLED: 'advances_kind_settled',
 }
 
 type Advance = {
@@ -213,7 +214,8 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
     const giving = advance.canGive && (
         <>
             {advance.person.atWork && <Button variant="primary" icon={HandCoinsIcon} onClick={() => setRecording('GIVEN')}>{t('advances_give')}</Button>}
-            {advance.balance > 0 && <Button icon={ArrowUDownLeftIcon} onClick={() => setRecording('RETURNED')}>{t('advances_record_return')}</Button>}
+            {(advance.running > 0 || advance.held.length > 0) && <Button icon={ArrowUDownLeftIcon} onClick={() => setRecording('RETURNED')}>{t('advances_record_return')}</Button>}
+            {advance.running < 0 && <Button icon={HandCoinsIcon} onClick={() => setRecording('SETTLED')}>{t('advances_settle')}</Button>}
             <Button icon={SlidersHorizontalIcon} onClick={() => setRecording('CORRECTION')}>{t('advances_correct')}</Button>
         </>
     )
@@ -228,7 +230,8 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
             />
             <TotalTiles items={[
                 { label: t(mine ? 'advances_your_balance' : 'advances_col_balance'), value: money(advance.balance) },
-                ...(advance.held.length ? [{ label: t('advances_running'), value: money(advance.running) }] : []),
+                ...(advance.running < 0 ? [{ label: t('advances_company_owes'), value: money(-advance.running) }]
+                    : advance.held.length ? [{ label: t('advances_running'), value: money(advance.running) }] : []),
                 { label: t('advances_col_awaiting'), value: money(advance.awaiting), note: mine && advance.awaiting > 0 ? t('advances_awaiting_note') : undefined },
             ]} />
             {advance.held.length > 0 && (
@@ -273,7 +276,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
 
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: advance.person.id, name: whose, balance: advance.balance } : null}
+                    person={recording ? { id: advance.person.id, name: whose, balance: recording === 'SETTLED' ? advance.running : advance.balance } : null}
                     kind={recording ?? 'GIVEN'}
                     today={advance.today}
                     onClose={() => setRecording(null)}

@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker, Select, TextArea, TextInput } from '@/components/ui'
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, heldPartKey, partsToPick, refusalText, signedAmount, todayHere, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, heldPartKey, partsToPick, refusalText, settlementBalanceAfter, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
 import { clientName } from '@/lib/client-list'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
@@ -17,9 +17,9 @@ import type { TranslationKey } from '@/lib/translations'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AdvanceClient, AdvancePerson, HeldFor, Owed } from './types'
 
-const TITLE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give_title', RETURNED: 'advances_return_title', CORRECTION: 'advances_correct_title' }
-const SAVE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give', RETURNED: 'advances_record_return', CORRECTION: 'advances_save_correction' }
-const DONE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_given_done', RETURNED: 'advances_returned_done', CORRECTION: 'advances_corrected_done' }
+const TITLE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give_title', RETURNED: 'advances_return_title', CORRECTION: 'advances_correct_title', SETTLED: 'advances_settle_title' }
+const SAVE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give', RETURNED: 'advances_record_return', CORRECTION: 'advances_save_correction', SETTLED: 'advances_settle' }
+const DONE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_given_done', RETURNED: 'advances_returned_done', CORRECTION: 'advances_corrected_done', SETTLED: 'advances_settled_done' }
 
 /**
  * Give advance, Record return or Correction (CLIENTS_PLAN.md §7.3, §7.4):
@@ -52,6 +52,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     const { showToast } = useToast()
     const formId = useId()
     const [amount, setAmount] = useState('')
+    const [settlementId, setSettlementId] = useState<string | null>(null)
     const [direction, setDirection] = useState<'add' | 'take'>('add')
     const today = companyToday ?? todayHere()
     const [date, setDate] = useState(today)
@@ -82,7 +83,9 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         : clientChoices(offered?.data?.clients ?? [], locale)
 
     useAdjustOnChange([person?.id, kind], () => {
-        setAmount(''); setDirection('add'); setDate(today); setNote(''); setPhoto(null); setUploaded(null); setPayOwed('no')
+        setAmount(kind === 'SETTLED' && person && person.balance < 0 ? (-person.balance).toFixed(2) : '')
+        setSettlementId(null)
+        setDirection('add'); setDate(today); setNote(''); setPhoto(null); setUploaded(null); setPayOwed('no')
         setForKind('any'); setForId(''); setFrom(''); setChosen(null)
     })
 
@@ -95,10 +98,10 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         : picked ? t('advances_for_name').replace('{name}', partName(picked)) : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
-    const after = signed === null ? null : balanceAfter(balance, signed)
+    const after = signed === null ? null : kind === 'SETTLED' ? settlementBalanceAfter(balance, signed) : balanceAfter(balance, signed)
     const amountError = amount.trim() === '' ? undefined
         : signed === null ? t('advances_amount_invalid')
-            : after === null ? t(kind === 'RETURNED' ? 'advances_more_than_held' : 'advances_below_zero')
+            : after === null ? t(kind === 'SETTLED' ? 'advances_settle_amount_invalid' : kind === 'RETURNED' ? 'advances_more_than_held' : 'advances_below_zero')
                 : undefined
     const dateError = date && date > today ? t('advances_date_invalid') : undefined
     const noteError = note.length > CASH_ADVANCE_NOTE_MAX ? t('advances_note_too_long') : undefined
@@ -128,6 +131,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     }
 
     const send = async (person: AdvancePerson) => {
+        const requestId = kind === 'SETTLED' ? settlementId ?? crypto.randomUUID() : null
+        if (requestId && !settlementId) setSettlementId(requestId)
         try {
             const res = await fetch(`/api/cash-advances/${encodeURIComponent(person.id)}`, {
                 method: 'POST',
@@ -136,11 +141,13 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                     kind, amount: kind === 'CORRECTION' ? signed : Math.abs(signed!), date, note: note.trim() || null, photoUrl: kind === 'GIVEN' ? await photoUrl() : null,
                     forTaskId: kind === 'GIVEN' ? (forKind === 'task' ? forId : null) : picked?.forTask?.id ?? null,
                     forClientId: kind === 'GIVEN' ? (forKind === 'client' ? forId : null) : picked?.forClient?.id ?? null,
+                    ...(requestId && { settlementId: requestId, seenBalance: balance }),
                 }),
             })
             const answer = await res.json().catch(() => null)
             if (!res.ok) {
                 showToast(refusalText(t, answer), 'error')
+                if (res.status === 409 && kind === 'SETTLED') void refreshAbout()
                 return
             }
             // What they hold for each part has moved: the next entry opens on it as it is now.
@@ -177,8 +184,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
             </>}
         >
             <form id={formId} onSubmit={save} className="ui-dialog-body" noValidate>
-                <p className="ui-hint">{t(kind === 'GIVEN' ? 'advances_give_hint' : kind === 'RETURNED' ? 'advances_return_hint' : 'advances_correct_hint')}</p>
-                {kind !== 'GIVEN' && parts.length > 0 && (
+                <p className="ui-hint">{t(kind === 'SETTLED' ? 'advances_settle_hint' : kind === 'GIVEN' ? 'advances_give_hint' : kind === 'RETURNED' ? 'advances_return_hint' : 'advances_correct_hint')}</p>
+                {kind !== 'GIVEN' && kind !== 'SETTLED' && parts.length > 0 && (
                     <Field label={t('advances_from')}>{p => (
                         <Select {...p} name="from" value={from} onChange={e => { setFrom(e.target.value); setChosen(parts.find(part => heldPartKey(part) === e.target.value) ?? null) }} options={[
                             { value: '', label: `${t('advances_running')}: ${money(about?.data?.running ?? 0)}` },

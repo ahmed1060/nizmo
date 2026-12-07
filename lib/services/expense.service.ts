@@ -366,27 +366,25 @@ export class ExpenseService {
     }
 
     /**
-     * What Pay back offers for one (DESIGN.md §5.5, Pay back): custody, where
-     * the company uses cash advances and its owner holds some for nothing in
-     * particular, and how much; and the next payslip, where the company has
-     * Payroll, and which month's (25b-2).
+     * What Pay back offers: running custody when enabled, and the next
+     * payslip when there is an eligible payroll month.
      */
     static async payBackFor(id: string, actor: ExpenseActor): Promise<{ custody: boolean; held: number; payslip: PayrollMonthOf | null }> {
         const r = await this.payable(id, actor)
-        const held = await CashAdvanceService.freeToSpend(r.companyId, r.userId)
+        const held = await CashAdvanceService.runningForReimbursement(r.companyId, r.userId)
         const payslip = await this.payslipMonthOf(prisma, r.companyId, r.user)
-        return held && held > 0 ? { custody: true, held, payslip } : { custody: false, held: 0, payslip }
+        return { custody: held !== null, held: held ?? 0, payslip }
     }
 
     /**
      * Pays one back, once, while it's approved, and as it was seen (`seenAt`,
      * its last change as Pay back showed it): in cash, or from its owner's
      * custody, part or all of it, the rest in cash (LATER_CHANGES_PLAN.md
-     * §7.25, 25b-1). Custody is their running balance only, never more than
-     * they hold then, a Spent entry naming the expense. Whose it is is told,
+     * §7.25, 25b-1). Deducts from running custody, with a Spent entry naming
+     * the expense. Going below zero requires the confirmed balance. Whose it is is told,
      * unless they paid it themselves.
      */
-    static async payBack(id: string, session: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt: string | null }): Promise<void> {
+    static async payBack(id: string, session: ExpenseActor, how: { way: unknown; fromCustody?: unknown; seenAt: string | null; seenRunning?: number }): Promise<void> {
         const r = await this.payable(id, session)
         if (how.way !== "CASH" && how.way !== "CUSTODY" && how.way !== "PAYSLIP") throw new Error("EXPENSE_PAY_WAY_INVALID")
         const fromCustody = how.way === "CUSTODY" ? custodyPartOf(how.fromCustody, Number(r.amount)) : null
@@ -417,7 +415,7 @@ export class ExpenseService {
                 throw new Error(whyNotPayable(now))
             }
             if (fromCustody !== null) {
-                await CashAdvanceService.spendOnExpense(tx, r.companyId, r.userId, fromCustody, id, { id: session.user.id, name: session.user.name ?? null })
+                await CashAdvanceService.spendOnExpense(tx, r.companyId, r.userId, fromCustody, id, { id: session.user.id, name: session.user.name ?? null }, how.seenRunning)
             }
             const inCash = Math.round((Number(r.amount) - (fromCustody ?? 0)) * 100) / 100
             await AuditLogService.log("PAY_EXPENSE", "EXPENSE", id, {

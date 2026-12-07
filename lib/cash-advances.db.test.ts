@@ -203,7 +203,7 @@ describe.skipIf(!ADMIN_URL)("cash advances, in Postgres", () => {
         it("lists everyone at work in the company, and anyone else holding money, with what they all hold", async () => {
             const list = await Advances.list(admin.user, {}, PAGE)
             expect(list.data.map(p => p.id)).toEqual(["a1", "e1", "e2", "t1"])
-            expect(list.totals).toEqual({ held: 25 + 250.25 + 10, awaiting: 25 + 10, holders: 3 })
+            expect(list.totals).toEqual({ held: 25 + 250.25 + 10, owed: 0, awaiting: 25 + 10, holders: 3 })
             expect(list.data.find(p => p.id === "e1")).toMatchObject({ balance: 250.25, awaiting: 0, lastDate: "2026-10-04", atWork: true })
             // Suspended while holding money, still listed, and still settled.
             await db.query(`UPDATE "User" SET status = 'SUSPENDED' WHERE id = 'e2'`)

@@ -117,7 +117,8 @@ describe("Pay back, each time it's opened (Codex on PR 462)", () => {
 
     it("in cash needs no amount; from custody needs one that can be used", () => {
         const loaded = run({ type: "open", id: "e1" }, { type: "loaded", id: "e1", offer: custody, amount: 180 })
-        expect(payBackReady(payBackStep(loaded, { type: "typed", typed: "120" }), 180)).toBe(false)
+        expect(payBackReady(payBackStep(loaded, { type: "typed", typed: "120" }), 180)).toBe(true)
+        expect(payBackReady(payBackStep(loaded, { type: "typed", typed: "181" }), 180)).toBe(false)
         expect(payBackReady(payBackStep(loaded, { type: "way", way: "CASH" }), 180)).toBe(true)
     })
 })

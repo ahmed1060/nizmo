@@ -9,6 +9,7 @@ export type AdvanceHolder = {
     /** Not suspended, deleted or gone: an advance may be given. */
     atWork: boolean
     balance: number
+    running: number
     /** What of the balance is for a task or a client (CLIENTS_PLAN.md §7.9). */
     earmarked: number
     awaiting: number
