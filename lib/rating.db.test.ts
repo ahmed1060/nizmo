@@ -290,6 +290,27 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await Rating.monthFor("e1", "Africa/Cairo", new Date("2026-12-02T12:00:00Z"))).toMatchObject({ points: 0, count: 0 })
                 await Rating.rate("OBLIGATION", id("waiting-ob"), ADMIN, [good("e2", 9)])
                 expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "COMPLETED" })
+
+                await company({ obligationRatingOptional: true })
+                await Obligations.update(id("waiting-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await Rating.pageFor("OBLIGATION", id("waiting-ob"), ADMIN.user)).toMatchObject({
+                    mayRate: true, mayDefer: false, unrated: true, ratings: [],
+                })
+                expect(await points("e2")).toEqual(unchanged.filter(row => row.startsWith("e2 ")))
+                await Rating.rate("OBLIGATION", id("waiting-ob"), ADMIN, [good("e2", 7)])
+                expect(await Rating.pageFor("OBLIGATION", id("waiting-ob"), ADMIN.user)).toMatchObject({ ratings: [{ points: 7 }] })
+                const restored = original.find(row => row.id === "e2")!.totalDifficultyPoints + 7
+                expect(await points("e2")).toEqual([`e2 ${restored}`])
+
+                await company({ obligationRatingOptional: false })
+                await Obligations.update(id("approved-ob"), { status: "APPROVED" }, ADMIN)
+                expect(await prisma.obligation.findUnique({ where: { id: id("approved-ob") } })).toMatchObject({
+                    status: "AWAITING_RATING", completedUnratedAt: null,
+                })
+                await Rating.rate("OBLIGATION", id("approved-ob"), ADMIN, [good("e2", 8)])
+                expect(await prisma.workRating.findFirst({ where: { obligationId: id("approved-ob") } })).toMatchObject({
+                    points: 8, workCompletedAt: null,
+                })
             } finally {
                 for (const { id, totalDifficultyPoints } of original) {
                     await prisma.user.update({ where: { id }, data: { totalDifficultyPoints } })

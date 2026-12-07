@@ -467,24 +467,24 @@ export class ObligationService {
                 finalAttachments = [...finalAttachments, ...newAttachments]
             }
 
-            // 4. Update Data Preparation. Approved, it's rated work, and waits for
-            // its rating (§7.6); rejected, or moved back, it isn't.
-            const optionalCompletion = status === 'APPROVED' && !!current.company?.obligationRatingOptional
-            const newStatus = status === 'APPROVED' ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack ? 'IN_PROGRESS' : status
-            const newRatingDue = status === 'APPROVED' ? true
+            // Approval makes the obligation eligible for rating. Optional
+            // ratings let it complete at approval.
+            const approving = status === 'APPROVED'
+            const optionalCompletion = approving && !!current.company?.obligationRatingOptional
+            const newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack ? 'IN_PROGRESS' : status
+            const newRatingDue = approving ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
-            // Rated work that's moved back or rejected isn't rated work any more,
-            // and approved again it waits for a new rating: either way the
-            // ratings it had, and the points they gave, are taken back (review
-            // on PR 457). Archived, it keeps them.
-            if (current.ratingDue && newStatus && (newRatingDue === false || (newStatus === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING'))) {
+            // A new approval clears prior ratings in either mode. Repeating
+            // an approval already awaiting a required rating keeps its reminder.
+            const reapproving = approving && (optionalCompletion || current.status !== 'AWAITING_RATING')
+            if (current.ratingDue && newStatus && (newRatingDue === false || reapproving)) {
                 await RatingService.takeBack(tx, 'OBLIGATION', id)
             }
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
-                ...(optionalCompletion ? { completedUnratedAt: now } : newRatingDue === false && { completedUnratedAt: null }),
+                ...((approving || newRatingDue === false) && { completedUnratedAt: optionalCompletion ? now : null }),
                 ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
                 // Why, when and by whom it was rejected; approved, that goes.
                 ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),

@@ -146,8 +146,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, completedUnratedAt: true, deadline: true, extendedTo: true,
-        createdAt: true, updatedAt: true, lastStatusUpdateBy: true, memberCosts: true,
+        id: true, title: true, status: true, deadline: true, extendedTo: true,
+        createdAt: true, updatedAt: true, completedUnratedAt: true, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
         creator: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
