@@ -159,7 +159,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         mayEdit: !row.approvedAt && (reviews || row.recordedById === actor.id),
         mayApprove: !row.approvedAt && reviews,
         mayCorrect: !!row.approvedAt && !row.issuedAt && !row.collectedAt && reviews && company.clientExpenseCorrections,
-        mayCollect: !!row.approvedAt && collects,
+        mayCollect: !!row.issuedAt && collects,
         maySeeHistory: !!row.approvedAt && reviews,
     }))
     return {
@@ -178,7 +178,7 @@ export async function setClientExpenseCollection(actor: Viewer, id: string, coll
     await prisma.$transaction(async tx => {
         if (!(await lockExpenseClient(tx, lookup.clientId))) throw new Error("EXPENSE_NOT_FOUND")
         const row = await tx.clientExpense.findUnique({ where: { id } })
-        if (!row || !row.approvedAt) throw new Error("EXPENSE_NOT_APPROVED")
+        if (!row?.issuedAt) throw new Error("CLIENT_EXPENSE_ISSUE_REQUIRED")
         if (row.clientId !== lookup.clientId) throw new Error("EXPENSE_CHANGED")
         if (!!row.collectedAt === collected) return
         if (seenAt !== row.updatedAt.toISOString()) throw new Error("EXPENSE_CHANGED")

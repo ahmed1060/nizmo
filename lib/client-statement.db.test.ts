@@ -195,6 +195,7 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(initial.charges).toMatchObject([{ id, paid: 500, fee: 100, total: 600, task: null }])
         seenAt = (await row()).updatedAt.toISOString()
         const correction = { ...draft, fee: "70", seenAt, reason: "Agreed fee was EGP 70" }
+        await expect(expenses.setClientExpenseCollection(admin, id, true, seenAt)).rejects.toThrow("CLIENT_EXPENSE_ISSUE_REQUIRED")
         await expect(expenses.changeClientExpense(admin, id, "correct", correction)).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
         await prisma.company.update({ where: { id: "c1" }, data: { clientExpenseCorrections: true } })
         await expenses.changeClientExpense(admin, id, "correct", correction)

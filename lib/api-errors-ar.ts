@@ -43,6 +43,7 @@ export const REFUSALS_AR: Record<string, string> = {
     STATEMENT_CLIENT_REQUIRED: "يُرجى تحديد العميل الذي يخصه كشف الحساب.",
     CLIENT_EXPENSE_FORBIDDEN: "ليس لديك إذن بإدارة مستحقات هؤلاء العملاء.",
     CLIENT_EXPENSE_FEE_INVALID: "يجب إدخال أتعاب بقيمة صفر أو أكثر وبحد أقصى منزلتين عشريتين.",
+    CLIENT_EXPENSE_ISSUE_REQUIRED: "يُرجى إصدار كشف حساب العميل قبل تسجيل التحصيل.",
     CLIENT_EXPENSE_LOCKED: "هذا المبلغ مقفل وفقًا لسياسة الشركة أو بسبب إصدار كشف الحساب.",
     CLIENT_EXPENSE_REASON_REQUIRED: "سبب التصحيح مطلوب.",
     CLIENT_STATEMENT_CHANGED: "تغيّر كشف الحساب. يُرجى مراجعته قبل الإصدار.",
