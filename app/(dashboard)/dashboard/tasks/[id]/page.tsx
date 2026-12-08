@@ -43,7 +43,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
             // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
             // after the page came, a cost added first wasn't checked.
             // Its clock, for the extend dialog's new date (§7.34, 34a-2).
-            company: { select: { costNamesFromListOnly: true, timezone: true } },
+            company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
         }
     })
 

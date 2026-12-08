@@ -240,7 +240,7 @@ describe("a cost's name where the company keeps them to its saved list (CLIENTS_
     it("comes with the task, its company's, so Add knows at once, and the page adds what Add was given", () => {
         // Asked of the side bar's settings after the page came, a cost added first wasn't checked (found in the browser).
         const server = readFileSync("app/(dashboard)/dashboard/tasks/[id]/page.tsx", "utf8")
-        expect(server).toContain("company: { select: { costNamesFromListOnly: true, timezone: true } },")
+        expect(server).toContain("company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },")
         expect(server).toContain("costNamesFromList={!!task.company?.costNamesFromListOnly}")
         const src = readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")
         expect(src).toContain("listOnly={costNamesFromList}")

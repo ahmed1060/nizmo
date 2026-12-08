@@ -349,4 +349,19 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
             .toMatchObject([{ payWay: "PAYSLIP", status: "APPROVED", payslipYear: expect.any(Number), payslipMonth: expect.any(Number) }])
     })
 
+
+    it("blocks legacy cash marking when the company permits only the next payslip", async () => {
+        await task("blocked-cash", { e1: 20 }, {})
+        await expect(TaskService.updatePayment("blocked-cash", session, { paymentStatus: "PAID", targetUserId: "e1" }))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        await expect(TaskService.updatePayment("blocked-cash", session, { paymentStatus: "PAID" }))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        await expect(TaskService.bulkUpdatePayment(["blocked-cash"], session))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        expect(await row("blocked-cash")).toMatchObject({ task: "PENDING_PAYMENT" })
+
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CASH']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await expect(TaskService.bulkUpdatePayment(["blocked-cash"], session)).resolves.toEqual({ count: 1 })
+    })
+
 })

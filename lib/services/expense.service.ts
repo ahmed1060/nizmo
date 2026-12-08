@@ -257,7 +257,7 @@ export class ExpenseService {
     private static async decidable(id: string, actor: ExpenseActor) {
         const r = await prisma.expense.findFirst({
             where: { id, taskCostId: null },
-            select: { id: true, companyId: true, userId: true, addedById: true, amount: true, user: { select: { teamLeaderId: true, firstName: true } } },
+            select: { id: true, companyId: true, userId: true, addedById: true, amount: true, updatedAt: true, user: { select: { teamLeaderId: true, firstName: true } } },
         })
         if (!r || !can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })) throw new Error("EXPENSE_NOT_FOUND")
         return r
@@ -270,12 +270,13 @@ export class ExpenseService {
      */
     private static async decide(id: string, actor: ExpenseActor, decision: { status: "APPROVED" } | { status: "REJECTED"; reason: string }, seenAt?: string | null) {
         const r = await this.decidable(id, actor)
-        const seen = seenAt ? new Date(seenAt) : null
+        const seen = seenAt ? new Date(seenAt) : r.updatedAt
+        if (Number.isNaN(seen.getTime())) throw new Error("EXPENSE_CHANGED")
         await prisma.$transaction(async tx => {
             const approved = decision.status === "APPROVED"
             const method = approved ? await this.automaticMethodFor(tx, r.companyId) : null
             const { count } = await tx.expense.updateMany({
-                where: { id, status: "WAITING", ...(seen && !Number.isNaN(seen.getTime()) && { updatedAt: seen }) },
+                where: { id, status: "WAITING", updatedAt: seen, amount: r.amount },
                 data: {
                     status: decision.status, decidedAt: new Date(), decidedById: personId(actor),
                     rejectionReason: decision.status === "REJECTED" ? decision.reason : null,

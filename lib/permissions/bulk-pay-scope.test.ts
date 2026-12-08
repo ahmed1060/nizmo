@@ -86,6 +86,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 vi.mock("@/lib/services/notification.service", () => ({ NotificationService: { notify: async () => {}, notifyMany: async () => {} } }))
 vi.mock("@/lib/prisma", () => {
     const tx: any = {
+        company: { findMany: async ({ where }: any) => where.id.in.map(() => ({ reimbursementMethods: [] })) },
         task: {
             findMany,
             count: async ({ where }: any) => (await findMany({ where })).length,
@@ -98,7 +99,7 @@ vi.mock("@/lib/prisma", () => {
         // Expenses waiting, counted on the Costs page's tabs (LATER_CHANGES_PLAN.md §7.25): none here.
         expense: { count: async () => 0, findFirst: async () => null, findMany: async () => [] },
         // The rows it pays, locked first.
-        $queryRaw: async () => { onHold.run(); return [] },
+        $queryRaw: async (parts: TemplateStringsArray) => { if (parts.join("").includes('FROM "Task"')) onHold.run(); return [] },
     }
     // No settings row: step-up (§6.15) uses its default interval.
     const COMPANIES = [{ id: "c1", name: "Acme" }, { id: "c2", name: "Delta" }]

@@ -397,4 +397,33 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             .toBe("CASH_ADVANCES_OFF")
     })
 
+
+    it("refuses a changed amount while automatic approval waits for the payroll lock", async () => {
+        await custodyUsed(true)
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CUSTODY']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        const { id } = await Expenses.add(EHAB, { ...taxi, amount: "10.00" })
+        const before = await held()
+        const blocker = new Client({ connectionString: dbUrl })
+        await blocker.connect()
+        try {
+            await blocker.query("BEGIN")
+            await blocker.query(`SELECT pg_advisory_xact_lock(hashtext('expense-payslip:c1'))`)
+            const approving = refusal(Expenses.approve(id, ADMIN))
+            await expect.poll(async () => {
+                const { rows } = await db.query(`SELECT 1 FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event = 'advisory' AND query LIKE '%pg_advisory_xact_lock%'`)
+                return rows.length
+            }, { timeout: 5000 }).toBe(1)
+            await db.query(`UPDATE "Expense" SET amount = 100, "updatedAt" = clock_timestamp() WHERE id = $1`, [id])
+            await blocker.query("COMMIT")
+            expect(await approving).toBe("EXPENSE_CHANGED")
+            expect(await expenseOf(id)).toMatchObject({ status: "WAITING", amount: "100.00" })
+            expect(await held()).toBe(before)
+            await Expenses.approve(id, ADMIN)
+            expect(await held()).toBe(before - 100)
+        } finally {
+            await blocker.end()
+        }
+    })
+
 })
