@@ -22,7 +22,7 @@ import { CashAdvanceService } from "./cash-advance.service"
 import { companyHasModule } from "./company-package"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { payrollMonthOfKey } from "@/lib/salary-advance"
-import { payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
+import { leftPayroll, payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
 import { ownerIn } from "@/lib/owners"
 
 /**
@@ -104,19 +104,6 @@ function whyNotPayable(now: { status: string; payWay?: string | null } | null): 
     if (!now) return "EXPENSE_NOT_FOUND"
     if (now.status === "PAID" || (now.status === "APPROVED" && now.payWay)) return "EXPENSE_ALREADY_PAID"
     return now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED"
-}
-
-type PayrollPerson = { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }
-
-/**
- * Whether one added to a payslip can no longer be paid by it: whose it is
- * has left payroll since, removed, their contract ended, or an owner for the
- * month it's kept for. Pay back is then offered for it again (Codex on PR 465).
- */
-function leftPayroll(person: PayrollPerson, kept: { payWay: string | null; paidAt: Date | null; payslipYear: number | null; payslipMonth: number | null }): boolean {
-    if (kept.payWay !== "PAYSLIP" || kept.paidAt || kept.payslipYear === null || kept.payslipMonth === null) return false
-    if (person.status === "ARCHIVED" || person.status === "DELETED") return true
-    return ownerIn(person.ownerPeriods, `${kept.payslipYear}-${String(kept.payslipMonth).padStart(2, "0")}`)
 }
 
 export class ExpenseService {

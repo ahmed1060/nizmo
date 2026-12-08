@@ -63,6 +63,6 @@ describe("the Employee costs tab's people", () => {
         state.asked = []
         expect(await open({}, 1)).toBe("shown")
         const listed = state.asked.find(q => q.select && "assignees" in q.select)
-        expect(listed?.select?.assignees).toEqual({ select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
+        expect(listed?.select?.assignees).toEqual({ select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } })
     })
 })
