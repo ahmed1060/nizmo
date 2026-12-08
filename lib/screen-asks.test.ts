@@ -759,15 +759,16 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
             "GET /api/client-expenses": {
-                ...when("charges.view", ...RECORD_CLIENT_EXPENSE, "canCompanyWide(session.user, 'charges.view')"),
+                when: ["charges.view"],
+                gates: [...RECORD_CLIENT_EXPENSE, "canCompanyWide(session.user, 'charges.view')"],
                 routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
             },
             "POST /api/client-expenses": whenIn(CLIENT_EXPENSE_ACCESS, ["charges.set", "expenses.add_own"], ...RECORD_CLIENT_EXPENSE, "list?.records && list.clients.length > 0"),
             "GET /api/client-expenses/[x]": whenIn(CLIENT_EXPENSE_ACCESS, "expenses.approve", APPROVE_CLIENT_EXPENSE, "row.maySeeHistory"),
             "PATCH /api/client-expenses/[x]": {
-                ...when(["expenses.approve", "expenses.add_own", "charges.set", "charges.collect"],
-                    ...RECORD_CLIENT_EXPENSE, APPROVE_CLIENT_EXPENSE,
-                    { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }),
+                when: ["expenses.approve", "expenses.add_own", "charges.set", "charges.collect"],
+                gates: [...RECORD_CLIENT_EXPENSE, APPROVE_CLIENT_EXPENSE,
+                    { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }],
                 routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
             },
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
