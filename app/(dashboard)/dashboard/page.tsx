@@ -6,7 +6,7 @@ import {
     BuildingsIcon, CalendarBlankIcon, CheckCircleIcon, ClipboardTextIcon, PlusIcon, UserPlusIcon, UsersIcon,
 } from "@phosphor-icons/react/ssr"
 import {
-    ButtonLink, Columns, DonutChart, DueDate, EmptyState, Page, PageHeader, Panel, Row, Rows, Section, SectionLink, StatusBadge,
+    ButtonLink, Card, Columns, DonutChart, DueDate, EmptyState, Page, PageHeader, Panel, Row, Rows, Section, SectionLink, StatusBadge,
     TotalTiles, taskStatusTone,
 } from "@/components/ui"
 import { countOf } from "@/lib/plural"
@@ -29,6 +29,7 @@ import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
 import { RatingService } from "@/lib/services/rating.service"
+import { RecordService } from "@/lib/services/record.service"
 import { ObligationService } from "@/lib/services/obligation.service"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { RatingSegments } from "@/components/rating/RatingSegments"
@@ -152,6 +153,24 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         if (comp) companyId = comp.id
     }
 
+    const recordCompanyId = userRole === 'SUPER_ADMIN' ? companyId ?? scopeId : viewer.companyId
+    const expiryCounts = viewer.id && has('RECORDS') && can(viewer, 'records.view', { companyId: recordCompanyId })
+        ? await RecordService.expiryAlertCounts({ user: viewer }, recordCompanyId)
+        : null
+    const expiryLink = (state: 'soon' | 'expired') => {
+        const params = new URLSearchParams({ expiry: `alert-${state}` })
+        if (userRole === 'SUPER_ADMIN' && recordCompanyId) params.set('companyId', recordCompanyId)
+        return `/dashboard/records?${params}`
+    }
+    const recordExpiryCard = expiryCounts && (expiryCounts.soon > 0 || expiryCounts.expired > 0) ? (
+        <Card title={t('records_dashboard_expiry')}>
+            <TotalTiles items={[
+                { label: t('records_expiry_soon'), value: <StatusBadge tone="waiting">{num(expiryCounts.soon)}</StatusBadge>, href: expiryLink('soon') },
+                { label: t('records_expiry_expired'), value: <StatusBadge tone="problem">{num(expiryCounts.expired)}</StatusBadge>, href: expiryLink('expired') },
+            ]} />
+        </Card>
+    ) : null
+
     // How many wait for this person's rating, tasks and obligations they may
     // rate (§7.6), on the overview or on their own dashboard: someone may rate
     // an obligation without seeing others' tasks (review on PR 457).
@@ -219,6 +238,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         { label: t('total_tasks'), value: num(totalTasks) },
                         { label: t('clients'), value: num(totalClients) },
                     ]} />
+
+                    {recordExpiryCard}
 
                     <Columns>
                         <Section title={t('needs_attention')}>
@@ -357,6 +378,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     </Section>
                 )}
 
+                {recordExpiryCard}
+
                 {myRatings}
 
                 {tasks && <Columns>
@@ -456,6 +479,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         return (
             <Page>
                 <PageHeader title={t('hello_name').replace('{name}', (session?.user as any)?.firstName ?? '')} subtitle={t('dashboard_subtitle' as any)} />
+
+                {recordExpiryCard}
 
                 {(tasks || pay) && <TotalTiles items={[
                     ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),

@@ -41,6 +41,15 @@ describe("the dashboard home", () => {
         expect(page).toMatch(/\{mayAdd && <ButtonLink href="\/dashboard\/employees\/new"/)
     })
 
+    it("shows each record alert as a link in the company's existing Records scope", () => {
+        expect(page).toContain("has('RECORDS') && can(viewer, 'records.view', { companyId: recordCompanyId })")
+        expect(page).toContain("companyId ?? scopeId : viewer.companyId")
+        expect(page).toContain("expiryCounts.soon > 0 || expiryCounts.expired > 0")
+        expect(page).toContain("href: expiryLink('soon')")
+        expect(page).toContain("href: expiryLink('expired')")
+        expect(page.match(/\{recordExpiryCard\}/g)).toHaveLength(3)
+    })
+
     it("marks overdue tasks with the word, not only the colour", () => {
         expect(page).toContain('tone="overdue"')
         expect(page).toContain("<DueDate overdue>")
