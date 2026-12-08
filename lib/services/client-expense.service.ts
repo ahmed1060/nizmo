@@ -60,7 +60,8 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
     const fee = command === "approve" ? null : feeOf(draft.fee)
     const fields = command === "edit" ? await checkExpenseFields(draft, lookup.companyId, prisma, lookup.nameEntryId) : null
     const destinationId = command === "edit" && typeof draft.clientId === "string" && draft.clientId ? draft.clientId : lookup.clientId
-    const newReceipt = fields?.receiptUrl && fields.receiptUrl !== lookup.receiptUrl ? fields.receiptUrl : null
+    const correctionReceipt = command === "correct" && !lookup.receiptUrl && typeof draft.receiptUrl === "string" ? draft.receiptUrl.trim() : null
+    const newReceipt = correctionReceipt || (fields?.receiptUrl && fields.receiptUrl !== lookup.receiptUrl ? fields.receiptUrl : null)
     if (newReceipt) await checkReceipts([newReceipt], lookup.companyId, actor.role === "SUPER_ADMIN")
     const removed = await prisma.$transaction(async tx => {
         for (const clientId of [...new Set([lookup.clientId, destinationId])].sort()) {
@@ -88,12 +89,13 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
             if (!before.approvedAt || before.issuedAt || before.collectedAt || !company?.clientExpenseCorrections) throw new Error("CLIENT_EXPENSE_LOCKED")
             const next = amountOf(draft.amount)
             if ("error" in next) throw new Error(next.error)
-            if (!before.receiptUrl && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, next.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
+            if (!before.receiptUrl && !newReceipt && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, next.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
             const reason = reasonOf(draft.reason)
             if (!reason) throw new Error("CLIENT_EXPENSE_REASON_REQUIRED")
             const amount = next.amount.toFixed(2)
-            if (before.amount.toFixed(2) === amount && before.fee.toFixed(2) === fee) return null
-            await tx.clientExpense.update({ where: { id }, data: { amount, fee: fee! } })
+            if (before.amount.toFixed(2) === amount && before.fee.toFixed(2) === fee && !newReceipt) return null
+            if (newReceipt && await receiptTaken(tx, [newReceipt], before.companyId)) throw new Error("COST_RECEIPT_INVALID")
+            await tx.clientExpense.update({ where: { id }, data: { amount, fee: fee!, ...(newReceipt ? { receiptUrl: newReceipt } : {}) } })
             await log("CORRECT_CLIENT_EXPENSE", { previousAmount: before.amount.toFixed(2), previousFee: before.fee.toFixed(2), amount, fee: fee!, reason })
             return null
         }

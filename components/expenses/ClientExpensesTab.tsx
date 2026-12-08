@@ -14,9 +14,10 @@ import { useBusyAction } from '@/lib/useBusyAction'
 import { clientName } from '@/lib/client-list'
 import { personName } from '@/lib/names'
 import { dayLabel } from '@/lib/cash-advances'
-import { amountOf, EXPENSE_REASON_MAX, reasonOf } from '@/lib/expenses'
+import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
+import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import type { ClientExpenseList, ClientExpenseRow, clientExpenseCorrections } from '@/lib/services/client-expense.service'
-import { Button, DataList, Dialog, EmptyState, Field, ItemTitle, ListCard, Page, Pager, StatusBadge, TextArea, TextInput, type Column } from '@/components/ui'
+import { Button, DataList, Dialog, EmptyState, Field, FilePicker, ItemTitle, ListCard, Page, Pager, StatusBadge, TextArea, TextInput, type Column } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
@@ -98,12 +99,12 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
             }}
             onClose={() => setForm(null)} onSaved={refresh} />}
         {history && <CorrectionHistory row={history} onClose={() => setHistory(null)} />}
-        {decision && <DecideClientExpense key={decision.row.id} {...decision} onClose={() => setDecision(null)} onSaved={refresh} />}
+        {decision && list && <DecideClientExpense key={decision.row.id} {...decision} rule={list.rule} onClose={() => setDecision(null)} onSaved={refresh} />}
     </Page>
 }
 
-function DecideClientExpense({ row, command, onClose, onSaved }: {
-    row: ClientExpenseRow; command: Decision; onClose: () => void; onSaved: () => void
+function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
+    row: ClientExpenseRow; command: Decision; rule: ReceiptRule; onClose: () => void; onSaved: () => void
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -111,18 +112,35 @@ function DecideClientExpense({ row, command, onClose, onSaved }: {
     const [amount, setAmount] = useState(row.amount)
     const [fee, setFee] = useState(row.fee)
     const [reason, setReason] = useState('')
+    const [receipt, setReceipt] = useState<File | null>(null)
+    const [uploaded, setUploaded] = useState<{ file: File; url: string } | null>(null)
     const a = amountOf(amount)
     const f = amountOf(fee, { allowZero: true })
     const valid = 'amount' in a && 'amount' in f
     const correct = command === 'correct'
-    const label = t({ approve: 'expenses_approve', correct: 'save', collect: 'charges_mark_collected', uncollect: 'charges_mark_uncollected' }[command] as
-        'expenses_approve' | 'save' | 'charges_mark_collected' | 'charges_mark_uncollected')
+    const needsReceipt = correct && !row.receiptUrl && 'amount' in a && receiptNeeded(rule, a.amount)
+    const label = t(({ approve: 'expenses_approve', correct: 'save', collect: 'charges_mark_collected', uncollect: 'charges_mark_uncollected' } as const)[command])
     const title = command === 'approve' ? t('client_expense_approve') : correct ? t('client_expense_correct') : label
     const save = () => void action.run('decision', async () => {
         try {
+            let receiptUrl = null
+            if (receipt && uploaded?.file === receipt) receiptUrl = uploaded.url
+            else if (receipt) {
+                const form = new FormData()
+                form.append('file', receipt)
+                form.append('folder', RECEIPTS_FOLDER)
+                const res = await fetch('/api/upload', { method: 'POST', body: form })
+                const result = await res.json().catch(() => null)
+                if (!res.ok || typeof result?.data?.url !== 'string') {
+                    showToast(t('expenses_receipt_upload_failed'), 'error')
+                    return
+                }
+                receiptUrl = result.data.url as string
+                setUploaded({ file: receipt, url: receiptUrl })
+            }
             const response = await fetch(`/api/client-expenses/${encodeURIComponent(row.id)}`, {
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ command, amount, fee, reason, seenAt: row.updatedAt }),
+                body: JSON.stringify({ command, amount, fee, reason, receiptUrl, seenAt: row.updatedAt }),
             })
             if (!response.ok) {
                 showToast((await refusalWords(response, t)).text, 'error')
@@ -137,12 +155,15 @@ function DecideClientExpense({ row, command, onClose, onSaved }: {
     })
     return <Dialog open title={title} onClose={() => { if (!action.running) onClose() }} actions={<>
         <Button disabled={action.running} onClick={onClose}>{t('cancel')}</Button>
-        <Button variant="primary" busy={action.running} disabled={!valid || (correct && !reasonOf(reason))} onClick={save}>{label}</Button>
+        <Button variant="primary" busy={action.running} disabled={!valid || (correct && !reasonOf(reason)) || (needsReceipt && !receipt)} onClick={save}>{label}</Button>
     </>}>
         <p><bdi>{clientName(row.client, locale)}</bdi> · <bdi>{row.purpose}</bdi></p>
         {correct && <>
             <Field label={t('expenses_amount')}>{p => <TextInput {...p} value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} />}</Field>
             <Field label={t('client_expense_fee')}>{p => <TextInput {...p} value={fee} inputMode="decimal" onChange={e => setFee(e.target.value)} />}</Field>
+            {correct && !row.receiptUrl && <FilePicker label={t('expenses_receipt_attach')}
+                hint={receipt?.name ?? (needsReceipt ? t('client_expense_correction_receipt') : t('expenses_receipt_pick_hint'))}
+                accept={EXPENSE_RECEIPT_ACCEPT} multiple={false} disabled={action.running} onFiles={files => setReceipt(files[0] ?? null)} />}
             <Field label={t('client_expense_correction_reason')}>{p => <TextArea {...p} maxLength={EXPENSE_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
         </>}
         {valid && <p>{t('client_expense_charge_total').replace('{amount}', moneyIn(locale, t('egp'))(a.amount + f.amount))}</p>}

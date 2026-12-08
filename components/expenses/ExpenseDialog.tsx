@@ -124,11 +124,15 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                 // Changed as Change showed it: one changed meanwhile, in another window, is refused (Codex on PR 460).
                 seenAt: editing ? editing.updatedAt : null,
             })
-            const url = clientExpense ? '/api/client-expenses' : '/api/expenses'
             const payload = clientExpense ? { ...body, clientId, fee, command: 'edit' } : body
-            const res = await fetch(editing ? `${url}/${encodeURIComponent(editing.id)}` : url, {
-                method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-            })
+            const init = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+            const res = clientExpense
+                ? editing
+                    ? await fetch(`/api/client-expenses/${encodeURIComponent(editing.id)}`, { method: 'PATCH', ...init })
+                    : await fetch('/api/client-expenses', { method: 'POST', ...init })
+                : editing
+                    ? await fetch(`/api/expenses/${encodeURIComponent(editing.id)}`, { method: 'PATCH', ...init })
+                    : await fetch('/api/expenses', { method: 'POST', ...init })
             if (!res.ok) {
                 const { code, text } = await refusalWords(res, t)
                 // Decided or withdrawn meanwhile: said above the buttons, and the list is drawn again.

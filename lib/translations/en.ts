@@ -4703,6 +4703,7 @@ export const en = {
         client_expense_correct: "Correct charge",
         client_expense_no_corrections: "No corrections",
         client_expense_correction_change: "Expense {oldAmount} → {amount}, fee {oldFee} → {fee}",
+        client_expense_correction_receipt: "A receipt is required for this amount.",
         client_expense_correction_reason: "Reason for correction",
         client_expense_charge_total: "Total charged to client: {amount}",
         client_expense_open_source: "Open client expense",

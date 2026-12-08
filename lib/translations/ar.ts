@@ -4680,6 +4680,7 @@ export const ar = {
         client_expense_correct: "تصحيح المبلغ",
         client_expense_no_corrections: "لا توجد تصحيحات",
         client_expense_correction_change: "المصروف من {oldAmount} إلى {amount}، والأتعاب من {oldFee} إلى {fee}",
+        client_expense_correction_receipt: "هذا المبلغ يتطلب إيصالًا.",
         client_expense_correction_reason: "سبب التصحيح",
         client_expense_charge_total: "إجمالي المبلغ على العميل: {amount}",
         client_expense_open_source: "فتح مصروف العميل",

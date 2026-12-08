@@ -180,6 +180,8 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         const { id } = await expenses.recordClientExpense(admin, "noor", { ...draft, fee: "0" })
         expect((await statements.clientStatement(admin, input)).charges).toEqual([])
         expect(await prisma.expense.count()).toBe(0)
+        expect((await expenses.listClientExpenses(admin, { companyId: "c1", page: 1 })).rows.map(row => row.id)).toContain(id)
+        await expect(expenses.listClientExpenses(otherAdmin, { companyId: "c1", page: 1 })).rejects.toThrow("CLIENT_EXPENSE_FORBIDDEN")
         const row = () => prisma.clientExpense.findUniqueOrThrow({ where: { id } })
         let seenAt = (await row()).updatedAt.toISOString()
         await expenses.changeClientExpense(admin, id, "edit", { ...draft, fee: "100", seenAt })
@@ -211,6 +213,10 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         await expect(expenses.changeClientExpense(admin, id, "correct", {
             ...correction, fee: "50", seenAt: (await row()).updatedAt.toISOString(),
         })).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
+        expect(await expenses.clientExpenseCorrections(admin, id)).toMatchObject([{ details: { fee: "70.00" } }])
+        await expenses.setClientExpenseCollection(admin, id, true, (await row()).updatedAt.toISOString())
+        expect((await statements.clientStatement(admin, input)).totals).toMatchObject({ collected: 570, due: 0 })
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).totals).toMatchObject({ collected: 0, due: 570 })
     })
 
     it("counts its days where the company is, the period's first and last whole", async () => {
