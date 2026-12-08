@@ -14,7 +14,12 @@ import { encodeGrants } from "./permissions/grants"
  * task in its header.
  */
 
-const state = vi.hoisted(() => ({ session: null as unknown, read: [] as string[], payWhere: null as unknown }))
+const state = vi.hoisted(() => ({
+    session: null as unknown,
+    read: [] as string[],
+    payWhere: null as unknown,
+    expiryCounts: { soon: 0, expired: 0 },
+}))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -29,6 +34,10 @@ vi.mock("@/lib/prisma", () => {
     const read = (name: string, answer: unknown) => async () => { state.read.push(name); return answer }
     return {
         prisma: {
+            $queryRaw: async () => {
+                state.read.push("records.expiryAlertCounts")
+                return [state.expiryCounts]
+            },
             task: {
                 groupBy: read("task.groupBy", [{ status: "COMPLETED", _count: 2 }, { status: "PENDING_CONFIRMATION", _count: 1 }]),
                 findMany: read("task.findMany", []),
@@ -77,7 +86,10 @@ const section = (title: string) => `<h2 class="ui-section-title">${title}</h2>`
 beforeAll(async () => {
     await import("@/app/(dashboard)/dashboard/page")
 }, 120000)
-beforeEach(() => { state.read = [] })
+beforeEach(() => {
+    state.read = []
+    state.expiryCounts = { soon: 0, expired: 0 }
+})
 
 describe("the overview, for whoever sees others' tasks", () => {
     it("has every part where the package includes both", async () => {
@@ -179,6 +191,19 @@ describe("one's own dashboard", () => {
 describe("a role the company changed", () => {
     const custom = (role: Who, grants: Record<string, string>) => ({
         user: { id: ids[role], role, companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) },
+    })
+
+    it("links to both expiry states only for someone who can view Records", async () => {
+        state.expiryCounts = { soon: 2, expired: 1 }
+        const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY" }))
+        expect(allowed).toContain(en.records_dashboard_expiry)
+        expect(allowed).toContain('href="/dashboard/records?expiry=alert-soon"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=alert-expired"')
+        expect(state.read).toContain("records.expiryAlertCounts")
+
+        const denied = await home(custom("EMPLOYEE", { "tasks.view": "OWN" }))
+        expect(denied).not.toContain(en.records_dashboard_expiry)
+        expect(state.read).not.toContain("records.expiryAlertCounts")
     })
 
     it("an Employee who may view the company's tasks still has their own dashboard", async () => {
