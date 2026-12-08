@@ -373,6 +373,21 @@ describe("the company settings API", () => {
         expect((await shown()).costNamesOffered).toBe(false)
     })
 
+    it("shows configured reimbursement methods to the Super Admin and indicates payroll availability", async () => {
+        as("superAdmin")
+        const { GET } = await import("@/app/api/companies/route")
+        let selected = false
+        prismaMock.company.findUnique = async ({ where, select }: any) => {
+            selected = select?.reimbursementMethods === true
+            return where.id === "c1" ? { ...company, reimbursementMethods: ["PAYSLIP"] } : null
+        }
+        const shown = async () => (await (await GET(new Request(url("/api/companies?id=c1")))).json()).data
+        expect(await shown()).toMatchObject({ reimbursementMethods: ["PAYSLIP"], reimbursementPayrollAvailable: true })
+        expect(selected).toBe(true)
+        company.package = { hasCompanyManagement: true, hasHR: false }
+        expect(await shown()).toMatchObject({ reimbursementMethods: ["PAYSLIP"], reimbursementPayrollAvailable: false })
+    })
+
     it("lets the Super Admin save any tab's fields, the debt cap included", async () => {
         as("superAdmin")
         company.adminSettingsEnabled = false
