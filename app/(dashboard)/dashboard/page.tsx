@@ -370,6 +370,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     </> : undefined}
                 />
 
+                {recordExpiryCard}
+
                 {totals.length > 0 && <TotalTiles items={totals} />}
 
                 {queues.length > 0 && (
@@ -377,8 +379,6 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                         <TotalTiles items={queues} />
                     </Section>
                 )}
-
-                {recordExpiryCard}
 
                 {myRatings}
 
