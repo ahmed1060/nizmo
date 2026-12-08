@@ -45,7 +45,7 @@ export const GET = withStandardHandler(async (req, session) => {
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
-            receiptsAsked: true, receiptFrom: true,
+            receiptsAsked: true, receiptFrom: true, clientExpenseCorrections: true,
         },
     })
     if (!company) return ApiResponse.notFound("Company not found")

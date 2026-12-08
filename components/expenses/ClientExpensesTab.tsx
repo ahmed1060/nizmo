@@ -1,0 +1,170 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import useSWR from 'swr'
+import { PlusIcon, ReceiptIcon } from '@phosphor-icons/react/ssr'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/context/ToastContext'
+import { useCompany } from '@/context/CompanyContext'
+import { useViewer } from '@/lib/useCan'
+import { fetcher } from '@/lib/swr-fetcher'
+import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useBusyAction } from '@/lib/useBusyAction'
+import { clientName } from '@/lib/client-list'
+import { personName } from '@/lib/names'
+import { dayLabel } from '@/lib/cash-advances'
+import { amountOf, EXPENSE_REASON_MAX, reasonOf } from '@/lib/expenses'
+import type { ClientExpenseList, ClientExpenseRow, clientExpenseCorrections } from '@/lib/services/client-expense.service'
+import { Button, DataList, Dialog, EmptyState, Field, ItemTitle, ListCard, Page, Pager, StatusBadge, TextArea, TextInput, type Column } from '@/components/ui'
+import CostsHeader from '@/components/charges/CostsHeader'
+import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
+import ExpenseDialog from './ExpenseDialog'
+import { moneyIn, refusalWords } from './shared'
+
+type Decision = 'approve' | 'correct' | 'collect' | 'uncollect'
+
+export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedCompanyId }: {
+    tabs: CostsTab[]; waiting: number; expenseId?: string; linkedCompanyId?: string
+}) {
+    const { t, locale } = useLanguage()
+    const { selectedCompanyId } = useCompany()
+    const viewer = useViewer()
+    const superAdmin = viewer?.role === 'SUPER_ADMIN'
+    const companyId = linkedCompanyId || selectedCompanyId
+    const [page, setPage] = useState(1)
+    const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
+    const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
+    const [history, setHistory] = useState<ClientExpenseRow | null>(null)
+    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setForm(null); setDecision(null); setHistory(null) })
+    const params = new URLSearchParams({ page: String(page) })
+    if (companyId && superAdmin) params.set('companyId', companyId)
+    if (expenseId) params.set('expense', expenseId)
+    const ready = !!viewer && (!superAdmin || !!companyId)
+    const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
+    const list = data?.data
+    const money = moneyIn(locale, t('egp'))
+    const refresh = () => { void mutate() }
+    const columns: Column<ClientExpenseRow>[] = [
+        { key: 'purpose', header: t('expenses_purpose'), cell: row => <ItemTitle title={<bdi>{row.purpose}</bdi>} detail={row.details} /> },
+        { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
+        { key: 'date', header: t('expenses_date'), cell: row => dayLabel(row.spentOn, locale) },
+        { key: 'recorder', header: t('client_expense_recorded_by'), cell: row => row.recordedBy ? <bdi>{personName(row.recordedBy, locale)}</bdi> : '—' },
+        { key: 'amount', header: t('expenses_amount'), cell: row => money(Number(row.amount)) },
+        { key: 'fee', header: t('client_expense_fee'), cell: row => money(Number(row.fee)) },
+        { key: 'total', header: t('charges_col_total'), cell: row => money(Number(row.amount) + Number(row.fee)) },
+        { key: 'state', header: t('status'), cell: row => <StatusBadge tone={row.approvedAt ? 'good' : 'waiting'}>
+            {t(row.collectedAt ? 'charges_status_collected' : row.issuedAt ? 'client_expense_issued' : row.approvedAt ? 'client_expense_posted' : 'client_expense_pending')}
+        </StatusBadge> },
+        { key: 'actions', header: t('audit_actions'), cell: row => <div className="ui-card-actions">
+            {row.receiptUrl && <a href={row.receiptUrl} target="_blank" rel="noreferrer">{t('expenses_receipt')}</a>}
+            {row.mayEdit && <Button size="sm" onClick={() => setForm(row)}>{t('edit')}</Button>}
+            {row.mayApprove && <Button size="sm" onClick={() => setDecision({ row, command: 'approve' })}>{t('expenses_approve')}</Button>}
+            {row.mayCorrect && <Button size="sm" onClick={() => setDecision({ row, command: 'correct' })}>{t('client_expense_correct')}</Button>}
+            {row.mayCollect && <Button size="sm" onClick={() => setDecision({ row, command: row.collectedAt ? 'uncollect' : 'collect' })}>
+                {t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected')}
+            </Button>}
+            {row.maySeeHistory && <Button size="sm" onClick={() => setHistory(row)}>{t('history')}</Button>}
+        </div> },
+    ]
+
+    return <Page>
+        <CostsHeader action={list?.records && list.clients.length > 0 && <Button variant="primary" icon={PlusIcon} onClick={() => setForm('add')}>{t('client_expense_add')}</Button>} />
+        <CostsTabs current="client-expenses" tabs={tabs} waiting={waiting} />
+        {expenseId && <Link href="/dashboard/costs?tab=client-expenses">{t('client_expenses_title')}</Link>}
+        <div>
+            {superAdmin && !companyId
+                ? <EmptyState icon={ReceiptIcon} title={t('client_expense_choose_company')} />
+                : error
+                    ? <EmptyState icon={ReceiptIcon} title={t('doc_load_failed')} action={<Button onClick={refresh}>{t('try_again')}</Button>} />
+                    : isLoading || !list
+                        ? <p role="status">{t('loading')}</p>
+                        : list.rows.length
+                            ? <DataList caption={t('client_expenses_title')} rows={list.rows} rowKey={row => row.id} columns={columns}
+                                tone={row => row.id === expenseId ? 'selected' : undefined}
+                                card={row => <ListCard title={<bdi>{row.purpose}</bdi>} note={<>
+                                    {columns.filter(column => column.key !== 'purpose' && column.key !== 'actions').map(column => (
+                                        <div key={column.key}><span className="ui-hint">{column.header} </span>{column.cell(row)}</div>
+                                    ))}
+                                </>} foot={columns.at(-1)?.cell(row)} />} />
+                            : <EmptyState icon={ReceiptIcon} title={t('client_expenses_empty')} />}
+            {!!list && list.pages > 1 && <Pager page={page} pageCount={list.pages} onPage={setPage} />}
+        </div>
+        {form && list && <ExpenseDialog key={form === 'add' ? 'add' : form.id} open editing={form === 'add' ? null : form}
+            today={list.today} rule={list.rule} namesFromList={list.namesFromList} people={[]} viewer={{ id: viewer?.id ?? '', name: '' }}
+            companyId={companyId} clientExpense={form === 'add' ? { clients: list.clients } : {
+                clients: list.clients.some(client => client.id === form.client.id) ? list.clients : [form.client, ...list.clients],
+                clientId: form.client.id, fee: form.fee,
+            }}
+            onClose={() => setForm(null)} onSaved={refresh} />}
+        {history && <CorrectionHistory row={history} onClose={() => setHistory(null)} />}
+        {decision && <DecideClientExpense key={decision.row.id} {...decision} onClose={() => setDecision(null)} onSaved={refresh} />}
+    </Page>
+}
+
+function DecideClientExpense({ row, command, onClose, onSaved }: {
+    row: ClientExpenseRow; command: Decision; onClose: () => void; onSaved: () => void
+}) {
+    const { t, locale } = useLanguage()
+    const { showToast } = useToast()
+    const action = useBusyAction()
+    const [amount, setAmount] = useState(row.amount)
+    const [fee, setFee] = useState(row.fee)
+    const [reason, setReason] = useState('')
+    const a = amountOf(amount)
+    const f = amountOf(fee, { allowZero: true })
+    const valid = 'amount' in a && 'amount' in f
+    const correct = command === 'correct'
+    const label = t({ approve: 'expenses_approve', correct: 'save', collect: 'charges_mark_collected', uncollect: 'charges_mark_uncollected' }[command] as
+        'expenses_approve' | 'save' | 'charges_mark_collected' | 'charges_mark_uncollected')
+    const title = command === 'approve' ? t('client_expense_approve') : correct ? t('client_expense_correct') : label
+    const save = () => void action.run('decision', async () => {
+        try {
+            const response = await fetch(`/api/client-expenses/${encodeURIComponent(row.id)}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command, amount, fee, reason, seenAt: row.updatedAt }),
+            })
+            if (!response.ok) {
+                showToast((await refusalWords(response, t)).text, 'error')
+                onSaved()
+                return
+            }
+            onSaved()
+            onClose()
+        } catch {
+            showToast(t('error_generic'), 'error')
+        }
+    })
+    return <Dialog open title={title} onClose={() => { if (!action.running) onClose() }} actions={<>
+        <Button disabled={action.running} onClick={onClose}>{t('cancel')}</Button>
+        <Button variant="primary" busy={action.running} disabled={!valid || (correct && !reasonOf(reason))} onClick={save}>{label}</Button>
+    </>}>
+        <p><bdi>{clientName(row.client, locale)}</bdi> · <bdi>{row.purpose}</bdi></p>
+        {correct && <>
+            <Field label={t('expenses_amount')}>{p => <TextInput {...p} value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} />}</Field>
+            <Field label={t('client_expense_fee')}>{p => <TextInput {...p} value={fee} inputMode="decimal" onChange={e => setFee(e.target.value)} />}</Field>
+            <Field label={t('client_expense_correction_reason')}>{p => <TextArea {...p} maxLength={EXPENSE_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
+        </>}
+        {valid && <p>{t('client_expense_charge_total').replace('{amount}', moneyIn(locale, t('egp'))(a.amount + f.amount))}</p>}
+    </Dialog>
+}
+
+function CorrectionHistory({ row, onClose }: { row: ClientExpenseRow; onClose: () => void }) {
+    const { t, locale } = useLanguage()
+    const { data, error } = useSWR<{ data: Awaited<ReturnType<typeof clientExpenseCorrections>> }>(
+        `/api/client-expenses/${encodeURIComponent(row.id)}`, fetcher,
+    )
+    const money = moneyIn(locale, t('egp'))
+    return <Dialog open title={t('history')} onClose={onClose}>
+        {error ? <p role="alert">{t('doc_load_failed')}</p> : !data ? <p role="status">{t('loading')}</p>
+            : !data.data.length ? <p>{t('client_expense_no_corrections')}</p>
+            : <ul>{data.data.map(log => <li key={log.id}>
+                {log.reviewer && <bdi>{personName(log.reviewer, locale)}</bdi>}{' '}
+                <time dateTime={log.createdAt}>{new Date(log.createdAt).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')}</time>
+                <p>{t('client_expense_correction_change')
+                    .replace('{oldAmount}', money(Number(log.details.previousAmount))).replace('{amount}', money(Number(log.details.amount)))
+                    .replace('{oldFee}', money(Number(log.details.previousFee))).replace('{fee}', money(Number(log.details.fee)))}</p>
+                <p><bdi>{log.details.reason}</bdi></p>
+            </li>)}</ul>}
+    </Dialog>
+}

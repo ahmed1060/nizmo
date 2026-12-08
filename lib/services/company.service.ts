@@ -271,7 +271,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, receiptsAsked, receiptFrom, clientExpenseCorrections } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -368,6 +368,7 @@ export class CompanyService {
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
+            ...(clientExpenseCorrections !== undefined && { clientExpenseCorrections }),
             ...(receiptsAsked !== undefined && { receiptsAsked }),
             ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
         }
@@ -479,6 +480,9 @@ export class CompanyService {
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }
+        }
+        if (clientExpenseCorrections !== undefined && clientExpenseCorrections !== existing.clientExpenseCorrections) {
+            changes.clientExpenseCorrections = { old: existing.clientExpenseCorrections, new: clientExpenseCorrections }
         }
         if (receiptsAsked !== undefined && receiptsAsked !== existing.receiptsAsked) {
             changes.receiptsAsked = { old: existing.receiptsAsked, new: receiptsAsked }

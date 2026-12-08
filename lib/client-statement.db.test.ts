@@ -167,6 +167,52 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(s.totals.charged).toBe(255)
     })
 
+    it("posts a standalone client expense once, corrects it before issue, then preserves the issued amount", async () => {
+        const expenses = await import("@/lib/services/client-expense.service")
+        const day = calendarDateStr(new Date(), "Africa/Cairo")
+        const input = { clientId: "noor", from: day, to: day }
+        const draft = { amount: "500", fee: "", spentOn: day, purpose: "Government filing" }
+        await prisma.role.create({ data: { id: "statement-admin-role", companyId: "c1", name: "Statement admin", baseRole: "ADMIN" } })
+        await db.query(`INSERT INTO "User" (id, username, email, password, role, "companyId", "firstName", "lastName", "lastDayOffResetYear", "roleId")
+            VALUES ('a1', 'statement-admin', 'statement-admin@example.test', 'hash', 'ADMIN', 'c1', 'Amal', 'One', 2026, 'statement-admin-role')`)
+        await expect(expenses.recordClientExpense(admin, "noor", draft)).rejects.toThrow("CLIENT_EXPENSE_FEE_INVALID")
+        await expect(expenses.recordClientExpense(admin, "theirs", { ...draft, fee: "0" })).rejects.toThrow("CLIENT_NOT_FOUND")
+        const { id } = await expenses.recordClientExpense(admin, "noor", { ...draft, fee: "0" })
+        expect((await statements.clientStatement(admin, input)).charges).toEqual([])
+        expect(await prisma.expense.count()).toBe(0)
+        const row = () => prisma.clientExpense.findUniqueOrThrow({ where: { id } })
+        let seenAt = (await row()).updatedAt.toISOString()
+        await expenses.changeClientExpense(admin, id, "edit", { ...draft, fee: "100", seenAt })
+        seenAt = (await row()).updatedAt.toISOString()
+        await expect(expenses.changeClientExpense(otherAdmin, id, "approve", { ...draft, seenAt })).rejects.toThrow("EXPENSE_NOT_FOUND")
+        await Promise.all([
+            expenses.changeClientExpense(admin, id, "approve", { ...draft, seenAt }),
+            expenses.changeClientExpense(admin, id, "approve", { ...draft, seenAt }),
+        ])
+        const initial = await statements.clientStatement(admin, input)
+        expect(initial.charges).toMatchObject([{ id, paid: 500, fee: 100, total: 600, task: null }])
+        seenAt = (await row()).updatedAt.toISOString()
+        const correction = { ...draft, fee: "70", seenAt, reason: "Agreed fee was EGP 70" }
+        await expect(expenses.changeClientExpense(admin, id, "correct", correction)).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
+        await prisma.company.update({ where: { id: "c1" }, data: { clientExpenseCorrections: true } })
+        await expenses.changeClientExpense(admin, id, "correct", correction)
+        const revised = await statements.clientStatement(admin, input)
+        expect(revised.charges).toMatchObject([{ id, paid: 500, fee: 70, total: 570 }])
+        expect(revised.charges[0]).not.toHaveProperty("previousFee")
+        expect(await prisma.auditLog.findFirst({ where: { entityId: id, action: "CORRECT_CLIENT_EXPENSE" } }))
+            .toMatchObject({ userId: "a1", details: { previousFee: "100.00", fee: "70.00", reason: correction.reason } })
+        await expect(statements.issueClientStatement(admin, { ...input, token: initial.issue!.token })).rejects.toThrow("CLIENT_STATEMENT_CHANGED")
+        const copy = await statements.issueClientStatement(admin, { ...input, token: revised.issue!.token })
+        expect(await statements.issueClientStatement(admin, { ...input, token: revised.issue!.token })).toEqual(copy)
+        const issued = await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })
+        expect(issued.charges).toEqual(revised.charges)
+        expect(issued.issue).toBeUndefined()
+        await expect(statements.clientStatement(otherAdmin, { clientId: "noor", issuedId: copy.id })).rejects.toThrow("CLIENT_NOT_FOUND")
+        await expect(expenses.changeClientExpense(admin, id, "correct", {
+            ...correction, fee: "50", seenAt: (await row()).updatedAt.toISOString(),
+        })).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
+    })
+
     it("counts its days where the company is, the period's first and last whole", async () => {
         const s = await statement(admin, { clientId: "delta", ...OCTOBER })
         // 00:30 on 1 October and 23:30 on 31 October in Cairo are October's;

@@ -1,17 +1,21 @@
 'use client'
 
+import { useState } from 'react'
 import useSWR from 'swr'
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { FileXIcon, HourglassIcon, PrinterIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import DateRangePicker from '@/components/DateRangePicker'
-import { Button, EmptyState, Page, PageHeader, Tabs } from '@/components/ui'
+import { Button, Dialog, EmptyState, Page, PageHeader, Tabs } from '@/components/ui'
 import { StatementSheet } from '@/components/charges/ClientStatement'
 import { dayIso } from '@/lib/calendar-text'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { useModules } from '@/lib/useModules'
 import { STATEMENT_MAX_CHARGES, type Statement, type StatementView } from '@/lib/client-statement'
 import { clientName } from '@/lib/client-list'
+import { apiErrorText } from '@/lib/api-error-text'
+import { useToast } from '@/context/ToastContext'
+import { useBusyAction } from '@/lib/useBusyAction'
 
 // A statement, with the address it was fetched for: SWR keeps the last one
 // while another loads, and only this address's is shown as its statement.
@@ -37,18 +41,23 @@ const fetchStatement = (key: string) => fetcher(key).then((body: { data: Stateme
 export default function ClientStatementPage() {
     const { t, locale } = useLanguage()
     const modules = useModules()
+    const { showToast } = useToast()
+    const issuing = useBusyAction()
+    const [confirming, setConfirming] = useState<string | null>(null)
     const { id } = useParams<{ id: string }>()
     const params = useSearchParams()
     const router = useRouter()
     const pathname = usePathname()
     const from = params.get('from') ?? ''
     const to = params.get('to') ?? ''
+    const issued = params.get('issued')
     const withReceipts = params.get('receipts') !== '0'
     const view: StatementView = params.get('by') === 'name' ? 'name' : 'every'
 
     // The period asked for, in order, if both are days: else the server's.
     const asked = dayIso(from) === from && dayIso(to) === to ? (from <= to ? { from, to } : { from: to, to: from }) : null
     const query = new URLSearchParams({ clientId: id })
+    if (issued) query.set('issued', issued)
     if (asked) { query.set('from', asked.from); query.set('to', asked.to) }
     const key = `/api/charges/statement?${query}`
     const { data, error, isLoading, isValidating, mutate } = useSWR(key, fetchStatement, { keepPreviousData: true })
@@ -67,8 +76,40 @@ export default function ClientStatementPage() {
         router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false })
     }
     const pickPeriod = (start: string, end: string) => go(q => {
+        q.delete('issued')
         if (start && end) { q.set('from', start); q.set('to', end) } else { q.delete('from'); q.delete('to') }
     })
+
+    const openIssued = (copyId: string | null) => go(q => {
+        if (copyId) q.set('issued', copyId)
+        else q.delete('issued')
+    })
+
+    const issue = () => {
+        if (!statement?.issue || confirming !== statement.issue.token) return
+        void issuing.run('issue', async () => {
+            try {
+                const response = await fetch('/api/charges/statement', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ clientId: id, ...statement.period, token: statement.issue!.token }),
+                })
+                if (!response.ok) {
+                    showToast(apiErrorText(await response.text(), t('error_generic')), 'error')
+                    setConfirming(null)
+                    void mutate()
+                    return
+                }
+                const { data: copy } = await response.json()
+                setConfirming(null)
+                openIssued(copy.id)
+            } catch {
+                showToast(t('error_generic'), 'error')
+            }
+        })
+    }
+
+    const printButton = <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>
+    const issueButton = statement?.issue?.allowed && <Button variant="primary" onClick={() => setConfirming(statement.issue!.token)}>{t('client_statement_issue')}</Button>
 
     // In the page's language (PR 417).
     const name = known ? clientName(known.client, locale) : undefined
@@ -77,7 +118,7 @@ export default function ClientStatementPage() {
             title={t('statement_title')}
             subtitle={name && <bdi>{name}</bdi>}
             back={{ href: `/dashboard/clients/${encodeURIComponent(id)}`, label: name ? <bdi>{name}</bdi> : modules.label('clients') }}
-            action={statement && <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>}
+            action={statement && (statement.issue ? issueButton : printButton)}
         />
     )
     const pickView = (next: StatementView) => go(q => { if (next === 'name') q.set('by', 'name'); else q.delete('by') })
@@ -103,7 +144,9 @@ export default function ClientStatementPage() {
                 <input type="checkbox" className="ui-check" checked={withReceipts} onChange={e => go(q => { if (e.target.checked) q.delete('receipts'); else q.set('receipts', '0') })} />
                 {t('statement_with_receipts')}
             </label>
-            <p className="ui-hint ui-doc-controls-hint">{t('statement_pdf_hint')}</p>
+            <p className="ui-hint ui-doc-controls-hint">{t(statement?.issue ? 'client_statement_preview_hint' : 'statement_pdf_hint')}</p>
+            {statement?.latestIssuedCopyId && <Button onClick={() => openIssued(statement.latestIssuedCopyId!)}>{t('client_statement_latest')}</Button>}
+            {statement?.issuedCopyId && <Button onClick={() => openIssued(null)}>{t('client_statement_live')}</Button>}
         </div>
     </>
 
@@ -112,6 +155,13 @@ export default function ClientStatementPage() {
             <Page>
                 {header}
                 {controls}
+                {statement.issue && <style media="print">{'#statement-sheet { display: none !important; }'}</style>}
+                {confirming && statement.issue?.token === confirming && <Dialog open title={t('client_statement_issue')}
+                    onClose={() => { if (!issuing.running) setConfirming(null) }}
+                    actions={<><Button disabled={issuing.running} onClick={() => setConfirming(null)}>{t('cancel')}</Button>
+                        <Button variant="primary" busy={issuing.running} onClick={issue}>{t('client_statement_issue')}</Button></>}>
+                    <p>{t('client_statement_issue_confirm')}</p>
+                </Dialog>}
                 <div id="statement-sheet" role="tabpanel" aria-labelledby={`statement-view-${view}`} aria-busy={isValidating || undefined}>
                     <StatementSheet statement={statement} withReceipts={withReceipts} view={view} />
                 </div>

@@ -1,7 +1,7 @@
 import type { CostsTab } from "@/components/charges/CostsTabs"
 
 /** What the Costs page's tabs depend on: what this person may see there. */
-export type CostsSeen = { pays: boolean; seesCharges: boolean; seesAdvances: boolean; seesExpenses: boolean; addsOwn: boolean }
+export type CostsSeen = { pays: boolean; seesCharges: boolean; seesAdvances: boolean; seesExpenses: boolean; addsOwn: boolean; seesClientExpenses?: boolean }
 
 /**
  * The Costs page's tabs, and the one open (CLIENTS_PLAN.md §6.4, §7.5;
@@ -18,6 +18,7 @@ export function costsPageTabs(seen: CostsSeen, requested: string | undefined): {
         ...(seen.seesCharges ? ["charges" as const] : []),
         ...(seen.seesAdvances ? ["advances" as const] : []),
         ...(seen.seesExpenses ? ["expenses" as const] : []),
+        ...(seen.seesClientExpenses ? ["client-expenses" as const] : []),
     ]
     const mine = seen.addsOwn && !seen.seesExpenses
     if (!others.length) return mine ? "mine-only" : null

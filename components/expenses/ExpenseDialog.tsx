@@ -10,6 +10,7 @@ import {
     EXPENSE_DETAILS_MAX, EXPENSE_PURPOSE_MAX, EXPENSE_RECEIPT_ACCEPT, amountOf, dateAllowed, detailsOf, expenseBody, nameToSend, purposeOf, receiptHint, receiptNeeded, type ExpenseRow, type ReceiptRule,
 } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
+import { clientName } from "@/lib/client-list"
 import { useBusyAction } from '@/lib/useBusyAction'
 import type { TranslationKey } from '@/lib/translations'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
@@ -30,10 +31,11 @@ const AMOUNT_ERRORS: Record<string, TranslationKey> = {
  * the company may ask for from an amount. Send for approval stays focusable
  * while it waits, with aria-disabled, until all of it is right.
  */
-export default function ExpenseDialog({ open, editing, rule, today, people, viewer, forSomeoneOnly = false, namesFromList = false, companyId = null, onClose, onSaved }: {
+export default function ExpenseDialog({ open, editing, rule, today, people, viewer, forSomeoneOnly = false, namesFromList = false, companyId = null, clientExpense, onClose, onSaved }: {
     open: boolean
     /** The one being changed; none to add one. */
-    editing: ExpenseRow | null
+    editing: Pick<ExpenseRow, "id" | "amount" | "spentOn" | "purpose" | "nameEntryId" | "details" | "receiptUrl" | "updatedAt"> | null
+    clientExpense?: { clients: { id: string; name: string; nameAr: string | null }[]; fee?: string; clientId?: string }
     rule: ReceiptRule
     today: string
     /** Whom one may be added for; none for whoever adds only their own. */
@@ -58,6 +60,9 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     const forOthers = !editing && people.some(p => p.id !== viewer.id)
     const [forWhom, setForWhom] = useState<'me' | 'other'>(forSomeoneOnly ? 'other' : 'me')
     const [personId, setPersonId] = useState('')
+    const [clientId, setClientId] = useState(clientExpense?.clientId ?? '')
+    const [fee, setFee] = useState(clientExpense?.fee ?? '')
+    const feeValid = !clientExpense || 'amount' in amountOf(fee, { allowZero: true })
     const [amount, setAmount] = useState(editing ? editing.amount : '')
     const [date, setDate] = useState(editing ? editing.spentOn : today)
     // Its cost name, from the company's saved Cost names as a task cost's is, and its details (PR 460).
@@ -86,7 +91,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     const hintText = t(hint.key).replace('{amount}', money(rule.receiptFrom))
     const needsReceipt = value !== null && receiptNeeded(rule, value) && !attached
     const personPicked = !forOthers || forWhom === 'me' || !!personId
-    const ready = value !== null && !!date && !dateError && purposeOk && detailsOk && !needsReceipt && personPicked
+    const ready = value !== null && !!date && !dateError && purposeOk && detailsOk && !needsReceipt && personPicked && feeValid && (!clientExpense || !!clientId)
 
     const receiptUrl = async (): Promise<string | null> => {
         if (!file) return kept
@@ -119,10 +124,11 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                 // Changed as Change showed it: one changed meanwhile, in another window, is refused (Codex on PR 460).
                 seenAt: editing ? editing.updatedAt : null,
             })
-            const init = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-            const res = editing
-                ? await fetch(`/api/expenses/${encodeURIComponent(editing.id)}`, { method: 'PATCH', ...init })
-                : await fetch('/api/expenses', { method: 'POST', ...init })
+            const url = clientExpense ? '/api/client-expenses' : '/api/expenses'
+            const payload = clientExpense ? { ...body, clientId, fee, command: 'edit' } : body
+            const res = await fetch(editing ? `${url}/${encodeURIComponent(editing.id)}` : url, {
+                method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+            })
             if (!res.ok) {
                 const { code, text } = await refusalWords(res, t)
                 // Decided or withdrawn meanwhile: said above the buttons, and the list is drawn again.
@@ -150,7 +156,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
         <Dialog
             open={open}
             onClose={() => { if (!saving) onClose() }}
-            title={t(editing ? 'expenses_change_title' : 'expenses_add')}
+            title={t(editing ? 'expenses_change_title' : clientExpense ? 'client_expense_add' : 'expenses_add')}
             actions={<>
                 {serverError && <p className="ui-dialog-note" role="alert">{serverError}</p>}
                 <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
@@ -161,7 +167,13 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
             </>}
         >
             <form id={formId} onSubmit={submit} className="ui-dialog-body" noValidate>
-                {!editing && <p className="ui-hint">{t('expenses_add_hint')}</p>}
+                {!editing && !clientExpense && <p className="ui-hint">{t('expenses_add_hint')}</p>}
+                {clientExpense && <Field label={t('statement_client')}>{p => (
+                    <Select {...p} value={clientId} onChange={e => setClientId(e.target.value)} options={[
+                        { value: '', label: t('client_expense_choose_client') },
+                        ...clientExpense.clients.map(client => ({ value: client.id, label: clientName(client, locale) })),
+                    ]} />
+                )}</Field>}
                 {forOthers && !forSomeoneOnly && (
                     <Choice
                         legend={t('expenses_for')}
@@ -202,6 +214,10 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                     <TextInput {...p} name="amount" autoComplete="off" inputMode="decimal" value={amount}
                         onChange={e => setAmount(e.target.value)} onBlur={() => setTouched(x => ({ ...x, amount: true }))} />
                 )}</Field>
+                {clientExpense && <Field label={t('client_expense_fee')} hint={t('client_expense_fee_hint')}
+                    error={fee && !feeValid ? t('client_expense_fee_invalid') : undefined}>{p => (
+                    <TextInput {...p} name="fee" inputMode="decimal" value={fee} onChange={e => setFee(e.target.value)} />
+                )}</Field>}
                 <DatePickerSingle name="date" label={t('expenses_date')} hint={t('expenses_date_hint')} value={date} maxDate={today} error={dateError} onChange={setDate} />
                 <div className="ui-field">
                     <span className="ui-label">{t('expenses_receipt')}</span>

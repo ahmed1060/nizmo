@@ -36,7 +36,7 @@ export type CompanySettingsTab = {
 export const COMPANY_SETTINGS_TABS = [
     {
         key: "general", labelKey: "settings_tab_general", adminEligible: true,
-        fields: ["autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesOn", "costNamesFromListOnly", "confirmHighRisk", "ratingDetailsShown", "receiptsAsked", "receiptFrom"],
+        fields: ["autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesOn", "costNamesFromListOnly", "confirmHighRisk", "ratingDetailsShown", "receiptsAsked", "receiptFrom", "clientExpenseCorrections"],
         // Cash advances (CLIENTS_PLAN.md §7.6): the Super Admin allows them,
         // and the company's Admin switches them off and on again.
         superAdminOnly: ["cashAdvancesAllowed"],

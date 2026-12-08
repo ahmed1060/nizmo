@@ -24,7 +24,8 @@ export type StatementCharge = {
     /** The day it was added, where the company is. */
     day: string
     description: string | null
-    task: { id: string; title: string }
+    task: { id: string; title: string } | null
+    clientExpense?: { companyId: string }
     paid: number
     fee: number
     total: number
@@ -79,6 +80,10 @@ export type Statement = {
     /** The day it was issued, where the company is: each charge is as it is that day. */
     issuedOn: string
     charges: StatementCharge[]
+    /** Available on a live preview containing expenses; omitted on the issued copy. */
+    issue?: { token: string; allowed: boolean }
+    issuedCopyId?: string
+    latestIssuedCopyId?: string
     /** Its charges by cost name, highest total first. */
     names: StatementName[]
     totals: StatementTotals

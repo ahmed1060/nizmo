@@ -200,6 +200,28 @@ export class MaintenanceService {
             after = rows[rows.length - 1].id
         }
 
+        for (let after: string | undefined; ;) {
+            const rows = await prisma.clientExpense.findMany({
+                where: { receiptUrl: { not: null }, ...(after && { id: { gt: after } }) },
+                select: { id: true, receiptUrl: true },
+                orderBy: { id: 'asc' }, take: BATCH,
+            })
+            rows.forEach(r => add(r.receiptUrl))
+            if (rows.length < BATCH) break
+            after = rows[rows.length - 1].id
+        }
+
+        for (let after: string | undefined; ;) {
+            const rows = await prisma.issuedClientStatement.findMany({
+                where: { receiptUrls: { isEmpty: false }, ...(after && { id: { gt: after } }) },
+                select: { id: true, receiptUrls: true },
+                orderBy: { id: 'asc' }, take: BATCH,
+            })
+            rows.forEach(r => r.receiptUrls.forEach(add))
+            if (rows.length < BATCH) break
+            after = rows[rows.length - 1].id
+        }
+
         // Cash advances' photos of their signed hand-overs (CLIENTS_PLAN.md §7.3), one an advance.
         for (let after: string | undefined; ;) {
             const rows = await prisma.cashAdvanceEntry.findMany({

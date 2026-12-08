@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { dayRange } from "@/lib/day-range"
 import { calendarDateStr } from "@/lib/time"
+import { AuditLogService } from "./audit-log.service"
+import { lockExpenseClient, mayIssueClientStatement } from "./client-expense.service"
 import { cents } from "@/lib/task-costs"
 import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, statementTotals, type Statement } from "@/lib/client-statement"
 
@@ -22,15 +25,28 @@ import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, sta
  * client it's sent to. Read from the client's own company, so a Super Admin
  * gets any client's, whichever company they picked.
  */
-export async function clientStatement(user: Actor & { id: string }, input: { clientId?: string; from?: string; to?: string }, now: Date = new Date()): Promise<Statement> {
+type Viewer = Actor & { id: string }
+type StatementInput = { clientId?: string; from?: string; to?: string; issuedId?: string }
+
+export async function clientStatement(user: Viewer, input: StatementInput, now: Date = new Date()): Promise<Statement> {
+    return readStatement(prisma, user, input, now, true)
+}
+
+async function readStatement(db: Prisma.TransactionClient, user: Viewer, input: StatementInput, now: Date, includeHistory: boolean): Promise<Statement> {
     if (!input.clientId) throw new Error("STATEMENT_CLIENT_REQUIRED")
     if (!canCompanyWide(user, "charges.view")) throw new Error("STATEMENT_COMPANY_WIDE")
-    const client = await prisma.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true, nameAr: true, ownerName: true, ownerNameAr: true, companyId: true } })
+    const client = await db.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true, nameAr: true, ownerName: true, ownerNameAr: true, companyId: true } })
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
 
+    if (input.issuedId) {
+        const copy = await db.issuedClientStatement.findFirst({ where: { id: input.issuedId, clientId: client.id }, select: { statement: true } })
+        if (!copy) throw new Error("CLIENT_NOT_FOUND")
+        return { ...(copy.statement as unknown as Statement), issuedCopyId: input.issuedId }
+    }
+
     const [company, timeZone] = await Promise.all([
-        prisma.company.findUnique({ where: { id: client.companyId }, select: { name: true, nameAr: true, logoUrl: true } }),
-        filterTimeZone(client.companyId),
+        db.company.findUnique({ where: { id: client.companyId }, select: { name: true, nameAr: true, logoUrl: true } }),
+        filterTimeZone(client.companyId, db),
     ])
     const issuedOn = calendarDateStr(now, timeZone)
     const period = statementPeriod(input.from, input.to, issuedOn)
@@ -38,8 +54,9 @@ export async function clientStatement(user: Actor & { id: string }, input: { cli
     const range = dayRange(period.from, period.to, timeZone) as { gte: Date; lte: Date }
     const tasks: Prisma.TaskWhereInput = { clientId: client.id, companyId: client.companyId }
 
-    const [rows, before, saved] = await Promise.all([
-        prisma.taskCost.findMany({
+    const clientExpenses = { clientId: client.id, companyId: client.companyId }
+    const [rows, before, saved, expenses, earlierExpenses, latest] = await Promise.all([
+        db.taskCost.findMany({
             where: { notCharged: false, createdAt: range, task: tasks },
             select: {
                 id: true, amount: true, serviceFee: true, description: true, receiptUrl: true, collectedAt: true, createdAt: true,
@@ -50,24 +67,39 @@ export async function clientStatement(user: Actor & { id: string }, input: { cli
             // One more than it holds, to know when there are more.
             take: STATEMENT_MAX_CHARGES + 1,
         }),
-        prisma.taskCost.aggregate({
+        db.taskCost.aggregate({
             where: { notCharged: false, collectedAt: null, createdAt: { lt: range.gte }, task: tasks },
             _sum: { amount: true, serviceFee: true },
             _count: { _all: true },
         }),
         // The company's own saved cost names, archived too: a name it no
         // longer offers is still the name. Those in use first, then oldest.
-        prisma.listEntry.findMany({
+        db.listEntry.findMany({
             where: { companyId: client.companyId, kind: "COST_NAME" },
             select: { name: true, archivedAt: true, createdAt: true },
         }),
+        db.clientExpense.findMany({
+            where: { ...clientExpenses, approvedAt: range },
+            select: { id: true, purpose: true, amount: true, fee: true, approvedAt: true, collectedAt: true, receiptUrl: true, nameEntry: { select: { name: true } } },
+            orderBy: [{ approvedAt: "asc" }, { id: "asc" }],
+            take: STATEMENT_MAX_CHARGES + 1,
+        }),
+        db.clientExpense.aggregate({
+            where: { ...clientExpenses, approvedAt: { lt: range.gte }, collectedAt: null },
+            _sum: { amount: true, fee: true }, _count: { _all: true },
+        }),
+        includeHistory ? db.issuedClientStatement.findFirst({
+            where: { clientId: client.id }, select: { id: true }, orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
+        }) : null,
     ])
-    if (rows.length > STATEMENT_MAX_CHARGES) throw new Error("STATEMENT_TOO_MANY")
+    if (rows.length + expenses.length > STATEMENT_MAX_CHARGES) throw new Error("STATEMENT_TOO_MANY")
 
-    const lines = rows.map(r => {
+    const taskLines = rows.map(r => {
         const [paid, fee] = [Number(r.amount), Number(r.serviceFee)]
         return {
             id: r.id,
+            at: r.createdAt,
+            entryName: r.nameEntry?.name ?? null,
             day: calendarDateStr(r.createdAt, timeZone),
             description: r.description,
             task: r.task,
@@ -78,12 +110,23 @@ export async function clientStatement(user: Actor & { id: string }, input: { cli
             receiptUrl: r.receiptUrl,
         }
     })
+    const expenseLines = expenses.map(row => ({
+        id: row.id, at: row.approvedAt!, day: calendarDateStr(row.approvedAt!, timeZone), description: row.purpose,
+        entryName: row.nameEntry?.name ?? null, task: null, clientExpense: { companyId: client.companyId },
+        paid: Number(row.amount), fee: Number(row.fee), total: cents(Number(row.amount) + Number(row.fee)),
+        collectedOn: row.collectedAt ? calendarDateStr(row.collectedAt, timeZone) : null, receiptUrl: row.receiptUrl,
+    }))
+    const lines = [...taskLines, ...expenseLines].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id))
     const savedNames = saved
         .sort((a, b) => Number(a.archivedAt !== null) - Number(b.archivedAt !== null) || a.createdAt.getTime() - b.createdAt.getTime())
         .map(e => e.name)
-    const names = byCostName(lines.map((l, i) => ({ ...l, entryName: rows[i].nameEntry?.name ?? null })), savedNames)
-    const charges = numberReceipts(lines)
-    return {
+    const names = byCostName(lines, savedNames)
+    const charges = numberReceipts(lines.map(line => ({
+        id: line.id, day: line.day, description: line.description, task: line.task,
+        paid: line.paid, fee: line.fee, total: line.total, collectedOn: line.collectedOn, receiptUrl: line.receiptUrl,
+        ...("clientExpense" in line ? { clientExpense: line.clientExpense } : {}),
+    })))
+    const statement: Statement = {
         company: { name: company?.name ?? "", nameAr: company?.nameAr ?? null, logoUrl: company?.logoUrl ?? null },
         // Its name and its owner's in both languages, shown in the page's (PR 417).
         client: { id: client.id, name: client.name, nameAr: client.nameAr, ownerName: client.ownerName, ownerNameAr: client.ownerNameAr },
@@ -92,8 +135,51 @@ export async function clientStatement(user: Actor & { id: string }, input: { cli
         charges,
         names,
         totals: statementTotals(charges, {
-            amount: Number(before._sum.amount ?? 0) + Number(before._sum.serviceFee ?? 0),
-            count: before._count._all,
+            amount: Number(before._sum.amount ?? 0) + Number(before._sum.serviceFee ?? 0)
+                + Number(earlierExpenses._sum.amount ?? 0) + Number(earlierExpenses._sum.fee ?? 0),
+            count: before._count._all + earlierExpenses._count._all,
         }),
     }
+    if (expenses.length || earlierExpenses._count._all) {
+        statement.issue = { token: createHash("sha256").update(JSON.stringify(statement)).digest("hex"), allowed: mayIssueClientStatement(user) }
+    }
+    if (latest) statement.latestIssuedCopyId = latest.id
+    return statement
+}
+
+export async function issueClientStatement(user: Viewer, input: StatementInput & { token: string }, now: Date = new Date()) {
+    if (!mayIssueClientStatement(user)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
+    const clientId = input.clientId
+    if (!clientId) throw new Error("STATEMENT_CLIENT_REQUIRED")
+    return prisma.$transaction(async tx => {
+        const client = await lockExpenseClient(tx, clientId)
+        if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+        const prior = await tx.issuedClientStatement.findUnique({
+            where: { clientId_fingerprint: { clientId, fingerprint: input.token } }, select: { id: true },
+        })
+        if (prior) return prior
+
+        const statement = await readStatement(tx, user, { clientId, from: input.from, to: input.to }, now, false)
+        if (!statement.issue || statement.issue.token !== input.token) throw new Error("CLIENT_STATEMENT_CHANGED")
+        const { issue, ...snapshot } = statement
+        const timeZone = await filterTimeZone(client.companyId, tx)
+        const range = dayRange(statement.period.from, statement.period.to, timeZone) as { gte: Date; lte: Date }
+        const copy = await tx.issuedClientStatement.create({
+            data: {
+                clientId, issuedAt: now, fingerprint: issue.token, statement: snapshot as Prisma.InputJsonValue,
+                receiptUrls: snapshot.charges.flatMap(row => row.receipt ? [row.receipt.url] : []),
+            },
+            select: { id: true },
+        })
+        // Earlier due expenses are shown in the opening balance of this copy.
+        await tx.clientExpense.updateMany({
+            where: { clientId, companyId: client.companyId, issuedAt: null, OR: [{ approvedAt: range }, { approvedAt: { lt: range.gte }, collectedAt: null }] },
+            data: { issuedAt: now },
+        })
+        await AuditLogService.log("ISSUE_CLIENT_STATEMENT", "CLIENT_STATEMENT", copy.id, {
+            tx, ...(user.role === "SUPER_ADMIN" ? { superAdminId: user.id } : { userId: user.id }),
+            details: { companyId: client.companyId, clientId, period: statement.period },
+        })
+        return copy
+    })
 }

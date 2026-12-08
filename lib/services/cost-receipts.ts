@@ -66,7 +66,10 @@ async function heldBy(tx: Prisma.TransactionClient, urls: readonly string[]): Pr
     const onCost = await tx.taskCost.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
     if (onCost) return true
     const onExpense = await tx.expense.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
-    return !!onExpense
+    if (onExpense) return true
+    const onClientExpense = await tx.clientExpense.findFirst({ where: { receiptUrl: { in: [...urls] } }, select: { id: true } })
+    if (onClientExpense) return true
+    return !!(await tx.issuedClientStatement.findFirst({ where: { receiptUrls: { hasSome: [...urls] } }, select: { id: true } }))
 }
 
 /**

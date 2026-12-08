@@ -373,6 +373,8 @@ model Company {
   receiptsAsked        Boolean                   @default(false)
   receiptFrom          Decimal                   @default(0) @db.Decimal(12, 2)
   /// Costs with no task, spent by its people and paid back (§7.25).
+  clientExpenseCorrections Boolean @default(false)
+  clientExpenses       ClientExpense[]
   expenses             Expense[]
   finalSettlements     FinalSettlement[]
   createdAt            DateTime                  @default(now())
@@ -665,6 +667,7 @@ model User {
   /// they added, for themselves or someone else; and those they decided
   /// (LATER_CHANGES_PLAN.md §7.25).
   expenses                   Expense[]                @relation("ExpenseOwner")
+  clientExpensesRecorded     ClientExpense[]
   expensesAdded              Expense[]                @relation("ExpenseAdder")
   expensesDecided            Expense[]                @relation("ExpenseDecider")
   expensesPaid               Expense[]                @relation("ExpensePayer")
@@ -1461,6 +1464,8 @@ model Client {
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy    User?    @relation("ClientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   tasks        Task[]
+  expenses     ClientExpense[]
+  issuedStatements IssuedClientStatement[]
   /// Obligations done for it (LATER_CHANGES_PLAN.md §7.7, 7a).
   obligations  Obligation[]
   /// Cash advance money given for it (CLIENTS_PLAN.md §7.9).
@@ -1580,6 +1585,7 @@ model ListEntry {
   createdBy   User?      @relation("ListEntryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   tasks       Task[]
   costs       TaskCost[]
+  clientExpenses ClientExpense[]
   expenses    Expense[]
 
   @@index([companyId, kind])
@@ -1987,6 +1993,49 @@ model SalaryAdvance {
 /// A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent of
 /// their own for the company, to be paid back. No task's and no client's,
 /// and never linked to one. Approved or rejected first, then paid.
+/// A company cost billed to a client. The recorder is kept for provenance.
+model ClientExpense {
+  id            String   @id @default(uuid())
+  companyId     String
+  clientId      String
+  recordedById  String?
+  amount        Decimal  @db.Decimal(12, 2)
+  fee           Decimal  @db.Decimal(12, 2)
+  spentOn       DateTime @db.Date
+  purpose       String
+  nameEntryId   String?
+  details       String?
+  receiptUrl    String?  @unique
+  approvedAt    DateTime?
+  collectedAt   DateTime?
+  issuedAt      DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: NoAction)
+  recordedBy    User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  nameEntry     ListEntry? @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, approvedAt])
+  @@index([companyId, createdAt])
+  @@index([recordedById])
+}
+
+/// An immutable, printable copy of a client statement at the time it was issued.
+model IssuedClientStatement {
+  id        String   @id @default(uuid())
+  clientId  String
+  issuedAt  DateTime @default(now())
+  statement Json
+  fingerprint String
+  receiptUrls String[] @default([])
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, fingerprint])
+  @@index([receiptUrls], type: Gin)
+  @@index([clientId, issuedAt])
+}
+
 model Expense {
   id              String        @id @default(uuid())
   companyId       String

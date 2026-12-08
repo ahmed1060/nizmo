@@ -30,7 +30,7 @@ export const GET = withStandardHandler(async (req, session) => {
                 // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
                 ratingDetailsShown: true,
                 // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
-                receiptsAsked: true, receiptFrom: true,
+                receiptsAsked: true, receiptFrom: true, clientExpenseCorrections: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
                 payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).

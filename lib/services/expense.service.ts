@@ -63,7 +63,7 @@ const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: t
  * where it does, refused. `current` is the name it has, kept though archived
  * since.
  */
-async function checked(draft: ExpenseDraft, companyId: string, db: Db, current?: string | null) {
+export async function checkExpenseFields(draft: ExpenseDraft, companyId: string, db: Db, current?: string | null) {
     const amount = amountOf(draft.amount)
     if ("error" in amount) throw new Error(amount.error)
     const today = calendarDateStr(new Date(), await filterTimeZone(companyId, db))
@@ -140,7 +140,7 @@ export class ExpenseService {
             person = { ...found, companyId: found.companyId }
         }
 
-        const draftChecked = await checked(draft, person.companyId, prisma)
+        const draftChecked = await checkExpenseFields(draft, person.companyId, prisma)
         // A photo taken here for this company's receipts, asked of storage before anything is held.
         if (draftChecked.receiptUrl) await checkReceipts([draftChecked.receiptUrl], person.companyId, isSuperAdmin(actor))
 
@@ -214,7 +214,7 @@ export class ExpenseService {
         const before = await this.ownWaiting(prisma, id, actor)
         const seen = seenAt ? new Date(seenAt) : null
         if (seen && !Number.isNaN(seen.getTime()) && seen.getTime() !== before.updatedAt.getTime()) throw new Error("EXPENSE_CHANGED")
-        const next = await checked(draft, before.companyId, prisma, before.nameEntryId)
+        const next = await checkExpenseFields(draft, before.companyId, prisma, before.nameEntryId)
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {

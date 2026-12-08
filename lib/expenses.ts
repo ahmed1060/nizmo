@@ -43,7 +43,7 @@ function latin(text: string): string {
  * than its column holds. What's wrong otherwise, which the screen says under
  * the field in the page's language.
  */
-export function amountOf(raw: unknown): { amount: number } | { error: AmountRefusal } {
+export function amountOf(raw: unknown, { allowZero = false } = {}): { amount: number } | { error: AmountRefusal } {
     let text: string
     if (typeof raw === "number") {
         if (!Number.isFinite(raw)) return { error: "EXPENSE_AMOUNT_NOT_NUMBER" }
@@ -55,7 +55,7 @@ export function amountOf(raw: unknown): { amount: number } | { error: AmountRefu
     }
     if (!/^-?\d+(\.\d+)?$/.test(text)) return { error: "EXPENSE_AMOUNT_NOT_NUMBER" }
     const amount = Number(text)
-    if (!(amount > 0)) return { error: "EXPENSE_AMOUNT_NOT_POSITIVE" }
+    if (amount < 0 || (!allowZero && amount === 0)) return { error: "EXPENSE_AMOUNT_NOT_POSITIVE" }
     if (/\.\d{3,}$/.test(text)) return { error: "EXPENSE_AMOUNT_PIASTRE" }
     if (amount > EXPENSE_AMOUNT_MAX) return { error: "EXPENSE_AMOUNT_TOO_LARGE" }
     return { amount }

@@ -40,6 +40,9 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
     const range = period.from === period.to ? longDay(period.from) : long.formatRange(calendarDay(period.from), calendarDay(period.to))
 
     const what = (c: StatementCharge) => c.description || t('no_description')
+    const source = (c: StatementCharge) => c.clientExpense
+        ? <a className="ui-doc-screen-only" href={`/dashboard/costs?${new URLSearchParams({ tab: 'client-expenses', expense: c.id, companyId: c.clientExpense.companyId })}`}>{t('client_expense_open_source')}</a>
+        : c.task?.title
     const receiptName = (n: number) => t('statement_receipt').replace('{n}', number(n))
     const receiptRef = (c: StatementCharge): ReactNode => c.receipt
         ? <a href={`#receipt-${c.receipt.number}`}>{receiptName(c.receipt.number)}</a>
@@ -54,7 +57,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
             key: 'charge', header: t('statement_col_charge'),
             cell: c => <>
                 <span className="ui-doc-cell-title"><bdi>{what(c)}</bdi></span>
-                <span className="ui-doc-cell-detail"><bdi>{c.task.title}</bdi></span>
+                <span className="ui-doc-cell-detail"><bdi>{source(c)}</bdi></span>
                 {withReceipts && <span className="ui-doc-cell-detail">{receiptRef(c)}</span>}
             </>,
         },
@@ -67,7 +70,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
     const card = (c: StatementCharge) => <>
         <span className="ui-doc-card-day">{day(c.day)}</span>
         <span className="ui-doc-card-head"><bdi>{what(c)}</bdi><bdi className="ui-doc-amount">{money(c.total)}</bdi></span>
-        <span className="ui-doc-card-detail"><bdi>{c.task.title}</bdi></span>
+        <span className="ui-doc-card-detail"><bdi>{source(c)}</bdi></span>
         <span className="ui-doc-card-detail">{t('statement_card_amounts').replace('{paid}', money(c.paid)).replace('{fee}', money(c.fee))}</span>
         <span className="ui-doc-card-foot"><span>{status(c)}</span>{withReceipts && <span>{receiptRef(c)}</span>}</span>
     </>
@@ -124,7 +127,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
             <Details items={[
                 { label: t('statement_client'), value: <><bdi>{clientName(client, locale)}</bdi><span className="ui-detail-note"><bdi>{ownerName(client, locale)}</bdi></span></> },
                 { label: t('doc_period'), value: range },
-                { label: t('statement_issued_on'), value: longDay(statement.issuedOn) },
+                { label: t(statement.issue ? 'client_statement_preview_date' : 'statement_issued_on'), value: longDay(statement.issuedOn) },
             ]} />
 
             {charges.length === 0
@@ -154,10 +157,10 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
                             <section key={group.name.key} className="ui-doc-receipt-group">
                                 <h3 className="ui-doc-receipt-group-title">{fill(t('statement_receipts_group'), { name: nameOf(group.name), count: countOf(t, locale, group.receipts.length, 'receipts') })}</h3>
                                 <div className="ui-doc-receipt-grid">
-                                    {group.receipts.map(({ charge: c, number: n }) => figure(c, n, fill(t('statement_receipt_when'), { date: day(c.day), task: <bdi>{c.task.title}</bdi> })))}
+                                    {group.receipts.map(({ charge: c, number: n }) => figure(c, n, fill(t('statement_receipt_when'), { date: day(c.day), task: <bdi>{c.task?.title ?? what(c)}</bdi> })))}
                                 </div>
                                 {group.missing.map(c => (
-                                    <p key={c.id} className="ui-doc-receipt-missing">{fill(t('statement_no_receipt_for'), { date: day(c.day), task: <bdi>{c.task.title}</bdi> })}</p>
+                                    <p key={c.id} className="ui-doc-receipt-missing">{fill(t('statement_no_receipt_for'), { date: day(c.day), task: <bdi>{c.task?.title ?? what(c)}</bdi> })}</p>
                                 ))}
                             </section>
                         ))
