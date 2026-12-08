@@ -42,7 +42,7 @@ export async function recordTaskCostsPayment(
         const initial = await taskCostPaymentQuote(payer, filters, scope, tx)
         if (!initial.digest || initial.digest !== digest) throw new Error("PAYMENT_LIST_CHANGED")
 
-        if (method.way === "PAYSLIP") {
+        if (method.way === "PAYSLIP" || initial.rows.some(row => row.reopenedReceiptId)) {
             const companies = [...new Set(initial.rows.map(row => row.companyId))].sort()
             for (const id of companies) {
                 if (!id) throw new Error("PAYMENT_LIST_CHANGED")
@@ -86,6 +86,7 @@ export async function recordTaskCostsPayment(
             if (method.fromCustody !== undefined && current.rows.length !== 1) throw new Error("EXPENSE_CUSTODY_INVALID")
         }
         if (method.way === "PAYSLIP") {
+            if (current.rows.some(row => row.reopenedReceiptId)) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
             const people = await tx.user.findMany({
                 where: { id: { in: selectedPeople } },
                 select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
@@ -121,24 +122,38 @@ export async function recordTaskCostsPayment(
                 }
                 const month = months.get(item.userId)
                 if (method.way === "PAYSLIP" && !month) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
-                const expense = await tx.expense.create({
-                    data: {
-                        companyId, taskCostId: cost.id, userId: item.userId, amount,
-                        spentOn: new Date(`${day}T00:00:00Z`),
-                        purpose: (item.description?.trim() || task.title.trim() || task.id).slice(0, 200),
-                        addedById: personId, decidedById: personId, decidedAt: recordedAt,
-                        status: month ? "APPROVED" : "PAID", payWay: method.way, paidAt: month ? null : recordedAt, paidById: personId,
-                        fromCustody, payslipMonth: month?.month, payslipYear: month?.year,
-                    },
-                    select: { id: true },
-                })
+                const payDetails = {
+                    status: month ? "APPROVED" as const : "PAID" as const,
+                    payWay: method.way, paidAt: month ? null : recordedAt, paidById: personId,
+                    fromCustody, payslipMonth: month?.month ?? null, payslipYear: month?.year ?? null,
+                }
+                let expenseId = item.reopenedReceiptId
+                if (expenseId) {
+                    const { count } = await tx.expense.updateMany({
+                        where: { id: expenseId, companyId, taskCostId: cost.id, userId: item.userId, status: "APPROVED", payWay: "PAYSLIP", paidAt: null },
+                        data: payDetails,
+                    })
+                    if (count !== 1) throw new Error("PAYMENT_LIST_CHANGED")
+                } else {
+                    const expense = await tx.expense.create({
+                        data: {
+                            companyId, taskCostId: cost.id, userId: item.userId, amount,
+                            spentOn: new Date(`${day}T00:00:00Z`),
+                            purpose: (item.description?.trim() || task.title.trim() || task.id).slice(0, 200),
+                            addedById: personId, decidedById: personId, decidedAt: recordedAt,
+                            ...payDetails,
+                        },
+                        select: { id: true },
+                    })
+                    expenseId = expense.id
+                }
                 if (fromCustody !== null && before !== undefined) {
-                    await CashAdvanceService.spendOnExpense(tx, companyId, item.userId, fromCustody, expense.id, payerForCustody, before)
+                    await CashAdvanceService.spendOnExpense(tx, companyId, item.userId, fromCustody, expenseId, payerForCustody, before)
                     running.set(item.userId, toMajor(toMinor(before) - toMinor(fromCustody)))
                 }
                 await tx.auditLog.create({
                     data: {
-                        action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: expense.id,
+                        action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: expenseId,
                         userId: personId, superAdminId: personId ? null : payer.id,
                         details: {
                             companyId, taskId: task.id, costId: cost.id, forUserId: item.userId, amount, way: method.way,
@@ -173,7 +188,8 @@ export async function previewTaskCostsPayment(
         if (!companyId || companyId !== person.companyId) return { userId: person.id, running: null, payslip: null }
         const [running, payslip] = await Promise.all([
             CashAdvanceService.runningForReimbursement(companyId, person.id),
-            ExpenseService.payslipMonthOf(prisma, companyId, person),
+            quote.rows.some(row => row.userId === person.id && row.reopenedReceiptId)
+                ? null : ExpenseService.payslipMonthOf(prisma, companyId, person),
         ])
         return { userId: person.id, running, payslip }
     }))

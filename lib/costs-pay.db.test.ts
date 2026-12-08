@@ -290,4 +290,35 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
             .rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
     })
 
+
+    it("pays an existing queued receipt once when its recipient becomes an owner", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { previewTaskCostsPayment, recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("former-payroll", { e1: 35 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount)
+            VALUES ('owner-cost', 'former-payroll', 'e1', 'Travel', 35);
+            INSERT INTO "Expense" (id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose,
+                status, "decidedAt", "updatedAt", "payWay", "payslipYear", "payslipMonth")
+            VALUES ('owner-receipt', 'c1', 'e1', 'owner-cost', 35, now(), 'Travel', 'APPROVED',
+                now(), now(), 'PAYSLIP', 2026, 12)`)
+        const scope = { costId: "owner-cost" }
+        expect((await taskCostPaymentQuote(admin, {}, scope)).rows).toEqual([])
+        await db.query(`INSERT INTO "OwnerPeriod" (id, "userId", "startsAt") VALUES ('became-owner', 'e1', '2026-11-30T22:00:00Z')`)
+        try {
+            const preview = await previewTaskCostsPayment(admin, {}, scope, "en")
+            expect(preview).toMatchObject({ total: 35, offers: [{ userId: "e1", payslip: null }] })
+            const results = await Promise.allSettled([
+                recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),
+                recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),
+            ])
+            expect(results.map(result => result.status).sort()).toEqual(["fulfilled", "rejected"])
+            const ledger = await db.query(`SELECT id, "payWay", "payslipMonth", status FROM "Expense" WHERE "taskCostId" = 'owner-cost'`)
+            expect(ledger.rows).toEqual([{ id: "owner-receipt", payWay: "CASH", payslipMonth: null, status: "PAID" }])
+            expect(await row("former-payroll")).toMatchObject({ task: "PAID" })
+        } finally {
+            await db.query(`DELETE FROM "OwnerPeriod" WHERE id = 'became-owner'`)
+        }
+    })
+
 })

@@ -18,13 +18,13 @@ const taskSelect = {
     memberCosts: true,
     memberPaymentStatus: true,
     assignees: {
-        select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
+        select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
     },
     costs: {
         select: {
             id: true, authorId: true, description: true, amount: true, fromAdvance: true,
             reimbursement: {
-                select: { userId: true, amount: true, status: true, payWay: true, payslipYear: true, payslipMonth: true },
+                select: { id: true, paidAt: true, userId: true, amount: true, status: true, payWay: true, payslipYear: true, payslipMonth: true },
             },
         },
     },
@@ -55,13 +55,17 @@ export async function taskCostPaymentQuote(
     if (filters.costNameId && !name) return noQuote
     const named = name ? new Set((await db.taskCost.findMany({ where: { task: where, ...costNamed(name) }, select: { id: true } })).map(cost => cost.id)) : null
 
+    const peopleForDisplay = (people: (typeof tasks)[number]["assignees"]) =>
+        people.map(({ id, companyId, teamLeaderId, firstName, lastName, firstNameAr, lastNameAr }) =>
+            ({ id, companyId, teamLeaderId, firstName, lastName, firstNameAr, lastNameAr }))
     const legacy: {
         taskId: string; userId: string | null; amount: number; title: string; status: string; updatedAt: string
-        recipient?: (typeof tasks)[number]["assignees"][number]
-        assignees?: (typeof tasks)[number]["assignees"]
+        recipient?: ReturnType<typeof peopleForDisplay>[number]
+        assignees?: ReturnType<typeof peopleForDisplay>
     }[] = []
     const rows = tasks.flatMap(task => {
-        const assignees = new Map(task.assignees.map(person => [person.id, person]))
+        const displayPeople = peopleForDisplay(task.assignees)
+        const assignees = new Map(displayPeople.map(person => [person.id, person]))
         const costs = new Map(task.costs.map(cost => [cost.id, cost]))
         const namedLegacy = named
             ? new Map(namedParts([{ ...task, costs: task.costs.filter(cost => named.has(cost.id) && !cost.reimbursement) }], filters.employeeId)
@@ -76,7 +80,7 @@ export async function taskCostPaymentQuote(
                 const amount = namedLegacy ? namedLegacy.get(part.userId) ?? 0 : part.amount
                 if (amount > 0) legacy.push({
                     taskId: task.id, userId: part.userId, amount, title: task.title, status: task.status,
-                    updatedAt: task.updatedAt.toISOString(), recipient, ...(part.userId === null && { assignees: task.assignees }),
+                    updatedAt: task.updatedAt.toISOString(), recipient, ...(part.userId === null && { assignees: displayPeople }),
                 })
                 return []
             }
@@ -84,7 +88,7 @@ export async function taskCostPaymentQuote(
             return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: task.status, updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0) }]
         })
     })
-    const lines = rows.map(row => JSON.stringify([row.companyId, row.taskId, row.costId, row.userId, row.amount.toFixed(2)])).sort()
+    const lines = rows.map(row => JSON.stringify([row.companyId, row.taskId, row.costId, row.userId, row.amount.toFixed(2), row.reopenedReceiptId ?? null])).sort()
     return {
         rows,
         legacy,

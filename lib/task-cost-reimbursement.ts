@@ -1,5 +1,7 @@
 import { asRecord, dueParts } from "@/lib/costs-total"
 
+import { leftPayroll } from "@/lib/expense-payslip"
+
 type Money = number | string | { toString(): string }
 
 type Cost = {
@@ -8,7 +10,7 @@ type Cost = {
     description: string | null
     amount: Money
     fromAdvance: Money
-    reimbursement: { userId: string; amount: Money; status: string; payWay: string | null; payslipYear: number | null; payslipMonth: number | null } | null
+    reimbursement: { id?: string; paidAt?: Date | null; userId: string; amount: Money; status: string; payWay: string | null; payslipYear: number | null; payslipMonth: number | null } | null
 }
 
 type PayableTask = {
@@ -17,18 +19,18 @@ type PayableTask = {
     memberCosts: unknown
     memberPaymentStatus: unknown
     companyId: string | null
-    assignees: { id: string; companyId: string | null }[]
+    assignees: { id: string; companyId: string | null; status?: string; ownerPeriods?: { id: string; startsAt: Date; endsAt: Date | null }[] }[]
     costs: Cost[]
 }
 
 type Common = { taskId: string; userId: string | null; amount: number }
 
 export type TaskCostForPayment =
-    | (Common & { kind: "cost"; costId: string; userId: string; description: string | null })
+    | (Common & { kind: "cost"; costId: string; userId: string; description: string | null; reopenedReceiptId?: string })
     | (Common & { kind: "legacy"; reason: "NO_RECIPIENT" | "UNRECONCILED" })
 
 export function taskCostsForPayment(task: PayableTask, employeeId?: string | null): TaskCostForPayment[] {
-    const assigneeIds = new Set(task.assignees.filter(assignee => assignee.companyId === task.companyId).map(assignee => assignee.id))
+    const assignees = new Map(task.assignees.filter(assignee => assignee.companyId === task.companyId).map(assignee => [assignee.id, assignee]))
     const shares = asRecord(task.memberCosts)
     const costsByAuthor = new Map<string, Cost[]>()
     for (const cost of task.costs) {
@@ -40,7 +42,7 @@ export function taskCostsForPayment(task: PayableTask, employeeId?: string | nul
 
     return dueParts([{ ...task, totalCost: Number(task.totalCost) }], employeeId).flatMap<TaskCostForPayment>(part => {
         const { userId } = part
-        if (!task.companyId || !userId || !assigneeIds.has(userId)) {
+        if (!task.companyId || !userId || !assignees.has(userId)) {
             return [{ ...part, kind: "legacy", reason: "NO_RECIPIENT" }]
         }
 
@@ -49,7 +51,6 @@ export function taskCostsForPayment(task: PayableTask, employeeId?: string | nul
             net: piastres(cost.amount) - piastres(cost.fromAdvance),
         }))
         const amount = costs.reduce((sum, cost) => sum + cost.net, 0)
-        const remaining = costs.filter(cost => !cost.reimbursement)
         const isInvalid = costs.some(cost => {
             if (!Number.isSafeInteger(cost.net) || cost.net < 0 || piastres(cost.fromAdvance) < 0) return true
             const payment = cost.reimbursement
@@ -60,14 +61,24 @@ export function taskCostsForPayment(task: PayableTask, employeeId?: string | nul
         if (isInvalid || amount !== piastres(part.amount)) {
             return [{ ...part, kind: "legacy", reason: "UNRECONCILED" }]
         }
-        return remaining.filter(cost => cost.net > 0).map(cost => ({
-            taskId: task.id,
-            costId: cost.id,
-            kind: "cost",
-            userId,
-            description: cost.description,
-            amount: cost.net / 100,
-        }))
+        const recipient = assignees.get(userId)
+        return costs.flatMap(cost => {
+            if (cost.net <= 0) return []
+            const payment = cost.reimbursement
+            const reopenedReceiptId = payment?.status === "APPROVED" && payment.id && recipient?.status &&
+                leftPayroll({ status: recipient.status, ownerPeriods: recipient.ownerPeriods ?? [] }, { ...payment, paidAt: payment.paidAt ?? null })
+                ? payment.id : undefined
+            if (payment && !reopenedReceiptId) return []
+            return [{
+                taskId: task.id,
+                costId: cost.id,
+                kind: "cost",
+                userId,
+                description: cost.description,
+                amount: cost.net / 100,
+                ...(reopenedReceiptId && { reopenedReceiptId }),
+            }]
+        })
     })
 }
 
