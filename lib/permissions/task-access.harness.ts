@@ -79,6 +79,12 @@ export const prismaMock: any = new Proxy({}, {
     get(_t, prop: string) {
         if (prop === "task") return task
         if (prop === "location") return location
+        if (prop === "company") return {
+            ...basePrisma.company,
+            findMany: async ({ where }: { where: { id: { in: string[] } } }) => where.id.in
+                .filter(id => id === "c1" || id === "c2")
+                .map(() => ({ reimbursementMethods: [] })),
+        }
         if (prop === "$transaction") return async (fn: any) => typeof fn === "function" ? fn(prismaMock) : Promise.all(fn)
         // Bulk payment locks the tasks it pays first; there are no rows here to hold.
         if (prop === "$queryRaw") return async () => []
