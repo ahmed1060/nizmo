@@ -172,6 +172,12 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         const day = calendarDateStr(new Date(), "Africa/Cairo")
         const input = { clientId: "noor", from: day, to: day }
         const draft = { amount: "500", fee: "", spentOn: day, purpose: "Government filing" }
+        const logoUrl = "https://p.supabase.co/storage/v1/object/public/app-assets/c1/logos/client-statement.png"
+        await prisma.company.update({ where: { id: "c1" }, data: { logoUrl } })
+        await prisma.listEntry.createMany({ data: [
+            { id: "filing", companyId: "c1", kind: "COST_NAME", name: draft.purpose },
+            { id: "filing-canonical", companyId: "c1", kind: "COST_NAME", name: "Registration services" },
+        ] })
         await prisma.role.create({ data: { id: "statement-admin-role", companyId: "c1", name: "Statement admin", baseRole: "ADMIN" } })
         await db.query(`INSERT INTO "User" (id, username, email, password, role, "companyId", "firstName", "lastName", "lastDayOffResetYear", "roleId")
             VALUES ('a1', 'statement-admin', 'statement-admin@example.test', 'hash', 'ADMIN', 'c1', 'Amal', 'One', 2026, 'statement-admin-role')`)
@@ -210,6 +216,22 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         const issued = await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })
         expect(issued.charges).toEqual(revised.charges)
         expect(issued.issue).toBeUndefined()
+        expect(issued.company.logoUrl).toBe(logoUrl)
+        const { CompanyService } = await import("@/lib/services/company.service")
+        const { MaintenanceService } = await import("@/lib/services/maintenance.service")
+        const { ListService } = await import("@/lib/services/list.service")
+        await CompanyService.clearLogo("c1", { user: admin })
+        expect(await MaintenanceService.collectReferencedPaths()).toContain("c1/logos/client-statement.png")
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).company.logoUrl).toBe(logoUrl)
+
+        await ListService.merge({ user: admin }, { id: "filing", into: "filing-canonical" })
+        expect((await row()).nameEntryId).toBe("filing-canonical")
+        expect((await statements.clientStatement(admin, input)).names.map(group => group.name)).toEqual(["Registration services"])
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).names.map(group => group.name))
+            .toEqual(["Government filing"])
+
+        await prisma.auditLog.updateMany({ where: { entityId: id }, data: { createdAt: new Date("2024-01-01") } })
+        expect(await MaintenanceService.pruneOldLogs()).toBeGreaterThan(0)
         await expect(statements.clientStatement(otherAdmin, { clientId: "noor", issuedId: copy.id })).rejects.toThrow("CLIENT_NOT_FOUND")
         await expect(expenses.changeClientExpense(admin, id, "correct", {
             ...correction, fee: "50", seenAt: (await row()).updatedAt.toISOString(),
@@ -218,6 +240,40 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         await expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, (await row()).updatedAt.toISOString())
         expect((await statements.clientStatement(admin, input)).totals).toMatchObject({ collected: 570, due: 0 })
         expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).totals).toMatchObject({ collected: 0, due: 570 })
+    })
+
+    it("refuses to issue if a task receipt is removed while it waits for that receipt's lock", async () => {
+        const day = calendarDateStr(new Date(), "Africa/Cairo")
+        const input = { clientId: "delta", from: day, to: day }
+        const url = `${RECEIPTS}/statement-race.jpg`
+        await prisma.clientExpense.create({ data: {
+            id: "statement-race-expense", companyId: "c1", clientId: "delta", purpose: "License",
+            amount: 500, fee: 0, approvedAt: new Date(), spentOn: new Date(day),
+        } })
+        await prisma.taskCost.create({ data: { id: "statement-race-task", taskId: "k5", authorName: "Amal", amount: 99, receiptUrl: url } })
+        const preview = await statements.clientStatement(admin, input)
+        expect(preview.charges.some(charge => charge.receipt?.url === url)).toBe(true)
+        await db.query("BEGIN")
+        try {
+            await db.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`cost-receipt:${url}`])
+            const result = statements.issueClientStatement(admin, { ...input, token: preview.issue!.token })
+                .then(() => null, (error: Error) => error.message)
+            await vi.waitFor(async () => {
+                await db.query("SELECT pg_stat_clear_snapshot()")
+                const waiting = await db.query(`SELECT 1 FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event = 'advisory'
+                      AND query LIKE '%pg_advisory_xact_lock%'`)
+                expect(waiting.rowCount).toBeGreaterThan(0)
+            }, { timeout: 3000, interval: 40 })
+            await db.query(`DELETE FROM "TaskCost" WHERE id = 'statement-race-task'`)
+            await db.query("COMMIT")
+            expect(await result).toBe("CLIENT_STATEMENT_CHANGED")
+            expect(await prisma.issuedClientStatement.count({ where: { clientId: "delta" } })).toBe(0)
+        } finally {
+            await db.query("ROLLBACK")
+            await prisma.taskCost.deleteMany({ where: { id: "statement-race-task" } })
+            await prisma.clientExpense.delete({ where: { id: "statement-race-expense" } })
+        }
     })
 
     it("counts its days where the company is, the period's first and last whole", async () => {

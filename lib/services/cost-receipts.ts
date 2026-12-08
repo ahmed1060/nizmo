@@ -55,7 +55,7 @@ export async function uploadedHere(urls: readonly string[], companyId: string | 
 export const receiptLockKey = (url: string) => `cost-receipt:${url}`
 
 /** Takes each receipt's lock till the transaction ends, in one order, so two never wait on each other. */
-async function lockReceipts(tx: Prisma.TransactionClient, urls: readonly string[]) {
+export async function lockReceipts(tx: Prisma.TransactionClient, urls: readonly string[]) {
     for (const url of [...new Set(urls)].sort()) {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${receiptLockKey(url)}))::text`
     }

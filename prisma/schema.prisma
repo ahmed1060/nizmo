@@ -2029,10 +2029,12 @@ model IssuedClientStatement {
   statement Json
   fingerprint String
   receiptUrls String[] @default([])
+  logoUrl   String?
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@unique([clientId, fingerprint])
   @@index([receiptUrls], type: Gin)
+  @@index([logoUrl])
   @@index([clientId, issuedAt])
 }
 

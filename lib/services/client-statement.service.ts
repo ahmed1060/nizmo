@@ -5,6 +5,7 @@ import { canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { dayRange } from "@/lib/day-range"
 import { calendarDateStr } from "@/lib/time"
+import { lockReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient, mayIssueClientStatement } from "./client-expense.service"
 import { cents } from "@/lib/task-costs"
@@ -159,15 +160,24 @@ export async function issueClientStatement(user: Viewer, input: StatementInput &
         })
         if (prior) return prior
 
+        // A logo update waits until this copy has reserved the file it uses.
+        await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${client.companyId} FOR SHARE`
         const statement = await readStatement(tx, user, { clientId, from: input.from, to: input.to }, now, false)
         if (!statement.issue || statement.issue.token !== input.token) throw new Error("CLIENT_STATEMENT_CHANGED")
         const { issue, ...snapshot } = statement
+        const receiptUrls = snapshot.charges.flatMap(row => row.receipt ? [row.receipt.url] : [])
+        if (receiptUrls.length) {
+            await lockReceipts(tx, receiptUrls)
+            const latest = await readStatement(tx, user, { clientId, from: input.from, to: input.to }, now, false)
+            if (latest.issue?.token !== input.token) throw new Error("CLIENT_STATEMENT_CHANGED")
+        }
         const timeZone = await filterTimeZone(client.companyId, tx)
         const range = dayRange(statement.period.from, statement.period.to, timeZone) as { gte: Date; lte: Date }
         const copy = await tx.issuedClientStatement.create({
             data: {
                 clientId, issuedAt: now, fingerprint: issue.token, statement: snapshot as Prisma.InputJsonValue,
-                receiptUrls: snapshot.charges.flatMap(row => row.receipt ? [row.receipt.url] : []),
+                logoUrl: snapshot.company.logoUrl,
+                receiptUrls,
             },
             select: { id: true },
         })

@@ -621,8 +621,10 @@ export class CompanyService {
      *  Never throws: losing the file is a storage cost, not a failed request. */
     private static async removeStoredLogo(url: string | null | undefined) {
         const path = bucketPathFor(url)
-        if (!path) return
+        if (!path || !url) return
         try {
+            const kept = await prisma.issuedClientStatement.findFirst({ where: { logoUrl: url }, select: { id: true } })
+            if (kept) return
             const { supabase } = await import("@/lib/storage")
             await supabase?.storage.from('app-assets').remove([path])
         } catch (e) {

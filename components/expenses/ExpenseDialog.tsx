@@ -35,7 +35,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
     open: boolean
     /** The one being changed; none to add one. */
     editing: Pick<ExpenseRow, "id" | "amount" | "spentOn" | "purpose" | "nameEntryId" | "details" | "receiptUrl" | "updatedAt"> | null
-    clientExpense?: { clients: { id: string; name: string; nameAr: string | null }[]; fee?: string; clientId?: string }
+    clientExpense?: { clients: { id: string; name: string; nameAr?: string | null }[]; fee?: string; clientId?: string }
     rule: ReceiptRule
     today: string
     /** Whom one may be added for; none for whoever adds only their own. */

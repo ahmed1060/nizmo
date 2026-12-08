@@ -213,11 +213,11 @@ export class MaintenanceService {
 
         for (let after: string | undefined; ;) {
             const rows = await prisma.issuedClientStatement.findMany({
-                where: { receiptUrls: { isEmpty: false }, ...(after && { id: { gt: after } }) },
-                select: { id: true, receiptUrls: true },
+                where: { OR: [{ receiptUrls: { isEmpty: false } }, { logoUrl: { not: null } }], ...(after && { id: { gt: after } }) },
+                select: { id: true, receiptUrls: true, logoUrl: true },
                 orderBy: { id: 'asc' }, take: BATCH,
             })
-            rows.forEach(r => r.receiptUrls.forEach(add))
+            rows.forEach(r => { add(r.logoUrl); r.receiptUrls.forEach(add) })
             if (rows.length < BATCH) break
             after = rows[rows.length - 1].id
         }
@@ -363,7 +363,8 @@ export class MaintenanceService {
         console.log(`[Maintenance] Pruning logs older than ${retentionDays} days (${threshold.toISOString()})...`)
 
         const result = await prisma.auditLog.deleteMany({
-            where: { createdAt: { lt: threshold } }
+            // Client expense corrections are part of the financial history.
+            where: { createdAt: { lt: threshold }, action: { not: "CORRECT_CLIENT_EXPENSE" } }
         })
 
         if (result.count > 0) {
