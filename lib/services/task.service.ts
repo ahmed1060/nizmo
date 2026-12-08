@@ -1219,7 +1219,7 @@ export class TaskService {
             const seed = await tx.task.findUnique({ where: { id }, select: { companyId: true } })
             if (!seed) throw new Error("TASK_NOT_FOUND")
             if (userRole !== "SUPER_ADMIN" && seed.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
-            if (seed.companyId) await assertConfiguredReimbursementMethods(tx, [seed.companyId], ["CASH"])
+            if (paymentStatus === "PAID" && seed.companyId) await assertConfiguredReimbursementMethods(tx, [seed.companyId], ["CASH"])
             // Held first, as Mark all as paid and rating hold it: a rating given
             // meanwhile is finished before its count is read, so paying again
             // doesn't send rated work back to waiting (review on PR 457).

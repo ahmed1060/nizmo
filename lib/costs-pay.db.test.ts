@@ -364,4 +364,17 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         await expect(TaskService.bulkUpdatePayment(["blocked-cash"], session)).resolves.toEqual({ count: 1 })
     })
 
+
+    it("allows correcting a legacy paid status after cash is switched off", async () => {
+        await task("undo-legacy", { e1: 20 }, {})
+        await TaskService.updatePayment("undo-legacy", session, { paymentStatus: "PAID" })
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['PAYSLIP']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        try {
+            await TaskService.updatePayment("undo-legacy", session, { paymentStatus: "PENDING_PAYMENT", targetUserId: "e1" })
+            expect(await row("undo-legacy")).toMatchObject({ task: "PENDING_PAYMENT" })
+        } finally {
+            await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CASH']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        }
+    })
+
 })

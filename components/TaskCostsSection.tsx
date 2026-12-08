@@ -122,7 +122,7 @@ function TaskCostsSectionBody({
                                         </span>
                                         <span className="ui-row-end">
                                             {paidBadge(isPaid)}
-                                            {cashAllowed && !hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
+                                            {(cashAllowed || isPaid) && !hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
                                                 {isPaid ? t('mark_as_unpaid') : t('mark_as_paid')}
                                             </Button>}
                                         </span>
