@@ -16,7 +16,7 @@ import { personName } from '@/lib/names'
 import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
-import type { ClientExpenseList, ClientExpenseRow, clientExpenseCorrections } from '@/lib/services/client-expense.service'
+import type { ClientExpenseList, ClientExpenseRow, ClientExpenseCorrection } from '@/lib/client-expenses'
 import { Button, DataList, Dialog, EmptyState, Field, FilePicker, ItemTitle, ListCard, Page, Pager, StatusBadge, TextArea, TextInput, type Column } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
@@ -172,7 +172,7 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
 
 function CorrectionHistory({ row, onClose }: { row: ClientExpenseRow; onClose: () => void }) {
     const { t, locale } = useLanguage()
-    const { data, error } = useSWR<{ data: Awaited<ReturnType<typeof clientExpenseCorrections>> }>(
+    const { data, error } = useSWR<{ data: ClientExpenseCorrection[] }>(
         `/api/client-expenses/${encodeURIComponent(row.id)}`, fetcher,
     )
     const money = moneyIn(locale, t('egp'))

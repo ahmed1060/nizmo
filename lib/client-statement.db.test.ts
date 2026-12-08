@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
-import { withGrants } from "@/lib/permissions/test-actors"
+import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
 import { calendarDateStr } from "@/lib/time"
 
 /**
@@ -195,7 +195,7 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(initial.charges).toMatchObject([{ id, paid: 500, fee: 100, total: 600, task: null }])
         seenAt = (await row()).updatedAt.toISOString()
         const correction = { ...draft, fee: "70", seenAt, reason: "Agreed fee was EGP 70" }
-        await expect(expenses.setClientExpenseCollection(admin, id, true, seenAt)).rejects.toThrow("CLIENT_EXPENSE_ISSUE_REQUIRED")
+        await expect(expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, seenAt)).rejects.toThrow("CLIENT_EXPENSE_ISSUE_REQUIRED")
         await expect(expenses.changeClientExpense(admin, id, "correct", correction)).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
         await prisma.company.update({ where: { id: "c1" }, data: { clientExpenseCorrections: true } })
         await expenses.changeClientExpense(admin, id, "correct", correction)
@@ -215,7 +215,7 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
             ...correction, fee: "50", seenAt: (await row()).updatedAt.toISOString(),
         })).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
         expect(await expenses.clientExpenseCorrections(admin, id)).toMatchObject([{ details: { fee: "70.00" } }])
-        await expenses.setClientExpenseCollection(admin, id, true, (await row()).updatedAt.toISOString())
+        await expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, (await row()).updatedAt.toISOString())
         expect((await statements.clientStatement(admin, input)).totals).toMatchObject({ collected: 570, due: 0 })
         expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).totals).toMatchObject({ collected: 0, due: 570 })
     })

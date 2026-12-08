@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
-import { mayApproveClientExpenses, mayRecordClientExpenses } from "@/lib/client-expenses"
+import { mayApproveClientExpenses, mayRecordClientExpenses, type ClientExpenseCorrection, type ClientExpenseList } from "@/lib/client-expenses"
 import { amountOf, reasonOf, receiptNeeded } from "@/lib/expenses"
+import { assertStepUp } from "@/lib/step-up"
 import { AuditLogService } from "./audit-log.service"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { checkExpenseFields, type ExpenseDraft } from "./expense.service"
@@ -74,13 +75,13 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
         if (command === "approve" && before.approvedAt) return null
         if (draft.seenAt !== before.updatedAt.toISOString()) throw new Error("EXPENSE_CHANGED")
 
-        const log = (action: string, details: Record<string, string>) => AuditLogService.log(action, "CLIENT_EXPENSE", id, {
+        const audit = (action: string, details: Record<string, string>) => AuditLogService.log(action, "CLIENT_EXPENSE", id, {
             tx, ...auditIds(actor), details: { companyId: before.companyId, clientId: before.clientId, ...details },
         })
 
         if (command === "approve") {
             await tx.clientExpense.update({ where: { id }, data: { approvedAt: new Date() } })
-            await log("APPROVE_CLIENT_EXPENSE", { amount: before.amount.toFixed(2), fee: before.fee.toFixed(2) })
+            await audit("APPROVE_CLIENT_EXPENSE", { amount: before.amount.toFixed(2), fee: before.fee.toFixed(2) })
             return null
         }
         if (command === "correct") {
@@ -96,7 +97,7 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
             if (before.amount.toFixed(2) === amount && before.fee.toFixed(2) === fee && !newReceipt) return null
             if (newReceipt && await receiptTaken(tx, [newReceipt], before.companyId)) throw new Error("COST_RECEIPT_INVALID")
             await tx.clientExpense.update({ where: { id }, data: { amount, fee: fee!, ...(newReceipt ? { receiptUrl: newReceipt } : {}) } })
-            await log("CORRECT_CLIENT_EXPENSE", { previousAmount: before.amount.toFixed(2), previousFee: before.fee.toFixed(2), amount, fee: fee!, reason })
+            await audit("CORRECT_CLIENT_EXPENSE", { previousAmount: before.amount.toFixed(2), previousFee: before.fee.toFixed(2), amount, fee: fee!, reason })
             return null
         }
 
@@ -105,7 +106,7 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
         await tx.clientExpense.update({ where: { id }, data: {
             ...fields, clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee!, spentOn: new Date(fields.spentOn),
         } })
-        await log("UPDATE_CLIENT_EXPENSE", { previousClientId: before.clientId, clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee! })
+        await audit("UPDATE_CLIENT_EXPENSE", { previousClientId: before.clientId, clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee! })
         return before.receiptUrl !== fields.receiptUrl ? before.receiptUrl : null
     })
     if (removed) await removeReceipts([removed], lookup.companyId)
@@ -116,7 +117,7 @@ export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
 
-export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string }) {
+export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string }): Promise<ClientExpenseList> {
     const { companyId } = input
     if (!ownsCompany(actor, companyId)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const records = mayRecordClientExpenses(actor)
@@ -152,10 +153,11 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         }) : [],
     ])
     const rows = raw.map(row => ({
-        ...row,
+        id: row.id, purpose: row.purpose, details: row.details, nameEntryId: row.nameEntryId,
+        receiptUrl: row.receiptUrl, client: row.client, recordedBy: row.recordedBy,
         amount: row.amount.toFixed(2), fee: row.fee.toFixed(2), spentOn: row.spentOn.toISOString().slice(0, 10),
         approvedAt: row.approvedAt?.toISOString() ?? null, collectedAt: row.collectedAt?.toISOString() ?? null, issuedAt: row.issuedAt?.toISOString() ?? null,
-        updatedAt: row.updatedAt.toISOString(), createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
         mayEdit: !row.approvedAt && (reviews || row.recordedById === actor.id),
         mayApprove: !row.approvedAt && reviews,
         mayCorrect: !!row.approvedAt && !row.issuedAt && !row.collectedAt && reviews && company.clientExpenseCorrections,
@@ -168,13 +170,12 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     }
 }
 
-export type ClientExpenseList = Awaited<ReturnType<typeof listClientExpenses>>
-export type ClientExpenseRow = ClientExpenseList["rows"][number]
-
-export async function setClientExpenseCollection(actor: Viewer, id: string, collected: boolean, seenAt: unknown) {
+export async function setClientExpenseCollection(session: { user: Viewer & { mfaEnabled?: boolean; stepUpAt?: number } }, id: string, collected: boolean, seenAt: unknown) {
+    const actor = session.user
     const lookup = await prisma.clientExpense.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
     if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("EXPENSE_NOT_FOUND")
     if (!can(actor, "charges.collect", { companyId: lookup.companyId })) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
+    await assertStepUp(session, "charges.collect")
     await prisma.$transaction(async tx => {
         if (!(await lockExpenseClient(tx, lookup.clientId))) throw new Error("EXPENSE_NOT_FOUND")
         const row = await tx.clientExpense.findUnique({ where: { id } })
@@ -190,7 +191,7 @@ export async function setClientExpenseCollection(actor: Viewer, id: string, coll
     return { id }
 }
 
-export async function clientExpenseCorrections(actor: Viewer, id: string) {
+export async function clientExpenseCorrections(actor: Viewer, id: string): Promise<ClientExpenseCorrection[]> {
     if (!mayApproveClientExpenses(actor)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const row = await prisma.clientExpense.findUnique({ where: { id }, select: { companyId: true } })
     if (!row || !ownsCompany(actor, row.companyId)) throw new Error("EXPENSE_NOT_FOUND")
@@ -206,6 +207,6 @@ export async function clientExpenseCorrections(actor: Viewer, id: string) {
     return logs.map(log => ({
         id: log.id, createdAt: log.createdAt.toISOString(), reviewer: log.user ?? log.superAdmin,
         // Written by changeClientExpense in the same transaction as the correction.
-        details: log.details as { previousAmount: string; previousFee: string; amount: string; fee: string; reason: string },
+        details: log.details as ClientExpenseCorrection["details"],
     }))
 }

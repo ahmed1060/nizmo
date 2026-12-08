@@ -63,7 +63,7 @@ vi.mock("@/lib/prisma", () => {
                 return page
             },
         },
-        task: none, taskCost: none, cashAdvanceEntry: none, expense: none, obligation: none, clientRecord: none, superAdmin: none,
+        task: none, taskCost: none, cashAdvanceEntry: none, expense: none, clientExpense: none, issuedClientStatement: none, obligation: none, clientRecord: none, superAdmin: none,
         $transaction: async (fn: any) => fn(tx),
     } }
 })

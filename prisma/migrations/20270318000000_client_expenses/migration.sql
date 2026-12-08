@@ -35,3 +35,6 @@ CREATE TABLE "IssuedClientStatement" (
 CREATE INDEX "IssuedClientStatement_receiptUrls_idx" ON "IssuedClientStatement" USING GIN ("receiptUrls");
 CREATE UNIQUE INDEX "IssuedClientStatement_clientId_fingerprint_key" ON "IssuedClientStatement"("clientId", "fingerprint");
 CREATE INDEX "IssuedClientStatement_clientId_issuedAt_idx" ON "IssuedClientStatement"("clientId", "issuedAt");
+
+ALTER TABLE "ClientExpense" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "IssuedClientStatement" ENABLE ROW LEVEL SECURITY;
