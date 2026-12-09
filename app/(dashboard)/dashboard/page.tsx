@@ -86,6 +86,11 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const day = (d: Date | string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
         new Date(d).toLocaleDateString(numLocale, opts)
     const days = (n: number) => countOf(t, locale, n, 'days')
+    const payAdjustments = (dayCount: number, fixed: number) => {
+        if (!fixed) return days(dayCount)
+        const amount = `${fixed.toLocaleString(numLocale, { minimumFractionDigits: 2 })} ${t('egp')}`
+        return dayCount ? `${days(dayCount)} + ${amount}` : amount
+    }
     const percent = (part: number, whole: number) =>
         new Intl.NumberFormat(numLocale, { style: 'percent' }).format(whole > 0 ? part / whole : 0)
     const share = (part: number, whole: number) => t('ui_completed_share').replace('{share}', percent(part, whole))
@@ -295,7 +300,9 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 },
                 _sum: {
                     bonusDays: true,
-                    deductions: true
+                    deductions: true,
+                    fixedBonus: true,
+                    fixedDeduction: true
                 }
             }) : Promise.resolve(null),
             // Overdue: past deadline, not in a final state — same idea as the
@@ -324,8 +331,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const totals = [
             ...(tasks ? [{ label: t('task_completion'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
             ...(teamPay ? [
-                { label: t('team_bonuses'), value: days(Number(salaryStats?._sum.bonusDays || 0)), note: t('total_this_month') },
-                { label: t('team_deductions'), value: days(Number(salaryStats?._sum.deductions || 0)), note: t('total_this_month') },
+                { label: t('team_bonuses'), value: payAdjustments(Number(salaryStats?._sum.bonusDays || 0), Number(salaryStats?._sum.fixedBonus || 0)), note: t('total_this_month') },
+                { label: t('team_deductions'), value: payAdjustments(Number(salaryStats?._sum.deductions || 0), Number(salaryStats?._sum.fixedDeduction || 0)), note: t('total_this_month') },
             ] : []),
         ]
         // The queues this person can act on in the package; a section left
@@ -460,8 +467,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 {(tasks || pay) && <TotalTiles items={[
                     ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
                     ...(pay ? [
-                        { label: t('bonus'), value: days(Number(salaryRecord?.bonusDays || 0)), note: t('extra_earnings') },
-                        { label: t('payroll_deductions'), value: days(Number(salaryRecord?.deductions || 0)), note: t('total_lost_days') },
+                        { label: t('bonus'), value: payAdjustments(Number(salaryRecord?.bonusDays || 0), Number(salaryRecord?.fixedBonus || 0)), note: t('extra_earnings') },
+                        { label: t('payroll_deductions'), value: payAdjustments(Number(salaryRecord?.deductions || 0), Number(salaryRecord?.fixedDeduction || 0)), note: t('total_lost_days') },
                     ] : []),
                 ]} />}
 

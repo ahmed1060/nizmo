@@ -80,6 +80,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
             source: l.source,
             sourceId: l.sourceId,
             amount: Number(l.amount),
+            adjustmentDays: l.adjustmentDays == null ? null : Number(l.adjustmentDays),
         })),
     })
 })

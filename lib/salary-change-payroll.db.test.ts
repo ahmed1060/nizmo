@@ -212,4 +212,50 @@ describe.skipIf(!ADMIN_URL)("a salary change's payroll, in Postgres", () => {
         // 1 November in New York.
         expect(await changes("e2")).toEqual([[4500, "2026-11-01T04:00:00.000Z"]])
     })
+
+    it("stores fixed adjustments separately, applies both units on an approved payslip, and undoes only once", async () => {
+        const { SalaryService } = await import("@/lib/services/salary.service")
+        const { PayrollRunService } = await import("@/lib/services/payroll-run.service")
+        const { prisma } = await import("@/lib/prisma")
+        const actor = admin("a1", "c1")
+        const period = { month: 11, year: 2026 }
+        await prisma.salaryChange.update({ where: { id: "s1" }, data: { monthlyAmount: 5000 } })
+        await prisma.salaryRecord.deleteMany({ where: { userId: "e1", ...period } })
+        await db.query(`INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('fixed-hire', 'e1', 'HIRED', '2025-12-31 22:00')`)
+        vi.setSystemTime(new Date("2026-11-20T10:00:00Z"))
+
+        const fixed = await SalaryService.addAdjustment("e1", "DEDUCTION", 250.12, actor, "Fixed deduction", period, "EGP")
+        const day = await SalaryService.addAdjustment("e1", "DEDUCTION", 1, actor, "One day", period)
+        const bonus = await SalaryService.addAdjustment("e1", "BONUS", 100.10, actor, "Fixed bonus", period, "EGP")
+        const temporary = await SalaryService.addAdjustment("e1", "DEDUCTION", 90, actor, "Temporary", period, "EGP")
+        expect([fixed.unit, day.unit, bonus.unit]).toEqual(["EGP", "DAYS", "EGP"])
+        const undone = await Promise.allSettled([
+            SalaryService.rollbackAdjustment("e1", temporary.id, actor),
+            SalaryService.reverseAdjustment("e1", temporary.id, actor),
+        ])
+        expect(undone.map(r => r.status).sort()).toEqual(["fulfilled", "rejected"])
+        const record = await prisma.salaryRecord.findUniqueOrThrow({ where: { userId_month_year: { userId: "e1", ...period } } })
+        expect([Number(record.deductions), Number(record.fixedDeduction), Number(record.fixedBonus)]).toEqual([1, 250.12, 100.10])
+        const estimate = (await SalaryService.historyWithPayslips("e1")).find(r => r.month === 11 && r.year === 2026)
+        expect(estimate?.figure).toMatchObject({ source: "ESTIMATE", netMinor: 468331 })
+
+        vi.setSystemTime(new Date("2026-12-15T10:00:00Z"))
+        const result = await PayrollRunService.approve("c1", 2026, 11, actor)
+        expect(result).toEqual({ runId: expect.any(String) })
+        const slip = await prisma.payslip.findFirstOrThrow({
+            where: { userId: "e1", payrollRun: { companyId: "c1", ...period } },
+            include: { lines: { orderBy: { sortOrder: "asc" } } },
+        })
+        const manual = slip.lines.filter(l => l.source === "MANUAL").map(l => [
+            l.label, l.kind, Number(l.amount), l.adjustmentDays === null ? null : Number(l.adjustmentDays),
+        ])
+        expect(manual).toEqual([
+            ["Fixed deduction", "DEDUCTION", 250.12, null],
+            ["One day", "DEDUCTION", 166.67, 1],
+            ["Fixed bonus", "EARNING", 100.10, null],
+        ])
+        expect(Number(slip.netAmount)).toBe(4683.31)
+        await expect(SalaryService.reverseAdjustment("e1", fixed.id, actor)).rejects.toThrow("MONTH_CLOSED")
+        await expect(SalaryService.addAdjustment("e1", "DEDUCTION", 120, actor, "Late", period, "EGP")).rejects.toThrow("MONTH_CLOSED")
+    })
 })

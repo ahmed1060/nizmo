@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 // instantiates a real PrismaClient against DATABASE_URL) never loads.
 const mockPrisma = {
     user: { findUnique: vi.fn() },
+    systemSettings: { findUnique: vi.fn().mockResolvedValue(null) },
     salaryRecord: { upsert: vi.fn(), findMany: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
     salaryAdjustment: { findUnique: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
@@ -24,13 +25,16 @@ const session = { user: { id: "admin-1", role: "ADMIN" } }
 
 /** A transaction client with just the pieces these paths touch. */
 const txClient = () => ({
+    user: { findUnique: vi.fn().mockResolvedValue({ companyId: null }) },
     salaryRecord: {
         upsert: vi.fn().mockResolvedValue({ id: "rec-1" }),
+        findUnique: mockPrisma.salaryRecord.findUnique,
         update: vi.fn(),
     },
     salaryAdjustment: {
         create: vi.fn().mockImplementation(({ data }: any) => ({ id: "adj-1", ...data })),
-        update: vi.fn().mockImplementation(({ data }: any) => ({ id: "adj-1", amount: 3, ...data })),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "adj-1", amount: 3 }),
     },
 })
 
@@ -140,7 +144,7 @@ describe("an adjustment records the month it belongs to", () => {
 
         expect(client.salaryRecord.update).toHaveBeenCalledWith({
             where: { id: "rec-1" },
-            data: { bonusDays: { increment: 3 }, deductions: undefined },
+            data: { bonusDays: { increment: 3 } },
         })
     })
 })
@@ -168,7 +172,7 @@ describe("undoing an adjustment reads where the days went", () => {
         })
         expect(client.salaryRecord.update).toHaveBeenCalledWith({
             where: { id: "rec-8" },
-            data: { bonusDays: undefined, deductions: { decrement: 3 } },
+            data: { deductions: { decrement: 3 } },
         })
     })
 
@@ -202,7 +206,7 @@ describe("undoing an adjustment reads where the days went", () => {
         mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(client))
 
         await SalaryService.reverseAdjustment("user-1", "adj-1", session, "Appealed")
-        expect(client.salaryAdjustment.update.mock.calls[0][0].data).toEqual({ status: "REVERSED" })
+        expect(client.salaryAdjustment.updateMany.mock.calls[0][0].data).toEqual({ status: "REVERSED" })
     })
 
     it("audits the two under different actions", async () => {

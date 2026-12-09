@@ -28,17 +28,16 @@ export interface RegisterLine extends PayslipLine {
     source: string
     sourceId?: string | null
     sortOrder: number
+    adjustmentDays?: number | null
 }
 
-/** An adjustment as stored: a count of days, against a month. */
-export interface AdjustmentInput {
+/** A day quantity to price or an amount already in piastres. */
+export type AdjustmentInput = {
     type: "BONUS" | "DEDUCTION"
-    /** Days, not money. Valued below at the month's own day rate. */
-    days: number
     reason?: string | null
     source: string
     sourceId?: string | null
-}
+} & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
 /**
  * What attendance put on this month, in money (ATTENDANCE_PLAN.md §12.2):
@@ -173,7 +172,7 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
     for (const adjustment of person.adjustments) {
         // A quantity of days, not a window of the month: an adjustment may
         // exceed the month's length, and the excess becomes debt.
-        const amountMinor = valueDayQuantity(year, month, adjustment.days, dayRate)
+        const amountMinor = adjustment.days === undefined ? adjustment.fixedMinor : valueDayQuantity(year, month, adjustment.days, dayRate)
         // A zero-value adjustment is a line that explains nothing and adds
         // nothing; it is dropped rather than printed as 0.00.
         if (amountMinor === 0) continue
@@ -182,6 +181,7 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
             label: adjustment.reason?.trim()
                 || (adjustment.type === "BONUS" ? "Bonus" : "Deduction"),
             amountMinor,
+            ...(adjustment.source === "MANUAL" && adjustment.days !== undefined ? { adjustmentDays: adjustment.days } : {}),
             source: adjustment.source,
             sourceId: adjustment.sourceId ?? null,
             sortOrder: order++,

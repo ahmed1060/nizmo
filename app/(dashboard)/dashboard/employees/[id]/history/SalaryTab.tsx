@@ -24,6 +24,8 @@ export type SalaryRecord = {
     baseSalary: number
     /** In days. */
     bonusDays: number
+    fixedBonus?: number
+    fixedDeduction?: number
     createdAt: string
     /**
      * Which number this month's total actually is. PAYSLIP means payroll ran
@@ -72,6 +74,10 @@ export function SalaryTab({ employee, records, months = true, loading, error, re
     const number = (n: number) => n.toLocaleString(digits, { maximumFractionDigits: 2 })
     const date = (d: string) => new Date(d).toLocaleDateString(digits, { day: 'numeric', month: 'long', year: 'numeric' })
     const days = (n: number) => countOf(t, locale, n, 'days')
+    const adjustmentTotal = (dayCount: number, fixed = 0) => [
+        dayCount > 0 ? days(dayCount) : '',
+        fixed > 0 ? `${money(fixed)} ${t('egp')}` : '',
+    ].filter(Boolean).join(' + ')
     // "October 2026", the year in the page's digits too.
     const month = (r: SalaryRecord) => new Date(r.year, r.month - 1).toLocaleString(digits, { month: 'long', year: 'numeric' })
 
@@ -95,8 +101,8 @@ export function SalaryTab({ employee, records, months = true, loading, error, re
         { key: 'month', header: t('hist_col_month'), cell: r => <span className="ui-item-title">{monthTitle(r)}</span> },
         { key: 'base', header: t('hist_col_base'), cell: r => amount(r.baseSalary || employee?.salary || 0), align: 'end' },
         { key: 'days', header: t('hist_col_days'), cell: daysPaid },
-        { key: 'deducted', header: t('hist_col_deducted'), cell: r => (r.deductions > 0 ? days(r.deductions) : '') },
-        { key: 'bonus', header: t('hist_col_bonus'), cell: r => (r.bonusDays > 0 ? days(r.bonusDays) : '') },
+        { key: 'deducted', header: t('hist_col_deducted'), cell: r => adjustmentTotal(r.deductions, r.fixedDeduction) },
+        { key: 'bonus', header: t('hist_col_bonus'), cell: r => adjustmentTotal(r.bonusDays, r.fixedBonus) },
         { key: 'salary', header: t('hist_col_salary'), cell: r => <>{amount(net(r))}{figureNote(r)}</>, align: 'end' },
         { key: 'recorded', header: t('hist_col_recorded'), cell: r => date(r.createdAt) },
     ]
@@ -133,6 +139,8 @@ export function SalaryTab({ employee, records, months = true, loading, error, re
                             { icon: CalendarCheckIcon, text: daysPaid(r) },
                             ...(r.deductions > 0 ? [{ icon: MinusCircleIcon, text: t('hist_deducted_n').replace('{days}', days(r.deductions)) }] : []),
                             ...(r.bonusDays > 0 ? [{ icon: PlusCircleIcon, text: t('hist_bonus_n').replace('{days}', days(r.bonusDays)) }] : []),
+                            ...(r.fixedDeduction ? [{ icon: MinusCircleIcon, text: t('hist_deducted_egp').replace('{amount}', number(r.fixedDeduction)) }] : []),
+                            ...(r.fixedBonus ? [{ icon: PlusCircleIcon, text: t('hist_bonus_egp').replace('{amount}', number(r.fixedBonus)) }] : []),
                             { icon: CoinsIcon, text: amount(net(r)) },
                         ]}
                         // On its own line: beside the amount, the amount wrapped mid-number (PR 157).

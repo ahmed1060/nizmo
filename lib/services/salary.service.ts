@@ -4,6 +4,9 @@ import { calendarMonth } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { toMinor } from "@/lib/payroll"
 import { figureFor, byPeriod, periodKey } from "@/lib/salary-figure"
+import { daysError, fixedError, MAX_DAYS, type AdjustmentUnit } from "@/lib/adjustment-form"
+import { lockMonths } from "./attendance-lock"
+import { monthKeyOf } from "@/lib/payroll-period"
 import { canUndoAdjustment } from "@/lib/approval"
 
 // Decimal.toJSON() returns a *string*, so a SalaryRecord/SalaryAdjustment
@@ -11,8 +14,8 @@ import { canUndoAdjustment } from "@/lib/approval"
 // fields from numbers to strings on the wire — breaking any frontend code
 // doing arithmetic or .toFixed() on them. Every method that returns one of
 // these to a route converts through these first.
-function serializeSalaryRecord<T extends { deductions: Prisma.Decimal; bonusDays: Prisma.Decimal; baseSalary: Prisma.Decimal }>(record: T) {
-    return { ...record, deductions: Number(record.deductions), bonusDays: Number(record.bonusDays), baseSalary: Number(record.baseSalary) }
+function serializeSalaryRecord<T extends { deductions: Prisma.Decimal; bonusDays: Prisma.Decimal; fixedBonus: Prisma.Decimal; fixedDeduction: Prisma.Decimal; baseSalary: Prisma.Decimal }>(record: T) {
+    return { ...record, deductions: Number(record.deductions), bonusDays: Number(record.bonusDays), fixedBonus: Number(record.fixedBonus), fixedDeduction: Number(record.fixedDeduction), baseSalary: Number(record.baseSalary) }
 }
 
 function serializeSalaryAdjustment<T extends { amount: Prisma.Decimal }>(adjustment: T) {
@@ -43,8 +46,25 @@ export function isTerminalAdjustment(status: string): boolean {
     return (TERMINAL_ADJUSTMENT_STATUSES as readonly string[]).includes(status)
 }
 
-/** The sanity bound on a day-denominated adjustment, from any source. */
-const MAX_ADJUSTMENT_DAYS = 1000
+// Payroll approval can hold this lock for up to two minutes.
+const ADJUSTMENT_WRITE_TIMEOUT = 150_000
+
+/** Keep writes and undo on the same period lock as payroll approval. */
+async function openAdjustmentMonth(tx: Prisma.TransactionClient, userId: string, month: number, year: number) {
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { companyId: true } })
+    if (!user?.companyId) return
+    await lockMonths(tx, user.companyId, [monthKeyOf(year, month)])
+    const run = await tx.payrollRun.findUnique({
+        where: { companyId_month_year: { companyId: user.companyId, month, year } },
+        select: { status: true },
+    })
+    if (!canUndoAdjustment(run?.status ?? null)) throw new Error("MONTH_CLOSED")
+}
+
+function adjustmentColumn(type: string, unit: string): "bonusDays" | "deductions" | "fixedBonus" | "fixedDeduction" {
+    if (unit === "EGP") return type === "BONUS" ? "fixedBonus" : "fixedDeduction"
+    return type === "BONUS" ? "bonusDays" : "deductions"
+}
 
 export class SalaryService {
     /**
@@ -114,6 +134,7 @@ export class SalaryService {
             type: "BONUS" | "DEDUCTION"
             amount: number
             source: AdjustmentSource
+            unit?: AdjustmentUnit
             sourceId?: string | null
             reason?: string | null
             /** Defaults to the current calendar month. */
@@ -124,11 +145,10 @@ export class SalaryService {
         },
         tx?: Prisma.TransactionClient,
     ) {
-        // One bound, at the one door. A day count outside this range is not a
-        // policy question, it is a typo or a unit mix-up, and it used to be
-        // checked on the manual path only — so the two automated paths could
-        // write anything at all into a salary record.
-        if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > MAX_ADJUSTMENT_DAYS) {
+        const unit = input.unit ?? "DAYS"
+        if (unit === "EGP"
+            ? input.source !== "MANUAL" || fixedError(String(input.amount))
+            : !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > MAX_DAYS) {
             throw new Error("INVALID_ADJUSTMENT_AMOUNT")
         }
 
@@ -145,10 +165,7 @@ export class SalaryService {
 
             await client.salaryRecord.update({
                 where: { id: record.id },
-                data: {
-                    bonusDays: input.type === "BONUS" ? { increment: input.amount } : undefined,
-                    deductions: input.type === "DEDUCTION" ? { increment: input.amount } : undefined,
-                },
+                data: { [adjustmentColumn(input.type, unit)]: { increment: input.amount } },
             })
 
             const adjustment = await client.salaryAdjustment.create({
@@ -156,6 +173,7 @@ export class SalaryService {
                     userId: input.userId,
                     type: input.type,
                     amount: input.amount,
+                    unit,
                     reason: input.reason ?? null,
                     status: "ACTIVE",
                     month: period.month,
@@ -346,20 +364,17 @@ export class SalaryService {
         session: any,
         reason?: string,
         period?: { month: number; year: number },
+        unit: AdjustmentUnit = "DAYS",
     ) {
-        if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_ADJUSTMENT_DAYS) {
+        if ((unit === "EGP" ? fixedError : daysError)(String(amount))) {
             throw new Error("INVALID_ADJUSTMENT_AMOUNT")
         }
 
+        const target = period ?? calendarMonth(new Date(), await this.zoneFor(userId))
         return await prisma.$transaction(async (tx) => {
+            await openAdjustmentMonth(tx, userId, target.month, target.year)
             const { adjustment, record, month, year } = await this.applyAdjustment({
-                userId,
-                type,
-                amount,
-                source: "MANUAL",
-                reason: reason || null,
-                month: period?.month,
-                year: period?.year,
+                userId, type, amount, unit, source: "MANUAL", reason: reason || null, ...target,
             }, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
@@ -369,6 +384,7 @@ export class SalaryService {
                 superAdminId: session.user.role === 'SUPER_ADMIN' ? session.user.id : null,
                 details: {
                     amount,
+                    unit,
                     reason,
                     month,
                     year,
@@ -378,16 +394,19 @@ export class SalaryService {
             })
 
             const { NotificationService } = await import("./notification.service")
+            const key = unit === "EGP"
+                ? (type === "BONUS" ? "notice_bonus_added_egp" : "notice_deduction_added_egp")
+                : (type === "BONUS" ? "notice_bonus_added" : "notice_deduction_added")
             await NotificationService.notify(
                 userId,
                 type === 'BONUS' ? 'BONUS_ADDED' : 'DEDUCTION_ADDED',
-                { key: type === 'BONUS' ? 'notice_bonus_added' : 'notice_deduction_added', params: { amount } },
+                { key, params: { amount } },
                 userId,
                 tx
             )
 
             return serializeSalaryAdjustment(adjustment)
-        })
+        }, { timeout: ADJUSTMENT_WRITE_TIMEOUT })
     }
 
     /**
@@ -395,8 +414,7 @@ export class SalaryService {
      *
      * Shared by rollback and reversal, which differ only in what they mean and
      * in what they write to the audit trail. The period comes off the row, so
-     * the days are removed from the record they were added to — at that month's
-     * rate, because that is the month whose day-value they were worth. The old
+     * the amount is removed from the same unit and record it landed on. The old
      * code re-derived the month from createdAt, which is the same answer right
      * up until it is not.
      */
@@ -416,51 +434,23 @@ export class SalaryService {
         // once.
         if (isTerminalAdjustment(adjustment.status)) throw new Error("INVALID_ADJUSTMENT")
 
-        // Approval closes the month.
-        //
-        // Undoing an adjustment decrements the salary record it landed on, and
-        // a payslip frozen at approval does not move with it — so the document
-        // somebody was issued and the figures behind it would disagree, with
-        // nothing to say which is right. A correction to a closed month is a new
-        // adjustment in an open one, which is what a reversal is for.
-        //
-        // Checked on the adjustment's own period, which is why P6 gave it one.
-        const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { companyId: true },
-        })
-        if (user?.companyId) {
-            const run = await prisma.payrollRun.findUnique({
-                where: {
-                    companyId_month_year: {
-                        companyId: user.companyId,
-                        month: adjustment.month,
-                        year: adjustment.year,
-                    },
-                },
-                select: { status: true },
-            })
-            if (!canUndoAdjustment(run?.status ?? null)) throw new Error("MONTH_CLOSED")
-        }
-
-        const record = await prisma.salaryRecord.findUnique({
-            where: { userId_month_year: { userId, month: adjustment.month, year: adjustment.year } }
-        })
-
-        if (!record) throw new Error("RECORD_NOT_FOUND")
-
         return await prisma.$transaction(async (tx) => {
-            const updatedAdj = await tx.salaryAdjustment.update({
-                where: { id: adjId },
+            await openAdjustmentMonth(tx, userId, adjustment.month, adjustment.year)
+            const record = await tx.salaryRecord.findUnique({
+                where: { userId_month_year: { userId, month: adjustment.month, year: adjustment.year } },
+            })
+            if (!record) throw new Error("RECORD_NOT_FOUND")
+
+            // The conditional write also protects users without a company-month lock.
+            const changed = await tx.salaryAdjustment.updateMany({
+                where: { id: adjId, userId, status: "ACTIVE" },
                 data: { status: outcome },
             })
-
+            if (changed.count !== 1) throw new Error("INVALID_ADJUSTMENT")
+            const updatedAdj = await tx.salaryAdjustment.findUniqueOrThrow({ where: { id: adjId } })
             await tx.salaryRecord.update({
                 where: { id: record.id },
-                data: {
-                    bonusDays: adjustment.type === 'BONUS' ? { decrement: adjustment.amount } : undefined,
-                    deductions: adjustment.type === 'DEDUCTION' ? { decrement: adjustment.amount } : undefined
-                }
+                data: { [adjustmentColumn(adjustment.type, adjustment.unit)]: { decrement: adjustment.amount } },
             })
 
             const { AuditLogService } = await import("./audit-log.service")
@@ -474,6 +464,7 @@ export class SalaryService {
                     // Number(), not the raw Decimal — Decimal.toJSON() returns a
                     // string, which would silently change this audit field's type.
                     amount: Number(adjustment.amount),
+                    unit: adjustment.unit,
                     month: adjustment.month,
                     year: adjustment.year,
                     source: adjustment.source,
@@ -484,7 +475,7 @@ export class SalaryService {
             })
 
             return serializeSalaryAdjustment(updatedAdj)
-        })
+        }, { timeout: ADJUSTMENT_WRITE_TIMEOUT })
     }
 
     /** This should never have existed: a mis-keyed amount, the wrong person. */

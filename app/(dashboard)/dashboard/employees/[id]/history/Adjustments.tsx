@@ -8,6 +8,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
+import type { AdjustmentUnit } from '@/lib/adjustment-form'
 import { countOf } from '@/lib/plural'
 import type { SWRError } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
@@ -23,8 +24,8 @@ import { useBusyAction } from '@/lib/useBusyAction'
 export type SalaryAdjustment = {
     id: string
     type: 'BONUS' | 'DEDUCTION'
-    /** In days. */
     amount: number
+    unit?: AdjustmentUnit
     reason?: string | null
     // Two terminal statuses, not one. A row that only knew about ROLLED_BACK
     // would render a reversed adjustment as live and offer a Rollback button
@@ -50,7 +51,10 @@ function useAdjustmentWords() {
     return {
         t, locale,
         /** "2 days bonus", "1.5 days deducted". */
-        what: (adj: SalaryAdjustment) => t(adj.type === 'BONUS' ? 'hist_bonus_n' : 'hist_deducted_n').replace('{days}', countOf(t, locale, adj.amount, 'days')),
+        what: (adj: SalaryAdjustment) => adj.unit === 'EGP'
+            ? t(adj.type === 'BONUS' ? 'hist_bonus_egp' : 'hist_deducted_egp')
+                .replace('{amount}', adj.amount.toLocaleString(digits, { minimumFractionDigits: 2 }))
+            : t(adj.type === 'BONUS' ? 'hist_bonus_n' : 'hist_deducted_n').replace('{days}', countOf(t, locale, adj.amount, 'days')),
         // The month it applies to, beside the moment it was entered. They
         // are usually the same and occasionally not, and only one of them
         // decides what anybody is paid.

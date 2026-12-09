@@ -105,6 +105,9 @@ describe("Add a bonus and Add a deduction on the building blocks", () => {
         expect(html).toContain('<form noValidate="" class="ui-form">')
         expect(html).toContain(esc(en.adj_new_bonus_hint))
         expect(html).toContain(">Days</label>")
+        expect(html).toContain(">Amount type</label>")
+        expect(html).toMatch(/<option value="DAYS" selected="">Days<\/option>/)
+        expect(html).toContain('<option value="EGP">EGP</option>')
         expect(html).toMatch(/<input(?=[^>]*name="amount")(?=[^>]*inputMode="decimal")[^>]*>/)
         expect(html).toContain(en.adj_new_days_hint.replace("{max}", "1,000"))
         expect(html).toContain(">Reason (optional)</label>")
@@ -161,6 +164,14 @@ describe("The days, checked before anything is sent", () => {
         expect(ar.adj_new_days_decimals).toBeTruthy()
     })
 
+    it("accepts positive EGP to two decimal places independently of the day cap", async () => {
+        const { fixedError, MAX_EGP } = await import("@/lib/adjustment-form")
+        for (const typed of ["0.01", "250.12", "1200", String(MAX_EGP)]) expect(fixedError(typed)).toBeNull()
+        expect(fixedError("0")).toBe("adj_new_egp_invalid")
+        expect(fixedError("10.005")).toBe("adj_new_egp_decimals")
+        expect(fixedError(String(MAX_EGP + 1))).toBe("adj_new_egp_too_much")
+    })
+
     it("says the server's refusal of the days under them, and anything else above the buttons", async () => {
         const { refusedDays } = await import("@/lib/adjustment-form")
         expect(refusedDays({ error: "Invalid amount (1-1000)" })).toBe(true)
@@ -168,7 +179,7 @@ describe("The days, checked before anything is sent", () => {
         expect(refusedDays(null)).toBe(false)
         const form = readFileSync(FORM, "utf8")
         expect(form).toContain("apiErrorText(text, t('error_generic'))")
-        expect(form).toContain("if (refusedDays(answer)) wrongDays(")
+        expect(form).toContain("if (!fixed && refusedDays(answer)) wrongAmount(")
     })
 
     it("says it's done as a toast and goes back to the list at once, where it waited 1.5 seconds on \"Redirecting...\"", () => {
