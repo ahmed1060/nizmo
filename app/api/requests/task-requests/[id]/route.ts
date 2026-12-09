@@ -10,7 +10,7 @@ export const GET = withStandardHandler(async (_req, session, _body, { params }) 
     if (result.row.taskCreatedAt) return ApiResponse.refused(409, "A task has already been created for this request", "TASK_REQUEST_ALREADY_CREATED")
     if (!result.mayCreate) return ApiResponse.refused(409, "This request is not ready for task creation", "TASK_REQUEST_NOT_READY")
     return ApiResponse.success(taskRequestPrefill(result.row))
-})
+}, { permission: "tasks.create" })
 
 export const PATCH = withStandardHandler(async (_req, session, body, { params }) => {
     const parsed = taskRequestDecision.safeParse(body)

@@ -83,6 +83,9 @@ describe("the pages", () => {
             "app/(dashboard)/dashboard/costs/page.tsx",
             "app/(dashboard)/dashboard/records/[id]/page.tsx",
             "app/(dashboard)/dashboard/requests/page.tsx",
+            "app/(dashboard)/dashboard/requests/task-requests/[id]/page.tsx",
+            "app/(dashboard)/dashboard/requests/task-requests/new/page.tsx",
+            "app/(dashboard)/dashboard/requests/task-requests/page.tsx",
             "app/(dashboard)/dashboard/roles-and-access/page.tsx",
             "app/(dashboard)/layout.tsx",
         ])

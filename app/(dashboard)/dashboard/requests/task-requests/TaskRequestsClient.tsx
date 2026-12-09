@@ -12,7 +12,6 @@ import { personName, type PersonNames } from "@/lib/names"
 import { MAX_TASK_REFERENCE_AMOUNT, taskReferenceMoney, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestQueue } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
-const API = "/api/requests/task-requests"
 const QUEUE_LABELS = { mine: "requests_tab_mine", review: "requests_tab_review", create: "task_requests_ready" } as const
 const REQUEST_STATUS = {
     PENDING: { label: "status_pending", tone: "waiting" },
@@ -122,9 +121,10 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         setError("")
         setBusy(true)
         try {
-            const res = await fetch(request ? `${API}/${encodeURIComponent(request.id)}` : API, {
-                method: request ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data),
-            })
+            const payload = { headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) }
+            const res = request
+                ? await fetch(`/api/requests/task-requests/${encodeURIComponent(request.id)}`, { ...payload, method: "PATCH" })
+                : await fetch("/api/requests/task-requests", { ...payload, method: "POST" })
             const body = await res.json()
             if (!res.ok) {
                 setError(t(taskRequestErrorKey(body.code)))

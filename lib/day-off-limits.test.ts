@@ -140,7 +140,7 @@ describe("the Requests page", () => {
         const page = readFileSync("app/(dashboard)/dashboard/requests/page.tsx", "utf8")
         expect(page).toContain("const dayOffAsk = mayAskDayOff ? { days: await DayOffService.window(viewer.companyId ?? null), balance: (await prisma.user.findUnique({ where: { id: viewer.id }, select: { dayOffCredit: true } }))?.dayOffCredit ?? 0 } : null")
         const client = readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8")
-        expect(client).toContain("? <AskDayOff days={dayOffAsk.days} balance={dayOffAsk.balance} onCancel={close} onAsked={asked} />")
+        expect(client).toContain("&& <AskDayOff days={dayOffAsk.days} balance={dayOffAsk.balance} onCancel={close} onAsked={asked} />")
         expect(client).toContain("(k === 'dayOff' && !!dayOffAsk)")
     })
 

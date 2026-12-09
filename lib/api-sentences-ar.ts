@@ -14,6 +14,12 @@ import type { Locale } from "@/lib/translations"
  * the same English, the screen's Arabic.
  */
 export const SENTENCES_AR: Record<string, string> = {
+    "General requests are closed to new submissions": "تم إيقاف تقديم الطلبات العامة الجديدة.",
+    "Task request not found": "طلب المهمة غير موجود.",
+    "A task has already been created for this request": "تم إنشاء مهمة لهذا الطلب بالفعل.",
+    "This request is not ready for task creation": "هذا الطلب غير جاهز لإنشاء مهمة.",
+    "Choose a client available to you": "يُرجى اختيار عميل متاح.",
+    "This task request has already been decided": "تم اتخاذ قرار بشأن طلب المهمة بالفعل.",
     "This request was already decided or withdrawn": "بُتّ في هذا الطلب أو سُحب بالفعل.",
     "Your own request is decided by someone else": "يبتّ في الطلب شخص غير صاحبه.",
     "You may not decide this request": "لا يمكن البت في هذا الطلب.",

@@ -203,6 +203,7 @@ export class TaskService {
         // 3. Database Transaction: for no owner, the Super Admin's too,
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
         return await prisma.$transaction(async (tx) => {
+            if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const request = sourceRequestId ? await lockTaskRequest(tx, sourceRequestId) : null
             if (sourceRequestId) {
                 if (!request || !mayMakeRequestedTask(session.user, request) || request.companyId !== targetCompanyId) {
@@ -217,7 +218,6 @@ export class TaskService {
                 const inCompany = await tx.user.count({ where: { id: { in: people }, companyId: request.companyId } })
                 if (inCompany !== people.length) throw new Error("CROSS_COMPANY_ASSIGNMENT_FORBIDDEN")
             }
-            if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             if (resolvedClientId) await holdClientInUse(tx, resolvedClientId)
             const place = await LocationService.forTask(tx, locationId, { companyId: targetCompanyId, clientId: resolvedClientId })
             // Its title as typed, and the name it was picked as (CLIENTS_PLAN.md §5.5).

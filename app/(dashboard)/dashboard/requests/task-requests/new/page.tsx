@@ -11,6 +11,7 @@ export default async function NewTaskRequestPage() {
     const session = await getServerSession(authOptions)
     if (!session) redirect(SESSION_ENDED_PATH)
     const viewer = session.user
-    if (accountRefusal(viewer) || !mayAskForTask(viewer)) return <AccessDenied />
+    if (accountRefusal(viewer)) return <AccessDenied />
+    if (!mayAskForTask(viewer)) return <AccessDenied />
     return <TaskRequestScreen clients={await TaskRequestService.clients(viewer, viewer.companyId!)} />
 }

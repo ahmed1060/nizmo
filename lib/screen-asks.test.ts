@@ -330,7 +330,6 @@ const SCREENS: Record<string, Screen> = {
         opens: ANYONE,
         asks: {
             // Asking, and withdrawing what one asked for.
-            "POST /api/requests": ANYONE,
             "DELETE /api/requests/[x]": ANYONE,
             "POST /api/attendance/permissions": ANYONE,
             "GET /api/attendance/permissions/balance": ANYONE,
@@ -681,10 +680,38 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/role-requests/[x]": ASKING_DIALOGS,
         },
     },
+    "requests/task-requests": {
+        opens: ANYONE,
+        asks: {
+            "GET /api/realtime/token": ANYONE,
+            "POST /api/requests/task-requests": notHere("return <TaskRequestList"),
+            "PATCH /api/requests/task-requests/[x]": notHere("return <TaskRequestList"),
+        },
+    },
+    "requests/task-requests/new": {
+        opens: ["task_requests.create"],
+        asks: {
+            "GET /api/realtime/token": ANYONE,
+            "POST /api/requests/task-requests": needs("task_requests.create"),
+            "PATCH /api/requests/task-requests/[x]": notHere('<TaskRequestScreen clients={await TaskRequestService.clients(viewer, viewer.companyId!)} />'),
+        },
+    },
+    "requests/task-requests/[id]": {
+        opens: ANYONE,
+        asks: {
+            "GET /api/realtime/token": ANYONE,
+            "POST /api/requests/task-requests": notHere('request={{'),
+            "PATCH /api/requests/task-requests/[x]": when("task_requests.approve",
+                { in: "lib/services/task-request.service.ts", code: 'can(viewer, "task_requests.approve", scopeTarget(row))' },
+                { in: "lib/services/task-request.service.ts", code: 'mayDecide: mayDecide && row.status === "PENDING"' },
+                'request.mayDecide ? <TaskRequestForm'),
+        },
+    },
     "tasks/new": {
         opens: ["tasks.create"],
         asks: {
             "POST /api/tasks": needs("tasks.create"),
+            "GET /api/requests/task-requests/[x]": needs("tasks.create"),
             // The spreadsheet to fill in, and its places, which an upload checks its rows against: See locations, which adding a task needs first (§5.3).
             "GET /api/templates/download": needs("tasks.create"),
             "GET /api/assignees": { needs: ["tasks.create"], routeChecks: ASSIGNEES },

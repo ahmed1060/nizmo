@@ -100,7 +100,7 @@ describe("asking, on the Requests page", () => {
         expect(read("app/(dashboard)/dashboard/requests/page.tsx")).toContain("const mayAskAdvance = !owner && !superAdmin && !!viewer.companyId && sessionHasModule({ user: viewer }, 'PAYROLL')")
         const source = client()
         expect(source).toContain("|| (k === 'salaryAdvance' && mayAskAdvance))")
-        expect(source).toContain("? <AskSalaryAdvance onCancel={close} onAsked={asked} />")
+        expect(source).toContain("&& <AskSalaryAdvance onCancel={close} onAsked={asked} />")
     })
 
     it("reads what may be asked for from the server, and sends it with the language its consent was shown in", () => {
