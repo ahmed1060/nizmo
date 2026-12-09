@@ -46,9 +46,6 @@ export function isTerminalAdjustment(status: string): boolean {
     return (TERMINAL_ADJUSTMENT_STATUSES as readonly string[]).includes(status)
 }
 
-// Payroll approval can hold this lock for up to two minutes.
-const ADJUSTMENT_WRITE_TIMEOUT = 150_000
-
 /** Keep writes and undo on the same period lock as payroll approval. */
 async function openAdjustmentMonth(tx: Prisma.TransactionClient, userId: string, month: number, year: number) {
     const user = await tx.user.findUnique({ where: { id: userId }, select: { companyId: true } })
@@ -371,6 +368,7 @@ export class SalaryService {
         }
 
         const target = period ?? calendarMonth(new Date(), await this.zoneFor(userId))
+        // Payroll approval can hold the month lock for up to two minutes.
         return await prisma.$transaction(async (tx) => {
             await openAdjustmentMonth(tx, userId, target.month, target.year)
             const { adjustment, record, month, year } = await this.applyAdjustment({
@@ -406,7 +404,7 @@ export class SalaryService {
             )
 
             return serializeSalaryAdjustment(adjustment)
-        }, { timeout: ADJUSTMENT_WRITE_TIMEOUT })
+        }, { timeout: 150_000 })
     }
 
     /**
@@ -475,7 +473,7 @@ export class SalaryService {
             })
 
             return serializeSalaryAdjustment(updatedAdj)
-        }, { timeout: ADJUSTMENT_WRITE_TIMEOUT })
+        }, { timeout: 150_000 })
     }
 
     /** This should never have existed: a mis-keyed amount, the wrong person. */
