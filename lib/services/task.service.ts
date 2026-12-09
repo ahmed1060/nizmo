@@ -941,6 +941,8 @@ export class TaskService {
                         // The same title, picked as the same name (CLIENTS_PLAN.md §5.5).
                         titleEntryId: originalTask.titleEntryId,
                         description: originalTask.description,
+                        fees: originalTask.fees,
+                        expectedCost: originalTask.expectedCost,
                         companyId: originalTask.companyId,
                         assignees: { connect: newAssigneeIds.map((id: string) => ({ id })) },
                         deadline: originalTask.deadline,

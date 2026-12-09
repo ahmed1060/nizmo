@@ -14,7 +14,7 @@ const employee = (id: string, grants: Grants, companyId = "c1") => ({
 const requester = employee("report", { "task_requests.create": "OWN" })
 const reviewer = employee("leader", { "task_requests.approve": "TEAM" })
 const outsider = employee("elsewhere", { "task_requests.approve": "COMPANY", "tasks.create": "COMPANY" }, "c2")
-const creator = employee("creator", { "tasks.create": "COMPANY" })
+const creator = employee("creator", { "tasks.create": "COMPANY", "tasks.transfer": "COMPANY" })
 const fields = {
     title: "Renew trade licence", description: "Prepare and submit the renewal.",
     clientId: "client-own", fees: 1500, expectedCost: 0,
@@ -125,6 +125,11 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect((await requests.list(creator, "create", 1, 20, false)).rows).toEqual([])
         const previous = await prisma.task.findUniqueOrThrow({ where: { id: "old-task" } })
         expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
+
+        const transfer = await TaskService.transfer(task.id, { user: { ...creator, name: "Creator One" } }, { newAssigneeIds: ["peer"] })
+        expect(transfer.clones).toBe(1)
+        const copy = await prisma.task.findFirstOrThrow({ where: { title: "Trade licence renewal (Transfer Copy)" } })
+        expect([Number(copy.fees), Number(copy.expectedCost), Number(copy.totalCost)]).toEqual([1500, 450, 0])
 
         await prisma.task.delete({ where: { id: task.id } })
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
