@@ -82,7 +82,7 @@ export default function DatePickerSingle({ value, onChange, label, minDate, maxD
             </span>
             {error ? <span id={`${openerId}-error`} className="ui-error">{error}</span> : hint && <span id={`${openerId}-hint`} className="ui-hint">{hint}</span>}
             <CalendarPopup open={isOpen} onClose={() => setIsOpen(false)} opener={opener} keys={keys} label={label || t('select_date')}>
-                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} keys={keys} onPick={pick} look={iso => ({ picked: iso === picked })} />
+                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} minDate={minDate} maxDate={maxDate} keys={keys} onPick={pick} look={iso => ({ picked: iso === picked })} />
                 {value && (
                     <div className="ui-calendar-foot">
                         <Button variant="quiet" size="sm" onClick={clear}>{t('date_clear')}</Button>

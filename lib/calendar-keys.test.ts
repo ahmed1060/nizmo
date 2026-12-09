@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { moveDay, monthOf } from "./calendar-keys"
+import { calendarBounds, isoOf, monthAt, moveDay, monthOf, yearPage } from "./calendar-keys"
 import { startDay } from "./usePickerKeyboard"
 
 /**
@@ -55,5 +55,29 @@ describe("the day a picker opens on", () => {
         expect(startDay(null, null, "2026-09-30")).toBe("2026-09-30")
         // A chosen day that's no longer allowed isn't where it opens.
         expect(startDay("2026-09-01", "2026-10-01", null)).toBe("2026-10-04")
+    })
+})
+
+describe("choosing a month or year", () => {
+    it("keeps the first and last months even when only some days can be picked", () => {
+        const { first, last } = calendarBounds("2026-11-07", "2028-02-19")
+        expect(isoOf(monthAt(first))).toBe("2026-11-01")
+        expect(isoOf(monthAt(last))).toBe("2028-02-01")
+    })
+
+    it("opens on the displayed year and pages in both directions", () => {
+        const page = yearPage(2026, 1800, 2200)
+        expect(page.years[20]).toBe(2026)
+        expect(yearPage(page.earlier!, 1800, 2200).years.at(-1)).toBe(page.years[0] - 1)
+        expect(yearPage(page.later!, 1800, 2200).years[0]).toBe(page.years.at(-1)! + 1)
+    })
+
+    it("only offers allowed years when the bounds narrow the list", () => {
+        expect(yearPage(2025, 2026, 2028)).toEqual({
+            active: 2026,
+            years: [2026, 2027, 2028],
+            earlier: null,
+            later: null,
+        })
     })
 })

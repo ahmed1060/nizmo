@@ -363,6 +363,11 @@
   box-shadow: var(--elev-2);
   font-family: var(--font-ui);
 }
+.ui-calendar-content {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: calc(252px + 6 * var(--space-1));
+}
 .ui-calendar-head {
   display: flex;
   align-items: center;
@@ -370,9 +375,37 @@
   gap: var(--space-2);
 }
 .ui-calendar-title {
-  font-size: var(--text-md);
-  font-weight: 500;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+.ui-calendar-period,
+.ui-calendar-option {
+  padding-inline: var(--space-2);
+}
+.ui-calendar-period[aria-expanded="true"],
+.ui-calendar-option[aria-pressed="true"] {
+  background: var(--brand-tint-strong);
+  color: var(--brand-text);
+}
+.ui-calendar-months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.ui-calendar-months .ui-calendar-option {
+  white-space: normal;
+}
+.ui-calendar-years {
+  position: relative;
+  display: grid;
+  max-block-size: min(224px, 44dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ui-calendar-year-pages {
+  display: flex;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
 }
 /* The month before and the month after: square, quiet buttons. */
 .ui-calendar-step {
@@ -476,6 +509,13 @@
     width: min(100%, 360px);
     /* The screen less its edges, as a phone on its side is short. */
     max-block-size: 100%;
+  }
+  .ui-calendar-content {
+    inline-size: 100%;
+  }
+  .ui-calendar-period,
+  .ui-calendar-option {
+    min-block-size: 44px;
   }
   .ui-calendar-weekdays,
   .ui-calendar-days {
