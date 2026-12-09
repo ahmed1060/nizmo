@@ -1,7 +1,6 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { can } from "@/lib/permissions/can"
 import { ApiResponse } from "@/lib/api-response"
-import { createRequestSchema } from "@/lib/validations/request.schema"
 import { RequestService } from "@/lib/services/request.service"
 import { teamMemberWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
@@ -73,24 +72,5 @@ export const GET = withStandardHandler(async (req, session) => {
     }
 })
 
-export const POST = withStandardHandler(async (req, session, json) => {
-    // 1. Validation
-    const validation = createRequestSchema.safeParse(json)
-    if (!validation.success) {
-        return ApiResponse.badRequest("Validation Error", validation.error.format())
-    }
-
-    try {
-        // 2. Service
-        const result = await RequestService.create(validation.data, session)
-        return ApiResponse.success(result, 201)
-    } catch (error: any) {
-        throw error
-    }
-}, {
-    audit: {
-        action: 'CREATE_REQUEST',
-        entityType: 'REQUEST',
-        getEntityId: (res) => res.id
-    }
-})
+// Existing requests keep their history and links.
+export const POST = withStandardHandler(async () => ApiResponse.error("General requests are closed to new submissions", 410))

@@ -1,0 +1,141 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { readFileSync, readdirSync } from "node:fs"
+import { Client } from "pg"
+import { encodeGrants, type Grants } from "./permissions/grants"
+import { resolveBundles, serializeAccess } from "./features/bundles"
+import { taskRequestDecision, taskRequestFields } from "./task-request-values"
+
+const maintenanceUrl = process.env.ROLES_TEST_DATABASE_URL
+const employee = (id: string, grants: Grants, companyId = "c1") => ({
+    id, role: "EMPLOYEE", companyId,
+    grants: encodeGrants(grants),
+    featureAccess: serializeAccess(resolveBundles({ hasCompanyManagement: true, hasHR: false })),
+})
+const requester = employee("report", { "task_requests.create": "OWN" })
+const reviewer = employee("leader", { "task_requests.approve": "TEAM" })
+const outsider = employee("elsewhere", { "task_requests.approve": "COMPANY", "tasks.create": "COMPANY" }, "c2")
+const creator = employee("creator", { "tasks.create": "COMPANY" })
+const fields = {
+    title: "Renew trade licence", description: "Prepare and submit the renewal.",
+    clientId: "client-own", fees: 1500, expectedCost: 0,
+}
+
+describe("task request values", () => {
+    it("defaults both amounts and accepts only nonnegative EGP amounts with at most two decimal places", () => {
+        const task = { title: fields.title, description: fields.description }
+        expect(taskRequestFields.parse(task)).toMatchObject({ fees: 0, expectedCost: 0 })
+        expect(taskRequestFields.safeParse({ ...task, fees: 15.29 }).success).toBe(true)
+        for (const fees of [-1, 15.291, 10_000_000_000]) {
+            expect(taskRequestFields.safeParse({ ...task, fees }).success).toBe(false)
+        }
+        expect(taskRequestDecision.safeParse({ ...task, decision: "REJECTED", reason: " " }).success).toBe(false)
+    })
+})
+
+describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
+    const name = `task_request_test_${Date.now()}`
+    let db: Client
+    let prisma: typeof import("./prisma").prisma
+    let requests: typeof import("./services/task-request.service").TaskRequestService
+    let TaskService: typeof import("./services/task.service").TaskService
+
+    beforeAll(async () => {
+        const admin = new Client({ connectionString: maintenanceUrl })
+        await admin.connect()
+        await admin.query(`CREATE DATABASE ${name}`)
+        await admin.end()
+        const url = new URL(maintenanceUrl!)
+        url.pathname = `/${name}`
+        db = new Client({ connectionString: url.toString() })
+        await db.connect()
+        for (const file of readdirSync("prisma/migrations").filter(dir => dir !== "migration_lock.toml").sort()) {
+            await db.query(readFileSync(`prisma/migrations/${file}/migration.sql`, "utf8"))
+            if (file === "20260920000000_team_leader") {
+                await db.query(`
+            INSERT INTO "Company" (id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
+            INSERT INTO "User" (id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId", "teamLeaderId") VALUES
+                ('leader', 'leader@x', 'x', 'Lead', 'One', 'TEAM_LEADER', 2026, 'leader', 'c1', NULL),
+                ('creator', 'creator@x', 'x', 'Creator', 'One', 'ADMIN', 2026, 'creator', 'c1', NULL),
+                ('report', 'report@x', 'x', 'Report', 'One', 'EMPLOYEE', 2026, 'report', 'c1', 'leader'),
+                ('peer', 'peer@x', 'x', 'Peer', 'One', 'EMPLOYEE', 2026, 'peer', 'c1', NULL),
+                ('elsewhere', 'elsewhere@x', 'x', 'Outside', 'Two', 'ADMIN', 2026, 'elsewhere', 'c2', NULL);
+                `)
+            }
+        }
+        await db.query(`
+            INSERT INTO "Client" (id, "companyId", name, "ownerName", "mobileNumber", "locationName", "responsibleAccountantId", "updatedAt") VALUES
+                ('client-own', 'c1', 'Atlas', 'Egypt', '0123', 'Office', 'report', now()),
+                ('client-peer', 'c1', 'Halley', 'Egypt', '0124', 'Office', 'peer', now());
+            INSERT INTO "Location" (id, "companyId", name, latitude, longitude, "radiusMeters", "updatedAt") VALUES
+                ('shared', 'c1', 'Shared office', 30, 31, 50, now());
+            INSERT INTO "Task" (id, "companyId", title, description, status, deadline, "updatedAt") VALUES
+                ('old-task', 'c1', 'Old task', 'An existing task', 'PENDING', now(), now());
+        `)
+        process.env.POSTGRES_PRISMA_URL = url.toString()
+        prisma = (await import("./prisma")).prisma
+        requests = (await import("./services/task-request.service")).TaskRequestService
+        TaskService = (await import("./services/task.service")).TaskService
+    }, 120_000)
+
+    afterAll(async () => {
+        await prisma?.$disconnect()
+        await db?.end()
+        const admin = new Client({ connectionString: maintenanceUrl })
+        await admin.connect()
+        await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
+        await admin.end()
+    })
+
+    it("scopes clients and queues, keeps approved details, and creates and links just one task under concurrency", async () => {
+        expect(await requests.clients(requester, "c1")).toEqual([{ id: "client-own", name: "Atlas", nameAr: null }])
+        await expect(requests.submit(requester, { ...fields, clientId: "client-peer" })).rejects.toThrow("TASK_REQUEST_CLIENT")
+        await expect(requests.submit({ ...requester, grants: null }, fields)).rejects.toThrow("ACCESS_DENIED")
+        const { id } = await requests.submit(requester, fields)
+        expect((await requests.list(reviewer, "review", 1, 20, false)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(outsider, "review", 1, 20, false)).rows).toEqual([])
+        expect(await requests.read(outsider, id)).toBeNull()
+        expect(await requests.read(creator, id)).toBeNull()
+        await requests.decide(reviewer, id, { ...fields, expectedCost: 400, decision: "APPROVED" })
+        await expect(requests.decide(reviewer, id, { ...fields, expectedCost: 500, decision: "APPROVED" })).rejects.toThrow("TASK_REQUEST_DECIDED")
+        expect((await requests.list(creator, "create", 1, 20, false)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.read(creator, id))?.mayCreate).toBe(true)
+
+        const draft = {
+            sourceRequestId: id, title: "Trade licence renewal", description: fields.description, difficulty: 0,
+            assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            locationId: "shared", clientId: fields.clientId, fees: 1500, expectedCost: 450,
+        }
+        const results = await Promise.allSettled([
+            TaskService.create(draft, { user: creator }), TaskService.create(draft, { user: creator }),
+        ])
+        const successful = results.flatMap(result => result.status === "fulfilled" ? [result.value] : [])
+        expect(successful).toHaveLength(1)
+        expect(results.find(result => result.status === "rejected")).toMatchObject({
+            reason: { message: "TASK_REQUEST_ALREADY_CREATED" },
+        })
+        const [task] = successful
+        expect(Number(task.expectedCost)).toBe(450)
+        expect(Number(task.totalCost)).toBe(0)
+        const read = await requests.read(requester, id)
+        expect(read?.mayCreate).toBe(false)
+        expect(read?.row.createdTaskId).toBe(task.id)
+        expect(read?.row.status).toBe("APPROVED")
+        expect(Number(read?.row.expectedCost)).toBe(400)
+        expect(read?.row.original).toMatchObject({ expectedCost: 0 })
+        expect((await requests.list(creator, "create", 1, 20, false)).rows).toEqual([])
+        const previous = await prisma.task.findUniqueOrThrow({ where: { id: "old-task" } })
+        expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
+
+        await prisma.task.delete({ where: { id: task.id } })
+        await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
+    })
+
+    it("saves a reason, notifies the requester, and keeps rejected requests out of task creation", async () => {
+        const { id } = await requests.submit(requester, { ...fields, clientId: null })
+        await requests.decide(reviewer, id, { ...fields, clientId: null, decision: "REJECTED", reason: "Duplicate request" })
+        expect((await requests.read(requester, id))?.row.rejectionReason).toBe("Duplicate request")
+        expect(await requests.read(creator, id)).toBeNull()
+        const notification = await prisma.notification.findFirst({ where: { userId: requester.id, relatedId: id } })
+        expect(notification?.messageKey).toBe("notice_task_request_rejected")
+    })
+})

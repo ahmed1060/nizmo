@@ -99,6 +99,8 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const serializedTask = {
         ...task,
         totalCost: Number(task.totalCost),
+        fees: Number(task.fees),
+        expectedCost: Number(task.expectedCost),
         memberCosts: visibleMemberCosts,
         costs: task.costs.map((c): CostRow => ({ ...c, amount: Number(c.amount), fromAdvance: Number(c.fromAdvance), createdAt: c.createdAt.toISOString() })),
     }

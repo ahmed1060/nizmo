@@ -25,7 +25,7 @@ type PickRow = { id: string; name: string; isHq: boolean; needsPin: boolean }
  * is listed greyed: no task can use it until it has one (§2.8). "+ New
  * location" adds one there and then, and picks it.
  */
-export default function TaskPlacePicker({ value, onChange, companyId, current, currentClient, error, disabled = false }: {
+export default function TaskPlacePicker({ value, onChange, companyId, current, currentClient, requestClient, error, disabled = false }: {
     value: TaskPlace
     onChange: (value: TaskPlace) => void
     /** The task's company: a Super Admin's chosen one, or the edited task's. */
@@ -37,6 +37,8 @@ export default function TaskPlacePicker({ value, onChange, companyId, current, c
     current?: { id: string; label: string } | null
     /** The edited task's client, offered though it may be archived since (CLIENTS_PLAN.md §4.3), with its Arabic name (PR 412). */
     currentClient?: { id: string; name: string; nameAr?: string | null } | null
+    /** Approved request's client, visible and removable even without list access. */
+    requestClient?: { id: string; name: string; nameAr?: string | null } | null
     /** Shown once a save has been tried. */
     error?: string
     disabled?: boolean
@@ -55,8 +57,8 @@ export default function TaskPlacePicker({ value, onChange, companyId, current, c
     // Each in the page's language, in the page's order (PR 412).
     const { data: clientsBody } = useSWR<{ data: { id: string; name: string; nameAr?: string | null; locations?: { id: string; latitude: number | null }[] }[] }>(seesClients && !waitsForCompany ? `/api/clients${company ? `?${company}` : ''}` : null, fetcher)
     const clients = clientsInOrder(clientsBody?.data ?? [], locale)
-    const picked = clients.find(c => c.id === value.clientId)
-    const clientName = picked && clientNameIn(picked, locale)
+    const picked = clients.find(c => c.id === value.clientId) ?? (requestClient?.id === value.clientId ? requestClient : null)
+    const clientName = picked ? clientNameIn(picked, locale) : undefined
 
     const seesLocations = can('locations.view')
     const params = new URLSearchParams({ pick: '1' })
@@ -106,12 +108,13 @@ export default function TaskPlacePicker({ value, onChange, companyId, current, c
 
     return (
         <div className="ui-field-group">
-            {seesClients && !waitsForCompany && (
+            {(seesClients || requestClient) && !waitsForCompany && (
                 <Field label={t('location_client')} hint={t('task_client_hint')}>{p => (
                     <Select {...p} icon={StorefrontIcon} value={value.clientId} onChange={e => pickClient(e.target.value)} disabled={disabled}
                         options={[
                             { value: '', label: t('task_no_client') },
                             ...clients.map(c => ({ value: c.id, label: clientNameIn(c, locale) })),
+                            ...(requestClient && !clients.some(c => c.id === requestClient.id) ? [{ value: requestClient.id, label: clientNameIn(requestClient, locale) }] : []),
                             ...(currentClient && !clients.some(c => c.id === currentClient.id) ? [{ value: currentClient.id, label: `${clientNameIn(currentClient, locale)} · ${t('clients_archived_mark')}` }] : []),
                         ]} />
                 )}</Field>

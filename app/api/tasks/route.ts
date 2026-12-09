@@ -7,6 +7,7 @@ import { parsePaging } from "@/lib/pagination"
 import { buildTaskWhereClause } from "@/lib/services/task-query"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { shapeTask } from "@/lib/permissions/shape"
+import { taskRequestError } from "@/lib/task-request-errors"
 import { ListService } from "@/lib/services/list.service"
 
 export const GET = withStandardHandler(async (req, session) => {
@@ -68,6 +69,8 @@ export const POST = withStandardHandler(async (req, session, json) => {
         const result = await TaskService.create(validation.data, session)
         return ApiResponse.success(shapeTask(session.user, result), 201)
     } catch (error: any) {
+        const requestError = taskRequestError(error)
+        if (requestError) return requestError
         // 3. Error Mapping
         if (error.message === 'DEADLINE_IN_PAST') return ApiResponse.badRequest("Deadline cannot be in the past")
         if (error.message === 'CROSS_COMPANY_ASSIGNMENT_FORBIDDEN') return ApiResponse.forbidden("Cannot assign task to user in a different company")
