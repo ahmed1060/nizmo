@@ -5294,7 +5294,7 @@ export const ar = {
         my_costs_task_paid: "مدفوع",
         my_costs_task_to_pay: "لم يُدفع بعد",
         my_costs_task_outstanding: "لم يُرد بعد",
-        my_costs_task_recorded_month: "تكاليف المهام المسجلة هذا الشهر",
+        my_costs_task_recorded_month: "سُجّل هذا الشهر",
         my_costs_from_custody: "من العهدة: {amount}",
         my_costs_col_task: "المهمة",
         my_costs_col_from_custody: "من العهدة",

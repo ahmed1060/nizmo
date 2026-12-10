@@ -212,3 +212,15 @@ describe("Add cost sends what it checked (PR 460)", () => {
         expect(dialog).toMatch(/const body = expenseBody\(\{\s+amount, spentOn: date, name: checked\.name, details, receiptUrl/)
     })
 })
+
+describe("My costs' task-cost cards (PR 497)", () => {
+    it("say paid back, as the Expenses cards do, and don't repeat the tab's name", async () => {
+        const { en } = await import("./translations/en")
+        const { ar } = await import("./translations/ar")
+        expect(en.my_costs_task_outstanding).toBe("Still to be paid back")
+        expect(en.expenses_total_paid_month).toContain("Paid back")
+        expect(en.my_costs_task_recorded_month).toBe("Recorded this month")
+        expect(ar.my_costs_task_outstanding).toContain("يُرد")
+        expect(ar.my_costs_task_recorded_month).not.toContain("تكاليف المهام")
+    })
+})
