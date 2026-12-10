@@ -2739,7 +2739,7 @@ These are built once, in the building-blocks PR, and every page uses them
     company's current month, by percentage then count. A team's holder of
     View employee appraisal is ranked with their team (the owner, 10
     December). This month's "not rated yet" counts work by the day it was
-    handed in. Owners stay out of
+    completed without a rating (§7.36). Owners stay out of
     ranking. Super Admin and owners can share a company leaderboard with
     employees when three people qualify. Profile links follow profile access.
 - **Obligations: repeats, who's told, and Home** (`LATER_CHANGES_PLAN.md`

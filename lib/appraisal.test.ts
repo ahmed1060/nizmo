@@ -38,4 +38,9 @@ describe("employee appraisal", () => {
             expect(readFileSync(file, "utf8")).not.toMatch(/replace\('\{points\}', num\(/)
         }
     })
+
+    it("quotes the work's title in the notice that it was completed without a rating, as other task notices do (review on PR 495)", () => {
+        expect(en.notice_task_completed_unrated).toContain('"{title}"')
+        expect(en.notice_obligation_completed_unrated).toContain('"{title}"')
+    })
 })
