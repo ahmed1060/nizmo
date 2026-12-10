@@ -112,7 +112,7 @@ describe("the server", () => {
         expect(service).toContain('settles: hasModule(resolveBundles(user.company?.package), "PAYROLL")')
         expect(service).not.toMatch(/session/)
         const preview = service.slice(service.indexOf("static async preview"), service.indexOf("private static async recoverableDebtsFor"))
-        expect(preview).toContain("if (!settles) return { settles: false as const, endsAt, timeZone, cashAdvanceHeldMinor: heldMinor }")
+        expect(preview).toContain("if (!settles) return { settles: false as const, endsAt, timeZone, cashAdvanceHeldMinor: heldMinor, waitingExpenses: expenses?.waiting ?? 0 }")
         // Before any salary is read, which only a settlement needs.
         expect(preview.indexOf("if (!settles)")).toBeLessThan(preview.indexOf("SalaryHistoryService.ratesForMonth"))
     })
@@ -120,7 +120,7 @@ describe("the server", () => {
     it("answers the preview with no figures where there's no settlement", () => {
         const route = read("app/api/users/[id]/employment/route.ts")
         expect(route).toContain("if (!preview.settles) {")
-        expect(route).toContain("preview: { settles: false, cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor) }")
+        expect(route).toMatch(/preview: \{\s*settles: false, cashAdvanceHeld: toMajor\(preview.cashAdvanceHeldMinor\),\s*\.\.\.\(preview.waitingExpenses > 0 && \{ waitingExpenses: preview.waitingExpenses \}\),\s*\}/)
     })
 
     it("lists a person's settlements under Payroll, as their payslips and debts are", () => {

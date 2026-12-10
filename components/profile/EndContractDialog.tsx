@@ -127,6 +127,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
     // The last one worked out stays while the next is, so the dialog doesn't jump.
     const settled = shown && 'settlement' in shown ? shown : null
     const preview = settled?.settlement ?? null
+    const expensesWaiting = (preview?.waitingExpenses ?? 0) > 0
     // A statement, as the date's answer has it; the package's until one is in.
     const statement = preview ? preview.settles : settles
     const refusedDate = current && 'refused' in current ? t(current.refused) : undefined
@@ -167,6 +168,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     salaryAdvancesLeft: advancesLeft,
                     // And its payroll deductions, so it's ended with the figures shown (§7.12, step 9c).
                     payrollDeductionsShown: deductionsShown,
+                    ...(preview?.settles && { expenseSnapshot: preview.expenseSnapshot }),
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
             })
@@ -227,7 +229,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                 return
             }
             // Ended only as it's worked out for the date on the form.
-            if (!current || !('settlement' in current)) {
+            if (!current || !('settlement' in current) || expensesWaiting) {
                 if (refusedDate) focusFirstWrong(form.current)
                 return
             }
@@ -266,6 +268,10 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                                     failed={unavailable}
                                     onRetry={retry}
                                 />)}
+                            {expensesWaiting && <DocNote tone="waiting">
+                                {t('end_contract_expenses_waiting')}{' '}
+                                <Button type="button" size="sm" onClick={retry}>{t('try_again')}</Button>
+                            </DocNote>}
                             {advancesLeft > 0 && !refusedDate && (
                                 <div className="ui-form">
                                     <p className="ui-prose">{t('end_contract_advances_left').replace('{amount}', money(advancesLeft))}</p>
@@ -288,7 +294,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     <DialogActions>
                         <Button onClick={cancel} disabled={busy}>{t('cancel')}</Button>
                         {ending
-                            ? <Button type="submit" variant="danger" busy={busy} disabled={loading || unavailable}>{t('end_contract_confirm')}</Button>
+                            ? <Button type="submit" variant="danger" busy={busy} disabled={loading || unavailable || expensesWaiting}>{t('end_contract_confirm')}</Button>
                             : <Button type="submit" variant="primary" busy={busy}>{t('reinstate')}</Button>}
                     </DialogActions>
                 </form>
@@ -396,6 +402,7 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
                 {!!settlement.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(settlement.attendance))} minus={settlement.attendance < 0} />}
                 {/* Their payroll deductions, by the days worked, named as on a payslip (§7.12, step 9c). */}
                 {(settlement.payrollDeductions ?? []).map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
+                {!!settlement.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(settlement.expenseReimbursement)} />}
                 <DocTotal label={t('settlement_net')} amount={money(settlement.net)} />
             </DocGroup>
             {/* What can't be taken out of the settlement stays a debt, said

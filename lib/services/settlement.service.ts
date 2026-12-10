@@ -25,6 +25,7 @@ import { AuditLogService } from "./audit-log.service"
 import { deductionLines, deductionsKept, peopleKept, rulesFor, type PayrollDeductionRule } from "@/lib/payroll-deductions"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
+import { ExpenseSettlementService } from "./expense-settlement.service"
 
 /** A salary advance being paid back, as ending a contract reads it: what's left of it, the one approved first first (§7.5, step 5b). */
 type BeingPaid = { id: string; amount: Prisma.Decimal; months: number; installmentsPaid: number; atEnd: string | null; atEndTaken: Prisma.Decimal | null; decidedAt: Date | null }
@@ -208,9 +209,10 @@ export class SettlementService {
         // due with the settlement where there is one, and otherwise theirs
         // still, on the Cash advances tab, until its return is recorded.
         const heldMinor = companyId ? toMinor((await CashAdvanceService.heldBy(companyId, userId)).toFixed(2)) : 0
+        const expenses = companyId ? await ExpenseSettlementService.current(companyId, userId) : null
         // Where the package has no Payroll there's no statement to work out,
         // and no salary is asked for: the ending is all that's recorded.
-        if (!settles) return { settles: false as const, endsAt, timeZone, cashAdvanceHeldMinor: heldMinor }
+        if (!settles) return { settles: false as const, endsAt, timeZone, cashAdvanceHeldMinor: heldMinor, waitingExpenses: expenses?.waiting ?? 0 }
         const { year, month } = calendarParts(endsAt, timeZone)
 
         const [events, rates] = await Promise.all([
@@ -290,10 +292,20 @@ export class SettlementService {
         const takes = advances === "TAKE" ? advanceTakes(Math.max(0, preview.netMinor) - recovery.totalMinor, being) : being.map(a => ({ id: a.id, takenMinor: 0 }))
         const advanceLeftMinor = being.reduce((sum, a) => sum + a.leftMinor, 0)
         const advanceTakenMinor = takes.reduce((sum, a) => sum + a.takenMinor, 0)
+        // Reimbursements are added after salary deductions and recovery have
+        // been worked out. Net a final salary overpayment only once.
+        const expenseReimbursementMinor = expenses?.amountMinor ?? 0
+        const netMinor = preview.netMinor + expenseReimbursementMinor
+        const direction: typeof preview.direction = netMinor > 0 ? "COMPANY_OWES" : netMinor < 0 ? "PERSON_OWES" : "SETTLED"
 
         return {
             settles: true as const,
             ...preview,
+            netMinor,
+            direction,
+            expenseReimbursementMinor,
+            expenseSnapshot: expenses?.snapshot ?? "",
+            waitingExpenses: expenses?.waiting ?? 0,
             // The leaving month and its close, and the days it counts after it, frozen
             // with it once made (Codex review on PR 430).
             leavingMonth: leavingClose ? { ...leaving, close: leavingClose } : null,
@@ -332,7 +344,7 @@ export class SettlementService {
                 items: being.map((a, i) => ({ id: a.id, leftMinor: a.leftMinor, takenMinor: takes[i].takenMinor })),
             },
             /** What actually gets paid once the debts, and what it takes of their salary advances, are taken. Never below zero. */
-            payableMinor: Math.max(0, preview.netMinor) - recovery.totalMinor - advanceTakenMinor,
+            payableMinor: Math.max(0, netMinor) - recovery.totalMinor - advanceTakenMinor,
         }
     }
 
@@ -414,6 +426,8 @@ export class SettlementService {
          * as they're read, holding the company.
          */
         payrollDeductionsShown?: number | null
+        /** Which approved reimbursements and amounts were shown in End contract. */
+        expenseSnapshot?: string | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -430,6 +444,7 @@ export class SettlementService {
         const preview = await this.preview(input.userId, input.lastWorkingDay, way)
         const { companyId } = await this.policyFor(input.userId)
         if (!companyId) throw new Error("USER_HAS_NO_COMPANY")
+        if (preview.waitingExpenses > 0) throw new Error("SETTLEMENT_EXPENSES_WAITING")
         // What's left of their salary advances is asked about, never assumed (§7.5, step 5b).
         if (preview.settles && preview.salaryAdvances.leftMinor > 0 && !way) throw new Error("SALARY_ADVANCES_UNANSWERED")
 
@@ -514,6 +529,13 @@ export class SettlementService {
                 if ((input.salaryAdvancesLeft ?? 0) !== now.reduce((sum, a) => sum + a.leftMinor, 0)) throw new Error("SALARY_ADVANCES_CHANGED")
             }
 
+            // Keep payroll approval's order: salary advances before expenses.
+            const expenses = await ExpenseSettlementService.hold(tx, companyId, input.userId)
+            if (expenses.waiting > 0) throw new Error("SETTLEMENT_EXPENSES_WAITING")
+            if (preview.settles && (expenses.snapshot !== preview.expenseSnapshot || expenses.snapshot !== (input.expenseSnapshot ?? ""))) {
+                throw new Error("SETTLEMENT_EXPENSES_CHANGED")
+            }
+
             if (rehome) {
                 await TeamHandOff.apply(tx, input.userId, rehome, {
                     id: input.createdById ?? input.userId,
@@ -540,6 +562,7 @@ export class SettlementService {
                     paidAmount: toMajor(preview.paidMinor),
                     netAmount: toMajor(preview.netMinor),
                     attendanceAmount: toMajor(preview.attendanceMinor),
+                    expenseReimbursementAmount: toMajor(preview.expenseReimbursementMinor),
                     debtRecoveredAmount: toMajor(preview.debtRecoveredMinor),
                     salaryAdvanceTakenAmount: toMajor(preview.salaryAdvances.takenMinor),
                     salaryAdvanceOwedAmount: toMajor(preview.salaryAdvances.owedMinor),
@@ -549,6 +572,10 @@ export class SettlementService {
                     reason: input.reason ?? null,
                     createdById: input.createdById ?? null,
                 },
+            })
+            await ExpenseSettlementService.reserve(tx, expenses.approved.map(e => e.id), settlement, {
+                userId: input.actorRole === "SUPER_ADMIN" ? null : input.createdById ?? null,
+                superAdminId: input.actorRole === "SUPER_ADMIN" ? input.createdById ?? null : null,
             })
             if (counted) {
                 await tx.attendanceDay.updateMany({

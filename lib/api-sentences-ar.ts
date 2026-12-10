@@ -297,6 +297,8 @@ export const SENTENCES_AR: Record<string, string> = {
     "The file is larger than 5 MB. Split it by month.": "الملف أكبر من ٥ MB. يُرجى تقسيمه حسب الشهر.",
     "The last working day isn't over yet": "لم ينتهِ آخر يوم عمل بعد.",
     "The payroll deductions changed while this was worked out. Try again.": "تغيّرت خصومات الرواتب أثناء حساب هذا. يُرجى المحاولة مرة أخرى.",
+    "Their pending expenses must be decided before ending the contract.": "يجب اتخاذ قرار بشأن المصروفات المعلّقة قبل إنهاء العقد.",
+    "Their expense reimbursements changed while this was worked out. Try again.": "تغيّرت مبالغ ردّ المصروفات أثناء حساب التسوية. يُرجى المحاولة مرة أخرى.",
     "The penalty must be more than 0 and at most 1000 days": "يجب أن يكون الجزاء أكثر من ٠ و١٠٠٠ يوم على الأكثر.",
     "The request body isn't valid JSON.": "محتوى الطلب ليس JSON صالحًا.",
     "The request body must be a JSON object.": "يجب أن يكون محتوى الطلب كائن JSON.",

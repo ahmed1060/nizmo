@@ -3285,6 +3285,14 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
    marked paid once that payroll is approved; and at a contract's end,
    one approved and not paid on the final settlement, one waiting decided
    first.
+   **25b-3 implementation:** pending expenses hold the contract ending.
+   The final settlement includes approved unpaid claims, including claims
+   queued for a payslip, after calculating salary deductions and recovery.
+   They reduce a final salary overpayment before a debt is recorded.
+   The expense rows are reserved with the settlement under payroll's
+   expense lock and marked paid when the run carrying it is marked paid.
+   If the company has no Payroll, approved expenses stay available for
+   direct payment. Amounts and claim IDs are rechecked at confirmation.
 3. **25c, the expenses report** (the owner, 30 November), after 25b: an
    Expenses statement like a client's statement, for a period, with the
    totals per cost name and each expense under its name, to print or save
@@ -5582,3 +5590,4 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.31's follow-up, after Codex's review of #510: a connection toast that comes again takes the new failure's time, so a retried save that fails offline still shows only the connection toast.
 - **2026-12-10:** §7.32, after reviewing #490 (the owner asked for all three): the roles database test knows Edit obligations, which its migration gives every role holding Reassign obligations; the edit page's note says "Your edit wasn't saved" with a straight apostrophe, as the rest of the English file does; and an obligation already decided, opened by its edit link or decided while the form was open, says it can't be edited, not that an edit wasn't saved.
 - **2026-12-10:** §7.32, after Codex's review of #511: saving an edit checks first whether the obligation has been decided, then whether it changed, so one decided while the form was open says it can't be edited rather than that it changed.
+- **2026-12-10:** §7.25's 25b-3, after reviewing #492 (the owner asked for the fix): the database test of ending a contract without Payroll expects the preview's count of expenses still waiting, which #492 added to it.

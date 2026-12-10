@@ -61,7 +61,10 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         // what they still hold of a cash advance, which stays on it, is all
         // there is to say (DESIGN.md §5.5, Dialog).
         if (!preview.settles) {
-            return ApiResponse.success({ history, timeline, preview: { settles: false, cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor) } })
+            return ApiResponse.success({ history, timeline, preview: {
+                settles: false, cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
+                ...(preview.waitingExpenses > 0 && { waitingExpenses: preview.waitingExpenses }),
+            } })
         }
         return ApiResponse.success({
             history,
@@ -75,6 +78,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 paid: toMajor(preview.paidMinor),
                 attendance: toMajor(preview.attendanceMinor),
                 net: toMajor(preview.netMinor),
+                expenseReimbursement: toMajor(preview.expenseReimbursementMinor ?? 0),
                 debtsOutstanding: toMajor(preview.debtsOutstandingMinor),
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
@@ -177,6 +181,7 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             salaryAdvancesLeft: typeof json?.salaryAdvancesLeft === 'number' && Number.isFinite(json.salaryAdvancesLeft) && json.salaryAdvancesLeft >= 0 ? toMinor(json.salaryAdvancesLeft) : null,
             // What its payroll deductions came to as End contract showed them, compared as they're read (§7.12, step 9c).
             payrollDeductionsShown: typeof json?.payrollDeductionsShown === 'number' && Number.isFinite(json.payrollDeductionsShown) && json.payrollDeductionsShown >= 0 ? toMinor(json.payrollDeductionsShown) : null,
+            ...(typeof json?.expenseSnapshot === 'string' && { expenseSnapshot: json.expenseSnapshot }),
         })
 
         return ApiResponse.success({
@@ -232,6 +237,12 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         // Their payroll deductions changed while it was worked out (§7.12, step 9c).
         if (message === "PAYROLL_DEDUCTIONS_CHANGED") {
             return ApiResponse.refused(409, "The payroll deductions changed while this was worked out. Try again.", "PAYROLL_DEDUCTIONS_CHANGED")
+        }
+        if (message === "SETTLEMENT_EXPENSES_WAITING") {
+            return ApiResponse.refused(409, "Their pending expenses must be decided before ending the contract.", message)
+        }
+        if (message === "SETTLEMENT_EXPENSES_CHANGED") {
+            return ApiResponse.refused(409, "Their expense reimbursements changed while this was worked out. Try again.", message)
         }
         if (message === "USER_HAS_NO_COMPANY") {
             return ApiResponse.refused(400, "This account belongs to no company, so there is nobody to settle with.", "USER_HAS_NO_COMPANY")
