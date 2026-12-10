@@ -27,7 +27,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 
 const C1 = {
     id: "c1", name: "One", isBanned: false,
-    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png",
+    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png",
     terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false,
     payrollDay: 25, payslipsVisible: false, timezone: "Africa/Cairo", debtRecoveryPercent: 100,
     // Paid in the month after, its payroll closing on the month's last day (LATER_CHANGES_PLAN.md §7.10, PR 430).
@@ -223,7 +223,7 @@ describe("the company settings API", () => {
         expect(data.tabs).toEqual(["general", "payroll"])
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
-            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
+            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesForPurposes", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
             "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "timezone",
         ])
     })
@@ -368,6 +368,15 @@ describe("the company settings API", () => {
         company.package = { hasCompanyManagement: false, hasHR: true, hasAttendanceMobile: true }
         ;({ data } = await (await GET(new Request(url("/api/companies?id=c1")))).json())
         expect(data.terminalsOffered).toBe(false)
+    })
+
+    it("tells the Super Admin's own settings page about custody for a task or a client, and how much is held for one (Codex on PR 523)", async () => {
+        const { GET } = await import("@/app/api/companies/route")
+        as("superAdmin")
+        company.cashAdvancesForPurposes = true
+        held = 40
+        const { data } = await (await GET(new Request(url("/api/companies?id=c1")))).json()
+        expect(data).toMatchObject({ cashAdvancesForPurposes: true, cashAdvancesForHeld: 40 })
     })
 
     it("keeps cash advances on while anyone holds advance money, and says how much", async () => {

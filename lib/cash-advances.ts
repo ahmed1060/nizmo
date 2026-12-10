@@ -84,6 +84,16 @@ export const HANDOVER_FOLDER = "cash-advances"
 export const HANDOVER_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.pdf"
 
 /** Whether a company uses cash advances: the Super Admin allowed them, and its Admin hasn't switched them off (§7.6). */
+/**
+ * What custody being given is for (LATER_CHANGES_PLAN.md §7.42): what was
+ * picked while the company has custody for a task or a client on, and
+ * running custody otherwise, so a pick made before it went off isn't sent
+ * (Codex on PR 523).
+ */
+export function purposeFor<K extends string>(on: boolean | undefined, picked: K | "any"): K | "any" {
+    return on ? picked : "any"
+}
+
 export function cashAdvancesInUse(company: { cashAdvancesAllowed: boolean; cashAdvancesOn: boolean } | null | undefined): boolean {
     return !!company?.cashAdvancesAllowed && !!company.cashAdvancesOn
 }

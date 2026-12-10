@@ -21,7 +21,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const company = await prisma.company.findUnique({
             where: { id },
             select: {
-                id: true, name: true, nameAr: true, isBanned: true, autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, costNamesFromListOnly: true, confirmHighRisk: true,
+                id: true, name: true, nameAr: true, isBanned: true, autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true,
                 // The Attendance tab's two switches, the Super Admin's (ATTENDANCE_PLAN.md §17.10, §17.8).
                 terminalsSetupByCompany: true, terminalsDirectAllowed: true,
                 // Whether each person sees what's left of their permission hours (LATER_CHANGES_PLAN.md §7.18).
@@ -56,6 +56,8 @@ export const GET = withStandardHandler(async (req, session) => {
             defaultBrandColour: (await SystemSettingsService.get()).brandColour,
             confirmHighRiskForAll: (await SystemSettingsService.get()).confirmHighRisk,
             cashAdvancesHeld: await CashAdvanceService.heldIn(company.id),
+            // What the switch for a task or a client shows, as on the company's own Settings (§7.42, Codex on PR 523).
+            cashAdvancesForHeld: await CashAdvanceService.heldForPurposesIn(company.id),
             costNamesOffered: hasModule(resolveBundles(company.package), "COSTS"),
             costNamesSaved: await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } }),
             terminalsOffered: hasBundle(resolveBundles(company.package), "ATTENDANCE_TERMINALS"),
