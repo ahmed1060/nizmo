@@ -1016,8 +1016,12 @@ export class CashAdvanceService {
         await CashAdvanceService.lockPerson(tx, userId)
         const owed = await CashAdvanceService.owedAtEnd(companyId, userId, tx)
         if (cents(owed) !== cents(counted)) throw new Error("CASH_ADVANCE_CHANGED")
-        if (owed <= 0) return null
+        // Above zero, the debt made of it moves what's held for tasks and clients. At or below, it's moved
+        // here, so parts that cancel out are closed too and nothing stays on their custody (Codex review on
+        // PR 522).
+        if (await balanceOf(tx, companyId, userId) > 0) return null
         await CashAdvanceService.moveToRunning(tx, companyId, userId, by)
+        if (owed <= 0) return null
         const date = await todayIn(companyId, tx)
         const entry = await tx.cashAdvanceEntry.create({
             data: {

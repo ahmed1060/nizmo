@@ -30,7 +30,8 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
  ('e5', 'e5@x', 'p', 'Ezz', 'One', 'EMPLOYEE', 2026, 'e5', 'c1', NULL),
  ('e6', 'e6@x', 'p', 'Eid', 'One', 'EMPLOYEE', 2026, 'e6', 'c1', NULL),
  ('e7', 'e7@x', 'p', 'Emad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1', NULL),
- ('e8', 'e8@x', 'p', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e8', 'c1', NULL);
+ ('e8', 'e8@x', 'p', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e8', 'c1', NULL),
+ ('e9', 'e9@x', 'p', 'Esraa', 'One', 'EMPLOYEE', 2026, 'e9', 'c1', NULL);
 `
 // Hired in January. Ehab and Essam earn 9,300 a month, Eman 310: a
 // settlement of 6,000 for twenty days of October, or 200. Enas holds nothing.
@@ -39,12 +40,12 @@ INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES
  ('h1', 'e1', 'HIRED', '2026-01-01T00:00:00Z'), ('h2', 'e2', 'HIRED', '2026-01-01T00:00:00Z'),
  ('h3', 'e3', 'HIRED', '2026-01-01T00:00:00Z'), ('h4', 'e4', 'HIRED', '2026-01-01T00:00:00Z'),
  ('h5', 'e5', 'HIRED', '2026-01-01T00:00:00Z'), ('h6', 'e6', 'HIRED', '2026-01-01T00:00:00Z'),
- ('h8', 'e8', 'HIRED', '2026-01-01T00:00:00Z');
+ ('h8', 'e8', 'HIRED', '2026-01-01T00:00:00Z'), ('h9', 'e9', 'HIRED', '2026-01-01T00:00:00Z');
 INSERT INTO "SalaryChange"(id, "userId", "monthlyAmount", "effectiveFrom") VALUES
  ('s1', 'e1', 9300, '2026-01-01T00:00:00Z'), ('s2', 'e2', 310, '2026-01-01T00:00:00Z'),
  ('s3', 'e3', 9300, '2026-01-01T00:00:00Z'), ('s4', 'e4', 9300, '2026-01-01T00:00:00Z'),
  ('s5', 'e5', 9300, '2026-01-01T00:00:00Z'), ('s6', 'e6', 9300, '2026-01-01T00:00:00Z'),
- ('s8', 'e8', 9300, '2026-01-01T00:00:00Z');
+ ('s8', 'e8', 9300, '2026-01-01T00:00:00Z'), ('s9', 'e9', 9300, '2026-01-01T00:00:00Z');
 `
 // A task Eid works on, whose cost his advance pays.
 const TASK = `
@@ -274,5 +275,15 @@ describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () 
         ])
         const { rows: [audit] } = await db.query(`SELECT details FROM "AuditLog" WHERE action = 'SETTLE_CASH_ADVANCE' AND "entityId" = 'e8'`)
         expect(audit.details).toMatchObject({ amount: 500, settlementId: settlement?.id })
+    })
+
+    it("closes parts that cancel out as the contract ends, with nothing to pay or recover (Codex review on PR 522)", async () => {
+        await db.query(`INSERT INTO "CashAdvanceEntry"(id, "companyId", "userId", kind, amount, date, "recordedById") VALUES ('z1', 'c1', 'e9', 'CORRECTION', -200, '2026-10-01', 'a1')`)
+        await db.query(`INSERT INTO "CashAdvanceEntry"(id, "companyId", "userId", kind, amount, date, "recordedById", "forTaskId") VALUES ('z2', 'c1', 'e9', 'GIVEN', 200, '2026-10-01', 'a1', 'k1')`)
+        const { settlement, advanceDebt } = await end("e9")
+        expect(Number(settlement?.custodyOwedAmount)).toBe(0)
+        expect(advanceDebt).toBeNull()
+        expect(await Advances.hasOutstanding("c1", "e9")).toBe(false)
+        expect((await db.query(`SELECT count(*)::int AS n FROM "CashAdvanceEntry" WHERE "userId" = 'e9' AND kind = 'SETTLED'`)).rows[0].n).toBe(0)
     })
 })
