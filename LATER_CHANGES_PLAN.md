@@ -3453,6 +3453,12 @@ gone (one just expired, say) gets as far as the reads and fails there.
 as every other page does, before anything is read. A test that the page
 stops there, and one PR.
 
+**Implementation (6 December):** the dashboard page and its layout both
+require a user ID before loading data. They send an ended session to
+`/api/auth/ended`, which clears stale session cookies before sign-in.
+The route still sends a valid session back to the dashboard. Tests cover
+no session, a partial session without a user ID, and valid sessions.
+
 ### 7.31 No connection, said (Decided)
 
 The owner, 2 December: "I want when the website is offline and a user

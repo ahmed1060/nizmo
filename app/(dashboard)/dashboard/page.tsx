@@ -1,4 +1,6 @@
 import { getServerSession } from "next-auth"
+import { redirect } from "next/navigation"
+import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import { byCountingDeadline, countingDeadline, countingWithin, pastCounting } from "@/lib/deadline-extension"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
@@ -39,19 +41,16 @@ export const dynamic = 'force-dynamic'
 const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
 
 export default async function DashboardPage(props: { searchParams: Promise<{ company?: string }> }) {
-    // Next 15 hands a page its dynamic segments and query string as
-    // promises rather than plain objects, so they are awaited here and
-    // the rest of the function reads them exactly as it did before.
-    const searchParams = await props.searchParams
-
     const session = await getServerSession(authOptions)
-    const userRole = (session?.user as any)?.role
-    // Who is asking, for can(): nobody signed in holds nothing.
-    const viewer = (session?.user ?? { role: null }) as any
+    const viewer = session?.user
+    // A page can render after the session ends, even if the layout had a viewer.
+    if (!viewer?.id) redirect(SESSION_ENDED_PATH)
+    const { id: userId, role: userRole } = viewer
+
     // Refused as the APIs refuse it: suspended, archived, banned, lapsed or under
     // maintenance, before anything is read (found after PR 139).
     if (accountRefusal(viewer)) return <AccessDenied />
-    const userId = (session?.user as any)?.id
+    const searchParams = await props.searchParams
     // What the company's package includes (DESIGN.md §5.5, Page layout): a
     // part of a module it leaves out isn't shown, and what that part would
     // count isn't read. The Super Admin's holds everything.
@@ -78,7 +77,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // everyone who is not a Super Admin scoped to one company.
     const scopeId = scopedCompanyId(userRole, cookieStore.get(SCOPED_COMPANY_COOKIE)?.value)
     const scopedBranding = scopeId ? await CompanyService.getBranding(scopeId) : null
-    const modules = modulesFrom(scopedBranding ?? session?.user, t)
+    const modules = modulesFrom(scopedBranding ?? viewer, t)
 
     // Numbers, dates and counts in the page's language (DESIGN.md §3.3, §7).
     const numLocale = locale === 'ar' ? 'ar-EG' : 'en-GB'
@@ -122,7 +121,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // Nothing for someone not rated this month.
     const ratingsMonth = async () => {
         // Rated work is tasks and obligations: none to rate without either.
-        if (!userId || userRole === 'SUPER_ADMIN' || !(has('TASKS') || has('OBLIGATIONS'))) return null
+        if (userRole === 'SUPER_ADMIN' || !(has('TASKS') || has('OBLIGATIONS'))) return null
         const month = await RatingService.monthFor(userId, await filterTimeZone(viewer.companyId))
         if (month.count === 0) return null
         const monthName = new Date(Date.UTC(month.year, month.month - 1, 1)).toLocaleDateString(numLocale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -237,7 +236,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         }
 
         // Regular Admin/Team Leader view
-        const userCompanyId = (session?.user as any).companyId
+        const userCompanyId = viewer.companyId
 
         // Determine final company ID: Non-super admins are FORCED to their own company
         const finalCompanyId = userRole === 'SUPER_ADMIN' ? companyId : userCompanyId
@@ -455,7 +454,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
         return (
             <Page>
-                <PageHeader title={t('hello_name').replace('{name}', (session?.user as any)?.firstName ?? '')} subtitle={t('dashboard_subtitle' as any)} />
+                <PageHeader title={t('hello_name').replace('{name}', viewer.firstName ?? '')} subtitle={t('dashboard_subtitle' as any)} />
 
                 {(tasks || pay) && <TotalTiles items={[
                     ...(tasks ? [{ label: t('overall_progress'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),

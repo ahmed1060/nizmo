@@ -32,7 +32,7 @@ export default async function DashboardLayout({
     // Only a session the server has ended gets here without one: proxy.ts
     // lets nobody into the dashboard without a token. Its cookie is cleared
     // on the way to sign in (lib/session-ended.ts).
-    if (!session) {
+    if (!session?.user?.id) {
         redirect(SESSION_ENDED_PATH)
     }
 
