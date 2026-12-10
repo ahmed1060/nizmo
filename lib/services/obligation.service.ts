@@ -10,7 +10,9 @@ import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
 import type { Prisma } from "@prisma/client"
 import { nextOccurrence } from "@/lib/recurrence"
-import { CreateObligationInput } from "../validations/obligation.schema"
+import { canEditObligationDetails, obligationDetailsEditable } from "@/lib/obligation-edit"
+import { loggedAs } from "@/lib/client-session"
+import type { CreateObligationInput, EditObligationDetailsInput } from "../validations/obligation.schema"
 import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
@@ -346,6 +348,57 @@ export class ObligationService {
                 details: { status: { from: 'PENDING', to: 'IN_PROGRESS' }, onOpening: true },
             })
             return true
+        })
+    }
+
+    static async editDetails(id: string, input: EditObligationDetailsInput, session: any) {
+        if (!can(session.user, "obligations.edit_details")) throw new Error("ACCESS_DENIED")
+        return prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+            const current = await tx.obligation.findUnique({
+                where: { id }, include: { assignees: { select: { id: true, teamLeaderId: true } } },
+            })
+            if (!current) throw new Error("OBLIGATION_NOT_FOUND")
+            if (!canEditObligationDetails(session.user, current)) throw new Error("ACCESS_DENIED")
+            // Closed first: decided while the form was open also changes its version, and that it's decided is what to say (Codex review on PR 511).
+            if (!obligationDetailsEditable(current.status)) throw new Error("OBLIGATION_DETAILS_LOCKED")
+            if (current.updatedAt.getTime() !== Date.parse(input.updatedAt)) throw new Error("OBLIGATION_CHANGED")
+
+            const deadline = new Date(input.deadline)
+            const deadlineChanged = deadline.getTime() !== current.deadline.getTime()
+            if (deadlineChanged && deadline < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
+            const clientId = input.clientId === undefined ? current.clientId : input.clientId
+            if (clientId !== current.clientId) {
+                if (!can(session.user, "clients.view")) throw new Error("ACCESS_DENIED")
+                if (clientId) {
+                    await clientFor(clientId, current.companyId, tx)
+                    await holdClientInUse(tx, clientId)
+                }
+            }
+            const data = {
+                title: input.title, description: input.description, difficulty: input.difficulty,
+                recurrence: input.recurrence, deadline, clientId,
+                extendedTo: deadlineChanged ? null : current.extendedTo,
+            }
+            const changes = Object.fromEntries(Object.entries(data).flatMap(([field, to]) => {
+                const from = current[field as keyof typeof data]
+                const value = (item: typeof from) => item instanceof Date ? item.toISOString() : item
+                return value(from) === value(to) ? [] : [[field, { from: value(from), to: value(to) }]]
+            }))
+            if (!Object.keys(changes).length) return { id, updatedAt: current.updatedAt }
+            const saved = await tx.obligation.update({
+                where: { id }, data: { ...data, ...(deadlineChanged && { remindedAt: null }),
+                    updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)) },
+                select: { id: true, updatedAt: true },
+            })
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("UPDATE_OBLIGATION", "OBLIGATION", id, {
+                tx, ...loggedAs(session.user), details: { changes },
+            })
+            const { NotificationService } = await import("./notification.service")
+            await NotificationService.notifyMany(current.assignees.map(person => person.id), "OBLIGATION_EDITED",
+                { key: "notice_obligation_edited", params: { title: data.title } }, id, tx)
+            return saved
         })
     }
 
@@ -743,15 +796,22 @@ export class ObligationService {
      */
     static async processRecurrentObligations() {
         // Every repeating one past its deadline whose next isn't made yet (§7.33, 33a).
-        const checkPayloads = await stillToRecur(prisma, {}, new Date())
+        const dueBy = new Date()
+        const checkPayloads = await stillToRecur(prisma, {}, dueBy)
 
         const creationResults = []
 
-        for (const { obl, nextDeadline } of checkPayloads) {
+        for (const { obl: { id: originalId } } of checkPayloads) {
             // Never for an owner, held so none is marked one meanwhile
             // (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428): the others on
             // it get it, and with only owners on it, none is made.
             const made = await prisma.$transaction(async (tx) => {
+                // Wait for edits while allowing the owner workflow to link a repeat
+                // through the foreign key even while it holds the assignee locks.
+                await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${originalId} FOR NO KEY UPDATE`
+                const [current] = await stillToRecur(tx, { id: originalId }, dueBy)
+                if (!current) return null
+                const { obl, nextDeadline } = current
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
@@ -766,7 +826,7 @@ export class ObligationService {
                     if (!deadline) break
                     id = await makeRepeat(tx, { ...obl, id }, deadline, people)
                 }
-                return { id, people }
+                return { id, people, title: obl.title }
             }).catch((error: { code?: string }) => {
                 // Made meanwhile by another run: its link is unique.
                 if (error?.code === 'P2002') return null
@@ -779,11 +839,11 @@ export class ObligationService {
             await NotificationService.notifyMany(
                 made.people,
                 'OBLIGATION_ASSIGNED',
-                { key: 'notice_obligation_given', params: { title: obl.title } },
+                { key: 'notice_obligation_given', params: { title: made.title } },
                 made.id
             )
 
-            creationResults.push({ originalId: obl.id, nextId: made.id })
+            creationResults.push({ originalId, nextId: made.id })
         }
 
         return creationResults

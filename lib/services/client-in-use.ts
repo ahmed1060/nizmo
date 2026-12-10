@@ -6,8 +6,8 @@ import type { Prisma } from "@prisma/client"
  * (CLIENTS_PLAN.md §4.3; LATER_CHANGES_PLAN.md §7.7, 7a): there, the work's
  * company's, and not archived, as an archived client takes no new work.
  */
-export async function clientFor(clientId: string, companyId: string | null | undefined): Promise<string> {
-    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true, archivedAt: true } })
+export async function clientFor(clientId: string, companyId: string | null | undefined, db: Prisma.TransactionClient = prisma): Promise<string> {
+    const client = await db.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true, archivedAt: true } })
     if (!client) throw new Error("CLIENT_NOT_FOUND")
     if (client.companyId !== companyId) throw new Error("CROSS_COMPANY_CLIENT_FORBIDDEN")
     if (client.archivedAt) throw new Error("CLIENT_ARCHIVED")

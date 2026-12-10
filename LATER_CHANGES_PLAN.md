@@ -2071,6 +2071,8 @@ Built in two PRs:
     sends none (Codex's review of #435).
   - `obligations.create` works with less without `clients.view` (no
     client can be picked), as `tasks.create` does (§5.1, rule 3).
+    Editing an obligation (§7.32) also works with less without
+    `clients.view`: the client stays as saved.
   - **Coming round:** the next one of a repeating obligation has its
     client, archived since or not.
   - **Shown:** in the list, under the title, for anyone who sees the
@@ -3513,6 +3515,17 @@ permission past adding, Reassign obligations and move them along
 
 **Steps:** one PR, its tests first, a control for each rule, the flows on a
 scratch database with made-up people, and the web audit.
+
+**Implementation:** Edit obligations is `obligations.edit_details`. It
+starts with the same scope as Reassign obligations in existing roles and
+templates. The shared form shows the saved fields and keeps their version
+when switching languages. The server checks the version, permission and
+status inside the obligation's lock, keeps an
+unchanged deadline and its extension, and records the changed fields and
+assignee notices in the same transaction. Before creating a repeat, the
+overnight job and the workflow that marks an owner check the saved schedule
+and whether a repeat already exists under the obligation's lock. Marking
+an owner releases its locks and retries if the obligation is busy.
 
 ### 7.33 Obligations, reviewed (Decided)
 
@@ -5560,3 +5573,5 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.24's 24b, after reviewing #487 (the owner asked for all four): the notice's time in Arabic digits in Arabic, as its date is; the task's title in quotes in English, as the other task notices write it; a final settlement waits on a task check-in still waiting for its reviewer, as payroll does; and the Payroll page finds those check-ins through an index on a task's comments, only among tasks holding a stamped location, so it doesn't read every task's comments each time it opens.
 - **2026-12-10:** §7.31, after reviewing #489 (the owner asked for both): a save stopped offline shows one error, the connection toast, and not the screen's own "Something went wrong" beside it, whichever comes first within two seconds; and the new English words write their apostrophes straight, as the rest of the file does.
 - **2026-12-10:** §7.31's follow-up, after Codex's review of #510: a connection toast that comes again takes the new failure's time, so a retried save that fails offline still shows only the connection toast.
+- **2026-12-10:** §7.32, after reviewing #490 (the owner asked for all three): the roles database test knows Edit obligations, which its migration gives every role holding Reassign obligations; the edit page's note says "Your edit wasn't saved" with a straight apostrophe, as the rest of the English file does; and an obligation already decided, opened by its edit link or decided while the form was open, says it can't be edited, not that an edit wasn't saved.
+- **2026-12-10:** §7.32, after Codex's review of #511: saving an edit checks first whether the obligation has been decided, then whether it changed, so one decided while the form was open says it can't be edited rather than that it changed.

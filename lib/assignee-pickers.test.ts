@@ -20,7 +20,7 @@ import { stripComments } from "./strip-comments"
 const PICKERS = [
     ["new task", "app/(dashboard)/dashboard/tasks/new/page.tsx"],
     ["task detail", "app/(dashboard)/dashboard/tasks/[id]/client.tsx"],
-    ["new obligation", "app/(dashboard)/dashboard/obligations/new/page.tsx"],
+    ["new obligation", "components/obligations/ObligationForm.tsx"],
     ["obligation detail", "app/(dashboard)/dashboard/obligations/[id]/client.tsx"],
 ] as const
 
@@ -59,7 +59,7 @@ describe("each picker asks the list for its own action", () => {
     const ASKS: [string, string, string][] = [
         ["new task", "app/(dashboard)/dashboard/tasks/new/page.tsx", "tasks.create"],
         ["task detail's Transfer", "app/(dashboard)/dashboard/tasks/[id]/client.tsx", "tasks.transfer"],
-        ["new obligation", "app/(dashboard)/dashboard/obligations/new/page.tsx", "obligations.create"],
+        ["new obligation", "components/obligations/ObligationForm.tsx", "obligations.create"],
         ["obligation detail's Reassign", "app/(dashboard)/dashboard/obligations/[id]/client.tsx", "obligations.edit"],
     ]
     for (const [name, path, permission] of ASKS) {

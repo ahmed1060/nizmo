@@ -12,9 +12,10 @@ describe("a page reached by typing its address", () => {
     it("New obligation tells somebody who may not create one so, instead of crashing", () => {
         // An Employee opening it asked for the colleague list, was refused,
         // and the page read .data of the refusal: a blank screen.
-        const page = readFileSync("app/(dashboard)/dashboard/obligations/new/page.tsx", "utf8")
-        expect(page).toContain("const mayCreate = useCan().can('obligations.create')")
-        expect(page).toContain("if (!mayCreate) return <AccessDenied />")
+        const page = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
+        expect(page).toContain("const mayCreate = permissions.can('obligations.create')")
+        expect(page).toContain("const allowed = initial ? permissions.can('obligations.edit_details') : mayCreate")
+        expect(page).toContain("if (!allowed) return <AccessDenied />")
         // What it reads of the names-only list's answer (PR 371): its list, or nobody.
         expect(page).toContain("Array.isArray(result?.data) ? result.data : []")
     })
