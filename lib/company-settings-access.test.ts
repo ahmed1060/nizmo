@@ -85,7 +85,7 @@ describe("who sees which tabs", () => {
         const admin = { id: "admin", role: "ADMIN", companyId: "c1", grants: encodeGrants(BUILT_IN_GRANTS.ADMIN) }
         expect(visibleSettingsTabs(admin, exposure())).toEqual(["general"])
         // Attendance joined the shown-able tabs with the attendance calendar.
-        expect(ELIGIBLE_SETTINGS_TABS).toEqual(["general", "branding", "payroll", "attendance"])
+        expect(ELIGIBLE_SETTINGS_TABS).toEqual(["general", "branding", "payroll", "attendance", "tasks", "obligations"])
     })
 
     it("nobody without settings.view, nor anyone from another company", () => {

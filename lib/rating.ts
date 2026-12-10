@@ -118,8 +118,13 @@ export interface RatingPage {
     mayDefer: boolean
     /** They chose Rate later. */
     later: boolean
+    unrated?: boolean
+    ownUnrated?: boolean
     ratings: ShownRating[]
 }
+
+export const NOT_RATED_YET = "NOT_RATED_YET"
+export const UNRATED_COMPLETED = { status: "COMPLETED", completedUnratedAt: { not: null } } as const
 
 export type RatingRefusal = "RATINGS_NOT_EVERYONE" | "RATING_POINTS_INVALID" | "RATING_TAGS_INVALID" | "RATING_NOTE_NEEDED" | "RATING_NOTE_TOO_LONG"
 
@@ -149,8 +154,8 @@ export function checkRatings(on: string[], sent: unknown): { ok: true; ratings: 
 }
 
 /** A task's status once approved: Awaiting rating with nothing to pay, Approved to be paid first. */
-export function statusAfterApproval(nothingToPay: boolean): "AWAITING_RATING" | "APPROVED" {
-    return nothingToPay ? "AWAITING_RATING" : "APPROVED"
+export function statusAfterApproval(nothingToPay: boolean, optional = false): "AWAITING_RATING" | "APPROVED" | "COMPLETED" {
+    return nothingToPay ? statusAfterPaid(true, false, optional) : "APPROVED"
 }
 
 /**
@@ -158,8 +163,8 @@ export function statusAfterApproval(nothingToPay: boolean): "AWAITING_RATING" | 
  * Completed if it was approved before ratings came in, or rated already (paid
  * again after being marked unpaid).
  */
-export function statusAfterPaid(ratingDue: boolean, rated: boolean): "AWAITING_RATING" | "COMPLETED" {
-    return ratingDue && !rated ? "AWAITING_RATING" : "COMPLETED"
+export function statusAfterPaid(ratingDue: boolean, rated: boolean, optional = false): "AWAITING_RATING" | "COMPLETED" {
+    return ratingDue && !rated && !optional ? "AWAITING_RATING" : "COMPLETED"
 }
 
 /** A task or an obligation decided: approved, waiting for its rating, or completed. */

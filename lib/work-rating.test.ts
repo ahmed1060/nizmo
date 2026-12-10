@@ -177,7 +177,7 @@ describe("the card's wiring", () => {
     })
 
     it("folds again on Rate later after Rate now: what Rate now opened is let go once it's saved (review on PR 457)", () => {
-        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />")
+        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />")
         expect(source).toMatch(/if \(!res\.ok\) \{ await refused\(res\); return \}\s*onLater\?\.\(\)\s*router\.refresh\(\)/)
     })
 

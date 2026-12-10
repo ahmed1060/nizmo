@@ -20,6 +20,7 @@ import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
 import TaskCheckInsCard from '@/components/TaskCheckInsCard'
 import AppraisalSettingsCard from '@/components/appraisal/AppraisalSettingsCard'
+import OptionalRatingCard from '@/components/rating/OptionalRatingCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
 import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
@@ -83,6 +84,8 @@ export type CompanySettings = {
     permissionLeftShown?: boolean
     taskCheckInsCount?: boolean
     ratingDetailsShown?: boolean
+    taskRatingOptional?: boolean
+    obligationRatingOptional?: boolean
     employeeAppraisal?: boolean
     appraisalTopForEveryone?: boolean
     mayShareAppraisal?: boolean
@@ -173,6 +176,10 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
 
             <div role={tabbed ? 'tabpanel' : undefined} id="settings-panel" className="ui-tab-panel ui-settings" aria-labelledby={tab && tabbed ? `settings-tab-${tab}` : undefined}>
             <UnsavedChangesProvider onChange={setDirty} onLeave={go => setLeavingFor({ go })}>
+                {(tab === 'tasks' || tab === 'obligations') && <OptionalRatingCard
+                    key={`${companyId}-${tab}`} companyId={companyId} tab={tab}
+                    on={!!(tab === 'tasks' ? company.taskRatingOptional : company.obligationRatingOptional)}
+                    readOnly={readOnly} onSaved={onSaved} />}
                 {tab === 'general' && (
                     <>
                         <CompanyGeneralCard companyId={companyId} autoVerifyLocation={company.autoVerifyLocation} onSaved={onSaved} readOnly={readOnly} />
