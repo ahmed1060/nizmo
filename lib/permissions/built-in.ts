@@ -72,6 +72,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // an Admin, moving them between companies, the account status route
         // and permanent deletion stay the Super Admin's.
         "employees.view": "COMPANY",
+        "employees.view_appraisal": "COMPANY",
         "employees.create": "COMPANY",
         "employees.edit": "COMPANY",
         "employees.change_status": "COMPANY",
@@ -249,6 +250,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
     // leave is one since UI_PLAN.md §2.3, part 2a: a company decides who may.
     TEAM_LEADER: {
         "employees.view": "TEAM",
+        "employees.view_appraisal": "TEAM",
 
         // The same task rights as an Admin, for their team's tasks — the team
         // rule itself is verifyResourceAccess('TASK') and checkAssignees.

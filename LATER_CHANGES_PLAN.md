@@ -4204,6 +4204,11 @@ until it is switched on".
 - **Not to clients** in their area, and not while the company has fewer
   than 3 ranked.
 
+The implementation uses the dates ratings were given for the company
+month. Unrated completed work has its own count. The Employees list sorts
+all matching people before paging. The company-wide sharing setting is
+effective only while Employee appraisal is on.
+
 ### 7.39 A daily series that fell behind (Decided)
 
 The owner, 4 December, from the morning check: the overnight run makes one

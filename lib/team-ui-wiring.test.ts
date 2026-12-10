@@ -35,7 +35,13 @@ function blockAt(source: string, marker: string): string {
 }
 
 describe("the list sends a name, not a colleague's record", () => {
-    const list = blockAt(ROUTE, "prisma.user.findMany(")
+    const list = blockAt(ROUTE, "const listSelect =")
+    const page = blockAt(ROUTE, "const pageUsers =")
+
+    it("uses the same select for every page query", () => {
+        expect(page).toContain("prisma.user.findMany(")
+        expect(page.match(/select: listSelect/g)?.length).toBe(page.match(/prisma\.user\.findMany\(/g)?.length)
+    })
 
     it("selects the leader's fields rather than the relation", () => {
         // `teamLeader: true` would put a leader's entire User row — salary

@@ -2711,6 +2711,20 @@ These are built once, in the building-blocks PR, and every page uses them
   - **This month,** on Home for someone rated this month: the month's
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
+- **Employee appraisal** (`LATER_CHANGES_PLAN.md` §7.38): the company
+  switch starts off. When on, an Employees column shows all-time percentages,
+  with a thin bar and the number rated, and sorts across all pages. The
+  Performance card on profiles offers This month and All time, separates
+  tasks and obligations, and shows the recent ratings and any unrated work.
+  A percentage is the rated points over 10 per rated item. Someone with no
+  ratings sees “Nothing finished yet.”
+  - An employee can see their own profile score. Seeing other people's scores
+    follows View employee appraisal at team or company scope. The migration
+    takes the wider of Rate tasks and Rate obligations.
+  - Home shows up to three people in scope with at least three ratings in the
+    company's current month, by percentage then count. Owners stay out of
+    ranking. Super Admin and owners can share a company leaderboard with
+    employees when three people qualify. Profile links follow profile access.
 - **Obligations: repeats, who's told, and Home** (`LATER_CHANGES_PLAN.md`
   §7.33, 33a):
   - **A repeating obligation comes every time.** The next one is made the

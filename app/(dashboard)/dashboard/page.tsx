@@ -30,6 +30,8 @@ import { accountRefusal } from "@/lib/account-refusal"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
+import { AppraisalService } from "@/lib/services/appraisal.service"
+import { personName } from "@/lib/names"
 import { RatingService } from "@/lib/services/rating.service"
 import { ObligationService } from "@/lib/services/obligation.service"
 import { filterTimeZone } from "@/lib/services/filter-zone"
@@ -170,6 +172,20 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ? [{ label: t('obligation_approvals'), value: num(count), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=PENDING_CONFIRMATION' : '/dashboard/obligations?status=PENDING_CONFIRMATION' }]
         : []
 
+    const topPerformers = async (id: string | null | undefined) => {
+        const rows = id ? await AppraisalService.top(viewer, id) : []
+        if (!rows.length) return null
+        return <Section title={t('appraisal_top')}>
+            <Rows label={t('appraisal_top')}>
+                {rows.map(row => <Row key={row.id}
+                    href={row.link ? `/dashboard/employees/${row.id}?mode=view` : undefined}
+                    title={personName(row.name, locale)}
+                    detail={t('appraisal_points_count').replace('{points}', num(row.points)).replace('{count}', num(row.count))}
+                    end={<strong>{percent(row.points, row.count * 10)}</strong>} />)}
+            </Rows>
+        </Section>
+    }
+
     const currentMonth = new Date().getMonth() + 1
     const currentYear = new Date().getFullYear()
 
@@ -275,7 +291,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // each other, and the two counts it may not act on just resolve to 0
         // instead of skipping the query entirely when the role doesn't
         // apply, so the whole page can still await one Promise.all.
-        const [waiting, myRatings, approvals] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals()])
+        const [waiting, myRatings, approvals, top] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals(), topPerformers(finalCompanyId)])
         const [taskStats, salaryStats, overdueTasks, pendingDayOffRequests, pendingProfileRequests] = await Promise.all([
             // Optimized status counts using groupBy
             tasks ? prisma.task.groupBy({
@@ -356,6 +372,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     </Section>
                 )}
 
+                {top}
                 {myRatings}
 
                 {tasks && <Columns>
@@ -396,7 +413,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // separate round trip to Postgres for each before it could render.
         // Running them together costs one round trip's worth of latency.
         const obligations = has('OBLIGATIONS')
-        const [waiting, myRatings, approvals] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals()])
+        const [waiting, myRatings, approvals, top] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals(), topPerformers(viewer.companyId)])
         const toRate = [...approvalTiles(approvals), ...ratingTiles(waiting)]
         const [taskStats, currentUser, salaryRecord, myObligations, myLatestDayOffRequest, upcomingTasks] = await Promise.all([
             tasks ? prisma.task.groupBy({
@@ -479,6 +496,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     </Section>}
                 </Columns>}
 
+                {top}
                 {myRatings}
 
                 {tasks && <Section title={t('due_this_week')} action={<SectionLink href={tasksListHref({ teamOnly: tasksTeamOnly, mine: true })}>{t('view_all')}</SectionLink>}>

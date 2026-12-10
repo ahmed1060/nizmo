@@ -14,6 +14,7 @@ import type { Locale } from "@/lib/translations"
  * the same English, the screen's Arabic.
  */
 export const SENTENCES_AR: Record<string, string> = {
+    "Turn on employee appraisal first.": "يُرجى تفعيل تقييم أداء الموظفين أولًا.",
     "This request was already decided or withdrawn": "بُتّ في هذا الطلب أو سُحب بالفعل.",
     "Your own request is decided by someone else": "يبتّ في الطلب شخص غير صاحبه.",
     "You may not decide this request": "لا يمكن البت في هذا الطلب.",

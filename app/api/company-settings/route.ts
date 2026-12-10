@@ -2,6 +2,7 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { updateCompanySchema } from "@/lib/validations/company.schema"
+import { AppraisalService } from "@/lib/services/appraisal.service"
 import { CompanyService } from "@/lib/services/company.service"
 import { settingsTab } from "@/lib/company-settings-tabs"
 import { maySetField, maySettings, visibleSettingsTabs } from "@/lib/company-settings-access"
@@ -43,7 +44,7 @@ export const GET = withStandardHandler(async (req, session) => {
             // Whether a task's check-in counts as attendance (LATER_CHANGES_PLAN.md §7.24).
             taskCheckInsCount: true,
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
-            ratingDetailsShown: true,
+            ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             receiptsAsked: true, receiptFrom: true,
         },
@@ -59,6 +60,8 @@ export const GET = withStandardHandler(async (req, session) => {
     for (const key of tabs) for (const field of settingsTab(key)!.fields) shown[field] = (company as Record<string, unknown>)[field]
     // What its people hold, which keeps the cash advances' switches on (CLIENTS_PLAN.md §7.6).
     if (tabs.includes("general")) {
+        shown.mayShareAppraisal = await AppraisalService.mayShare(session.user, company.id)
+        if (!shown.mayShareAppraisal) delete shown.appraisalTopForEveryone
         shown.cashAdvancesHeld = await CashAdvanceService.heldIn(company.id)
         // Cost names only from the saved list (CLIENTS_PLAN.md §6.9): for a
         // company with the Costs module, and how many names its list holds,
@@ -106,6 +109,9 @@ export const PUT = withStandardHandler(async (req, session, json) => {
     const foreign = fields.filter(f => !settingsTab(tab)!.fields.includes(f))
     if (foreign.length > 0) return ApiResponse.badRequest(`Not settings of this tab: ${foreign.join(", ")}`)
     if (fields.some(f => !maySetField(session.user, tab, f))) return ApiResponse.forbidden("Only the Super Admin sets this")
+    if (fields.includes("appraisalTopForEveryone") && !await AppraisalService.mayShare(session.user, companyId)) {
+        return ApiResponse.forbidden()
+    }
 
     const validation = updateCompanySchema.safeParse({ id: companyId, ...values })
     if (!validation.success) return ApiResponse.badRequest("Validation Error", validation.error.format())
@@ -113,6 +119,7 @@ export const PUT = withStandardHandler(async (req, session, json) => {
     try {
         await CompanyService.update(validation.data, session)
     } catch (error: any) {
+        if (error.message === "APPRAISAL_DISABLED") return ApiResponse.badRequest("Turn on employee appraisal first.")
         if (error.message === "COMPANY_NOT_FOUND") return ApiResponse.notFound("Company not found")
         // Under payday's field (LATER_CHANGES_PLAN.md §7.10, PR 430); the form says it in its own words.
         if (error.message === "PAYDAY_BEFORE_CLOSE") {
