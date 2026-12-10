@@ -4450,6 +4450,16 @@ deductions into negative running custody and cash settlement. Employee Costs
 payment selection and enforcement of one shared company setting, including
 automatic methods, follow separately.
 
+**Custody at a contract's end (the owner, 10 December, reviewing #499).**
+Where the company has Payroll, the final settlement pays what it owes in
+custody: when ending a contract, a negative custody balance (what the person
+holds for tasks and clients counted against it) is added to what the
+settlement pays, as its own line, "Custody the company owes". Ending the
+contract records it as a custody settlement, so the balance comes to zero and
+the person can be deleted later. It is checked again as the contract ends,
+like the expenses, and refused as changed if it moved. Without Payroll, the
+balance stays and is settled in cash with **Settle**.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5799,3 +5809,4 @@ automatic methods, follow separately.
 - **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
 - **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
 - **2026-12-10:** §7.41, after reviewing #498 (the owner set the rule with five worked months): the change saved last wins from its date on, replacing the change on that date and every later one, refused if any day from that date is in an approved or paid payroll month; the form names what it replaces, and the audit entry keeps the replaced rules.
+- **2026-12-10:** §7.42, after reviewing #499 (the owner asked): a negative custody balance at a contract's end is paid by the final settlement as its own line and recorded as a custody settlement; #499's English apostrophe straightened, and What's new has its entries.
