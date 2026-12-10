@@ -15,6 +15,16 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-10",
+        en: "The note handed in with a task's work can be up to 10,000 characters.",
+        ar: "يمكن أن تصل الملاحظة المرفقة بتسليم المهمة إلى ١٠٬٠٠٠ حرف.",
+    },
+    {
+        on: "2026-12-10",
+        en: "A company can make ratings optional, for tasks and obligations separately: finished work is then completed without waiting to be rated, and can still be rated later.",
+        ar: "يمكن للشركة جعل التقييم اختياريًا، للمهام والالتزامات كلٌّ على حدة: فتكتمل الأعمال المنتهية دون انتظار التقييم، مع إمكانية تقييمها لاحقًا.",
+    },
+    {
+        on: "2026-12-10",
         en: "Employee appraisal: when a company turns it on, each person gets a score from their rated work, and Home shows the top performers.",
         ar: "تقييم أداء الموظفين: عند تفعيله في الشركة، يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
     },
