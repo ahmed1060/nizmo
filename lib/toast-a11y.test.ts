@@ -75,7 +75,7 @@ describe("toasts", () => {
         expect(list.length).toBe(MAX_TOASTS)
         expect(list[0].id).toBe("e3")
         // A stack taller than the screen scrolls (DESIGN.md §5.5, "Toast").
-        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/\n\.ui-toasts \{[^}]*max-block-size: calc\(100dvh - 2 \* var\(--space-4\)\);[^}]*overflow-y: auto;/)
+        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/\n\.ui-toasts \{[^}]*max-block-size: calc\(100dvh - 2 \* var\(--space-4\) - var\(--connection-banner-height, 0px\)\);[^}]*overflow-y: auto;/)
     })
 
     it("keep a repeated toast where it is, under its own key, so focus on its ✕ stays (review on #37)", () => {
@@ -124,7 +124,7 @@ describe("the skip link's target (review on #37)", () => {
         const shell = readFileSync("components/DashboardShell.tsx", "utf8")
         // The top bar (PR 205): 60px tall, in a frame sticky at the top, and
         // 16px down from it once it floats, as it does once the page has scrolled.
-        expect(ui).toMatch(/\n\.ui-topbar-frame \{\s*position: sticky;\s*inset-block-start: 0;\s*z-index: \d+;\s*block-size: 60px;\s*\}/)
+        expect(ui).toMatch(/\n\.ui-topbar-frame \{\s*position: sticky;\s*inset-block-start: var\(--connection-banner-height, 0px\);\s*z-index: \d+;\s*block-size: 60px;\s*\}/)
         expect(ui).toMatch(/\n\.ui-topbar-frame\[data-floating="true"\] \.ui-topbar \{\s*inset-block-start: var\(--space-4\);/)
         expect(shell).toContain('<div className="ui-topbar-frame" data-floating={isScrolled ? \'true\' : \'false\'}>')
         expect(css).toMatch(/#main-content \{\s*scroll-margin-top: calc\(60px \+ 16px\);/)

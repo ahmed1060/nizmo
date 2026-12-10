@@ -7,6 +7,7 @@ import { ToastProvider } from "@/context/ToastContext"
 import { LanguageProvider } from "@/context/LanguageContext"
 import type { Locale, TranslationDict } from "@/lib/translations"
 import AuthInterceptor from "@/components/AuthInterceptor"
+import ConnectionStatus from "@/components/ConnectionStatus"
 import StepUpInterceptor from "@/components/StepUpInterceptor"
 import { ThemeProvider } from "@/context/ThemeContext"
 import type { Theme } from "@/lib/theme"
@@ -31,6 +32,7 @@ export function Providers({ children, initialLocale, initialDict, initialTheme, 
                     <ThemeProvider initialTheme={initialTheme} themeChosen={themeChosen}>
                     <CompanyProvider>
                         <ToastProvider>
+                            <ConnectionStatus />
                             {children}
                         </ToastProvider>
                     </CompanyProvider>

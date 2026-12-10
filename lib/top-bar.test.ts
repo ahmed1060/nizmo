@@ -302,7 +302,7 @@ describe("the bar", () => {
 
     it("floats as glass once the page scrolls, drawn on a layer inside it, so the page never moves", () => {
         const frame = rule(".ui-topbar-frame")
-        for (const part of ["position: sticky;", "inset-block-start: 0;", "block-size: 60px;"]) expect(frame, part).toContain(part)
+        for (const part of ["position: sticky;", "inset-block-start: var(--connection-banner-height, 0px);", "block-size: 60px;"]) expect(frame, part).toContain(part)
         expect(frame).not.toContain("margin")
         expect(rule(".ui-topbar")).toContain("position: absolute;")
         const floating = rule('.ui-topbar-frame[data-floating="true"] .ui-topbar')
