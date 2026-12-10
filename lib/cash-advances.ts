@@ -142,6 +142,8 @@ export const REFUSAL_KEYS = {
     CASH_ADVANCE_PHOTO_INVALID: "advances_photo_invalid",
     CASH_ADVANCE_DATE_INVALID: "advances_date_invalid",
     CASH_ADVANCE_FOR_INVALID: "advances_for_invalid",
+    CASH_ADVANCE_FOR_OFF: "advances_for_off_refusal",
+    CASH_ADVANCES_PURPOSE_HELD: "advances_purposes_held_refusal",
     CASH_ADVANCE_NOT_ON_TASK: "advances_not_on_task",
     CASH_ADVANCE_TASK_DONE: "advances_task_done",
     CASH_ADVANCE_CLIENT_ARCHIVED: "advances_client_archived",

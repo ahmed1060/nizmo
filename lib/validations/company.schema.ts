@@ -140,6 +140,7 @@ export const updateCompanySchema = z.object({
     // money, which CompanyService.update checks.
     cashAdvancesAllowed: z.boolean().optional(),
     cashAdvancesOn: z.boolean().optional(),
+    cashAdvancesForPurposes: z.boolean().optional(),
     costNamesFromListOnly: z.boolean().optional(),
     // The high-risk confirmation for this company's people (ROLES_PLAN.md §6.15).
     confirmHighRisk: z.boolean().optional(),

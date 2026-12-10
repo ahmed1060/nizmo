@@ -89,7 +89,7 @@ describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () 
         }
         await db.query(SALARIES)
         await db.query(TASK)
-        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id = 'c1'`)
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesForPurposes" = true WHERE id = 'c1'`)
         process.env.POSTGRES_PRISMA_URL = dbUrl
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Settlements = (await import("@/lib/services/settlement.service")).SettlementService

@@ -223,7 +223,7 @@ describe("the company settings API", () => {
         expect(data.tabs).toEqual(["general", "payroll"])
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
-            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
+            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
             "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "timezone",
         ])
     })

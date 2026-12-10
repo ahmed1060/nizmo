@@ -118,7 +118,7 @@ describe.skipIf(!ADMIN_URL)("what's left of an advance for a task or a client, i
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(WORK)
-        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id = 'c1'`)
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesForPurposes" = true WHERE id = 'c1'`)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Tasks = (await import("@/lib/services/task.service")).TaskService

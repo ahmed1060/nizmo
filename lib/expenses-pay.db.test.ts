@@ -117,7 +117,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
         `INSERT INTO "CashAdvanceEntry"(id, "companyId", "userId", kind, amount, date, "recordedById", "forClientId") VALUES (gen_random_uuid()::text, 'c1', 'e1', 'GIVEN', $1, '2026-11-01', 'a1', $2)`, [amount, forClientId])
     const held = async (forClient: boolean = false) => Number((await db.query(`SELECT coalesce(sum(amount), 0)::text AS s FROM "CashAdvanceEntry" WHERE "userId" = 'e1' AND "forTaskId" IS NULL AND "forClientId" ${forClient ? "IS NOT NULL" : "IS NULL"}`)).rows[0].s)
     const emptyCustody = () => db.query(`DELETE FROM "CashAdvanceEntry" WHERE "userId" = 'e1'`)
-    const custodyUsed = (on: boolean) => db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = $1, "cashAdvancesOn" = true WHERE id = 'c1'`, [on])
+    const custodyUsed = (on: boolean) => db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = $1, "cashAdvancesOn" = true, "cashAdvancesForPurposes" = true WHERE id = 'c1'`, [on])
     const approved = async (amount = "180.00") => {
         const { id } = await Expenses.add(EHAB, { ...taxi, amount })
         await Expenses.approve(id, ADMIN)

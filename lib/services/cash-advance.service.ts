@@ -719,6 +719,9 @@ export class CashAdvanceService {
         const companyId = person.companyId
         if (!can(user, "cash_advances.give", { companyId, userId: person.id, teamLeaderId: person.teamLeaderId })) throw new Error("CASH_ADVANCE_NOT_FOUND")
         await inUse(companyId)
+        // Custody for a task or a client, while the company has it on (§7.42).
+        const company = await prisma.company.findUnique({ where: { id: companyId }, select: { cashAdvancesForPurposes: true } })
+        if (!company?.cashAdvancesForPurposes) return { on: false, tasks: [], clients: [] }
         const [tasks, clients] = await Promise.all([
             prisma.task.findMany({
                 where: { companyId, status: { notIn: [...DECIDED] }, assignees: { some: { id: person.id } } },
@@ -727,7 +730,7 @@ export class CashAdvanceService {
             }),
             prisma.client.findMany({ where: { companyId, archivedAt: null }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
         ])
-        return { tasks, clients }
+        return { on: true, tasks, clients }
     }
 
     /**
@@ -743,6 +746,11 @@ export class CashAdvanceService {
             if (!has) throw new Error("CASH_ADVANCE_FOR_INVALID")
             return
         }
+        // Given for a task or a client only while the company has it on
+        // (LATER_CHANGES_PLAN.md §7.42). Read once the company is held
+        // (record), so it can't go off meanwhile.
+        const company = await tx.company.findUnique({ where: { id: companyId }, select: { cashAdvancesForPurposes: true } })
+        if (!company?.cashAdvancesForPurposes) throw new Error("CASH_ADVANCE_FOR_OFF")
         if (part.taskId) {
             const task = await tx.task.findFirst({ where: { id: part.taskId, companyId }, select: { status: true, assignees: { where: { id: userId }, select: { id: true } } } })
             if (!task) throw new Error("CASH_ADVANCE_FOR_INVALID")
@@ -1056,5 +1064,25 @@ export class CashAdvanceService {
     static async assertNoneHeld(tx: Prisma.TransactionClient, companyId: string) {
         await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`
         if (await CashAdvanceService.hasOutstanding(companyId, undefined, tx)) throw new Error("CASH_ADVANCES_HELD")
+    }
+
+    /** What a company's people hold for tasks and clients between them (§7.42). */
+    static async heldForPurposesIn(companyId: string, db: Db = prisma): Promise<number> {
+        const parts = await db.cashAdvanceEntry.groupBy({
+            by: ["userId", "forTaskId", "forClientId"],
+            where: { companyId, OR: [{ forTaskId: { not: null } }, { forClientId: { not: null } }] },
+            _sum: { amount: true },
+        })
+        return cents(parts.reduce((sum, part) => sum + Math.abs(Number(part._sum.amount ?? 0)), 0))
+    }
+
+    /**
+     * Refuses to switch custody for a task or a client off while anyone has
+     * a balance on one (LATER_CHANGES_PLAN.md §7.42). Holds the company, as
+     * assertNoneHeld does, so none is given meanwhile.
+     */
+    static async assertNoneHeldForPurposes(tx: Prisma.TransactionClient, companyId: string) {
+        await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`
+        if (await CashAdvanceService.heldForPurposesIn(companyId, tx) > 0) throw new Error("CASH_ADVANCES_PURPOSE_HELD")
     }
 }

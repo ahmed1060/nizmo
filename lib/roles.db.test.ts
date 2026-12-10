@@ -234,6 +234,8 @@ const TASK_CHECK_INS = "20270225000000_task_check_ins"
 const EMPLOYEE_APPRAISAL = "20270226000000_employee_appraisal"
 // Optional ratings: the company's two switches and the work's completion dates (LATER_CHANGES_PLAN.md §7.36).
 const OPTIONAL_RATINGS = "20270227000000_optional_ratings"
+// Custody for a task or a client: the company's switch, off to start (LATER_CHANGES_PLAN.md §7.42).
+const CUSTODY_FOR_PURPOSES = "20270315000002_custody_for_purposes"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -335,6 +337,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(TASK_CHECK_INS))
         await db.query(sql(EMPLOYEE_APPRAISAL))
         await db.query(sql(OPTIONAL_RATINGS))
+        await db.query(sql(CUSTODY_FOR_PURPOSES))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

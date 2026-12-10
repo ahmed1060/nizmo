@@ -272,7 +272,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -362,6 +362,7 @@ export class CompanyService {
             // Cash advances (CLIENTS_PLAN.md §7.6).
             ...(cashAdvancesAllowed !== undefined && { cashAdvancesAllowed }),
             ...(cashAdvancesOn !== undefined && { cashAdvancesOn }),
+            ...(cashAdvancesForPurposes !== undefined && { cashAdvancesForPurposes }),
             ...(costNamesFromListOnly !== undefined && { costNamesFromListOnly }),
             ...(confirmHighRisk !== undefined && { confirmHighRisk }),
             // Who sets the company's fingerprint terminals up (ATTENDANCE_PLAN.md §17.10).
@@ -383,17 +384,24 @@ export class CompanyService {
         // Switching cash advances off waits for any advance being recorded,
         // and is refused while anyone holds advance money (§7.6).
         const advancesOff = cashAdvancesAllowed === false || cashAdvancesOn === false
+        // Custody for a task or a client goes off only while nobody holds
+        // money for one (LATER_CHANGES_PLAN.md §7.42).
+        const purposesOff = cashAdvancesForPurposes === false
         // A new username code goes in with the rest, so a save refused (a
         // name another company has) leaves it as it was (Codex on PR 184).
         // It's moved only while the counter hasn't, in the same statement
         // as that's checked, so a username given meanwhile fixes it.
         const setsOptionalRatings = taskRatingOptional !== undefined || obligationRatingOptional !== undefined
-        const updated = advancesOff || newCode !== undefined || setsOptionalRatings
+        const updated = advancesOff || purposesOff || newCode !== undefined || setsOptionalRatings
             ? await prisma.$transaction(async tx => {
                 if (setsOptionalRatings) await lockRatingSettings(tx, id)
                 if (advancesOff) {
                     const { CashAdvanceService } = await import("./cash-advance.service")
                     await CashAdvanceService.assertNoneHeld(tx, id)
+                }
+                if (purposesOff) {
+                    const { CashAdvanceService } = await import("./cash-advance.service")
+                    await CashAdvanceService.assertNoneHeldForPurposes(tx, id)
                 }
                 if (newCode !== undefined) {
                     const moved = await tx.company.updateMany({
@@ -473,6 +481,9 @@ export class CompanyService {
         }
         if (cashAdvancesOn !== undefined && cashAdvancesOn !== existing.cashAdvancesOn) {
             changes.cashAdvancesOn = { old: existing.cashAdvancesOn, new: cashAdvancesOn }
+        }
+        if (cashAdvancesForPurposes !== undefined && cashAdvancesForPurposes !== existing.cashAdvancesForPurposes) {
+            changes.cashAdvancesForPurposes = { old: existing.cashAdvancesForPurposes, new: cashAdvancesForPurposes }
         }
         if (costNamesFromListOnly !== undefined && costNamesFromListOnly !== existing.costNamesFromListOnly) {
             changes.costNamesFromListOnly = { old: existing.costNamesFromListOnly, new: costNamesFromListOnly }

@@ -74,7 +74,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     useLive('advances', () => { void refreshAbout() })
     const owed = kind === 'GIVEN' ? about?.data?.owed ?? null : null
     const held = about?.data?.held ?? []
-    const { data: offered } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
+    const { data: offered } = useSWR<{ data: { on: boolean; tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
         person && kind === 'GIVEN' ? `/api/cash-advances/${encodeURIComponent(person.id)}/purposes` : null, fetcher)
     // A part by its task's title or its client's name, in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
     const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
@@ -203,7 +203,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                     { label: balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
                     ...(after !== null ? [{ label: t('advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
                 ]} />
-                {kind === 'GIVEN' && (
+                {/* Only while the company has custody for a task or a client on (LATER_CHANGES_PLAN.md §7.42). */}
+                {kind === 'GIVEN' && offered?.data?.on && (
                     <Choice
                         legend={t('advances_for')}
                         name="for"
@@ -212,7 +213,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                         options={[{ value: 'any', label: t('advances_for_any') }, { value: 'task', label: t('advances_for_task') }, { value: 'client', label: t('advances_for_client') }]}
                     />
                 )}
-                {kind === 'GIVEN' && forKind !== 'any' && (
+                {kind === 'GIVEN' && offered?.data?.on && forKind !== 'any' && (
                     choices.length > 0
                         ? <Field label={t(forKind === 'task' ? 'advances_pick_task' : 'advances_pick_client')} hint={t('advances_for_hint')}>{p => (
                             <Select {...p} name="forId" value={forId} onChange={e => setForId(e.target.value)} options={[{ value: '', label: t(forKind === 'task' ? 'advances_choose_task' : 'advances_choose_client') }, ...choices]} />

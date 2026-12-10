@@ -65,6 +65,8 @@ export const REFUSALS_AR: Record<string, string> = {
     CASH_ADVANCE_MORE_THAN_HELD: "هذا أكثر مما في العهدة.",
     CASH_ADVANCE_BELOW_ZERO: "هذا يجعل رصيد العهدة أقل من الصفر.",
     CASH_ADVANCE_FOR_INVALID: "لا يمكن اختيار هذه المهمة أو هذا العميل هنا.",
+    CASH_ADVANCE_FOR_OFF: "العهدة لمهمة أو لعميل موقوفة، فلا تُعطى إلا عهدةً جارية.",
+    CASH_ADVANCES_PURPOSE_HELD: "لا يمكن إيقاف العهدة لمهمة أو لعميل ما دامت لدى أحد عهدةٌ لإحداها.",
     CASH_ADVANCE_NOT_ON_TASK: "لا تُصرف عهدة مهمة إلا لأحد المُسنَدين إليها.",
     CASH_ADVANCE_TASK_DONE: "تم البتّ في هذه المهمة، فلا تُصرف لها عهدة.",
     CASH_ADVANCE_CLIENT_ARCHIVED: "هذا العميل مؤرشف، فلا تُصرف له عهدة.",

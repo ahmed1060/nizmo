@@ -33,7 +33,7 @@ export const GET = withStandardHandler(async (req, session) => {
         select: {
             id: true, name: true, nameAr: true, adminSettingsEnabled: true, adminSettingsTabs: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
-            autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, costNamesFromListOnly: true, confirmHighRisk: true, logoUrl: true, brandColour: true,
+            autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true, logoUrl: true, brandColour: true,
             payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).
             paydayLastDay: true, paydayNextMonth: true, paydayMove: true, payrollCloseDay: true,
@@ -64,6 +64,7 @@ export const GET = withStandardHandler(async (req, session) => {
         shown.mayShareAppraisal = await AppraisalService.mayShare(session.user, company.id)
         if (!shown.mayShareAppraisal) delete shown.appraisalTopForEveryone
         shown.cashAdvancesHeld = await CashAdvanceService.heldIn(company.id)
+        shown.cashAdvancesForHeld = await CashAdvanceService.heldForPurposesIn(company.id)
         // Cost names only from the saved list (CLIENTS_PLAN.md §6.9): for a
         // company with the Costs module, and how many names its list holds,
         // as it's switched on only once it has one.

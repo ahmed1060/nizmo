@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import { Button, Card, Dialog, Row, StatusBadge } from '@/components/ui'
 import { refusalText } from '@/lib/cash-advances'
 
-type Switches = { cashAdvancesAllowed: boolean; cashAdvancesOn: boolean }
+type Switches = { cashAdvancesAllowed: boolean; cashAdvancesOn: boolean; cashAdvancesForPurposes: boolean }
 
 /**
  * Cash advances' switches, on Company Settings' General tab (CLIENTS_PLAN.md
@@ -15,12 +15,16 @@ type Switches = { cashAdvancesAllowed: boolean; cashAdvancesOn: boolean }
  * on, and its Admin switches them off and on again. Neither goes off while
  * anyone holds advance money, and the card says how much is held.
  */
-export default function CashAdvancesCard({ companyId, allowed, on, held, superAdmin, readOnly, onSaved }: {
+export default function CashAdvancesCard({ companyId, allowed, on, forPurposes, held, heldForPurposes, superAdmin, readOnly, onSaved }: {
     companyId: string
     allowed: boolean
     on: boolean
+    /** Custody for a task or a client (LATER_CHANGES_PLAN.md §7.42), off to start. */
+    forPurposes: boolean
     /** What the company's people hold between them. */
     held: number
+    /** What they hold for tasks and clients. */
+    heldForPurposes: number
     superAdmin: boolean
     readOnly: boolean
     onSaved: (next: Partial<Switches>) => void
@@ -59,9 +63,10 @@ export default function CashAdvancesCard({ companyId, allowed, on, held, superAd
     }
 
     const badge = (value: boolean, yes: string, no: string) => <StatusBadge tone={value ? 'good' : 'neutral'}>{value ? yes : no}</StatusBadge>
-    const offButton = (field: keyof Switches, label: string) => (
-        <Button size="sm" disabled={readOnly || saving || holding} onClick={() => setSwitchingOff(field)}>{label}</Button>
+    const offButton = (field: keyof Switches, label: string, held = holding) => (
+        <Button size="sm" disabled={readOnly || saving || held} onClick={() => setSwitchingOff(field)}>{label}</Button>
     )
+    const purposes = switchingOff === 'cashAdvancesForPurposes'
 
     return (
         <Card title={t('advances_settings_title')}>
@@ -91,6 +96,18 @@ export default function CashAdvancesCard({ companyId, allowed, on, held, superAd
                         </>}
                     />
                 )}
+                {allowed && on && (
+                    <Row
+                        title={t('advances_purposes_label')}
+                        detail={heldForPurposes > 0 ? t('advances_purposes_held_note').replace('{amount}', money(heldForPurposes)) : t('advances_purposes_hint')}
+                        end={<>
+                            {badge(forPurposes, t('advances_on'), t('advances_off_badge'))}
+                            {forPurposes
+                                ? offButton('cashAdvancesForPurposes', t('advances_switch_off'), heldForPurposes > 0)
+                                : <Button size="sm" variant="primary" busy={saving} disabled={readOnly} onClick={() => { void save({ cashAdvancesForPurposes: true }) }}>{t('advances_switch_on')}</Button>}
+                        </>}
+                    />
+                )}
             </ul>
             {/* The building blocks' dialog (company settings part 1): it stays
                 open, its button busy, until the switch is saved. */}
@@ -108,7 +125,7 @@ export default function CashAdvancesCard({ companyId, allowed, on, held, superAd
                     </Button>
                 </>}
             >
-                <p>{t('advances_switch_off_question')}</p>
+                <p>{t(purposes ? 'advances_purposes_switch_off_question' : 'advances_switch_off_question')}</p>
             </Dialog>
         </Card>
     )

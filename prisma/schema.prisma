@@ -298,6 +298,10 @@ model Company {
   /// while both are on. Neither goes off while anyone holds advance money.
   cashAdvancesAllowed  Boolean                   @default(false)
   cashAdvancesOn       Boolean                   @default(true)
+  /// Custody for a task or a client (LATER_CHANGES_PLAN.md §7.42): the
+  /// company's own switch, off to start. Off, custody is only ever given as
+  /// running custody; it doesn't go off while anyone holds money for one.
+  cashAdvancesForPurposes Boolean                @default(false)
   /// Whether the company's people holding attendance.manage_terminals set its
   /// fingerprint terminals up, or the Super Admin alone does: the Super
   /// Admin's switch, off to start (ATTENDANCE_PLAN.md §17.10).
