@@ -267,7 +267,7 @@ export type ExpenseRow = {
     /** Whoever may pay it back, once it's approved (25b-1). */
     mayPay: boolean
     /** Paid back: how, what custody paid of it, when and by whom. */
-    payWay: "CUSTODY" | "CASH" | "PAYSLIP" | null
+    payWay: "CUSTODY" | "CASH" | "PAYSLIP" | "SETTLEMENT" | null
     fromCustody: string | null
     paidAt: string | null
     /** The day it was paid back, by the company's clock. */

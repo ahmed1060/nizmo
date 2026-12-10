@@ -39,6 +39,7 @@ type Doc = {
     debtRecovered: number
     /** What it took of their salary advances, and what stays owed on them (LATER_CHANGES_PLAN.md §7.5, step 5b). */
     salaryAdvancesTaken?: number
+    expenseReimbursement?: number
     salaryAdvancesOwed?: number
     payable: number
     direction: 'COMPANY_OWES' | 'PERSON_OWES' | 'SETTLED'
@@ -141,6 +142,7 @@ export default function SettlementDocumentPage() {
                     {!!doc.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(doc.attendance))} minus={doc.attendance < 0} />}
                     {/* Each payroll deduction it took, by the days worked, named as on a payslip (§7.12, step 9c). */}
                     {doc.payrollDeductions.map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
+                    {!!doc.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(doc.expenseReimbursement)} />}
                     <DocTotal label={t('doc_net')} amount={money(doc.net)} />
                 </DocGroup>
 

@@ -108,6 +108,11 @@ export function costNameOf(expense: { purpose: string; details: string | null })
  */
 export function paidHow(t: (key: TranslationKey) => string, expense: Pick<ExpenseRow, 'amount' | 'payWay' | 'fromCustody' | 'paidOn' | 'status' | 'payslip'>, money: (n: number | string) => string, locale: string): string | null {
     const day = expense.paidOn ? dayLabel(expense.paidOn, locale) : ''
+    if (expense.payWay === 'SETTLEMENT') {
+        return expense.status === 'PAID'
+            ? t('expenses_paid_SETTLEMENT').replace('{date}', day)
+            : expense.status === 'APPROVED' ? t('expenses_on_settlement') : null
+    }
     if (expense.payWay === 'PAYSLIP' && expense.payslip) {
         const month = payslipMonthName(expense.payslip, locale)
         return expense.status === 'PAID'

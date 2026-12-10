@@ -130,7 +130,7 @@ describe("ending a contract", () => {
         expect(src).toContain("const current = shown?.for === keyOf(lastWorkingDay, advances) ? shown : null")
         // Nor once it didn't load, with what it said and Try again above it.
         expect(src).toContain("const unavailable = !!current && 'failed' in current")
-        expect(src).toContain("disabled={loading || unavailable}")
+        expect(src).toContain("disabled={loading || unavailable || expensesWaiting}")
     })
 
     // A contract ending today ends at the start of tomorrow (endOfContractInstant):
@@ -164,11 +164,17 @@ describe("ending a contract", () => {
         const src = DIALOG()
         expect(src).toContain("const cancel = () => { if (!busy) onClose() }")
         expect(src).toContain("<Button onClick={cancel} disabled={busy}>{t('cancel')}</Button>")
-        expect(src).toMatch(/<Button type="submit" variant="danger" busy=\{busy\} disabled=\{loading \|\| unavailable\}>/)
+        expect(src).toMatch(/<Button type="submit" variant="danger" busy=\{busy\} disabled=\{loading \|\| unavailable \|\| expensesWaiting\}>/)
     })
 })
 
 describe("the settlement, before it's recorded", () => {
+    it("shows approved reimbursements before the net", async () => {
+        const html = await figures({ settlement: { ...SETTLEMENT, expenseReimbursement: 115 } })
+        const reimbursement = line(en.settlement_expense_reimbursement, "115.00")
+        expect(html).toContain(reimbursement)
+        expect(html.indexOf(reimbursement)).toBeLessThan(html.indexOf(total(en.settlement_net, "1,000.00")))
+    })
     // The statement's own lines (DESIGN.md §5.5, Document), as it will have them.
     it("shows the statement's lines and its net, what was paid taken off", async () => {
         const html = await figures()

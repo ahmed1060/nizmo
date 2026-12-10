@@ -243,7 +243,7 @@ describe("the wiring", () => {
     it("takes after the debts, and never ends one without an answer", () => {
         expect(service()).toContain('const takes = advances === "TAKE" ? advanceTakes(Math.max(0, preview.netMinor) - recovery.totalMinor, being)')
         expect(service()).toContain('if (preview.settles && preview.salaryAdvances.leftMinor > 0 && !way) throw new Error("SALARY_ADVANCES_UNANSWERED")')
-        expect(service()).toContain("payableMinor: Math.max(0, preview.netMinor) - recovery.totalMinor - advanceTakenMinor,")
+        expect(service()).toContain("payableMinor: Math.max(0, netMinor) - recovery.totalMinor - advanceTakenMinor,")
     })
 
     it("puts it on the statement, its route and its email, the payable less what it took", () => {

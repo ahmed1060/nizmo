@@ -24,6 +24,7 @@ import { PayrollPeriodService } from "./payroll-period.service"
 import { payrollMonthOfKey } from "@/lib/salary-advance"
 import { payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
 import { ownerIn } from "@/lib/owners"
+import { LOCK_WAIT } from "./attendance-lock"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md
@@ -149,6 +150,8 @@ export class ExpenseService {
 
         return prisma.$transaction(async tx => {
             if (await receiptTaken(tx, draftChecked.receiptUrl ? [draftChecked.receiptUrl] : [], person.companyId)) throw new Error("COST_RECEIPT_INVALID")
+            const { ExpensePayslipService } = await import("./expense-payslip.service")
+            await ExpensePayslipService.lock(tx, person.companyId)
             const addedById = personId(actor)
             const row = await tx.expense.create({
                 data: {
@@ -175,7 +178,7 @@ export class ExpenseService {
             const approvers = await this.approversOf(tx, person, leftOut)
             await NotificationService.notifyMany(approvers, "EXPENSE_SENT", { key: "notice_expense_sent", params: { name: person.firstName } }, row.id, tx)
             return row
-        })
+        }, LOCK_WAIT)
     }
 
     /**

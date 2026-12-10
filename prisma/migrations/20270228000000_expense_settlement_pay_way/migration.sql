@@ -1,0 +1,1 @@
+ALTER TYPE "ExpensePayWay" ADD VALUE 'SETTLEMENT';

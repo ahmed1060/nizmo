@@ -115,7 +115,7 @@ describe.skipIf(!ADMIN_URL)("ending a contract without HR, in Postgres", () => {
         const preview = await Settlements.preview("e1", LAST_DAY)
         const { endOfContractInstant } = await import("@/lib/employment")
         // Nothing of a statement: no figures, no debts, no payday.
-        expect(preview).toEqual({ settles: false, endsAt: endOfContractInstant(LAST_DAY, preview.timeZone), timeZone: preview.timeZone, cashAdvanceHeldMinor: 100_000 })
+        expect(preview).toEqual({ settles: false, endsAt: endOfContractInstant(LAST_DAY, preview.timeZone), timeZone: preview.timeZone, cashAdvanceHeldMinor: 100_000, waitingExpenses: 0 })
     })
 
     it("ends the contract with no settlement and no debt, and leaves what's held on their advance", async () => {

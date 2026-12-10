@@ -3466,6 +3466,14 @@ These are built once, in the building-blocks PR, and every page uses them
   client's, and it's never linked to one, then or later. A bill the company
   paid itself, with nobody owed, isn't one. The owner approved the canvas
   on 29 November.
+  - **At the end of a contract (25b-3):** End contract waits for pending
+    expenses to be approved or rejected and offers to refresh the figures.
+    With Payroll, approved expenses still owed, including ones waiting
+    for a payslip, appear as one reimbursement line in the preview,
+    statement and email. Salary deductions and recovery are calculated
+    before adding the reimbursements. They reduce any final salary
+    overpayment before a debt is recorded. Each claim shows “On the
+    final settlement” until the run carrying it is marked paid.
   - **The permissions,** in the role editor's Costs: Add own expenses,
     which is also seeing one's own costs; Approve expenses, for the team
     or the whole company; and Pay expenses, for the whole company, which

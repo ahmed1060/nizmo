@@ -32,6 +32,9 @@ export type Settlement = {
     salaryAdvances?: { way: 'TAKE' | 'KEEP' | null; left: number; taken: number; owed: number }
     /** Each payroll deduction it takes, by the days worked, before the net (LATER_CHANGES_PLAN.md §7.12, step 9c). */
     payrollDeductions?: { source: string; label: string; amount: number }[]
+    expenseReimbursement?: number
+    expenseSnapshot?: string
+    waitingExpenses?: number
 }
 
 /**
@@ -39,7 +42,7 @@ export type Settlement = {
  * §5.5, Dialog): what they still hold of a cash advance, which stays on it to
  * be returned, is all there is to say.
  */
-export type NoSettlement = { settles: false; cashAdvanceHeld: number }
+export type NoSettlement = { settles: false; cashAdvanceHeld: number; waitingExpenses?: number }
 
 /** What ending on a date would record, as the route previews it. */
 export type Ending = Settlement | NoSettlement
@@ -96,6 +99,8 @@ const REFUSED: Record<string, EndContractRefusal> = {
     SALARY_ADVANCES_CHANGED: { key: 'end_contract_advances_changed', reload: true },
     // Or their payroll deductions (§7.12, step 9c).
     PAYROLL_DEDUCTIONS_CHANGED: { key: 'end_contract_changed', reload: true },
+    SETTLEMENT_EXPENSES_CHANGED: { key: 'end_contract_changed', reload: true },
+    SETTLEMENT_EXPENSES_WAITING: { key: 'end_contract_expenses_waiting', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },
     USER_HAS_NO_COMPANY: { key: 'end_contract_no_company' },
