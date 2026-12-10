@@ -56,7 +56,7 @@ describe("the catalogue", () => {
 
     it("stays at its version: every session since each split holds the parts, never the old ones", () => {
         // Raised since, for employees.edit_contract_start (PR 425), employees.set_owner (PR 426), employees.review_access (PR 439), locations.delete (PR 450), salary_advances.approve (PR 452), salary_advances.manage (PR 454), tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6), expenses.add_own, expenses.approve and expenses.pay (§7.25), obligations.move (§7.33, 33c-1), obligations.extend (§7.34, 34a-1), and tasks.extend (§7.34, 34a-2), permissions of their own.
-        expect(CATALOGUE_VERSION).toBe(24)
+        expect(CATALOGUE_VERSION).toBe(25)
     })
 
     it("seeds no built-in role with one", () => {

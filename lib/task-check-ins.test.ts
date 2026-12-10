@@ -142,6 +142,15 @@ describe("the switch", () => {
     })
 })
 
+describe("the Payroll page finds the check-ins still waiting without reading every task (after #487)", () => {
+    it("through an index on a task's comments, and only among tasks holding a stamped location", () => {
+        const sql = readFileSync("prisma/migrations/20270225000001_task_comments_index/migration.sql", "utf8")
+        expect(sql).toContain(`CREATE INDEX IF NOT EXISTS "Task_comments_idx" ON "Task" USING GIN ("comments" jsonb_path_ops);`)
+        expect(readFileSync("prisma/schema.prisma", "utf8")).toContain("@@index([comments(ops: JsonbPathOps)], type: Gin)")
+        expect(read("lib/services/attendance-payroll.ts")).toContain(`AND t.comments @> '[{"type":"LOCATION_ADDED","attendance":true}]'::jsonb`)
+    })
+})
+
 describe("in the punch list", () => {
     it("says Task check-in and the task's title, a link to the task", () => {
         expect(en.punch_source_task).toBe("Task check-in: {title}")

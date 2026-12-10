@@ -67,14 +67,14 @@ describe("its rules (components/ui/ui.css)", () => {
     it("put the toasts at the screen's top end corner, over every dialog, the newest under the others, a tall stack scrolling", () => {
         const region = rule(".ui-toasts")
         expect(region).toMatch(/position: fixed;/)
-        expect(region).toMatch(/inset-block-start: var\(--space-4\);/)
+        expect(region).toMatch(/inset-block-start: calc\(var\(--space-4\) \+ var\(--connection-banner-height, 0px\)\);/)
         expect(region).toMatch(/inset-inline-end: var\(--space-4\);/)
         // Over every dialog, the code a high-risk action asks for (10001)
         // included (PR 217), under the screen over a page the app has to
         // leave (99998) and the one shown while the language changes (99999).
         expect(region).toMatch(/z-index: 10002;/)
         expect(region).toMatch(/flex-direction: column;/)
-        expect(region).toMatch(/max-block-size: calc\(100dvh - 2 \* var\(--space-4\)\);/)
+        expect(region).toMatch(/max-block-size: calc\(100dvh - 2 \* var\(--space-4\) - var\(--connection-banner-height, 0px\)\);/)
         expect(region).toMatch(/overflow-y: auto;/)
         // Clicks go through where there's no toast.
         expect(region).toMatch(/pointer-events: none;/)

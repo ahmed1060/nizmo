@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
-import { afterMovingOn, toastLifetime, withToast, MAX_TOASTS, type Toast } from "@/context/ToastContext"
+import { afterMovingOn, toastLifetime, withToast, MAX_TOASTS, SAME_FAILURE_MS, type Toast } from "@/context/ToastContext"
 
 /**
  * "Saved", "Deleted" and error toasts had no live region, so screen readers
@@ -58,6 +58,24 @@ describe("toasts", () => {
         expect(SRC).toMatch(/onBlur=\{e => \{ if \(!e\.currentTarget\.contains\(e\.relatedTarget/)
     })
 
+    it("a save that failed for want of a connection shows one error, not the screen's own too (review on #489)", () => {
+        const offline: Toast = { id: "c", message: "No connection, so this wasn't saved.", type: "error", connection: true, at: 1000 }
+        const generic = (id: string, at: number): Toast => ({ id, message: "Something went wrong", type: "error", at })
+        // The connection toast first, then the screen's catch: the second is dropped.
+        expect(withToast([offline], generic("g", 1100)).map(t => t.id)).toEqual(["c"])
+        // The other way round: the screen's error goes, the connection toast says why.
+        expect(withToast([generic("g", 1000)], { ...offline, at: 1100 }).map(t => t.id)).toEqual(["c"])
+        // A later error is another failure, and shows.
+        expect(withToast([offline], generic("g", 1000 + SAME_FAILURE_MS)).map(t => t.id)).toEqual(["c", "g"])
+        // Retried later with the first still showing: the toast counts the retry, and the screen's error after it is dropped (Codex review on #510).
+        const again = withToast([offline], { ...offline, id: "c2", at: 5000 })
+        expect(again.map(t => t.id)).toEqual(["c"])
+        expect(withToast(again, generic("g", 5100)).map(t => t.id)).toEqual(["c"])
+        // Not an error: a success or a notice still shows.
+        expect(withToast([offline], { id: "s", message: "Saved", type: "success", at: 1100 }).length).toBe(2)
+        expect(readFileSync("components/ConnectionStatus.tsx", "utf8")).toContain("'error', { connection: true })")
+    })
+
     it("have a dismiss button that says what it does", () => {
         expect(SRC).toContain("aria-label={t('close')}")
     })
@@ -75,7 +93,7 @@ describe("toasts", () => {
         expect(list.length).toBe(MAX_TOASTS)
         expect(list[0].id).toBe("e3")
         // A stack taller than the screen scrolls (DESIGN.md §5.5, "Toast").
-        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/\n\.ui-toasts \{[^}]*max-block-size: calc\(100dvh - 2 \* var\(--space-4\)\);[^}]*overflow-y: auto;/)
+        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/\n\.ui-toasts \{[^}]*max-block-size: calc\(100dvh - 2 \* var\(--space-4\) - var\(--connection-banner-height, 0px\)\);[^}]*overflow-y: auto;/)
     })
 
     it("keep a repeated toast where it is, under its own key, so focus on its ✕ stays (review on #37)", () => {
@@ -124,7 +142,7 @@ describe("the skip link's target (review on #37)", () => {
         const shell = readFileSync("components/DashboardShell.tsx", "utf8")
         // The top bar (PR 205): 60px tall, in a frame sticky at the top, and
         // 16px down from it once it floats, as it does once the page has scrolled.
-        expect(ui).toMatch(/\n\.ui-topbar-frame \{\s*position: sticky;\s*inset-block-start: 0;\s*z-index: \d+;\s*block-size: 60px;\s*\}/)
+        expect(ui).toMatch(/\n\.ui-topbar-frame \{\s*position: sticky;\s*inset-block-start: var\(--connection-banner-height, 0px\);\s*z-index: \d+;\s*block-size: 60px;\s*\}/)
         expect(ui).toMatch(/\n\.ui-topbar-frame\[data-floating="true"\] \.ui-topbar \{\s*inset-block-start: var\(--space-4\);/)
         expect(shell).toContain('<div className="ui-topbar-frame" data-floating={isScrolled ? \'true\' : \'false\'}>')
         expect(css).toMatch(/#main-content \{\s*scroll-margin-top: calc\(60px \+ 16px\);/)

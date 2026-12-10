@@ -151,6 +151,51 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         expect(await Obligations.processRecurrentObligations()).toEqual([])
     })
 
+    it.each(["single", "future", "weekly"] as const)("uses an edit saved while the overnight run is waiting (%s)", async (edit) => {
+        await clean()
+        const past = inDays(-2)
+        await put("edited", { recurrence: "DAILY", status: "PENDING", deadline: past, people: ["e1"] })
+        const url = new URL(ADMIN_URL!)
+        url.pathname = `/${dbName}`
+        const editor = new Client({ connectionString: url.toString() })
+        await editor.connect()
+        let processing: ReturnType<typeof Obligations.processRecurrentObligations> | undefined
+        try {
+            await editor.query("BEGIN")
+            await editor.query(`SELECT id FROM "Obligation" WHERE id = 'edited' FOR UPDATE`)
+            await editor.query(`UPDATE "Obligation" SET title = 'Updated title', recurrence = $1, deadline = $2 WHERE id = 'edited'`, [
+                edit === "single" ? "ONE_TIME" : "WEEKLY",
+                edit === "future" ? inDays(2) : past,
+            ])
+            processing = Obligations.processRecurrentObligations()
+            await expect.poll(async () => {
+                const { rows } = await db.query(`SELECT EXISTS (
+                    SELECT 1 FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'
+                      AND query LIKE '%FOR NO KEY UPDATE%'
+                ) AS waiting`)
+                return rows[0].waiting
+            }).toBe(true)
+            await editor.query("COMMIT")
+
+            const results = await processing
+            const next = await nextOf("edited")
+            if (edit === "weekly") {
+                expect(next).toHaveLength(1)
+                expect(next[0]).toMatchObject({ title: "Updated title", deadline: nextOccurrence(past, "WEEKLY") })
+                expect(results).toEqual([{ originalId: "edited", nextId: next[0].id }])
+                expect(await toldOf("notice_obligation_given")).toMatchObject([{ relatedId: next[0].id, params: { title: "Updated title" } }])
+            } else {
+                expect(results).toEqual([])
+                expect(next).toEqual([])
+                expect(await toldOf("notice_obligation_given")).toEqual([])
+            }
+        } finally {
+            await editor.end()
+            await processing
+        }
+    })
+
     // A series behind catches up in the same run (LATER_CHANGES_PLAN.md §7.39).
     const series = async (title: string) => (await db.query(
         `SELECT id, deadline, status FROM "Obligation" WHERE title = $1 ORDER BY deadline`, [title])).rows

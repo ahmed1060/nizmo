@@ -76,11 +76,14 @@ describe("the bar", () => {
         expect(payments).not.toContain("router.push(")
         expect(payments).toContain("back={{ href: '/dashboard/companies', label: t('companies') }}")
         // Create task's, Add obligation's and Add employee's Cancel are the building blocks' link that looks like a button.
-        for (const [file, to] of [["app/(dashboard)/dashboard/tasks/new/page.tsx", "'/dashboard/tasks'"], ["app/(dashboard)/dashboard/obligations/new/page.tsx", "'/dashboard/obligations'"], ["app/(dashboard)/dashboard/employees/new/page.tsx", "'/dashboard/employees'"]]) {
+        for (const [file, to] of [["app/(dashboard)/dashboard/tasks/new/page.tsx", "'/dashboard/tasks'"], ["app/(dashboard)/dashboard/employees/new/page.tsx", "'/dashboard/employees'"]]) {
             const src = readFileSync(file, "utf8")
             expect(src, file).not.toContain(`onClick={() => router.push(${to})}`)
             expect(src, file).toContain(`<ButtonLink href={${to}}>`)
         }
+        const obligationForm = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
+        expect(obligationForm).toContain("const back = initial ? `/dashboard/obligations/${initial.id}` : '/dashboard/obligations'")
+        expect(obligationForm).toContain("<ButtonLink href={back}>")
         // A task's page goes back to the list by its page header's back link, as an obligation's does.
         const taskPage = readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")
         expect(taskPage).not.toContain("router.back()")

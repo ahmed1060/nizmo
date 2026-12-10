@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { calendarDateStr } from "@/lib/time"
 import { startOfDate } from "@/lib/contract-start"
+import { lockNotAvailable } from "@/lib/postgres-lock"
 import { monthOf, monthsReached, monthsSpanned, ownerIn, ownerSince, planOwner } from "@/lib/owners"
 import type { Prisma } from "@prisma/client"
 import { LOCK_WAIT, lockMonths, lockPersonDates, lockedMonths } from "./attendance-lock"
@@ -22,6 +23,12 @@ export type OpenWork = { kind: "task" | "obligation" | "repeating"; id: string; 
 export class OwnerRefused extends Error {
     constructor(code: string, readonly work: OpenWork[] = []) {
         super(code)
+    }
+}
+
+class RepeatSourceBusy extends Error {
+    constructor(readonly obligationId: string, cause: unknown) {
+        super("Could not lock the obligation for its next occurrence", { cause })
     }
 }
 
@@ -129,9 +136,9 @@ export class OwnerService {
         const month = calendarDateStr(new Date(), zone).slice(0, 7)
         const monthStart = startOfDate(`${month}-01`, zone)
 
-        const { makeRepeat } = await import("./obligation.service")
-        const madeFor: { id: string; people: string[]; title: string }[] = []
-        await prisma.$transaction(async tx => {
+        const { makeRepeat, stillToRecur } = await import("./obligation.service")
+        const change = () => prisma.$transaction(async tx => {
+            const madeFor: { id: string; people: string[]; title: string }[] = []
             // One change to a person's dates at a time. It reaches every month
             // from this one on, so it waits on each of those months' payroll
             // approval, and an approved or paid one refuses it.
@@ -154,12 +161,28 @@ export class OwnerService {
             if (!plan.ok) throw new OwnerRefused(plan.refusal)
 
             if (owner) {
+                // The overnight job locks the source before its assignees. If it or
+                // an edit has the row, release the owner lock before waiting for it.
+                const assignment = { assignees: { some: { id: userId } } }
+                const candidates = await stillToRecur(tx, assignment)
+                // Rejected obligations can gain a recurrence while being edited, too.
+                const editable = await tx.obligation.findMany({
+                    where: { ...assignment, status: "REJECTED", repeatedAs: { is: null } }, select: { id: true },
+                })
+                const ids = [...new Set([...candidates.map(({ obl }) => obl.id), ...editable.map(o => o.id)])].sort()
+                for (const id of ids) {
+                    try {
+                        await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR NO KEY UPDATE NOWAIT`
+                    } catch (error) {
+                        if (!lockNotAvailable(error)) throw error
+                        throw new RepeatSourceBusy(id, error)
+                    }
+                }
+                const repeating = ids.length ? await stillToRecur(tx, { ...assignment, id: { in: ids } }) : []
                 // An owner is given no work: theirs still open is moved first; finished, it stays in their history.
                 const tasks = await tx.task.findMany({ where: { status: { in: [...OPEN_TASK] }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
-                const obligations = await tx.obligation.findMany({ where: { status: { in: OPEN_OBLIGATION }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
+                const obligations = await tx.obligation.findMany({ where: { status: { in: OPEN_OBLIGATION }, ...assignment }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
                 // A repeating one, finished, makes its next one: someone takes their place in it (§7.33, 33a).
-                const { stillToRecur } = await import("./obligation.service")
-                const repeating = await stillToRecur(tx, { assignees: { some: { id: userId } } })
                 const asRepeating = repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title }))
                 const open: OpenWork[] = [
                     ...tasks.map(t => ({ kind: "task" as const, id: t.id, title: t.title })),
@@ -192,7 +215,22 @@ export class OwnerService {
             await AuditLogService.log(owner ? "OWNER_MARKED" : "OWNER_UNMARKED", "USER", userId, {
                 userId: by.userId, superAdminId: by.superAdminId, tx, details: { month },
             })
+            return madeFor
         }, LOCK_WAIT)
+
+        let madeFor: Awaited<ReturnType<typeof change>>
+        for (let attempt = 1; ; attempt++) {
+            try {
+                madeFor = await change()
+                break
+            } catch (error) {
+                if (!(error instanceof RepeatSourceBusy) || attempt >= 5) throw error
+                // Wait with only the source row involved, then retry from the beginning.
+                await prisma.$transaction(async tx => {
+                    await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${error.obligationId} FOR NO KEY UPDATE`
+                }, LOCK_WAIT)
+            }
+        }
 
         // Whoever's on each next one made is told it's theirs.
         if (madeFor.length > 0) {

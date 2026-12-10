@@ -2071,6 +2071,8 @@ Built in two PRs:
     sends none (Codex's review of #435).
   - `obligations.create` works with less without `clients.view` (no
     client can be picked), as `tasks.create` does (§5.1, rule 3).
+    Editing an obligation (§7.32) also works with less without
+    `clients.view`: the client stays as saved.
   - **Coming round:** the next one of a repeating obligation has its
     client, archived since or not.
   - **Shown:** in the list, under the title, for anyone who sees the
@@ -2535,8 +2537,15 @@ installments (§7.9).
        anyone with their own figure for it back on the company's; anyone
        it's not applied to stays so.
      - Each save is in the audit log, on the person.
-   - **Later, in a PR of its own:** income tax's brackets and social
-     insurance's insured wage.
+   - **Deduction refinements, in a PR of their own:** the existing Payroll
+     deductions card accepts optional monthly marginal tax brackets and
+     insured wage limits in the company's own currency. Existing flat
+     rates remain the starting point for every company. The company
+     enters its own bands and limits. The calculation uses the existing
+     pre-deduction pay basis and employee overrides. Approved months
+     keep the rules saved with them. Final settlements prorate monthly
+     thresholds and bounds by days worked, using the full thresholds
+     and bounds for attendance-only carryover.
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
@@ -3134,6 +3143,28 @@ pass until then.
 - **The punch list:** a task's punch says Task check-in and the task's
   title, a link to it, and its own note while it's Not counted.
 
+#### How 24b is built
+
+- **Approving waits:** a stamped location without a decision is matched to
+  its attendance shift, using the same calendar and punch boundaries as
+  payroll. When it can change either end of the day, payroll lists the
+  employee, date and a link to the task. The scan window applies, so a
+  candidate near the last scan waits only if it would move the departure.
+  Approval checks again under its
+  attendance locks. No payroll or attendance history is rewritten to list
+  these locations. The Requests page and its existing warnings are unchanged.
+- **Marking by hand:** write the actor, task, location timestamp, and both
+  marks to the audit log in the same transaction as the change. Keep the
+  reviewer's decision if the task's place is measured again.
+- **Telling the employee:** when an accepted punch counts for attendance,
+  send one translated bell notice for that location, including the task and
+  its original date and time. Locked, ineligible and already notified
+  check-ins produce no notice.
+- **Delivery (6 December):** Codex owns 24b in Cloud. Claude retains the
+  separate Clients permission investigation. 24b goes through its own PR
+  and preview. CI, Codex review and Vercel review precede owner approval to
+  merge.
+
 ### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
@@ -3434,6 +3465,12 @@ gone (one just expired, say) gets as far as the reads and fails there.
 as every other page does, before anything is read. A test that the page
 stops there, and one PR.
 
+**Implementation (6 December):** the dashboard page and its layout both
+require a user ID before loading data. They send an ended session to
+`/api/auth/ended`, which clears stale session cookies before sign-in.
+The route still sends a valid session back to the dashboard. Tests cover
+no session, a partial session without a user ID, and valid sessions.
+
 ### 7.31 No connection, said (Decided)
 
 The owner, 2 December: "I want when the website is offline and a user
@@ -3455,6 +3492,14 @@ saved.
 5. **No permission:** everyone sees it.
 
 **Steps:** one PR, its tests first, the web audit.
+
+**Implementation (6 December):** the root connection bar listens for the
+browser's connection state. The existing fetch interceptor refuses
+same-origin API writes while offline, before sending them. User actions
+get the shared error toast, and background activity stays quiet. If an
+in-flight request loses its response, its toast says to check whether it
+was saved. Reads keep their existing behavior, and no write is replayed
+when the connection returns.
 
 ### 7.32 Editing an obligation (Decided)
 
@@ -3480,6 +3525,17 @@ permission past adding, Reassign obligations and move them along
 
 **Steps:** one PR, its tests first, a control for each rule, the flows on a
 scratch database with made-up people, and the web audit.
+
+**Implementation:** Edit obligations is `obligations.edit_details`. It
+starts with the same scope as Reassign obligations in existing roles and
+templates. The shared form shows the saved fields and keeps their version
+when switching languages. The server checks the version, permission and
+status inside the obligation's lock, keeps an
+unchanged deadline and its extension, and records the changed fields and
+assignee notices in the same transaction. Before creating a repeat, the
+overnight job and the workflow that marks an owner check the saved schedule
+and whether a repeat already exists under the obligation's lock. Marking
+an owner releases its locks and retries if the obligation is busy.
 
 ### 7.33 Obligations, reviewed (Decided)
 
@@ -4160,6 +4216,35 @@ today.
 4. **Built as** a loop in the overnight run around `stillToRecur` and
    `makeRepeat`; marking someone an owner (§7.3) is unchanged.
 5. **Order:** next, before §7.34, since it affects live series now.
+
+### 7.43 Picking a client's accountant, a permission of its own (Decided)
+
+The owner, 10 December: "Edit clients and pick their accountant" is two
+permissions. Today the picker sits inside the client's Tax position card,
+which shows only to whoever holds See the tax position, so someone given
+Edit clients without it can edit a client but never sees the picker.
+
+1. **Two permissions.** `clients.edit`, "Edit clients", edits a client's
+   details and HQ, as now. A new `clients.pick_accountant`, "Pick a client's
+   responsible accountant", picks or changes who the client's people write to.
+   Both at the company's scope, in the Clients area, each implying See
+   clients. Neither implies the other.
+2. **Who holds it on the day.** A windowed migration grants
+   `clients.pick_accountant` to every role holding `clients.edit`, so no one
+   loses what they do today; the built-in Admin role holds both. An Admin can
+   then take either away from a role on its own.
+3. **The picker, outside the tax position.** On a client's page, the
+   Responsible accountant card shows to whoever holds the new permission,
+   whether or not they may see the tax position; the tax figures stay behind
+   See the tax position. Whoever may see the tax position but not pick sees
+   who the accountant is, without the picker, as now.
+4. **The routes.** `/api/clients/accountant` (GET the people who may be
+   picked, PUT the pick) asks for `clients.pick_accountant` instead of
+   `clients.edit`; still only where the company's package has the client
+   portal.
+5. **Words.** Both in English and Arabic, in sentence case, on the Roles
+   screen and in the access report.
+6. **Order:** after the Codex PRs now open are reviewed.
 
 ## Not here
 
@@ -5494,3 +5579,9 @@ today.
 - **2026-12-05:** The bell wrote a date in a notification's words with Latin digits in Arabic («في 5‏/12‏/2026»), as `toLocaleDateString("ar")` does. It now writes it as the phone's notice does (`lib/services/push.service.ts`), with `ar-EG` and `en-GB`, through one helper in `lib/notice.ts` the two share. Its own small PR, before §7.24.
 - **2026-12-05:** §7.24's 24a planned in detail: the `TASK` punch source, `AttendancePunch.taskId` and `Company.taskCheckInsCount`; a location stamped as it's sent while the switch is on; one sync step in the same transaction wherever a task's locations change; task punches left out on a rest day, a holiday, leave or a mission; the switch's card and the punch list's From.
 - **2026-12-05:** §7.24's 24a, after Codex's first review on #484: a bulk import takes only a task's title, description and attachments from the request, never its comments (a location stamped to count could otherwise be imported and become a punch); and a punch already there is locked and read again on the day it's stored on, not the day its location reads in the company's time zone now.
+- **2026-12-10:** §7.43 added: "Edit clients and pick their accountant" split into Edit clients and a new Pick a client's responsible accountant, granted on the day to every role that edits clients, and the picker shown to whoever holds it, outside the tax position (the owner, after a role with Edit clients but not See the tax position found no picker).
+- **2026-12-10:** §7.24's 24b, after reviewing #487 (the owner asked for all four): the notice's time in Arabic digits in Arabic, as its date is; the task's title in quotes in English, as the other task notices write it; a final settlement waits on a task check-in still waiting for its reviewer, as payroll does; and the Payroll page finds those check-ins through an index on a task's comments, only among tasks holding a stamped location, so it doesn't read every task's comments each time it opens.
+- **2026-12-10:** §7.31, after reviewing #489 (the owner asked for both): a save stopped offline shows one error, the connection toast, and not the screen's own "Something went wrong" beside it, whichever comes first within two seconds; and the new English words write their apostrophes straight, as the rest of the file does.
+- **2026-12-10:** §7.31's follow-up, after Codex's review of #510: a connection toast that comes again takes the new failure's time, so a retried save that fails offline still shows only the connection toast.
+- **2026-12-10:** §7.32, after reviewing #490 (the owner asked for all three): the roles database test knows Edit obligations, which its migration gives every role holding Reassign obligations; the edit page's note says "Your edit wasn't saved" with a straight apostrophe, as the rest of the English file does; and an obligation already decided, opened by its edit link or decided while the form was open, says it can't be edited, not that an edit wasn't saved.
+- **2026-12-10:** §7.32, after Codex's review of #511: saving an edit checks first whether the obligation has been decided, then whether it changed, so one decided while the form was open says it can't be edited rather than that it changed.

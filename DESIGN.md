@@ -1193,6 +1193,15 @@ These are built once, in the building-blocks PR, and every page uses them
     line, as paper can't scroll, so it's read whole. Every Show me how
     and What it shows is open, without its button and on white, its
     list under its line, so the paper holds every click.
+- **Connection status (§7.31):** a thin, full-width status bar above the
+  page when the browser is offline. It stays in view and leaves room for
+  the app's controls. Use Waiting colours for “No connection” and Good
+  colours for “Back online”, which disappears after three seconds.
+  An offline save shows an error toast. If the request was sent and its
+  answer was lost, the toast asks the person to check whether it was saved
+  before trying again. Nothing is sent on reconnect without their action.
+  That toast is the only error for the save: a screen's own error in the
+  same moment (its "Something went wrong") isn't shown beside it.
 - **Toast:** a few words on what an action did, such as "Saved", or why it
   couldn't be done, at the top of the screen on its end side, over every
   dialog. It's a level-2 panel (§4.3) on `--panel-raised`, with 8px
@@ -2368,6 +2377,17 @@ These are built once, in the building-blocks PR, and every page uses them
     a link to the task. While it doesn't count, the Not counted badge,
     and under it: counts only while the task's location is marked
     Correct.
+  - **Before approving payroll,** a check-in waiting for its reviewer
+    appears under days to settle when it could change an attendance day's
+    first or last punch. The row gives the employee and date, shows the task
+    title, and opens the task for review. Check-ins that leave both ends
+    unchanged after grouping nearby scans do not hold approval. The Requests
+    page keeps its existing lists. A final settlement waits on them too, for
+    the days after the payroll it closes on.
+  - **When a reviewer changes the mark,** the audit log shows the reviewer,
+    task, location time, and previous and new marks. When a check-in starts
+    counting, the employee's bell tells them the task, in quotes, the date
+    and the time, each in Arabic digits in Arabic.
 - **From when, for the policy and the schedules**
   (`LATER_CHANGES_PLAN.md` §7.19): the date the attendance policy, or a
   schedule's hours, starts from, asked as From when? in their dialogs.
@@ -2528,6 +2548,12 @@ These are built once, in the building-blocks PR, and every page uses them
     to 28 November." The focus goes back to the date.
   - **On Attendance,** a day's Report a missing punch is there only on a
     day its calendar offers, as Ask for permission is.
+- **Editing an obligation (§7.32):** its action menu opens the same form
+  as Add obligation, with its current title, description, client, deadline
+  and recurrence, plus difficulty. Reassignment stays in its own action.
+  Settled obligations do not offer the edit. If the record was changed
+  while the form was open, show the current obligation with a note that the
+  edit was not saved.
 - **An obligation's client** (`LATER_CHANGES_PLAN.md` §7.7, 7a), as a
   task's is:
   - **On Add obligation,** for whoever may see clients: Client, a select
@@ -2991,6 +3017,14 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Income tax** and **Social insurance:** a percentage each, 0 unless
     changed, 0 to 100 with up to two decimals, side by side on computers
     and one under the other on phones.
+  - **Monthly income tax brackets:** each row has a starting amount and
+    a rate. The first starts at zero and each rate applies to its own
+    portion of pre-deduction pay. An empty list uses the flat rate.
+  - **Monthly insured wage limits:** optional minimum and maximum in the
+    company's currency. Social insurance applies its rate to pay within
+    those limits. With both blank it uses the full pre-deduction pay.
+    An employee can keep a flat tax override, their own insurance rate
+    on the insured wage, or opt out of either deduction.
   - **More deductions,** under them, headed as a titled part, one block
     each: its Name, up to 40 characters; How it's taken, a choice of two,
     A percentage or A fixed amount; the figure, its label saying which;
@@ -3029,7 +3063,10 @@ These are built once, in the building-blocks PR, and every page uses them
       month's close included, and each fixed amount for the days worked
       out of the month's days (300.00 a month, leaving on 20 October, is
       193.55); their own figure where they have one, none where it's not
-      applied to them, and never more than that pay;
+      applied to them, and never more than that pay. Monthly bracket
+      thresholds and insured wage limits are prorated for the days worked.
+      If the settlement only includes attendance carried from earlier
+      days, it uses the full month's brackets and limits;
     - where the month's payslip was already paid, what it paid is set
       against the pay for the days worked after their deductions, so what
       they were paid for days not worked is owed back, and no deduction

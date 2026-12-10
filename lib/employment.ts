@@ -470,7 +470,8 @@ export function previewSettlement(input: {
     const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"
         ? { ...rule, value: toMajor(valueDaysIn(year, month, daysWorked, toMinor(rule.value))) }
         : rule)
-    const payrollDeductions = deductionLines(earnedMinor + attendanceMinor, rules)
+    const payrollDeductions = deductionLines(earnedMinor + attendanceMinor, rules,
+        amount => daysWorked > 0 ? valueDaysIn(year, month, daysWorked, amount) : amount)
     const payrollDeductionsMinor = payrollDeductions.reduce((sum, line) => sum + line.amountMinor, 0)
     const netMinor = earnedMinor - paidMinor + attendanceMinor - payrollDeductionsMinor
 

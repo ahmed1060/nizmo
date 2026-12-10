@@ -41,4 +41,9 @@ describe("placeholders match across languages", () => {
             .map(k => `${k}: en {${placeholders((en as any)[k])}} ar {${placeholders((ar as any)[k])}}`)
         expect(mismatched, mismatched.join("\n")).toEqual([])
     })
+
+    it("English writes its apostrophes straight, as the rest of the file does (review on #489)", () => {
+        const curly = Object.entries(en).filter(([, v]) => typeof v === "string" && v.includes("\u2019")).map(([k]) => k)
+        expect(curly).toEqual([])
+    })
 })

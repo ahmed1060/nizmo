@@ -20,6 +20,9 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
 
     const { timestamp, action, verificationStatus } = json
     if (action !== 'VERIFY') return ApiResponse.badRequest("Invalid action")
+    if (verificationStatus !== 'CORRECT' && verificationStatus !== 'WRONG') {
+        return ApiResponse.badRequest("Invalid verification status")
+    }
 
     try {
         await TaskService.verifyLocation(taskId, session, timestamp, verificationStatus)
@@ -29,12 +32,6 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
         if (error.message === 'ITEM_NOT_FOUND') return ApiResponse.notFound("Location entry not found")
         console.error("Location verification error:", error)
         return ApiResponse.error("Failed to verify location")
-    }
-}, {
-    audit: {
-        action: 'VERIFY_LOCATION',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
     }
 })
 

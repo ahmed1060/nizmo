@@ -40,7 +40,7 @@ vi.mock("@/components/DateRangePicker", () => ({ default: () => null }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => "access-denied" }))
 
 const read = (path: string) => readFileSync(path, "utf8")
-const FORM = "app/(dashboard)/dashboard/obligations/new/page.tsx"
+const FORM = "components/obligations/ObligationForm.tsx"
 const LIST = "app/(dashboard)/dashboard/obligations/ObligationsClient.tsx"
 const LIST_PAGE = "app/(dashboard)/dashboard/obligations/page.tsx"
 const DETAIL = "app/(dashboard)/dashboard/obligations/[id]/client.tsx"
@@ -90,7 +90,7 @@ describe("an obligation's client, as it's asked for", () => {
         expect(html.indexOf('name="clientId"')).toBeLessThan(html.indexOf("assignees_label"))
         // The form asks only for those in use.
         const source = read(FORM)
-        expect(source).toContain("const clients = useClientOptions(mayCreate && seesClients)")
+        expect(source).toContain("const clients = useClientOptions(allowed && seesClients, false, initial?.companyId)")
         expect(source).toContain("...clients.clients.filter(c => !c.archived).map(c => ({ value: c.id, label: c.name }))")
     })
 
@@ -100,7 +100,7 @@ describe("an obligation's client, as it's asked for", () => {
         expect(await form({ role: "SUPER_ADMIN" })).not.toContain('name="clientId"')
         expect(asked.every(on => !on)).toBe(true)
         expect(await form({ role: "SUPER_ADMIN", company: "c1" })).toContain('name="clientId"')
-        expect(read(FORM)).toContain("const seesClients = useCan().can('clients.view') && !(superAdmin && !selectedCompanyId)")
+        expect(read(FORM)).toContain("const seesClients = permissions.can('clients.view') && !(superAdmin && !clientCompany)")
     })
 
     it("says when the clients didn't load, with Try again, and is no reason not to save", async () => {
@@ -121,11 +121,11 @@ describe("an obligation's client, as it's asked for", () => {
         expect(source).toContain("setFieldErrors({ clientId: t('obligation_client_refused') })")
         expect(source).toContain("setClientRefused(n => n + 1)")
         // Taken off, so what's shown is what would be sent.
-        expect(source).toContain("if (CLIENT_REFUSALS.includes(data.code)) {\n                    setClientPick({ id: '', company: selectedCompanyId ?? null })")
+        expect(source).toContain("if (CLIENT_REFUSALS.includes(data.code)) {\n                    setClientPick({ id: initial?.clientId ?? '', company: clientCompany })")
         // Once it's on again: while it's being sent, the select is off.
         expect(source).toContain("if (clientRefused) document.querySelector<HTMLElement>('#field-clientId select')?.focus()")
         expect(source).toContain("const CLIENT_REFUSALS = ['CLIENT_NOT_FOUND', 'CROSS_COMPANY_CLIENT_FORBIDDEN', 'CLIENT_ARCHIVED']")
-        expect(source).toContain("const started = !!(title || description || clientId ||")
+        expect(source).toContain(": !!(title || description || clientId ||")
     })
 
     it("is the company's it was picked in: a Super Admin who switches company sends none (Codex review of PR 435)", async () => {
@@ -136,8 +136,8 @@ describe("an obligation's client, as it's asked for", () => {
         // Someone of one company: none chosen, then or now.
         expect(clientPickedIn({ id: "k1", company: null }, null)).toBe("k1")
         const source = read(FORM)
-        expect(source).toContain("const clientId = seesClients ? clientPickedIn(clientPick, selectedCompanyId ?? null) : ''")
-        expect(source).toContain("onChange={e => { setClientPick({ id: e.target.value, company: selectedCompanyId ?? null }); clearError('clientId') }}")
+        expect(source).toContain("const clientId = seesClients ? clientPickedIn(clientPick, clientCompany) : ''")
+        expect(source).toContain("onChange={e => { setClientPick({ id: e.target.value, company: clientCompany }); clearError('clientId') }}")
         expect(source).not.toContain("const [clientId, setClientId]")
     })
 
