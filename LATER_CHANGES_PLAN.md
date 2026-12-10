@@ -4158,6 +4158,35 @@ today.
    `makeRepeat`; marking someone an owner (§7.3) is unchanged.
 5. **Order:** next, before §7.34, since it affects live series now.
 
+### 7.43 Picking a client's accountant, a permission of its own (Decided)
+
+The owner, 10 December: "Edit clients and pick their accountant" is two
+permissions. Today the picker sits inside the client's Tax position card,
+which shows only to whoever holds See the tax position, so someone given
+Edit clients without it can edit a client but never sees the picker.
+
+1. **Two permissions.** `clients.edit`, "Edit clients", edits a client's
+   details and HQ, as now. A new `clients.pick_accountant`, "Pick a client's
+   responsible accountant", picks or changes who the client's people write to.
+   Both at the company's scope, in the Clients area, each implying See
+   clients. Neither implies the other.
+2. **Who holds it on the day.** A windowed migration grants
+   `clients.pick_accountant` to every role holding `clients.edit`, so no one
+   loses what they do today; the built-in Admin role holds both. An Admin can
+   then take either away from a role on its own.
+3. **The picker, outside the tax position.** On a client's page, the
+   Responsible accountant card shows to whoever holds the new permission,
+   whether or not they may see the tax position; the tax figures stay behind
+   See the tax position. Whoever may see the tax position but not pick sees
+   who the accountant is, without the picker, as now.
+4. **The routes.** `/api/clients/accountant` (GET the people who may be
+   picked, PUT the pick) asks for `clients.pick_accountant` instead of
+   `clients.edit`; still only where the company's package has the client
+   portal.
+5. **Words.** Both in English and Arabic, in sentence case, on the Roles
+   screen and in the access report.
+6. **Order:** after the Codex PRs now open are reviewed.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5491,3 +5520,4 @@ today.
 - **2026-12-05:** The bell wrote a date in a notification's words with Latin digits in Arabic («في 5‏/12‏/2026»), as `toLocaleDateString("ar")` does. It now writes it as the phone's notice does (`lib/services/push.service.ts`), with `ar-EG` and `en-GB`, through one helper in `lib/notice.ts` the two share. Its own small PR, before §7.24.
 - **2026-12-05:** §7.24's 24a planned in detail: the `TASK` punch source, `AttendancePunch.taskId` and `Company.taskCheckInsCount`; a location stamped as it's sent while the switch is on; one sync step in the same transaction wherever a task's locations change; task punches left out on a rest day, a holiday, leave or a mission; the switch's card and the punch list's From.
 - **2026-12-05:** §7.24's 24a, after Codex's first review on #484: a bulk import takes only a task's title, description and attachments from the request, never its comments (a location stamped to count could otherwise be imported and become a punch); and a punch already there is locked and read again on the day it's stored on, not the day its location reads in the company's time zone now.
+- **2026-12-10:** §7.43 added: "Edit clients and pick their accountant" split into Edit clients and a new Pick a client's responsible accountant, granted on the day to every role that edits clients, and the picker shown to whoever holds it, outside the tax position (the owner, after a role with Edit clients but not See the tax position found no picker).
