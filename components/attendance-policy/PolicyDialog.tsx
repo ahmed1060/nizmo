@@ -28,11 +28,13 @@ const KINDS = { LATE_ARRIVAL: 'attendance_permission_type_LATE_ARRIVAL', EARLY_L
  * the building blocks' dialog and fields, each number checked under its field
  * before anything is sent, and the focus on the first that's wrong.
  */
-export default function PolicyDialog({ title, start, startOn, defaultFrom, today, companyId, weekdayName, header, checkHeader, onClose, onSave }: {
+export default function PolicyDialog({ title, start, startOn, replacesOn, defaultFrom, today, companyId, weekdayName, header, checkHeader, onClose, onSave }: {
     title: string
     start: PolicyBody
     /** The policy in force on a date, which the draft follows when its date moves; none from a template. */
     startOn?: (date: string) => PolicyBody | null
+    /** What saving from a date replaces, said under the date; none from a template. */
+    replacesOn?: (date: string) => string | null
     /** "From when?": left out for a template, which has no date. */
     defaultFrom?: string
     today?: string
@@ -134,6 +136,9 @@ export default function PolicyDialog({ title, start, startOn, defaultFrom, today
                                 <Button size="sm" variant="quiet" onClick={() => changeFrom(today)}>{t('attendance_from_today')}</Button>
                                 <Button size="sm" variant="quiet" onClick={() => changeFrom(firstOfNextMonth(today))}>{t('attendance_from_next_month')}</Button>
                             </div>
+                        )}
+                        {replacesOn && from && replacesOn(from) && (
+                            <p className="ui-hint" role="status">{replacesOn(from)}</p>
                         )}
                         {stale && (
                             <p className="ui-hint" role="status">

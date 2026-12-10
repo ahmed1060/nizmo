@@ -4310,6 +4310,35 @@ so employees can see what they are still owed at a glance.
 
 Deliver in a separate preview PR.
 
+### 7.41 Changing the attendance policy while its payroll is open (Decided)
+
+On 10 December, after reviewing #498, the owner set the rule: **the change
+saved last wins from its date on.** Saving a policy change from a date
+replaces the change on that date and every change that starts after it, so
+from that date only the newest save applies. Changes that start before it
+stay.
+
+| Saved, in order | Days 1 to 30 |
+|---|---|
+| B from 10, then C from 20 | 1 to 9 as before, 10 to 19 B, 20 to 30 C |
+| B from 20, then C from 10 | 1 to 9 as before, 10 to 30 C |
+| B from 5, C from 15, then D from 10 | 1 to 4 as before, 5 to 9 B, 10 to 30 D |
+| B from 10, then C from 10 | 1 to 9 as before, 10 to 30 C |
+| B from 15, C from 20, then D from 1 | 1 to 30 D |
+
+1. **Locked months.** The save is refused, and nothing changes, if any day
+   from its date on falls in a payroll month that is approved or paid. It
+   waits for an approval in progress (§7.4's lock on the company) first.
+2. **Saying so first.** Before saving, the form names the changes it will
+   replace: "This replaces the changes starting 15 Dec and 20 Dec."
+3. **Nothing lost.** The audit entry keeps each replaced change's rules, and
+   the rules before and after on the change's own date.
+4. **Measured again.** Every day from the date is measured under the rules
+   that now apply.
+5. **What's new** has a line for everyone and one for the Super Admin.
+
+Delivered with #498's work in my own PR.
+
 ### 7.44 What's new in two versions (Decided)
 
 The owner, 10 December: "i want 2 versions of what is new - 1 for the
@@ -5683,3 +5712,4 @@ the multitenant details to the end users like it appears now".
 - **2026-12-10:** §7.37, after reviewing #496 (the owner asked for the fixes): the English notice quotes the work's title, "{title}" was sent back to In progress, as the other task notices do, and What's new has its entry.
 - **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
 - **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
+- **2026-12-10:** §7.41, after reviewing #498 (the owner set the rule with five worked months): the change saved last wins from its date on, replacing the change on that date and every later one, refused if any day from that date is in an approved or paid payroll month; the form names what it replaces, and the audit entry keeps the replaced rules.

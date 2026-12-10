@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import {
-    policyBodySchema, policyProblem, bandsProblem, dayFractionFor, policyOn, workWeekOn,
+    policyBodySchema, policyProblem, bandsProblem, dayFractionFor, policyOn, replacedFrom, workWeekOn,
     STANDARD_OFFICE, SIX_DAY_FACTORY, MEASURE_ONLY, type DeductionRule, type PolicyBody,
 } from "./policy"
 
@@ -123,5 +123,17 @@ describe("effective dating (§6.1)", () => {
     it("gives the company's work week from its policy, Sunday to Thursday before one", () => {
         expect(workWeekOn([], "2026-10-01")).toEqual([0, 1, 2, 3, 4])
         expect(workWeekOn(versions, "2026-12-05")).toEqual([6, 0, 1, 2, 3, 4])
+    })
+})
+
+describe("what a policy change replaces (LATER_CHANGES_PLAN.md §7.41)", () => {
+    const at = (...dates: string[]) => dates.map(effectiveFrom => ({ effectiveFrom }))
+    it("is the change on that date and every later one, oldest first", () => {
+        expect(replacedFrom(at("2026-12-20", "2026-12-01", "2026-12-15"), "2026-12-10")).toEqual(["2026-12-15", "2026-12-20"])
+        expect(replacedFrom(at("2026-12-01", "2026-12-10"), "2026-12-10")).toEqual(["2026-12-10"])
+        expect(replacedFrom(at("2026-11-01", "2026-12-05"), "2026-12-01")).toEqual(["2026-12-05"])
+    })
+    it("is nothing when every change starts before the date", () => {
+        expect(replacedFrom(at("2026-11-01", "2026-12-05"), "2026-12-20")).toEqual([])
     })
 })

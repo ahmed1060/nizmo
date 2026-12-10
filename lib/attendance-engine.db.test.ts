@@ -340,4 +340,54 @@ describe.skipIf(!ADMIN_URL)("the attendance engine, a month in Postgres", () => 
     it("holds its own measures to never negative", async () => {
         await expect(db.query(`UPDATE "AttendanceDay" SET "lateMinutes" = -1 WHERE "userId" = 'e1'`)).rejects.toThrow(/AttendanceDay_not_negative/)
     })
+
+    it("resaves the 2 December policy and recalculates attendance until payroll locks it", async () => {
+        const effectiveFrom = "2026-12-02"
+        const withGrace = { ...STANDARD_OFFICE, lateness: { ...STANDARD_OFFICE.lateness, freePerMonth: 0 } }
+        const withoutGrace = structuredClone(withGrace)
+        withoutGrace.lateness.graceMinutes = 0
+        withoutGrace.lateness.bands[0].fromMinutes = 1
+
+        const created = await Policy.saveVersion("c1", { effectiveFrom, body: withoutGrace }, "a1")
+        await Punches.addManual("c1", { userId: "e1", at: `${effectiveFrom}T09:10`, direction: "IN", note: "Fixture arrival" }, "a1")
+        await Punches.addManual("c1", { userId: "e1", at: `${effectiveFrom}T17:00`, direction: "OUT", note: "Fixture departure" }, "a1")
+        const before = (await days("e1")).get(effectiveFrom)
+        expect(before).toMatchObject({ lateMinutes: 10, policyId: created.id })
+        expect(before?.deductionMinor).toBeGreaterThan(0)
+
+        const edited = await Policy.saveVersion("c1", { effectiveFrom, body: withGrace }, "a1")
+        expect(edited.id).toBe(created.id)
+        expect((await days("e1")).get(effectiveFrom)).toMatchObject({
+            lateMinutes: 10, firstInAt: before?.firstInAt, deductionMinor: 0, policyId: created.id,
+        })
+        const { rows: events } = await db.query(`SELECT action FROM "AuditLog" WHERE "entityId" = $1 ORDER BY action`, [created.id])
+        expect(events.map(e => e.action)).toEqual(["CREATE_ATTENDANCE_POLICY", "UPDATE_ATTENDANCE_POLICY"])
+
+        // Hold the same company row as an approval while the policy save is pending.
+        await db.query("BEGIN")
+        await db.query(`SELECT id FROM "Company" WHERE id = 'c1' FOR SHARE`)
+        const saving = Policy.saveVersion("c1", { effectiveFrom, body: withoutGrace }, "a1")
+            .then(() => "SAVED", (error: Error) => error.message)
+        try {
+            for (let attempt = 0; attempt < 40; attempt++) {
+                const { rows: [blocking] } = await db.query(`SELECT EXISTS (
+                    SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+                        AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                ) AS waiting`)
+                if (blocking.waiting) break
+                await new Promise(resolve => setTimeout(resolve, 50))
+            }
+            // An approval can hold the lock beyond Prisma's default five seconds.
+            await new Promise(resolve => setTimeout(resolve, 5_500))
+            await db.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt")
+                VALUES ('dec-locked', 'c1', 12, 2026, 'APPROVED', 25, now())`)
+            await db.query("COMMIT")
+        } catch (error) {
+            await db.query("ROLLBACK")
+            await saving
+            throw error
+        }
+        expect(await saving).toBe("PAYROLL_MONTH_LOCKED")
+        expect((await Policy.versions("c1")).find(v => v.id === created.id)?.body.lateness.graceMinutes).toBe(15)
+    }, 20_000)
 })

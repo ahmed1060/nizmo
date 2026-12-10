@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-10",
+        prs: [498, 521],
+        en: "Attendance policy versions (§7.41): saving from a date replaces the version on that date and deletes every later one, under the company row lock payroll approval takes, refused if any day from that date is in an approved or paid month. The audit log keeps each removed version's rules and the before and after rules. No migration.",
+        ar: "نسخ سياسة الحضور (§٧٫٤١): الحفظ من تاريخ يستبدل نسخة ذلك التاريخ ويحذف كل نسخة بعده، تحت قفل صف الشركة الذي يأخذه اعتماد الرواتب، ويُرفض إن وقع أي يوم من ذلك التاريخ في شهر معتمد أو مدفوع. يحتفظ سجل التدقيق بقواعد كل نسخة محذوفة وبالقواعد قبل التغيير وبعده. لا ترحيل.",
+    },
+    {
+        on: "2026-12-10",
         prs: [497, 519],
         en: "My costs' Task costs tab (§7.40): two cards above the list, what's still to be paid back across every page, net of custody and shares already paid, and what was recorded this month in the company's calendar. The totals use the list's own paid rule. No migration.",
         ar: "تبويب تكاليف المهام في «تكاليفي» (§٧٫٤٠): بطاقتان أعلى القائمة، ما لم يُرد بعد عبر كل الصفحات بعد خصم العهدة والحصص المدفوعة، وما سُجّل هذا الشهر بتقويم الشركة. تتبع الإجماليات قاعدة الدفع نفسها في القائمة. لا ترحيل.",

@@ -8,7 +8,7 @@ import { useToast } from '@/context/ToastContext'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { apiErrorText } from '@/lib/api-error-text'
 import { countOf } from '@/lib/plural'
-import { policyOn, type DeductionRule, type MissionAllowance, type PolicyBody, type PolicyVersion } from '@/lib/attendance/policy'
+import { policyOn, replacedFrom, type DeductionRule, type MissionAllowance, type PolicyBody, type PolicyVersion } from '@/lib/attendance/policy'
 import { permissionWhenLine } from '@/lib/attendance/permission-when'
 import { toMajor } from '@/lib/payroll'
 import { Button, Card, Choice, Details, Dialog, EmptyState, Row } from '@/components/ui'
@@ -266,6 +266,12 @@ export default function AttendancePolicyPanel({ companyId, readOnly, onChanged }
                     companyId={companyId}
                     start={editing.start}
                     startOn={editing.templateId ? undefined : date => policyOn(data.versions, date)?.body ?? null}
+                    replacesOn={date => {
+                        const dates = replacedFrom(data.versions, date)
+                        if (dates.length === 0) return null
+                        const list = new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(dates.map(dateText))
+                        return t(dates.length === 1 ? 'attendance_policy_replaces_one' : 'attendance_policy_replaces_many').replace('{dates}', list)
+                    }}
                     defaultFrom={shown ? firstOfNextMonth(data.today) : data.monthStart}
                     today={data.today}
                     weekdayName={weekdayName}
