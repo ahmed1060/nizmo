@@ -5656,3 +5656,4 @@ Deliver in a separate preview PR.
 - **2026-12-10:** §7.27, at the owner's question: What's new had no entry after 30 November, though every change people can see adds one with itself. The missing entries, 1 to 10 December, are added, and each PR's review now checks for its entry.
 - **2026-12-10:** The owner: the note handed in with a task's work may be up to 10,000 characters, up from 500, on the form and on the server. Obligations have no hand-in note, so nothing changes there.
 - **2026-12-10:** §7.37, after reviewing #496 (the owner asked for the fixes): the English notice quotes the work's title, "{title}" was sent back to In progress, as the other task notices do, and What's new has its entry.
+- **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
