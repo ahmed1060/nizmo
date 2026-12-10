@@ -3939,6 +3939,16 @@ These are built once, in the building-blocks PR, and every page uses them
     they are. It sits on its own card in the branding section, beside the
     "Powered by" signature. Opening the dialog asks again whether it's
     on, so a change shows the next time it's opened.
+  - **Two versions (LATER_CHANGES_PLAN.md §7.44):** people in a company
+    see What's new for everyone, written about what they do and see, never
+    about companies, switches a company turns on, or how Nizmo keeps many
+    companies apart. The Super Admin sees those and the Super Admin's own
+    entries, each with its PR numbers and what changed in the database,
+    the permissions and the switches. Super Admin entries carry a "Super
+    Admin" badge, and radio buttons above the list show all, only the
+    entries for everyone, or only the Super Admin's. The Super Admin's
+    entries come from the server only to a Super Admin, and the Super
+    Admin always sees What's new, even with "Show what's new" off.
 
 ---
 
