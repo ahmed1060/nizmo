@@ -25,8 +25,8 @@ describe("the route a page sends an ended session to", () => {
     }
     const COOKIES = "next-auth.session-token=a; next-auth.session-token.0=b; __Secure-next-auth.session-token=c; NEXT_LOCALE=ar; next-auth.csrf-token=d"
 
-    it("clears its session cookie, every part of it, and goes on to sign in", async () => {
-        state.session = null
+    it.each([null, { user: { name: "Expired viewer" } }])("clears every session cookie part for %j and goes on to sign in", async session => {
+        state.session = session
         const res = await visit(COOKIES)
         expect(res.status).toBe(307)
         // Saying why there (lib/signed-out.test.ts).
@@ -75,17 +75,19 @@ describe("the pages", () => {
         for (const file of dashboard) {
             expect(source(file), file).not.toMatch(/redirect\(\s*['"`]\/login/)
         }
-        expect(source("app/(dashboard)/layout.tsx")).toMatch(/if \(!session\) \{\s*redirect\(SESSION_ENDED_PATH\)/)
+        expect(source("app/(dashboard)/layout.tsx")).toMatch(/if \(!session\?\.user\?\.id\) \{\s*redirect\(SESSION_ENDED_PATH\)/)
         const sending = dashboard.filter(file => source(file).includes("redirect(SESSION_ENDED_PATH)"))
         expect(sending.sort()).toEqual([
             // A client's tax position statement (PR 353).
             "app/(dashboard)/dashboard/clients/[id]/tax-statement/page.tsx",
             "app/(dashboard)/dashboard/costs/page.tsx",
+            "app/(dashboard)/dashboard/page.tsx",
             "app/(dashboard)/dashboard/records/[id]/page.tsx",
             "app/(dashboard)/dashboard/requests/page.tsx",
             "app/(dashboard)/dashboard/roles-and-access/page.tsx",
             "app/(dashboard)/layout.tsx",
-        ])
+            "app/(dashboard)/dashboard/obligations/[id]/edit/page.tsx",
+        ].sort())
         expect(source("lib/session-ended.ts")).toContain("export const SESSION_ENDED_PATH = '/api/auth/ended'")
     })
 

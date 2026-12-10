@@ -10,6 +10,7 @@ import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryD
 import { ownFilePath, parseRecordFiles, storeRecordFiles, type RecordFile } from "@/lib/record-files"
 import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
+import { lockNotAvailable } from "@/lib/postgres-lock"
 
 /**
  * A client's records (CLIENTS_PLAN.md §0.2): sections of records, each with
@@ -215,12 +216,6 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
             console.error("Failed to delete record files from storage:", error)
         }
     }
-}
-
-/** Postgres's "could not obtain lock" for a NOWAIT, however Prisma wraps it. */
-const lockNotAvailable = (error: unknown): boolean => {
-    const e = error as { code?: string; meta?: { code?: string }; cause?: unknown; message?: string } | null
-    return !!e && (e.code === "55P03" || e.meta?.code === "55P03" || /could not obtain lock/.test(e.message ?? "") || lockNotAvailable(e.cause))
 }
 
 /**

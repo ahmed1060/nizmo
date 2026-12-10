@@ -18,10 +18,14 @@ export interface Toast {
     repeat?: number
     /** When it was last shown or came again, in the list's own order (withToast). */
     seen?: number
+    /** Says a save failed for want of a connection (components/ConnectionStatus.tsx). */
+    connection?: boolean
+    /** When it was added, in milliseconds (withToast). */
+    at?: number
 }
 
 interface ToastContextType {
-    showToast: (message: string, type?: ToastType) => void
+    showToast: (message: string, type?: ToastType, options?: { connection?: boolean }) => void
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined)
@@ -53,6 +57,14 @@ export function afterMovingOn(list: Toast[]): Toast[] {
 export const MAX_TOASTS = 5
 
 /**
+ * How close together a connection toast and another error come from the same
+ * failed save. Offline, a save is stopped before it leaves the browser, which
+ * says so (connection_save_offline), and then the screen's own catch shows its
+ * "Something went wrong" too: two errors for one save (review on #489).
+ */
+export const SAME_FAILURE_MS = 2000
+
+/**
  * The list with a new toast added. The same message of the same kind
  * doesn't stack a copy (a retried action that fails again): the one already
  * showing stays, where it is and under its own key, and counts the repeat,
@@ -65,9 +77,17 @@ export const MAX_TOASTS = 5
  * the next new toast took down the one just repeated (Codex review on #49).
  */
 export function withToast(list: Toast[], toast: Toast): Toast[] {
+    if (toast.type === 'error') {
+        const near = (t: Toast) => t.type === 'error' && Math.abs((toast.at ?? 0) - (t.at ?? 0)) < SAME_FAILURE_MS
+        // A screen's own error right after a connection toast says less about the same failure: it's dropped.
+        if (!toast.connection && list.some(t => t.connection && near(t))) return list
+        // The connection toast after a screen's own error: that error goes, and this one says why.
+        if (toast.connection) list = list.filter(t => t.connection || !near(t))
+    }
     const seen = list.reduce((n, t) => Math.max(n, t.seen ?? 0), 0) + 1
     const same = list.find(t => t.type === toast.type && t.message === toast.message)
-    if (same) return list.map(t => (t === same ? { ...t, repeat: (t.repeat ?? 0) + 1, seen } : t))
+    // Its time is the latest: a connection toast that came again stands for the retry's failure too (Codex review on #510).
+    if (same) return list.map(t => (t === same ? { ...t, repeat: (t.repeat ?? 0) + 1, seen, ...(toast.at !== undefined && { at: toast.at }) } : t))
     const next = [...list, { ...toast, seen }]
     if (next.length <= MAX_TOASTS) return next
     // The ones shown longest ago go; among those never counted, the first in the list.
@@ -168,9 +188,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([])
     const mounted = useHydrated()
 
-    const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const showToast = useCallback((message: string, type: ToastType = 'info', options?: { connection?: boolean }) => {
         const id = Math.random().toString(36).substring(2, 9)
-        setToasts(prev => withToast(prev, { id, message, type }))
+        const toast: Toast = { id, message, type, at: Date.now(), ...(options?.connection ? { connection: true } : {}) }
+        setToasts(prev => withToast(prev, toast))
     }, [])
 
     const removeToast = useCallback((id: string) => {

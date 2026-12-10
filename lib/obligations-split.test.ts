@@ -194,9 +194,9 @@ describe("the screens", () => {
     const PAGE = "app/(dashboard)/dashboard/obligations/[id]/client.tsx"
 
     it("offer adding one, and the team-only picker, by obligations.create", () => {
-        expect(read("app/(dashboard)/dashboard/obligations/new/page.tsx")).toContain("const mayCreate = useCan().can('obligations.create')")
+        expect(read("components/obligations/ObligationForm.tsx")).toContain("const mayCreate = permissions.can('obligations.create')")
         // The team-only picker is the names-only list for adding obligations, by the server (PR 371).
-        expect(read("app/(dashboard)/dashboard/obligations/new/page.tsx")).toContain("fetchRetrying(assigneesUrl('obligations.create', selectedCompanyId))")
+        expect(read("components/obligations/ObligationForm.tsx")).toContain("fetchRetrying(assigneesUrl('obligations.create', selectedCompanyId))")
         expect(read("app/(dashboard)/dashboard/obligations/ObligationsClient.tsx")).toContain("permissions.can('obligations.create') && (")
     })
 

@@ -29,6 +29,23 @@ async function form(manages = true) {
     return renderToStaticMarkup(h(NewObligationPage))
 }
 
+it("prefills the existing obligation in the shared form and omits reassignment", async () => {
+    viewer.manages = true
+    const { default: ObligationForm } = await import("@/components/obligations/ObligationForm")
+    const html = renderToStaticMarkup(h(ObligationForm, { initial: {
+        id: "o1", title: "Collect the accounts", description: "Bring current statements",
+        deadline: "2027-01-10T09:00:00.000Z", updatedAt: "2026-12-06T16:00:00.000Z",
+        difficulty: 4, recurrence: "YEARLY", clientId: "k1", clientLabel: "Nile Foods", companyId: "c1",
+    } }))
+    expect(html).toContain('value="Collect the accounts"')
+    expect(html).toContain("Bring current statements")
+    expect(html).toContain('name="difficulty"')
+    expect(html).toContain('<option value="k1" selected="">Nile Foods')
+    expect(html).toContain('value="YEARLY"')
+    expect(html).toContain("save_changes_button")
+    expect(html).not.toContain("assignees_label")
+})
+
 describe("Add obligation", () => {
     it("has the page header, with the way back to the Obligations list", async () => {
         const html = await form()
@@ -77,7 +94,7 @@ describe("Add obligation", () => {
         // The list is tried again first (fetchRetrying), and its last answer
         // given back: a server error is an answer, not a thrown one, and read
         // as an empty list it said no one matched the search.
-        const page = readFileSync("app/(dashboard)/dashboard/obligations/new/page.tsx", "utf8")
+        const page = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
         // From the names-only list for adding obligations (PR 371).
         expect(page).toMatch(/fetchRetrying\(assigneesUrl\('obligations\.create', selectedCompanyId\)\)\s*\.then\(res => \{\s*if \(!res\.ok\) throw/)
         expect(page).toContain(".catch(() => setPeople('failed'))")
@@ -97,7 +114,7 @@ describe("Add obligation", () => {
     })
 
     it("asks before leaving with something typed, and checks who it's for and when before sending", () => {
-        const page = readFileSync("app/(dashboard)/dashboard/obligations/new/page.tsx", "utf8")
+        const page = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
         expect(page).toContain("window.addEventListener('beforeunload', warn)")
         expect(page).toContain("errors.assigneeIds = t('assignees_required')")
         expect(page).toContain("errors.deadline = t('deadline_required')")

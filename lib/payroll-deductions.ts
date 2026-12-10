@@ -12,6 +12,10 @@ import { toMinor, type Minor } from "./payroll"
 
 export type PayrollDeductionKind = "INCOME_TAX" | "SOCIAL_INSURANCE" | "OTHER"
 export type PayrollDeductionBasis = "PERCENT" | "AMOUNT"
+export type TaxBracket<T = number> = { from: T; rate: T }
+export type InsuredWage<T = number> = { min: T; max: T }
+export type DeductionCalculation = { brackets: TaxBracket[] } | { insuredWage: InsuredWage }
+export const MAX_TAX_BRACKETS = 12
 
 /** A deduction as payroll needs it. `value` is a percentage, or an amount in major units. */
 export interface PayrollDeductionRule {
@@ -21,6 +25,7 @@ export interface PayrollDeductionRule {
     name: string | null
     basis: PayrollDeductionBasis
     value: number
+    calculation?: DeductionCalculation
     /** The card's order, among the company's own. */
     sortOrder: number
 }
@@ -87,6 +92,19 @@ export interface DeductionLine {
     sourceId: string
 }
 
+/** Monthly bands are marginal. Round the sum once, in minor units. */
+function progressiveTax(baseMinor: Minor, brackets: TaxBracket[], scale: (amount: Minor) => Minor): Minor {
+    let numerator = BigInt(0)
+    for (const [index, bracket] of brackets.entries()) {
+        const from = scale(toMinor(bracket.from))
+        const next = brackets[index + 1]
+        const until = next ? Math.min(baseMinor, scale(toMinor(next.from))) : baseMinor
+        if (from >= baseMinor) break
+        numerator += BigInt(Math.max(0, until - from)) * BigInt(Math.round(bracket.rate * 100))
+    }
+    return Number((numerator + BigInt(5_000)) / BigInt(10_000))
+}
+
 /**
  * The month's deductions, from the pay before them.
  *
@@ -96,12 +114,19 @@ export interface DeductionLine {
  * a payslip that paid nothing has nothing to withhold. One at 0, or with
  * nothing left for it, prints no line.
  */
-export function deductionLines(baseMinor: Minor, rules: PayrollDeductionRule[]): DeductionLine[] {
+export function deductionLines(baseMinor: Minor, rules: PayrollDeductionRule[], scale: (amount: Minor) => Minor = amount => amount): DeductionLine[] {
     let left = Math.max(0, baseMinor)
     const lines: DeductionLine[] = []
     for (const rule of orderedDeductions(rules)) {
         if (left <= 0) break
-        const wanted = rule.basis === "PERCENT" ? percentOf(baseMinor, rule.value) : toMinor(rule.value)
+        let wanted: Minor
+        if (rule.basis === "AMOUNT") wanted = toMinor(rule.value)
+        else if (rule.kind === "INCOME_TAX" && rule.calculation && "brackets" in rule.calculation) {
+            wanted = progressiveTax(baseMinor, rule.calculation.brackets, scale)
+        } else if (rule.kind === "SOCIAL_INSURANCE" && rule.calculation && "insuredWage" in rule.calculation) {
+            const { min, max } = rule.calculation.insuredWage
+            wanted = percentOf(Math.min(scale(toMinor(max)), Math.max(scale(toMinor(min)), baseMinor)), rule.value)
+        } else wanted = percentOf(baseMinor, rule.value)
         const amountMinor = Math.min(wanted, left)
         if (amountMinor <= 0) continue
         left -= amountMinor
@@ -156,17 +181,30 @@ export interface DeductionDraft {
 export interface DeductionsDraft {
     incomeTax: string
     socialInsurance: string
+    taxBrackets?: TaxBracket<string>[]
+    insuredWage?: InsuredWage<string>
     more: DeductionDraft[]
+}
+
+export interface DeductionsView {
+    incomeTax: number
+    socialInsurance: number
+    taxBrackets?: TaxBracket[]
+    insuredWage?: InsuredWage
+    more: { id: string; name: string; basis: PayrollDeductionBasis; value: number }[]
 }
 
 export type DeductionErrorKey =
     | "deduction_percent_invalid" | "deduction_amount_invalid"
     | "deduction_name_required" | "deduction_name_too_long" | "deduction_name_taken"
     | "deduction_too_many"
+    | "deduction_brackets_order" | "deduction_brackets_count" | "deduction_insured_wage_invalid"
 
 export interface DeductionErrors {
     incomeTax?: DeductionErrorKey
     socialInsurance?: DeductionErrorKey
+    taxBrackets?: DeductionErrorKey
+    insuredWage?: DeductionErrorKey
     /** By the deduction's place on the card. */
     more?: Record<number, { name?: DeductionErrorKey; value?: DeductionErrorKey }>
     moreCount?: DeductionErrorKey
@@ -196,6 +234,36 @@ export function validAmount(text: string): boolean {
     return AMOUNT.test(figure(text))
 }
 
+function bracketsValid(brackets: TaxBracket<string>[]): boolean {
+    return brackets.every(({ from, rate }, i) => validAmount(from) && validPercent(rate)
+        && (i === 0 ? Number(figure(from)) === 0 : Number(figure(from)) > Number(figure(brackets[i - 1].from))))
+}
+
+function insuredWageValid({ min, max }: InsuredWage<string>): boolean {
+    return validAmount(min) && validAmount(max) && Number(figure(max)) > 0 && Number(figure(min)) <= Number(figure(max))
+}
+
+/** Read optional calculation settings from current rows and approved snapshots. */
+export function deductionCalculationOf(kind: PayrollDeductionKind, value: unknown): DeductionCalculation | undefined {
+    if (!value || typeof value !== "object") return undefined
+    if (kind === "INCOME_TAX" && "brackets" in value && Array.isArray(value.brackets)) {
+        const rows = value.brackets as TaxBracket[]
+        if (rows.length > 0 && rows.length <= MAX_TAX_BRACKETS
+            && rows.every(row => typeof row?.from === "number" && typeof row?.rate === "number")
+            && bracketsValid(rows.map(({ from, rate }) => ({ from: String(from), rate: String(rate) })))) {
+            return { brackets: rows.map(({ from, rate }) => ({ from, rate })) }
+        }
+    }
+    if (kind === "SOCIAL_INSURANCE" && "insuredWage" in value) {
+        const limits = value.insuredWage as InsuredWage | null | undefined
+        if (typeof limits?.min === "number" && typeof limits.max === "number"
+            && insuredWageValid({ min: String(limits.min), max: String(limits.max) })) {
+            return { insuredWage: { min: limits.min, max: limits.max } }
+        }
+    }
+    return undefined
+}
+
 /** Two names are the same ignoring capitals and the spaces around them. */
 export const sameDeductionName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -209,6 +277,10 @@ export function deductionErrors(draft: DeductionsDraft): DeductionErrors {
     const errors: DeductionErrors = {}
     if (!validPercent(draft.incomeTax)) errors.incomeTax = "deduction_percent_invalid"
     if (!validPercent(draft.socialInsurance)) errors.socialInsurance = "deduction_percent_invalid"
+    if (draft.taxBrackets && draft.taxBrackets.length > MAX_TAX_BRACKETS) errors.taxBrackets = "deduction_brackets_count"
+    else if (draft.taxBrackets && !bracketsValid(draft.taxBrackets)) errors.taxBrackets = "deduction_brackets_order"
+    if (draft.insuredWage && (figure(draft.insuredWage.min) || figure(draft.insuredWage.max))
+        && !insuredWageValid(draft.insuredWage)) errors.insuredWage = "deduction_insured_wage_invalid"
     if (draft.more.length > MAX_MORE_DEDUCTIONS) {
         errors.moreCount = "deduction_too_many"
         return errors
@@ -244,6 +316,10 @@ export function deductionsKept(stored: unknown): PayrollDeductionRule[] {
         && ["INCOME_TAX", "SOCIAL_INSURANCE", "OTHER"].includes((r as PayrollDeductionRule).kind)
         && ["PERCENT", "AMOUNT"].includes((r as PayrollDeductionRule).basis)
         && typeof (r as PayrollDeductionRule).value === "number")
+        .map(({ calculation, ...rule }) => {
+            const kept = deductionCalculationOf(rule.kind, calculation)
+            return kept ? { ...rule, calculation: kept } : rule
+        })
 }
 
 /**
@@ -272,7 +348,11 @@ export function rulesFor(rules: PayrollDeductionRule[], settings: PersonDeductio
         const s = set.get(rule.id)
         if (!s) return [rule]
         if (s.mode === "NONE") return []
-        return [{ ...rule, value: s.value ?? 0 }]
+        // A person's own income tax remains the flat rate entered on their card.
+        // Their own insurance rate still applies to the company's insured wage.
+        const applied = { ...rule, value: s.value ?? 0 }
+        if (rule.kind === "INCOME_TAX") delete applied.calculation
+        return [applied]
     })
 }
 
@@ -299,6 +379,7 @@ export interface PersonDeductionRow {
     basis: PayrollDeductionBasis
     /** The company's figure. */
     company: number
+    calculation?: DeductionCalculation
     mode: PersonDeductionMode
     /** Their own, for OWN. */
     value: number | null

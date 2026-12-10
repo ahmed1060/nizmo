@@ -3745,6 +3745,28 @@ tbody + tbody .ui-doc-group-row th {
   }
 }
 
+/* Connection status (§5.5): stays above the app's sticky controls. */
+.ui-connection-region {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10003;
+}
+.ui-connection-banner {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-fg);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.ui-connection-banner[data-tone="good"] {
+  background: var(--status-good-bg);
+  color: var(--status-good-fg);
+}
+@media print {
+  .ui-connection-region { display: none; }
+}
+
 /* ── Toast (§5.5) ── */
 /* A few words on what an action did, at the screen's top end corner: over
    every dialog, the code a high-risk action asks for (10001) included,
@@ -3754,13 +3776,13 @@ tbody + tbody .ui-doc-group-row th {
    where there's no toast. */
 .ui-toasts {
   position: fixed;
-  inset-block-start: var(--space-4);
+  inset-block-start: calc(var(--space-4) + var(--connection-banner-height, 0px));
   inset-inline-end: var(--space-4);
   z-index: 10002;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-block-size: calc(100dvh - 2 * var(--space-4));
+  max-block-size: calc(100dvh - 2 * var(--space-4) - var(--connection-banner-height, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: none;
@@ -5977,15 +5999,15 @@ a.ui-donut-row:focus-visible {
    width. */
 .ui-side-bar {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: var(--connection-banner-height, 0px);
   align-self: flex-start;
   flex: none;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   inline-size: 248px;
-  block-size: 100vh;
-  block-size: 100dvh;
+  block-size: calc(100vh - var(--connection-banner-height, 0px));
+  block-size: calc(100dvh - var(--connection-banner-height, 0px));
   padding: var(--space-4) var(--space-3);
   background: var(--panel);
   border-inline-end: 1px solid var(--rule);
@@ -6149,7 +6171,7 @@ a.ui-donut-row:focus-visible {
 @media (max-width: 1023px) {
   .ui-side-bar {
     position: fixed;
-    inset-block: 0;
+    inset-block: var(--connection-banner-height, 0px) 0;
     inset-inline-start: 0;
     align-self: stretch;
     z-index: 50;
@@ -6290,7 +6312,7 @@ a.ui-donut-row:focus-visible {
    bar inside it moves in from the edges, as glass, once the page scrolls. */
 .ui-topbar-frame {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: var(--connection-banner-height, 0px);
   z-index: 40;
   block-size: 60px;
 }
@@ -6898,7 +6920,7 @@ a.ui-notice:focus-visible {
    account menu, with its phone rules (.ui-topbar), here as there. */
 .ui-topbar.ui-portal-topbar {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: var(--connection-banner-height, 0px);
   inset-inline: auto;
   z-index: 40;
   gap: var(--space-3);

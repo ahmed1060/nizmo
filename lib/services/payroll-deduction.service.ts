@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import {
-    deductionErrors, figure, type DeductionErrors, type DeductionsDraft, type PayrollDeductionBasis, type PayrollDeductionRule,
+    deductionCalculationOf, deductionErrors, figure, type DeductionCalculation, type DeductionErrors, type DeductionsDraft,
+    type DeductionsView, type PayrollDeductionBasis, type PayrollDeductionRule,
 } from "@/lib/payroll-deductions"
 
 /**
@@ -12,12 +13,6 @@ import {
  * payslip keeps its lines, so nothing here reaches a month already
  * approved, whatever is changed or removed.
  */
-
-export interface DeductionsView {
-    incomeTax: number
-    socialInsurance: number
-    more: { id: string; name: string; basis: PayrollDeductionBasis; value: number }[]
-}
 
 /** Refused, with what's wrong under each field, as the card says it. */
 export class DeductionsInvalid extends Error {
@@ -41,15 +36,25 @@ export class PayrollDeductionService {
             // holding the company and compares (LATER_CHANGES_PLAN.md §7.12, step 9c).
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         })
-        return rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, basis: r.basis, value: Number(r.value), sortOrder: r.sortOrder }))
+        return rows.map(r => {
+            const calculation = deductionCalculationOf(r.kind, r.calculation)
+            return {
+                id: r.id, kind: r.kind, name: r.name, basis: r.basis, value: Number(r.value), sortOrder: r.sortOrder,
+                ...(calculation && { calculation }),
+            }
+        })
     }
 
     /** What the card shows: 0 for one never set. */
     static async view(companyId: string, db: Prisma.TransactionClient = prisma): Promise<DeductionsView> {
         const rules = await this.rules(companyId, db)
+        const tax = rules.find(r => r.kind === "INCOME_TAX")
+        const insurance = rules.find(r => r.kind === "SOCIAL_INSURANCE")
         return {
-            incomeTax: rules.find(r => r.kind === "INCOME_TAX")?.value ?? 0,
-            socialInsurance: rules.find(r => r.kind === "SOCIAL_INSURANCE")?.value ?? 0,
+            incomeTax: tax?.value ?? 0,
+            socialInsurance: insurance?.value ?? 0,
+            ...(tax?.calculation && "brackets" in tax.calculation && { taxBrackets: tax.calculation.brackets }),
+            ...(insurance?.calculation && "insuredWage" in insurance.calculation && { insuredWage: insurance.calculation.insuredWage }),
             more: rules.filter(r => r.kind === "OTHER").map(r => ({ id: r.id, name: r.name ?? "", basis: r.basis, value: r.value })),
         }
     }
@@ -69,12 +74,23 @@ export class PayrollDeductionService {
             // add the same name or leave a deduction the other removed.
             await tx.$executeRaw`SELECT 1 FROM "Company" WHERE id = ${companyId} FOR UPDATE`
             const before = await this.view(companyId, tx)
+            // Older callers omit the fields. An empty list or empty limits
+            // explicitly return that deduction to the flat calculation.
+            const brackets = draft.taxBrackets?.map(({ from, rate }) => ({ from: Number(figure(from)), rate: Number(figure(rate)) })) ?? before.taxBrackets
+            const limits = draft.insuredWage === undefined ? before.insuredWage
+                : figure(draft.insuredWage.max) ? { min: Number(figure(draft.insuredWage.min)), max: Number(figure(draft.insuredWage.max)) } : undefined
+            const taxCalculation: DeductionCalculation | undefined = brackets?.length ? { brackets } : undefined
+            const insuranceCalculation: DeductionCalculation | undefined = limits ? { insuredWage: limits } : undefined
 
-            for (const [kind, text] of [["INCOME_TAX", draft.incomeTax], ["SOCIAL_INSURANCE", draft.socialInsurance]] as const) {
+            for (const [kind, text, calculation] of [
+                ["INCOME_TAX", draft.incomeTax, taxCalculation],
+                ["SOCIAL_INSURANCE", draft.socialInsurance, insuranceCalculation],
+            ] as const) {
                 const value = new Prisma.Decimal(figure(text))
                 const existing = await tx.payrollDeduction.findFirst({ where: { companyId, kind } })
-                if (existing) await tx.payrollDeduction.update({ where: { id: existing.id }, data: { value } })
-                else if (!value.isZero()) await tx.payrollDeduction.create({ data: { companyId, kind, basis: "PERCENT", value } })
+                const data = { value, calculation: calculation ?? Prisma.DbNull }
+                if (existing) await tx.payrollDeduction.update({ where: { id: existing.id }, data })
+                else if (!value.isZero() || calculation) await tx.payrollDeduction.create({ data: { companyId, kind, basis: "PERCENT", ...data } })
             }
 
             const kept = new Set(before.more.map(m => m.id))
@@ -101,6 +117,11 @@ export class PayrollDeductionService {
         const changes: Record<string, { old: unknown; new: unknown }> = {}
         if (before.incomeTax !== after.incomeTax) changes.incomeTax = { old: before.incomeTax, new: after.incomeTax }
         if (before.socialInsurance !== after.socialInsurance) changes.socialInsurance = { old: before.socialInsurance, new: after.socialInsurance }
+        const taxBands = (view: DeductionsView) => (view.taxBrackets ?? []).map(({ from, rate }) => `${from}: ${rate}%`)
+        const oldBands = taxBands(before), newBands = taxBands(after)
+        if (oldBands.join("\n") !== newBands.join("\n")) changes.payrollTaxBrackets = { old: oldBands, new: newBands }
+        const wage = (view: DeductionsView) => view.insuredWage ? `${view.insuredWage.min}–${view.insuredWage.max}` : null
+        if (wage(before) !== wage(after)) changes.payrollInsuredWage = { old: wage(before), new: wage(after) }
         const was = before.more.map(described), is = after.more.map(described)
         if (was.join("\n") !== is.join("\n")) changes.payrollDeductionsMore = { old: was, new: is }
         if (Object.keys(changes).length > 0) {

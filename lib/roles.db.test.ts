@@ -159,7 +159,7 @@ const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
         : [...rows]
-    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"]]) {
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"], ["obligations.edit_details", "obligations.edit"]]) {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }

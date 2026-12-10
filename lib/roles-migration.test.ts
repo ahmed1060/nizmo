@@ -90,8 +90,9 @@ const GIVEN_TO_HOLDERS = [
 // whoever approves or rejects them (LATER_CHANGES_PLAN.md §7.6); Move
 // obligations along to whoever reassigns them (§7.33, 33c-1); Extend
 // obligations' deadlines to whoever moves them along (§7.34, 34a-1); Extend
-// tasks' deadlines to whoever edits them (34a-2).
-const GIVEN_AT_ITS_SCOPE = ["20270209000001_rate_permissions", "20270217000000_obligation_move_permission", "20270220000000_obligation_extend", "20270221000000_task_extend"].flatMap(name => {
+// tasks' deadlines to whoever edits them (34a-2); Edit obligations to
+// whoever may reassign them (§7.32).
+const GIVEN_AT_ITS_SCOPE = ["20270209000001_rate_permissions", "20270217000000_obligation_move_permission", "20270220000000_obligation_extend", "20270221000000_task_extend", "20270226000000_obligation_edit_details"].flatMap(name => {
     const sql = readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
     const given = [...sql.matchAll(/SELECT g\."roleId", '([a-z_.]+)', g\."scope"\s+FROM "RoleGrant" g WHERE g\."permission" = '([a-z_.]+)'/g)]
     if (given.length === 0) throw new Error(`${name}'s grants weren't found`)

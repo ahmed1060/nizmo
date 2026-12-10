@@ -73,6 +73,29 @@ describe("the days to settle before a month's payroll is approved", () => {
         expect(html).toContain("أكتوبر")
     })
 
+    it("names a pending task check-in and links directly to the task", async () => {
+        const html = await render("days", "en", {
+            count: 1, days: [], byStatus: { INCOMPLETE: 0, TO_CONFIRM: 0 },
+            taskCheckIns: [{ userId: "e1", name: "Ehab One", date: "2026-10-04", taskId: "t1", taskTitle: "Count the stock" }],
+        })
+        expect(html).toContain('href="/dashboard/tasks/t1"')
+        expect(html).toContain("Ehab One")
+        expect(html).toContain("Sun 4 Oct")
+        expect(html).toContain("Count the stock")
+        expect(html).toContain("Task check-in to review")
+    })
+
+    it("shows the task check-in row in Arabic with the employee's Arabic name", async () => {
+        const html = await render("days", "ar", {
+            count: 1, days: [], byStatus: { INCOMPLETE: 0, TO_CONFIRM: 0 },
+            taskCheckIns: [{ userId: "e1", name: "Ehab One", nameAr: "إيهاب واحد", date: "2026-10-04", taskId: "t1", taskTitle: "جرد المخزون" }],
+        })
+        expect(html).toContain('href="/dashboard/tasks/t1"')
+        expect(html).toContain("إيهاب واحد")
+        expect(html).toContain("جرد المخزون")
+        expect(html).toContain(ar.payroll_settle_task_check_in)
+    })
+
     it("says how many more wait of each kind when it lists only some, each opening its own list on the month (review on PR 276)", async () => {
         const more = (n: string, kind: string) => esc(en.payroll_settle_more.replace("{n}", n).replace("{kind}", kind))
         // 51 departures to confirm and 1 punch missing: both listed ones shown, 50 departures left.

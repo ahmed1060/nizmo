@@ -237,7 +237,7 @@ describe("the side bar's look (components/ui/ui.css)", () => {
         // The window's height, its foot in view: aligned to the start, as it is
         // beside the page, a fixed box is only as tall as its content (found in
         // the browser: 955px on a 780px phone).
-        expect(phone).toMatch(/\.ui-side-bar \{[^}]*inset-block: 0;[^}]*align-self: stretch;/)
+        expect(phone).toMatch(/\.ui-side-bar \{[^}]*inset-block: var\(--connection-banner-height, 0px\) 0;[^}]*align-self: stretch;/)
         // Closed, it isn't drawn: neither Tab nor a screen reader goes through it.
         expect(phone).toMatch(/\.ui-side-bar \{[^}]*transform: translateX\(-100%\);[^}]*visibility: hidden;/)
         expect(phone).toMatch(/\[dir="rtl"\] \.ui-side-bar \{\s*transform: translateX\(100%\);\s*\}/)

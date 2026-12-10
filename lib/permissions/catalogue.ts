@@ -170,6 +170,7 @@ export const PERMISSIONS = {
     // permission of their own (LATER_CHANGES_PLAN.md §7.33, 33c-1). Its
     // details don't change once it's made.
     "obligations.create":       { code: 75, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"], lessWithout: ["clients.view"] },
+    "obligations.edit_details": { code: 109, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"], lessWithout: ["clients.view"] },
     "obligations.edit":         { code: 76, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     "obligations.move":         { code: 104, module: "OBLIGATIONS", scopes: TEAM_OR_COMPANY, implies: ["obligations.view"] },
     // Extending one's deadline once it has passed (LATER_CHANGES_PLAN.md §7.34, 34a-1).
@@ -472,8 +473,9 @@ export type Permission = keyof typeof PERMISSIONS
  * its own migration gives every role holding obligations.move, at its scope.
  * 24: tasks.extend (code 106, LATER_CHANGES_PLAN.md §7.34, 34a-2), which its
  * own migration gives every role holding tasks.edit, at its scope.
+ * 25: obligations.edit_details (109, §7.32), copied from obligations.edit.
  */
-export const CATALOGUE_VERSION = 24
+export const CATALOGUE_VERSION = 25
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

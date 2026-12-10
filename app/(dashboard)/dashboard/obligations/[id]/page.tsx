@@ -6,10 +6,11 @@ import AccessDenied from "@/components/AccessDenied"
 import { accountRefusal } from "@/lib/account-refusal"
 import ObligationDetailClient, { ObligationNotFound } from "./client"
 import { RatingService } from "@/lib/services/rating.service"
+import { canEditObligationDetails, obligationDetailsEditable } from "@/lib/obligation-edit"
 import { ObligationService } from "@/lib/services/obligation.service"
 import { ObligationCommentService, ObligationHistoryService } from "@/lib/services/obligation-comment.service"
 
-export default async function ObligationDetailPage(props: { params: Promise<{ id: string }> }) {
+export default async function ObligationDetailPage(props: { params: Promise<{ id: string }>; searchParams?: Promise<{ edit?: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
     // promises rather than plain objects, so they are awaited here and
     // the rest of the function reads them exactly as it did before.
@@ -82,6 +83,9 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
 
     // eslint-disable-next-line react-hooks/purity -- server-rendered once per request
     const now = Date.now()
+    // Why the edit page sent it back here: changed meanwhile, or decided (review on PR 490).
+    const editParam = (await props.searchParams)?.edit
+    const editNote = editParam === "changed" || editParam === "closed" ? editParam : null
     return <ObligationDetailClient
         obligation={obligation}
         now={now}
@@ -99,5 +103,7 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         // Its history beside them (33d-2), for the same people.
         history={await ObligationHistoryService.list(obligation.id, session).catch(() => null)}
         moreTimeAsked={moreTimeAsked}
+        mayEditDetails={!!session && obligationDetailsEditable(obligation.status) && canEditObligationDetails(session.user, obligation)}
+        editNote={editNote}
     />
 }

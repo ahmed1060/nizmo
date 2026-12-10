@@ -89,6 +89,82 @@ describe.skipIf(!ADMIN_URL)("extending an obligation's deadline, in Postgres", (
         await a.end()
     })
 
+    it("edits the details once for a team's obligation, audits the changes and tells its assignees", async () => {
+        const id = "edit-details"
+        await put(id, inDays(10))
+        const row = await prisma.obligation.findUniqueOrThrow({ where: { id } })
+        const input = {
+            title: "Updated obligation", description: "Bring the current statements", difficulty: 4,
+            deadline: inDays(15).toISOString(), recurrence: "MONTHLY" as const, updatedAt: row.updatedAt.toISOString(),
+        }
+        await expect(Obligations.editDetails(id, input, EHAB)).rejects.toThrow("ACCESS_DENIED")
+        await expect(Obligations.editDetails(id, input, XENA)).rejects.toThrow("ACCESS_DENIED")
+        const results = await Promise.allSettled([
+            Obligations.editDetails(id, input, TAREK),
+            Obligations.editDetails(id, { ...input, title: "Stale title" }, TAREK),
+        ])
+        expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1)
+        expect(results.find(result => result.status === "rejected")).toMatchObject({ reason: { message: "OBLIGATION_CHANGED" } })
+        const saved = await prisma.obligation.findUniqueOrThrow({ where: { id } })
+        expect(saved).toMatchObject({ difficulty: 4, recurrence: "MONTHLY", description: input.description, status: "IN_PROGRESS" })
+        expect(await told(id)).toEqual([
+            { userId: "e1", messageKey: "notice_obligation_edited", params: { title: saved.title } },
+            { userId: "e2", messageKey: "notice_obligation_edited", params: { title: saved.title } },
+        ])
+        expect((await db.query(`SELECT "userId", details FROM "AuditLog" WHERE "entityId" = $1 AND action = 'UPDATE_OBLIGATION'`, [id])).rows)
+            .toEqual([{ userId: "t1", details: { changes: expect.objectContaining({
+                title: { from: id, to: saved.title }, difficulty: { from: 0, to: 4 },
+            }) } }])
+        await Obligations.editDetails(id, { ...input, title: saved.title, updatedAt: saved.updatedAt.toISOString() }, AMAL)
+        expect(await told(id)).toHaveLength(2)
+    })
+
+    it("keeps an existing past deadline on a text edit and refuses a settled or out-of-team obligation", async () => {
+        const id = "edit-scope"
+        await put(id, inDays(-2), "IN_PROGRESS", ["e2"])
+        const row = await prisma.obligation.findUniqueOrThrow({ where: { id } })
+        const input = {
+            title: "New name", description: "Made-up text for this obligation", difficulty: row.difficulty,
+            deadline: row.deadline.toISOString(), recurrence: row.recurrence, updatedAt: row.updatedAt.toISOString(),
+        }
+        await expect(Obligations.editDetails(id, input, TAREK)).rejects.toThrow("ACCESS_DENIED")
+        await expect(Obligations.editDetails(id, { ...input, deadline: inDays(-1).toISOString() }, AMAL)).rejects.toThrow("DEADLINE_TOO_SOON")
+        const saved = await Obligations.editDetails(id, input, AMAL)
+        const closed = await prisma.obligation.update({ where: { id }, data: { status: "APPROVED" } })
+        // Decided while the form was open: the form's version is stale too, but it's closed that's said (Codex review on PR 511).
+        await expect(Obligations.editDetails(id, { ...input, updatedAt: saved.updatedAt.toISOString() }, AMAL)).rejects.toThrow("OBLIGATION_DETAILS_LOCKED")
+        await expect(Obligations.editDetails(id, { ...input, updatedAt: closed.updatedAt.toISOString() }, AMAL)).rejects.toThrow("OBLIGATION_DETAILS_LOCKED")
+    })
+
+    it("only picks a client in the obligation's company that is still active", async () => {
+        const id = "edit-client"
+        await put(id, inDays(10))
+        await db.query(`INSERT INTO "Client"(id, name, "ownerName", "mobileNumber", "locationName", "companyId", "updatedAt", "archivedAt") VALUES
+            ('edit-k1', 'In use', 'Owner', '01000000001', 'Made up', 'c1', now(), NULL),
+            ('edit-k2', 'Archived', 'Owner', '01000000002', 'Made up', 'c1', now(), now()),
+            ('edit-k3', 'Other company', 'Owner', '01000000003', 'Made up', 'c2', now(), NULL)`)
+        const row = await prisma.obligation.findUniqueOrThrow({ where: { id } })
+        const input = {
+            title: "New client", description: "Bring the current statements", difficulty: row.difficulty,
+            deadline: row.deadline.toISOString(), recurrence: row.recurrence, updatedAt: row.updatedAt.toISOString(),
+        }
+        await expect(Obligations.editDetails(id, { ...input, clientId: "edit-k3" }, AMAL)).rejects.toThrow("CROSS_COMPANY_CLIENT_FORBIDDEN")
+        await expect(Obligations.editDetails(id, { ...input, clientId: "edit-k2" }, AMAL)).rejects.toThrow("CLIENT_ARCHIVED")
+        const linked = await Obligations.editDetails(id, { ...input, clientId: "edit-k1" }, AMAL)
+        expect((await prisma.obligation.findUniqueOrThrow({ where: { id } })).clientId).toBe("edit-k1")
+        await Obligations.editDetails(id, { ...input, updatedAt: linked.updatedAt.toISOString(), clientId: null }, AMAL)
+        expect((await prisma.obligation.findUniqueOrThrow({ where: { id } })).clientId).toBeNull()
+    })
+
+    it("copies edit details from Reassign obligations at each existing scope", async () => {
+        const { rows } = await db.query(`
+            SELECT g.scope AS original, e.scope AS added FROM "RoleGrant" g
+            LEFT JOIN "RoleGrant" e ON g."roleId" = e."roleId" AND e.permission = 'obligations.edit_details'
+            WHERE g.permission = 'obligations.edit'`)
+        expect(rows.length).toBeGreaterThan(0)
+        expect(rows.every(r => r.original === r.added)).toBe(true)
+    })
+
     it("extends one past its deadline by the days asked, from today at the deadline's time, keeping the deadline", async () => {
         const deadline = new Date(Date.now() - 2 * 86_400_000)
         await put("late", deadline)
