@@ -5058,7 +5058,7 @@ export const en = {
         notice_subscription_expiring_operator: "Subscription for {company} will expire in {days} day(s) ({date}).",
         notice_subscription_expiring: "Your subscription expires in {days} day(s) ({date}). Please renew to avoid interruption.",
         notice_access_review_ready: "An access review is ready: {count} lines to confirm.",
-        notice_task_check_in_counted: "Your check-in on {title} counted as your attendance on {date}, at {time}.",
+        notice_task_check_in_counted: "Your check-in on \"{title}\" counted as your attendance on {date}, at {time}.",
         notice_task_assigned: "You have been assigned a new task: {title}",
         notice_task_updated: "Task \"{title}\" updated by {role} {name}.",
         notice_task_submitted: "Task \"{title}\" has been submitted by {name}",

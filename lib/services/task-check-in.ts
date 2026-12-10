@@ -165,7 +165,7 @@ export async function syncTaskCheckIns(
                 if (!entry || !keys.has(punch.key)) continue
                 await NotificationService.notify(punch.userId, "TASK_CHECK_IN_COUNTED", {
                     key: "notice_task_check_in_counted",
-                    params: { title: task.title, date: { date: punch.local.slice(0, 10) }, time: punch.local.slice(11, 16) },
+                    params: { title: task.title, date: { date: punch.local.slice(0, 10) }, time: { time: punch.local.slice(11, 16) } },
                 }, task.id, tx)
                 entry.attendanceNotified = true
                 told = true

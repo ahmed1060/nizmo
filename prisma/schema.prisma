@@ -815,6 +815,7 @@ model Task {
   // single-column index can only serve one side of that filter per scan.
   @@index([companyId, status])
   @@index([companyId, deadline])
+  @@index([comments(ops: JsonbPathOps)], type: Gin)
 }
 
 // A notification is addressed to exactly one recipient, and a recipient is

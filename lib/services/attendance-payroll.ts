@@ -114,6 +114,7 @@ async function pendingTaskCheckIns(db: Db, companyId: string, period: Period, us
         LEFT JOIN "AttendancePunch" p ON p."companyId" = t."companyId" AND p.source = 'TASK'
             AND p."sourceKey" = t.id || ':' || (c.value->>'date')
         WHERE t."companyId" = ${companyId}
+            AND t.comments @> '[{"type":"LOCATION_ADDED","attendance":true}]'::jsonb
             AND c.value @> '{"type":"LOCATION_ADDED","attendance":true}'::jsonb
             AND (c.value->>'authorId') = ANY(${userIds}::text[])
             AND COALESCE(c.value->>'verificationStatus', 'UNVERIFIED') = 'UNVERIFIED'

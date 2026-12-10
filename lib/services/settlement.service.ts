@@ -84,7 +84,7 @@ export class SettlementService {
         const after = { from: addDays(period.to, 1), to: lastWorkingDay }
         // Nor while one of those days waits on a decision, as a payroll waits on its days: what's
         // undecided counts nothing, and nothing decides it once this is made (Codex review on PR 430).
-        const waiting = await daysToSettle(db, companyId, after, [userId], 1, false)
+        const waiting = await daysToSettle(db, companyId, after, [userId], 1)
         if (waiting.count + Object.values(waiting.requests).reduce((a, b) => a + b, 0) > 0) throw new Error("ATTENDANCE_PENDING")
         // Nor a day a later payroll already paid them for, approved before their contract's end was recorded:
         // one it froze, where it has their payslip, is that payroll's (Codex review on PR 430).
