@@ -322,17 +322,37 @@ describe.skipIf(!ADMIN_URL)("the attendance calendar, in Postgres", () => {
             expect((await Calendar.calendar("c2", 2026)).companyWorkWeeks).toEqual([])
         })
 
-        it("resaves effective and future versions while their payroll is open", async () => {
+        it("lets the change saved last win from its date on, while payroll is open (§7.41)", async () => {
             const today = await Calendar.today("c1")
             const later = addDays(today, 40)
             const [current] = await Policy.versions("c1")
+            const dates = async () => (await Policy.versions("c1")).map(v => v.effectiveFrom)
             const next = await Policy.saveVersion("c1", { effectiveFrom: later, body: SIX_DAY_FACTORY }, "a1")
             const editedNext = await Policy.saveVersion("c1", { effectiveFrom: later, body: { ...SIX_DAY_FACTORY, absence: { multiplier: 1.5 } } }, "a1")
-            const editedCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: SIX_DAY_FACTORY }, "a1")
-            const restoredCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: STANDARD_OFFICE }, "a1")
             expect(editedNext.id).toBe(next.id)
+
+            // B from +10, C from +20, then D from +15: D replaces C and keeps B.
+            await Policy.saveVersion("c1", { effectiveFrom: addDays(later, 10), body: STANDARD_OFFICE }, "a1")
+            const c = await Policy.saveVersion("c1", { effectiveFrom: addDays(later, 20), body: SIX_DAY_FACTORY }, "a1")
+            await Policy.saveVersion("c1", { effectiveFrom: addDays(later, 15), body: STANDARD_OFFICE }, "a1")
+            expect(await dates()).toEqual([today, later, addDays(later, 10), addDays(later, 15)])
+            const { rows: [gone] } = await db.query(`SELECT action, details FROM "AuditLog" WHERE "entityId" = $1 AND action = 'DELETE_ATTENDANCE_POLICY'`, [c.id])
+            expect(gone.details).toMatchObject({ effectiveFrom: addDays(later, 20), replacedFrom: addDays(later, 15), rules: c.body })
+
+            // Saved again on an earlier date: everything after it goes.
+            await Policy.saveVersion("c1", { effectiveFrom: later, body: { ...SIX_DAY_FACTORY, absence: { multiplier: 1.5 } } }, "a1")
+            expect(await dates()).toEqual([today, later])
+
+            // The version in force, changed on its own date: it stays, the rest goes, and the entry keeps before and after.
+            const editedCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: SIX_DAY_FACTORY }, "a1")
             expect(editedCurrent).toMatchObject({ id: current.id, body: { lateness: { graceMinutes: 5 } } })
+            expect(await dates()).toEqual([today])
+            const { rows: [update] } = await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" = $1 AND action = 'UPDATE_ATTENDANCE_POLICY' ORDER BY "createdAt" DESC LIMIT 1`, [current.id])
+            expect(update.details).toMatchObject({ effectiveFrom: today, before: { lateness: { graceMinutes: 15 } }, after: { lateness: { graceMinutes: 5 } }, replaced: [later] })
+
+            const restoredCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: STANDARD_OFFICE }, "a1")
             expect(restoredCurrent).toMatchObject({ id: current.id, body: { lateness: { graceMinutes: 15 } } })
+            await Policy.saveVersion("c1", { effectiveFrom: later, body: { ...SIX_DAY_FACTORY, absence: { multiplier: 1.5 } } }, "a1")
             const versions = await Policy.versions("c1")
             expect(versions.map(v => [v.effectiveFrom, v.body.absence.multiplier])).toEqual([[today, 1], [later, 1.5]])
         })

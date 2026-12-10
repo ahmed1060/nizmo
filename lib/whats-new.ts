@@ -10,6 +10,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-10",
+        en: "The attendance policy can be changed from any day whose payroll is still open. The change saved last applies from its date on, and the form says which changes it replaces.",
+        ar: "يمكن تغيير سياسة الحضور من أي يوم لم تُعتمد رواتبه بعد. يسري التغيير المحفوظ أخيرًا من تاريخه فصاعدًا، ويذكر النموذج التغييرات التي يحل محلها.",
+    },
+    {
+        on: "2026-12-10",
         en: "My costs shows, above Task costs, what's still to be paid back and what was recorded this month.",
         ar: "تعرض صفحة «تكاليفي» أعلى تكاليف المهام ما لم يُرد بعد وما سُجّل هذا الشهر.",
     },

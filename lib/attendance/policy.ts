@@ -344,6 +344,15 @@ export function policyOn(versions: readonly PolicyVersion[], date: string): Poli
     return best
 }
 
+/**
+ * The versions a change saved from a date replaces: the one on that date and
+ * every later one, as the change saved last wins from its date on
+ * (LATER_CHANGES_PLAN.md §7.41). Oldest first.
+ */
+export function replacedFrom(versions: readonly Pick<PolicyVersion, "effectiveFrom">[], date: string): string[] {
+    return versions.map(v => v.effectiveFrom).filter(d => d >= date).sort()
+}
+
 /** The company's work week on a date: its policy's, or Sunday to Thursday before it has one. */
 export function workWeekOn(versions: readonly PolicyVersion[], date: string): number[] {
     return [...(policyOn(versions, date)?.body.workWeek ?? DEFAULT_WORK_WEEK)]

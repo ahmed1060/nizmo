@@ -65,8 +65,10 @@ export class AttendancePolicyService {
     }
 
     /**
-     * Saves a new version or updates the version on that date while the
-     * affected payroll periods are open.
+     * Saves a change from a date. The change saved last wins from its date on
+     * (LATER_CHANGES_PLAN.md §7.41): it replaces the version on that date and
+     * every later one, while no day from that date is in an approved or paid
+     * payroll month.
      */
     static async saveVersion(
         companyId: string,
@@ -91,21 +93,40 @@ export class AttendancePolicyService {
             // Payroll approval holds this row FOR SHARE while it rebuilds and
             // freezes attendance. Wait for that approval before checking the span.
             await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR NO KEY UPDATE`
-            const dates = await otherDates(tx, companyId, input.effectiveFrom)
-            await AttendanceCalendarService.assertSpanUnlocked(companyId, spanOf(dates, input.effectiveFrom), tx)
+            await serialize(tx, `policy:${companyId}`)
+            // The change saved last wins from its date on (LATER_CHANGES_PLAN.md
+            // §7.41): it replaces the version on that date and every later one,
+            // so it governs from its date with no end, and all of that must be open.
+            await AttendanceCalendarService.assertSpanUnlocked(companyId, { from: input.effectiveFrom, until: null }, tx)
             const key = { companyId_effectiveFrom: { companyId, effectiveFrom: DATE_ONLY(input.effectiveFrom) } }
             const existing = await tx.attendancePolicy.findUnique({ where: key })
             const template = input.appliedTemplateId
                 ? await tx.policyTemplate.findUnique({ where: { id: input.appliedTemplateId }, select: { id: true, name: true } })
                 : null
             if (input.appliedTemplateId && !template) fail("TEMPLATE_NOT_FOUND")
+            const later = await tx.attendancePolicy.findMany({
+                where: { companyId, effectiveFrom: { gt: DATE_ONLY(input.effectiveFrom) } }, orderBy: { effectiveFrom: "asc" },
+            })
+            const actor = await actorOf(tx, actorId)
+            for (const gone of later) {
+                await tx.attendancePolicy.delete({ where: { id: gone.id } })
+                await AuditLogService.log("DELETE_ATTENDANCE_POLICY", "ATTENDANCE_POLICY", gone.id, {
+                    tx, ...actor,
+                    details: { companyId, effectiveFrom: toDateString(gone.effectiveFrom), replacedFrom: input.effectiveFrom, rules: gone.body as Prisma.InputJsonValue },
+                })
+            }
             const data = { body: body as Prisma.InputJsonValue, appliedTemplateId: template?.id ?? null, createdById: actorId }
             const saved = existing
                 ? await tx.attendancePolicy.update({ where: key, data })
                 : await tx.attendancePolicy.create({ data: { companyId, effectiveFrom: DATE_ONLY(input.effectiveFrom), ...data } })
             await AuditLogService.log(existing ? "UPDATE_ATTENDANCE_POLICY" : "CREATE_ATTENDANCE_POLICY", "ATTENDANCE_POLICY", saved.id, {
-                tx, ...(await actorOf(tx, actorId)),
-                details: { companyId, effectiveFrom: input.effectiveFrom, ...(template ? { template: template.name } : {}) },
+                tx, ...actor,
+                details: {
+                    companyId, effectiveFrom: input.effectiveFrom, ...(template ? { template: template.name } : {}),
+                    ...(existing ? { before: existing.body as Prisma.InputJsonValue } : {}),
+                    after: body as Prisma.InputJsonValue,
+                    ...(later.length > 0 ? { replaced: later.map(v => toDateString(v.effectiveFrom)) } : {}),
+                },
             })
             return { id: saved.id, effectiveFrom: input.effectiveFrom, body }
         }, { timeout: 150_000 }) // Payroll approval can hold the lock for up to 120 seconds.
