@@ -4291,6 +4291,31 @@ Edit clients without it can edit a client but never sees the picker.
    screen and in the access report.
 6. **Order:** after the Codex PRs now open are reviewed.
 
+### 7.44 What's new in two versions (Decided)
+
+The owner, 10 December: "i want 2 versions of what is new - 1 for the
+superadmins and the other for the ends users", and "i do not want to mention
+the multitenant details to the end users like it appears now".
+
+**Decided (the owner, 10 December):**
+- **Two versions only:** one for everyone, one for the Super Admin. No
+  separate view for a company's admins.
+- **For everyone:** plain words about what people do and see. No companies,
+  no switches a company turns on, nothing about how Nizmo keeps companies
+  apart; that goes in the Super Admin's entries.
+- **For the Super Admin:** the entries for everyone and the Super Admin's
+  own, each with its PR numbers and the technical detail: migrations,
+  permissions and who was given them, company switches and their defaults.
+  Marked with a "Super Admin" badge, with radio buttons to show all, the
+  entries for everyone, or the Super Admin's.
+- **Always shown to the Super Admin,** even with "Show what's new" off.
+- **Kept on the server:** the Super Admin's entries are sent by
+  `/api/version` only to a signed-in Super Admin, and never reach the
+  sign-in page or anyone else's browser.
+- **From now on,** each PR adds its line for everyone, the Super Admin, or
+  both, and each review checks for it. The Super Admin's entries are filled
+  in from 30 November.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5637,3 +5662,4 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.27, at the owner's question: What's new had no entry after 30 November, though every change people can see adds one with itself. The missing entries, 1 to 10 December, are added, and each PR's review now checks for its entry.
 - **2026-12-10:** The owner: the note handed in with a task's work may be up to 10,000 characters, up from 500, on the form and on the server. Obligations have no hand-in note, so nothing changes there.
 - **2026-12-10:** §7.37, after reviewing #496 (the owner asked for the fixes): the English notice quotes the work's title, "{title}" was sent back to In progress, as the other task notices do, and What's new has its entry.
+- **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
