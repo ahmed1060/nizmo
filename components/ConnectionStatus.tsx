@@ -47,7 +47,7 @@ export default function ConnectionStatus() {
     useEffect(() => {
         const warn = (event: Event) => {
             const failure = (event as CustomEvent<OfflineWrite>).detail
-            showToast(t(failure === 'not-sent' ? 'connection_save_offline' : 'connection_save_unconfirmed'), 'error')
+            showToast(t(failure === 'not-sent' ? 'connection_save_offline' : 'connection_save_unconfirmed'), 'error', { connection: true })
         }
         window.addEventListener(OFFLINE_WRITE_EVENT, warn)
         return () => window.removeEventListener(OFFLINE_WRITE_EVENT, warn)
