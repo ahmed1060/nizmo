@@ -437,10 +437,12 @@ decides which of its people can.
 ### 6.1 Effective dating
 
 A policy is a series of versions. Saving asks **"from when?"** and offers a
-suggested date, "from today", and a custom date. Saving on a date with an
-existing version updates that version, including after its effective date.
-Each `AttendanceDay` records the version it was measured against. A save is
-blocked if any payroll period the version governs is approved or paid.
+suggested date, "from today", and a custom date. The change saved last wins
+from its date on (`LATER_CHANGES_PLAN.md` §7.41): it replaces the version on
+that date and every later one, including one already in force, and the form
+names what it replaces. Each `AttendanceDay` records the version it was
+measured against. A save is blocked if any day from its date on is in a
+payroll period that is approved or paid.
 
 ### 6.2 Work week
 
