@@ -33,10 +33,19 @@ async function heldWork(tx: Prisma.TransactionClient, kind: WorkKind, id: string
     // Held while it's rated, so two raters can't both rate it, nor its status move meanwhile.
     if (kind === "TASK") await tx.$executeRaw`SELECT 1 FROM "Task" WHERE id = ${id} FOR UPDATE`
     else await tx.$executeRaw`SELECT 1 FROM "Obligation" WHERE id = ${id} FOR UPDATE`
-    const select = { companyId: true, status: true, title: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
+    const select = { companyId: true, status: true, title: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
     return kind === "TASK"
         ? await tx.task.findUnique({ where: { id }, select })
         : await tx.obligation.findUnique({ where: { id }, select })
+}
+
+/** Legacy ratings completed the work at the moment the rating was given. */
+export function workCompletedIn(period: { gte: Date; lt: Date }): Prisma.WorkRatingWhereInput {
+    return { OR: [{ workCompletedAt: period }, { workCompletedAt: null, createdAt: period }] }
+}
+
+function completedUnrated(work: { status: string; completedUnratedAt?: Date | null }) {
+    return !!work.completedUnratedAt && (work.status === "COMPLETED" || work.status === "ARCHIVED")
 }
 
 export class RatingService {
@@ -52,20 +61,20 @@ export class RatingService {
             const work = await heldWork(tx, kind, id)
             if (!work) throw new Error(kind === "TASK" ? "TASK_NOT_FOUND" : "OBLIGATION_NOT_FOUND")
             if (!mayRate(session.user, PERMISSION[kind], work)) throw new Error("RATING_NOT_ALLOWED")
-            if (work.status !== "AWAITING_RATING") throw new Error("RATING_NOT_AWAITING")
+            if (work.status !== "AWAITING_RATING" && !completedUnrated(work)) throw new Error("RATING_NOT_AWAITING")
             const checked = checkRatings(work.assignees.map(a => a.id), sent)
             if (!checked.ok) throw new Error(checked.code)
 
             const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
             await tx.workRating.createMany({
                 // A Super Admin isn't one of the company's people: theirs says when, not who.
-                data: checked.ratings.map(r => ({ ...where, userId: r.userId, points: r.points, tags: r.tags, note: r.note, ratedById: session.user.role === "SUPER_ADMIN" ? null : session.user.id })),
+                data: checked.ratings.map(r => ({ ...where, userId: r.userId, points: r.points, tags: r.tags, note: r.note, workCompletedAt: work.completedUnratedAt, ratedById: session.user.role === "SUPER_ADMIN" ? null : session.user.id })),
             })
             for (const r of checked.ratings) {
                 await tx.user.update({ where: { id: r.userId }, data: { totalDifficultyPoints: { increment: r.points } } })
             }
-            if (kind === "TASK") await tx.task.update({ where: { id }, data: { status: "COMPLETED", lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
-            else await tx.obligation.update({ where: { id }, data: { status: "COMPLETED", lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
+            if (kind === "TASK") await tx.task.update({ where: { id }, data: { status: "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
+            else await tx.obligation.update({ where: { id }, data: { status: work.status === "ARCHIVED" ? "ARCHIVED" : "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
             await tx.ratingLater.deleteMany({ where })
 
             const key: NoticeKey = kind === "TASK" ? "notice_task_rated" : "notice_obligation_rated"
@@ -172,7 +181,7 @@ export class RatingService {
      * who rated and when.
      */
     static async pageFor(kind: WorkKind, id: string, viewer: Actor & { id: string }): Promise<RatingPage | null> {
-        const select = { companyId: true, status: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true } } } as const
+        const select = { companyId: true, status: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true } } } as const
         const work = kind === "TASK"
             ? await prisma.task.findUnique({ where: { id }, select })
             : await prisma.obligation.findUnique({ where: { id }, select })
@@ -180,9 +189,11 @@ export class RatingService {
         const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
         // Whoever may rate it sees everyone's, rated or not yet.
         const may = mayRate(viewer, PERMISSION[kind], work)
-        const rateNow = may && work.status === "AWAITING_RATING"
+        const unrated = completedUnrated(work)
+        const waiting = may && work.status === "AWAITING_RATING"
+        const rateNow = waiting || (may && unrated)
         // The Super Admin never has one: Rate later isn't theirs.
-        const later = rateNow && (await prisma.ratingLater.count({ where: { ...where, userId: viewer.id } })) > 0
+        const later = waiting && (await prisma.ratingLater.count({ where: { ...where, userId: viewer.id } })) > 0
         const rows = await prisma.workRating.findMany({
             where,
             select: { userId: true, points: true, tags: true, note: true, createdAt: true, ratedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
@@ -194,7 +205,10 @@ export class RatingService {
             return shown ? [{ userId: shown.userId, points: shown.points, tags: shown.tags, note: shown.note, createdAt: shown.createdAt.toISOString(), ratedBy: shown.ratedBy }] : []
         })
         // Rate later reminds someone in the company, so it isn't the Super Admin's (review on PR 457).
-        return { mayRate: rateNow, mayDefer: rateNow && viewer.role !== "SUPER_ADMIN", later, ratings }
+        return {
+            mayRate: rateNow, mayDefer: waiting && viewer.role !== "SUPER_ADMIN", later, ratings,
+            ...(unrated && { unrated: true, ownUnrated: work.assignees.some(a => a.id === viewer.id) }),
+        }
     }
 
     /**
@@ -207,10 +221,10 @@ export class RatingService {
         const from = new Date(Date.UTC(year, month - 1, 1) - 86_400_000)
         const to = new Date(Date.UTC(year, month, 1) + 86_400_000)
         const rows = await prisma.workRating.findMany({
-            where: { userId, createdAt: { gte: from, lt: to } },
-            select: { points: true, createdAt: true, taskId: true, obligationId: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
+            where: { userId, ...workCompletedIn({ gte: from, lt: to }) },
+            select: { points: true, createdAt: true, workCompletedAt: true, taskId: true, obligationId: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
         })
-        const month0 = monthOfRatings(rows.map(r => ({ points: r.points, createdAt: r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "", taskId: r.taskId, obligationId: r.obligationId })), year, month, timeZone)
+        const month0 = monthOfRatings(rows.map(r => ({ points: r.points, createdAt: r.workCompletedAt ?? r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "", taskId: r.taskId, obligationId: r.obligationId })), year, month, timeZone)
         return { year, month, points: month0.points, count: month0.count, recent: month0.recent.slice(0, last) }
     }
 

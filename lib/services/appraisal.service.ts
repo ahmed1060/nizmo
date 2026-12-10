@@ -7,6 +7,8 @@ import { calendarMonth } from "@/lib/time"
 import { startOfDate } from "@/lib/contract-start"
 import { monthKeyOf as monthKey } from "@/lib/payroll-period"
 
+import { workCompletedIn } from "./rating.service"
+
 type AppraisalPerson = { id: string; companyId: string | null; teamLeaderId: string | null }
 const personName = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } as const
 
@@ -57,9 +59,9 @@ export class AppraisalService {
             assignees: { some: { id: person.id } }, ratings: { none: { userId: person.id } },
         }
         const detail = async (monthly: boolean): Promise<AppraisalDetail> => {
-            const where = { ...ratings, ...(monthly ? { createdAt: period } : {}) }
-            // This month's unrated work by when it was handed in, or last changed where it never was (review on PR 494).
-            const unrated = { ...pending, ...(monthly ? { OR: [{ handedInAt: period }, { handedInAt: null, updatedAt: period }] } : {}) }
+            const where = { ...ratings, ...(monthly ? { AND: [workCompletedIn(period)] } : {}) }
+            // This month's unrated work by when it was completed unrated (PR 494, PR 495).
+            const unrated = { ...pending, ...(monthly ? { completedUnratedAt: period } : {}) }
             const [tasks, obligations, unratedTasks, unratedObligations, recent] = await Promise.all([
                 prisma.workRating.aggregate({ where: { ...where, taskId: { not: null } }, _count: true, _sum: { points: true } }),
                 prisma.workRating.aggregate({ where: { ...where, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
@@ -88,7 +90,7 @@ export class AppraisalService {
             by: ["userId"],
             where: {
                 ...finished(companyId), user: { AND: [people, { companyId }, notOwnerNow()] },
-                ...(period ? { createdAt: period } : {}),
+                ...(period ? { AND: [workCompletedIn(period)] } : {}),
             },
             _count: true, _sum: { points: true },
         })

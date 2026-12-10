@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, Field, TextArea } from '@/components/ui'
+import { Button, Card, Field, PageNote, TextArea } from '@/components/ui'
 import SafeDate from '@/components/SafeDate'
 import { fill } from '@/components/attendance-calendar/fill'
 import { apiErrorText } from '@/lib/api-error-text'
@@ -48,12 +48,14 @@ export default function WorkRating({ kind, workId, people, page, handedIn }: {
     handedIn?: { at: string | Date | null; deadline: string | Date }
 }) {
     const [rateNow, setRateNow] = useState(false)
+    const { t } = useLanguage()
     if (!page) return null
     const rating = page.mayRate && (!page.later || rateNow)
-        ? <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
+        ? <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
         : page.mayRate && <LaterNote kind={kind} onRateNow={() => setRateNow(true)} />
     return (
         <>
+            {page.unrated && <PageNote tone="neutral">{t(page.ownUnrated ? 'rating_not_rated_yet_own' : 'rating_not_rated_yet')}</PageNote>}
             {rating}
             {page.ratings.length > 0 && <RatingsCard people={people} ratings={page.ratings} />}
         </>
@@ -74,8 +76,9 @@ function LaterNote({ kind, onRateNow }: { kind: Kind; onRateNow: () => void }) {
 }
 
 /** The card: each person on it rated at once, then asked about in place before it's sent. */
-function RatingCard({ kind, workId, people, handedIn, onLater }: {
+function RatingCard({ kind, workId, people, handedIn, completed, onLater }: {
     kind: Kind; workId: string; people: Person[]
+    completed?: boolean
     handedIn?: { at: string | Date | null; deadline: string | Date }
     /**
      * Rate later saved: what Rate now opened is let go, so the card folds into
@@ -145,7 +148,7 @@ function RatingCard({ kind, workId, people, handedIn, onLater }: {
 
     return (
         <Card title={t('rating_card_title')} className="ui-rating-card">
-            <p className="ui-card-note">{t(kind === 'TASK' ? 'rating_card_intro_task' : 'rating_card_intro_obligation')}</p>
+            <p className="ui-card-note">{t(completed ? 'rating_card_intro_completed' : kind === 'TASK' ? 'rating_card_intro_task' : 'rating_card_intro_obligation')}</p>
             {/* Handed in after its deadline: whoever rates it sees it took more time (34a-3). */}
             {handedIn?.at && handedInLate({ deadline: handedIn.deadline, handedInAt: handedIn.at }) && (
                 <p className="ui-card-note ui-hint-waiting">

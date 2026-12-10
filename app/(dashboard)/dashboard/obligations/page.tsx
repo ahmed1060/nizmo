@@ -1,3 +1,4 @@
+import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -83,7 +84,8 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Apply Filters from searchParams
     const { status, search, employeeId, dateFrom, dateTo, clientId } = searchParams as any
 
-    if (status) {
+    if (status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    else if (status) {
         whereClause.status = status
     }
     if (search) {
@@ -104,7 +106,7 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
 
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, deadline: true, extendedTo: true, recurrence: true,
+        id: true, title: true, status: true, completedUnratedAt: true, deadline: true, extendedTo: true, recurrence: true,
         createdAt: true, updatedAt: true, lastStatusUpdateBy: true,
         // Each name in Arabic too, for the page's language (PR 415).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },

@@ -4054,7 +4054,7 @@ all. The fix: the server never takes a location's word for itself.
   with coordinates and no proof, one with another task's challenge, one
   replayed, and one with a mocked location.
 
-### 7.36 Rating optional (To review with the owner)
+### 7.36 Rating optional (Decided)
 
 The owner, 3 December: "in the company settings for the review of the task
 that i can be optional so the task can be marked completed and until it is
@@ -4087,7 +4087,7 @@ Only the last step, Awaiting rating, is skipped.
   to Awaiting rating. Work already completed without a rating stays
   completed and can still be rated.
 
-**To review with the owner:**
+**The owner’s decisions:**
 1. **Turning the switch on (decided, the owner, 3 December):** work
    already Awaiting rating moves to Completed, not rated yet, at once: its
    reminders stop and the people on it have 0 points for it until it's
@@ -4099,9 +4099,11 @@ Only the last step, Awaiting rating, is skipped.
 3. **Who's told (decided):** the people on it are told it's completed,
    without points: "Your task {title} was completed. It isn't rated yet."
 
-**Steps,** once reviewed: DESIGN.md (the two switches, "Not rated yet",
-the filter, the notice), then one PR with its tests first, a control for
-each rule, the flows and the web audit.
+The implementation records completion before ratings are sent. On the Home
+rating summary and in appraisal, a late rating uses that recorded completion
+month. Tasks already approved while optional keep that choice through payment
+after the switch is turned off. Both switches and the conversion run in the
+same transaction. See DESIGN.md for the controls and notices.
 
 ### 7.37 Back to In progress (Decided)
 
@@ -5601,4 +5603,5 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.25's 25b-3, after reviewing #492 (the owner asked for the fix): the database test of ending a contract without Payroll expects the preview's count of expenses still waiting, which #492 added to it.
 - **2026-12-10:** §7.25's Expenses statement, after reviewing #493 (the owner asked for all of it): its scope reads "The company's expenses, every status" or "Their team's expenses and their own, every status", without a middle dot, in English and Arabic; rejected expenses are listed but left out of every total and every charge count, with a line under the total saying so, and a cost name whose expenses were all rejected is only in its own list, not the totals table, on the page and in the Excel file; the button reads Print, as on the client's statement; and the page was captured in English and Arabic, on a computer and a phone, for the owner to approve as its design.
 - **2026-12-10:** §7.38, after reviewing #494 (the owner asked for all of it, and for the team leader to be included): the roles database test knows employee appraisal's migration and its grant at the wider of Rate tasks and Rate obligations; the permission list stays at version 26 with #511's 25 before it; a team's holder of View employee appraisal is ranked with their team in Home's top 3 (the owner, 10 December); this month's "not rated yet" counts work by the day it was handed in, or by its last change where it never was; the Performance card picks This month or All time with radio buttons; and points are counted in their right form in English and Arabic ("1 point", «٣ نقاط»).
+- **2026-12-10:** §7.36, after reviewing #495 (the owner asked for the fixes): it keeps #514's appraisal rules, a team's holder ranked with their team, and counts this month's "not rated yet" by the day work was completed without a rating, the date #495 records, in place of the hand-in day; the roles database test knows optional ratings' migration; and the English notices put the work's title in quotes, as the other task notices do.
 - **2026-12-10:** §7.27, at the owner's question: What's new had no entry after 30 November, though every change people can see adds one with itself. The missing entries, 1 to 10 December, are added, and each PR's review now checks for its entry.

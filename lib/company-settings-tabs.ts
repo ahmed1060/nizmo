@@ -71,6 +71,8 @@ export const COMPANY_SETTINGS_TABS = [
         // (LATER_CHANGES_PLAN.md §7.18): the company's to switch, as its other
         // attendance settings are.
     },
+    { key: "tasks", labelKey: "tasks", adminEligible: true, module: "TASKS", fields: ["taskRatingOptional"] },
+    { key: "obligations", labelKey: "obligations", adminEligible: true, module: "OBLIGATIONS", fields: ["obligationRatingOptional"] },
     { key: "roles", labelKey: "settings_tab_roles", adminEligible: false, fields: [] },
     // The company's copy of the client messages on WhatsApp
     // (CLIENT_PORTAL_PLAN.md §7.1, PR 349): for whoever holds

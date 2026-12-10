@@ -1,4 +1,6 @@
 'use client'
+
+import { NOT_RATED_YET } from '@/lib/rating'
 import { countingDeadline } from '@/lib/deadline-extension'
 import { useEffect } from 'react'
 import Link from 'next/link'
@@ -38,6 +40,7 @@ type TaskRow = {
     id: string
     title: string
     status: string
+    completedUnratedAt?: Date | string | null
     deadline: string | Date
     /** Its extension, once extended: the date that counts (§7.34, 34a-2). */
     extendedTo?: string | Date | null
@@ -163,7 +166,10 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     const who = (task: TaskRow) => <Person names={whoNames(task)} moreLabel={n => `+${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')}`} />
 
     const title = (task: TaskRow) => <Link href={`/dashboard/tasks/${task.id}`} prefetch={false} className="ui-item-link"><bdi>{task.title}</bdi></Link>
-    const badge = (task: TaskRow) => <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+    const badge = (task: TaskRow) => <>
+        <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+        {task.completedUnratedAt && task.status === 'COMPLETED' && <StatusBadge tone="neutral">{t('rating_not_rated_yet')}</StatusBadge>}
+    </>
     // Who approved, completed or rejected it.
     const decidedBy = (task: TaskRow) => ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status) && task.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
@@ -244,7 +250,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+                                options={[{ value: '', label: t('all_statuses') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
