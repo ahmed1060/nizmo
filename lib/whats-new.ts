@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-10",
+        en: "Paying back an expense from custody can take the balance below zero, and the dialog shows what's owed after it. Custody then shows what's owed separately, with Settle to record cash paid toward it, and a final settlement pays it too.",
+        ar: "يمكن أن يُنزل ردّ المصروف من العهدة رصيدها إلى ما دون الصفر، ويعرض النموذج المبلغ المستحق بعده. ثم تعرض صفحة العهدة المبلغ المستحق على حدة، مع «تسوية» لتسجيل ما دُفع منه نقدًا، وتدفعه التسوية النهائية أيضًا.",
+    },
+    {
+        on: "2026-12-10",
         en: "The attendance policy can be changed from any day whose payroll is still open. The change saved last applies from its date on, and the form says which changes it replaces.",
         ar: "يمكن تغيير سياسة الحضور من أي يوم لم تُعتمد رواتبه بعد. يسري التغيير المحفوظ أخيرًا من تاريخه فصاعدًا، ويذكر النموذج التغييرات التي يحل محلها.",
     },

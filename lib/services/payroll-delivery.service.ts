@@ -175,6 +175,7 @@ export class PayrollDeliveryService {
         // And what it took of their salary advances, after the debts (§7.5, step 5b).
         const advances = Number(settlement.salaryAdvanceTakenAmount)
         const expenses = Number(settlement.expenseReimbursementAmount ?? 0)
+        const custody = Number(settlement.custodyOwedAmount ?? 0)
         const owed = Number(settlement.salaryAdvanceOwedAmount)
         const payable = net - recovered - advances
 
@@ -197,6 +198,7 @@ export class PayrollDeliveryService {
                 // Each payroll deduction it took, by the days worked (LATER_CHANGES_PLAN.md §7.12, step 9c).
                 ...deductionsOf(settlement.payrollDeductions).map(l => `Less ${deductionWords(l)}: ${l.amount.toFixed(2)}`),
                 ...(expenses > 0 ? [`Approved expense reimbursements: ${expenses.toFixed(2)}`] : []),
+                ...(custody > 0 ? [`Custody the company owes you: ${custody.toFixed(2)}`] : []),
                 // Named, not silently netted. Somebody whose final payment is
                 // smaller than they expected is owed the line that explains it.
                 ...(recovered > 0 ? [`Less amounts you already owed: ${recovered.toFixed(2)}`] : []),

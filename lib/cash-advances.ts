@@ -8,7 +8,7 @@ import { nameIn, namedInOrder } from "@/lib/names"
  */
 
 /** The entries a person records (§7.3, §7.4). Spent ones come with costs, in 7b. */
-export const RECORDED_KINDS = ["GIVEN", "RETURNED", "CORRECTION"] as const
+export const RECORDED_KINDS = ["GIVEN", "RETURNED", "CORRECTION", "SETTLED"] as const
 export type RecordedKind = typeof RECORDED_KINDS[number]
 export type EntryKind = RecordedKind | "SPENT" | "DEBT" | "MOVED" | "TRANSFERRED"
 
@@ -101,13 +101,18 @@ export function signedAmount(kind: RecordedKind, raw: unknown): number | null {
     if (amount === 0 || Math.abs(amount) > CASH_ADVANCE_MAX) return null
     if (kind === "CORRECTION") return amount
     if (amount < 0) return null
-    return kind === "GIVEN" ? amount : -amount
+    return kind === "RETURNED" ? -amount : amount
 }
 
 /** The balance after an entry, or null if it would go below zero (§7.4). */
 export function balanceAfter(balance: number, amount: number): number | null {
     const next = cents(balance + amount)
     return next < 0 ? null : next
+}
+
+/** A settlement can reduce a negative running balance as far as zero. */
+export function settlementBalanceAfter(balance: number, amount: number): number | null {
+    return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null
 }
 
 /** A day as the form sends it, "2026-10-30", if it's one: a real day of the calendar. */

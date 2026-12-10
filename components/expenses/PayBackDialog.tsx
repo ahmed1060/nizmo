@@ -77,11 +77,16 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
         const res = await fetch(`/api/expenses/${encodeURIComponent(expense.id)}/pay`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ way, fromCustody: way === 'CUSTODY' ? part : undefined, seenAt: expense.updatedAt }),
+            body: JSON.stringify({ way, ...(way === 'CUSTODY' && { fromCustody: part, seenRunning: offer?.held }), seenAt: expense.updatedAt }),
         }).catch(() => null)
         if (!res) { showToast(t('error_generic'), 'error'); return }
         if (!res.ok) {
             const { code, text } = await refusalWords(res, t)
+            if (code === 'CUSTODY_BALANCE_CHANGED') {
+                setNote(text)
+                dispatch({ type: 'retry' })
+                return
+            }
             if (code && REFUSAL_KEYS[code]) { setNote(text); onPaid(); return }
             showToast(text, 'error')
             return
@@ -144,6 +149,11 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                                         <span className="ui-label">{t('expenses_pay_rest_cash')}</span>
                                         <strong className="ui-num" aria-live="polite">{rest === null ? '—' : money(rest)}</strong>
                                     </div>
+                                    {part !== null && <div className="ui-field">
+                                        <span className="ui-label">{t('advances_balance_after')}</span>
+                                        <strong className="ui-num" aria-live="polite">{money(offer.held - part)}</strong>
+                                        {offer.held - part < 0 && <p className="ui-hint">{t('expenses_pay_custody_negative').replace('{amount}', money(part - offer.held))}</p>}
+                                    </div>}
                                 </div>
                             )}
                         </>}

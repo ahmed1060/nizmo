@@ -67,6 +67,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CASH_ADVANCES_OFF: { status: 403, message: "This company doesn't use custody." },
     CASH_ADVANCE_KIND_INVALID: { status: 400, message: "Say whether custody is given, returned or corrected." },
     CASH_ADVANCE_AMOUNT_INVALID: { status: 400, message: "An amount is from 0.01 to 1,000,000." },
+    CASH_ADVANCE_SETTLEMENT_INVALID: { status: 400, message: "The settlement must be no more than the amount the company owes." },
+    CUSTODY_BALANCE_CHANGED: { status: 409, message: "The running custody balance changed. Review it before confirming." },
     CASH_ADVANCE_DATE_INVALID: { status: 400, message: "Pick the day the money changed hands: today or before." },
     CASH_ADVANCE_NOTE_TOO_LONG: { status: 400, message: "A note can be at most 500 characters." },
     CASH_ADVANCE_REASON_REQUIRED: { status: 400, message: "Say why the balance is corrected." },
@@ -84,10 +86,10 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     // Transfer task, where someone left off holds money for the task (CLIENTS_PLAN.md §7.9, 7h).
     TRANSFER_HELD_RECEIVER_REQUIRED: { status: 400, message: "Someone taken off this task holds custody money for it. Pick who on the task takes it." },
     TRANSFER_HELD_RECEIVER_INVALID: { status: 400, message: "Whoever takes the money held for this task has to be someone it's transferred to." },
-    CASH_ADVANCE_STILL_HELD: { status: 409, message: "This person still holds custody money. Record its return before deleting them for good." },
+    CASH_ADVANCE_STILL_HELD: { status: 409, message: "This person has an outstanding custody balance. Clear it before deleting them for good." },
     COST_NAMES_NONE_SAVED: { status: 409, message: "Cost names can only be kept to the saved list once it has one. Add cost names on the Saved lists page first." },
     COST_NAME_NOT_ON_LIST: { status: 400, message: "This company names costs from its saved list only. Pick a name from it." },
-    CASH_ADVANCES_HELD: { status: 409, message: "Custody can't be switched off while anyone holds custody money. It must be spent or returned first." },
+    CASH_ADVANCES_HELD: { status: 409, message: "Custody can't be switched off while custody balances are outstanding." },
     // A company's high-risk switch while the Super Admin has it off for every company (ROLES_PLAN.md §6.15).
     HIGH_RISK_OFF_FOR_ALL: { status: 409, message: "Turned off by the Super Admin. Only the Super Admin can turn it on again." },
     TASK_HAS_CHARGES: { status: 409, message: "This task's costs are charged to its client, so it can't be deleted. Mark them not charged to the client first." },

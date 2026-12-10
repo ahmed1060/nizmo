@@ -49,6 +49,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         // Each payroll deduction it took, by the days worked, before the net (§7.12, step 9c).
         payrollDeductions: deductionsOf(settlement.payrollDeductions),
         expenseReimbursement: Number(settlement.expenseReimbursementAmount ?? 0),
+        // Custody the company owed them, paid with it (LATER_CHANGES_PLAN.md §7.42).
+        custodyOwed: Number(settlement.custodyOwedAmount ?? 0),
         net,
         debtRecovered: Number(settlement.debtRecoveredAmount),
         // What it took of their salary advances, after the debts, and what stays owed on them (§7.5, step 5b).

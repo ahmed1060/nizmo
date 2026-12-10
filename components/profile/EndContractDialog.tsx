@@ -168,7 +168,7 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     salaryAdvancesLeft: advancesLeft,
                     // And its payroll deductions, so it's ended with the figures shown (§7.12, step 9c).
                     payrollDeductionsShown: deductionsShown,
-                    ...(preview?.settles && { expenseSnapshot: preview.expenseSnapshot }),
+                    ...(preview?.settles && { expenseSnapshot: preview.expenseSnapshot, custodyOwedShown: preview.custodyOwed ?? 0 }),
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
             })
@@ -403,6 +403,8 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
                 {/* Their payroll deductions, by the days worked, named as on a payslip (§7.12, step 9c). */}
                 {(settlement.payrollDeductions ?? []).map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                 {!!settlement.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(settlement.expenseReimbursement)} />}
+                {/* Custody the company owes them, paid with it (LATER_CHANGES_PLAN.md §7.42). */}
+                {!!settlement.custodyOwed && <DocLine label={t('settlement_custody_owed')} amount={money(settlement.custodyOwed)} />}
                 <DocTotal label={t('settlement_net')} amount={money(settlement.net)} />
             </DocGroup>
             {/* What can't be taken out of the settlement stays a debt, said

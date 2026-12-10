@@ -4364,6 +4364,102 @@ the multitenant details to the end users like it appears now".
   both, and each review checks for it. The Super Admin's entries are filled
   in from 30 November.
 
+### 7.42 Paying back Employee Costs and Expenses (Approved)
+
+On 7 December, the owner asked to replace **Mark all as paid** on Employee
+Costs with **Pay back**, add **Pay back** beside each cost, offer custody
+deduction on both costs pages even when it would make custody negative, and
+add **Settle** to the Custody menu for negative balances. Company settings
+would control which reimbursement methods are available and when a sole
+method is applied automatically.
+
+**What exists today**
+
+- Employee Costs pays an employee's share of a task, or the task's unallocated
+  remainder. Several cost entries can make up one share. A cost-name filter
+  can show less than the full share. The bulk confirmation currently records
+  payment against whole shares.
+- Expenses already offers cash, the next payslip when eligible, and a
+  deduction from available running custody with an optional cash remainder.
+  The custody deduction cannot exceed the available running balance.
+- Custody tracks a running balance and money reserved for a specific task
+  or client. Its menu can record money given, a return, or a correction.
+
+**Proposed workflow**
+
+1. **Employee Costs:** replace the bulk action with **Pay back** and open a
+   review screen styled like Expenses. Show who will be reimbursed, which
+   unpaid costs are included, and totals per person and for the selection
+   before confirming. Keep the existing payment scopes for bulk and row
+   actions. Beside each payable cost, open the same review for that cost.
+   Where a row groups several entries, show them separately so the payer can
+   see which costs the confirmation covers. Pay exactly the selected costs
+   and update the employee share only as its costs are covered. For older
+   unallocated amounts, require a verified recipient before posting to a
+   person's custody or payslip.
+2. **Both costs pages:** offer **In cash**, **Deduct from custody**, and
+   **In the next payslip**, subject to company settings and eligibility.
+   Cash records money already handed over. Custody deducts from the person's
+   running balance and previews the balance after payment, even if it is
+   negative. Use a separate reimbursement entry linked to the paid cost.
+   Leave task- and client-reserved cash in its own balance. Keep optional
+   custody-and-cash splitting in the manual dialog when both methods are
+   enabled, with the split explicitly confirmed. The payslip option names
+   the eligible payroll month and shows **Queued for payslip** until paid.
+3. **Company reimbursement methods:** one shared company setting for
+   Employee Costs and Expenses, confirmed by the owner. Choose one or more.
+   Start existing
+   companies in manual mode with their currently available methods, and
+   apply changed settings to newly payable costs. For Expenses the proposed
+   trigger is expense approval. For Employee Costs it is the point when a
+   cost becomes payable under its task's existing workflow. Opening or
+   refreshing a list must not move money.
+
+   | Company selection | Behavior on both costs pages |
+   | --- | --- |
+   | In cash only | **Pay back** remains a manual confirmation. |
+   | Deduct from custody only | Automatically post the full unpaid amount to running custody when it becomes payable. |
+   | In the next payslip only | Automatically queue the unpaid amount for the next eligible open payslip when it becomes payable. |
+   | Two or three methods | **Pay back** opens a manual choice of the selected methods. |
+
+   Offer custody only where the company uses Custody, and payslip only when
+   payroll is available for the recipient. If an automatic method cannot
+   apply, keep the item unpaid, show the reason, and wait for an authorized
+   decision. Existing unpaid costs stay available for manual review after a
+   settings change, and existing payments and payslip entries stay in history.
+4. **Custody → … → Settle:** show the outstanding amount when the running
+   custody balance is negative. A negative balance means the company owes
+   the employee. Recommend enabling settlement for whoever already manages
+   that person's custody, and recording the amount the company actually
+   handed over. Default to the full amount needed to bring the running
+   balance to zero. The owner approved partial settlement. It reduces the
+   amount due and leaves the rest available to settle later.
+   Record it as its own custody entry, linked to the recipient, and keep
+   positive custody returns on their existing action. Show negative balances
+   as **Company owes**, separate from cash employees still hold.
+5. **Acceptance checks:** cover exact item and recipient, filter and batch
+   confirmation, positive and negative running custody, separately reserved
+   cash, payroll closing during a request, employees who leave, and the end
+   of contract settlement. Keep payment history and existing payment
+   permissions. Recheck the amount, method and eligibility at confirmation
+   and ensure retrying cannot book the same cost or settlement twice.
+
+The owner confirmed one shared company setting and partial cash settlements,
+then asked to start. Deliver in preview slices. PR #499 adds expense
+deductions into negative running custody and cash settlement. Employee Costs
+payment selection and enforcement of one shared company setting, including
+automatic methods, follow separately.
+
+**Custody at a contract's end (the owner, 10 December, reviewing #499).**
+Where the company has Payroll, the final settlement pays what it owes in
+custody: when ending a contract, a negative custody balance (what the person
+holds for tasks and clients counted against it) is added to what the
+settlement pays, as its own line, "Custody the company owes". Ending the
+contract records it as a custody settlement, so the balance comes to zero and
+the person can be deleted later. It is checked again as the contract ends,
+like the expenses, and refused as changed if it moved. Without Payroll, the
+balance stays and is settled in cash with **Settle**.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5713,3 +5809,4 @@ the multitenant details to the end users like it appears now".
 - **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
 - **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
 - **2026-12-10:** §7.41, after reviewing #498 (the owner set the rule with five worked months): the change saved last wins from its date on, replacing the change on that date and every later one, refused if any day from that date is in an approved or paid payroll month; the form names what it replaces, and the audit entry keeps the replaced rules.
+- **2026-12-10:** §7.42, after reviewing #499 (the owner asked): a negative custody balance at a contract's end is paid by the final settlement as its own line and recorded as a custody settlement; #499's English apostrophe straightened, and What's new has its entries.

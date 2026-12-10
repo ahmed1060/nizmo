@@ -33,6 +33,8 @@ export type Settlement = {
     /** Each payroll deduction it takes, by the days worked, before the net (LATER_CHANGES_PLAN.md §7.12, step 9c). */
     payrollDeductions?: { source: string; label: string; amount: number }[]
     expenseReimbursement?: number
+    /** Custody the company owes them, paid with the settlement (LATER_CHANGES_PLAN.md §7.42). */
+    custodyOwed?: number
     expenseSnapshot?: string
     waitingExpenses?: number
 }

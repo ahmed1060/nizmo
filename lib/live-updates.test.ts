@@ -859,8 +859,9 @@ describe("the screens that are drawn again", () => {
         expect(read("components/cash-advances/AdvanceBalanceHint.tsx")).toContain("useLive('advances', () => { void mutate() })")
         const dialog = read("components/cash-advances/CashAdvanceDialog.tsx")
         expect(dialog).toContain("useLive('advances', () => { void refreshAbout() })")
-        // An advance given is weighed against the balance as the server says it now.
-        expect(dialog).toContain("const balance = kind === 'GIVEN' ? about?.data?.balance ?? person?.balance ?? 0")
+        // A live update supplies the running balance and each earmarked part independently.
+        expect(dialog).toContain("const running = about?.data?.running ?? person?.running ?? person?.balance ?? 0")
+        expect(dialog).toContain("const balance = earmarking ? earmarked?.amount ?? 0 : picked?.amount ?? running")
         // A part picked, then gone elsewhere, stays picked, holding nothing (found by Codex on PR 252).
         expect(dialog).toContain("const parts = partsToPick(held, from, chosen)")
         expect(dialog).toContain("const picked = parts.find(part => heldPartKey(part) === from)")

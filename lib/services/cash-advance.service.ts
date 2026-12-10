@@ -14,7 +14,7 @@ import { owedTo } from "@/lib/services/costs-query"
 import { transferPlan } from "@/lib/cash-advance-transfer"
 import { companyHasModule } from "@/lib/services/company-package"
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, signedAmount, type AdvanceFor, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, settlementBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
 } from "@/lib/cash-advances"
 
 /**
@@ -61,7 +61,10 @@ export type CashAdvanceFilters = {
 }
 
 /** What a person records (§7.3, §7.4), as sent. */
-export type CashAdvanceInput = { kind?: unknown; amount?: unknown; date?: unknown; note?: unknown; photoUrl?: unknown; forTaskId?: unknown; forClientId?: unknown }
+export type CashAdvanceInput = {
+    kind?: unknown; amount?: unknown; date?: unknown; note?: unknown; photoUrl?: unknown
+    forTaskId?: unknown; forClientId?: unknown; seenBalance?: unknown; settlementId?: unknown
+}
 
 // In Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
 const PERSON = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, companyId: true, teamLeaderId: true, role: true } satisfies Prisma.UserSelect
@@ -187,6 +190,7 @@ async function balancesIn(companyId: string) {
         const balance = cents(Number(s._sum.amount ?? 0))
         return [s.userId, {
             balance,
+            running: free.get(s.userId) ?? 0,
             // What of it is for a task or a client (§7.9).
             earmarked: cents(balance - (free.get(s.userId) ?? 0)),
             awaiting: waiting.get(s.userId) ?? 0,
@@ -289,10 +293,11 @@ export class CashAdvanceService {
         await inUse(companyId)
 
         const balances = await balancesIn(companyId)
-        const holders = [...balances].filter(([, b]) => b.balance > 0).map(([id]) => id)
+        const holders = [...balances].filter(([, b]) => b.earmarked > 0 || b.running > 0).map(([id]) => id)
+        const unsettled = [...balances].filter(([, b]) => b.running < 0).map(([id]) => id)
         const AND: Prisma.UserWhereInput[] = [
             { companyId, role: { not: "SUPER_ADMIN" } },
-            filters.holding ? { id: { in: holders } } : { OR: [{ status: { in: [...AT_WORK] } }, { id: { in: holders } }] },
+            filters.holding ? { id: { in: holders } } : { OR: [{ status: { in: [...AT_WORK] } }, { id: { in: [...holders, ...unsettled] } }] },
         ]
         if (grantFor(user, "cash_advances.view") === "TEAM") AND.push(teamMemberWhere(user.id))
         if (filters.search) AND.push(...nameMatches(filters.search))
@@ -302,7 +307,7 @@ export class CashAdvanceService {
             prisma.user.findMany({ where, select: PERSON, orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }], skip: paging.skip, take: paging.limit }),
             prisma.user.findMany({ where, select: { id: true } }),
         ])
-        const of = (id: string) => balances.get(id) ?? { balance: 0, earmarked: 0, awaiting: 0, lastDate: null }
+        const of = (id: string) => balances.get(id) ?? { balance: 0, running: 0, earmarked: 0, awaiting: 0, lastDate: null }
         return {
             // The day an entry is recorded on as the form opens, and the last it may be: today where the company is.
             today: await todayIn(companyId),
@@ -310,9 +315,10 @@ export class CashAdvanceService {
             total: all.length,
             totalPages: Math.ceil(all.length / paging.limit),
             totals: {
-                held: cents(all.reduce((sum, p) => sum + of(p.id).balance, 0)),
+                held: cents(all.reduce((sum, p) => sum + of(p.id).earmarked + Math.max(0, of(p.id).running), 0)),
+                owed: cents(all.reduce((sum, p) => sum + Math.max(0, -of(p.id).running), 0)),
                 awaiting: cents(all.reduce((sum, p) => sum + of(p.id).awaiting, 0)),
-                holders: all.filter(p => of(p.id).balance > 0).length,
+                holders: all.filter(p => of(p.id).earmarked > 0 || of(p.id).running > 0).length,
             },
         }
     }
@@ -383,6 +389,11 @@ export class CashAdvanceService {
         if (input.photoUrl != null && input.photoUrl !== "" && (!photoUrl || kind !== "GIVEN")) throw new Error("CASH_ADVANCE_PHOTO_INVALID")
         const part = forOf(input)
         if (!part) throw new Error("CASH_ADVANCE_FOR_INVALID")
+        const settlementId = typeof input.settlementId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.settlementId)
+            ? input.settlementId : null
+        if (kind === "SETTLED" && (part.taskId || part.clientId || !settlementId || typeof input.seenBalance !== "number")) {
+            throw new Error("CASH_ADVANCE_SETTLEMENT_INVALID")
+        }
 
         const person = userId ? await prisma.user.findUnique({ where: { id: userId }, select: PERSON }) : null
         if (!person?.companyId || person.role === "SUPER_ADMIN") throw new Error("CASH_ADVANCE_NOT_FOUND")
@@ -409,16 +420,34 @@ export class CashAdvanceService {
                 // Deleted for good while this waited: nothing is theirs any more.
                 // And whether they're at work, or gone, as it is now: an ending
                 // may have been recorded while this waited (§7.3).
-                const now = await tx.user.findUnique({ where: { id: person.id }, select: { status: true } })
-                if (!now) throw new Error("CASH_ADVANCE_NOT_FOUND")
+                const now = await tx.user.findUnique({ where: { id: person.id }, select: { status: true, companyId: true, teamLeaderId: true } })
+                if (!now || now.companyId !== companyId ||
+                    !can(session.user as Actor, "cash_advances.give", { companyId, userId: person.id, teamLeaderId: now.teamLeaderId })) {
+                    throw new Error("CASH_ADVANCE_NOT_FOUND")
+                }
                 if (kind === "GIVEN" && !(AT_WORK as readonly string[]).includes(now.status)) throw new Error("CASH_ADVANCE_NOT_AT_WORK")
                 await CashAdvanceService.assertFor(tx, kind, companyId, person.id, part)
-                // That part never goes below zero, and so neither does the whole.
-                const partAfter = balanceAfter(await partOf(tx, companyId, person.id, part), amount)
-                if (partAfter === null) throw new Error(kind === "RETURNED" ? "CASH_ADVANCE_MORE_THAN_HELD" : "CASH_ADVANCE_BELOW_ZERO")
+                const before = await partOf(tx, companyId, person.id, part)
+                if (kind === "SETTLED" && settlementId) {
+                    const existing = await tx.cashAdvanceEntry.findUnique({
+                        where: { id: settlementId }, select: { ...ENTRY, companyId: true, userId: true },
+                    })
+                    if (existing) {
+                        if (existing.companyId === companyId && existing.userId === person.id && existing.kind === "SETTLED" &&
+                            Number(existing.amount) === amount && existing.date.toISOString().slice(0, 10) === date) {
+                            return { entry: entryOf(existing), balance: await balanceOf(tx, companyId, person.id) }
+                        }
+                        throw new Error("CUSTODY_BALANCE_CHANGED")
+                    }
+                    if (before !== input.seenBalance) throw new Error("CUSTODY_BALANCE_CHANGED")
+                    if (settlementBalanceAfter(before, amount) === null) throw new Error("CASH_ADVANCE_SETTLEMENT_INVALID")
+                } else if (balanceAfter(before, amount) === null) {
+                    throw new Error(kind === "RETURNED" ? "CASH_ADVANCE_MORE_THAN_HELD" : "CASH_ADVANCE_BELOW_ZERO")
+                }
                 const after = cents(await balanceOf(tx, companyId, person.id) + amount)
                 const entry = await tx.cashAdvanceEntry.create({
                     data: {
+                        ...(kind === "SETTLED" && settlementId ? { id: settlementId } : {}),
                         companyId, userId: person.id, kind, amount, date: new Date(`${date}T00:00:00Z`), note, photoUrl,
                         forTaskId: part.taskId, forClientId: part.clientId,
                         recordedById: session.user.id, recordedByName: session.user.name ?? null,
@@ -427,16 +456,16 @@ export class CashAdvanceService {
                 })
                 await tx.auditLog.create({
                     data: {
-                        action: { GIVEN: "GIVE_CASH_ADVANCE", RETURNED: "RETURN_CASH_ADVANCE", CORRECTION: "CORRECT_CASH_ADVANCE" }[kind],
+                        action: { GIVEN: "GIVE_CASH_ADVANCE", RETURNED: "RETURN_CASH_ADVANCE", CORRECTION: "CORRECT_CASH_ADVANCE", SETTLED: "SETTLE_CASH_ADVANCE" }[kind],
                         entityType: "USER", entityId: person.id,
                         userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null,
-                        details: { entryId: entry.id, amount, date, balance: after, ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
+                        details: { entryId: entry.id, amount, date, balance: after, ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
                     },
                 })
                 // Someone whose contract has ended holds nothing: a correction
                 // finding they held more makes it a debt, as at their leaving
                 // (§7.3). Where the package has no Payroll, it stays on theirs.
-                if (now.status === GONE && after > 0) {
+                if (kind !== "SETTLED" && now.status === GONE && after > 0) {
                     const debt = await CashAdvanceService.toDebt(tx, companyId, person.id, null, { dueDate: new Date(), by: { id: session.user.id, name: session.user.name } })
                     if (debt) return { entry: entryOf(entry), balance: 0 }
                 }
@@ -535,18 +564,17 @@ export class CashAdvanceService {
      * §7.25, 25b): money held for a task or a client is for that one. Null
      * where the company doesn't use cash advances, or for a Super Admin.
      */
-    static async freeToSpend(companyId: string, userId: string, db: Db = prisma): Promise<number | null> {
+    static async runningForReimbursement(companyId: string, userId: string, db: Db = prisma): Promise<number | null> {
         const company = await db.company.findUnique({ where: { id: companyId }, select: { cashAdvancesAllowed: true, cashAdvancesOn: true } })
         if (!cashAdvancesInUse(company)) return null
-        return Math.max(0, await partOf(db, companyId, userId, { taskId: null, clientId: null }))
+        return partOf(db, companyId, userId, { taskId: null, clientId: null })
     }
 
     /**
      * Pays an expense back from its owner's running balance (§7.25, 25b), in
      * the expense's own transaction: holds the company and their advance as
-     * spending for a cost does, refuses more than they hold then, and records
-     * a Spent entry naming the expense. Refused where the company doesn't use
-     * cash advances.
+     * spending for a cost does and records a Spent entry naming the expense.
+     * A caller must confirm the current running balance to take it below zero.
      */
     static async spendOnExpense(
         tx: Prisma.TransactionClient,
@@ -555,6 +583,7 @@ export class CashAdvanceService {
         amount: number,
         expenseId: string,
         by: Mover,
+        seenRunning?: number,
     ) {
         await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR KEY SHARE`
         const company = await tx.company.findUnique({ where: { id: companyId }, select: { cashAdvancesAllowed: true, cashAdvancesOn: true } })
@@ -562,7 +591,9 @@ export class CashAdvanceService {
         const running = { taskId: null, clientId: null }
         await holdParts(tx, [running])
         await CashAdvanceService.lockPerson(tx, userId)
-        if (cents(amount) > await partOf(tx, companyId, userId, running)) throw new Error("EXPENSE_CUSTODY_NOT_HELD")
+        const before = await partOf(tx, companyId, userId, running)
+        if (seenRunning !== undefined && seenRunning !== before) throw new Error("CUSTODY_BALANCE_CHANGED")
+        if (seenRunning === undefined && cents(amount) > before) throw new Error("EXPENSE_CUSTODY_NOT_HELD")
         await tx.cashAdvanceEntry.create({
             data: {
                 companyId, userId, kind: "SPENT", amount: cents(-amount), date: new Date(`${await todayIn(companyId, tx)}T00:00:00Z`),
@@ -951,8 +982,70 @@ export class CashAdvanceService {
 
     /** What a company's people hold between them: what the switches' card shows (§7.6). */
     static async heldIn(companyId: string, db: Db = prisma): Promise<number> {
-        const sum = await db.cashAdvanceEntry.aggregate({ where: { companyId }, _sum: { amount: true } })
-        return cents(Number(sum._sum.amount ?? 0))
+        const parts = await db.cashAdvanceEntry.groupBy({
+            by: ["userId", "forTaskId", "forClientId"], where: { companyId }, _sum: { amount: true },
+        })
+        return cents(parts.reduce((sum, part) => sum + Math.max(0, Number(part._sum.amount ?? 0)), 0))
+    }
+
+    /**
+     * What the company owes them in custody as their contract ends
+     * (LATER_CHANGES_PLAN.md §7.42): their whole balance below zero, what
+     * they hold for tasks and clients counted against it. Nothing at or above.
+     */
+    static async owedAtEnd(companyId: string, userId: string, db: Db = prisma): Promise<number> {
+        return Math.max(0, -(await balanceOf(db, companyId, userId)))
+    }
+
+    /**
+     * Pays what the company owes them in custody with their final settlement
+     * (§7.42), in its transaction: holds their advance as a debt from it would,
+     * refuses it as changed unless it's what the settlement counted, moves
+     * what's for a task or a client to the running balance, and records a
+     * settlement entry bringing the whole to nothing.
+     */
+    static async settleAtEnd(
+        tx: Prisma.TransactionClient,
+        companyId: string,
+        userId: string,
+        counted: number,
+        settlementId: string,
+        by: { id: string; name?: string | null; superAdmin: boolean },
+    ) {
+        await holdParts(tx, (await heldFor(tx, companyId, userId)).map(h => h.key))
+        await CashAdvanceService.lockPerson(tx, userId)
+        const owed = await CashAdvanceService.owedAtEnd(companyId, userId, tx)
+        if (cents(owed) !== cents(counted)) throw new Error("CASH_ADVANCE_CHANGED")
+        // Above zero, the debt made of it moves what's held for tasks and clients. At or below, it's moved
+        // here, so parts that cancel out are closed too and nothing stays on their custody (Codex review on
+        // PR 522).
+        if (await balanceOf(tx, companyId, userId) > 0) return null
+        await CashAdvanceService.moveToRunning(tx, companyId, userId, by)
+        if (owed <= 0) return null
+        const date = await todayIn(companyId, tx)
+        const entry = await tx.cashAdvanceEntry.create({
+            data: {
+                companyId, userId, kind: "SETTLED", amount: cents(owed), date: new Date(`${date}T00:00:00Z`),
+                recordedById: by.id, recordedByName: by.name ?? null,
+            },
+            select: { id: true },
+        })
+        await tx.auditLog.create({
+            data: {
+                action: "SETTLE_CASH_ADVANCE", entityType: "USER", entityId: userId,
+                userId: by.superAdmin ? null : by.id, superAdminId: by.superAdmin ? by.id : null,
+                details: { entryId: entry.id, amount: cents(owed), date, balance: 0, runningBefore: -cents(owed), runningAfter: 0, settlementId },
+            },
+        })
+        return entry
+    }
+
+    static async hasOutstanding(companyId: string, userId: string | undefined, db: Db = prisma): Promise<boolean> {
+        const outstanding = await db.cashAdvanceEntry.groupBy({
+            by: ["userId", "forTaskId", "forClientId"], where: { companyId, ...(userId && { userId }) },
+            having: { amount: { _sum: { not: 0 } } },
+        })
+        return outstanding.length > 0
     }
 
     /**
@@ -962,6 +1055,6 @@ export class CashAdvanceService {
      */
     static async assertNoneHeld(tx: Prisma.TransactionClient, companyId: string) {
         await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`
-        if (await CashAdvanceService.heldIn(companyId, tx) > 0) throw new Error("CASH_ADVANCES_HELD")
+        if (await CashAdvanceService.hasOutstanding(companyId, undefined, tx)) throw new Error("CASH_ADVANCES_HELD")
     }
 }
