@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, Dialog } from '@/components/ui'
+import { Button, Choice, Dialog, StatusBadge } from '@/components/ui'
 import { fetchRetrying } from '@/lib/swr-fetcher'
-import { releaseDay, releaseOf, versionTitle, whatsNewFrom, whatsNewOn, type ReleaseInfo } from '@/lib/version'
+import { adminNewsOf, newsFor, releaseDay, releaseOf, versionTitle, whatsNewFrom, whatsNewOn, type NewsEntry, type NewsView, type ReleaseInfo } from '@/lib/version'
 import { WHATS_NEW } from '@/lib/whats-new'
 
-type Answer = { release: ReleaseInfo | null; whatsNew: boolean }
+type Answer = { release: ReleaseInfo | null; whatsNew: boolean; adminNews: NewsEntry[] | null }
 
 /** Asked once per page load: the side bar draws the label twice on a phone, the bar and its drawer. */
 let asked: Promise<Answer> | null = null
@@ -20,7 +20,7 @@ function loadRelease(): Promise<Answer> {
                 const release = releaseOf(body)
                 // Nothing read isn't kept: the next page asks again.
                 if (!release) asked = null
-                return { release, whatsNew: whatsNewOn(body) }
+                return { release, whatsNew: whatsNewOn(body), adminNews: adminNewsOf(body) }
             })
     }
     return asked
@@ -31,10 +31,14 @@ function loadRelease(): Promise<Answer> {
  * Super Admin may have switched it since the page loaded (Codex's review on
  * PR 463). Nothing where the answer can't be read.
  */
-function askWhatsNew(): Promise<boolean | null> {
+function askWhatsNew(): Promise<{ on: boolean; adminNews: NewsEntry[] | null } | null> {
     return fetchRetrying('/api/version', { cache: 'no-store' })
         .then(res => (res.ok ? res.json() : null))
-        .then(whatsNewFrom)
+        .then((body: unknown) => {
+            const on = whatsNewFrom(body)
+            // The Super Admin's own entries come with the answer, to a Super Admin only (§7.44).
+            return on === null ? null : { on, adminNews: adminNewsOf(body) }
+        })
         .catch(() => null)
 }
 
@@ -50,6 +54,9 @@ export default function VersionLabel({ className }: { className?: string }) {
     const [release, setRelease] = useState<ReleaseInfo | null>(null)
     // What's new, unless System settings switches it off (§7.27).
     const [whatsNew, setWhatsNew] = useState(true)
+    // The Super Admin's own entries, sent to a Super Admin only, and which of them the dialog shows (§7.44).
+    const [adminNews, setAdminNews] = useState<NewsEntry[] | null>(null)
+    const [view, setView] = useState<NewsView>('all')
     const [open, setOpen] = useState(false)
     const tipId = useId()
 
@@ -59,13 +66,18 @@ export default function VersionLabel({ className }: { className?: string }) {
             if (!live) return
             setRelease(found.release)
             setWhatsNew(found.whatsNew)
+            setAdminNews(found.adminNews)
         })
         return () => { live = false }
     }, [])
 
     const openDialog = () => {
         setOpen(true)
-        void askWhatsNew().then(on => { if (on !== null) setWhatsNew(on) })
+        void askWhatsNew().then(answer => {
+            if (!answer) return
+            setWhatsNew(answer.on)
+            setAdminNews(answer.adminNews)
+        })
     }
 
     if (!release) return null
@@ -108,10 +120,21 @@ export default function VersionLabel({ className }: { className?: string }) {
                     {whatsNew && (
                         <>
                             <h3 className="ui-section-title">{t('version_whats_new')}</h3>
+                            {adminNews && (
+                                <Choice legend={t('version_news_show')} name="version-news" value={view} onChange={setView}
+                                    options={[
+                                        { value: 'all', label: t('version_news_all') },
+                                        { value: 'everyone', label: t('version_news_everyone') },
+                                        { value: 'superAdmin', label: t('version_news_super_admin') },
+                                    ]} />
+                            )}
                             <ul className="ui-version-news">
-                                {WHATS_NEW.map(item => (
-                                    <li key={`${item.on}-${item.en}`}>
-                                        <span className="ui-version-day">{releaseDay(item.on, locale)}</span>
+                                {newsFor(WHATS_NEW, adminNews, view).map(item => (
+                                    <li key={`${item.superAdmin ? 'sa' : 'all'}-${item.on}-${item.en}`}>
+                                        <span className="ui-version-day">
+                                            {releaseDay(item.on, locale)}
+                                            {item.superAdmin && <> <StatusBadge tone="neutral">{t('version_news_super_admin_badge')}</StatusBadge></>}
+                                        </span>
                                         <span>{locale === 'ar' ? item.ar : item.en}</span>
                                     </li>
                                 ))}

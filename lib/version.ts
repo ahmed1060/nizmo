@@ -89,3 +89,41 @@ export function whatsNewOn(body: unknown): boolean {
 export function whatsNewFrom(body: unknown): boolean | null {
     return releaseOf(body) ? whatsNewOn(body) : null
 }
+
+/** An entry of What's new as the dialog draws it: for everyone, or the Super Admin's own (§7.44). */
+export type NewsEntry = { on: string; en: string; ar: string; superAdmin: boolean }
+
+/** Which entries the Super Admin's dialog shows: all, those for everyone, or the Super Admin's own. */
+export type NewsView = "all" | "everyone" | "superAdmin"
+
+/**
+ * The Super Admin's own entries, from `GET /api/version` (§7.44). The server
+ * sends them to a signed-in Super Admin only; anyone else's answer has none,
+ * and so does an answer that can't be read. An entry missing a day or either
+ * language is left out rather than drawn half.
+ */
+export function adminNewsOf(body: unknown): NewsEntry[] | null {
+    const list = (body as { adminNews?: unknown } | null)?.adminNews
+    if (!Array.isArray(list)) return null
+    return list.flatMap(item => {
+        const e = item as Record<string, unknown> | null
+        return e && isDay(e.on) && typeof e.en === "string" && typeof e.ar === "string" && e.en && e.ar
+            ? [{ on: e.on, en: e.en, ar: e.ar, superAdmin: true }]
+            : []
+    })
+}
+
+/**
+ * What the dialog lists, newest first (§7.44): everyone's entries alone where
+ * there are no Super Admin's, and otherwise both, or one of them, as `view`
+ * picks. On the same day, everyone's come first.
+ */
+export function newsFor(everyone: readonly { on: string; en: string; ar: string }[], admin: NewsEntry[] | null, view: NewsView = "all"): NewsEntry[] {
+    const forAll = everyone.map(e => ({ ...e, superAdmin: false }))
+    if (!admin) return forAll
+    const picked = view === "everyone" ? forAll : view === "superAdmin" ? admin : [...forAll, ...admin]
+    return picked
+        .map((e, i) => ({ e, i }))
+        .sort((a, b) => (a.e.on === b.e.on ? a.i - b.i : a.e.on < b.e.on ? 1 : -1))
+        .map(x => x.e)
+}

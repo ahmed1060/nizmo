@@ -1,0 +1,118 @@
+import type { WhatsNewItem } from "./whats-new"
+
+/**
+ * What's new for the Super Admin only (LATER_CHANGES_PLAN.md §7.44; DESIGN.md
+ * §5.5): what went live with its PR numbers and the technical detail people
+ * in a company aren't shown, such as migrations, permissions and who was given
+ * them, and company switches and their defaults. Newest first, in English and
+ * Arabic, with Arabic digits in Arabic.
+ *
+ * Read on the server only: `/api/version` sends these to a signed-in Super
+ * Admin and to nobody else, so no browser of a company's people loads them.
+ */
+export type AdminNewsItem = WhatsNewItem & { prs: number[] }
+
+export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
+    {
+        on: "2026-12-10",
+        prs: [496, 518],
+        en: "Return to In progress (§7.37): new permissions tasks.revert and obligations.revert, team or company scope, catalogue version 27. No migration: no role is given them until a company ticks them. Past the deadline, Completed or Awaiting rating work needs a new deadline; other statuses are refused.",
+        ar: "الإعادة إلى قيد التنفيذ (§٧٫٣٧): صلاحيتان جديدتان tasks.revert وobligations.revert على مستوى الفريق أو الشركة، والإصدار ٢٧ من قائمة الصلاحيات. لا ترحيل: لا يحصل عليهما أي دور حتى تختارهما الشركة. بعد الموعد النهائي يلزم موعد جديد للعمل المكتمل أو بانتظار التقييم، وتُرفض الحالات الأخرى.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [517],
+        en: "A task's hand-in note goes up to 10,000 characters, from 500, on the form and in the submit route. No database change: the note is kept in the task's comments.",
+        ar: "ملاحظة تسليم المهمة حتى ١٠٬٠٠٠ حرف بدلًا من ٥٠٠، في النموذج ومسار التسليم. لا تغيير في قاعدة البيانات: تُحفظ الملاحظة في تعليقات المهمة.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [495, 515],
+        en: "Optional ratings (§7.36): migration adds Company.taskRatingOptional and obligationRatingOptional, off for every company, plus Task.ratingOptional, completedUnratedAt on tasks and obligations, and WorkRating.workCompletedAt. Turning a switch on completes work waiting for a rating at once.",
+        ar: "التقييم الاختياري (§٧٫٣٦): يضيف الترحيل مفتاحَي الشركة taskRatingOptional وobligationRatingOptional، مغلقين لكل الشركات، مع Task.ratingOptional وcompletedUnratedAt للمهام والالتزامات وWorkRating.workCompletedAt. تشغيل المفتاح يُكمل فورًا الأعمال التي تنتظر التقييم.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [494, 514],
+        en: "Employee appraisal (§7.38): two company switches, Employee appraisal and Show top performers to everyone (owners and the Super Admin only), both off. New permission employees.view_appraisal, catalogue version 26, given by the migration at the wider of Rate tasks and Rate obligations: 3 roles in production.",
+        ar: "تقييم أداء الموظفين (§٧٫٣٨): مفتاحان للشركة، تقييم الأداء وإظهار الأعلى أداءً للجميع (للملاك والمسؤول العام فقط)، وكلاهما مغلق. صلاحية جديدة employees.view_appraisal والإصدار ٢٦ من قائمة الصلاحيات، منحها الترحيل بالمستوى الأوسع من تقييم المهام وتقييم الالتزامات: ٣ أدوار في الإنتاج.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [490, 511],
+        en: "Editing an obligation's details (§7.32): new permission obligations.edit_details, catalogue version 25, copied by the migration from each role's Edit obligations at the same scope.",
+        ar: "تعديل تفاصيل الالتزام (§٧٫٣٢): صلاحية جديدة obligations.edit_details والإصدار ٢٥ من قائمة الصلاحيات، نسخها الترحيل من صلاحية تعديل الالتزامات لكل دور بالمستوى نفسه.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [491],
+        en: "Payroll deductions (§7.12): optional monthly tax brackets and insured wage limits on the company's Payroll deductions card, one new nullable JSON column. Flat calculations stay until a company sets them; approved payroll keeps its stored rules.",
+        ar: "استقطاعات الرواتب (§٧٫١٢): شرائح ضريبية شهرية وحدود أجر تأميني اختيارية في بطاقة استقطاعات الرواتب للشركة، بعمود JSON جديد يقبل الفراغ. يبقى الحساب الثابت حتى تضبطها الشركة، ويحتفظ الراتب المعتمد بقواعده المحفوظة.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [492, 512, 493, 513],
+        en: "Expenses (§7.25, 25b-3 and 25c): Expense.finalSettlementId and a SETTLEMENT pay way, so approved expenses are paid on a final settlement, which waits for pending expenses. The Expenses statement leaves rejected expenses out of its totals.",
+        ar: "المصروفات (§٧٫٢٥): Expense.finalSettlementId وطريقة سداد SETTLEMENT، فتُسدَّد المصروفات المعتمدة ضمن التسوية النهائية التي تنتظر المصروفات المعلّقة. ويستبعد كشف المصروفات المرفوضة من إجمالياته.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [487, 509],
+        en: "Task check-ins and payroll (24b): approving payroll and a final settlement wait for check-ins still being reviewed that could move a day's first or last scan. New index on tasks with a location sent as attendance; marking a location by hand is audited.",
+        ar: "مواقع المهام والرواتب (٢٤ب): ينتظر اعتماد الرواتب والتسوية النهائية مراجعة المواقع التي قد تغيّر أول أو آخر بصمة في اليوم. فهرس جديد للمهام التي أُرسل منها موقع حضور، ويُسجَّل تقييم الموقع يدويًا في سجل التدقيق.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [488, 489, 510],
+        en: "Sessions and connection (§7.30, §7.31): an expired dashboard session goes back to sign-in; offline, changes are stopped before they leave the browser, with one error per failed save.",
+        ar: "الجلسات والاتصال (§٧٫٣٠، §٧٫٣١): تعود الجلسة المنتهية إلى تسجيل الدخول، وعند انقطاع الاتصال تُوقف التغييرات قبل إرسالها مع رسالة خطأ واحدة لكل حفظ فاشل.",
+    },
+    {
+        on: "2026-12-10",
+        prs: [516],
+        en: "What's new caught up from 1 December; each PR now adds its own entry.",
+        ar: "اكتمل «ما الجديد» منذ ١ ديسمبر، وتضيف كل طلبات الدمج سطرها من الآن.",
+    },
+    {
+        on: "2026-12-05",
+        prs: [484],
+        en: "Task check-ins as attendance (24a): company switch Task check-ins on the Attendance settings, off for every company. New punch source and a link from a punch to its task; approved or paid months are never changed.",
+        ar: "مواقع المهام كحضور (٢٤أ): مفتاح للشركة في إعدادات الحضور، مغلق لكل الشركات. مصدر بصمة جديد وربط البصمة بمهمتها، ولا تتغير الشهور المعتمدة أو المدفوعة.",
+    },
+    {
+        on: "2026-12-05",
+        prs: [482, 483],
+        en: "Reminders a day before an obligation's deadline, with a remindedAt column so each is sent once; the bell's dates in Arabic digits.",
+        ar: "تذكير قبل موعد الالتزام بيوم، مع عمود remindedAt ليُرسل مرة واحدة، وتواريخ الجرس بالأرقام العربية.",
+    },
+    {
+        on: "2026-12-04",
+        prs: [477, 478, 479, 480, 481],
+        en: "Deadlines (§7.34): extending a task's or an obligation's deadline, with the extend permissions given by the migration at Move along's scope; asking for more time; a handedInAt column and Handed in late.",
+        ar: "المواعيد النهائية (§٧٫٣٤): تمديد موعد المهمة أو الالتزام، مع صلاحيات التمديد التي منحها الترحيل بمستوى صلاحية النقل، وطلب وقت إضافي، وعمود handedInAt وحالة سُلِّم متأخرًا.",
+    },
+    {
+        on: "2026-12-04",
+        prs: [472, 473, 474, 475, 476],
+        en: "Obligations: notifications open the page, the audit log keeps what changed, comments and history on the page, and a daily series that fell behind catches up overnight.",
+        ar: "الالتزامات: الإشعارات تفتح الصفحة، وسجل التدقيق يحفظ ما تغيّر، والتعليقات والسجل في الصفحة، والسلسلة اليومية المتأخرة تُستكمل ليلًا.",
+    },
+    {
+        on: "2026-12-03",
+        prs: [466, 467, 468, 469, 470, 471],
+        en: "Obligations and errors: repeats made at the deadline, the server's refusals in the page's language, the list drawn live, Move obligations along as its own permission (given by the migration at Edit's scope), and a rejection reason with 3 new columns.",
+        ar: "الالتزامات والأخطاء: التكرار عند الموعد النهائي، ورسائل رفض الخادم بلغة الصفحة، وتحديث القائمة مباشرة، وصلاحية مستقلة لنقل الالتزامات (منحها الترحيل بمستوى التعديل)، وسبب الرفض مع ٣ أعمدة جديدة.",
+    },
+    {
+        on: "2026-12-01",
+        prs: [465],
+        en: "Expenses paid back on the next payslip (25b-2).",
+        ar: "سداد المصروفات ضمن كشف الراتب التالي (٢٥ب-٢).",
+    },
+    {
+        on: "2026-11-30",
+        prs: [460, 461, 462, 463, 464],
+        en: "Expenses (25a, 25b-1) with their own table and permissions; the version label with the Release table, and the Show what's new switch in System settings; task costs up to 10,000,000 at once.",
+        ar: "المصروفات (٢٥أ، ٢٥ب-١) بجدولها وصلاحياتها، وعلامة الإصدار مع جدول Release، ومفتاح إظهار «ما الجديد» في إعدادات النظام، وتكاليف المهام حتى ١٠٬٠٠٠٬٠٠٠ دفعة واحدة.",
+    },
+]

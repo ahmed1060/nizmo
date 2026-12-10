@@ -6371,6 +6371,11 @@ export const en = {
         version_built: "Built {day}",
         version_code: "Code {code}",
         version_whats_new: "What's new",
+        version_news_show: "Show",
+        version_news_all: "All",
+        version_news_everyone: "For everyone",
+        version_news_super_admin: "Super Admin only",
+        version_news_super_admin_badge: "Super Admin",
         // Switching What's new off, in System settings (LATER_CHANGES_PLAN.md §7.27).
         sys_whats_new_title: "What's new",
         sys_whats_new_hint: "The version label at the bottom of the side bar and on the sign-in page opens what's new in Nizmo. Switched off, it shows only the version, its day and its code, for everyone.",
