@@ -152,8 +152,8 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
 
     // Money passed on with a transfer, from someone taken off the task (§7.9, 7h): confirmed as an advance given.
     const passedHere = (e: AdvanceEntry) => e.kind === 'TRANSFERRED' && e.amount > 0 && !!e.counterpartName
-    const awaitingOf = (e: AdvanceEntry) => (e.kind === 'GIVEN' || passedHere(e)) && !e.confirmedAt
-    const status = (e: AdvanceEntry) => e.kind !== 'GIVEN' && !passedHere(e) ? null
+    const awaitingOf = (e: AdvanceEntry) => (e.kind === 'GIVEN' || passedHere(e)) && !e.confirmedAt && !e.fundingReversedAt
+    const status = (e: AdvanceEntry) => e.fundingReversedAt ? <StatusBadge tone="neutral">{t('cash_account_reversed')}</StatusBadge> : e.kind !== 'GIVEN' && !passedHere(e) ? null
         : e.confirmedAt ? <StatusBadge tone="good">{t('advances_confirmed')}</StatusBadge>
             : <StatusBadge tone="waiting">{t('advances_awaiting')}</StatusBadge>
     // Spent on a cost, or put back as it was removed; on its task, while it's there (§7.4);
@@ -174,7 +174,9 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
             && <span>{fill(t('advances_for_name'), { name: forName(e) })}</span>
     const forIcon = (e: AdvanceEntry) => e.forClient ? HandshakeIcon : ClipboardTextIcon
     // Passed on with a transfer: to whom, or from whom.
-    const counterpart = (e: AdvanceEntry) => e.kind === 'TRANSFERRED' && e.counterpartName
+    const counterpart = (e: AdvanceEntry) => e.fundingSource
+        ? <span>{fill(t('advances_from_name'), { name: <bdi>{e.fundingSource}</bdi> })}{e.transferTitle && <> · <bdi>{e.transferTitle}</bdi></>}</span>
+        : e.kind === 'TRANSFERRED' && e.counterpartName
         && <span>{fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{e.counterpartName}</bdi> })}</span>
     // Whoever gives and settles their advances moves a part to the running balance; not on one's own.
     const canMove = advance.canGive && !mine

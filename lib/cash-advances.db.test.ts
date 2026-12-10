@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
+import { encodeGrants } from "@/lib/permissions/grants"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { BUILT_IN_GRANTS } from "@/lib/permissions/built-in"
 
@@ -49,11 +50,22 @@ const CASH_ADVANCES_GRANTED = "20261122000000_cash_advances_granted"
 
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" })
+admin.user.grants = encodeGrants({ ...BUILT_IN_GRANTS.ADMIN, "cash_accounts.use": "COMPANY" })
 const leader = as({ id: "t1", role: "TEAM_LEADER", companyId: "c1", name: "Tamer One" })
 const ehab = as({ id: "e1", role: "EMPLOYEE", companyId: "c1", name: "Ehab One" })
 const eman = as({ id: "e2", role: "EMPLOYEE", companyId: "c1", name: "Eman One" })
 const otherAdmin = as({ id: "a2", role: "ADMIN", companyId: "c2", name: "Adel Two" })
 const superAdmin = as({ id: "sa", role: "SUPER_ADMIN", companyId: null, name: "Sam Admin" })
+
+const treasury = { accountId: "treasury", transferTitle: "Custody issue" }
+const TREASURY = `
+INSERT INTO "CashAccount"(id, "companyId", name) VALUES ('treasury', 'c1', 'Treasury');
+INSERT INTO "RoleGrant"("roleId", permission, scope)
+SELECT "roleId", 'cash_accounts.use', 'COMPANY' FROM "User" WHERE id='a1';
+INSERT INTO "CashAccountRole"("accountId","roleId")
+SELECT 'treasury', "roleId" FROM "User" WHERE id='a1';
+`
+
 const PAGE = { page: 1, limit: 20, skip: 0 }
 const photo = (path: string) => `https://files.test/storage/v1/object/public/app-assets/${path}`
 
@@ -69,7 +81,7 @@ describe.skipIf(!ADMIN_URL)("cash advances, in Postgres", () => {
     let versionsAfter: Record<string, number> = {}
     const today = new Date().toISOString().slice(0, 10)
     const give = (session: any, userId: string, amount: unknown, more: Record<string, unknown> = {}) =>
-        Advances.record(session, userId, { kind: "GIVEN", amount, date: "2026-10-01", ...more })
+        Advances.record(session, userId, { kind: "GIVEN", amount, date: "2026-10-01", ...treasury, ...more })
     const balance = async (userId: string) => (await Advances.person(admin.user, userId, PAGE)).balance
 
     beforeAll(async () => {
@@ -92,6 +104,7 @@ describe.skipIf(!ADMIN_URL)("cash advances, in Postgres", () => {
             if (m === CASH_ADVANCES_GRANTED) versionsAfter = Object.fromEntries((await db.query(`SELECT id, version FROM "Role"`)).rows.map(r => [r.id, r.version]))
         }
         await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "updatedAt") VALUES ('sa', 'sa@x', 'p', 'Sam', 'Admin', 'sam', now())`)
+        await db.query(TREASURY)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Companies = (await import("@/lib/services/company.service")).CompanyService
@@ -162,7 +175,8 @@ describe.skipIf(!ADMIN_URL)("cash advances, in Postgres", () => {
             await expect(give(leader, "e1", 100)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
             await expect(give(otherAdmin, "e1", 100)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
             await expect(give(admin, "e9", 100)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
-            // The Super Admin may for anyone, and their name is kept.
+            // The Super Admin must use a company account, and their name is kept.
+            await expect(give(superAdmin, "a1", 25, { accountId: null })).rejects.toThrow("CASH_ACCOUNT_SOURCE_REQUIRED")
             expect(await give(superAdmin, "a1", 25)).toMatchObject({ balance: 25, entry: { recordedByName: "Sam Admin" } })
         })
 

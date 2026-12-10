@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
@@ -9,6 +9,8 @@ import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker
 import {
     CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, heldPartKey, partsToPick, refusalText, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
+import { CASH_ACCOUNT_TITLE_MAX, type CashFunding } from '@/lib/cash-accounts'
+import { cents } from '@/lib/task-costs'
 import { clientName } from '@/lib/client-list'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useBusyAction } from '@/lib/useBusyAction'
@@ -55,6 +57,9 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     const [direction, setDirection] = useState<'add' | 'take'>('add')
     const today = companyToday ?? todayHere()
     const [date, setDate] = useState(today)
+    const [accountId, setAccountId] = useState('')
+    const [transferTitle, setTransferTitle] = useState('')
+    const request = useRef<{ id: string; fingerprint: string } | null>(null)
     const [note, setNote] = useState('')
     const [photo, setPhoto] = useState<File | null>(null)
     const action = useBusyAction()
@@ -70,11 +75,14 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     // The part picked, as it was when picked: still listed, holding nothing, should it go while this is open.
     const [chosen, setChosen] = useState<HeldFor | null>(null)
     const { data: about, mutate: refreshAbout } = useSWR<{ data: { balance: number; owed: Owed | null; running: number; held: HeldFor[] } }>(person ? `/api/cash-advances/${encodeURIComponent(person.id)}?limit=1` : null, fetcher)
-    useLive('advances', () => { void refreshAbout() })
     const owed = kind === 'GIVEN' ? about?.data?.owed ?? null : null
     const held = about?.data?.held ?? []
-    const { data: offered } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
+    const { data: offered, error: fundingError, mutate: refreshFunding } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: AdvanceClient[]; funding: CashFunding } }>(
         person && kind === 'GIVEN' ? `/api/cash-advances/${encodeURIComponent(person.id)}/purposes` : null, fetcher)
+    useLive('advances', () => { void refreshAbout(); void refreshFunding() })
+    const funding = offered?.data?.funding
+    const fundingAccount = funding?.accounts.find(account => account.id === accountId)
+    const sourceBalance = accountId ? fundingAccount?.balance ?? null : funding?.personal ?? null
     // A part by its task's title or its client's name, in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
     const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
     const choices = forKind === 'task'
@@ -83,7 +91,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
 
     useAdjustOnChange([person?.id, kind], () => {
         setAmount(''); setDirection('add'); setDate(today); setNote(''); setPhoto(null); setUploaded(null); setPayOwed('no')
-        setForKind('any'); setForId(''); setFrom(''); setChosen(null)
+        setForKind('any'); setForId(''); setFrom(''); setChosen(null); setAccountId(''); setTransferTitle('')
     })
 
     // A return or a correction is on the part picked: the running balance, or what's for a task or a client.
@@ -95,7 +103,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         : picked ? t('advances_for_name').replace('{name}', partName(picked)) : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
-    const after = signed === null ? null : balanceAfter(balance, signed)
+    const after = signed === null ? null : signed > 0 ? cents(balance + signed) : balanceAfter(balance, signed)
+    const fundingAfter = kind === 'GIVEN' && signed !== null && sourceBalance !== null ? cents(sourceBalance - signed) : null
     const amountError = amount.trim() === '' ? undefined
         : signed === null ? t('advances_amount_invalid')
             : after === null ? t(kind === 'RETURNED' ? 'advances_more_than_held' : 'advances_below_zero')
@@ -103,7 +112,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     const dateError = date && date > today ? t('advances_date_invalid') : undefined
     const noteError = note.length > CASH_ADVANCE_NOTE_MAX ? t('advances_note_too_long') : undefined
     const forChosen = kind !== 'GIVEN' || forKind === 'any' || !!forId
-    const ready = signed !== null && after !== null && !!date && !dateError && !noteError && (kind !== 'CORRECTION' || note.trim() !== '') && forChosen
+    const sourceReady = kind !== 'GIVEN' || (sourceBalance !== null && (!accountId || !!transferTitle.trim()))
+    const ready = sourceReady && signed !== null && after !== null && !!date && !dateError && !noteError && (kind !== 'CORRECTION' || note.trim() !== '') && forChosen
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
 
@@ -129,21 +139,29 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
 
     const send = async (person: AdvancePerson) => {
         try {
+            const body = {
+                kind, amount: kind === 'CORRECTION' ? signed : Math.abs(signed!), date, note: note.trim() || null, photoUrl: kind === 'GIVEN' ? await photoUrl() : null,
+                forTaskId: kind === 'GIVEN' ? (forKind === 'task' ? forId : null) : picked?.forTask?.id ?? null,
+                forClientId: kind === 'GIVEN' ? (forKind === 'client' ? forId : null) : picked?.forClient?.id ?? null,
+                ...(kind === 'GIVEN' ? { accountId: accountId || null, transferTitle: accountId ? transferTitle.trim() : null } : {}),
+            }
+            if (kind === 'GIVEN') {
+                const fingerprint = JSON.stringify({ recipient: person.id, ...body })
+                if (request.current?.fingerprint !== fingerprint) request.current = { id: crypto.randomUUID(), fingerprint }
+            }
             const res = await fetch(`/api/cash-advances/${encodeURIComponent(person.id)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    kind, amount: kind === 'CORRECTION' ? signed : Math.abs(signed!), date, note: note.trim() || null, photoUrl: kind === 'GIVEN' ? await photoUrl() : null,
-                    forTaskId: kind === 'GIVEN' ? (forKind === 'task' ? forId : null) : picked?.forTask?.id ?? null,
-                    forClientId: kind === 'GIVEN' ? (forKind === 'client' ? forId : null) : picked?.forClient?.id ?? null,
-                }),
+                body: JSON.stringify({ ...body, ...(kind === 'GIVEN' ? { requestId: request.current?.id, sourceBalance } : {}) }),
             })
             const answer = await res.json().catch(() => null)
             if (!res.ok) {
+                if (answer?.code === 'CASH_ACCOUNT_BALANCE_CHANGED' || answer?.code === 'CASH_ACCOUNT_NOT_FOUND') void refreshFunding()
                 showToast(refusalText(t, answer), 'error')
                 return
             }
             // What they hold for each part has moved: the next entry opens on it as it is now.
+            request.current = null
             void refreshAbout()
             // And what they're owed, exactly as it said, as Mark all as paid pays their costs (§4.1).
             const paying = owed && payOwed === 'yes' ? owed : null
@@ -178,6 +196,28 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         >
             <form id={formId} onSubmit={save} className="ui-dialog-body" noValidate>
                 <p className="ui-hint">{t(kind === 'GIVEN' ? 'advances_give_hint' : kind === 'RETURNED' ? 'advances_return_hint' : 'advances_correct_hint')}</p>
+                {kind === 'GIVEN' && <>
+                    {fundingError && <p className="ui-error" role="alert">{t('cash_account_sources_failed')} <Button size="sm" onClick={() => { void refreshFunding() }}>{t('try_again')}</Button></p>}
+                    {!funding && !fundingError && <p className="ui-hint" role="status">{t('loading')}</p>}
+                    {funding && funding.accounts.length === 0 && funding.personal === null &&
+                        <p className="ui-error" role="alert">{t('cash_account_source_required')}</p>}
+                    {funding && funding.accounts.length > 0 && <Field label={t('cash_account_source')}>{p => (
+                        <Select {...p} name="funding" value={accountId} onChange={e => setAccountId(e.target.value)} options={[
+                            { value: '', label: t(funding.personal === null ? 'cash_account_pick' : 'cash_account_personal') },
+                            ...funding.accounts.map(account => ({ value: account.id, label: account.name })),
+                        ]} />
+                    )}</Field>}
+                    {funding && !funding.accounts.length && funding.personal !== null && <p>{t('cash_account_personal')}</p>}
+                    {accountId && <Field label={t('cash_account_transfer_title')}>{p => (
+                        <TextInput {...p} name="transferTitle" value={transferTitle} maxLength={CASH_ACCOUNT_TITLE_MAX}
+                            onChange={e => setTransferTitle(e.target.value)} dir="auto" required />
+                    )}</Field>}
+                    {sourceBalance !== null && <Details items={[
+                        { label: t('cash_account_source_balance'), value: money(sourceBalance) },
+                        ...(fundingAfter === null ? [] : [{ label: t('cash_account_balance_after'), value: money(fundingAfter) }]),
+                    ]} />}
+                    {fundingAfter !== null && fundingAfter < 0 && <p className="ui-hint" role="status">{t('cash_account_negative').replace('{amount}', money(fundingAfter))}</p>}
+                </>}
                 {kind !== 'GIVEN' && parts.length > 0 && (
                     <Field label={t('advances_from')}>{p => (
                         <Select {...p} name="from" value={from} onChange={e => { setFrom(e.target.value); setChosen(parts.find(part => heldPartKey(part) === e.target.value) ?? null) }} options={[
@@ -188,7 +228,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                     )}</Field>
                 )}
                 <Details items={[
-                    { label: balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
+                    { label: kind === 'GIVEN' ? t('cash_account_recipient_balance') : balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
                     ...(after !== null ? [{ label: t('advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
                 ]} />
                 {kind === 'GIVEN' && (

@@ -22,9 +22,13 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
 export const POST = withStandardHandler(async (_req, session, json, { params }) => {
     await assertStepUp(session, "cash_advances.give")
     const body = json ?? {}
+    if (body.kind === "GIVEN" && (typeof body.requestId !== "string" || typeof body.sourceBalance !== "number")) {
+        throw new Error("CASH_ACCOUNT_FUNDING_INVALID")
+    }
     return ApiResponse.success(await CashAdvanceService.record(session, params.userId, {
         kind: body.kind, amount: body.amount, date: body.date, note: body.note, photoUrl: body.photoUrl,
         // What it's for: a task or a client, or neither (CLIENTS_PLAN.md §7.9).
         forTaskId: body.forTaskId, forClientId: body.forClientId,
+        accountId: body.accountId, transferTitle: body.transferTitle, requestId: body.requestId, sourceBalance: body.sourceBalance,
     }))
 }, { permission: "cash_advances.give" })

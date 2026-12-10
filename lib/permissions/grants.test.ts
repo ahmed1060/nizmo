@@ -52,6 +52,7 @@ describe("permission codes", () => {
         "lists.add": 58, "lists.rename": 82, "lists.merge": 83, "lists.archive": 84,
         "charges.view": 60, "charges.collect": 62, "charges.set": 85,
         "cash_advances.view": 63, "cash_advances.give": 64,
+        "cash_accounts.use": 115, "cash_accounts.manage": 116,
         "dayoff.request": 65,
         "attendance.view_team": 49, "attendance.correct": 50, "attendance.approve_overtime": 51, "attendance.approve_permissions": 52,
         "attendance.approve_devices": 53,
@@ -96,7 +97,7 @@ describe("grants in the token", () => {
         // Everything a session can hold, as each permission there is.
         const everything = Object.fromEntries(ALL_PERMISSIONS.map(p => [p, "COMPANY"]))
         // 400 exactly with the 82 a session could hold since PR 382, in a session cookie of about 4 KB.
-        expect(encodeGrants(everything as any).length).toBeLessThan(500)
+        expect(encodeGrants(everything as any).length).toBeLessThan(550)
         expect(encodeGrants({ "employees.view": "COMPANY", "tasks.view": "TEAM" })).toBe("1.3,15.2")
     })
 

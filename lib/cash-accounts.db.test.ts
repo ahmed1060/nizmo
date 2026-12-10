@@ -1,0 +1,129 @@
+import { randomUUID } from "node:crypto"
+import { readFileSync, readdirSync } from "node:fs"
+import { Client } from "pg"
+import type { Session } from "next-auth"
+import { describe, it, expect, beforeAll, afterAll } from "vitest"
+import { encodeGrants, type Grants } from "./permissions/grants"
+
+const maintenance = process.env.ROLES_TEST_DATABASE_URL
+const page = { page: 1, limit: 20, skip: 0 }
+const actor = (id: string, grants: Grants, companyId = "one") => ({
+    user: { id, role: "ADMIN", name: id, companyId, grants: encodeGrants(grants), mfaEnabled: true, stepUpAt: Date.now() },
+}) as Session
+const manager = actor("manager", { "cash_accounts.manage": "COMPANY" })
+const giver = actor("giver", { "cash_advances.give": "COMPANY", "cash_accounts.use": "COMPANY" })
+const personal = actor("personal", { "cash_advances.give": "COMPANY" })
+const date = "2026-10-01"
+
+describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
+    const name = `cash_account_test_${Date.now()}`
+    let db: Client
+    let prisma: typeof import("./prisma").prisma
+    let accounts: typeof import("./services/cash-account.service").CashAccountService
+    let custody: typeof import("./services/cash-advance.service").CashAdvanceService
+
+    beforeAll(async () => {
+        const admin = new Client({ connectionString: maintenance })
+        await admin.connect()
+        await admin.query(`CREATE DATABASE ${name}`)
+        await admin.end()
+        const url = new URL(maintenance!)
+        url.pathname = `/${name}`
+        db = new Client({ connectionString: url.toString() })
+        await db.connect()
+        for (const m of readdirSync("prisma/migrations").filter(m => m !== "migration_lock.toml").sort()) {
+            await db.query(readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8"))
+            if (m === "20260920000000_team_leader") await db.query(`
+                INSERT INTO "Company"(id,name,"updatedAt") VALUES ('one','One',now()), ('two','Two',now());
+                INSERT INTO "User"(id,email,password,"firstName","lastName",role,"lastDayOffResetYear",username,"companyId",status) VALUES
+                    ('manager','manager@x','x','Manager','One','ADMIN',2026,'manager','one','ACTIVE'),
+                    ('giver','giver@x','x','Giver','One','ADMIN',2026,'giver','one','ACTIVE'),
+                    ('personal','personal@x','x','Personal','One','ADMIN',2026,'personal','one','ACTIVE'),
+                    ('receiver','receiver@x','x','Recipient','One','EMPLOYEE',2026,'receiver','one','ACTIVE');
+            `)
+        }
+        await db.query(`
+            UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesOn" = true;
+            INSERT INTO "Role"(id,"companyId",name,"baseRole","updatedAt") VALUES
+                ('cash-role','one','Cash staff','ADMIN',now()),
+                ('other-role','two','Other office','ADMIN',now());
+            INSERT INTO "RoleGrant"("roleId",permission,scope) VALUES
+                ('cash-role','cash_accounts.use','COMPANY');
+            UPDATE "User" SET "roleId"='cash-role' WHERE id='giver';
+        `)
+        process.env.POSTGRES_PRISMA_URL = url.toString()
+        prisma = (await import("./prisma")).prisma
+        accounts = (await import("./services/cash-account.service")).CashAccountService
+        custody = (await import("./services/cash-advance.service")).CashAdvanceService
+    }, 120_000)
+
+    afterAll(async () => {
+        await prisma?.$disconnect()
+        await db?.end()
+        const admin = new Client({ connectionString: maintenance })
+        await admin.connect()
+        await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
+        await admin.end()
+    })
+
+    it("scopes funding to assigned accounts, enforces a current balance and posts only once", async () => {
+        const opening = { action: "create" as const, name: "Office Cash", opening: 200, roleIds: ["cash-role"], requestId: randomUUID() }
+        const account = await accounts.manage(manager, "one", opening)
+        expect((await accounts.manage(manager, "one", opening)).id).toBe(account.id)
+        const hidden = await accounts.manage(manager, "one", { ...opening, name: "Restricted Cash", roleIds: [], requestId: randomUUID() })
+        await expect(accounts.manage(manager, "one", { ...opening, name: "Wrong company", roleIds: ["other-role"], requestId: randomUUID() }))
+            .rejects.toThrow("CASH_ACCOUNT_ROLE_INVALID")
+        expect((await accounts.sources(giver.user, "one")).map(row => row.id)).toEqual([account.id])
+        expect(await accounts.sources(personal.user, "one")).toEqual([])
+        const transfer = { kind: "GIVEN", accountId: account.id, amount: 300, date, transferTitle: "Government filing", sourceBalance: 200, requestId: randomUUID() }
+        await expect(custody.record(giver, "receiver", { ...transfer, accountId: hidden.id })).rejects.toThrow("CASH_ACCOUNT_NOT_FOUND")
+        await expect(custody.record(personal, "receiver", transfer)).rejects.toThrow("CASH_ACCOUNT_NOT_FOUND")
+        await expect(custody.record(giver, "receiver", { ...transfer, transferTitle: "" })).rejects.toThrow("CASH_ACCOUNT_FUNDING_INVALID")
+        await expect(custody.record(giver, "receiver", { ...transfer, sourceBalance: 150 })).rejects.toThrow("CASH_ACCOUNT_BALANCE_CHANGED")
+
+        const [first, second] = await Promise.all([custody.record(giver, "receiver", transfer), custody.record(giver, "receiver", transfer)])
+        expect(first.entry.id).toBe(second.entry.id)
+        expect(first.entry).toMatchObject({ fundingSource: "Office Cash", transferTitle: "Government filing", amount: 300 })
+        expect(await custody.heldBy("one", "receiver")).toBe(300)
+        expect(Number((await prisma.cashAccount.findUniqueOrThrow({ where: { id: account.id } })).balance)).toBe(-100)
+        const [movement] = await prisma.cashAccountMovement.findMany({ where: { accountId: account.id, kind: "CUSTODY" } })
+        expect(movement).toMatchObject({ title: "Government filing", recipientName: "Recipient One", custodyEntryId: first.entry.id })
+        expect(Number(movement.balanceAfter)).toBe(-100)
+        await expect(custody.record(giver, "receiver", { ...transfer, amount: 200 })).rejects.toThrow("CASH_ACCOUNT_REQUEST_REUSED")
+
+        // They paid from the advance already. The reversal still deducts
+        // the full transfer amount and does not make an earmark negative.
+        await custody.record(giver, "receiver", { kind: "RETURNED", amount: 280, date })
+        const reversals = await Promise.allSettled([
+            custody.reverseAccountFunding(manager, "one", account.id, movement.id, "Entered in error"),
+            custody.reverseAccountFunding(manager, "one", account.id, movement.id, "Entered in error"),
+        ])
+        expect(reversals.filter(result => result.status === "fulfilled")).toHaveLength(1)
+        expect(reversals.find(result => result.status === "rejected")).toMatchObject({ reason: { message: "CASH_ACCOUNT_ALREADY_REVERSED" } })
+        expect(await custody.heldBy("one", "receiver")).toBe(-280)
+        const ledger = await accounts.read(manager.user, "one", account.id, page)
+        expect(ledger.movements.map(row => [row.kind, Number(row.balanceAfter)])).toEqual([
+            ["REVERSAL", 200], ["CUSTODY", -100], ["OPENING", 200],
+        ])
+        await expect(custody.confirm(actor("receiver", {}), first.entry.id)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
+    })
+
+    it("lets a custody giver use their own balance below zero and keeps concurrent confirmations consistent", async () => {
+        await custody.record(managerWithCustody(), "personal", { kind: "CORRECTION", amount: 200, date, note: "Opening custody" })
+        const send = { kind: "GIVEN", amount: 300, date, sourceBalance: 200 }
+        const result = await Promise.allSettled([
+            custody.record(personal, "receiver", { ...send, requestId: randomUUID() }),
+            custody.record(personal, "receiver", { ...send, requestId: randomUUID() }),
+        ])
+        expect(result.filter(item => item.status === "fulfilled")).toHaveLength(1)
+        expect(result.find(item => item.status === "rejected")).toMatchObject({ reason: { message: "CASH_ACCOUNT_BALANCE_CHANGED" } })
+        expect(await custody.heldBy("one", "personal")).toBe(-100)
+        const history = await custody.person(personal.user, "personal", page)
+        expect(history.data).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "TRANSFERRED", amount: -300, counterpartName: "Recipient One" })]))
+        expect(await custody.hasOutstanding("one", "personal")).toBe(true)
+    })
+
+    function managerWithCustody() {
+        return actor("manager", { "cash_accounts.manage": "COMPANY", "cash_advances.give": "COMPANY" })
+    }
+})

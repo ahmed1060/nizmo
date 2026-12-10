@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
+import { encodeGrants } from "@/lib/permissions/grants"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { BUILT_IN_GRANTS } from "@/lib/permissions/built-in"
 
 /**
  * Costs paid from cash advances (CLIENTS_PLAN.md §7.2, §7.4, step 7b),
@@ -39,8 +41,19 @@ INSERT INTO "_MultipleAssignees"("A", "B") VALUES ('k1', 'e1'), ('k2', 'e2'), ('
 
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" })
+admin.user.grants = encodeGrants({ ...BUILT_IN_GRANTS.ADMIN, "cash_accounts.use": "COMPANY" })
 const ehab = as({ id: "e1", role: "EMPLOYEE", companyId: "c1", name: "Ehab One" })
 const eman = as({ id: "e2", role: "EMPLOYEE", companyId: "c1", name: "Eman One" })
+
+const treasury = { accountId: "treasury", transferTitle: "Custody issue" }
+const TREASURY = `
+INSERT INTO "CashAccount"(id, "companyId", name) VALUES ('treasury', 'c1', 'Treasury');
+INSERT INTO "RoleGrant"("roleId", permission, scope)
+SELECT "roleId", 'cash_accounts.use', 'COMPANY' FROM "User" WHERE id='a1';
+INSERT INTO "CashAccountRole"("accountId","roleId")
+SELECT 'treasury', "roleId" FROM "User" WHERE id='a1';
+`
+
 const PAGE = { page: 1, limit: 50, skip: 0 }
 
 describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => {
@@ -73,6 +86,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
         }
         await db.query(TASKS)
         await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id = 'c1'`)
+        await db.query(TREASURY)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Tasks = (await import("@/lib/services/task.service")).TaskService
@@ -91,7 +105,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
     })
 
     it("pays a cost from its author's advance first, and only the rest is to be paid back", async () => {
-        await Advances.record(admin, "e1", { kind: "GIVEN", amount: 1000, date: "2026-10-01" })
+        await Advances.record(admin, "e1", { kind: "GIVEN", ...treasury, amount: 1000, date: "2026-10-01" })
         await add("k1", ehab, 300, 200)
         expect(await costs("k1")).toEqual([
             { description: "k1 cost 1", amount: 300, advance: 300 },
@@ -164,7 +178,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
     })
 
     it("pays costs back in full where cash advances aren't used", async () => {
-        await Advances.record(admin, "e1", { kind: "GIVEN", amount: 50, date: "2026-10-02" })
+        await Advances.record(admin, "e1", { kind: "GIVEN", ...treasury, amount: 50, date: "2026-10-02" })
         await Advances.record(admin, "e1", { kind: "RETURNED", amount: 50, date: "2026-10-02" })
         await Companies.update({ id: "c1", cashAdvancesOn: false }, admin)
         await add("k4", ehab, 70)
@@ -186,7 +200,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
     })
 
     it("puts a cost's part back when it's removed by its entry's time, as the older request names it", async () => {
-        await Advances.record(admin, "e2", { kind: "GIVEN", amount: 100, date: "2026-10-03" })
+        await Advances.record(admin, "e2", { kind: "GIVEN", ...treasury, amount: 100, date: "2026-10-03" })
         const before = await task("k2")
         await add("k2", eman, 130)
         const { rows: [entry] } = await db.query(`SELECT c->>'date' AS date FROM "Task", jsonb_array_elements(comments) c WHERE id = 'k2' AND c->>'type' = 'COST_ADDITION' AND (c->>'amount')::numeric = 130`)
@@ -201,7 +215,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
         await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "locationId", "updatedAt") VALUES ('k5', 'Fix the fence', 'd', 'IN_PROGRESS', now() + interval '2 days', 'c1', 'port', now())`)
         await db.query(`INSERT INTO "_MultipleAssignees"("A", "B") VALUES ('k5', 'e3')`)
         const essam = as({ id: "e3", role: "EMPLOYEE", companyId: "c1", name: "Essam One" })
-        await Advances.record(admin, "e3", { kind: "GIVEN", amount: 100, date: "2026-10-03" })
+        await Advances.record(admin, "e3", { kind: "GIVEN", ...treasury, amount: 100, date: "2026-10-03" })
         await add("k5", essam, 60, 40)
         // All of it spent, so nothing held: they may be deleted for good, and their entries go with them.
         await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 'e3'`)
@@ -219,7 +233,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
         const tasks = ["k6", "k7", "k8", "k9", "k10", "k11"]
         await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "locationId", "updatedAt") SELECT k, 'Task ' || k, 'd', 'IN_PROGRESS', now() + interval '2 days', 'c1', 'port', now() FROM unnest($1::text[]) k`, [tasks])
         await db.query(`INSERT INTO "_MultipleAssignees"("A", "B") SELECT k, 'e2' FROM unnest($1::text[]) k`, [tasks])
-        await Advances.record(admin, "e2", { kind: "GIVEN", amount: 500, date: "2026-10-03" })
+        await Advances.record(admin, "e2", { kind: "GIVEN", ...treasury, amount: 500, date: "2026-10-03" })
         // Six at once, one person's, each waiting on her advance: the one holding
         // it records its entries without needing a connection the others hold.
         const results = await Promise.allSettled(tasks.map(k => add(k, eman, 100)))
@@ -246,7 +260,7 @@ describe.skipIf(!ADMIN_URL)("costs paid from cash advances, in Postgres", () => 
         } as typeof Client.prototype.query
         await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "locationId", "updatedAt") VALUES ('k12', 'Fix the lock', 'd', 'IN_PROGRESS', now() + interval '2 days', 'c1', 'port', now())`)
         await db.query(`INSERT INTO "_MultipleAssignees"("A", "B") VALUES ('k12', 'e1')`)
-        await Advances.record(admin, "e1", { kind: "GIVEN", amount: 100, date: "2026-10-04" })
+        await Advances.record(admin, "e1", { kind: "GIVEN", ...treasury, amount: 100, date: "2026-10-04" })
         try {
             await add("k12", ehab, 60)
         } finally {
