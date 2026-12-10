@@ -68,7 +68,7 @@ const ON_TASK: [string, string, (t: string) => Promise<Response>][] = [
     // (400) whoever asks, which would hide who may pay.
     ["record payment",     "APPROVED",    async t => (await import("@/app/api/tasks/[id]/payment/route")).PUT(withBody("PUT", `/api/tasks/${t}/payment`, { paymentStatus: "PAID" }), P(t))],
     ["apply a penalty",    "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/penalty/route")).POST(withBody("POST", `/api/tasks/${t}/penalty`, { userId: ASSIGNEE[t], amount: 1 }), P(t))],
-    ["revert",             "COMPLETED",   async t => (await import("@/app/api/tasks/[id]/revert/route")).POST(withBody("POST", `/api/tasks/${t}/revert`, {}), P(t))],
+    ["revert",             "COMPLETED",   async t => (await import("@/app/api/tasks/[id]/revert/route")).POST(withBody("POST", `/api/tasks/${t}/revert`, { reason: "More work needed" }), P(t))],
     ["delete the assignee's note", "IN_PROGRESS", async t => (await import("@/app/api/tasks/[id]/items/route")).DELETE(withBody("DELETE", `/api/tasks/${t}/items`, { type: "SUBMISSION_NOTE", itemId: "note-1" }), P(t))],
     ["verify a location",  "IN_PROGRESS", async t => (await import("@/app/api/tasks/[id]/locations/route")).PUT(withBody("PUT", `/api/tasks/${t}/locations`, { timestamp: "loc-1", action: "VERIFY", verificationStatus: "CORRECT" }), P(t))],
 ]

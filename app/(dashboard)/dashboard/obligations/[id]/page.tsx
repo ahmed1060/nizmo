@@ -89,7 +89,6 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
     return <ObligationDetailClient
         obligation={obligation}
         now={now}
-        userRole={(session?.user as any)?.role}
         userId={userId || ''}
         userName={(session?.user as any)?.name || ''}
         creator={creator}

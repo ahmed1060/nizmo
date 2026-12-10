@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
+import { encodeGrants } from "@/lib/permissions/grants"
 import { withGrants } from "@/lib/permissions/test-actors"
 
 /**
@@ -189,6 +190,18 @@ describe.skipIf(!ADMIN_URL)("a task's check-in as attendance, in Postgres", () =
         expect((await db.query(
             `SELECT 1 FROM "Notification" WHERE type = 'TASK_CHECK_IN_COUNTED' AND "relatedId" = $1`, [id],
         )).rowCount).toBe(0)
+    })
+
+    it("keeps the attendance punch when a granted user returns the task to In progress", async () => {
+        const id = await newTask()
+        await send(id, NEAR)
+        const before = await punches(id)
+        expect(before).toMatchObject([{ status: "ACCEPTED", withdrawn: false }])
+        await db.query(`UPDATE "Task" SET status = 'PENDING_CONFIRMATION' WHERE id = $1`, [id])
+        await Tasks.review(id, admin, { status: "APPROVED" })
+        const actor = { user: { ...admin.user, grants: encodeGrants({ "tasks.revert": "COMPANY" }) } }
+        expect(await Tasks.revert(id, actor, { reason: "Count the last shelf" })).toMatchObject({ status: "IN_PROGRESS" })
+        expect(await punches(id)).toEqual(before)
     })
 
     it("Wrong, or waiting for its reviewer, it doesn't count until marked Correct, and stops when marked otherwise", async () => {

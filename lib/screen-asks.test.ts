@@ -212,7 +212,7 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
                 "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
-            "POST /api/tasks/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(task.status) && task.paymentStatus === 'PENDING_PAYMENT'"),
+            "POST /api/tasks/[x]/revert": whenIn("lib/services/task.service.ts", "tasks.revert", "const mayReturnToProgress = mayReopen(can, 'tasks.revert', task)"),
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
             "POST /api/tasks/[x]/extend": { when: ["tasks.extend"], routeChecks: "lib/services/task.service.ts",
                 gates: ["const mayExtendThis = can('tasks.extend')", "{mayExtendThis && <Button size=\"sm\" variant=\"quiet\" icon={CalendarPlusIcon}"] },
@@ -268,7 +268,7 @@ const SCREENS: Record<string, Screen> = {
             // Asking for more time once passed (§7.34, 34b-1), for its person holding the permission, while none of theirs waits.
             "POST /api/obligations/[x]/more-time": { when: ["obligations.ask_time"], routeChecks: "lib/services/deadline-request.service.ts",
                 gates: ["const mayAskTime = can('obligations.ask_time') && !!isOnIt && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
-            "POST /api/obligations/[x]/revert": superAdmin("...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)"),
+            "POST /api/obligations/[x]/revert": whenIn("lib/services/obligation.service.ts", "obligations.revert", "const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
             "POST /api/obligations/[x]/rating": rateWork("obligations.rate"),
             "POST /api/obligations/[x]/rating/later": rateWork("obligations.rate", true),
