@@ -4290,6 +4290,25 @@ Edit clients without it can edit a client but never sees the picker.
 5. **Words.** Both in English and Arabic, in sentence case, on the Roles
    screen and in the access report.
 6. **Order:** after the Codex PRs now open are reviewed.
+### 7.40 Summary cards for My Costs → Task Costs (Approved)
+
+On 7 December, the owner shared two photos of My Costs. Expenses shows two
+summary cards above its list. Task Costs shows the individual entries and
+their payment status. Add the same two-card layout above the Task Costs list
+so employees can see what they are still owed at a glance.
+
+1. **Still to be reimbursed (لم يُرد بعد).** Sum the employee's remaining
+   unpaid amounts across all pages in their company. Subtract amounts already
+   covered by a cash advance and exclude amounts already reimbursed.
+2. **Task costs recorded this month (تكاليف المهام المسجلة هذا الشهر).**
+   Sum the original cost amounts by entry date in the company's time zone.
+   Task payments store each member's current payment status and lack a
+   dated reimbursement amount for every entry.
+3. Reuse the Expenses cards and currency formatting in Arabic and English.
+   Check mobile and right-to-left layout, zero totals, multiple list pages,
+   and task costs covered partly or fully by a cash advance.
+
+Deliver in a separate preview PR.
 
 ### 7.44 What's new in two versions (Decided)
 
@@ -5662,4 +5681,5 @@ the multitenant details to the end users like it appears now".
 - **2026-12-10:** §7.27, at the owner's question: What's new had no entry after 30 November, though every change people can see adds one with itself. The missing entries, 1 to 10 December, are added, and each PR's review now checks for its entry.
 - **2026-12-10:** The owner: the note handed in with a task's work may be up to 10,000 characters, up from 500, on the form and on the server. Obligations have no hand-in note, so nothing changes there.
 - **2026-12-10:** §7.37, after reviewing #496 (the owner asked for the fixes): the English notice quotes the work's title, "{title}" was sent back to In progress, as the other task notices do, and What's new has its entry.
+- **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
 - **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.

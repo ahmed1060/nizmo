@@ -5319,6 +5319,8 @@ export const en = {
         my_costs_tab_tasks: "Task costs",
         my_costs_task_paid: "Paid",
         my_costs_task_to_pay: "To be paid",
+        my_costs_task_outstanding: "Still to be paid back",
+        my_costs_task_recorded_month: "Recorded this month",
         my_costs_from_custody: "From custody: {amount}",
         my_costs_col_task: "Task",
         my_costs_col_from_custody: "From custody",

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-10",
+        en: "My costs shows, above Task costs, what's still to be paid back and what was recorded this month.",
+        ar: "تعرض صفحة «تكاليفي» أعلى تكاليف المهام ما لم يُرد بعد وما سُجّل هذا الشهر.",
+    },
+    {
+        on: "2026-12-10",
         en: "Tasks and obligations can be sent back to In progress, with a reason, by whoever has the permission. Work past its deadline gets a new one as it goes back.",
         ar: "يمكن إعادة المهام والالتزامات إلى قيد التنفيذ مع ذكر السبب، لمن لديه هذه الصلاحية. ويُحدَّد موعد نهائي جديد للعمل الذي تجاوز موعده عند إعادته.",
     },

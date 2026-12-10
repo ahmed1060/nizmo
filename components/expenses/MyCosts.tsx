@@ -145,9 +145,15 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
                                     empty={<EmptyState icon={ReceiptIcon} title={t('expenses_none')} />}
                                     footer={data.total > 0 ? <Pager page={data.page} pageCount={pages} onPage={setPage} summary={countOf(t, locale, data.total, 'expenses')} /> : undefined} />
                             </>
-                            : <DataList caption={t('my_costs_tab_tasks')} columns={taskColumns} rows={data.taskCosts?.rows ?? []} rowKey={c => c.id} card={taskCard}
-                                empty={<EmptyState icon={ReceiptIcon} title={t('my_costs_no_task_costs')} />}
-                                footer={data.taskCosts && data.taskCosts.total > 0 ? <Pager page={data.taskCosts.page} pageCount={taskPages} onPage={setTaskPage} summary={countOf(t, locale, data.taskCosts.total, 'rows')} /> : undefined} />}
+                            : <>
+                                {data.taskCosts && <TotalTiles items={[
+                                    { label: t('my_costs_task_outstanding'), value: money(data.taskCosts.totals.outstanding) },
+                                    { label: t('my_costs_task_recorded_month'), value: money(data.taskCosts.totals.recordedThisMonth) },
+                                ]} />}
+                                <DataList caption={t('my_costs_tab_tasks')} columns={taskColumns} rows={data.taskCosts?.rows ?? []} rowKey={c => c.id} card={taskCard}
+                                    empty={<EmptyState icon={ReceiptIcon} title={t('my_costs_no_task_costs')} />}
+                                    footer={data.taskCosts && data.taskCosts.total > 0 ? <Pager page={data.taskCosts.page} pageCount={taskPages} onPage={setTaskPage} summary={countOf(t, locale, data.taskCosts.total, 'rows')} /> : undefined} />
+                            </>}
             </div>
 
             {data && (adding || changing) && (

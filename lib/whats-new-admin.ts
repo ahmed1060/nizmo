@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-10",
+        prs: [497, 519],
+        en: "My costs' Task costs tab (§7.40): two cards above the list, what's still to be paid back across every page, net of custody and shares already paid, and what was recorded this month in the company's calendar. The totals use the list's own paid rule. No migration.",
+        ar: "تبويب تكاليف المهام في «تكاليفي» (§٧٫٤٠): بطاقتان أعلى القائمة، ما لم يُرد بعد عبر كل الصفحات بعد خصم العهدة والحصص المدفوعة، وما سُجّل هذا الشهر بتقويم الشركة. تتبع الإجماليات قاعدة الدفع نفسها في القائمة. لا ترحيل.",
+    },
+    {
+        on: "2026-12-10",
         prs: [496, 518],
         en: "Return to In progress (§7.37): new permissions tasks.revert and obligations.revert, team or company scope, catalogue version 27. No migration: no role is given them until a company ticks them. Past the deadline, Completed or Awaiting rating work needs a new deadline; other statuses are refused.",
         ar: "الإعادة إلى قيد التنفيذ (§٧٫٣٧): صلاحيتان جديدتان tasks.revert وobligations.revert على مستوى الفريق أو الشركة، والإصدار ٢٧ من قائمة الصلاحيات. لا ترحيل: لا يحصل عليهما أي دور حتى تختارهما الشركة. بعد الموعد النهائي يلزم موعد جديد للعمل المكتمل أو بانتظار التقييم، وتُرفض الحالات الأخرى.",
