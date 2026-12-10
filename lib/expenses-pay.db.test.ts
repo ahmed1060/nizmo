@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
+import { randomUUID } from "node:crypto"
 import { withGrants } from "./permissions/test-actors"
 import { EXPENSE_PAGE } from "./expenses"
 
@@ -124,7 +125,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
     }
     // Paid back as Pay back showed it: with its last change, as the screen sends it.
     const seenOf = async (id: string) => new Date((await db.query(`SELECT "updatedAt" FROM "Expense" WHERE id = $1`, [id])).rows[0]?.updatedAt ?? 0).toISOString()
-    const pay = async (id: string, actor: Parameters<typeof Expenses.payBack>[1], how: { way: unknown; fromCustody?: unknown; seenAt?: string | null }) =>
+    const pay = async (id: string, actor: Parameters<typeof Expenses.payBack>[1], how: { way: unknown; fromCustody?: unknown; seenAt?: string | null; seenRunning?: number }) =>
         Expenses.payBack(id, actor, { ...how, seenAt: "seenAt" in how ? how.seenAt ?? null : await seenOf(id) })
     const paidOf = async (id: string) => (await db.query(`SELECT status::text, "payWay"::text AS way, "fromCustody"::text AS "fromCustody", "paidById", "paidAt" IS NOT NULL AS paid FROM "Expense" WHERE id = $1`, [id])).rows[0]
     const spentOn = async (id: string) => (await db.query(`SELECT kind::text, amount::text, "forTaskId", "forClientId", "costId", "taskId" FROM "CashAdvanceEntry" WHERE "expenseId" = $1`, [id])).rows
@@ -231,7 +232,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             }
         })
 
-        it("isn't offered where the company doesn't use cash advances, or they hold none", async () => {
+        it("is offered from zero only where the company uses custody", async () => {
             await emptyCustody()
             await give(500)
             try {
@@ -241,7 +242,44 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
                 expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "10" }))).toBe("EXPENSE_CUSTODY_OFF")
                 await custodyUsed(true)
                 await emptyCustody()
-                expect(await Expenses.payBackFor(id, ADMIN)).toMatchObject({ custody: false, held: 0 })
+                expect(await Expenses.payBackFor(id, ADMIN)).toMatchObject({ custody: true, held: 0 })
+            } finally {
+                await emptyCustody()
+                await custodyUsed(false)
+            }
+        })
+
+        it("deducts an expense into negative running custody and settles it separately in cash", async () => {
+            const { CashAdvanceService: Custody } = await import("@/lib/services/cash-advance.service")
+            await custodyUsed(true)
+            await emptyCustody()
+            await db.query(`INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locationName", "updatedAt") VALUES ('cl1', 'c1', 'Nile Traders', 'Owner', '01000000000', 'Cairo', now()) ON CONFLICT DO NOTHING`)
+            await give(500, "cl1")
+            await give(50)
+            try {
+                const id = await approved()
+                expect(await refusal(pay(id, ADMIN, { way: "CUSTODY", fromCustody: "180", seenRunning: 60 }))).toBe("CUSTODY_BALANCE_CHANGED")
+                await pay(id, ADMIN, { way: "CUSTODY", fromCustody: "180", seenRunning: 50 })
+                expect(await held()).toBe(-130)
+                expect(await held(true)).toBe(500)
+                expect(await Custody.heldIn("c1")).toBe(500)
+                const custodyActor = ({ user }: typeof ADMIN) => ({
+                    expires: "",
+                    user: { ...user, firstName: user.name, lastName: "", username: user.id, language: "en" },
+                })
+                const admin = custodyActor(ADMIN)
+                const first = { kind: "SETTLED", amount: 30, date: taxi.spentOn, seenBalance: -130, settlementId: randomUUID() }
+                await expect(Custody.record(custodyActor(OTHER_ADMIN), "e1", first)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
+                await expect(Custody.record(admin, "e1", { ...first, amount: 130.01 })).rejects.toThrow("CASH_ADVANCE_SETTLEMENT_INVALID")
+                await Custody.record(admin, "e1", first)
+                await Custody.record(admin, "e1", first)
+                expect(await held()).toBe(-100)
+                await expect(Custody.record(admin, "e1", { ...first, settlementId: randomUUID() })).rejects.toThrow("CUSTODY_BALANCE_CHANGED")
+                await Custody.record(admin, "e1", { ...first, amount: 100, seenBalance: -100, settlementId: randomUUID() })
+                expect(await held()).toBe(0)
+                expect(await held(true)).toBe(500)
+                const { rows } = await db.query(`SELECT amount::text FROM "CashAdvanceEntry" WHERE kind = 'SETTLED' AND "userId" = 'e1' ORDER BY "CashAdvanceEntry".amount`)
+                expect(rows).toEqual([{ amount: "30.00" }, { amount: "100.00" }])
             } finally {
                 await emptyCustody()
                 await custodyUsed(false)

@@ -2368,6 +2368,8 @@ enum CashAdvanceEntryKind {
   /// (§7.9, 7h), as a pair: taken from the original, added for the copy, to
   /// the same person or, from someone left off, to someone on the copy.
   TRANSFERRED
+  /// Cash paid to reduce a negative running custody balance.
+  SETTLED
 }
 
 /// How far a grant reaches: the person's own records, their team's, or the

@@ -132,9 +132,9 @@ export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackSt
             // A load for one no longer open is dropped.
             if (state.shown !== event.id) return state
             const { offer } = event
-            return offer.custody
+            return offer.custody && offer.held > 0
                 ? { ...state, offer, failed: false, way: "CUSTODY", typed: Math.min(offer.held, event.amount).toFixed(2) }
-                : { ...state, offer, failed: false, way: "CASH", typed: "" }
+                : { ...state, offer, failed: false, way: "CASH", typed: offer.custody ? event.amount.toFixed(2) : "" }
         }
         case "failed":
             return state.shown !== event.id ? state : { ...state, offer: null, failed: true }
@@ -150,7 +150,7 @@ export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackSt
 
 /** The custody part it would pay, or null where custody isn't picked or the amount can't be used. */
 export function payBackPart(state: PayBackState, amount: number): number | null {
-    return state.way === "CUSTODY" && state.offer ? custodyPartOf(state.typed, amount, state.offer.held) : null
+    return state.way === "CUSTODY" && state.offer?.custody ? custodyPartOf(state.typed, amount) : null
 }
 
 /** Whether Pay back may pay: this opening's offer loaded, and the way picked can be used. */

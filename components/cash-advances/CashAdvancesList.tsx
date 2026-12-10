@@ -68,7 +68,7 @@ export default function CashAdvancesList() {
     const listUrl = superAdmin && !selectedCompanyId ? null : `/api/cash-advances?${params}`
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(listUrl, selectedCompanyId), scopedFetcher, { keepPreviousData: true })
     const result = forScope<{ data: {
-        data: AdvanceHolder[]; total: number; totalPages: number; totals: { held: number; awaiting: number; holders: number }; today: string
+        data: AdvanceHolder[]; total: number; totalPages: number; totals: { held: number; owed: number; awaiting: number; holders: number }; today: string
     } }>(scoped, selectedCompanyId)
     const failed = loadFailed(scoped, error, listUrl)
     const off = failed && (error as { info?: { code?: string } } | undefined)?.info?.code === 'CASH_ADVANCES_OFF'
@@ -93,7 +93,8 @@ export default function CashAdvancesList() {
     const mayGive = (h: AdvanceHolder) => can('cash_advances.give') && h.id !== viewer?.id
     const menu = (h: AdvanceHolder): MenuItem[] => [
         ...(mayGive(h) && h.atWork ? [{ key: 'give', label: t('advances_give'), icon: HandCoinsIcon, onSelect: () => setRecording({ holder: h, kind: 'GIVEN' }) }] : []),
-        ...(mayGive(h) && h.balance > 0 ? [{ key: 'return', label: t('advances_record_return'), icon: ArrowUDownLeftIcon, onSelect: () => setRecording({ holder: h, kind: 'RETURNED' }) }] : []),
+        ...(mayGive(h) && (h.running > 0 || h.earmarked > 0) ? [{ key: 'return', label: t('advances_record_return'), icon: ArrowUDownLeftIcon, onSelect: () => setRecording({ holder: h, kind: 'RETURNED' }) }] : []),
+        ...(mayGive(h) ? [{ key: 'settle', label: t('advances_settle'), icon: HandCoinsIcon, disabled: !(h.running < 0), onSelect: () => setRecording({ holder: h, kind: 'SETTLED' }) }] : []),
         ...(mayGive(h) ? [{ key: 'correct', label: t('advances_correct'), icon: SlidersHorizontalIcon, onSelect: () => setRecording({ holder: h, kind: 'CORRECTION' }) }] : []),
         { key: 'history', label: t('advances_history'), icon: ClockCounterClockwiseIcon, href: href(h) },
     ]
@@ -111,11 +112,12 @@ export default function CashAdvancesList() {
     const last = (h: AdvanceHolder) => h.lastDate ? <span>{dayLabel(h.lastDate, locale)}</span> : <span className="ui-hint">{t('advances_none_yet')}</span>
     // What of it is for a task or a client (CLIENTS_PLAN.md §7.9).
     const earmarked = (h: AdvanceHolder) => h.earmarked > 0 && <div className="ui-hint ui-nowrap">{t('advances_of_which').replace('{amount}', money(h.earmarked))}</div>
+    const owes = (h: AdvanceHolder) => h.running < 0 && <span>{t('advances_company_owes')}: {money(-h.running)}</span>
     const awaiting = (h: AdvanceHolder) => h.awaiting > 0 ? <StatusBadge tone="waiting">{money(h.awaiting)}</StatusBadge> : <span className="ui-hint">—</span>
 
     const columns: Column<AdvanceHolder>[] = [
         { key: 'person', header: t('advances_col_person'), cell: person },
-        { key: 'balance', header: t('advances_col_balance'), align: 'end', cell: h => <><strong className="ui-nowrap">{money(h.balance)}</strong>{earmarked(h)}</> },
+        { key: 'balance', header: t('advances_col_balance'), align: 'end', cell: h => <><strong className="ui-nowrap">{money(h.balance)}</strong>{earmarked(h)}{owes(h) && <div className="ui-hint">{owes(h)}</div>}</> },
         { key: 'awaiting', header: t('advances_col_awaiting'), align: 'end', cell: h => <span className="ui-nowrap">{awaiting(h)}</span> },
         { key: 'last', header: t('advances_col_last'), cell: h => <span className="ui-nowrap">{last(h)}</span> },
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: actions },
@@ -148,6 +150,7 @@ export default function CashAdvancesList() {
             {totals && !failed && (
                 <TotalTiles items={[
                     { label: t('advances_total_held'), value: money(totals.held) },
+                    { label: t('advances_company_owes'), value: money(totals.owed ?? 0) },
                     { label: t('advances_total_awaiting'), value: money(totals.awaiting) },
                     { label: t('advances_total_holders'), value: totals.holders.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') },
                 ]} />
@@ -169,6 +172,7 @@ export default function CashAdvancesList() {
                                 details={[
                                     { icon: WalletIcon, text: <span>{t('advances_col_balance')}: <strong className="ui-num">{money(h.balance)}</strong></span> },
                                     ...(h.earmarked > 0 ? [{ icon: ClipboardTextIcon, text: <span>{t('advances_of_which').replace('{amount}', money(h.earmarked))}</span> }] : []),
+                                    ...(h.running < 0 ? [{ icon: WalletIcon, text: owes(h) }] : []),
                                     ...(h.awaiting > 0 ? [{ icon: HourglassIcon, text: <span>{t('advances_col_awaiting')}: <span className="ui-num">{money(h.awaiting)}</span></span> }] : []),
                                     { icon: CalendarBlankIcon, text: <span>{t('advances_col_last')}: {last(h)}</span> },
                                 ]}
@@ -183,7 +187,7 @@ export default function CashAdvancesList() {
             {/* What's recorded here is the person's own change: not tinted. */}
             <ActionStarts.Provider value={arrivals.own}>
                 <CashAdvanceDialog
-                    person={recording ? { id: recording.holder.id, name: named(recording.holder), balance: recording.holder.balance } : null}
+                    person={recording ? { id: recording.holder.id, name: named(recording.holder), balance: recording.holder.balance, running: recording.holder.running } : null}
                     kind={recording?.kind ?? 'GIVEN'}
                     today={result?.data?.today}
                     onClose={() => setRecording(null)}

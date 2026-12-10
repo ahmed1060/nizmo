@@ -20,6 +20,7 @@ export const POST = withStandardHandler(async (_req, session, json, context) => 
     await ExpenseService.payBack(id, session, {
         way: body.way,
         fromCustody: body.fromCustody,
+        seenRunning: typeof body.seenRunning === "number" && Number.isFinite(body.seenRunning) ? body.seenRunning : undefined,
         seenAt: typeof body.seenAt === "string" ? body.seenAt : null,
     })
     return ApiResponse.success({ paid: true })
