@@ -14,6 +14,111 @@ export const WHATS_NEW: WhatsNewItem[] = [
         ar: "يمكن أن تصل الملاحظة المرفقة بتسليم المهمة إلى ١٠٬٠٠٠ حرف.",
     },
     {
+        on: "2026-12-10",
+        en: "A company can make ratings optional, for tasks and obligations separately: finished work is then completed without waiting to be rated, and can still be rated later.",
+        ar: "يمكن للشركة جعل التقييم اختياريًا، للمهام والالتزامات كلٌّ على حدة: فتكتمل الأعمال المنتهية دون انتظار التقييم، مع إمكانية تقييمها لاحقًا.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Employee appraisal: when a company turns it on, each person gets a score from their rated work, and Home shows the top performers.",
+        ar: "تقييم أداء الموظفين: عند تفعيله في الشركة، يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
+    },
+    {
+        on: "2026-12-10",
+        en: "The Expenses statement lists expenses by cost name, to print or download as Excel. Rejected expenses are listed but not counted in the totals.",
+        ar: "كشف المصروفات يعرض المصروفات حسب بند التكلفة، للطباعة أو التنزيل بصيغة Excel. تظهر المصروفات المرفوضة دون احتسابها في الإجماليات.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Approved expenses not yet paid back are paid on the person's final settlement.",
+        ar: "تُسدَّد المصروفات المعتمدة التي لم تُسدَّد بعد ضمن التسوية النهائية لصاحبها.",
+    },
+    {
+        on: "2026-12-10",
+        en: "An obligation's details can be changed after it's added, by whoever may edit obligations.",
+        ar: "يمكن تعديل تفاصيل الالتزام بعد إضافته، لمن لديه صلاحية تعديل الالتزامات.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Payroll deductions can use income tax brackets and insured wage limits, set on the company's Payroll deductions card.",
+        ar: "يمكن أن تعتمد استقطاعات الرواتب على شرائح ضريبة الدخل وحدود الأجر التأميني، من بطاقة استقطاعات الرواتب في إعدادات الشركة.",
+    },
+    {
+        on: "2026-12-10",
+        en: "A \"No connection\" bar shows while offline, and changes aren't sent until the connection is back.",
+        ar: "يظهر شريط «لا يوجد اتصال» عند انقطاع الإنترنت، ولا تُرسَل التغييرات حتى عودة الاتصال.",
+    },
+    {
+        on: "2026-12-10",
+        en: "When a session runs out, the page goes back to sign-in.",
+        ar: "عند انتهاء الجلسة، تعود الصفحة إلى تسجيل الدخول.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Payroll approval waits for task check-ins still being reviewed, and the person is told when a check-in counts.",
+        ar: "ينتظر اعتماد الرواتب مراجعة مواقع المهام المعلّقة، ويصل إشعار لصاحب الموقع عند احتسابه حضورًا.",
+    },
+    {
+        on: "2026-12-05",
+        en: "A location sent from a task can count as attendance, when the company turns it on.",
+        ar: "يمكن احتساب الموقع المُرسَل من مهمة حضورًا، عند تفعيل ذلك في الشركة.",
+    },
+    {
+        on: "2026-12-05",
+        en: "An obligation's people are reminded a day before it's due.",
+        ar: "يصل تذكير لأصحاب الالتزام قبل موعده بيوم.",
+    },
+    {
+        on: "2026-12-05",
+        en: "Dates in the notifications list are in Arabic digits in Arabic.",
+        ar: "تظهر التواريخ في قائمة الإشعارات بالأرقام العربية في الواجهة العربية.",
+    },
+    {
+        on: "2026-12-04",
+        en: "More time can be asked for on a task or an obligation.",
+        ar: "يمكن طلب وقت إضافي لمهمة أو التزام.",
+    },
+    {
+        on: "2026-12-04",
+        en: "A task's or an obligation's deadline can be extended, and work handed in after it is marked Handed in late.",
+        ar: "يمكن تمديد الموعد النهائي لمهمة أو التزام، ويُعلَّم ما يُسلَّم بعده «سُلِّم متأخرًا».",
+    },
+    {
+        on: "2026-12-04",
+        en: "An obligation's page has comments and its history.",
+        ar: "تضم صفحة الالتزام التعليقات وسجل التغييرات.",
+    },
+    {
+        on: "2026-12-04",
+        en: "An obligation's notification opens its page.",
+        ar: "يفتح إشعار الالتزام صفحته مباشرة.",
+    },
+    {
+        on: "2026-12-03",
+        en: "Rejecting an obligation asks for the reason, and the people on it can hand it in again.",
+        ar: "يتطلب رفض الالتزام ذكر السبب، ويمكن لأصحابه تسليمه مرة أخرى.",
+    },
+    {
+        on: "2026-12-03",
+        en: "The obligations list updates live, and new ones are marked as they come.",
+        ar: "تتحدث قائمة الالتزامات مباشرة، ويُعلَّم الجديد منها فور وصوله.",
+    },
+    {
+        on: "2026-12-03",
+        en: "A repeating obligation's next one is made at the deadline, and its people are told.",
+        ar: "يُنشأ الالتزام المتكرر التالي عند الموعد النهائي، ويصل إشعار لأصحابه.",
+    },
+    {
+        on: "2026-12-03",
+        en: "Error messages are in the page's language.",
+        ar: "تظهر رسائل الخطأ بلغة الصفحة.",
+    },
+    {
+        on: "2026-12-01",
+        en: "Approved expenses can be paid back on the next payslip.",
+        ar: "يمكن سداد المصروفات المعتمدة ضمن كشف الراتب التالي.",
+    },
+    {
         on: "2026-11-30",
         en: "The version of Nizmo you're on, at the bottom of the side bar and on the sign-in page, with what's new in it.",
         ar: "إصدار Nizmo الحالي أسفل الشريط الجانبي وفي صفحة تسجيل الدخول، مع ما الجديد فيه.",
