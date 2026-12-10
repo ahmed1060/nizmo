@@ -2711,6 +2711,16 @@ These are built once, in the building-blocks PR, and every page uses them
   - **This month,** on Home for someone rated this month: the month's
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
+- **Return to in progress** (`LATER_CHANGES_PLAN.md` §7.37): the task and
+  obligation detail menus ask for a reason before sending work back. If the
+  current deadline has passed, the same dialog can add days and previews
+  the new date on the company's clock. The reason goes to the assignees
+  and the audit log. Existing ratings and their points are removed.
+  - The two permissions are available at team or company scope and start
+    unticked for roles. Everyone assigned must be in scope. A person on an
+    item cannot send it back. Paid task costs prevent the action, including
+    when only one share is paid.
+  - Existing repeat links and task attendance punches are retained.
 - **Optional ratings** (`LATER_CHANGES_PLAN.md` §7.36): the Tasks and
   Obligations tabs in Company Settings have separate switches, both off at
   first. With a switch on, approved work completes without a rating as soon

@@ -116,11 +116,19 @@ describe("the routes, each part alone", () => {
         expect((await decide()).status).toBe(200)
     })
 
-    it("changes one already approved with obligations.approve, since it takes back its points, and not with editing", async () => {
+    it("returns an approved obligation only through the reasoned action and its own permission", async () => {
+        const revert = async () => {
+            obligationState.status = "APPROVED"
+            const { POST } = await import("@/app/api/obligations/[id]/revert/route")
+            return POST(withBody("POST", "/api/obligations/o-emp/revert", { reason: "Please check the figures" }), P("o-emp"))
+        }
         signIn(allBut("obligations.approve"))
         expect((await reopen()).status).toBe(403)
         signIn(holding("obligations.approve"))
-        expect((await reopen()).status).toBe(200)
+        expect((await reopen()).status).toBe(409)
+        expect((await revert()).status).toBe(403)
+        signIn({ ...holding(), "obligations.revert": "COMPANY" })
+        expect((await revert()).status).toBe(200)
     })
 
     it("moves one along as a manager with obligations.move, and not with approving", async () => {

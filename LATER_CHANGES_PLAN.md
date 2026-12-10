@@ -4126,12 +4126,42 @@ the people on it told.
 - **Not their own work,** as nobody approves or rates their own.
 - **A reason, required,** kept in the audit log and sent with the notice:
   "{title} was sent back to In progress: {reason}".
-- **Its deadline:** kept. Where it has passed, the person sending it back
-  may give a new one, as extending a deadline does (§7.34).
+- **Its deadline:** see the 7 December rules below.
 - **A repeating obligation** whose next one is already made keeps it:
   the link (`repeatOfId`) stops a second one being made.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
+
+#### Deadline rules for Return to In progress (Approved, 7 December)
+
+The owner approved this update to PR #496 on 7 December. Use its existing
+task and obligation permissions with team or company scope.
+
+| Effective deadline and current status | Action |
+| --- | --- |
+| Deadline is still ahead, and the status already supports Return to In progress | Return to In progress, keeping the deadline. |
+| Deadline has arrived or passed, and the item is Completed or Awaiting rating | Ask for a new future deadline and a reason. Save the deadline and return to In progress together. |
+| Deadline has arrived or passed, and the item is in any other status | Block Return to In progress. Offer Extend deadline where the separate extension permission and existing status rules allow it. |
+
+- Use the effective deadline, including an existing extension. At the exact
+  deadline the overdue rule applies. Check the latest status, effective
+  deadline, permissions and payment state on the server when the action is
+  saved, including for Super Admin.
+- **Confirmed by the owner:** **Completed** and **Awaiting rating** qualify
+  for overdue return with a new deadline. Pending confirmation, Approved
+  and Rejected follow the overdue unfinished rule. If those statuses should
+  also gain standalone deadline
+  extensions, review that separately. The existing rejection and redo flow
+  stays under §7.34.
+- The Return to In progress permission covers selection of the new deadline
+  when returning overdue Completed or Awaiting rating work. A standalone
+  extension requires its own permission. Use the existing 1–30 extra days
+  control on the company's clock and show the current deadline and the
+  resulting new one before confirming.
+- Keep §7.37's scope and own-work restrictions, required reason, assignee
+  notification, audit history, and paid-task guard. Record both deadline
+  values when the return sets a new one. Preserve existing attendance punches
+  and recurring obligation links.
 
 ### 7.38 Employee appraisal, a performance score (Decided)
 

@@ -13,6 +13,8 @@ import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { countOf } from '@/lib/plural'
 import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
+import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
+import { mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
@@ -73,11 +75,10 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false, mayEditDetails = false, editNote = null }: {
+export default function ObligationDetailClient({ obligation, now, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false, mayEditDetails = false, editNote = null }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
-    userRole: string
     userId: string
     userName: string
     /** Who assigned it, their names in both languages (PR 415); none for a Super Admin or before it was kept. */
@@ -138,6 +139,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     const isRestrictedRole = !seesOthers || (teamReach && isUserAssignee)
     const locked = isRestrictedRole && isOverdue
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-1).
+    const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation) && reopenDeadlineMode(obligation, clock) !== 'blocked'
     const mayExtendThis = can('obligations.extend')
         && (scope('obligations.extend') !== 'TEAM' || !!obligation.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(obligation, new Date(clock))
@@ -383,19 +385,6 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
         }
     }
 
-    const handleRevert = async () => {
-        try {
-            const res = await fetch(`/api/obligations/${obligation.id}/revert`, { method: 'POST' })
-            if (!res.ok) return fail(res, t('failed_revert_obligation'))
-            setReverting(false)
-            showToast(t('obligation_reverted_success'), 'success')
-            router.refresh()
-        } catch (e: any) {
-            console.error(e)
-            showToast(e.message || t('failed_revert_obligation'), 'error')
-        }
-    }
-
     const recurrence = obligation.recurrence ? RECURRENCE_STYLE[obligation.recurrence] : undefined
     const decidedBy = DECIDED.includes(obligation.status) && obligation.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(obligation.lastStatusUpdateBy))
@@ -423,7 +412,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
         ...(canEdit && OPEN.includes(obligation.status)
             ? [{ key: 'reassign', icon: UserSwitchIcon, label: t('reassign_button'), onSelect: () => setReassigning(true) }]
             : []),
-        ...(userRole === 'SUPER_ADMIN' && ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED', 'PENDING_CONFIRMATION'].includes(obligation.status)
+        ...(mayReturnToProgress
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setReverting(true) }]
             : []),
         ...(mayDeleteThis
@@ -604,18 +593,9 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
                 <p>{t('obligation_remove_file_body')}</p>
             </Dialog>
 
-            <Dialog
-                open={reverting}
-                onClose={() => setReverting(false)}
-                title={t('return_to_in_progress')}
-                actions={<>
-                    <Button onClick={() => setReverting(false)}>{t('cancel')}</Button>
-                    <Button variant="primary" onClick={() => action.run('revert', handleRevert)} disabled={action.running} busy={action.is('revert')}>{t('return_to_in_progress')}</Button>
-                </>}
-            >
-                <p>{t('obligation_revert_body')}</p>
-            </Dialog>
-
+            {mayReturnToProgress && reverting && <ReturnToProgressDialog kind="obligation" item={obligation}
+                revertUrl={() => `/api/obligations/${obligation.id}/revert`} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
+                onClose={() => setReverting(false)} />}
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
             {mayAskTime && askingTime && (
                 <AskMoreTime item={obligation} askUrl={() => `/api/obligations/${obligation.id}/more-time`} timeZone={obligation.company?.timezone || DEFAULT_TIME_ZONE}
