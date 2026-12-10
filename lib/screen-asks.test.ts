@@ -781,6 +781,12 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/expenses/[x]/pay": whenIn(EXPENSES, "expenses.pay", EXPENSE_PAYS),
         },
     },
+    "costs/expenses/statement": {
+        opens: ["expenses.approve", "expenses.pay"],
+        asks: {
+            "GET /api/expenses/statement": { needs: ["expenses.approve", "expenses.pay"], routeChecks: EXPENSES },
+        },
+    },
     "clients": {
         opens: ["clients.view"],
         asks: {

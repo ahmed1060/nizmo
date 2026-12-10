@@ -20,6 +20,7 @@ export const ROUTE_TITLE_KEYS: ReadonlyArray<readonly [string, string]> = [
     ["/dashboard/requests", "requests"],
     ["/dashboard/day-off-requests", "day_off_requests"],
     ["/dashboard/records", "records"],
+    ["/dashboard/costs/expenses/statement", "expense_statement_title"],
     ["/dashboard/costs", "costs"],
     ["/dashboard/employees", "employees"],
     ["/dashboard/clients", "clients"],

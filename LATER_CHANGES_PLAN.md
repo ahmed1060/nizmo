@@ -3297,6 +3297,9 @@ with a reason, Pay back three ways, and My costs, as `DESIGN.md` §5.5
    Expenses statement like a client's statement, for a period, with the
    totals per cost name and each expense under its name, to print or save
    as a PDF; and the same as an Excel sheet. Its own mockup first.
+   The statement follows the Expenses tab's scope, defaults to last month
+   and groups all claims by cost name using the date spent. The statement
+   and workbook show the claim status and label the figures as claimed.
 
 Apart from these, a small fix for task costs (the owner agreed, 30
 November): a cost name typed as a saved one is linked to it even where the
@@ -5591,3 +5594,4 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.32, after reviewing #490 (the owner asked for all three): the roles database test knows Edit obligations, which its migration gives every role holding Reassign obligations; the edit page's note says "Your edit wasn't saved" with a straight apostrophe, as the rest of the English file does; and an obligation already decided, opened by its edit link or decided while the form was open, says it can't be edited, not that an edit wasn't saved.
 - **2026-12-10:** §7.32, after Codex's review of #511: saving an edit checks first whether the obligation has been decided, then whether it changed, so one decided while the form was open says it can't be edited rather than that it changed.
 - **2026-12-10:** §7.25's 25b-3, after reviewing #492 (the owner asked for the fix): the database test of ending a contract without Payroll expects the preview's count of expenses still waiting, which #492 added to it.
+- **2026-12-10:** §7.25's Expenses statement, after reviewing #493 (the owner asked for all of it): its scope reads "The company's expenses, every status" or "Their team's expenses and their own, every status", without a middle dot, in English and Arabic; rejected expenses are listed but left out of every total and every charge count, with a line under the total saying so, and a cost name whose expenses were all rejected is only in its own list, not the totals table, on the page and in the Excel file; the button reads Print, as on the client's statement; and the page was captured in English and Arabic, on a computer and a phone, for the owner to approve as its design.

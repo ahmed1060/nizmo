@@ -21,6 +21,7 @@ const ROUTES = [
     "/dashboard/records",
     "/dashboard/records/abc",
     "/dashboard/costs",
+    "/dashboard/costs/expenses/statement",
     "/dashboard/employees",
     "/dashboard/employees/abc/history",
     "/dashboard/clients",

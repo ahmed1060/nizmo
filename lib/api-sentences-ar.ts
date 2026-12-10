@@ -75,6 +75,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "columns must be JSON": "يجب أن تكون columns بصيغة JSON.",
     "Company ID required": "رقم الشركة مطلوب.",
     "Company not found": "الشركة غير موجودة.",
+    "Choose a shorter period.": "يُرجى اختيار فترة أقصر.",
     "Company selection required for Super Admin": "على المسؤول العام اختيار شركة.",
     "companyId is required": "companyId مطلوب.",
     "Completed requests can only be deleted by Super Admins": "لا يحذف الطلبات المكتملة إلا المسؤولون العامّون.",

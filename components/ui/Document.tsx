@@ -86,8 +86,9 @@ export type DocColumn<T> = {
  * paper, and on phones a block of lines for each row, from `card`. Its foot
  * says what it sums, `footLabel`, such as how many, then each column's sum.
  */
-export function DocTable<T>({ caption, columns, rows, rowKey, card, footLabel }: {
+export function DocTable<T>({ caption, hideCaption, columns, rows, rowKey, card, footLabel }: {
     caption: string
+    hideCaption?: boolean
     columns: DocColumn<T>[]
     rows: T[]
     rowKey: (row: T) => string
@@ -100,7 +101,7 @@ export function DocTable<T>({ caption, columns, rows, rowKey, card, footLabel }:
     return (
         <div className="ui-doc-table-wrap">
             <table className="ui-doc-table">
-                <caption>{caption}</caption>
+                <caption className={hideCaption ? 'ui-visually-hidden' : undefined}>{caption}</caption>
                 <thead>
                     <tr>{columns.map(c => <th key={c.key} scope="col" className={end(c)}>{c.header}</th>)}</tr>
                 </thead>
