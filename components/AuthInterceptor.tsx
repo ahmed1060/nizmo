@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { signOut } from 'next-auth/react'
 import { SESSION_ENDED_SIGN_IN } from '@/lib/session-ended'
+import { guardConnection, OFFLINE_WRITE_EVENT } from '@/lib/offline-request'
 
 /**
  * AuthInterceptor
@@ -14,9 +15,19 @@ import { SESSION_ENDED_SIGN_IN } from '@/lib/session-ended'
 export default function AuthInterceptor() {
     useEffect(() => {
         const { fetch: originalFetch } = window
+        let active = true
+        // This is the inner fetch for step-up confirmation too: a request
+        // confirmed there still passes the same connection check (§7.31).
+        const checkedFetch = guardConnection(originalFetch, {
+            origin: window.location.origin,
+            online: () => navigator.onLine !== false,
+            report: failure => window.dispatchEvent(new CustomEvent(OFFLINE_WRITE_EVENT, { detail: failure })),
+        })
 
         window.fetch = async (...args) => {
-            const res = await originalFetch(...args)
+            // An outer interceptor can still hold this fetch during cleanup.
+            if (!active) return originalFetch(...args)
+            const res = await checkedFetch(...args)
 
             if (res.status === 401) {
                 // Determine target URL for Loop Guard
@@ -37,6 +48,7 @@ export default function AuthInterceptor() {
         }
 
         return () => {
+            active = false
             window.fetch = originalFetch
         }
     }, [])

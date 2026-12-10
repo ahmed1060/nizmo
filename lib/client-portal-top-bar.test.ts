@@ -291,7 +291,7 @@ describe("its look (DESIGN.md §5.5)", () => {
     it("a top bar alone, on the panel colour with a line under it, kept at the top as the page scrolls", () => {
         const bar = rule(".ui-topbar.ui-portal-topbar")
         expect(bar).toContain("position: sticky;")
-        expect(bar).toContain("inset-block-start: 0;")
+        expect(bar).toContain("inset-block-start: var(--connection-banner-height, 0px);")
         expect(bar).toContain("background: var(--panel);")
         expect(bar).toContain("border-block-end: 1px solid var(--rule);")
     })

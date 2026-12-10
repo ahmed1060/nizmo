@@ -189,6 +189,27 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
         expect((await db.query(`SELECT status FROM "AttendanceDay" WHERE "userId" = 'a1' AND date = '2026-10-12'`)).rows[0].status).toBe("PRESENT")
     })
 
+    it("blocks approval on a pending check-in linked to its task, then clears it once marked Wrong", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const entry = { type: "LOCATION_ADDED", date: "2026-10-08T04:00:00.000Z", authorId: "e1", attendance: true }
+        const task = await prisma.task.create({
+            data: { title: "Visit the warehouse", description: "Stock check", status: "IN_PROGRESS", companyId: "c1", createdBy: "a1", deadline: NOW, comments: [entry] },
+        })
+        try {
+            const waiting = { taskId: task.id, taskTitle: task.title, userId: "e1", name: "Ehab One", date: "2026-10-08" }
+            expect((await Payroll.view("c1", 2026, 10)).toSettle).toMatchObject({ count: 1, taskCheckIns: [waiting] })
+            expect(await Payroll.approve("c1", 2026, 10, SESSION)).toMatchObject({
+                refusal: { code: "DAYS_TO_SETTLE", waiting: { taskCheckIns: [waiting] } },
+            })
+            expect(await status()).toBeNull()
+            expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
+            await prisma.task.update({ where: { id: task.id }, data: { comments: [{ ...entry, verificationStatus: "WRONG" }] } })
+            expect((await Payroll.view("c1", 2026, 10)).toSettle?.count).toBe(0)
+        } finally {
+            await prisma.task.delete({ where: { id: task.id } })
+        }
+    })
+
     it("approves once they're settled, the requests not yet decided not stopping it", async () => {
         const out = await Payroll.approve("c1", 2026, 10, SESSION)
         expect(out).toEqual({ runId: expect.any(String) })

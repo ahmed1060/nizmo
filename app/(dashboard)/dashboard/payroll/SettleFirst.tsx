@@ -28,6 +28,7 @@ export type ToSettle = {
     count: number
     byStatus: Record<DayToSettle['status'], number>
     days: DayToSettle[]
+    taskCheckIns?: import("@/lib/services/attendance-payroll").TaskCheckInToSettle[]
     requests: { permissions: number; missing: number; overtime: number; missions: number }
 }
 
@@ -56,13 +57,18 @@ export function DaysToSettle({ settle, year, month }: { settle: ToSettle; year: 
     const scans = (d: DayToSettle) => [d.firstIn, d.lastOut].filter((at): at is string => !!at).map(clock).join('–')
     return (
         <>
-            <p>{t('payroll_settle_msg')}</p>
+            <p>{t(settle.taskCheckIns?.length ? 'payroll_settle_task_msg' : 'payroll_settle_msg')}</p>
             <ul className="ui-rows" aria-label={t('payroll_settle_title')}>
                 {settle.days.map(d => (
                     <Row key={`${d.userId}:${d.date}`} href={exceptions(year, month, kindOf(d), Number(d.date.slice(8, 10)))}
                         title={nameIn(locale, { en: d.name, ar: d.nameAr })} detail={date(d.date)}
                         note={scans(d) ? <>{t('exc_punched')}: <bdi>{scans(d)}</bdi></> : null}
                         end={<StatusBadge tone="waiting">{t(WAITS_ON[d.status])}</StatusBadge>} />
+                ))}
+                {settle.taskCheckIns?.map(d => (
+                    <Row key={`task:${d.userId}:${d.date}:${d.taskId}`} href={`/dashboard/tasks/${encodeURIComponent(d.taskId)}`}
+                        title={nameIn(locale, { en: d.name, ar: d.nameAr })} detail={date(d.date)} note={d.taskTitle}
+                        end={<StatusBadge tone="waiting">{t('payroll_settle_task_check_in')}</StatusBadge>} />
                 ))}
             </ul>
             {more.map(m => (

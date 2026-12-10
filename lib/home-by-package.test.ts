@@ -17,6 +17,10 @@ import { encodeGrants } from "./permissions/grants"
 const state = vi.hoisted(() => ({ session: null as unknown, read: [] as string[], payWhere: null as unknown }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
+vi.mock("next/navigation", async importOriginal => ({
+    ...await importOriginal<typeof import("next/navigation")>(),
+    redirect: (path: string) => { throw new Error(`Redirect to ${path}`) },
+}))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("next/headers", () => ({
     cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : undefined) }),
@@ -78,6 +82,16 @@ beforeAll(async () => {
     await import("@/app/(dashboard)/dashboard/page")
 }, 120000)
 beforeEach(() => { state.read = [] })
+
+describe("the dashboard without a signed-in person (§7.30)", () => {
+    it.each([null, {}, { user: { name: "Expired viewer" } }])("sends %j to sign in before reading dashboard data", async session => {
+        state.session = session
+        const { default: DashboardPage } = await import("@/app/(dashboard)/dashboard/page")
+        await expect(DashboardPage({ searchParams: Promise.resolve({ company: "Any company" }) }))
+            .rejects.toThrow("Redirect to /api/auth/ended")
+        expect(state.read).toEqual([])
+    })
+})
 
 describe("the overview, for whoever sees others' tasks", () => {
     it("has every part where the package includes both", async () => {

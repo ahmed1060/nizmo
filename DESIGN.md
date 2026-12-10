@@ -1193,6 +1193,13 @@ These are built once, in the building-blocks PR, and every page uses them
     line, as paper can't scroll, so it's read whole. Every Show me how
     and What it shows is open, without its button and on white, its
     list under its line, so the paper holds every click.
+- **Connection status (§7.31):** a thin, full-width status bar above the
+  page when the browser is offline. It stays in view and leaves room for
+  the app's controls. Use Waiting colours for “No connection” and Good
+  colours for “Back online”, which disappears after three seconds.
+  An offline save shows an error toast. If the request was sent and its
+  answer was lost, the toast asks the person to check whether it was saved
+  before trying again. Nothing is sent on reconnect without their action.
 - **Toast:** a few words on what an action did, such as "Saved", or why it
   couldn't be done, at the top of the screen on its end side, over every
   dialog. It's a level-2 panel (§4.3) on `--panel-raised`, with 8px
@@ -2368,6 +2375,17 @@ These are built once, in the building-blocks PR, and every page uses them
     a link to the task. While it doesn't count, the Not counted badge,
     and under it: counts only while the task's location is marked
     Correct.
+  - **Before approving payroll,** a check-in waiting for its reviewer
+    appears under days to settle when it could change an attendance day's
+    first or last punch. The row gives the employee and date, shows the task
+    title, and opens the task for review. Check-ins that leave both ends
+    unchanged after grouping nearby scans do not hold approval. The Requests
+    page keeps its existing lists. A final settlement waits on them too, for
+    the days after the payroll it closes on.
+  - **When a reviewer changes the mark,** the audit log shows the reviewer,
+    task, location time, and previous and new marks. When a check-in starts
+    counting, the employee's bell tells them the task, in quotes, the date
+    and the time, each in Arabic digits in Arabic.
 - **From when, for the policy and the schedules**
   (`LATER_CHANGES_PLAN.md` §7.19): the date the attendance policy, or a
   schedule's hours, starts from, asked as From when? in their dialogs.
