@@ -1,9 +1,11 @@
 /**
- * What's new (LATER_CHANGES_PLAN.md §7.27; DESIGN.md §5.5), shown when the
- * version label is clicked, newest first. One entry for each change people
- * can see, in plain words in English and Arabic, added with the change
- * itself. Fixes nobody notices aren't listed. The day is when it went live,
- * in the company's calendar, "2026-11-30".
+ * What's new for everyone (LATER_CHANGES_PLAN.md §7.27, §7.44; DESIGN.md
+ * §5.5), shown when the version label is clicked, newest first. One entry
+ * for each change people can see, in plain words in English and Arabic,
+ * added with the change itself. Fixes nobody notices aren't listed, and
+ * nothing here speaks of companies, switches a company turns on, or how
+ * Nizmo keeps companies apart: that goes in the Super Admin's entries
+ * (lib/whats-new-admin.ts). The day is when it went live, "2026-11-30".
  */
 export type WhatsNewItem = { on: string; en: string; ar: string }
 
@@ -20,8 +22,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-10",
-        en: "Tasks and obligations can be sent back to In progress, with a reason, by whoever a company gives the permission to. Work past its deadline gets a new one as it goes back.",
-        ar: "يمكن إعادة المهام والالتزامات إلى قيد التنفيذ مع ذكر السبب، لمن تمنحه الشركة هذه الصلاحية. ويُحدَّد موعد نهائي جديد للعمل الذي تجاوز موعده عند إعادته.",
+        en: "Tasks and obligations can be sent back to In progress, with a reason, by whoever has the permission. Work past its deadline gets a new one as it goes back.",
+        ar: "يمكن إعادة المهام والالتزامات إلى قيد التنفيذ مع ذكر السبب، لمن لديه هذه الصلاحية. ويُحدَّد موعد نهائي جديد للعمل الذي تجاوز موعده عند إعادته.",
     },
     {
         on: "2026-12-10",
@@ -30,13 +32,13 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-10",
-        en: "A company can make ratings optional, for tasks and obligations separately: finished work is then completed without waiting to be rated, and can still be rated later.",
-        ar: "يمكن للشركة جعل التقييم اختياريًا، للمهام والالتزامات كلٌّ على حدة: فتكتمل الأعمال المنتهية دون انتظار التقييم، مع إمكانية تقييمها لاحقًا.",
+        en: "Ratings can be optional, for tasks and for obligations: finished work is then completed without waiting to be rated, and can still be rated later.",
+        ar: "يمكن أن يكون التقييم اختياريًا، للمهام وللالتزامات: فتكتمل الأعمال المنتهية دون انتظار التقييم، مع إمكانية تقييمها لاحقًا.",
     },
     {
         on: "2026-12-10",
-        en: "Employee appraisal: when a company turns it on, each person gets a score from their rated work, and Home shows the top performers.",
-        ar: "تقييم أداء الموظفين: عند تفعيله في الشركة، يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
+        en: "Employee appraisal: each person gets a score from their rated work, and Home shows the top performers.",
+        ar: "تقييم أداء الموظفين: يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
     },
     {
         on: "2026-12-10",
@@ -55,8 +57,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-10",
-        en: "Payroll deductions can use income tax brackets and insured wage limits, set on the company's Payroll deductions card.",
-        ar: "يمكن أن تعتمد استقطاعات الرواتب على شرائح ضريبة الدخل وحدود الأجر التأميني، من بطاقة استقطاعات الرواتب في إعدادات الشركة.",
+        en: "Payroll deductions can use income tax brackets and insured wage limits, set on the Payroll deductions card.",
+        ar: "يمكن أن تعتمد استقطاعات الرواتب على شرائح ضريبة الدخل وحدود الأجر التأميني، من بطاقة استقطاعات الرواتب.",
     },
     {
         on: "2026-12-10",
@@ -75,8 +77,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-05",
-        en: "A location sent from a task can count as attendance, when the company turns it on.",
-        ar: "يمكن احتساب الموقع المُرسَل من مهمة حضورًا، عند تفعيل ذلك في الشركة.",
+        en: "A location sent from a task can count as attendance.",
+        ar: "يمكن احتساب الموقع المُرسَل من مهمة حضورًا.",
     },
     {
         on: "2026-12-05",
@@ -145,8 +147,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-11-30",
-        en: "Expenses: money spent for the company is added with its receipt, and approved or rejected on the Expenses tab.",
-        ar: "المصروفات: يُضاف ما صُرف للشركة مع إيصاله، ويُعتمد أو يُرفض من تبويب المصروفات.",
+        en: "Expenses: money spent for work is added with its receipt, and approved or rejected on the Expenses tab.",
+        ar: "المصروفات: يُضاف ما صُرف للعمل مع إيصاله، ويُعتمد أو يُرفض من تبويب المصروفات.",
     },
     {
         on: "2026-11-29",

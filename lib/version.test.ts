@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { VERSION_MAJOR, releaseOf, shortCode, versionNumber, versionTitle, whatsNewFrom, whatsNewOn } from "./version"
+import { VERSION_MAJOR, adminNewsOf, newsFor, prsText, releaseOf, shortCode, versionNumber, versionTitle, whatsNewFrom, whatsNewOn } from "./version"
 import { updateSystemSettingsSchema } from "./validations/system-settings.schema"
 import { WHATS_NEW } from "./whats-new"
 
@@ -98,11 +98,13 @@ describe("where it's shown", () => {
         expect(signIn.indexOf("<VersionLabel")).toBeGreaterThan(signIn.indexOf("ui-signin-card"))
     })
 
-    it("is loaded with fetchRetrying, from a route that asks for no session", () => {
+    it("is loaded with fetchRetrying, from a route that needs no session", () => {
         expect(readFileSync("components/VersionLabel.tsx", "utf8")).toMatch(/fetchRetrying\(\s*['"]\/api\/version['"]/)
         const route = readFileSync("app/api/version/route.ts", "utf8")
-        expect(route).not.toContain("getServerSession")
+        // It reads one only to know a Super Admin (§7.44), and answers anyone
+        // signed out as before (lib/version-route.test.ts).
         expect(route).not.toContain("withStandardHandler")
+        expect(route).toMatch(/getServerSession\(authOptions\)\.catch\(\(\) => null\)/)
     })
 })
 
@@ -149,5 +151,78 @@ describe("switching What's new off, in System settings", () => {
         const page = readFileSync("app/(dashboard)/dashboard/system-settings/page.tsx", "utf8")
         expect(page).toContain("<WhatsNewCard")
         expect(readFileSync("components/SystemSettingsCards.tsx", "utf8")).toMatch(/name="showWhatsNew"/)
+    })
+})
+
+describe("What's new in two versions (§7.44)", () => {
+    it("tells everyone nothing about companies or how Nizmo keeps them apart", () => {
+        for (const item of WHATS_NEW) {
+            expect(item.en, item.en).not.toMatch(/compan/i)
+            expect(item.ar, item.ar).not.toMatch(/شرك/)
+        }
+    })
+
+    it("gives the Super Admin entries with their PRs, newest first, in Arabic digits in Arabic", async () => {
+        const { WHATS_NEW_ADMIN } = await import("./whats-new-admin")
+        expect(WHATS_NEW_ADMIN.length).toBeGreaterThan(0)
+        for (const item of WHATS_NEW_ADMIN) {
+            expect(item.prs.length, item.en).toBeGreaterThan(0)
+            expect(item.on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+            expect(item.en.trim()).not.toBe("")
+            expect(item.ar, item.ar).not.toMatch(/[0-9]/)
+            expect(item.ar, item.ar).not.toMatch(/اختر|ابحث|حاول/)
+            expect(item.en, item.en).not.toMatch(/\bwe\b/i)
+        }
+        const days = WHATS_NEW_ADMIN.map(i => i.on)
+        expect([...days].sort().reverse()).toEqual(days)
+    })
+
+    it("reads the Super Admin's entries only where the answer has them, and drops half ones", () => {
+        expect(adminNewsOf({ data: null, whatsNew: true })).toBeNull()
+        expect(adminNewsOf(null)).toBeNull()
+        expect(adminNewsOf({ adminNews: [
+            { on: "2026-12-10", en: "A", ar: "أ", prs: [496, 518] },
+            { on: "2026-12-10", en: "B" },
+            { on: "not a day", en: "C", ar: "ج" },
+        ] })).toEqual([{ on: "2026-12-10", en: "A", ar: "أ", superAdmin: true, prs: [496, 518] }])
+    })
+
+    it("shows a Super Admin entry's PR numbers (Codex's review on PR 520)", () => {
+        expect(prsText([496, 518])).toBe("#496, #518")
+        expect(prsText([])).toBeNull()
+        expect(prsText(undefined)).toBeNull()
+        expect(adminNewsOf({ adminNews: [{ on: "2026-12-10", en: "A", ar: "أ", prs: [1, "x", -2] }] })?.[0].prs).toEqual([1])
+        // Drawn under each Super Admin entry, in the list's own row.
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        const row = label.slice(label.indexOf("newsFor(WHATS_NEW, adminNews, view)"), label.indexOf("</ul>"))
+        expect(row).toMatch(/\{item\.superAdmin && prsText\(item\.prs\) && \(/)
+        expect(row).toMatch(/\{prsText\(item\.prs\)\}/)
+    })
+
+    it("never keeps the Super Admin's entries in the answer kept for the page, which outlives a sign-out (Codex's review on PR 520)", () => {
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        const kept = label.slice(label.indexOf("function loadRelease"), label.indexOf("function askWhatsNew"))
+        expect(kept).not.toMatch(/adminNews/)
+        // And opening the dialog starts from none, so only the fresh answer's are shown.
+        const open = label.slice(label.indexOf("const openDialog"), label.indexOf("if (!release) return null"))
+        expect(open.indexOf("setAdminNews(null)")).toBeGreaterThan(-1)
+        expect(open.indexOf("setAdminNews(null)")).toBeLessThan(open.indexOf("askWhatsNew()"))
+    })
+
+    it("lists everyone's alone for everyone, and both for the Super Admin, newest first", () => {
+        const everyone = [{ on: "2026-12-10", en: "E2", ar: "ه٢" }, { on: "2026-12-01", en: "E1", ar: "ه١" }]
+        const admin = [{ on: "2026-12-05", en: "S1", ar: "س١", superAdmin: true }]
+        expect(newsFor(everyone, null).map(e => e.en)).toEqual(["E2", "E1"])
+        expect(newsFor(everyone, admin).map(e => e.en)).toEqual(["E2", "S1", "E1"])
+        expect(newsFor(everyone, admin, "everyone").map(e => e.en)).toEqual(["E2", "E1"])
+        expect(newsFor(everyone, admin, "superAdmin").map(e => e.en)).toEqual(["S1"])
+    })
+
+    it("keeps the Super Admin's entries out of every browser bundle", () => {
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        expect(label).not.toMatch(/whats-new-admin/)
+        const route = readFileSync("app/api/version/route.ts", "utf8")
+        expect(route).toMatch(/role === "SUPER_ADMIN"/)
+        expect(route).toMatch(/adminNews: WHATS_NEW_ADMIN/)
     })
 })

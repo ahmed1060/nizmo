@@ -4339,6 +4339,31 @@ stay.
 
 Delivered with #498's work in my own PR.
 
+### 7.44 What's new in two versions (Decided)
+
+The owner, 10 December: "i want 2 versions of what is new - 1 for the
+superadmins and the other for the ends users", and "i do not want to mention
+the multitenant details to the end users like it appears now".
+
+**Decided (the owner, 10 December):**
+- **Two versions only:** one for everyone, one for the Super Admin. No
+  separate view for a company's admins.
+- **For everyone:** plain words about what people do and see. No companies,
+  no switches a company turns on, nothing about how Nizmo keeps companies
+  apart; that goes in the Super Admin's entries.
+- **For the Super Admin:** the entries for everyone and the Super Admin's
+  own, each with its PR numbers and the technical detail: migrations,
+  permissions and who was given them, company switches and their defaults.
+  Marked with a "Super Admin" badge, with radio buttons to show all, the
+  entries for everyone, or the Super Admin's.
+- **Always shown to the Super Admin,** even with "Show what's new" off.
+- **Kept on the server:** the Super Admin's entries are sent by
+  `/api/version` only to a signed-in Super Admin, and never reach the
+  sign-in page or anyone else's browser.
+- **From now on,** each PR adds its line for everyone, the Super Admin, or
+  both, and each review checks for it. The Super Admin's entries are filled
+  in from 30 November.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5686,4 +5711,5 @@ Delivered with #498's work in my own PR.
 - **2026-12-10:** The owner: the note handed in with a task's work may be up to 10,000 characters, up from 500, on the form and on the server. Obligations have no hand-in note, so nothing changes there.
 - **2026-12-10:** §7.37, after reviewing #496 (the owner asked for the fixes): the English notice quotes the work's title, "{title}" was sent back to In progress, as the other task notices do, and What's new has its entry.
 - **2026-12-10:** §7.40, after reviewing #497 (the owner asked for the fixes): the first card reads "Still to be paid back", as the Expenses cards say "pay back"; the second reads "Recorded this month", without repeating the tab's name; What's new has its entry.
+- **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
 - **2026-12-10:** §7.41, after reviewing #498 (the owner set the rule with five worked months): the change saved last wins from its date on, replacing the change on that date and every later one, refused if any day from that date is in an approved or paid payroll month; the form names what it replaces, and the audit entry keeps the replaced rules.
