@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
-import { afterMovingOn, toastLifetime, withToast, MAX_TOASTS, type Toast } from "@/context/ToastContext"
+import { afterMovingOn, toastLifetime, withToast, MAX_TOASTS, SAME_FAILURE_MS, type Toast } from "@/context/ToastContext"
 
 /**
  * "Saved", "Deleted" and error toasts had no live region, so screen readers
@@ -56,6 +56,20 @@ describe("toasts", () => {
         }
         expect(SRC).toContain("const paused = hovered || focused")
         expect(SRC).toMatch(/onBlur=\{e => \{ if \(!e\.currentTarget\.contains\(e\.relatedTarget/)
+    })
+
+    it("a save that failed for want of a connection shows one error, not the screen's own too (review on #489)", () => {
+        const offline: Toast = { id: "c", message: "No connection, so this wasn't saved.", type: "error", connection: true, at: 1000 }
+        const generic = (id: string, at: number): Toast => ({ id, message: "Something went wrong", type: "error", at })
+        // The connection toast first, then the screen's catch: the second is dropped.
+        expect(withToast([offline], generic("g", 1100)).map(t => t.id)).toEqual(["c"])
+        // The other way round: the screen's error goes, the connection toast says why.
+        expect(withToast([generic("g", 1000)], { ...offline, at: 1100 }).map(t => t.id)).toEqual(["c"])
+        // A later error is another failure, and shows.
+        expect(withToast([offline], generic("g", 1000 + SAME_FAILURE_MS)).map(t => t.id)).toEqual(["c", "g"])
+        // Not an error: a success or a notice still shows.
+        expect(withToast([offline], { id: "s", message: "Saved", type: "success", at: 1100 }).length).toBe(2)
+        expect(readFileSync("components/ConnectionStatus.tsx", "utf8")).toContain("'error', { connection: true })")
     })
 
     it("have a dismiss button that says what it does", () => {
