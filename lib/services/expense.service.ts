@@ -474,9 +474,29 @@ export class ExpenseService {
      * Admin.
      */
     static async ownTaskCosts(actor: ExpenseActor, options: { page?: unknown } = {}): Promise<OwnTaskCostPage> {
-        if (isSuperAdmin(actor) || !actor.user.companyId) return { rows: [], total: 0, pages: 1, page: 1 }
-        const where = { authorId: actor.user.id, task: { companyId: actor.user.companyId } }
-        const total = await prisma.taskCost.count({ where })
+        const { id: authorId, companyId } = actor.user
+        if (isSuperAdmin(actor) || !companyId) {
+            return { rows: [], total: 0, pages: 1, page: 1, totals: { outstanding: "0.00", recordedThisMonth: "0.00" } }
+        }
+        const where = { authorId, task: { companyId } }
+        const zone = await filterTimeZone(companyId)
+        const now = new Date()
+        const monthStart = startOfMonthIn(now, zone)
+        // Sum before pagination. A missing payment entry also leaves the share unpaid.
+        const [{ total, outstanding, recordedThisMonth }] = await prisma.$queryRaw<{
+            total: number; outstanding: Prisma.Decimal; recordedThisMonth: Prisma.Decimal
+        }[]>`
+            SELECT count(*)::int AS total,
+                coalesce(sum(greatest(cost.amount - cost."fromAdvance", 0)) FILTER (
+                    WHERE task."memberPaymentStatus" ->> ${authorId}::text IS DISTINCT FROM 'PAID'
+                ), 0) AS outstanding,
+                coalesce(sum(cost.amount) FILTER (
+                    WHERE cost."createdAt" >= ${monthStart} AND cost."createdAt" <= ${now}
+                ), 0) AS "recordedThisMonth"
+            FROM "TaskCost" cost
+            JOIN "Task" task ON task.id = cost."taskId"
+            WHERE cost."authorId" = ${authorId} AND task."companyId" = ${companyId}
+        `
         const { page, pages } = pageOf(options.page, total)
         const rows = await prisma.taskCost.findMany({
             where,
@@ -487,8 +507,9 @@ export class ExpenseService {
         })
         return {
             total, pages, page,
+            totals: { outstanding: outstanding.toFixed(2), recordedThisMonth: recordedThisMonth.toFixed(2) },
             rows: rows.map(r => {
-                const paid = r.fromAdvance.gte(r.amount) || (r.task.memberPaymentStatus as Record<string, string> | null)?.[actor.user.id] === "PAID"
+                const paid = r.fromAdvance.gte(r.amount) || (r.task.memberPaymentStatus as Record<string, string> | null)?.[authorId] === "PAID"
                 return {
                     id: r.id, taskId: r.task.id, taskTitle: r.task.title, description: r.description,
                     amount: r.amount.toFixed(2), fromAdvance: r.fromAdvance.toFixed(2), paid, createdAt: r.createdAt.toISOString(),
