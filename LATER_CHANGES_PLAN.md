@@ -3134,6 +3134,28 @@ pass until then.
 - **The punch list:** a task's punch says Task check-in and the task's
   title, a link to it, and its own note while it's Not counted.
 
+#### How 24b is built
+
+- **Approving waits:** a stamped location without a decision is matched to
+  its attendance shift, using the same calendar and punch boundaries as
+  payroll. When it can change either end of the day, payroll lists the
+  employee, date and a link to the task. The scan window applies, so a
+  candidate near the last scan waits only if it would move the departure.
+  Approval checks again under its
+  attendance locks. No payroll or attendance history is rewritten to list
+  these locations. The Requests page and its existing warnings are unchanged.
+- **Marking by hand:** write the actor, task, location timestamp, and both
+  marks to the audit log in the same transaction as the change. Keep the
+  reviewer's decision if the task's place is measured again.
+- **Telling the employee:** when an accepted punch counts for attendance,
+  send one translated bell notice for that location, including the task and
+  its original date and time. Locked, ineligible and already notified
+  check-ins produce no notice.
+- **Delivery (6 December):** Codex owns 24b in Cloud. Claude retains the
+  separate Clients permission investigation. 24b goes through its own PR
+  and preview. CI, Codex review and Vercel review precede owner approval to
+  merge.
+
 ### 7.25 A cost with no task (Approved)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a

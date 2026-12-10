@@ -44,6 +44,7 @@ export interface ApprovalInput {
 export type WaitingDays = {
     count: number
     names: string[]
+    taskCheckIns?: import("./services/attendance-payroll").TaskCheckInToSettle[]
     byStatus?: { INCOMPLETE: number; TO_CONFIRM: number }
     days?: { userId: string; name: string; date: string; status: "INCOMPLETE" | "TO_CONFIRM"; firstIn: string | null; lastOut: string | null }[]
 }
@@ -167,8 +168,9 @@ export function settleRefusal(waiting: WaitingDays): ApprovalRefusal {
     const { count, names } = waiting
     return {
         code: "DAYS_TO_SETTLE",
-        message:
-            `${count} ${count === 1 ? "day" : "days"} of this month still ${count === 1 ? "waits" : "wait"} on a scan or a decision: a punch missing, or a departure to confirm. ` +
+        message: waiting.taskCheckIns?.length
+            ? `${count} ${count === 1 ? "day needs" : "days need"} attention before payroll can be approved. Review the task check-ins and settle any outstanding attendance exceptions.`
+            : `${count} ${count === 1 ? "day" : "days"} of this month still ${count === 1 ? "waits" : "wait"} on a scan or a decision: a punch missing, or a departure to confirm. ` +
             `Each would be charged nothing, so settle them on attendance's Exceptions screen before approving.`,
         names,
         waiting,

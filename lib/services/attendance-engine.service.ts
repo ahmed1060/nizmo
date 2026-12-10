@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { addDays, expectedDay, observedHolidays, scheduleIdOn, toDateString, versionOn, companyWeekOn, type ExpectedDay, type Schedule } from "@/lib/attendance/calendar"
 import { policyOn, type PolicyBody } from "@/lib/attendance/policy"
-import { assignPunches, measureDay, priceMonth, paidMinutesOf, type DayMission, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
+import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { employmentSpans, suspensionSpans } from "@/lib/employment"
 import { rateAt } from "@/lib/salary-history"
@@ -91,6 +91,9 @@ type DerivedDay = {
     deductionDays: number; deductionMinor: number; overtimeMinor: number; missionAllowanceMinor: number
 }
 
+type TaskCheckIn = { key: string; userId: string; local: string }
+type CheckInDay = { key: string; date: string; movesBoundary: boolean }
+
 /**
  * Derives a month's days for a company — everyone, or only these people —
  * and writes nothing. With a draft policy, every day is priced under it
@@ -99,11 +102,13 @@ type DerivedDay = {
 async function deriveMonth(
     tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string,
     userIds?: readonly string[], draft?: PolicyBody,
+    checkIns?: { candidates: readonly TaskCheckIn[]; from: string; days: CheckInDay[] },
 ): Promise<{ from: string; through: string; days: DerivedDay[] }> {
     const first = await tx.attendancePunch.findFirst({
         where: { companyId, status: "ACCEPTED", voidedAt: null }, orderBy: { punchAtLocal: "asc" }, select: { punchAtLocal: true },
     })
-    const from = [`${month}-01`, first ? wallClockText(first.punchAtLocal).slice(0, 10) : "9999-12-31"].sort()[1]
+    const earliest = first ? wallClockText(first.punchAtLocal).slice(0, 10) : "9999-12-31"
+    const from = [`${month}-01`, checkIns && checkIns.from < earliest ? checkIns.from : earliest].sort()[1]
     const through = [monthEnd(month), addDays(today, -1)].sort()[0]
     const scope = userIds ? { userId: { in: [...userIds] } } : {}
 
@@ -201,7 +206,12 @@ async function deriveMonth(
             plans.set(date, { scheduleId, schedule, expected: expectedDay({ date, schedule, companyWorkWeek: companyWeekOn(weeks, date), holiday: holidays.get(date) ?? null }) })
         }
         const own: EnginePunch[] = punches.filter(p => p.userId === person.id).map(p => ({ id: p.id, at: wallClockText(p.punchAtLocal), direction: p.direction, ...(p.source === "TASK" ? { fromTask: true } : {}) }))
-        const grouped = assignPunches(own, new Map([...plans].map(([d, p]) => [d, p.expected])))
+        const expected = new Map([...plans].map(([d, p]) => [d, p.expected]))
+        const grouped = assignPunches(own, expected)
+        const candidates = checkIns?.candidates.filter(c => c.userId === person.id) ?? []
+        const checkInsByDay = candidates.length ? assignPunches(candidates.map(c => ({
+            id: c.key, at: c.local, direction: null, fromTask: true,
+        })), expected) : null
         const employed = employmentSpans(person.EmploymentEvent as any)
         const suspended = suspensionSpans(person.EmploymentEvent as any)
         const leaveDays = new Set<string>()
@@ -237,8 +247,9 @@ async function deriveMonth(
             // together, and its threshold for a departure to confirm (§6.9).
             const policy = policyOn(policies, date)
             const onLeave = leaveDays.has(date), isSuspended = suspended.some(covers)
+            const punchesForDay = grouped.get(date) ?? []
             const day = measureDay({
-                date, expected: plan.expected, punches: grouped.get(date) ?? [],
+                date, expected: plan.expected, punches: punchesForDay,
                 onLeave, suspended: isSuspended,
                 permissions: permissions.filter(p => p.userId === person.id && toDateString(p.date) === date),
                 excused: excusedOn(person.id, date),
@@ -248,6 +259,22 @@ async function deriveMonth(
                 incomplete: incompleteOn(person.id, date),
                 mission: missionOn.get(date),
             })
+            if (checkIns) {
+                if (checkInsByDay && !onLeave && !isSuspended && !missionOn.has(date)
+                    && plan.expected.kind !== "HOLIDAY" && plan.expected.kind !== "REST") {
+                    for (const candidate of checkInsByDay.get(date) ?? []) {
+                        // An earlier scan can replace the last scan inside
+                        // the grouping window. Compare the actual boundaries.
+                        const measured = debounce(
+                            [...punchesForDay, candidate].sort((a, b) => a.at.localeCompare(b.at)), policy?.body.scanWindowMinutes,
+                        )
+                        const movesBoundary = measured[0]?.at !== day.firstIn
+                            || (measured.length > 1 ? measured.at(-1)!.at : null) !== day.lastOut
+                        checkIns.days.push({ key: candidate.id, date, movesBoundary })
+                    }
+                }
+                continue
+            }
             const decision = decisions.find(o => o.userId === person.id && toDateString(o.date) === date)
             const rate = rateAt(person.SalaryChange as any, noon)
             const base = plan.schedule ? versionOn(plan.schedule.versions, date) : null
@@ -466,6 +493,20 @@ export class AttendanceEngineService {
             }
         }
         return minor
+    }
+
+    /** Uses the same calendar, punch assignment and boundaries as payroll's attendance days. */
+    static async taskCheckInDays(
+        tx: Prisma.TransactionClient, companyId: string, tz: string, from: string, to: string,
+        candidates: readonly TaskCheckIn[],
+    ): Promise<CheckInDay[]> {
+        if (!candidates.length || from > to) return []
+        const days: CheckInDay[] = []
+        const users = [...new Set(candidates.map(c => c.userId))]
+        for (let month = from.slice(0, 7); month <= to.slice(0, 7); month = addDays(monthEnd(month), 1).slice(0, 7)) {
+            await deriveMonth(tx, companyId, month, tz, addDays(to, 1), users, undefined, { candidates, from, days })
+        }
+        return days.filter(day => day.date >= from && day.date <= to)
     }
 
     static async recomputeMonthIn(tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string, userIds?: readonly string[]): Promise<RecomputeResult> {
