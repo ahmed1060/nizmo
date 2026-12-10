@@ -4460,6 +4460,17 @@ the person can be deleted later. It is checked again as the contract ends,
 like the expenses, and refused as changed if it moved. Without Payroll, the
 balance stays and is settled in cash with **Settle**.
 
+**Custody for a task or a client, a switch of its own (the owner, 10
+December).** Giving custody for a specific task or client (§7.9) becomes a
+company setting, on the Custody card beside the Custody switch, and starts
+off for every company. In production on 10 December no company had used it:
+no entries and no money held for a task or a client. While it's off, Give
+custody offers only the running balance, and the server refuses an entry
+for a task or a client. It can't be switched off while anyone holds money
+for a task or a client; that money is returned or moved first. What's
+already held keeps working as it does: spent on the task's costs, moved
+with a copied task, returned.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5810,3 +5821,4 @@ balance stays and is settled in cash with **Settle**.
 - **2026-12-10:** §7.44 decided: What's new in two versions, one for everyone without anything about companies or how Nizmo keeps them apart, one for the Super Admin with PR numbers and technical detail, always shown to the Super Admin and sent only to them.
 - **2026-12-10:** §7.41, after reviewing #498 (the owner set the rule with five worked months): the change saved last wins from its date on, replacing the change on that date and every later one, refused if any day from that date is in an approved or paid payroll month; the form names what it replaces, and the audit entry keeps the replaced rules.
 - **2026-12-10:** §7.42, after reviewing #499 (the owner asked): a negative custody balance at a contract's end is paid by the final settlement as its own line and recorded as a custody settlement; #499's English apostrophe straightened, and What's new has its entries.
+- **2026-12-10:** §7.42, the owner: custody for a specific task or client is a company setting of its own, off for every company to start; it can't be switched off while anyone holds money for a task or a client.
