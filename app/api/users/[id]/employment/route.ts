@@ -79,6 +79,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 attendance: toMajor(preview.attendanceMinor),
                 net: toMajor(preview.netMinor),
                 expenseReimbursement: toMajor(preview.expenseReimbursementMinor ?? 0),
+                // Custody the company owes them, paid with it (LATER_CHANGES_PLAN.md §7.42).
+                custodyOwed: toMajor(preview.custodyOwedMinor ?? 0),
                 debtsOutstanding: toMajor(preview.debtsOutstandingMinor),
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
@@ -182,6 +184,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             // What its payroll deductions came to as End contract showed them, compared as they're read (§7.12, step 9c).
             payrollDeductionsShown: typeof json?.payrollDeductionsShown === 'number' && Number.isFinite(json.payrollDeductionsShown) && json.payrollDeductionsShown >= 0 ? toMinor(json.payrollDeductionsShown) : null,
             ...(typeof json?.expenseSnapshot === 'string' && { expenseSnapshot: json.expenseSnapshot }),
+            // The custody the company owes them as End contract showed it, compared as it's paid (§7.42).
+            custodyOwedShown: typeof json?.custodyOwedShown === 'number' && Number.isFinite(json.custodyOwedShown) && json.custodyOwedShown >= 0 ? toMinor(json.custodyOwedShown) : null,
         })
 
         return ApiResponse.success({

@@ -988,6 +988,54 @@ export class CashAdvanceService {
         return cents(parts.reduce((sum, part) => sum + Math.max(0, Number(part._sum.amount ?? 0)), 0))
     }
 
+    /**
+     * What the company owes them in custody as their contract ends
+     * (LATER_CHANGES_PLAN.md §7.42): their whole balance below zero, what
+     * they hold for tasks and clients counted against it. Nothing at or above.
+     */
+    static async owedAtEnd(companyId: string, userId: string, db: Db = prisma): Promise<number> {
+        return Math.max(0, -(await balanceOf(db, companyId, userId)))
+    }
+
+    /**
+     * Pays what the company owes them in custody with their final settlement
+     * (§7.42), in its transaction: holds their advance as a debt from it would,
+     * refuses it as changed unless it's what the settlement counted, moves
+     * what's for a task or a client to the running balance, and records a
+     * settlement entry bringing the whole to nothing.
+     */
+    static async settleAtEnd(
+        tx: Prisma.TransactionClient,
+        companyId: string,
+        userId: string,
+        counted: number,
+        settlementId: string,
+        by: { id: string; name?: string | null; superAdmin: boolean },
+    ) {
+        await holdParts(tx, (await heldFor(tx, companyId, userId)).map(h => h.key))
+        await CashAdvanceService.lockPerson(tx, userId)
+        const owed = await CashAdvanceService.owedAtEnd(companyId, userId, tx)
+        if (cents(owed) !== cents(counted)) throw new Error("CASH_ADVANCE_CHANGED")
+        if (owed <= 0) return null
+        await CashAdvanceService.moveToRunning(tx, companyId, userId, by)
+        const date = await todayIn(companyId, tx)
+        const entry = await tx.cashAdvanceEntry.create({
+            data: {
+                companyId, userId, kind: "SETTLED", amount: cents(owed), date: new Date(`${date}T00:00:00Z`),
+                recordedById: by.id, recordedByName: by.name ?? null,
+            },
+            select: { id: true },
+        })
+        await tx.auditLog.create({
+            data: {
+                action: "SETTLE_CASH_ADVANCE", entityType: "USER", entityId: userId,
+                userId: by.superAdmin ? null : by.id, superAdminId: by.superAdmin ? by.id : null,
+                details: { entryId: entry.id, amount: cents(owed), date, balance: 0, runningBefore: -cents(owed), runningAfter: 0, settlementId },
+            },
+        })
+        return entry
+    }
+
     static async hasOutstanding(companyId: string, userId: string | undefined, db: Db = prisma): Promise<boolean> {
         const outstanding = await db.cashAdvanceEntry.groupBy({
             by: ["userId", "forTaskId", "forClientId"], where: { companyId, ...(userId && { userId }) },

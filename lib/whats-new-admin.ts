@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-10",
+        prs: [499],
+        en: "Custody below zero (§7.42): Pay back can take running custody below zero against the balance it showed, refused as changed otherwise. New entry kind SETTLED, for cash paid toward it, idempotent on its id, with a check that it's positive and linked to nothing. Ending a contract with Payroll pays what's owed (the whole balance below zero) as its own line, custodyOwedAmount, and records it as SETTLED. Migrations add the kind, the check and the column; no data changes.",
+        ar: "العهدة دون الصفر (§٧٫٤٢): يمكن لردّ المصروف أن يُنزل العهدة الجارية دون الصفر مقابل الرصيد المعروض، ويُرفض إن تغيّر. نوع قيد جديد SETTLED لما يُدفع منها نقدًا، لا يتكرر بمعرّفه، مع شرط أن يكون موجبًا وغير مرتبط بشيء. إنهاء العقد مع الرواتب يدفع المستحق (كامل الرصيد دون الصفر) في سطر خاص custodyOwedAmount ويسجّله SETTLED. الترحيلات تضيف النوع والشرط والعمود، دون تغيير في البيانات.",
+    },
+    {
+        on: "2026-12-10",
         prs: [498, 521],
         en: "Attendance policy versions (§7.41): saving from a date replaces the version on that date and deletes every later one, under the company row lock payroll approval takes, refused if any day from that date is in an approved or paid month. The audit log keeps each removed version's rules and the before and after rules. No migration.",
         ar: "نسخ سياسة الحضور (§٧٫٤١): الحفظ من تاريخ يستبدل نسخة ذلك التاريخ ويحذف كل نسخة بعده، تحت قفل صف الشركة الذي يأخذه اعتماد الرواتب، ويُرفض إن وقع أي يوم من ذلك التاريخ في شهر معتمد أو مدفوع. يحتفظ سجل التدقيق بقواعد كل نسخة محذوفة وبالقواعد قبل التغيير وبعده. لا ترحيل.",

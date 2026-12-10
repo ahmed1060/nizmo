@@ -208,7 +208,11 @@ export class SettlementService {
         // What they still hold of a cash advance (CLIENTS_PLAN.md §7.3): a debt
         // due with the settlement where there is one, and otherwise theirs
         // still, on the Cash advances tab, until its return is recorded.
-        const heldMinor = companyId ? toMinor((await CashAdvanceService.heldBy(companyId, userId)).toFixed(2)) : 0
+        const balance = companyId ? await CashAdvanceService.heldBy(companyId, userId) : 0
+        const heldMinor = toMinor(Math.max(0, balance).toFixed(2))
+        // And what the company owes them in custody, below zero (LATER_CHANGES_PLAN.md §7.42): paid with the
+        // settlement where there is one, and otherwise settled in cash on the Custody page.
+        const custodyOwedMinor = toMinor(Math.max(0, -balance).toFixed(2))
         const expenses = companyId ? await ExpenseSettlementService.current(companyId, userId) : null
         // Where the package has no Payroll there's no statement to work out,
         // and no salary is asked for: the ending is all that's recorded.
@@ -295,7 +299,7 @@ export class SettlementService {
         // Reimbursements are added after salary deductions and recovery have
         // been worked out. Net a final salary overpayment only once.
         const expenseReimbursementMinor = expenses?.amountMinor ?? 0
-        const netMinor = preview.netMinor + expenseReimbursementMinor
+        const netMinor = preview.netMinor + expenseReimbursementMinor + custodyOwedMinor
         const direction: typeof preview.direction = netMinor > 0 ? "COMPANY_OWES" : netMinor < 0 ? "PERSON_OWES" : "SETTLED"
 
         return {
@@ -304,6 +308,8 @@ export class SettlementService {
             netMinor,
             direction,
             expenseReimbursementMinor,
+            /** Custody the company owes them, paid with it (§7.42). */
+            custodyOwedMinor,
             expenseSnapshot: expenses?.snapshot ?? "",
             waitingExpenses: expenses?.waiting ?? 0,
             // The leaving month and its close, and the days it counts after it, frozen
@@ -428,6 +434,8 @@ export class SettlementService {
         payrollDeductionsShown?: number | null
         /** Which approved reimbursements and amounts were shown in End contract. */
         expenseSnapshot?: string | null
+        /** The custody the company owes them as End contract showed it, in minor units (§7.42). */
+        custodyOwedShown?: number | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -535,6 +543,8 @@ export class SettlementService {
             if (preview.settles && (expenses.snapshot !== preview.expenseSnapshot || expenses.snapshot !== (input.expenseSnapshot ?? ""))) {
                 throw new Error("SETTLEMENT_EXPENSES_CHANGED")
             }
+            // The custody the company owes them, as End contract showed it (§7.42); checked again as it's paid.
+            if (preview.settles && (input.custodyOwedShown ?? 0) !== (preview.custodyOwedMinor ?? 0)) throw new Error("CASH_ADVANCE_CHANGED")
 
             if (rehome) {
                 await TeamHandOff.apply(tx, input.userId, rehome, {
@@ -563,6 +573,7 @@ export class SettlementService {
                     netAmount: toMajor(preview.netMinor),
                     attendanceAmount: toMajor(preview.attendanceMinor),
                     expenseReimbursementAmount: toMajor(preview.expenseReimbursementMinor),
+                    custodyOwedAmount: toMajor(preview.custodyOwedMinor ?? 0),
                     debtRecoveredAmount: toMajor(preview.debtRecoveredMinor),
                     salaryAdvanceTakenAmount: toMajor(preview.salaryAdvances.takenMinor),
                     salaryAdvanceOwedAmount: toMajor(preview.salaryAdvances.owedMinor),
@@ -584,6 +595,12 @@ export class SettlementService {
                     data: { lockedBySettlementId: settlement.id },
                 })
             }
+
+            // What the company owes them in custody is paid with it, and recorded as settled (§7.42), so
+            // nothing is left on their custody; before a debt is made of what they hold, which is then none.
+            await CashAdvanceService.settleAtEnd(tx, companyId, input.userId, toMajor(preview.custodyOwedMinor ?? 0), settlement.id, {
+                id: input.createdById ?? input.userId, name: input.actorName, superAdmin: input.actorRole === "SUPER_ADMIN",
+            })
 
             // What they still hold of a cash advance becomes a debt (CLIENTS_PLAN.md
             // §7.3), as much as the preview counted, and is paid down below as
