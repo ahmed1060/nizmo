@@ -436,10 +436,11 @@ decides which of its people can.
 
 ### 6.1 Effective dating
 
-A policy is a series of versions. Editing creates a new version; saving asks
-**"from when?"** — defaulting to the next payroll period, with "from today" and a
-custom date. Each `AttendanceDay` records the version it was measured against. A
-version cannot take effect inside a period whose payroll is APPROVED.
+A policy is a series of versions. Saving asks **"from when?"** and offers a
+suggested date, "from today", and a custom date. Saving on a date with an
+existing version updates that version, including after its effective date.
+Each `AttendanceDay` records the version it was measured against. A save is
+blocked if any payroll period the version governs is approved or paid.
 
 ### 6.2 Work week
 

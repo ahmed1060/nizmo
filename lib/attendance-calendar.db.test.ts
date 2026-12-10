@@ -322,14 +322,19 @@ describe.skipIf(!ADMIN_URL)("the attendance calendar, in Postgres", () => {
             expect((await Calendar.calendar("c2", 2026)).companyWorkWeeks).toEqual([])
         })
 
-        it("replaces a version not yet in force, and never one that is", async () => {
+        it("resaves effective and future versions while their payroll is open", async () => {
             const today = await Calendar.today("c1")
             const later = addDays(today, 40)
-            await Policy.saveVersion("c1", { effectiveFrom: later, body: SIX_DAY_FACTORY }, "a1")
-            await Policy.saveVersion("c1", { effectiveFrom: later, body: { ...SIX_DAY_FACTORY, absence: { multiplier: 1.5 } } }, "a1")
+            const [current] = await Policy.versions("c1")
+            const next = await Policy.saveVersion("c1", { effectiveFrom: later, body: SIX_DAY_FACTORY }, "a1")
+            const editedNext = await Policy.saveVersion("c1", { effectiveFrom: later, body: { ...SIX_DAY_FACTORY, absence: { multiplier: 1.5 } } }, "a1")
+            const editedCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: SIX_DAY_FACTORY }, "a1")
+            const restoredCurrent = await Policy.saveVersion("c1", { effectiveFrom: today, body: STANDARD_OFFICE }, "a1")
+            expect(editedNext.id).toBe(next.id)
+            expect(editedCurrent).toMatchObject({ id: current.id, body: { lateness: { graceMinutes: 5 } } })
+            expect(restoredCurrent).toMatchObject({ id: current.id, body: { lateness: { graceMinutes: 15 } } })
             const versions = await Policy.versions("c1")
             expect(versions.map(v => [v.effectiveFrom, v.body.absence.multiplier])).toEqual([[today, 1], [later, 1.5]])
-            await expect(Policy.saveVersion("c1", { effectiveFrom: today, body: SIX_DAY_FACTORY }, "a1")).rejects.toEqual(refusal("VERSION_DATE_TAKEN"))
         })
 
         it("refuses a version inside an approved month, and a malformed body", async () => {
@@ -352,8 +357,13 @@ describe.skipIf(!ADMIN_URL)("the attendance calendar, in Postgres", () => {
             await expect(Policy.saveVersion("c1", { effectiveFrom: "2026-08-01", body: SIX_DAY_FACTORY }, "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
             // Withdrawing one hands its span to the version before, so the same holds.
             await db.query(`INSERT INTO "AttendancePolicy" (id, "companyId", "effectiveFrom", body, "createdById") VALUES ('aug-policy', 'c1', '2026-08-01', $1, 'a1')`, [JSON.stringify(STANDARD_OFFICE)])
-            await expect(Policy.deleteVersion("aug-policy", "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
-            await db.query(`DELETE FROM "AttendancePolicy" WHERE id = 'aug-policy'`)
+            try {
+                await expect(Policy.saveVersion("c1", { effectiveFrom: "2026-08-01", body: SIX_DAY_FACTORY }, "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
+                await expect(Policy.deleteVersion("aug-policy", "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
+                expect((await Policy.versions("c1")).find(v => v.id === "aug-policy")?.body).toEqual(STANDARD_OFFICE)
+            } finally {
+                await db.query(`DELETE FROM "AttendancePolicy" WHERE id = 'aug-policy'`)
+            }
         })
     })
 
