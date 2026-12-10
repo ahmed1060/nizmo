@@ -3,6 +3,7 @@ import { ApiResponse } from "@/lib/api-response"
 import { TaskService } from "@/lib/services/task.service"
 import { verifyResourceAccess } from "@/lib/security"
 import { shapeTask } from "@/lib/permissions/shape"
+import { TASK_NOTE_MAX } from "@/lib/new-task"
 
 export const PUT = withStandardHandler(async (req, session, json, { params }) => {
     const taskId = params.id
@@ -13,7 +14,7 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
     if (!hasAccess) return ApiResponse.forbidden("Access denied")
 
     const { note, costDescription, location } = json
-    if (note && note.length > 500) return ApiResponse.badRequest("Note too long")
+    if (note && note.length > TASK_NOTE_MAX) return ApiResponse.badRequest("Note too long")
     if (costDescription && costDescription.length > 200) return ApiResponse.badRequest("Cost description too long")
     if (location && location.length > 200) return ApiResponse.badRequest("Location too long")
 

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { MapPinIcon, PaperPlaneTiltIcon, PlusIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { COST_DESCRIPTION_MAX, RECEIPT_ACCEPT } from '@/lib/task-costs'
+import { TASK_NOTE_MAX } from '@/lib/new-task'
 import AdvanceBalanceHint from '@/components/cash-advances/AdvanceBalanceHint'
 import { Button, Card, Field, FileChip, FileChips, FilePicker, NamePicker, TextArea, TextInput, type PickedName } from '@/components/ui'
 import { useListNames } from '@/components/lists/useListNames'
@@ -175,8 +176,8 @@ export default function TaskSubmissionForm({
                     )}
                 </fieldset>
 
-                <Field label={t('note_optional_label')} hint={t('ui_characters_used').replace('{used}', num(note.length)).replace('{max}', num(500))}>{p => (
-                    <TextArea {...p} name="note" dir="auto" rows={3} maxLength={500} placeholder={t('note_placeholder')} value={note} onChange={e => setNote(e.target.value)} />
+                <Field label={t('note_optional_label')} hint={t('ui_characters_used').replace('{used}', num(note.length)).replace('{max}', num(TASK_NOTE_MAX))}>{p => (
+                    <TextArea {...p} name="note" dir="auto" rows={3} maxLength={TASK_NOTE_MAX} placeholder={t('note_placeholder')} value={note} onChange={e => setNote(e.target.value)} />
                 )}</Field>
 
                 <div className="ui-field">

@@ -9,6 +9,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-10",
+        en: "The note handed in with a task's work can be up to 10,000 characters.",
+        ar: "يمكن أن تصل الملاحظة المرفقة بتسليم المهمة إلى ١٠٬٠٠٠ حرف.",
+    },
+    {
         on: "2026-11-30",
         en: "The version of Nizmo you're on, at the bottom of the side bar and on the sign-in page, with what's new in it.",
         ar: "إصدار Nizmo الحالي أسفل الشريط الجانبي وفي صفحة تسجيل الدخول، مع ما الجديد فيه.",
