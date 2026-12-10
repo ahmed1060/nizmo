@@ -16,4 +16,9 @@ describe("the effective deadline for Return to In progress", () => {
         expect(reopenDeadlineMode(item, deadline.getTime() - 1)).toBe("keep")
         expect(reopenDeadlineMode(item, deadline.getTime())).toBe("extend")
     })
+
+    it("names the work in quotes in the English notice, as the other task notices do", async () => {
+        const { en } = await import("./translations/en")
+        expect(en.notice_work_sent_back.startsWith('"{title}"')).toBe(true)
+    })
 })

@@ -10,6 +10,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-10",
+        en: "Tasks and obligations can be sent back to In progress, with a reason, by whoever a company gives the permission to. Work past its deadline gets a new one as it goes back.",
+        ar: "يمكن إعادة المهام والالتزامات إلى قيد التنفيذ مع ذكر السبب، لمن تمنحه الشركة هذه الصلاحية. ويُحدَّد موعد نهائي جديد للعمل الذي تجاوز موعده عند إعادته.",
+    },
+    {
+        on: "2026-12-10",
         en: "Employee appraisal: when a company turns it on, each person gets a score from their rated work, and Home shows the top performers.",
         ar: "تقييم أداء الموظفين: عند تفعيله في الشركة، يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
     },
