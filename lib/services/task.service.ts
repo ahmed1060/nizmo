@@ -19,7 +19,8 @@ import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } f
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
 import { isTeamWork } from "@/lib/security"
 import { isReviewed } from "@/lib/task-reviewed"
-import { statusAfterApproval, statusAfterPaid, holdsTypedPoints, isApproved } from "@/lib/rating"
+import { statusAfterApproval, holdsTypedPoints, isApproved } from "@/lib/rating"
+import { lockRatingApproval, paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
 import { RatingService } from "./rating.service"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
@@ -687,13 +688,15 @@ export class TaskService {
         if (!['APPROVED', 'REJECTED', 'COMPLETED'].includes(status)) throw new Error("INVALID_REVIEW_STATUS")
 
         return await prisma.$transaction(async (tx) => {
+            if (status !== 'REJECTED') await lockRatingApproval(tx, "TASK", id)
+            await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, ratingDue: true, assignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             // Waiting for its rating, or rated, it's decided: what's left is the rating (LATER_CHANGES_PLAN.md §7.6).
-            if (oldTask.status === 'AWAITING_RATING' || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
+            if (oldTask.status === 'AWAITING_RATING' || oldTask.completedUnratedAt || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
             // Rated, it stays decided when its payment is marked pending again and
             // it's back to Approved: reviewing it again would undo the rating and
             // leave its points (review on PR 457).
@@ -718,12 +721,14 @@ export class TaskService {
             // come from the ratings, so approving gives none; one approved before
             // ratings came in gives back the points it was given, as rejecting it does.
             const approving = status !== 'REJECTED'
-            const newStatus = approving ? statusAfterApproval(Number(oldTask.totalCost) === 0) : 'REJECTED'
+            const ratingOptional = approving && !!oldTask.company?.taskRatingOptional
+            const newStatus = approving ? statusAfterApproval(Number(oldTask.totalCost) === 0, ratingOptional) : 'REJECTED'
+            const completedUnratedAt = newStatus === 'COMPLETED' ? new Date() : null
             const pointDelta = holdsTypedPoints(oldTask.status, oldTask.ratingDue) ? -oldTask.difficulty : 0
 
             const task = await tx.task.update({
                 where: { id },
-                data: { status: newStatus, ratingDue: approving, lastStatusUpdateBy: `${userRole} ${session.user.name}` },
+                data: { status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt, lastStatusUpdateBy: `${userRole} ${session.user.name}` },
                 // select, not `assignees: true` — the latter pulls every User
                 // column, password hash and mfaSecret included, straight into
                 // this function's return value, which the API route sends to
@@ -731,6 +736,8 @@ export class TaskService {
                 // (the point-delta update above) are ever read from this.
                 include: { assignees: { select: { id: true } } }
             })
+
+            if (completedUnratedAt) await tellCompletedUnrated(tx, "TASK", [task])
 
             if (pointDelta !== 0) {
                 await tx.user.updateMany({
@@ -1143,7 +1150,7 @@ export class TaskService {
 
             const updatedTask = await tx.task.update({
                 where: { id },
-                data: { status: 'IN_PROGRESS', ratingDue: false, lastStatusUpdateBy: `SUPER_ADMIN ${userName}` }
+                data: { status: 'IN_PROGRESS', ratingDue: false, ratingOptional: false, completedUnratedAt: null, lastStatusUpdateBy: `SUPER_ADMIN ${userName}` }
             })
 
             if (pointDeduction > 0) {
@@ -1225,7 +1232,7 @@ export class TaskService {
             const memberPayments: Record<string, string> = (task.memberPaymentStatus as any) || {}
 
             // Paid, rated work waits for its rating, unless it's rated already (§7.6).
-            const paidStatus = statusAfterPaid(task.ratingDue, task.ratingDue && (await tx.workRating.count({ where: { taskId: id } })) > 0)
+            const paid = paidRatingState(task, task.ratingDue && (await tx.workRating.count({ where: { taskId: id } })) > 0, new Date())
             if (targetUserId) {
                 memberPayments[targetUserId] = paymentStatus
                 updateData.memberPaymentStatus = memberPayments
@@ -1233,7 +1240,7 @@ export class TaskService {
                 const allPaid = allSharesPaid((task.memberCosts as any) || {}, memberPayments, task.totalCost)
                 if (allPaid) {
                     updateData.paymentStatus = 'PAID'
-                    updateData.status = paidStatus
+                    Object.assign(updateData, paid.data)
                 } else {
                     updateData.paymentStatus = 'PENDING_PAYMENT'
                     updateData.status = 'APPROVED'
@@ -1241,7 +1248,7 @@ export class TaskService {
             } else {
                 updateData.paymentStatus = paymentStatus
                 if (paymentStatus === 'PAID') {
-                    updateData.status = paidStatus
+                    Object.assign(updateData, paid.data)
                     const newPayments: any = {}
                     task.assignees.forEach(a => newPayments[a.id] = 'PAID')
                     updateData.memberPaymentStatus = newPayments
@@ -1254,6 +1261,7 @@ export class TaskService {
             }
 
             const updatedTaskRecord = await tx.task.update({ where: { id }, data: updateData })
+            if (updateData.paymentStatus === 'PAID' && paid.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
             // Paid, a rejected task is approved or completed: what anyone
             // still holds for it in cash advances joins their running
             // balance, as at its approval (CLIENTS_PLAN.md §7.9).
@@ -1632,7 +1640,7 @@ export class TaskService {
 
             const tasks = await tx.task.findMany({
                 where: whereClause,
-                select: { id: true, companyId: true, status: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
+                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
             if (tasks.length !== taskIds.length && userRole !== 'SUPER_ADMIN') {
@@ -1644,6 +1652,7 @@ export class TaskService {
             const decided: { companyId: string; part: { taskId: string; clientId: null } }[] = []
             for (const task of tasks as any[]) {
                 const mCosts: Record<string, number> = task.memberCosts || {}
+                const paid = paidRatingState(task, task.ratingDue && task._count?.ratings > 0, new Date())
 
                 if (memberId) {
                     const member = task.assignees.find((a: any) => a.id === memberId)
@@ -1660,10 +1669,11 @@ export class TaskService {
                         data: {
                             memberPaymentStatus: payments,
                             // Paid, rated work waits for its rating, unless it's rated already (§7.6).
-                            ...(allPaid && { paymentStatus: 'PAID', status: statusAfterPaid(task.ratingDue, task.ratingDue && task._count?.ratings > 0) }),
+                            ...(allPaid && { paymentStatus: 'PAID', ...paid.data }),
                             updatedAt: new Date()
                         } as any
                     })
+                    if (allPaid && paid.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
                     if (allPaid && task.companyId && !isApproved(task.status)) decided.push({ companyId: task.companyId, part: { taskId: task.id, clientId: null } })
                     count++
                     continue
@@ -1679,11 +1689,12 @@ export class TaskService {
                     where: { id: task.id },
                     data: {
                         paymentStatus: 'PAID',
-                        status: statusAfterPaid(task.ratingDue, task.ratingDue && task._count?.ratings > 0),
+                        ...paid.data,
                         memberPaymentStatus: newMemberPaymentStatus,
                         updatedAt: new Date() // Force timestamp update for history
                     } as any
                 })
+                if (paid.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
                 if (task.companyId && !isApproved(task.status)) decided.push({ companyId: task.companyId, part: { taskId: task.id, clientId: null } })
                 count++
             }

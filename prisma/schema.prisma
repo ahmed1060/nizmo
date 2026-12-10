@@ -370,6 +370,8 @@ model Company {
   ratingDetailsShown   Boolean                   @default(true)
   employeeAppraisal    Boolean                   @default(false)
   appraisalTopForEveryone Boolean                @default(false)
+  taskRatingOptional    Boolean                   @default(false)
+  obligationRatingOptional Boolean                @default(false)
   /// Ask for receipts (LATER_CHANGES_PLAN.md §7.25): off as it starts. On, an
   /// expense of this amount or more waits for its receipt; 0 for every one.
   receiptsAsked        Boolean                   @default(false)
@@ -784,6 +786,8 @@ model Task {
   titleEntryId        String?
   /// Approved since ratings came in, so its points come from them (LATER_CHANGES_PLAN.md §7.6).
   ratingDue           Boolean           @default(false)
+  ratingOptional      Boolean           @default(false)
+  completedUnratedAt  DateTime?
   company             Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   client              Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
   place               Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -1100,6 +1104,7 @@ model Obligation {
   client             Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
   /// Approved since ratings came in, so its points come from them (LATER_CHANGES_PLAN.md §7.6).
   ratingDue          Boolean              @default(false)
+  completedUnratedAt DateTime?
   ratings            WorkRating[]
   ratingLater        RatingLater[]
   /// The one this was made from by the overnight run, so each makes its next once (LATER_CHANGES_PLAN.md §7.33, 33a).
@@ -1154,6 +1159,8 @@ model WorkRating {
   tags         String[]    @default([])
   note         String?
   ratedById    String?
+  /// Set for work completed before it was rated. Otherwise createdAt is its completion.
+  workCompletedAt DateTime?
   createdAt    DateTime    @default(now())
   task         Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
   obligation   Obligation? @relation(fields: [obligationId], references: [id], onDelete: Cascade)

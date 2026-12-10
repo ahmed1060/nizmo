@@ -7,6 +7,8 @@ import { calendarMonth } from "@/lib/time"
 import { startOfDate } from "@/lib/contract-start"
 import { monthKeyOf as monthKey } from "@/lib/payroll-period"
 
+import { workCompletedIn } from "./rating.service"
+
 type AppraisalPerson = { id: string; companyId: string | null; teamLeaderId: string | null }
 const personName = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } as const
 
@@ -57,9 +59,8 @@ export class AppraisalService {
             assignees: { some: { id: person.id } }, ratings: { none: { userId: person.id } },
         }
         const detail = async (monthly: boolean): Promise<AppraisalDetail> => {
-            const where = { ...ratings, ...(monthly ? { createdAt: period } : {}) }
-            // This month's unrated work by when it was handed in, or last changed where it never was (review on PR 494).
-            const unrated = { ...pending, ...(monthly ? { OR: [{ handedInAt: period }, { handedInAt: null, updatedAt: period }] } : {}) }
+            const where = { ...ratings, ...(monthly ? { AND: [workCompletedIn(period)] } : {}) }
+            const unrated = { ...pending, ...(monthly ? { completedUnratedAt: period } : {}) }
             const [tasks, obligations, unratedTasks, unratedObligations, recent] = await Promise.all([
                 prisma.workRating.aggregate({ where: { ...where, taskId: { not: null } }, _count: true, _sum: { points: true } }),
                 prisma.workRating.aggregate({ where: { ...where, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
@@ -88,7 +89,7 @@ export class AppraisalService {
             by: ["userId"],
             where: {
                 ...finished(companyId), user: { AND: [people, { companyId }, notOwnerNow()] },
-                ...(period ? { createdAt: period } : {}),
+                ...(period ? { AND: [workCompletedIn(period)] } : {}),
             },
             _count: true, _sum: { points: true },
         })
@@ -114,8 +115,8 @@ export class AppraisalService {
             (await this.ranked(companyId, { AND: [active, audience] }, month)).filter(r => r.count >= 3).slice(0, 3)
         const publicTop = settings.appraisalTopForEveryone ? await eligible({}) : []
         const all = publicTop.length === 3
-        // A team's holder ranks their team and themselves (the owner, 10 December).
-        const ranked = all ? publicTop : scope ? await eligible(scope) : []
+        const team = grantFor(actor, "employees.view_appraisal") === "TEAM" ? { teamLeaderId: actor.id } : scope
+        const ranked = all ? publicTop : team ? await eligible(team) : []
         if (!ranked.length) return []
         const people = await prisma.user.findMany({
             where: { AND: [active, { companyId, id: { in: ranked.map(r => r.id) } }, notOwnerNow()] }, select: personName,
