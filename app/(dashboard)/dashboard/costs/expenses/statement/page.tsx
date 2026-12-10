@@ -67,7 +67,7 @@ export default function ExpenseStatementPage() {
         <PageHeader title={t('expense_statement_title')} back={{ href: '/dashboard/costs?tab=expenses', label: t('costs_tab_expenses') }}
             action={statement && <div className="ui-row-actions">
                 <Button icon={DownloadSimpleIcon} busy={exporting} onClick={() => { void download() }}>{t('download_excel')}</Button>
-                <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('expense_statement_print')}</Button>
+                <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>
             </div>} />
         {key && <div className="ui-doc-controls">
             <DateRangePicker label={t('doc_period')} dateFrom={from || statement?.period.from || ''} dateTo={to || statement?.period.to || ''} onChange={pick} />

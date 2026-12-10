@@ -514,7 +514,7 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
     })
 
     describe("the expense statement", () => {
-        it("uses the Expenses tab's scope and inclusive dates, in all claim statuses", async () => {
+        it("uses the Expenses tab's scope and inclusive dates, listing every status, a rejected one in no total", async () => {
             await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, status, "decidedAt", "rejectionReason", "payWay", "paidAt", "updatedAt") VALUES
                 ('statement-first', 'c1', 'e1', 'e1', 15.10, '2025-11-01', 'Taxi', 'WAITING', NULL, NULL, NULL, NULL, now()),
                 ('statement-last', 'c1', 'e2', 'e2', 3.25, '2025-11-30', 'taxi', 'REJECTED', now(), 'Duplicate', NULL, NULL, now()),
@@ -525,13 +525,13 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             try {
                 const period = { from: "2025-11-01", to: "2025-11-30", locale: "en" } as const
                 const team = await Expenses.statement(LEADER, { ...period, companyId: "c2" })
-                expect(team).toMatchObject({ company: { name: "One" }, scope: "team", count: 3, totalMinor: 2835 })
+                expect(team).toMatchObject({ company: { name: "One" }, scope: "team", count: 3, totalMinor: 2510 })
                 expect(team.groups).toHaveLength(1)
                 expect(team.groups[0].rows.map(r => [r.day, r.status])).toEqual([
                     ["2025-11-01", "WAITING"], ["2025-11-13", "PAID"], ["2025-11-30", "REJECTED"],
                 ])
                 const company = await Expenses.statement(ADMIN, { ...period, companyId: "c2" })
-                expect(company).toMatchObject({ company: { name: "One" }, scope: "company", count: 4, totalMinor: 3635 })
+                expect(company).toMatchObject({ company: { name: "One" }, scope: "company", count: 4, totalMinor: 3310 })
                 expect((await Expenses.statement(SUPER, { ...period, companyId: "c2" })).count).toBe(1)
                 expect(await refusal(Expenses.statement(SUPER_IN_ONE, period))).toBe("EXPENSE_STATEMENT_COMPANY_REQUIRED")
                 expect(await refusal(Expenses.statement(EHAB, period))).toBe("FORBIDDEN")

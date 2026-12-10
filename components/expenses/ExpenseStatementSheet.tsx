@@ -1,12 +1,12 @@
 'use client'
 
-import { Details, DocGroup, DocTable, DocTotal, DocumentSheet, type DocColumn } from '@/components/ui'
+import { Details, DocGroup, DocNote, DocTable, DocTotal, DocumentSheet, type DocColumn } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { calendarDay } from '@/lib/calendar-day'
 import { companyNameIn } from '@/lib/company-name'
 import { STATUS_KEYS } from '@/lib/expenses'
 import { toMajor } from '@/lib/payroll'
-import type { ExpenseStatement, ExpenseStatementGroup, ExpenseStatementRow } from '@/lib/expense-statement'
+import { countedCharges, summaryGroups, type ExpenseStatement, type ExpenseStatementGroup, type ExpenseStatementRow } from '@/lib/expense-statement'
 
 export function ExpenseStatementSheet({ statement }: { statement: ExpenseStatement }) {
     const { t, locale } = useLanguage()
@@ -20,7 +20,7 @@ export function ExpenseStatementSheet({ statement }: { statement: ExpenseStateme
     const { period } = statement
     const groups: DocColumn<ExpenseStatementGroup>[] = [
         { key: 'name', header: t('statement_col_cost_name'), cell: g => <bdi>{g.name}</bdi> },
-        { key: 'count', header: t('statement_col_count'), amount: true, cell: g => count(g.rows.length) },
+        { key: 'count', header: t('statement_col_count'), amount: true, cell: g => count(countedCharges(g)) },
         { key: 'amount', header: t('expense_statement_claimed'), amount: true, cell: g => money(g.totalMinor) },
     ]
     const lines: DocColumn<ExpenseStatementRow>[] = [
@@ -37,10 +37,11 @@ export function ExpenseStatementSheet({ statement }: { statement: ExpenseStateme
             { label: t('expense_statement_scope'), value: scope },
         ]} />
         <DocGroup><DocTotal label={t('expense_statement_total')} amount={money(statement.totalMinor)} /></DocGroup>
+        {statement.groups.some(g => g.rows.some(r => r.status === 'REJECTED')) && <DocNote tone="neutral">{t('expense_statement_total_note')}</DocNote>}
         {!statement.count ? <p className="ui-doc-empty">{t('expenses_none_found')}</p> : <>
             <h2 className="ui-doc-group-title">{t('expense_statement_summary')}</h2>
-            <DocTable caption={t('expense_statement_summary')} hideCaption columns={groups} rows={statement.groups} rowKey={g => g.key}
-                card={g => <><span className="ui-doc-card-head"><bdi>{g.name}</bdi><bdi>{money(g.totalMinor)}</bdi></span><span>{t('statement_col_count')}: {count(g.rows.length)}</span></>} />
+            <DocTable caption={t('expense_statement_summary')} hideCaption columns={groups} rows={summaryGroups(statement.groups)} rowKey={g => g.key}
+                card={g => <><span className="ui-doc-card-head"><bdi>{g.name}</bdi><bdi>{money(g.totalMinor)}</bdi></span><span>{t('statement_col_count')}: {count(countedCharges(g))}</span></>} />
             {statement.groups.map(group => <section key={group.key}>
                 <h2 className="ui-doc-group-title"><bdi>{group.name}</bdi></h2>
                 <DocTable caption={group.name} hideCaption columns={lines} rows={group.rows} rowKey={r => r.id}

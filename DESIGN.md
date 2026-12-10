@@ -3628,7 +3628,9 @@ These are built once, in the building-blocks PR, and every page uses them
     and shows the company or team scope. Pick a period by expense date, with
     last month shown first. A summary gives the count and claimed amount per
     cost name. Each group lists the date, person, details, status and claimed
-    amount. The totals include every status. Print or Save as PDF uses the
+    amount. Rejected expenses are listed but left out of every total and
+    every count, with a line under the total saying so, and a cost name with
+    nothing counted is only in its own list (the owner, 10 December). Print uses the
     document layout, and Download Excel gives the same summary and rows on
     two sheets. For periods with more than 500 claims, ask for a shorter
     period before showing or exporting figures.

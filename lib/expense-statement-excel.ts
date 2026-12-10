@@ -2,7 +2,7 @@ import type { Workbook } from "exceljs"
 import { companyNameIn } from "@/lib/company-name"
 import { STATUS_KEYS } from "@/lib/expenses"
 import { toMajor } from "@/lib/payroll"
-import type { ExpenseStatement } from "@/lib/expense-statement"
+import { countedCharges, summaryGroups, type ExpenseStatement } from "@/lib/expense-statement"
 import type { Locale, TranslationKey } from "@/lib/translations"
 
 /** Build from the displayed statement so Excel and print share the same rows. */
@@ -18,8 +18,11 @@ export function writeExpenseStatement(workbook: Workbook, statement: ExpenseStat
     summary.addRow([t("expense_statement_currency"), t("egp")])
     summary.addRow([])
     summary.addRow([t("statement_col_cost_name"), t("statement_col_count"), t("expense_statement_claimed")]).font = { bold: true }
-    for (const group of statement.groups) summary.addRow([group.name, group.rows.length, toMajor(group.totalMinor)])
-    summary.addRow([t("expense_statement_total"), statement.count, toMajor(statement.totalMinor)]).font = { bold: true }
+    const counted = summaryGroups(statement.groups)
+    for (const group of counted) summary.addRow([group.name, countedCharges(group), toMajor(group.totalMinor)])
+    summary.addRow([t("expense_statement_total"), counted.reduce((sum, group) => sum + countedCharges(group), 0), toMajor(statement.totalMinor)]).font = { bold: true }
+    // Rejected ones are listed on the other sheet but in no total, as on the statement (the owner, 10 December).
+    if (statement.groups.some(g => g.rows.some(r => r.status === "REJECTED"))) summary.addRow([t("expense_statement_total_note")])
     summary.getColumn(3).numFmt = "0.00"
 
     const lines = workbook.addWorksheet(t("costs_tab_expenses"), { views: [{ rightToLeft, state: "frozen", ySplit: 1 }] })
