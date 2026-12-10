@@ -29,6 +29,7 @@ export const GET = withStandardHandler(async (req, session) => {
                 taskCheckInsCount: true,
                 // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
                 ratingDetailsShown: true,
+                employeeAppraisal: true, appraisalTopForEveryone: true,
                 // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
                 receiptsAsked: true, receiptFrom: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
@@ -50,6 +51,7 @@ export const GET = withStandardHandler(async (req, session) => {
         // tab has it (ATTENDANCE_PLAN.md §17.10).
         return ApiResponse.success({
             ...company,
+            mayShareAppraisal: true,
             defaultBrandColour: (await SystemSettingsService.get()).brandColour,
             confirmHighRiskForAll: (await SystemSettingsService.get()).confirmHighRisk,
             cashAdvancesHeld: await CashAdvanceService.heldIn(company.id),
@@ -122,6 +124,7 @@ export const PUT = withStandardHandler(async (req, session, json) => {
 
         return ApiResponse.success(result)
     } catch (error: any) {
+        if (error.message === "APPRAISAL_DISABLED") return ApiResponse.badRequest("Turn on employee appraisal first.")
         if (error.message === 'COMPANY_NOT_FOUND') return ApiResponse.notFound("Company not found")
         if (error.message === 'COMPANY_HAS_NO_TRIAL') return ApiResponse.badRequest("This company has no trial to extend")
         if (error.message === 'CANNOT_RENAME_SHSD') return ApiResponse.forbidden("Cannot rename the system company (SHSD)")

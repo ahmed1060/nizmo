@@ -14,6 +14,10 @@ const ADMIN_URL = process.env.ROLES_TEST_DATABASE_URL
 const MIGRATIONS = readdirSync("prisma/migrations").filter(m => m !== "migration_lock.toml").sort((a, b) => (a === "0_init" ? -1 : b === "0_init" ? 1 : a.localeCompare(b)))
 const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
 
+const route = vi.hoisted(() => ({ session: null as unknown }))
+vi.mock("next-auth", () => ({ getServerSession: async () => route.session }))
+vi.mock("@/lib/auth", () => ({ authOptions: {} }))
+
 vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
 
 // Amal is the company's Admin, Tarek leads Ehab and Eman, Essam has no leader.
@@ -101,6 +105,107 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         await a.connect()
         await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
         await a.end()
+    })
+
+    describe("employee appraisal", () => {
+        it("inherits rating grants and starts off for existing companies", async () => {
+            const service = (await import("@/lib/services/appraisal.service")).AppraisalService
+            expect(await service.settings("c1")).toMatchObject({ employeeAppraisal: false, appraisalTopForEveryone: false })
+            const { rows } = await db.query(`SELECT r."builtIn", g."scope" FROM "Role" r
+                JOIN "RoleGrant" g ON g."roleId" = r.id
+                WHERE r."companyId" = 'c1' AND g.permission = 'employees.view_appraisal' ORDER BY r."builtIn"`)
+            expect(rows).toEqual(expect.arrayContaining([{ builtIn: "ADMIN", scope: "COMPANY" }, { builtIn: "TEAM_LEADER", scope: "TEAM" }]))
+            expect(rows).toHaveLength(2)
+        })
+
+        it("counts finished ratings by kind and company month; scopes profiles and the top three", async () => {
+            const service = (await import("@/lib/services/appraisal.service")).AppraisalService
+            const now = new Date("2026-11-15T12:00:00Z")
+            const e1 = { id: "e1", companyId: "c1", teamLeaderId: "t1" }
+            const e2 = { id: "e2", companyId: "c1", teamLeaderId: "t1" }
+            const outside = { id: "e3", companyId: "c1", teamLeaderId: null }
+            const e1Actor = as(e1.id, "EMPLOYEE").user
+            expect(await service.profile(e1Actor, e1, now)).toBeNull()
+            expect(await service.mayShare(ADMIN.user, "c1")).toBe(false)
+            await db.query(`UPDATE "Company" SET "employeeAppraisal" = true, timezone = 'Africa/Cairo' WHERE id = 'c1'`)
+            await db.query(`INSERT INTO "OwnerPeriod" (id, "userId", "startsAt")
+                VALUES ('appraisal-owner', 'a1', '2026-10-31T22:00:00Z')`)
+            try {
+                expect(await service.mayShare(ADMIN.user, "c1")).toBe(true)
+                expect(await service.mayShare(OTHER_ADMIN.user, "c1")).toBe(false)
+                expect(await service.profile(e1Actor, e2, now)).toBeNull()
+                expect(await service.profile(LEADER.user, outside, now)).toBeNull()
+                expect(await service.profile(OTHER_ADMIN.user, e1, now)).toBeNull()
+                expect((await service.profile(e1Actor, e1, now))?.month.overall.percent).toBeNull()
+                for (const n of [1, 2, 3, 4]) {
+                    const id = `appraisal-task-${n}`
+                    await task(id, ['a1', 'e1', 'e2', 'e3'], { status: "COMPLETED", ratingDue: true })
+                    const at = n === 4 ? '2026-10-31T21:59:00Z' : '2026-10-31T22:00:00Z'
+                    for (const [person, score] of [['a1', 10], ['e1', 8], ['e2', 8], ['e3', 9]] as const) {
+                        if (person === 'e2' && n === 4) continue
+                        await db.query(`INSERT INTO "WorkRating"(id,"taskId","userId",points,tags,"createdAt")
+                            VALUES ($1,$2,$3,$4,ARRAY['ON_TIME'],$5)`, [`${id}-${person}`, id, person, score, at])
+                    }
+                }
+                await task("appraisal-unrated", ["e1"], { status: "COMPLETED", ratingDue: true })
+                await task("appraisal-old", ["e1"], { status: "COMPLETED" })
+                await task("appraisal-awaiting", ["e1"], { status: "AWAITING_RATING", ratingDue: true })
+                await obligation("appraisal-obligation", ["e1"], { status: "COMPLETED" })
+                await db.query(`INSERT INTO "WorkRating"(id,"obligationId","userId",points,tags,"createdAt")
+                    VALUES ('appraisal-ob', 'appraisal-obligation', 'e1', 8, ARRAY['ON_TIME'], '2026-11-10T12:00:00Z')`)
+                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({
+                    month: { overall: { points: 32, count: 4, percent: 80 }, tasks: { count: 3 }, obligations: { count: 1 } },
+                    all: { overall: { count: 5 }, unrated: 1 },
+                })
+                expect((await service.top(ADMIN.user, "c1", now)).map(r => r.id)).toEqual(["e3", "e1", "e2"])
+                const { GET } = await import("@/app/api/users/route")
+                const list = async (actor: typeof ADMIN, page: number) => {
+                    route.session = actor
+                    const res = await GET(new Request(`http://localhost/api/users?appraisal=1&owners=leave&sort=performance&limit=1&page=${page}`))
+                    expect(res.status).toBe(200)
+                    return (await res.json()).data
+                }
+                const first = await list(ADMIN, 1)
+                expect(first.data).toMatchObject([{ id: "e3", performance: { percent: 90 } }])
+                expect(first.data[0]).not.toHaveProperty("totalDifficultyPoints")
+                expect((await list(ADMIN, 2)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
+                expect((await list(LEADER, 1)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
+                expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["e1", "e2"])
+                // A team's holder is ranked with their team (the owner, 10 December).
+                for (const n of [1, 2, 3]) await db.query(`INSERT INTO "WorkRating"(id,"taskId","userId",points,tags,"createdAt")
+                    VALUES ($1,$2,'t1',9,ARRAY['ON_TIME'],'2026-11-05T12:00:00Z')`, [`appraisal-task-${n}-t1`, `appraisal-task-${n}`])
+                expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["t1", "e1", "e2"])
+                await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 't1' AND id LIKE 'appraisal-%'`)
+                // This month's unrated work is counted by when it was handed in, not when it last changed (review on PR 494).
+                await db.query(`UPDATE "Task" SET "handedInAt" = '2026-11-05T12:00:00Z', "updatedAt" = '2026-12-02T12:00:00Z' WHERE id = 'appraisal-unrated'`)
+                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 } })
+                await task("appraisal-unrated-october", ["e1"], { status: "COMPLETED", ratingDue: true })
+                await db.query(`UPDATE "Task" SET "handedInAt" = '2026-10-20T12:00:00Z', "updatedAt" = '2026-11-12T12:00:00Z' WHERE id = 'appraisal-unrated-october'`)
+                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 }, all: { unrated: 2 } })
+                await db.query(`DELETE FROM "Task" WHERE id = 'appraisal-unrated-october'`)
+                expect(await service.top(e1Actor, "c1", now)).toEqual([])
+                await db.query(`UPDATE "Company" SET "appraisalTopForEveryone" = true WHERE id = 'c1'`)
+                expect((await service.top(e1Actor, "c1", now)).map(r => [r.id, r.link])).toEqual([
+                    ["e3", false], ["e1", true], ["e2", false],
+                ])
+                const beforeArchive = await service.profile(LEADER.user, e1, now)
+                const topBeforeArchive = await service.top(ADMIN.user, "c1", now)
+                const listBeforeArchive = await list(ADMIN, 2)
+                await Obligations.update("appraisal-obligation", { status: "ARCHIVED" }, ADMIN)
+                expect(await service.profile(LEADER.user, e1, now)).toEqual(beforeArchive)
+                expect(await service.top(ADMIN.user, "c1", now)).toEqual(topBeforeArchive)
+                expect((await list(ADMIN, 2)).data[0].performance).toEqual(listBeforeArchive.data[0].performance)
+
+                await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 'e3' AND id LIKE 'appraisal-%'`)
+                expect(await service.top(e1Actor, "c1", now)).toEqual([])
+                expect(await service.profile(e1Actor, e2, now)).toBeNull()
+            } finally {
+                await db.query(`DELETE FROM "Task" WHERE id LIKE 'appraisal-%'`)
+                await db.query(`DELETE FROM "Obligation" WHERE id = 'appraisal-obligation'`)
+                await db.query(`DELETE FROM "OwnerPeriod" WHERE id = 'appraisal-owner'`)
+                await db.query(`UPDATE "Company" SET "employeeAppraisal" = false, "appraisalTopForEveryone" = false WHERE id = 'c1'`)
+            }
+        })
     })
 
     describe("a task", () => {

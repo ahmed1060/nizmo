@@ -24,6 +24,7 @@ import { useFeatures } from '@/lib/features/useFeatures'
 import { countOf } from '@/lib/plural'
 import { STATUS_TONE, STATUS_WORD } from '@/lib/person-status'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import type { AppraisalScore } from '@/lib/appraisal'
 import type { TranslationKey } from '@/lib/translations'
 import { employeesListUrl, type EmployeesQuery } from './list-query'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -42,7 +43,8 @@ interface Employee {
     email: string
     role: string
     status: string
-    totalDifficultyPoints: number
+    totalDifficultyPoints?: number
+    performance?: AppraisalScore
     username?: string
     teamLeaderId?: string | null
     // Just the name. The API selects these three fields rather than the
@@ -63,6 +65,7 @@ type Leader = { id: string; firstName: string; lastName: string; firstNameAr?: s
 const SORTS = {
     name_asc: { sort: 'name', order: 'asc', label: 'sort_name_asc' },
     name_desc: { sort: 'name', order: 'desc', label: 'sort_name_desc' },
+    performance_desc: { sort: 'performance', order: 'desc', label: 'appraisal_sort' },
     points_desc: { sort: 'points', order: 'desc', label: 'sort_points_desc' },
     points_asc: { sort: 'points', order: 'asc', label: 'sort_points_asc' },
     role_asc: { sort: 'role', order: 'asc', label: 'sort_role' },
@@ -145,6 +148,7 @@ export default function EmployeesPage() {
         lang: locale,
         // Owners are on a list of their own (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
         owners: 'leave',
+        appraisal: true,
     } : null
     // Only this company's rows, while the next page or filter loads. If they
     // didn't load, the list says so rather than that there's nobody.
@@ -153,6 +157,13 @@ export default function EmployeesPage() {
     const result = forScope(scoped, selectedCompanyId)
     const failed = loadFailed(scoped, error, listUrl)
     const employees: Employee[] = failed ? [] : result?.data?.data || []
+    const appraisalEnabled = result?.data?.appraisalEnabled === true
+    const appraisalVisible = result?.data?.appraisalVisible === true
+    const sortChoices = (Object.keys(SORTS) as SortKey[]).filter(k => {
+        if (k === 'performance_desc') return appraisalVisible
+        if (k === 'points_desc' || k === 'points_asc') return !appraisalEnabled
+        return true
+    })
     const totalPages: number = result?.data?.totalPages || 0
     const total: number = result?.data?.total || 0
     const missingNames: number = failed ? 0 : result?.data?.missingNames ?? 0
@@ -329,6 +340,18 @@ export default function EmployeesPage() {
         ? null
         : e.teamLeader ? nameOf(e.teamLeader) : <StatusBadge tone="waiting">{t('team_unassigned')}</StatusBadge>
     const points = (e: Employee) => e.role === 'ADMIN' ? null : <span className="ui-chip">{countOf(t, locale, e.totalDifficultyPoints || 0, 'pts')}</span>
+    const performance = (e: Employee) => {
+        const score = e.performance
+        if (!appraisalVisible || !score) return null
+        if (score.percent === null) return <span className="ui-hint">{t('appraisal_empty')}</span>
+        const percent = (score.percent / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { style: 'percent' })
+        return <span className="ui-appraisal-score">
+            <strong>{percent}</strong>
+            <meter value={score.percent} min={0} max={100} aria-label={t('appraisal_performance')} />
+            <span className="ui-hint">{t('appraisal_count').replace('{count}', num(score.count))}</span>
+        </span>
+    }
+    const resultCell = appraisalEnabled ? performance : points
     // What each name listed as missing a language is missing (DESIGN.md §5.3).
     const missing = (e: Employee) => (
         <span className="ui-badge-row">
@@ -353,7 +376,7 @@ export default function EmployeesPage() {
         { key: 'role', header: t('role_label'), cell: e => roleWord(e.role) },
         ...(names === 'missing' ? [{ key: 'missing', header: t('names_missing_column'), cell: missing }] : []),
         { key: 'team', header: t('team_column'), cell: teamOf },
-        { key: 'points', header: t('points_label'), cell: points },
+        ...(!appraisalEnabled || appraisalVisible ? [{ key: 'points', header: t(appraisalEnabled ? 'appraisal_performance' : 'points_label'), cell: resultCell }] : []),
         { key: 'status', header: t('status_label'), cell: e => <>{statusBadge(e)}{lock(e)}</> },
         ...(canActOnPeople ? [{ key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: actions }] : []),
     ]
@@ -406,8 +429,8 @@ export default function EmployeesPage() {
                     )}</Field>
                 )}
                 <Field label={t('sort_by')} hideLabel>{p => (
-                    <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => pick(setSortKey)(e.target.value as SortKey)}
-                        options={(Object.keys(SORTS) as SortKey[]).map(k => ({ value: k, label: t(SORTS[k].label) }))} />
+                    <Select {...p} icon={SortAscendingIcon} value={sortChoices.includes(sortKey) ? sortKey : 'name_asc'} onChange={e => pick(setSortKey)(e.target.value as SortKey)}
+                        options={sortChoices.map(k => ({ value: k, label: t(SORTS[k].label) }))} />
                 )}</Field>
             </FilterBar>
 
@@ -445,7 +468,7 @@ export default function EmployeesPage() {
                                     ...(e.role === 'EMPLOYEE' ? [{ icon: UsersThreeIcon, text: teamOf(e) }] : []),
                                     ...(e.signInLockedUntil || e.ownPasswordPausedUntil ? [{ icon: LockIcon, text: lock(e) }] : []),
                                 ]}
-                                foot={<>{points(e) ?? <span />}{canActOnPeople && actions(e)}</>}
+                                foot={<>{resultCell(e) ?? <span />}{canActOnPeople && actions(e)}</>}
                             />
                         )}
                         footer={<Pager page={page} pageCount={totalPages} onPage={setPage} summary={countOf(t, locale, total, 'employees')} />}

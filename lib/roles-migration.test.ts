@@ -116,6 +116,13 @@ const EXPENSES = (() => {
     }
 })()
 
+const APPRAISAL = (() => {
+    const sql = readFileSync("prisma/migrations/20270226000000_employee_appraisal/migration.sql", "utf8")
+    const grant = sql.match(/SELECT "roleId", '([a-z_.]+)', max\("scope"\)\s+FROM "RoleGrant"\s+WHERE "permission" IN \(([^)]+)\)/)
+    if (!grant) throw new Error("the appraisal grant wasn't found")
+    return { permission: grant[1], holders: [...grant[2].matchAll(/'([a-z_.]+)'/g)].map(([, permission]) => permission) }
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -141,6 +148,10 @@ function seeded(): Record<string, Record<string, string>> {
         const scope = scopeOf(grants, EXPENSES.atItsScope.holding)
         if (scope) grants[EXPENSES.atItsScope.permission] = scope
         if (scopeOf(grants, EXPENSES.forCompany.holding) === "COMPANY") grants[EXPENSES.forCompany.permission] = "COMPANY"
+
+        const appraisalScopes = APPRAISAL.holders.map(holding => scopeOf(grants, holding))
+        const widest = ["COMPANY", "TEAM", "OWN"].find(scope => appraisalScopes.includes(scope))
+        if (widest) grants[APPRAISAL.permission] = widest
     }
     return out
 }

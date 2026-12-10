@@ -15,7 +15,8 @@ export type EmployeesQuery = {
     status?: string
     role?: string
     teamLeaderId?: string
-    sort?: 'name' | 'role' | 'points'
+    sort?: 'name' | 'role' | 'points' | 'performance'
+    appraisal?: boolean
     order?: 'asc' | 'desc'
     /** Only the names still missing a language (LATER_CHANGES_PLAN.md §3.1, step 5, PR 405). */
     names?: 'missing'
@@ -44,6 +45,7 @@ export function employeesListUrl(q: EmployeesQuery): string {
     // fall on one page, so a grouped view would show the same team heading on
     // page one and page three with different people under it.
     if (q.teamLeaderId) params.set('teamLeaderId', q.teamLeaderId)
+    if (q.appraisal) params.set('appraisal', '1')
     if (q.sort) {
         params.set('sort', q.sort)
         params.set('order', q.order ?? 'asc')

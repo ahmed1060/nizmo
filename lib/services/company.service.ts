@@ -271,9 +271,13 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, receiptsAsked, receiptFrom } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
+
+        if (appraisalTopForEveryone === true && !(employeeAppraisal ?? existing.employeeAppraisal)) {
+            throw new Error("APPRAISAL_DISABLED")
+        }
 
         // The username code: it's fixed once the first username is given.
         // Checked here, and written below with the rest of the save.
@@ -367,6 +371,8 @@ export class CompanyService {
             ...(taskCheckInsCount !== undefined && { taskCheckInsCount }),
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
+            ...(employeeAppraisal !== undefined && { employeeAppraisal }),
+            ...(appraisalTopForEveryone !== undefined && { appraisalTopForEveryone }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             ...(receiptsAsked !== undefined && { receiptsAsked }),
             ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
@@ -476,6 +482,12 @@ export class CompanyService {
         }
         if (taskCheckInsCount !== undefined && taskCheckInsCount !== existing.taskCheckInsCount) {
             changes.taskCheckInsCount = { old: existing.taskCheckInsCount, new: taskCheckInsCount }
+        }
+        if (employeeAppraisal !== undefined && employeeAppraisal !== existing.employeeAppraisal) {
+            changes.employeeAppraisal = { old: existing.employeeAppraisal, new: employeeAppraisal }
+        }
+        if (appraisalTopForEveryone !== undefined && appraisalTopForEveryone !== existing.appraisalTopForEveryone) {
+            changes.appraisalTopForEveryone = { old: existing.appraisalTopForEveryone, new: appraisalTopForEveryone }
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }

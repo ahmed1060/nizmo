@@ -2,12 +2,14 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { getToken } from "next-auth/jwt"
 import type { NextRequest } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { UserRole, UserStatus } from "@prisma/client"
+import { UserRole, UserStatus, type Prisma } from "@prisma/client"
 import { ApiResponse } from "@/lib/api-response"
 import { teamRefusalResponse } from "@/lib/team-handoff-response"
 import { newUserSchema, updateUserSchema } from "@/lib/validations/user.schema"
 import { ContractStartService } from "@/lib/services/contract-start.service"
 import { OwnerService } from "@/lib/services/owner.service"
+import { AppraisalService } from "@/lib/services/appraisal.service"
+import { appraisalScore } from "@/lib/appraisal"
 import { lockedUntil } from "@/lib/sign-in-lock"
 import { ownPasswordPausedUntil } from "@/lib/own-password"
 import { UserService } from "@/lib/services/user.service"
@@ -107,12 +109,16 @@ export const GET = withStandardHandler(async (req, session) => {
             // (LATER_CHANGES_PLAN.md §7.2, PR 425).
             const start = await ContractStartService.of(user.id)
             // And since when they're an owner (LATER_CHANGES_PLAN.md §7.3, PR 426).
-            const owner = await OwnerService.of(user.id)
+            const [owner, appraisal] = await Promise.all([
+                OwnerService.of(user.id),
+                searchParams.get('appraisal') === '1' ? AppraisalService.profile(session.user, user) : null,
+            ])
             return ApiResponse.success({
                 ...shapeUser(session.user, user),
                 ...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {}),
                 contractStart: start?.date ?? null,
                 ownerSince: owner?.since ?? null,
+                ...(appraisal ? { appraisal } : {}),
                 ...(session.user.role === 'SUPER_ADMIN' ? { accountMadeAt: start?.recordedAt.toISOString() ?? null } : {}),
             })
         }
@@ -166,7 +172,12 @@ export const GET = withStandardHandler(async (req, session) => {
         ? await missingNameIds(session.user.role === 'SUPER_ADMIN' ? filterCompanyId : session.user.companyId)
         : undefined
     const built = buildUserWhereClause(session as any, searchParams, filterCompanyId, VALID_ROLES, VALID_STATUSES, now, missingIds)
-    if (built.empty) return ApiResponse.success({ data: [], total: 0, page: 1, totalPages: 0 })
+    const company = session.user.role === 'SUPER_ADMIN' ? filterCompanyId : session.user.companyId
+    const asksAppraisal = searchParams.get('appraisal') === '1'
+    const enabled = !!(asksAppraisal && company && (await AppraisalService.settings(company))?.employeeAppraisal)
+    const appraisalScope = enabled ? AppraisalService.scope(session.user) : null
+    const appraisalInfo = asksAppraisal ? { appraisalEnabled: enabled, appraisalVisible: !!appraisalScope } : {}
+    if (built.empty) return ApiResponse.success({ data: [], total: 0, page: 1, totalPages: 0, ...appraisalInfo })
     const whereClause = built.whereClause
 
     // Stays here rather than moving into the builder: it is a different
@@ -182,30 +193,49 @@ export const GET = withStandardHandler(async (req, session) => {
     // screens for everybody) with limit=1000.
     const { page, limit, skip } = parsePaging(searchParams, 10, 1000)
 
-    const [users, total] = await Promise.all([
-        prisma.user.findMany({
-            where: whereClause,
-            select: {
-                id: true, firstName: true, lastName: true, email: true, status: true,
-                // Each name in Arabic too, for the page's language (PR 405).
-                firstNameAr: true, lastNameAr: true,
-                lastActivity: true, role: true, gender: true, username: true,
-                // Their newest tab that's here, for whether they're online (lib/presence.ts).
-                openTabs: { where: { here: true }, orderBy: { seenAt: "desc" }, take: 1, select: { seenAt: true } },
-                company: { select: { id: true, name: true, nameAr: true } },
-                totalDifficultyPoints: true,
-                teamLeaderId: true,
-                // select, not `teamLeader: true`. A leader is a User, and the
-                // relation would put a colleague's whole row — salary included
-                // — into every line of a list that wants to print a name.
-                teamLeader: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } }
-            },
-            orderBy: buildUserOrderBy(searchParams),
-            skip,
-            take: limit
-        }),
-        prisma.user.count({ where: whereClause })
-    ])
+    const appraisalSort = enabled && searchParams.get('sort') === 'performance'
+    const orderBy = buildUserOrderBy(appraisalSort || (enabled && searchParams.get('sort') === 'points')
+        ? new URLSearchParams({ sort: 'name', lang: searchParams.get('lang') ?? 'en' })
+        : searchParams)
+    const listSelect = {
+        id: true, firstName: true, lastName: true, email: true, status: true,
+        // Each name in Arabic too, for the page's language (PR 405).
+        firstNameAr: true, lastNameAr: true,
+        lastActivity: true, role: true, gender: true, username: true,
+        // Their newest tab that's here, for whether they're online (lib/presence.ts).
+        openTabs: { where: { here: true }, orderBy: { seenAt: "desc" }, take: 1, select: { seenAt: true } },
+        company: { select: { id: true, name: true, nameAr: true } },
+        totalDifficultyPoints: true,
+        teamLeaderId: true,
+        // select, not `teamLeader: true`. A leader is a User, and the
+        // relation would put a colleague's whole row — salary included
+        // — into every line of a list that wants to print a name.
+        teamLeader: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } }
+    } satisfies Prisma.UserSelect
+    const matching = (base: Prisma.UserWhereInput, scope: Prisma.UserWhereInput): Prisma.UserWhereInput => ({
+        AND: [base, scope],
+    })
+    const ranked = appraisalSort && appraisalScope && company
+        ? await AppraisalService.ranked(company, matching(whereClause, appraisalScope)) : []
+    const rankedIds = ranked.map(r => r.id)
+    const inPage = rankedIds.slice(skip, skip + limit)
+    const pageUsers = async () => {
+        if (!ranked.length) return prisma.user.findMany({ where: whereClause, select: listSelect, orderBy, skip, take: limit })
+        const tail = limit - inPage.length
+        const [head, rest] = await Promise.all([
+            inPage.length ? prisma.user.findMany({ where: matching(whereClause, { id: { in: inPage } }), select: listSelect }) : [],
+            tail ? prisma.user.findMany({
+                where: matching(whereClause, { id: { notIn: rankedIds } }), select: listSelect, orderBy,
+                skip: Math.max(skip - ranked.length, 0), take: tail,
+            }) : [],
+        ])
+        const headById = new Map(head.map(u => [u.id, u]))
+        return [...inPage.flatMap(id => headById.get(id) ?? []), ...rest]
+    }
+    const [users, total] = await Promise.all([pageUsers(), prisma.user.count({ where: whereClause })])
+    const pageScores = !appraisalSort && appraisalScope && company && users.length
+        ? await AppraisalService.ranked(company, matching(appraisalScope, { id: { in: users.map(u => u.id) } })) : ranked
+    const scores = new Map(pageScores.map(r => [r.id, appraisalScore(r.points, r.count)]))
 
     // Who's locked out of signing in, and until when, for whoever may unlock
     // them (app/api/users/[id]/unlock-sign-in).
@@ -254,6 +284,10 @@ export const GET = withStandardHandler(async (req, session) => {
         const effectiveStatus = presenceStatus(user.status, openTabs[0]?.seenAt ?? null, now)
         return {
             ...user, status: effectiveStatus,
+            ...(enabled ? { totalDifficultyPoints: undefined } : {}),
+            ...(appraisalScope && AppraisalService.maySee(session.user, {
+                id: user.id, companyId: user.company?.id ?? null, teamLeaderId: user.teamLeaderId,
+            }) ? { performance: scores.get(user.id) ?? appraisalScore(0, 0) } : {}),
             ...(locks ? { signInLockedUntil: locks?.get(user.id)?.toISOString() ?? null } : {}),
             ...(paused ? { ownPasswordPausedUntil: paused?.get(user.id)?.toISOString() ?? null } : {}),
             ...(owners ? { ownerSince: owners.get(user.id)?.since ?? null, thisMonth: owners.get(user.id)?.month ?? null } : {}),
@@ -268,6 +302,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const runsOut = [pageRunsOut, counts?.runsOut ?? null].filter((ms): ms is number => ms !== null)
     return ApiResponse.success({
         data: usersWithStatus, total, page, totalPages: Math.ceil(total / limit),
+        ...appraisalInfo,
         ...(counts ? { statusCounts: counts.statusCounts } : {}),
         ...(missingNames !== undefined ? { missingNames } : {}),
         onlineRunsOutInMs: runsOut.length ? Math.min(...runsOut) : null,

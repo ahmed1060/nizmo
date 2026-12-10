@@ -4204,6 +4204,11 @@ until it is switched on".
 - **Not to clients** in their area, and not while the company has fewer
   than 3 ranked.
 
+The implementation uses the dates ratings were given for the company
+month. Unrated completed work has its own count. The Employees list sorts
+all matching people before paging. The company-wide sharing setting is
+effective only while Employee appraisal is on.
+
 ### 7.39 A daily series that fell behind (Decided)
 
 The owner, 4 December, from the morning check: the overnight run makes one
@@ -5595,3 +5600,4 @@ Edit clients without it can edit a client but never sees the picker.
 - **2026-12-10:** §7.32, after Codex's review of #511: saving an edit checks first whether the obligation has been decided, then whether it changed, so one decided while the form was open says it can't be edited rather than that it changed.
 - **2026-12-10:** §7.25's 25b-3, after reviewing #492 (the owner asked for the fix): the database test of ending a contract without Payroll expects the preview's count of expenses still waiting, which #492 added to it.
 - **2026-12-10:** §7.25's Expenses statement, after reviewing #493 (the owner asked for all of it): its scope reads "The company's expenses, every status" or "Their team's expenses and their own, every status", without a middle dot, in English and Arabic; rejected expenses are listed but left out of every total and every charge count, with a line under the total saying so, and a cost name whose expenses were all rejected is only in its own list, not the totals table, on the page and in the Excel file; the button reads Print, as on the client's statement; and the page was captured in English and Arabic, on a computer and a phone, for the owner to approve as its design.
+- **2026-12-10:** §7.38, after reviewing #494 (the owner asked for all of it, and for the team leader to be included): the roles database test knows employee appraisal's migration and its grant at the wider of Rate tasks and Rate obligations; the permission list stays at version 26 with #511's 25 before it; a team's holder of View employee appraisal is ranked with their team in Home's top 3 (the owner, 10 December); this month's "not rated yet" counts work by the day it was handed in, or by its last change where it never was; the Performance card picks This month or All time with radio buttons; and points are counted in their right form in English and Arabic ("1 point", «٣ نقاط»).
