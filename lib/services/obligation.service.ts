@@ -360,8 +360,9 @@ export class ObligationService {
             })
             if (!current) throw new Error("OBLIGATION_NOT_FOUND")
             if (!canEditObligationDetails(session.user, current)) throw new Error("ACCESS_DENIED")
-            if (current.updatedAt.getTime() !== Date.parse(input.updatedAt)) throw new Error("OBLIGATION_CHANGED")
+            // Closed first: decided while the form was open also changes its version, and that it's decided is what to say (Codex review on PR 511).
             if (!obligationDetailsEditable(current.status)) throw new Error("OBLIGATION_DETAILS_LOCKED")
+            if (current.updatedAt.getTime() !== Date.parse(input.updatedAt)) throw new Error("OBLIGATION_CHANGED")
 
             const deadline = new Date(input.deadline)
             const deadlineChanged = deadline.getTime() !== current.deadline.getTime()

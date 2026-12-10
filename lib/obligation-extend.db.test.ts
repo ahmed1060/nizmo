@@ -131,7 +131,8 @@ describe.skipIf(!ADMIN_URL)("extending an obligation's deadline, in Postgres", (
         await expect(Obligations.editDetails(id, { ...input, deadline: inDays(-1).toISOString() }, AMAL)).rejects.toThrow("DEADLINE_TOO_SOON")
         const saved = await Obligations.editDetails(id, input, AMAL)
         const closed = await prisma.obligation.update({ where: { id }, data: { status: "APPROVED" } })
-        await expect(Obligations.editDetails(id, { ...input, updatedAt: saved.updatedAt.toISOString() }, AMAL)).rejects.toThrow("OBLIGATION_CHANGED")
+        // Decided while the form was open: the form's version is stale too, but it's closed that's said (Codex review on PR 511).
+        await expect(Obligations.editDetails(id, { ...input, updatedAt: saved.updatedAt.toISOString() }, AMAL)).rejects.toThrow("OBLIGATION_DETAILS_LOCKED")
         await expect(Obligations.editDetails(id, { ...input, updatedAt: closed.updatedAt.toISOString() }, AMAL)).rejects.toThrow("OBLIGATION_DETAILS_LOCKED")
     })
 
