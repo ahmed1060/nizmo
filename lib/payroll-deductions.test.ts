@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
-    deductionLines, deductionErrors, orderedDeductions, percentOf, deductionSource, figure, deductionsKept,
+    deductionLines, deductionErrors, orderedDeductions, percentOf, deductionSource, figure, deductionsKept, rulesFor,
     MAX_MORE_DEDUCTIONS, DEDUCTION_NAME_MAX, PAYROLL_DEDUCTION_SOURCES,
     type PayrollDeductionRule, type DeductionDraft,
 } from "./payroll-deductions"
@@ -18,6 +18,47 @@ const tax = (value: number): PayrollDeductionRule => ({ id: "d-tax", kind: "INCO
 const insurance = (value: number): PayrollDeductionRule => ({ id: "d-ins", kind: "SOCIAL_INSURANCE", name: null, basis: "PERCENT", value, sortOrder: 0 })
 const other = (id: string, name: string, basis: "PERCENT" | "AMOUNT", value: number, sortOrder: number): PayrollDeductionRule =>
     ({ id, kind: "OTHER", name, basis, value, sortOrder })
+
+describe("monthly tax brackets and insured wage limits", () => {
+    const bracketed: PayrollDeductionRule = { ...tax(0), calculation: { brackets: [{ from: 0, rate: 0 }, { from: 1_000, rate: 10 }, { from: 2_000, rate: 20 }] } }
+    const limited: PayrollDeductionRule = { ...insurance(11), calculation: { insuredWage: { min: 1_000, max: 2_000 } } }
+    const amounts = (pay: number, rules: PayrollDeductionRule[]) => deductionLines(toMinor(pay), rules).map(line => formatMinor(line.amountMinor))
+
+    it.each([[500, []], [1_000, []], [2_000, ["100.00"]], [2_500, ["200.00"]]] as const)("applies each rate to its own slice at %s", (pay, expected) => {
+        expect(amounts(pay, [bracketed])).toEqual(expected)
+    })
+
+    it("rounds once after totaling the bands", () => {
+        const rule: PayrollDeductionRule = { ...tax(0), calculation: { brackets: [{ from: 0, rate: 30 }, { from: 0.01, rate: 40 }] } }
+        expect(amounts(0.02, [rule])).toEqual(["0.01"])
+    })
+
+    it.each([[0, []], [50, ["50.00"]], [500, ["110.00"]], [1_500, ["165.00"]], [2_500, ["220.00"]]] as const)("uses the insured wage at %s without over-deducting", (pay, expected) => {
+        expect(amounts(pay, [limited])).toEqual(expected)
+    })
+
+    it("keeps the person's flat tax override and applies their insurance rate to the insured wage", () => {
+        const stored = deductionsKept(JSON.parse(JSON.stringify([bracketed, limited])))
+        expect(stored).toEqual([bracketed, limited])
+        expect(amounts(2_500, rulesFor(stored, [
+            { deductionId: "d-tax", mode: "OWN", value: 5 },
+            { deductionId: "d-ins", mode: "OWN", value: 6 },
+        ]))).toEqual(["125.00", "120.00"])
+        expect(amounts(2_500, rulesFor(stored, [{ deductionId: "d-tax", mode: "NONE", value: null }]))).toEqual(["220.00"])
+    })
+
+    it("validates increasing bands starting at zero and a complete pair of limits", () => {
+        const draft = { incomeTax: "0", socialInsurance: "11", more: [] }
+        expect(deductionErrors({ ...draft, taxBrackets: [{ from: "٠", rate: "٠" }, { from: "١٠٠٠", rate: "١٢٫٥" }], insuredWage: { min: "0", max: "2000" } })).toEqual({})
+        expect(deductionErrors({ ...draft, taxBrackets: [{ from: "1", rate: "10" }], insuredWage: { min: "9", max: "5" } })).toEqual({
+            taxBrackets: "deduction_brackets_order", insuredWage: "deduction_insured_wage_invalid",
+        })
+        expect(deductionErrors({ ...draft, taxBrackets: [{ from: "0", rate: "0" }, { from: "0", rate: "10" }], insuredWage: { min: "0", max: "" } })).toEqual({
+            taxBrackets: "deduction_brackets_order", insuredWage: "deduction_insured_wage_invalid",
+        })
+        expect(deductionErrors({ ...draft, taxBrackets: [], insuredWage: { min: "", max: "" } })).toEqual({})
+    })
+})
 
 describe("a percentage is of the month's pay before the deductions", () => {
     it("is worked out to two decimals, half up", () => {

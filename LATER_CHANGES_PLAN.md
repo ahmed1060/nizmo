@@ -2537,8 +2537,15 @@ installments (§7.9).
        anyone with their own figure for it back on the company's; anyone
        it's not applied to stays so.
      - Each save is in the audit log, on the person.
-   - **Later, in a PR of its own:** income tax's brackets and social
-     insurance's insured wage.
+   - **Deduction refinements, in a PR of their own:** the existing Payroll
+     deductions card accepts optional monthly marginal tax brackets and
+     insured wage limits in the company's own currency. Existing flat
+     rates remain the starting point for every company. The company
+     enters its own bands and limits. The calculation uses the existing
+     pre-deduction pay basis and employee overrides. Approved months
+     keep the rules saved with them. Final settlements prorate monthly
+     thresholds and bounds by days worked, using the full thresholds
+     and bounds for attendance-only carryover.
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.

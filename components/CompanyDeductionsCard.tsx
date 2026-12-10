@@ -9,8 +9,8 @@ import { useToast } from '@/context/ToastContext'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useReportUnsaved } from '@/lib/useUnsavedChanges'
 import {
-    deductionErrors, figure, DEDUCTION_NAME_MAX, MAX_MORE_DEDUCTIONS,
-    type DeductionErrors, type DeductionsDraft, type PayrollDeductionBasis,
+    deductionErrors, figure, DEDUCTION_NAME_MAX, MAX_MORE_DEDUCTIONS, MAX_TAX_BRACKETS,
+    type DeductionErrors, type DeductionsDraft, type DeductionsView, type InsuredWage, type PayrollDeductionBasis, type TaxBracket,
 } from '@/lib/payroll-deductions'
 import type { TranslationKey } from '@/lib/translations'
 
@@ -25,9 +25,10 @@ import type { TranslationKey } from '@/lib/translations'
  * field before anything is sent, by the same rules the server refuses by.
  */
 
-export type Saved = { incomeTax: number; socialInsurance: number; more: { id: string; name: string; basis: PayrollDeductionBasis; value: number }[] }
+export type Saved = DeductionsView
 /** One of the company's own as the card holds it: `key` keeps React's place while it has no id yet. */
 export type Own = { key: string; id?: string; name: string; basis: PayrollDeductionBasis; value: string }
+type Bracket = TaxBracket<string> & { key: string }
 
 let next = 0
 const newKey = () => `new-${++next}`
@@ -35,6 +36,8 @@ const newKey = () => `new-${++next}`
 const draftOf = (saved: Saved) => ({
     incomeTax: String(saved.incomeTax),
     socialInsurance: String(saved.socialInsurance),
+    taxBrackets: (saved.taxBrackets ?? []).map(({ from, rate }, index): Bracket => ({ key: `band-${index}`, from: String(from), rate: String(rate) })),
+    insuredWage: { min: saved.insuredWage ? String(saved.insuredWage.min) : '', max: saved.insuredWage ? String(saved.insuredWage.max) : '' },
     more: saved.more.map((m): Own => ({ key: m.id, id: m.id, name: m.name, basis: m.basis, value: String(m.value) })),
 })
 
@@ -67,9 +70,17 @@ export function takesRefreshed(refreshed: Saved, saved: Saved, unchanged: boolea
 }
 
 /** Whether what's on the card is what was saved. */
-export function deductionsUnchanged(draft: { incomeTax: string; socialInsurance: string; more: Own[] }, saved: Saved): boolean {
+export function deductionsUnchanged(draft: DeductionsDraft & { more: Own[] }, saved: Saved): boolean {
+    const brackets = saved.taxBrackets ?? []
+    const draftBrackets = draft.taxBrackets ?? []
+    const limits = draft.insuredWage ?? { min: '', max: '' }
     return sameFigure(draft.incomeTax, saved.incomeTax)
         && sameFigure(draft.socialInsurance, saved.socialInsurance)
+        && draftBrackets.length === brackets.length
+        && draftBrackets.every((bracket, i) => sameFigure(bracket.from, brackets[i].from) && sameFigure(bracket.rate, brackets[i].rate))
+        && (saved.insuredWage
+            ? sameFigure(limits.min, saved.insuredWage.min) && sameFigure(limits.max, saved.insuredWage.max)
+            : !figure(limits.min) && !figure(limits.max))
         && draft.more.length === saved.more.length
         && draft.more.every((d, i) => d.id === saved.more[i].id && d.name.trim() === saved.more[i].name
             && d.basis === saved.more[i].basis && sameFigure(d.value, saved.more[i].value))
@@ -107,11 +118,13 @@ function DeductionsForm({ companyId, readOnly, initial, onSaved }: { companyId: 
     const [saved, setSaved] = useState<Saved>(initial)
     const [incomeTax, setIncomeTax] = useState(() => draftOf(initial).incomeTax)
     const [socialInsurance, setSocialInsurance] = useState(() => draftOf(initial).socialInsurance)
+    const [taxBrackets, setTaxBrackets] = useState(() => draftOf(initial).taxBrackets)
+    const [insuredWage, setInsuredWage] = useState<InsuredWage<string>>(() => draftOf(initial).insuredWage)
     const [more, setMore] = useState<Own[]>(() => draftOf(initial).more)
     const [errors, setErrors] = useState<DeductionErrors>({})
     const [saving, setSaving] = useState(false)
 
-    const draft = { incomeTax, socialInsurance, more }
+    const draft = { incomeTax, socialInsurance, taxBrackets, insuredWage, more }
     const dirty = !deductionsUnchanged(draft, saved)
     useReportUnsaved('deductions', dirty)
 
@@ -124,6 +137,8 @@ function DeductionsForm({ companyId, readOnly, initial, onSaved }: { companyId: 
         if (takesRefreshed(initial, saved, !dirty, saving)) {
             const d = draftOf(initial)
             setSaved(initial); setIncomeTax(d.incomeTax); setSocialInsurance(d.socialInsurance); setMore(d.more)
+            setTaxBrackets(d.taxBrackets)
+            setInsuredWage(d.insuredWage)
             setErrors({})
         }
     }
@@ -136,6 +151,15 @@ function DeductionsForm({ companyId, readOnly, initial, onSaved }: { companyId: 
         setErrors(x => ({ ...x, more: undefined }))
     }
     const focusFirstError = () => requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+
+    const changeBracket = (key: string, patch: Partial<TaxBracket<string>>) => {
+        setTaxBrackets(list => list.map(bracket => bracket.key === key ? { ...bracket, ...patch } : bracket))
+        setErrors(x => ({ ...x, taxBrackets: undefined }))
+    }
+    const changeLimit = (field: keyof InsuredWage, value: string) => {
+        setInsuredWage(previous => ({ ...previous, [field]: value }))
+        setErrors(x => ({ ...x, insuredWage: undefined }))
+    }
 
     const add = () => {
         if (more.length >= MAX_MORE_DEDUCTIONS) return
@@ -152,7 +176,11 @@ function DeductionsForm({ companyId, readOnly, initial, onSaved }: { companyId: 
 
     const save = async (e: FormEvent) => {
         e.preventDefault()
-        const sent: DeductionsDraft = { incomeTax, socialInsurance, more: more.map(({ id, name, basis, value }) => ({ id, name, basis, value })) }
+        const sent: DeductionsDraft = {
+            incomeTax, socialInsurance, insuredWage,
+            taxBrackets: taxBrackets.map(({ from, rate }) => ({ from, rate })),
+            more: more.map(({ id, name, basis, value }) => ({ id, name, basis, value })),
+        }
         const sentKeys = more.map(d => d.key)
         const wrong = deductionErrors(sent)
         if (Object.keys(wrong).length > 0) {
@@ -213,6 +241,49 @@ function DeductionsForm({ companyId, readOnly, initial, onSaved }: { companyId: 
                         )}
                     </Field>
                 </div>
+
+                <section className="ui-deductions" aria-labelledby={`${companyId}-tax-brackets`}>
+                    <h3 id={`${companyId}-tax-brackets`} className="ui-subsection-title">{t('deduction_brackets_title')}</h3>
+                    <p className="ui-card-note">{t('deduction_brackets_hint')}</p>
+                    {taxBrackets.map(({ key, from, rate }, i) => (
+                        <div key={key} className="ui-field-row ui-field-row-top">
+                            <Field label={t('deduction_bracket_from')} error={i === 0 ? said(errors.taxBrackets) : undefined}>
+                                {p => <TextInput {...p} name={`tax-from-${i}`} inputMode="decimal" value={from} disabled={readOnly}
+                                    onChange={e => changeBracket(key, { from: e.target.value })} />}
+                            </Field>
+                            <Field label={t('deduction_bracket_rate')}>
+                                {p => <TextInput {...p} name={`tax-rate-${i}`} inputMode="decimal" value={rate} disabled={readOnly}
+                                    onChange={e => changeBracket(key, { rate: e.target.value })} />}
+                            </Field>
+                            {!readOnly && <Button variant="quiet" type="button" aria-label={t('deduction_bracket_remove').replace('{n}', n(i + 1))}
+                                onClick={() => {
+                                    setTaxBrackets(list => list.filter(bracket => bracket.key !== key))
+                                    setErrors(x => ({ ...x, taxBrackets: undefined }))
+                                }}>{t('remove')}</Button>}
+                        </div>
+                    ))}
+                    {!readOnly && <div>
+                        <Button variant="quiet" type="button" icon={PlusIcon} disabled={taxBrackets.length >= MAX_TAX_BRACKETS}
+                            onClick={() => setTaxBrackets(list => [...list, { key: newKey(), from: list.length ? '' : '0', rate: '' }])}>
+                            {t('deduction_bracket_add')}
+                        </Button>
+                    </div>}
+                </section>
+
+                <section className="ui-deductions" aria-labelledby={`${companyId}-insured-wage`}>
+                    <h3 id={`${companyId}-insured-wage`} className="ui-subsection-title">{t('deduction_insured_wage_title')}</h3>
+                    <p className="ui-card-note">{t('deduction_insured_wage_hint')}</p>
+                    <div className="ui-field-row ui-field-row-top">
+                        <Field label={t('deduction_insured_wage_min')}>
+                            {p => <TextInput {...p} name="insured-wage-min" inputMode="decimal" value={insuredWage.min} disabled={readOnly}
+                                onChange={e => changeLimit('min', e.target.value)} />}
+                        </Field>
+                        <Field label={t('deduction_insured_wage_max')} error={said(errors.insuredWage)}>
+                            {p => <TextInput {...p} name="insured-wage-max" inputMode="decimal" value={insuredWage.max} disabled={readOnly}
+                                onChange={e => changeLimit('max', e.target.value)} />}
+                        </Field>
+                    </div>
+                </section>
 
                 <section className="ui-deductions" aria-labelledby={`${companyId}-more-deductions`}>
                     <h3 id={`${companyId}-more-deductions`} className="ui-subsection-title">{t('deductions_more_title')}</h3>

@@ -48,6 +48,14 @@ describe("a final settlement's payroll deductions", () => {
         expect(formatMinor(p.netMinor)).toBe("4619.00")
     })
 
+    it("prorates monthly bracket thresholds and insured wage limits for days worked", () => {
+        const p = settle(20, { payrollDeductions: [
+            { ...TAX, calculation: { brackets: [{ from: 0, rate: 0 }, { from: 3_100, rate: 10 }] } },
+            { ...SOCIAL, calculation: { insuredWage: { min: 1_550, max: 6_200 } } },
+        ] })
+        expect(lines(p)).toEqual(["Income tax 400.00", "Social insurance 440.00"])
+    })
+
     it("sets the pay for the days worked after its deductions against a payslip already paid, so none comes back to them", () => {
         // October paid in full: 9,300.00 less 930.00, 1,023.00 and 310.00 is 7,037.00.
         const p = settle(28, { paidMinor: toMinor(7037) })

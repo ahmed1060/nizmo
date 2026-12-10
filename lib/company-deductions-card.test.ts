@@ -26,7 +26,7 @@ vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {
 vi.mock("@/lib/useUnsavedChanges", () => ({ useReportUnsaved: () => {} }))
 vi.mock("swr", () => ({ default: () => ({ ...state.swr, isValidating: false, mutate: async () => {} }) }))
 
-type View = { incomeTax: number; socialInsurance: number; more: { id: string; name: string; basis: "PERCENT" | "AMOUNT"; value: number }[] }
+type View = import("@/components/CompanyDeductionsCard").Saved
 const card = async (view: View | null, { readOnly = false, error = false, locale = "en" as "en" | "ar" } = {}) => {
     state.locale = locale
     state.swr = view ? { data: { data: view } } : error ? { error: new Error("down") } : {}
@@ -88,7 +88,7 @@ describe("the card", () => {
         expect(html).not.toContain("aria-label=\"Remove")
         // Every field greyed: both percentages, each name, how it's taken and its figure.
         const inputs = html.match(/<input[^>]*>/g)!
-        expect(inputs.length).toBe(2 + 2 * (1 + 2 + 1))
+        expect(inputs.length).toBe(4 + 2 * (1 + 2 + 1))
         for (const input of inputs) expect(input, input).toContain('disabled=""')
     })
 
@@ -104,6 +104,17 @@ describe("the card", () => {
         expect(html).toContain(ar.deductions_title)
         expect(html).toContain(ar.deduction_income_tax)
         expect(html).toContain(ar.deduction_basis_PERCENT)
+    })
+
+    it("shows the saved bands and limits and keeps the read-only actions out", async () => {
+        const html = await card({
+            ...SET, taxBrackets: [{ from: 0, rate: 0 }, { from: 7_000, rate: 10 }], insuredWage: { min: 2_000, max: 16_000 },
+        }, { readOnly: true, locale: "ar" })
+        expect(html).toContain(ar.deduction_brackets_title)
+        expect(html).toContain(ar.deduction_insured_wage_title)
+        expect(html).not.toContain(ar.deduction_bracket_add)
+        expect(html).toMatch(/name="tax-from-1"[^>]*value="7000"/)
+        expect(html).toMatch(/name="insured-wage-max"[^>]*value="16000"/)
     })
 
     it("sits on the Payroll tab under Payroll settings", () => {

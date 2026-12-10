@@ -111,6 +111,27 @@ describe("the Super Admin", () => {
 })
 
 describe("what's wrong", () => {
+    it("passes typed and numeric brackets and limits through the existing settings route", async () => {
+        as("admin")
+        expect((await put({
+            ...card, taxBrackets: [{ from: 0, rate: 0 }, { from: "١٠٠٠", rate: 10.5 }], insuredWage: { min: 2000, max: "16000" },
+        })).status).toBe(200)
+        expect(calls[0].draft).toMatchObject({
+            taxBrackets: [{ from: "0", rate: "0" }, { from: "١٠٠٠", rate: "10.5" }], insuredWage: { min: "2000", max: "16000" },
+        })
+    })
+
+    it("refuses malformed calculations without clearing existing settings", async () => {
+        as("admin")
+        expect((await put({ ...card, insuredWage: {} })).status).toBe(400)
+        const refused = await put({ ...card, taxBrackets: [{ from: 5, rate: 10 }], insuredWage: { min: 10, max: 1 } })
+        expect(refused.status).toBe(400)
+        expect(await refused.json()).toMatchObject({
+            details: { errors: { taxBrackets: "deduction_brackets_order", insuredWage: "deduction_insured_wage_invalid" } },
+        })
+        expect(calls).toEqual([])
+    })
+
     it("is said under each field, as the card says it, and nothing is saved", async () => {
         as("admin")
         const res = await put({ incomeTax: "120", socialInsurance: "0", more: [{ name: "", basis: "PERCENT", value: "5" }] })

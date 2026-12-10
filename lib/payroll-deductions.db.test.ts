@@ -238,4 +238,31 @@ describe.skipIf(!ADMIN_URL)("payroll deductions, in Postgres", () => {
         const draft = (await PayrollRunService.view("c1", 2026, 11)).register.entries.find(e => e.userId === "e1")!
         expect(draft.lines.map(l => [l.source, l.amountMinor / 100])).toEqual([["SALARY", 30000], ["INCOME_TAX", 6000], ["SOCIAL_INSURANCE", 1500]])
     })
+
+    it("stores optional rules, keeps them through old clients and preserves them at approval", async () => {
+        const flat = { incomeTax: "0", socialInsurance: "10", more: [] }
+        await PayrollDeductionService.save("c1", {
+            ...flat, taxBrackets: [{ from: "0", rate: "0" }, { from: "10000", rate: "10" }, { from: "20000", rate: "20" }],
+            insuredWage: { min: "2000", max: "16000" },
+        }, admin)
+        const saved = await PayrollDeductionService.view("c1")
+        expect(saved.taxBrackets).toHaveLength(3)
+        expect(saved.insuredWage).toEqual({ min: 2000, max: 16000 })
+        expect(await PayrollDeductionService.save("c1", flat, admin)).toEqual(saved)
+        expect(await lines("c1", "e1")).toEqual([["SALARY", "Salary", 30000], ["INCOME_TAX", "Income tax", 3000], ["SOCIAL_INSURANCE", "Social insurance", 1600]])
+        expect(await lines("c2", "e2")).toEqual([["SALARY", "Salary", 30000]])
+        const approvedRules = await PayrollDeductionService.rules("c1")
+        await PayrollRunService.approve("c1", 2026, 10, admin)
+        const { rows: [run] } = await db.query(`SELECT "payrollDeductions" FROM "PayrollRun" WHERE "companyId" = 'c1' AND month = 10`)
+        expect(run.payrollDeductions).toEqual(approvedRules)
+        await PayrollDeductionService.save("c1", { ...flat, taxBrackets: [], insuredWage: { min: "", max: "" } }, admin)
+        expect(await PayrollDeductionService.view("c1")).toEqual({ incomeTax: 0, socialInsurance: 10, more: [] })
+        expect(await lines("c1", "e1")).toEqual([["SALARY", "Salary", 30000], ["SOCIAL_INSURANCE", "Social insurance", 3000]])
+        const e1 = (await PayrollRunService.view("c1", 2026, 10)).register.entries.find(e => e.userId === "e1")!
+        expect(e1.lines.map(l => [l.source, l.amountMinor / 100])).toEqual([["SALARY", 30000], ["INCOME_TAX", 3000], ["SOCIAL_INSURANCE", 1600]])
+        const logged = (await db.query(`SELECT details FROM "AuditLog" WHERE action = 'UPDATE_PAYROLL_DEDUCTIONS'`)).rows
+        expect(logged).toEqual(expect.arrayContaining([
+            { details: expect.objectContaining({ payrollTaxBrackets: { old: [], new: ["0: 0%", "10000: 10%", "20000: 20%"] }, payrollInsuredWage: { old: null, new: "2000–16000" } }) },
+        ]))
+    })
 })

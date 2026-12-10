@@ -29,6 +29,7 @@ export const GET = withStandardHandler(async (req, session) => {
 
 /** A figure as the card sends it: typed text, or a number from elsewhere. */
 const text = (v: unknown) => typeof v === "number" ? String(v) : typeof v === "string" ? v : ""
+const isFigure = (v: unknown): v is number | string => typeof v === "number" || typeof v === "string"
 
 export const PUT = withStandardHandler(async (req, session, json) => {
     const body = (json ?? {}) as Record<string, unknown>
@@ -39,14 +40,22 @@ export const PUT = withStandardHandler(async (req, session, json) => {
     if (!maySettings(session.user, exposure, "payroll", "edit")) return ApiResponse.forbidden()
 
     if (!Array.isArray(body.more)) return ApiResponse.badRequest("more is required")
+    if (body.taxBrackets !== undefined && !Array.isArray(body.taxBrackets)) return ApiResponse.badRequest("Validation Error")
+    const limits = body.insuredWage as { min?: unknown; max?: unknown } | null | undefined
+    if (limits !== undefined && (!limits || !isFigure(limits.min) || !isFigure(limits.max))) return ApiResponse.badRequest("Validation Error")
     const more: DeductionDraft[] = body.more.map((d: any) => ({
         id: typeof d?.id === "string" ? d.id : undefined,
         name: typeof d?.name === "string" ? d.name : "",
         basis: d?.basis === "PERCENT" ? "PERCENT" : "AMOUNT",
         value: text(d?.value),
     }))
+    const taxBrackets = (body.taxBrackets as { from?: unknown; rate?: unknown }[] | undefined)
+        ?.map(row => ({ from: text(row?.from), rate: text(row?.rate) }))
+    const insuredWage = limits && { min: text(limits.min), max: text(limits.max) }
     try {
-        const saved = await PayrollDeductionService.save(companyId, { incomeTax: text(body.incomeTax), socialInsurance: text(body.socialInsurance), more }, session)
+        const saved = await PayrollDeductionService.save(companyId, {
+            incomeTax: text(body.incomeTax), socialInsurance: text(body.socialInsurance), more, taxBrackets, insuredWage,
+        }, session)
         return ApiResponse.success(saved)
     } catch (error) {
         // What's wrong, under each field, as the card says it.
