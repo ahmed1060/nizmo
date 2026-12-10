@@ -67,6 +67,10 @@ describe("toasts", () => {
         expect(withToast([generic("g", 1000)], { ...offline, at: 1100 }).map(t => t.id)).toEqual(["c"])
         // A later error is another failure, and shows.
         expect(withToast([offline], generic("g", 1000 + SAME_FAILURE_MS)).map(t => t.id)).toEqual(["c", "g"])
+        // Retried later with the first still showing: the toast counts the retry, and the screen's error after it is dropped (Codex review on #510).
+        const again = withToast([offline], { ...offline, id: "c2", at: 5000 })
+        expect(again.map(t => t.id)).toEqual(["c"])
+        expect(withToast(again, generic("g", 5100)).map(t => t.id)).toEqual(["c"])
         // Not an error: a success or a notice still shows.
         expect(withToast([offline], { id: "s", message: "Saved", type: "success", at: 1100 }).length).toBe(2)
         expect(readFileSync("components/ConnectionStatus.tsx", "utf8")).toContain("'error', { connection: true })")

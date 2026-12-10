@@ -86,7 +86,8 @@ export function withToast(list: Toast[], toast: Toast): Toast[] {
     }
     const seen = list.reduce((n, t) => Math.max(n, t.seen ?? 0), 0) + 1
     const same = list.find(t => t.type === toast.type && t.message === toast.message)
-    if (same) return list.map(t => (t === same ? { ...t, repeat: (t.repeat ?? 0) + 1, seen } : t))
+    // Its time is the latest: a connection toast that came again stands for the retry's failure too (Codex review on #510).
+    if (same) return list.map(t => (t === same ? { ...t, repeat: (t.repeat ?? 0) + 1, seen, ...(toast.at !== undefined && { at: toast.at }) } : t))
     const next = [...list, { ...toast, seen }]
     if (next.length <= MAX_TOASTS) return next
     // The ones shown longest ago go; among those never counted, the first in the list.
