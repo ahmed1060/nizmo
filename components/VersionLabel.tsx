@@ -4,12 +4,18 @@ import { useEffect, useId, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, Choice, Dialog, StatusBadge } from '@/components/ui'
 import { fetchRetrying } from '@/lib/swr-fetcher'
-import { adminNewsOf, newsFor, releaseDay, releaseOf, versionTitle, whatsNewFrom, whatsNewOn, type NewsEntry, type NewsView, type ReleaseInfo } from '@/lib/version'
+import { adminNewsOf, newsFor, prsText, releaseDay, releaseOf, versionTitle, whatsNewFrom, whatsNewOn, type NewsEntry, type NewsView, type ReleaseInfo } from '@/lib/version'
 import { WHATS_NEW } from '@/lib/whats-new'
 
-type Answer = { release: ReleaseInfo | null; whatsNew: boolean; adminNews: NewsEntry[] | null }
+type Answer = { release: ReleaseInfo | null; whatsNew: boolean }
 
-/** Asked once per page load: the side bar draws the label twice on a phone, the bar and its drawer. */
+/**
+ * Asked once per page load: the side bar draws the label twice on a phone,
+ * the bar and its drawer. It keeps only what anybody may see: the Super
+ * Admin's own entries are never kept here, as it outlives a sign-out
+ * (Codex's review on PR 520), and come only with the answer asked for when
+ * the dialog opens.
+ */
 let asked: Promise<Answer> | null = null
 function loadRelease(): Promise<Answer> {
     if (!asked) {
@@ -20,7 +26,7 @@ function loadRelease(): Promise<Answer> {
                 const release = releaseOf(body)
                 // Nothing read isn't kept: the next page asks again.
                 if (!release) asked = null
-                return { release, whatsNew: whatsNewOn(body), adminNews: adminNewsOf(body) }
+                return { release, whatsNew: whatsNewOn(body) }
             })
     }
     return asked
@@ -66,13 +72,14 @@ export default function VersionLabel({ className }: { className?: string }) {
             if (!live) return
             setRelease(found.release)
             setWhatsNew(found.whatsNew)
-            setAdminNews(found.adminNews)
         })
         return () => { live = false }
     }, [])
 
     const openDialog = () => {
         setOpen(true)
+        // Only what this answer says is shown: nothing from an earlier one.
+        setAdminNews(null)
         void askWhatsNew().then(answer => {
             if (!answer) return
             setWhatsNew(answer.on)
@@ -136,6 +143,9 @@ export default function VersionLabel({ className }: { className?: string }) {
                                             {item.superAdmin && <> <StatusBadge tone="neutral">{t('version_news_super_admin_badge')}</StatusBadge></>}
                                         </span>
                                         <span>{locale === 'ar' ? item.ar : item.en}</span>
+                                        {item.superAdmin && prsText(item.prs) && (
+                                            <span className="ui-hint"><bdi dir="ltr" translate="no">{prsText(item.prs)}</bdi></span>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

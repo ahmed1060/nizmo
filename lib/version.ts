@@ -91,7 +91,7 @@ export function whatsNewFrom(body: unknown): boolean | null {
 }
 
 /** An entry of What's new as the dialog draws it: for everyone, or the Super Admin's own (§7.44). */
-export type NewsEntry = { on: string; en: string; ar: string; superAdmin: boolean }
+export type NewsEntry = { on: string; en: string; ar: string; superAdmin: boolean; prs?: number[] }
 
 /** Which entries the Super Admin's dialog shows: all, those for everyone, or the Super Admin's own. */
 export type NewsView = "all" | "everyone" | "superAdmin"
@@ -102,13 +102,23 @@ export type NewsView = "all" | "everyone" | "superAdmin"
  * and so does an answer that can't be read. An entry missing a day or either
  * language is left out rather than drawn half.
  */
+/** A Super Admin entry's PR numbers, whole and positive, in order; none where they can't be read. */
+function prsOf(value: unknown): number[] {
+    return Array.isArray(value) ? value.filter((n): n is number => Number.isInteger(n) && n > 0) : []
+}
+
+/** The PR numbers under a Super Admin entry (§7.44): "#496, #518". Latin digits, as GitHub writes them. */
+export function prsText(prs: readonly number[] | undefined): string | null {
+    return prs && prs.length > 0 ? prs.map(n => `#${n}`).join(", ") : null
+}
+
 export function adminNewsOf(body: unknown): NewsEntry[] | null {
     const list = (body as { adminNews?: unknown } | null)?.adminNews
     if (!Array.isArray(list)) return null
     return list.flatMap(item => {
         const e = item as Record<string, unknown> | null
         return e && isDay(e.on) && typeof e.en === "string" && typeof e.ar === "string" && e.en && e.ar
-            ? [{ on: e.on, en: e.en, ar: e.ar, superAdmin: true }]
+            ? [{ on: e.on, en: e.en, ar: e.ar, superAdmin: true, prs: prsOf(e.prs) }]
             : []
     })
 }

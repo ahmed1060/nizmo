@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { VERSION_MAJOR, adminNewsOf, newsFor, releaseOf, shortCode, versionNumber, versionTitle, whatsNewFrom, whatsNewOn } from "./version"
+import { VERSION_MAJOR, adminNewsOf, newsFor, prsText, releaseOf, shortCode, versionNumber, versionTitle, whatsNewFrom, whatsNewOn } from "./version"
 import { updateSystemSettingsSchema } from "./validations/system-settings.schema"
 import { WHATS_NEW } from "./whats-new"
 
@@ -181,10 +181,32 @@ describe("What's new in two versions (§7.44)", () => {
         expect(adminNewsOf({ data: null, whatsNew: true })).toBeNull()
         expect(adminNewsOf(null)).toBeNull()
         expect(adminNewsOf({ adminNews: [
-            { on: "2026-12-10", en: "A", ar: "أ" },
+            { on: "2026-12-10", en: "A", ar: "أ", prs: [496, 518] },
             { on: "2026-12-10", en: "B" },
             { on: "not a day", en: "C", ar: "ج" },
-        ] })).toEqual([{ on: "2026-12-10", en: "A", ar: "أ", superAdmin: true }])
+        ] })).toEqual([{ on: "2026-12-10", en: "A", ar: "أ", superAdmin: true, prs: [496, 518] }])
+    })
+
+    it("shows a Super Admin entry's PR numbers (Codex's review on PR 520)", () => {
+        expect(prsText([496, 518])).toBe("#496, #518")
+        expect(prsText([])).toBeNull()
+        expect(prsText(undefined)).toBeNull()
+        expect(adminNewsOf({ adminNews: [{ on: "2026-12-10", en: "A", ar: "أ", prs: [1, "x", -2] }] })?.[0].prs).toEqual([1])
+        // Drawn under each Super Admin entry, in the list's own row.
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        const row = label.slice(label.indexOf("newsFor(WHATS_NEW, adminNews, view)"), label.indexOf("</ul>"))
+        expect(row).toMatch(/\{item\.superAdmin && prsText\(item\.prs\) && \(/)
+        expect(row).toMatch(/\{prsText\(item\.prs\)\}/)
+    })
+
+    it("never keeps the Super Admin's entries in the answer kept for the page, which outlives a sign-out (Codex's review on PR 520)", () => {
+        const label = readFileSync("components/VersionLabel.tsx", "utf8")
+        const kept = label.slice(label.indexOf("function loadRelease"), label.indexOf("function askWhatsNew"))
+        expect(kept).not.toMatch(/adminNews/)
+        // And opening the dialog starts from none, so only the fresh answer's are shown.
+        const open = label.slice(label.indexOf("const openDialog"), label.indexOf("if (!release) return null"))
+        expect(open.indexOf("setAdminNews(null)")).toBeGreaterThan(-1)
+        expect(open.indexOf("setAdminNews(null)")).toBeLessThan(open.indexOf("askWhatsNew()"))
     })
 
     it("lists everyone's alone for everyone, and both for the Super Admin, newest first", () => {
