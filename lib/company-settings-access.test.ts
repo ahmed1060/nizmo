@@ -49,6 +49,7 @@ beforeEach(() => {
     held = 0
     costNames = 3
     prismaMock.cashAdvanceEntry.aggregate = async () => ({ _sum: { amount: held } })
+    prismaMock.cashAdvanceEntry.groupBy = async () => held === 0 ? [] : [{ userId: "e1", forTaskId: null, forClientId: null }]
     prismaMock.listEntry.count = async ({ where }: any) => (where.companyId === "c1" && where.kind === "COST_NAME" && where.archivedAt === null ? costNames : 0)
     prismaMock.company.findUnique = async ({ where }: any) => where.id === "c1" ? { ...company } : null
     prismaMock.company.update = async ({ data }: any) => { state.written.push({ ...data }); company = { ...company, ...data }; return company }

@@ -858,7 +858,7 @@ describe("the screens that are drawn again", () => {
         expect(read("components/cash-advances/CashAdvanceHistory.tsx")).toContain("useLive('advances', () => { void mutate() })")
         expect(read("components/cash-advances/AdvanceBalanceHint.tsx")).toContain("useLive('advances', () => { void mutate() })")
         const dialog = read("components/cash-advances/CashAdvanceDialog.tsx")
-        expect(dialog).toContain("useLive('advances', () => { void refreshAbout() })")
+        expect(dialog).toContain("useLive('advances', () => { void refreshAbout(); void refreshFunding() })")
         // An advance given is weighed against the balance as the server says it now.
         expect(dialog).toContain("const balance = kind === 'GIVEN' ? about?.data?.balance ?? person?.balance ?? 0")
         // A part picked, then gone elsewhere, stays picked, holding nothing (found by Codex on PR 252).

@@ -70,7 +70,7 @@ export const CashAccountService = {
             prisma.cashAccount.findMany({
                 where: { companyId }, select: { ...accountFields, roles: { select: { roleId: true } } }, orderBy: { name: "asc" },
             }),
-            prisma.role.findMany({ where: { companyId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+            prisma.role.findMany({ where: { companyId }, select: { id: true, name: true, builtIn: true }, orderBy: { name: "asc" } }),
             selected ? prisma.cashAccountMovement.findMany({
                 where: { accountId: selected, account: { companyId } }, include: { reversal: { select: { id: true } }, reverses: { select: { title: true } } },
                 orderBy: { sequence: "desc" }, skip: paging.skip, take: paging.limit,

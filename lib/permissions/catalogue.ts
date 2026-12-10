@@ -233,7 +233,7 @@ export const PERMISSIONS = {
     // (§7.8).
     "cash_advances.view":       { code: 63, module: "COSTS", scopes: TEAM_OR_COMPANY },
     "cash_advances.give":       { code: 64, module: "COSTS", scopes: COMPANY, implies: ["cash_advances.view"], highRisk: MOVES_MONEY, notOnOwn: true },
-    "cash_accounts.use":       { code: 115, module: "COSTS", scopes: COMPANY, requires: ["cash_advances.give"], highRisk: MOVES_MONEY },
+    "cash_accounts.use":       { code: 115, module: "COSTS", scopes: COMPANY, requires: ["cash_advances.give"] },
     "cash_accounts.manage":    { code: 116, module: "COSTS", scopes: COMPANY, implies: ["cash_advances.view"], highRisk: MOVES_MONEY },
     // A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent
     // of their own for the company, to be paid back. Adding one's own, which

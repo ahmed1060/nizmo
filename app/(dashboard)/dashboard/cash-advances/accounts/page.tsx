@@ -11,12 +11,13 @@ import { useLanguage } from "@/context/LanguageContext"
 import { useToast } from "@/context/ToastContext"
 import { CASH_ACCOUNT_TITLE_MAX, cashAccountAction, cashAccountAmount } from "@/lib/cash-accounts"
 import { CASH_ADVANCE_MAX, refusalText } from "@/lib/cash-advances"
+import { roleLabel } from "@/lib/role-label"
 import { fetcher } from "@/lib/swr-fetcher"
 import { useCan, useViewer } from "@/lib/useCan"
 import type { TranslationKey } from "@/lib/translations"
 
 type Account = { id: string; name: string; balance: number; roles: { roleId: string }[] }
-type Role = { id: string; name: string }
+type Role = { id: string; name: string; builtIn?: string | null }
 const kinds = {
     OPENING: "cash_account_opening", TOP_UP: "cash_account_top_up", ADJUSTMENT: "cash_account_adjust",
     CUSTODY: "cash_account_given", REVERSAL: "cash_account_reversed",
@@ -165,7 +166,7 @@ function AccountEditor({ action, account, movement, roles, company, onClose, onS
                 {roles.map(role => <label key={role.id} className="ui-choice">
                     <input type="checkbox" checked={roleIds.includes(role.id)} onChange={e => {
                         setRoles(e.target.checked ? [...roleIds, role.id] : roleIds.filter(id => id !== role.id))
-                    }} /> <bdi>{role.name}</bdi>
+                    }} /> <bdi>{roleLabel(role, t)}</bdi>
                 </label>)}
             </fieldset>}
             {error && <p role="alert" className="ui-error">{error}</p>}

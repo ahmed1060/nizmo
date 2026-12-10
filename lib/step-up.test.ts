@@ -13,7 +13,7 @@ describe("step-up confirmation (ROLES_PLAN.md §6.15)", () => {
 
     it("covers every permission the catalogue marks high-risk, and nothing else", () => {
         expect(HIGH_RISK.sort()).toEqual([
-            "attendance.manage_terminals", "cash_advances.give", "charges.collect", "client_accounts.invite", "debts.waive", "employees.delete", "employees.edit_contract_start", "employees.end_contract", "employees.set_owner",
+            "attendance.manage_terminals", "cash_accounts.manage", "cash_advances.give", "charges.collect", "client_accounts.invite", "debts.waive", "employees.delete", "employees.edit_contract_start", "employees.end_contract", "employees.set_owner",
             // Paying back an expense (LATER_CHANGES_PLAN.md §7.25, step 25b).
             "expenses.pay",
             "payroll.approve",
