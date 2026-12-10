@@ -163,6 +163,10 @@ const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }
+    // View employee appraisal, at the wider of Rate tasks and Rate obligations (§7.38).
+    const rated = out.filter(r => r.permission === "tasks.rate" || r.permission === "obligations.rate").map(r => r.scope)
+    if (rated.length && !out.some(r => r.permission === "employees.view_appraisal"))
+        out.push({ permission: "employees.view_appraisal", scope: rated.includes("COMPANY") ? "COMPANY" : rated.includes("TEAM") ? "TEAM" : "OWN" })
     return out
 }
 // User.whatsappNumber, which every read of a person's whole row now carries
@@ -226,6 +230,8 @@ const EXPENSES = "20270210000000_expenses"
 // A task's check-in as attendance: its punch source, the punch's task, and the
 // company's switch (LATER_CHANGES_PLAN.md §7.24, 24a).
 const TASK_CHECK_INS = "20270225000000_task_check_ins"
+// Employee appraisal: the company's two switches (LATER_CHANGES_PLAN.md §7.38).
+const EMPLOYEE_APPRAISAL = "20270226000000_employee_appraisal"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -325,6 +331,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(EXPENSES_GRANTED))
         await db.query(sql(WHATS_NEW_SWITCH))
         await db.query(sql(TASK_CHECK_INS))
+        await db.query(sql(EMPLOYEE_APPRAISAL))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

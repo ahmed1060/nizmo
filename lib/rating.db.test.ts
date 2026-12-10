@@ -171,6 +171,18 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect((await list(ADMIN, 2)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
                 expect((await list(LEADER, 1)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
                 expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["e1", "e2"])
+                // A team's holder is ranked with their team (the owner, 10 December).
+                for (const n of [1, 2, 3]) await db.query(`INSERT INTO "WorkRating"(id,"taskId","userId",points,tags,"createdAt")
+                    VALUES ($1,$2,'t1',9,ARRAY['ON_TIME'],'2026-11-05T12:00:00Z')`, [`appraisal-task-${n}-t1`, `appraisal-task-${n}`])
+                expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["t1", "e1", "e2"])
+                await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 't1' AND id LIKE 'appraisal-%'`)
+                // This month's unrated work is counted by when it was handed in, not when it last changed (review on PR 494).
+                await db.query(`UPDATE "Task" SET "handedInAt" = '2026-11-05T12:00:00Z', "updatedAt" = '2026-12-02T12:00:00Z' WHERE id = 'appraisal-unrated'`)
+                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 } })
+                await task("appraisal-unrated-october", ["e1"], { status: "COMPLETED", ratingDue: true })
+                await db.query(`UPDATE "Task" SET "handedInAt" = '2026-10-20T12:00:00Z', "updatedAt" = '2026-11-12T12:00:00Z' WHERE id = 'appraisal-unrated-october'`)
+                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 }, all: { unrated: 2 } })
+                await db.query(`DELETE FROM "Task" WHERE id = 'appraisal-unrated-october'`)
                 expect(await service.top(e1Actor, "c1", now)).toEqual([])
                 await db.query(`UPDATE "Company" SET "appraisalTopForEveryone" = true WHERE id = 'c1'`)
                 expect((await service.top(e1Actor, "c1", now)).map(r => [r.id, r.link])).toEqual([

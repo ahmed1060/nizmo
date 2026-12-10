@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, Row, Rows, Select, Field } from '@/components/ui'
+import { Card, Choice, Row, Rows } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import type { AppraisalProfile, AppraisalScore } from '@/lib/appraisal'
+import { countOf } from '@/lib/plural'
 
 export default function AppraisalCard({ profile }: { profile: AppraisalProfile }) {
     const { locale, t } = useLanguage()
@@ -14,13 +15,11 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
     const percent = (value: number) => (value / 100).toLocaleString(digits, { style: 'percent' })
     const score = (value: AppraisalScore) => value.percent === null ? t('appraisal_empty') : percent(value.percent)
     const summary = (value: AppraisalScore) => t('appraisal_score_detail')
-        .replace('{points}', num(value.points)).replace('{count}', num(value.count)).replace('{max}', num(value.count * 10))
+        .replace('{points}', countOf(t, locale, value.points, 'points')).replace('{count}', num(value.count)).replace('{max}', num(value.count * 10))
 
     return <Card title={t('appraisal_performance')}>
-        <Field label={t('doc_period')}>{props =>
-            <Select {...props} value={period} onChange={e => setPeriod(e.target.value as keyof AppraisalProfile)}
-                options={[{ value: 'month', label: t('appraisal_month') }, { value: 'all', label: t('appraisal_all') }]} />
-        }</Field>
+        <Choice legend={t('doc_period')} name="appraisal-period" value={period} onChange={setPeriod}
+            options={[{ value: 'month', label: t('appraisal_month') }, { value: 'all', label: t('appraisal_all') }]} />
         <div aria-live="polite">
             <p className="ui-appraisal-overall">{score(detail.overall)}</p>
             {detail.overall.count > 0 && <p>{summary(detail.overall)}</p>}
@@ -33,7 +32,7 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
                 <h3 className="ui-doc-group-title">{t('appraisal_recent')}</h3>
                 <Rows label={t('appraisal_recent')}>
                     {detail.recent.map(row => <Row key={row.id} title={<bdi>{row.title}</bdi>}
-                        end={t('appraisal_points_only').replace('{points}', num(row.points))} />)}
+                        end={countOf(t, locale, row.points, 'points')} />)}
                 </Rows>
             </>}
         </div>

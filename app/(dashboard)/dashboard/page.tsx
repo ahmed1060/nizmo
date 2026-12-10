@@ -180,7 +180,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 {rows.map(row => <Row key={row.id}
                     href={row.link ? `/dashboard/employees/${row.id}?mode=view` : undefined}
                     title={personName(row.name, locale)}
-                    detail={t('appraisal_points_count').replace('{points}', num(row.points)).replace('{count}', num(row.count))}
+                    detail={t('appraisal_points_count').replace('{points}', countOf(t, locale, row.points, 'points')).replace('{count}', num(row.count))}
                     end={<strong>{percent(row.points, row.count * 10)}</strong>} />)}
             </Rows>
         </Section>
