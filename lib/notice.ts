@@ -20,6 +20,7 @@ export type NoticeParam =
     | string
     | number
     | { date: string }
+    | { time: string }
     | { key: TranslationKey; params?: Record<string, NoticeParam> }
 
 export type NoticeText = { key: NoticeKey; params?: Record<string, NoticeParam> }
@@ -41,6 +42,7 @@ export function renderNotice(
     text: { key: TranslationKey; params?: Record<string, NoticeParam> },
     t: (key: TranslationKey) => string,
     formatDate: DateFormat,
+    formatTime: TimeFormat = time => time,
 ): string {
     const params = text.params ?? {}
     // One pass: a title that happens to contain "{name}" is shown as written,
@@ -50,8 +52,20 @@ export function renderNotice(
         const value = params[name]
         if (typeof value === "string" || typeof value === "number") return String(value)
         if ("date" in value) return formatDate(value.date)
-        return renderNotice(value, t, formatDate)
+        if ("time" in value) return formatTime(value.time)
+        return renderNotice(value, t, formatDate, formatTime)
     })
+}
+
+/** A time of day, "HH:MM" on the clock where it happened, in the reader's format. */
+export type TimeFormat = (hhmm: string) => string
+
+/**
+ * A time of day as the bell and the phone's notice write it: as it was on the
+ * clock, in Arabic digits in Arabic (DESIGN.md §3.3; after #487).
+ */
+export function noticeTime(language: string): TimeFormat {
+    return hhmm => language === "ar" ? hhmm.replace(/[0-9]/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]) : hhmm
 }
 
 /** An optional part of a sentence: the key when there is something to say, nothing otherwise. */

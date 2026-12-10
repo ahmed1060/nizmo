@@ -2373,10 +2373,12 @@ These are built once, in the building-blocks PR, and every page uses them
     first or last punch. The row gives the employee and date, shows the task
     title, and opens the task for review. Check-ins that leave both ends
     unchanged after grouping nearby scans do not hold approval. The Requests
-    page keeps its existing lists.
+    page keeps its existing lists. A final settlement waits on them too, for
+    the days after the payroll it closes on.
   - **When a reviewer changes the mark,** the audit log shows the reviewer,
     task, location time, and previous and new marks. When a check-in starts
-    counting, the employee's bell tells them the task, date and time.
+    counting, the employee's bell tells them the task, in quotes, the date
+    and the time, each in Arabic digits in Arabic.
 - **From when, for the policy and the schedules**
   (`LATER_CHANGES_PLAN.md` §7.19): the date the attendance policy, or a
   schedule's hours, starts from, asked as From when? in their dialogs.

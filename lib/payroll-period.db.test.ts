@@ -235,6 +235,12 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
         await expect(SettlementService.attendanceAfterClose("c1", "e1", 2026, 11, "2026-11-26")).rejects.toThrow("ATTENDANCE_PENDING")
         expect(await SettlementService.attendanceAfterClose("c1", "e1", 2026, 11, "2026-11-24")).toBe(0)
         await db.query(`UPDATE "AttendanceDay" SET "overtimeStatus" = $1 WHERE "userId" = 'e1' AND date = '2026-11-25'`, [overtime])
+        // A task check-in on the 25th still waiting for its reviewer, before that day's first scan, the same (after #487).
+        await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", comments, "updatedAt", "createdAt") VALUES
+            ('tc1', 'Count the stock', 'Made up', 'IN_PROGRESS', now(), 'c1', $1::jsonb, now(), now())`,
+            [JSON.stringify([{ type: "LOCATION_ADDED", date: "2026-11-25T02:00:00.000Z", authorId: "e1", attendance: true }])])
+        await expect(SettlementService.attendanceAfterClose("c1", "e1", 2026, 11, "2026-11-26")).rejects.toThrow("ATTENDANCE_PENDING")
+        await db.query(`DELETE FROM "Task" WHERE id = 'tc1'`)
         // A mission on the 26th still to decide, the same.
         await db.query(`INSERT INTO "MissionRequest"(id, "companyId", "userId", kind, "startDate", "endDate", reason) VALUES ('m1', 'c1', 'e1', 'DAYS', '2026-11-26', '2026-11-26', 'A visit')`)
         await expect(SettlementService.attendanceAfterClose("c1", "e1", 2026, 11, "2026-11-26")).rejects.toThrow("ATTENDANCE_PENDING")

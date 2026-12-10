@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { renderNotice, noticeDate, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
+import { renderNotice, noticeDate, noticeTime, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
 import { englishNotice, noticeRow } from "./notice-row"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -17,6 +17,15 @@ describe("a notification's message, in either language", () => {
         expect(noticeDate("en")("2026-12-05T00:00:00.000Z")).toBe("05/12/2026")
         // The day it was sent for, wherever it's read: 5 Dec at 23:30 in UTC is 5 Dec.
         expect(noticeDate("en")("2026-12-05T23:30:00.000Z")).toBe("05/12/2026")
+    })
+
+    it("writes a time of day as it was on the clock, in Arabic digits in Arabic (after #487)", () => {
+        expect(noticeTime("ar")("09:30")).toBe("٠٩:٣٠")
+        expect(noticeTime("en")("09:30")).toBe("09:30")
+        const counted: NoticeText = { key: "notice_task_check_in_counted", params: { title: "Count the stock", date: day("2026-12-05"), time: { time: "09:30" } } }
+        expect(renderNotice(counted, tAr, noticeDate("ar"), noticeTime("ar"))).toContain("الساعة ٠٩:٣٠")
+        expect(renderNotice(counted, tAr, noticeDate("ar"), noticeTime("ar"))).not.toMatch(/[0-9]/)
+        expect(englishNotice(counted)).toBe(`Your check-in on "Count the stock" counted as your attendance on ${d("2026-12-05")}, at 09:30.`)
     })
 
     it("fills in names, numbers, dates and labels", () => {
