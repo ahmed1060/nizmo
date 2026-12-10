@@ -4290,6 +4290,25 @@ Edit clients without it can edit a client but never sees the picker.
 5. **Words.** Both in English and Arabic, in sentence case, on the Roles
    screen and in the access report.
 6. **Order:** after the Codex PRs now open are reviewed.
+### 7.40 Summary cards for My Costs → Task Costs (Approved)
+
+On 7 December, the owner shared two photos of My Costs. Expenses shows two
+summary cards above its list. Task Costs shows the individual entries and
+their payment status. Add the same two-card layout above the Task Costs list
+so employees can see what they are still owed at a glance.
+
+1. **Still to be reimbursed (لم يُرد بعد).** Sum the employee's remaining
+   unpaid amounts across all pages in their company. Subtract amounts already
+   covered by a cash advance and exclude amounts already reimbursed.
+2. **Task costs recorded this month (تكاليف المهام المسجلة هذا الشهر).**
+   Sum the original cost amounts by entry date in the company's time zone.
+   Task payments store each member's current payment status and lack a
+   dated reimbursement amount for every entry.
+3. Reuse the Expenses cards and currency formatting in Arabic and English.
+   Check mobile and right-to-left layout, zero totals, multiple list pages,
+   and task costs covered partly or fully by a cash advance.
+
+Deliver in a separate preview PR.
 
 ## Not here
 

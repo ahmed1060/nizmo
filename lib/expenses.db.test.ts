@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "./permissions/test-actors"
 import { EXPENSE_PAGE } from "./expenses"
+import { startOfMonthIn } from "./time"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md §5.5,
@@ -643,22 +644,37 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             }
         })
 
-        it("My costs' task costs: one custody paid all of is paid; one it paid part of waits for the rest (Codex on PR 460)", async () => {
-            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt") VALUES ('k-custody', 'Courier run', 'Made up', 'COMPLETED', now(), 'c1', now())`)
-            await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "fromAdvance") VALUES ('tc-all', 'k-custody', 'e2', 40, 40), ('tc-part', 'k-custody', 'e2', 50, 20)`)
+        it("totals My costs across pages, by employee, company, and the company's month", async () => {
+            const monthStart = startOfMonthIn(new Date(), "Africa/Cairo")
+            await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "updatedAt", "memberPaymentStatus") VALUES
+                ('k-custody', 'Courier run', 'Made up', 'COMPLETED', now(), 'c1', now(), NULL),
+                ('k-paid', 'Paid run', 'Made up', 'COMPLETED', now(), 'c1', now(), '{"e2":"PAID"}'),
+                ('k-other-company', 'Other company', 'Made up', 'COMPLETED', now(), 'c2', now(), '{}')`)
             try {
+                await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "fromAdvance", "createdAt") VALUES
+                    ('tc-all', 'k-custody', 'e2', 40, 40, $1),
+                    ('tc-part', 'k-custody', 'e2', 50.12, 20, $1),
+                    ('tc-paid', 'k-paid', 'e2', 15.08, 0, $1),
+                    ('tc-other-person', 'k-custody', 'e1', 60, 0, $1),
+                    ('tc-other-company', 'k-other-company', 'e2', 70, 0, $1),
+                    ('tc-before-month', 'k-custody', 'e2', 1.05, 0, $1::timestamp - interval '1 millisecond')`, [monthStart.toISOString()])
                 const { rows } = await Expenses.ownTaskCosts(EMAN, {})
                 expect(rows.find(c => c.id === "tc-all")).toMatchObject({ paid: true })
                 expect(rows.find(c => c.id === "tc-part")).toMatchObject({ paid: false })
+                expect(rows.find(c => c.id === "tc-paid")).toMatchObject({ paid: true })
                 // A page at a time: 55 more, older, past the first page.
                 await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "createdAt") SELECT 'tc-bulk-' || n, 'k-custody', 'e2', 5, now() - interval '300 days' + n * interval '1 minute' FROM generate_series(1, 55) n`)
                 const firstCosts = await Expenses.ownTaskCosts(EMAN, {})
                 expect(firstCosts.rows).toHaveLength(EXPENSE_PAGE)
+                expect(firstCosts.totals).toEqual({ outstanding: "306.17", recordedThisMonth: "105.20" })
                 const lastCosts = await Expenses.ownTaskCosts(EMAN, { page: firstCosts.pages })
                 expect(firstCosts.pages).toBeGreaterThan(1)
                 expect(lastCosts.rows.length).toBe(firstCosts.total - EXPENSE_PAGE * (firstCosts.pages - 1))
+                expect(lastCosts.totals).toEqual(firstCosts.totals)
+                expect((await Expenses.ownTaskCosts(ESSAM)).totals).toEqual({ outstanding: "0.00", recordedThisMonth: "0.00" })
+                expect((await Expenses.ownTaskCosts(SUPER)).totals).toEqual({ outstanding: "0.00", recordedThisMonth: "0.00" })
             } finally {
-                await db.query(`DELETE FROM "Task" WHERE id = 'k-custody'`)
+                await db.query(`DELETE FROM "Task" WHERE id IN ('k-custody', 'k-paid', 'k-other-company')`)
             }
         })
 

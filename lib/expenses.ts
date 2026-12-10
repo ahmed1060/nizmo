@@ -308,12 +308,13 @@ export type ExpensePage = {
     persons: { id: string; name: string }[]
 }
 
-/** A page of My costs' task costs, with what's owed and paid across them all. */
+/** A page of My costs' task costs, with totals across every page. */
 export type OwnTaskCostPage = {
     rows: OwnTaskCost[]
     total: number
     pages: number
     page: number
+    totals: { outstanding: string; recordedThisMonth: string }
 }
 
 /**
