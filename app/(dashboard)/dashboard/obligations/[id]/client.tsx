@@ -73,7 +73,7 @@ export function ObligationNotFound() {
  * An obligation's page (DESIGN.md §5.5): its header, with its status and a
  * manager's decision; its details; its files; and what its assignee hands in.
  */
-export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false, mayEditDetails = false, editChanged = false }: {
+export default function ObligationDetailClient({ obligation, now, userRole, userId, userName, creator, creatorUnknown, rating = null, comments = null, history = null, moreTimeAsked = false, mayEditDetails = false, editNote = null }: {
     obligation: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -92,7 +92,8 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
     /** Whether one of this person's requests for more time on it waits (LATER_CHANGES_PLAN.md §7.34, 34b-1). */
     moreTimeAsked?: boolean
     mayEditDetails?: boolean
-    editChanged?: boolean
+    /** Why the edit page sent it back: changed meanwhile, or decided and closed to edits. */
+    editNote?: 'changed' | 'closed' | null
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -451,7 +452,7 @@ export default function ObligationDetailClient({ obligation, now, userRole, user
             />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
-            {editChanged && <p className="ui-hint" role="status">{t('obligation_edit_changed')}</p>}
+            {editNote && <p className="ui-hint" role="status">{t(editNote === 'closed' ? 'obligation_edit_closed' : 'obligation_edit_changed')}</p>}
             <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
 
             {/* Someone it's for was deleted: a manager settles it. */}

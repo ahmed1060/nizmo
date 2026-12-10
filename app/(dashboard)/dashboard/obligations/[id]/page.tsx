@@ -83,7 +83,9 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
 
     // eslint-disable-next-line react-hooks/purity -- server-rendered once per request
     const now = Date.now()
-    const editChanged = (await props.searchParams)?.edit === "changed"
+    // Why the edit page sent it back here: changed meanwhile, or decided (review on PR 490).
+    const editParam = (await props.searchParams)?.edit
+    const editNote = editParam === "changed" || editParam === "closed" ? editParam : null
     return <ObligationDetailClient
         obligation={obligation}
         now={now}
@@ -102,6 +104,6 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
         history={await ObligationHistoryService.list(obligation.id, session).catch(() => null)}
         moreTimeAsked={moreTimeAsked}
         mayEditDetails={!!session && obligationDetailsEditable(obligation.status) && canEditObligationDetails(session.user, obligation)}
-        editChanged={editChanged}
+        editNote={editNote}
     />
 }

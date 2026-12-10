@@ -185,7 +185,8 @@ export default function ObligationForm({ initial: latest }: { initial?: InitialO
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))
                 if (initial && res.status === 409) {
-                    router.replace(`${back}?edit=changed`)
+                    // Decided meanwhile, it's closed to edits; otherwise someone changed it (review on PR 490).
+                    router.replace(`${back}?edit=${data.code === 'OBLIGATION_DETAILS_LOCKED' ? 'closed' : 'changed'}`)
                     router.refresh()
                     return
                 }

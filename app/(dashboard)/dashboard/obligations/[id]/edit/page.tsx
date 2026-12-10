@@ -30,7 +30,7 @@ export default async function EditObligationPage({ params }: { params: Promise<{
     })
     if (!item) notFound()
     if (!canEditObligationDetails(user, item)) return <AccessDenied />
-    if (!obligationDetailsEditable(item.status)) redirect(`/dashboard/obligations/${id}?edit=changed`)
+    if (!obligationDetailsEditable(item.status)) redirect(`/dashboard/obligations/${id}?edit=closed`)
 
     const seesClients = can(user, "clients.view")
     const locale = resolveLocale((await cookies()).get("NEXT_LOCALE")?.value, (await headers()).get("accept-language"))

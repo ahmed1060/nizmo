@@ -1439,6 +1439,7 @@ export const ar = {
         obligation_edit_description_validation: "يجب أن يكون الوصف بين ١٠ و١٬٠٠٠ حرف",
         obligation_edit_difficulty_validation: "يجب أن تكون الصعوبة عددًا صحيحًا من ٠ إلى ١٠",
         obligation_edit_changed: "لم يُحفظ التعديل لأن الالتزام تغيّر. تظهر أدناه النسخة الحالية.",
+        obligation_edit_closed: "لا يمكن تعديل هذا الالتزام بعد البتّ فيه.",
         obligation_description_validation: "يجب أن يكون الوصف بين ١٠ و ٥٠٠ حرف",
         back_to_sections: "العودة إلى الأقسام",
         add_note_button: "إضافة ملاحظة",

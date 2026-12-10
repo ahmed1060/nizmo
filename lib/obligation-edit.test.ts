@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { readFileSync } from "node:fs"
 import { canEditObligationDetails, obligationDetailsEditable } from "./obligation-edit"
 import { editObligationDetailsSchema } from "./validations/obligation.schema"
 import { encodeGrants } from "./permissions/grants"
@@ -31,5 +32,20 @@ describe("editing an obligation's details", () => {
         expect(editObligationDetailsSchema.safeParse({ ...input, status: "APPROVED" }).success).toBe(false)
         expect(editObligationDetailsSchema.safeParse({ ...input, assigneeIds: ["e1"] }).success).toBe(false)
         expect(editObligationDetailsSchema.safeParse({ ...input, updatedAt: undefined }).success).toBe(false)
+    })
+
+    it("says a decided one can't be edited, not that an edit wasn't saved, when nothing was sent (review on PR 490)", () => {
+        const editPage = readFileSync("app/(dashboard)/dashboard/obligations/[id]/edit/page.tsx", "utf8")
+        const page = readFileSync("app/(dashboard)/dashboard/obligations/[id]/page.tsx", "utf8")
+        const view = readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8")
+        const form = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
+        // Opened by its link once decided: nothing was edited.
+        expect(editPage).toContain("redirect(`/dashboard/obligations/${id}?edit=closed`)")
+        expect(editPage).not.toContain("?edit=changed")
+        // Decided while the form was open: the save was refused because it's closed.
+        expect(form).toContain("data.code === 'OBLIGATION_DETAILS_LOCKED' ? 'closed' : 'changed'")
+        // Each note says what happened.
+        expect(page).toMatch(/editParam === "changed" \|\| editParam === "closed"/)
+        expect(view).toContain("t(editNote === 'closed' ? 'obligation_edit_closed' : 'obligation_edit_changed')")
     })
 })
