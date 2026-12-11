@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker, Select, TextArea, TextInput } from '@/components/ui'
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, heldPartKey, partsToPick, refusalText, settlementBalanceAfter, signedAmount, todayHere, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, purposeFor, heldPartKey, partsToPick, refusalText, settlementBalanceAfter, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
 import { clientName } from '@/lib/client-list'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
@@ -65,7 +65,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     // What the company owes them, offered with the advance (CLIENTS_PLAN.md §7.3): asked for as it opens.
     const [payOwed, setPayOwed] = useState<'yes' | 'no'>('no')
     // What it's for, an advance given (§7.9), or which part a return or a correction is on.
-    const [forKind, setForKind] = useState<'any' | 'task' | 'client'>('any')
+    const [forPicked, setForKind] = useState<'any' | 'task' | 'client'>('any')
     const [forId, setForId] = useState('')
     const [from, setFrom] = useState('')
     // The part picked, as it was when picked: still listed, holding nothing, should it go while this is open.
@@ -74,8 +74,11 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     useLive('advances', () => { void refreshAbout() })
     const owed = kind === 'GIVEN' ? about?.data?.owed ?? null : null
     const held = about?.data?.held ?? []
-    const { data: offered } = useSWR<{ data: { tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
+    const { data: offered } = useSWR<{ data: { on: boolean; tasks: { id: string; title: string }[]; clients: AdvanceClient[] } }>(
         person && kind === 'GIVEN' ? `/api/cash-advances/${encodeURIComponent(person.id)}/purposes` : null, fetcher)
+    // For a task or a client only while the company has that on (LATER_CHANGES_PLAN.md §7.42): switched off
+    // while this is open, what was picked is dropped everywhere, balance, Save and what's sent (Codex on PR 523).
+    const forKind = purposeFor(offered?.data?.on, forPicked)
     // A part by its task's title or its client's name, in the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
     const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
     const choices = forKind === 'task'
@@ -203,7 +206,8 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                     { label: balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
                     ...(after !== null ? [{ label: t('advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
                 ]} />
-                {kind === 'GIVEN' && (
+                {/* Only while the company has custody for a task or a client on (LATER_CHANGES_PLAN.md §7.42). */}
+                {kind === 'GIVEN' && offered?.data?.on && (
                     <Choice
                         legend={t('advances_for')}
                         name="for"
@@ -212,7 +216,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                         options={[{ value: 'any', label: t('advances_for_any') }, { value: 'task', label: t('advances_for_task') }, { value: 'client', label: t('advances_for_client') }]}
                     />
                 )}
-                {kind === 'GIVEN' && forKind !== 'any' && (
+                {kind === 'GIVEN' && offered?.data?.on && forKind !== 'any' && (
                     choices.length > 0
                         ? <Field label={t(forKind === 'task' ? 'advances_pick_task' : 'advances_pick_client')} hint={t('advances_for_hint')}>{p => (
                             <Select {...p} name="forId" value={forId} onChange={e => setForId(e.target.value)} options={[{ value: '', label: t(forKind === 'task' ? 'advances_choose_task' : 'advances_choose_client') }, ...choices]} />

@@ -100,3 +100,14 @@ describe("cash advances", () => {
         })
     })
 })
+
+describe("what custody being given is for (LATER_CHANGES_PLAN.md §7.42)", () => {
+    it("is what was picked while custody for a task or a client is on, and running custody once it's off (Codex on PR 523)", async () => {
+        const { purposeFor } = await import("./cash-advances")
+        expect(purposeFor(true, "task")).toBe("task")
+        expect(purposeFor(true, "any")).toBe("any")
+        // Switched off while the dialog was open, or not answered yet: nothing hidden is sent.
+        expect(purposeFor(false, "client")).toBe("any")
+        expect(purposeFor(undefined, "task")).toBe("any")
+    })
+})

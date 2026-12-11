@@ -98,7 +98,7 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         }
         await db.query(WORK)
         await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "updatedAt") VALUES ('sa1', 'sa1@x', 'p', 'Sara', 'Admin', 'sa1', now())`)
-        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id = 'c1'`)
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesForPurposes" = true WHERE id = 'c1'`)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Tasks = (await import("@/lib/services/task.service")).TaskService

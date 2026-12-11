@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-10",
+        en: "Custody for a specific task or client is now a setting of its own, off unless it's turned on in Settings. While it's off, custody is given as running custody only, and it can't be turned off while anyone still has custody for a task or a client.",
+        ar: "أصبحت العهدة لمهمة بعينها أو لعميل بعينه إعدادًا مستقلًّا، موقوفًا ما لم يُشغَّل من الإعدادات. وما دام موقوفًا فلا تُعطى العهدة إلا عهدةً جارية، ولا يمكن إيقافه ما دامت لدى أحد عهدة لمهمة أو لعميل.",
+    },
+    {
+        on: "2026-12-10",
         en: "Paying back an expense from custody can take the balance below zero, and the dialog shows what's owed after it. Custody then shows what's owed separately, with Settle to record cash paid toward it, and a final settlement pays it too.",
         ar: "يمكن أن يُنزل ردّ المصروف من العهدة رصيدها إلى ما دون الصفر، ويعرض النموذج المبلغ المستحق بعده. ثم تعرض صفحة العهدة المبلغ المستحق على حدة، مع «تسوية» لتسجيل ما دُفع منه نقدًا، وتدفعه التسوية النهائية أيضًا.",
     },

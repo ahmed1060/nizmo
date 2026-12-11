@@ -57,7 +57,9 @@ export type CompanySettings = {
     /** Cash advances' switches, and what's held (CLIENTS_PLAN.md §7.6). */
     cashAdvancesAllowed?: boolean
     cashAdvancesOn?: boolean
+    cashAdvancesForPurposes?: boolean
     cashAdvancesHeld?: number
+    cashAdvancesForHeld?: number
     /**
      * Cost names only from the saved list (CLIENTS_PLAN.md §6.9): offered to
      * a company with the Costs module, with how many names its list holds.
@@ -189,7 +191,9 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                                 companyId={companyId}
                                 allowed={!!company.cashAdvancesAllowed}
                                 on={company.cashAdvancesOn ?? true}
+                                forPurposes={!!company.cashAdvancesForPurposes}
                                 held={company.cashAdvancesHeld ?? 0}
+                                heldForPurposes={company.cashAdvancesForHeld ?? 0}
                                 superAdmin={superAdmin}
                                 readOnly={readOnly}
                                 onSaved={onSaved}

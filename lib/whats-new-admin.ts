@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-10",
+        prs: [523],
+        en: "Custody for a task or a client (§7.42) is a company switch of its own, Company.cashAdvancesForPurposes, off for every company (production had none held for one). Off, Give custody hides For and the server refuses one for a task or a client (CASH_ADVANCE_FOR_OFF), read with the company held. It goes off only while nobody holds any for one (CASH_ADVANCES_PURPOSE_HELD), the company locked as for custody's own switch, and each change is in the company's audit log. One additive migration.",
+        ar: "العهدة لمهمة أو لعميل (§٧٫٤٢) مفتاح شركة مستقل Company.cashAdvancesForPurposes، موقوف لكل الشركات (ولم يكن في الإنتاج شيء منها قائمًا). وهو موقوف تُخفى «لأجل» في إعطاء العهدة ويرفض الخادم العهدة لمهمة أو لعميل (CASH_ADVANCE_FOR_OFF)، ويُقرأ والشركة محجوزة. ولا يُوقف إلا ما دام لا أحد لديه شيء منها (CASH_ADVANCES_PURPOSE_HELD)، والشركة مقفلة كما في مفتاح العهدة نفسه، وكل تغيير في سجل الشركة. ترحيل واحد إضافي.",
+    },
+    {
+        on: "2026-12-10",
         prs: [499],
         en: "Custody below zero (§7.42): Pay back can take running custody below zero against the balance it showed, refused as changed otherwise. New entry kind SETTLED, for cash paid toward it, idempotent on its id, with a check that it's positive and linked to nothing. Ending a contract with Payroll pays what's owed (the whole balance below zero) as its own line, custodyOwedAmount, and records it as SETTLED. Migrations add the kind, the check and the column; no data changes.",
         ar: "العهدة دون الصفر (§٧٫٤٢): يمكن لردّ المصروف أن يُنزل العهدة الجارية دون الصفر مقابل الرصيد المعروض، ويُرفض إن تغيّر. نوع قيد جديد SETTLED لما يُدفع منها نقدًا، لا يتكرر بمعرّفه، مع شرط أن يكون موجبًا وغير مرتبط بشيء. إنهاء العقد مع الرواتب يدفع المستحق (كامل الرصيد دون الصفر) في سطر خاص custodyOwedAmount ويسجّله SETTLED. الترحيلات تضيف النوع والشرط والعمود، دون تغيير في البيانات.",

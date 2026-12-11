@@ -25,13 +25,15 @@ const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.
 vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ exists: async () => ({ data: true }), remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
 
 const PEOPLE = `
-INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
+INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now()), ('c3', 'Three', now());
 INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId", "teamLeaderId") VALUES
  ('a1', 'a1@x', 'p', 'Amal', 'One', 'ADMIN', 2026, 'a1', 'c1', NULL),
  ('e1', 'e1@x', 'p', 'Ehab', 'One', 'EMPLOYEE', 2026, 'e1', 'c1', NULL),
  ('e2', 'e2@x', 'p', 'Eman', 'One', 'EMPLOYEE', 2026, 'e2', 'c1', NULL),
  ('e3', 'e3@x', 'p', 'Essam', 'One', 'EMPLOYEE', 2026, 'e3', 'c1', NULL),
- ('e9', 'e9@x', 'p', 'Ezz', 'Two', 'EMPLOYEE', 2026, 'e9', 'c2', NULL);
+ ('e9', 'e9@x', 'p', 'Ezz', 'Two', 'EMPLOYEE', 2026, 'e9', 'c2', NULL),
+ ('a3', 'a3@x', 'p', 'Amr', 'Three', 'ADMIN', 2026, 'a3', 'c3', NULL),
+ ('e7', 'e7@x', 'p', 'Eid', 'Three', 'EMPLOYEE', 2026, 'e7', 'c3', NULL);
 `
 // Nile Foods is One's client; Old Mill is archived; Delta is Two's. Ehab is
 // on the gate and the office, Eman on the shelves; the office is decided.
@@ -82,7 +84,7 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(WORK)
-        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id IN ('c1', 'c2')`)
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesForPurposes" = true WHERE id IN ('c1', 'c2')`)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Tasks = (await import("@/lib/services/task.service")).TaskService
@@ -257,6 +259,42 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
             await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'e1'`)
             await db.query(`UPDATE "Client" SET "nameAr" = NULL WHERE id = 'nile'`)
         }
+    })
+
+    it("is for a task or a client only while the company has that on, which goes off only once nobody has any (LATER_CHANGES_PLAN.md §7.42)", async () => {
+        const Companies = (await import("@/lib/services/company.service")).CompanyService
+        // Three: custody allowed, and nothing else changed.
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true WHERE id = 'c3'`)
+        await db.query(`INSERT INTO "Location"(id, "companyId", name, "isHq", latitude, longitude, "updatedAt") VALUES ('quay', 'c3', 'Quay', false, 31.18, 29.87, now())`)
+        await db.query(`INSERT INTO "Task"(id, title, description, status, deadline, "companyId", "locationId", "updatedAt") VALUES ('boat', 'Mend the boat', 'd', 'IN_PROGRESS', now() + interval '2 days', 'c3', 'quay', now())`)
+        await db.query(`INSERT INTO "_MultipleAssignees"("A", "B") VALUES ('boat', 'e7')`)
+        const amr = as({ id: "a3", role: "ADMIN", companyId: "c3", name: "Amr Three" })
+        const giveHere = (amount: number, more: Record<string, unknown> = {}) =>
+            Advances.record(amr, "e7", { kind: "GIVEN", amount, date: "2026-10-01", ...more })
+
+        // Off for a company to start: custody is given as running custody only.
+        expect((await db.query(`SELECT "cashAdvancesForPurposes" FROM "Company" WHERE id = 'c3'`)).rows).toEqual([{ cashAdvancesForPurposes: false }])
+        expect(await refusal(giveHere(100, { forTaskId: "boat" }))).toBe("CASH_ADVANCE_FOR_OFF")
+        expect(await refusal(giveHere(100))).toBe("recorded")
+        expect(await Advances.purposes(amr.user, "e7")).toEqual({ on: false, tasks: [], clients: [] })
+
+        // On: offered, and given for the task.
+        await Companies.update({ id: "c3", cashAdvancesForPurposes: true }, amr)
+        expect(await Advances.purposes(amr.user, "e7")).toEqual({ on: true, tasks: [{ id: "boat", title: "Mend the boat" }], clients: [] })
+        await giveHere(60, { forTaskId: "boat" })
+        expect(await Advances.heldForPurposesIn("c3")).toBe(60)
+
+        // Not off while anyone has custody for a task or a client.
+        expect(await refusal(Companies.update({ id: "c3", cashAdvancesForPurposes: false }, amr))).toBe("CASH_ADVANCES_PURPOSE_HELD")
+        expect((await db.query(`SELECT "cashAdvancesForPurposes" FROM "Company" WHERE id = 'c3'`)).rows).toEqual([{ cashAdvancesForPurposes: true }])
+
+        // Once it's returned it goes off, running custody stays, and the log says so.
+        await Advances.record(amr, "e7", { kind: "RETURNED", amount: 60, date: "2026-10-02", forTaskId: "boat" })
+        await Companies.update({ id: "c3", cashAdvancesForPurposes: false }, amr)
+        expect(await refusal(giveHere(10, { forTaskId: "boat" }))).toBe("CASH_ADVANCE_FOR_OFF")
+        expect(await refusal(giveHere(10))).toBe("recorded")
+        const { rows } = await db.query(`SELECT details FROM "AuditLog" WHERE action = 'UPDATE_COMPANY' AND "entityId" = 'c3' ORDER BY "createdAt"`)
+        expect(rows.map(r => r.details.cashAdvancesForPurposes)).toEqual([{ old: false, new: true }, { old: true, new: false }])
     })
 
     it("is refused by the database for a task and a client at once, or moved by nothing", async () => {

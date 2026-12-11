@@ -77,6 +77,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CASH_ADVANCE_MORE_THAN_HELD: { status: 409, message: "That's more than they hold." },
     CASH_ADVANCE_BELOW_ZERO: { status: 409, message: "That would take their balance below zero." },
     CASH_ADVANCE_FOR_INVALID: { status: 400, message: "That task or client can't be picked here." },
+    CASH_ADVANCE_FOR_OFF: { status: 409, message: "Custody for a task or a client is switched off, so this can only be given as running custody." },
+    CASH_ADVANCES_PURPOSE_HELD: { status: 409, message: "Custody for a task or a client can't be switched off while anyone has custody for one." },
     CASH_ADVANCE_NOT_ON_TASK: { status: 409, message: "Custody for a task goes only to someone on it." },
     CASH_ADVANCE_TASK_DONE: { status: 409, message: "That task is decided already, so no custody is given for it." },
     CASH_ADVANCE_CLIENT_ARCHIVED: { status: 409, message: "That client is archived, so no custody is given for them." },
