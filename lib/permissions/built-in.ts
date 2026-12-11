@@ -213,6 +213,9 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // Bill a client for a company expense, and approve it (§7.46).
         "client_expenses.record": "COMPANY",
         "client_expenses.approve": "COMPANY",
+        // Ask for a task, and approve what's asked (§7.50).
+        "task_requests.create": "OWN",
+        "task_requests.approve": "COMPANY",
 
         // Settings: the company's own settings, but only the tabs the Super
         // Admin chooses to show it, and none until they switch that on
@@ -318,6 +321,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // They ask for leave of their own, as they did before it was a
         // permission (UI_PLAN.md §2.3, part 2a).
         "dayoff.request": "OWN",
+        // Ask for a task, as anyone could send a General request (§7.50).
+        "task_requests.create": "OWN",
     },
     // Everyone reads and adds to the company's records, and adds names to
     // the saved lists (CLIENTS_PLAN.md §5.7).
@@ -329,6 +334,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "dayoff.request": "OWN",
         // And adds their own expenses, to be paid back (LATER_CHANGES_PLAN.md §7.25).
         "expenses.add_own": "OWN",
+        // Ask for a task, as anyone could send a General request (§7.50).
+        "task_requests.create": "OWN",
     },
 }
 

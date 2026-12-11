@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Task requests take the place of General requests: ask for a task with a title, a description and, if you like, a client, fees and expected cost. Whoever approves can change it, approve it or reject it with a reason, and you're told either way. An approved request opens the task form filled in, and the task links back to it. Every task now shows Fees and Expected cost for reference. General requests already sent stay readable.",
+        ar: "حلّت طلبات المهام محل الطلبات العامة: اطلب مهمة بعنوان ووصف، ويمكن إضافة عميل وأتعاب وتكلفة متوقعة. ويمكن لمن يعتمد الطلب أن يعدّله أو يعتمده أو يرفضه مع ذكر السبب، ويصلك إشعار في الحالتين. ويفتح الطلب المعتمد نموذج المهمة معبّأً، وترتبط المهمة به. وتظهر في كل مهمة الآن الأتعاب والتكلفة المتوقعة للاطلاع فقط. وتبقى الطلبات العامة المرسلة من قبل متاحة للقراءة.",
+    },
+    {
+        on: "2026-12-11",
         en: "A final settlement now includes the last month's bonuses and deductions, in days or EGP, each as a line of its own on End contract, the settlement statement and its email.",
         ar: "أصبحت التسوية النهائية تشمل مكافآت وخصومات الشهر الأخير، بالأيام أو بالجنيه المصري، ولكلٍّ منها سطر مستقل في إنهاء العقد وكشف التسوية ورسالتها.",
     },

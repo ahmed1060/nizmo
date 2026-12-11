@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [506],
+        en: "Task requests (§7.50): a TaskRequest table with RLS and live updates, and Task.fees and Task.expectedCost (reference only, 0 for existing tasks, kept on transfer). POST /api/requests now answers 410: General requests are closed to new ones and old ones stay readable. New permissions task_requests.create (115, own) and task_requests.approve (116, team or company), catalogue v29; the migration gives Create to every role and to every role template, and Approve, company-wide, to the built-in Admin role only.",
+        ar: "طلبات المهام (§٧٫٥٠): جدول TaskRequest مع RLS والتحديث المباشر، وحقلا Task.fees وTask.expectedCost (للاطلاع فقط، صفر للمهام الموجودة، ويُحتفظ بهما عند التحويل). يرد POST /api/requests الآن بـ٤١٠: أُغلقت الطلبات العامة أمام الجديد وتبقى القديمة متاحة للقراءة. صلاحيتان جديدتان task_requests.create (١١٥، شخصية) وtask_requests.approve (١١٦، للفريق أو للشركة)، والكتالوج v٢٩؛ ويعطي الترحيل «الإنشاء» لكل الأدوار ولكل قوالب الأدوار، و«الاعتماد» على مستوى الشركة لدور المدير المدمج فقط.",
+    },
+    {
+        on: "2026-12-11",
         prs: [530],
         en: "Final settlements take the leaving month's ACTIVE salary adjustments, days valued at the month-end rate as payslips value them, set against the paid payslip and inside the payroll deductions' base (§7.48). Migration 20270320000000_settlement_adjustments adds FinalSettlement.adjustments (JSONB, default [], with a list check) and FinalSettlement.carriedAmount (what the paid payslip had carried as PAYSLIP_CARRY, given back as far as the deductions made it); settlements made before keep none. SalaryService.applyAdjustment now takes the month lock for every source. Ending is refused with SETTLEMENT_ADJUSTMENTS_CHANGED when they change after End contract showed them.",
         ar: "تأخذ التسويات النهائية تعديلات الراتب السارية لشهر المغادرة، وتُقيَّم الأيام بأجر آخر الشهر كما في القسائم، وتُقابَل بالقسيمة المدفوعة وتدخل في وعاء استقطاعات الرواتب (§٧٫٤٨). ويضيف ترحيلٌ العمود FinalSettlement.adjustments ‏(JSONB، الافتراضي []، مع قيد القائمة) والعمود FinalSettlement.carriedAmount لما رحّلته القسيمة المدفوعة دَينًا، ولا شيء للتسويات السابقة. ويأخذ SalaryService.applyAdjustment قفل الشهر لكل مصدر. ويُرفض إنهاء العقد بالرمز SETTLEMENT_ADJUSTMENTS_CHANGED إذا تغيّرت بعد أن عرضها إنهاء العقد.",
