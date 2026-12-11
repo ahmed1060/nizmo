@@ -4556,6 +4556,30 @@ Asked for by the owner on 11 December, after #504 (§7.47).
   ending is refused and End contract works it out again, as for payroll
   deductions.
 
+### 7.50 Task requests in place of General requests (Decided)
+
+The owner's call on 11 December, reviewing PR 506 (Codex): General requests
+had been sent once and weren't used, so new ones are closed and a request for
+a task takes their place. Existing General requests stay readable.
+
+- **Asking:** whoever holds Create task requests (own) asks for a task: a
+  title, a description, and optionally a client, fees and expected cost.
+- **Deciding:** whoever holds Approve task requests, for their team or the
+  company, can change what was asked, approve it, or reject it with a reason.
+  The person who asked is told either way.
+- **Creating the task:** an approved request waits under Ready to create for
+  whoever may add tasks for it. The task form opens filled in from it; the
+  task is saved and linked to the request at once, so only one task comes of
+  it.
+- **Fees and Expected cost** on every task are for reference only and change
+  no total. Existing tasks start at zero; a transferred task keeps both.
+- **Who holds what when it ships:** Create task requests goes to every role,
+  as anyone could send a General request before. Approve task requests goes
+  to the built-in Admin role only, for the whole company; the owner gives it
+  to any other role in the role editor.
+- **Mockup:** the Task requests pages were built without one; they're on the
+  list for the mockup review once the plan is done.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5919,3 +5943,4 @@ Asked for by the owner on 11 December, after #504 (§7.47).
 - **2026-12-11:** §7.47 added, after reviewing #504 (the owner asked): bonuses and deductions in days or a fixed EGP amount, as #504 built them; the amount type as radio buttons; every notice's numbers in Arabic digits in Arabic; both What's new lists. A final settlement taking the month's bonuses and deductions follows in its own PR.
 - **2026-12-11:** §7.48 added (the owner asked, under #504): a final settlement takes the leaving month's bonuses and deductions, in days or EGP, as its payslip would, set against what that payslip paid; each is a line on End contract, the statement and its email, and ending is refused if they changed meanwhile.
 - **2026-12-11:** §7.48 after Codex's review of #530: what the month's paid payslip already carried as a debt is given back, as far as the month's deductions made it, so it isn't owed twice; an owner's month ignores its adjustments when ending too; every adjustment, a task penalty or a day off taken from salary included, takes the month's payroll lock, so none slips past a settlement.
+- **2026-12-11:** §7.50 added (the owner decided, reviewing #506): task requests take the place of General requests, which are closed to new ones; Create task requests goes to every role and Approve task requests to the built-in Admin role only.
