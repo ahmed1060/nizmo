@@ -335,6 +335,7 @@ model Company {
   /// once this has moved.
   usernameNext         Int                       @default(0)
   cashAdvanceEntries   CashAdvanceEntry[]
+  cashAccounts         CashAccount[]
   payrollRuns          PayrollRun[]
   /// Income tax, social insurance and its own (LATER_CHANGES_PLAN.md §7.12, PR 440).
   payrollDeductions    PayrollDeduction[]
@@ -2449,6 +2450,11 @@ model CashAdvanceEntry {
   /// Passed on with a transfer (§7.9, 7h): who it came from, or went to, by
   /// name then. A user, so no relation.
   counterpartName String?
+  fundingKey       String?  @unique
+  fundingSignature String?
+  fundingSource    String?
+  transferTitle    String?
+  fundingReversedAt DateTime?
   createdAt      DateTime             @default(now())
   company        Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -2466,6 +2472,59 @@ model CashAdvanceEntry {
   @@index([taskId])
   @@index([forTaskId])
   @@index([forClientId])
+}
+
+model CashAccount {
+  id        String @id @default(uuid())
+  companyId String
+  name      String
+  balance   Decimal @default(0) @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  roles     CashAccountRole[]
+  movements CashAccountMovement[]
+
+  @@unique([companyId, name])
+}
+
+model CashAccountRole {
+  accountId String
+  roleId    String
+  account   CashAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  role      Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, roleId])
+  @@index([roleId])
+}
+
+enum CashAccountMovementKind {
+  OPENING
+  TOP_UP
+  ADJUSTMENT
+  CUSTODY
+  REVERSAL
+}
+
+model CashAccountMovement {
+  id            String @id @default(uuid())
+  sequence      Int @unique @default(autoincrement())
+  accountId     String
+  kind          CashAccountMovementKind
+  title         String
+  amount        Decimal @db.Decimal(12, 2)
+  balanceAfter  Decimal @db.Decimal(12, 2)
+  recorderId    String
+  recorderName  String?
+  recipientId   String?
+  recipientName String?
+  custodyEntryId String? @unique
+  reversesId    String? @unique
+  createdAt     DateTime @default(now())
+  account       CashAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  reverses      CashAccountMovement? @relation("CashAccountReversal", fields: [reversesId], references: [id], onDelete: NoAction)
+  reversal      CashAccountMovement? @relation("CashAccountReversal")
+
+  @@index([accountId, sequence])
 }
 
 enum CashAdvanceEntryKind {
@@ -2520,6 +2579,7 @@ model Role {
   version              Int                 @default(1)
   /// The template it was copied from — informational, never a live link.
   copiedFromTemplateId String?
+  cashAccounts         CashAccountRole[]
   grants               RoleGrant[]
   users                User[]
   requests             RoleRequest[]

@@ -205,6 +205,9 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // are by step 7's third PR, once this release's role editor is live.
         "cash_advances.view": "COMPANY",
         "cash_advances.give": "COMPANY",
+        "cash_advances.hold": "OWN",
+        "cash_accounts.use": "COMPANY",
+        "cash_accounts.manage": "COMPANY",
         // Expenses, a cost with no task (LATER_CHANGES_PLAN.md §7.25): an
         // Admin adds their own, and approves and pays back their company's.
         "expenses.add_own": "OWN",
@@ -323,6 +326,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "dayoff.request": "OWN",
         // Ask for a task, as anyone could send a General request (§7.50).
         "task_requests.create": "OWN",
+        "cash_advances.hold": "OWN",
     },
     // Everyone reads and adds to the company's records, and adds names to
     // the saved lists (CLIENTS_PLAN.md §5.7).
@@ -336,6 +340,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "expenses.add_own": "OWN",
         // Ask for a task, as anyone could send a General request (§7.50).
         "task_requests.create": "OWN",
+        "cash_advances.hold": "OWN",
     },
 }
 

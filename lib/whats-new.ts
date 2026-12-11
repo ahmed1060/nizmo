@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Custody is paid from somewhere: Give custody asks to pay from a cash account or from your own custody, and shows what's left after it. Cash accounts keep their balance and every movement, and a transfer made by mistake can be reversed. Only people whose role has Hold custody can be given custody.",
+        ar: "أصبحت العهدة تُدفع من مصدر: يسأل إعطاء العهدة عن الدفع من حساب نقدي أو من عهدتك، ويعرض الرصيد بعد الدفع. تحتفظ الحسابات النقدية برصيدها وبكل حركة، ويمكن عكس تحويل تم بالخطأ. ولا يُعطى العهدة إلا من يملك دوره صلاحية حمل العهدة.",
+    },
+    {
+        on: "2026-12-11",
         en: "Task requests take the place of General requests: ask for a task with a title, a description and, if you like, a client, fees and expected cost. Whoever approves can change it, approve it or reject it with a reason, and you're told either way. An approved request opens the task form filled in, and the task links back to it. Every task now shows Fees and Expected cost for reference. General requests already sent stay readable.",
         ar: "حلّت طلبات المهام محل الطلبات العامة: اطلب مهمة بعنوان ووصف، ويمكن إضافة عميل وأتعاب وتكلفة متوقعة. ويمكن لمن يعتمد الطلب أن يعدّله أو يعتمده أو يرفضه مع ذكر السبب، ويصلك إشعار في الحالتين. ويفتح الطلب المعتمد نموذج المهمة معبّأً، وترتبط المهمة به. وتظهر في كل مهمة الآن الأتعاب والتكلفة المتوقعة للاطلاع فقط. وتبقى الطلبات العامة المرسلة من قبل متاحة للقراءة.",
     },

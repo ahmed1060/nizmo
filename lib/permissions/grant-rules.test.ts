@@ -62,7 +62,7 @@ describe("covers — you can only hand out what you hold", () => {
         expect(isPersonal("expenses.add_own")).toBe(true)
         // Nor asking for more time on one's own obligation (§7.34, 34b-1).
         expect(isPersonal("obligations.ask_time")).toBe(true)
-        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["task_requests.create", "tasks.ask_time", "obligations.ask_time", "expenses.add_own", "dayoff.request"])
+        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["task_requests.create", "tasks.ask_time", "obligations.ask_time", "cash_advances.hold", "expenses.add_own", "dayoff.request"])
         // And a personal one is offered only at Own: it reaches nobody else.
         for (const p of ALL_PERMISSIONS.filter(isPersonal)) expect(PERMISSIONS[p].scopes, p).toEqual(["OWN"])
     })

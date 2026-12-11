@@ -156,11 +156,12 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             const { rows: [employeeRole] } = await db.query(`SELECT version FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'`)
             // Once for the renaming, once more for 5b's lists.add (CLIENTS_PLAN.md §5.10),
             // once for 2b's dayoff.request (UI_PLAN.md §2.3), once for expenses.add_own
-            // (LATER_CHANGES_PLAN.md §7.25), and once for task_requests.create (§7.50).
-            expect(employeeRole.version).toBe(6)
+            // (LATER_CHANGES_PLAN.md §7.25), once for task_requests.create (§7.50), and once
+            // for cash_advances.hold (§7.51).
+            expect(employeeRole.version).toBe(7)
             const { rows: [template] } = await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't'`)
             // With Add own expenses and Create task requests, which later migrations give every template (LATER_CHANGES_PLAN.md §7.25, §7.50).
-            expect(template.grants).toEqual([{ permission: "tasks.view", scope: "TEAM" }, { permission: "records.delete", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" }, { permission: "task_requests.create", scope: "OWN" }])
+            expect(template.grants).toEqual([{ permission: "tasks.view", scope: "TEAM" }, { permission: "records.delete", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" }, { permission: "task_requests.create", scope: "OWN" }, { permission: "cash_advances.hold", scope: "OWN" }])
         })
 
         it("moves a company's own name and icon for the section to Records", async () => {
@@ -174,12 +175,12 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             // for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3), and Add
             // own expenses and Create task requests, which later migrations give every role
             // (LATER_CHANGES_PLAN.md §7.25, §7.50). And clients.manage written as its parts since PR 385.
-            expect(await grants(`r.id = 'r-0b'`)).toEqual(["client_expenses.record COMPANY", "clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY", "dayoff.request OWN", "expenses.add_own OWN", "lists.add COMPANY", "task_requests.create OWN", "tasks.view TEAM"])
+            expect(await grants(`r.id = 'r-0b'`)).toEqual(["cash_advances.hold OWN", "client_expenses.record COMPANY", "clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY", "dayoff.request OWN", "expenses.add_own OWN", "lists.add COMPANY", "task_requests.create OWN", "tasks.view TEAM"])
             // The built-in roles the roles migration seeded with vendors.*.
             expect(await grants(`r."companyId" = 'c1' AND r."builtIn" = 'ADMIN' AND g.permission LIKE 'clients.%'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY"])
             const { rows: [template] } = await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't-0b'`)
             expect([...template.grants].sort((a: { permission: string }, b: { permission: string }) => a.permission.localeCompare(b.permission))).toEqual([
-                { permission: "client_expenses.record", scope: "COMPANY" },
+                { permission: "cash_advances.hold", scope: "OWN" }, { permission: "client_expenses.record", scope: "COMPANY" },
                 { permission: "clients.create", scope: "COMPANY" }, { permission: "clients.delete", scope: "COMPANY" }, { permission: "clients.edit", scope: "COMPANY" },
                 { permission: "clients.view", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" },
                 { permission: "task_requests.create", scope: "OWN" }, { permission: "tasks.view", scope: "TEAM" },

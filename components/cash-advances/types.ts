@@ -39,6 +39,9 @@ export type AdvanceEntry = {
     partGone: boolean
     /** Passed on with a transfer: who it went to, or came from (§7.9, 7h). */
     counterpartName: string | null
+    fundingSource?: string | null
+    transferTitle?: string | null
+    fundingReversedAt?: string | null
 }
 
 /** What a person holds for one task or one client (§7.9). */

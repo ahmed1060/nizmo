@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [507],
+        en: "Cash accounts and Hold custody (§7.51): CashAccount, CashAccountRole and CashAccountMovement tables with RLS and live updates, and funding columns on CashAdvanceEntry (20270310000000_cash_accounts). New permissions cash_accounts.use (117), cash_accounts.manage (118) and cash_advances.hold (119, own); 20270322000000_cash_account_permissions gives Hold custody to every role and template, and both cash account ones to each built-in Admin role, for the company. A reversal is refused once the person no longer holds the amount.",
+        ar: "الحسابات النقدية وصلاحية حمل العهدة (§٧٫٥١): جداول CashAccount وCashAccountRole وCashAccountMovement مع RLS والتحديث المباشر، وأعمدة مصدر الدفع في CashAdvanceEntry. صلاحيات جديدة: cash_accounts.use (١١٧) وcash_accounts.manage (١١٨) وcash_advances.hold (١١٩، لنفسه)؛ ويعطي ترحيلها صلاحية حمل العهدة لكل دور وقالب، وصلاحيتي الحسابات النقدية لدور المدير المدمج في كل شركة، على مستوى الشركة. ويُرفض عكس التحويل إذا لم يعد الشخص يحمل المبلغ.",
+    },
+    {
+        on: "2026-12-11",
         prs: [506],
         en: "Task requests (§7.50): a TaskRequest table with RLS and live updates, and Task.fees and Task.expectedCost (reference only, 0 for existing tasks, kept on transfer). POST /api/requests now answers 410: General requests are closed to new ones and old ones stay readable. New permissions task_requests.create (115, own) and task_requests.approve (116, team or company), catalogue v29; the migration gives Create to every role and to every role template, and Approve, company-wide, to the built-in Admin role only.",
         ar: "طلبات المهام (§٧٫٥٠): جدول TaskRequest مع RLS والتحديث المباشر، وحقلا Task.fees وTask.expectedCost (للاطلاع فقط، صفر للمهام الموجودة، ويُحتفظ بهما عند التحويل). يرد POST /api/requests الآن بـ٤١٠: أُغلقت الطلبات العامة أمام الجديد وتبقى القديمة متاحة للقراءة. صلاحيتان جديدتان task_requests.create (١١٥، شخصية) وtask_requests.approve (١١٦، للفريق أو للشركة)، والكتالوج v٢٩؛ ويعطي الترحيل «الإنشاء» لكل الأدوار ولكل قوالب الأدوار، و«الاعتماد» على مستوى الشركة لدور المدير المدمج فقط.",

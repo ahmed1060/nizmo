@@ -250,6 +250,8 @@ const CLIENT_EXPENSES = "20270318000000_client_expenses"
 const CLIENT_EXPENSE_PERMISSIONS = "20270318000003_client_expense_permissions"
 // Create task requests for every role, Approve task requests for the built-in Admin (§7.50).
 const TASK_REQUEST_PERMISSIONS = "20270321000001_task_request_permissions"
+// Hold custody for every role, Use and Manage cash accounts for the built-in Admin (§7.51).
+const CASH_ACCOUNT_PERMISSIONS = "20270322000000_cash_account_permissions"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -359,6 +361,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(CLIENT_EXPENSES).split(';')[0])
         await db.query(sql(CLIENT_EXPENSE_PERMISSIONS))
         await db.query(sql(TASK_REQUEST_PERMISSIONS))
+        await db.query(sql(CASH_ACCOUNT_PERMISSIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -451,8 +454,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for every built-in role: expenses.* (LATER_CHANGES_PLAN.md §7.25, step 25a).
             // And one for the Admin and Team Leader roles: client_expenses.* (LATER_CHANGES_PLAN.md §7.46).
             // And one for every built-in role: task_requests.* (LATER_CHANGES_PLAN.md §7.50).
+            // And one for every built-in role: cash_advances.hold and cash_accounts.* (§7.51).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 24, TEAM_LEADER: 10, EMPLOYEE: 6 } as Record<string, number>
+            const version = { ADMIN: 25, TEAM_LEADER: 11, EMPLOYEE: 7 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([

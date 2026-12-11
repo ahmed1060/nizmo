@@ -85,7 +85,7 @@ describe.skipIf(!ADMIN_URL)("Ask for leave for the companies already there, in P
         expect((await asking()).filter(r => !r.builtIn).map(r => r.id).sort()).toEqual(["own-deputy", "own-desk", "own-hr", "own-stores"])
         // Not Add own expenses either, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25),
         // nor Create task requests, which another does (§7.50).
-        const held = (await db.query(`SELECT "roleId", permission FROM "RoleGrant" WHERE "roleId" IN ('own-desk', 'own-hr') AND permission NOT IN ('dayoff.request', 'expenses.add_own', 'task_requests.create') ORDER BY 1`)).rows
+        const held = (await db.query(`SELECT "roleId", permission FROM "RoleGrant" WHERE "roleId" IN ('own-desk', 'own-hr') AND permission NOT IN ('dayoff.request', 'expenses.add_own', 'task_requests.create', 'cash_advances.hold') ORDER BY 1`)).rows
         expect(held).toEqual([{ roleId: "own-desk", permission: "tasks.view" }, { roleId: "own-hr", permission: "dayoff.view" }])
     })
 

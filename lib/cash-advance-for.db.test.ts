@@ -276,11 +276,12 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
         expect((await db.query(`SELECT "cashAdvancesForPurposes" FROM "Company" WHERE id = 'c3'`)).rows).toEqual([{ cashAdvancesForPurposes: false }])
         expect(await refusal(giveHere(100, { forTaskId: "boat" }))).toBe("CASH_ADVANCE_FOR_OFF")
         expect(await refusal(giveHere(100))).toBe("recorded")
-        expect(await Advances.purposes(amr.user, "e7")).toEqual({ on: false, tasks: [], clients: [] })
+        // Beside where it can be paid from and whether they may hold custody (LATER_CHANGES_PLAN.md §7.51).
+        expect(await Advances.purposes(amr.user, "e7")).toMatchObject({ on: false, tasks: [], clients: [] })
 
         // On: offered, and given for the task.
         await Companies.update({ id: "c3", cashAdvancesForPurposes: true }, amr)
-        expect(await Advances.purposes(amr.user, "e7")).toEqual({ on: true, tasks: [{ id: "boat", title: "Mend the boat" }], clients: [] })
+        expect(await Advances.purposes(amr.user, "e7")).toMatchObject({ on: true, tasks: [{ id: "boat", title: "Mend the boat" }], clients: [] })
         await giveHere(60, { forTaskId: "boat" })
         expect(await Advances.heldForPurposesIn("c3")).toBe(60)
 

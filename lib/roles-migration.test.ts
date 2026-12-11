@@ -144,6 +144,16 @@ const TASK_REQUEST_PERMISSIONS = (() => {
     return true
 })()
 
+// And Hold custody, Use and Manage cash accounts (LATER_CHANGES_PLAN.md §7.51):
+// Hold custody to every role for its own, the cash account ones to the
+// built-in Admin role only, for the whole company. Its SQL is checked to say so.
+const CASH_ACCOUNT_PERMISSIONS = (() => {
+    const sql = readFileSync("prisma/migrations/20270322000000_cash_account_permissions/migration.sql", "utf8")
+    for (const piece of ["'cash_advances.hold', 'OWN'", "('cash_accounts.use'), ('cash_accounts.manage')", "'COMPANY'", `WHERE r."builtIn" = 'ADMIN'`])
+        if (!sql.includes(piece)) throw new Error(`the cash account grant doesn't name ${piece}`)
+    return true
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -183,6 +193,11 @@ function seeded(): Record<string, Record<string, string>> {
         if (!TASK_REQUEST_PERMISSIONS) continue
         grants["task_requests.create"] = "OWN"
         if (role === "ADMIN") grants["task_requests.approve"] = "COMPANY"
+    }
+    for (const [role, grants] of Object.entries(out)) {
+        if (!CASH_ACCOUNT_PERMISSIONS) continue
+        grants["cash_advances.hold"] = "OWN"
+        if (role === "ADMIN") Object.assign(grants, { "cash_accounts.use": "COMPANY", "cash_accounts.manage": "COMPANY" })
     }
     return out
 }

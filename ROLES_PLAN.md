@@ -451,6 +451,9 @@ template without it is refused, naming what's missing. A permission another
 one brings with it carries no needs of its own. A role or template saved before
 that breaks it is marked in the Super Admin's lists, "Needs a permission", and
 its row in the editor offers "Add *See locations*" (rule 4; #375).
+`cash_accounts.use` requires `cash_advances.give` (§7.48) because a cash
+account is a funding source in Give custody. Give custody still asks for
+step-up confirmation when the source is a cash account.
 
 A permission that **works with less** without another is recorded as
 **lessWithout** (`tasks.create` does less without `clients.view`: no client
@@ -858,7 +861,9 @@ until #382, retired in #386), `payroll.approve`, `payroll.mark_paid`,
 `expenses.pay`, paying back expenses and adding one for someone else (§7.25),
 `charges.collect`, marking a client's charges collected (`CLIENTS_PLAN.md`
 §6.6), `cash_advances.give`, giving and settling employees' cash
-advances (`CLIENTS_PLAN.md` §7.7), and `attendance.manage_terminals`,
+advances (`CLIENTS_PLAN.md` §7.7), `cash_accounts.manage`, setting up
+accounts, funding them, changing account access and reversing transfers
+(`LATER_CHANGES_PLAN.md` §7.48), and `attendance.manage_terminals`,
 setting up fingerprint terminals (`ATTENDANCE_PLAN.md` §17.10, round 9;
 Phase 4, part 2, built in #277, with the built-in Admin's grant for the
 companies already there in #278). One lets people from outside the

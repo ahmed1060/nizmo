@@ -159,11 +159,13 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
             // and Add own expenses and Create task requests, which later migrations give every role
             // (LATER_CHANGES_PLAN.md §7.25, §7.50).
             expect(own).toEqual([
+                { roleId: "own-desk", permission: "cash_advances.hold", scope: "OWN" },
                 { roleId: "own-desk", permission: "dayoff.request", scope: "OWN" },
                 { roleId: "own-desk", permission: "expenses.add_own", scope: "OWN" },
                 { roleId: "own-desk", permission: "lists.add", scope: "COMPANY" },
                 { roleId: "own-desk", permission: "task_requests.create", scope: "OWN" },
                 { roleId: "own-desk", permission: "tasks.view", scope: "TEAM" },
+                { roleId: "own-stores", permission: "cash_advances.hold", scope: "OWN" },
                 { roleId: "own-stores", permission: "dayoff.request", scope: "OWN" },
                 { roleId: "own-stores", permission: "expenses.add_own", scope: "OWN" },
                 { roleId: "own-stores", permission: "lists.add", scope: "COMPANY" },
