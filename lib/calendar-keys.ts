@@ -19,6 +19,19 @@ function dateOf(iso: string): Date {
     return new Date(y, m - 1, d)
 }
 
+/**
+ * The day a key moves to, kept inside a picker's first and last allowed
+ * day: a move that would leave them doesn't happen, as the month arrows stop
+ * at them (LATER_CHANGES_PLAN.md §7.49).
+ */
+export function moveDayWithin(iso: string, key: string, rtl: boolean, minDate?: string | null, maxDate?: string | null): string | null {
+    const to = moveDay(iso, key, rtl)
+    if (!to) return null
+    if (minDate && to < minDate.slice(0, 10)) return null
+    if (maxDate && to > maxDate.slice(0, 10)) return null
+    return to
+}
+
 /** The day a key moves to from `iso`, or null if the key doesn't move. */
 export function moveDay(iso: string, key: string, rtl: boolean): string | null {
     const date = dateOf(iso)

@@ -41,11 +41,12 @@ export default function DateTimePicker({ value, onChange, label, min, hideLabel 
     const openerId = useId()
     // A day can't be picked once all of it is before the earliest time allowed.
     const isDayDisabled = (iso: string) => !!min && endsBefore(iso, min)
-    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', popupRef })
+    // The first day that may be chosen.
+    const minDate = min ? dayOf(min) : null
+    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', minDate, popupRef })
     // The day it holds, on the browser's clock.
     const picked = dayOf(value)
     // The day to start on: the one it holds, or today, or the earliest allowed.
-    const minDate = min ? dayOf(min) : null
     const firstDay = () => startDay(picked, minDate, null)
     const toggleOpen = () => {
         if (isOpen) return setIsOpen(false)

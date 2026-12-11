@@ -43,7 +43,7 @@ export default function DatePickerSingle({ value, onChange, label, minDate, maxD
     const popupRef = useRef<HTMLDivElement>(null)
     const openerId = useId()
     const isDayDisabled = (iso: string) => !!((minDate && iso < minDate) || (maxDate && iso > maxDate))
-    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', popupRef })
+    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', minDate, maxDate, popupRef })
     const toggleOpen = () => {
         if (isOpen) return setIsOpen(false)
         if (disabled) return

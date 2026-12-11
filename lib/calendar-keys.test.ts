@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { calendarBounds, isoOf, monthAt, moveDay, monthOf, yearPage } from "./calendar-keys"
+import { calendarBounds, isoOf, monthAt, moveDay, moveDayWithin, monthOf, yearPage } from "./calendar-keys"
 import { startDay } from "./usePickerKeyboard"
 
 /**
@@ -81,3 +81,39 @@ describe("choosing a month or year", () => {
         })
     })
 })
+
+describe("moving with the keyboard inside a picker's limits", () => {
+    it("doesn't go before the first day that may be chosen", () => {
+        expect(moveDayWithin("2026-11-07", "ArrowLeft", false, "2026-11-07", null)).toBeNull()
+        expect(moveDayWithin("2026-11-07", "ArrowRight", true, "2026-11-07", null)).toBeNull()
+        expect(moveDayWithin("2026-11-10", "ArrowUp", false, "2026-11-07", null)).toBeNull()
+        expect(moveDayWithin("2026-11-20", "PageUp", false, "2026-11-07", null)).toBeNull()
+        expect(moveDayWithin("2026-11-08", "ArrowLeft", false, "2026-11-07", null)).toBe("2026-11-07")
+    })
+    it("doesn't go past the last day that may be chosen", () => {
+        expect(moveDayWithin("2026-12-31", "ArrowRight", false, null, "2026-12-31")).toBeNull()
+        expect(moveDayWithin("2026-12-28", "ArrowDown", false, null, "2026-12-31")).toBeNull()
+        expect(moveDayWithin("2026-12-01", "PageDown", false, null, "2026-12-31")).toBeNull()
+        expect(moveDayWithin("2026-12-30", "ArrowRight", false, null, "2026-12-31")).toBe("2026-12-31")
+    })
+    it("reads a limit given with a time as its day", () => {
+        expect(moveDayWithin("2026-11-07", "ArrowLeft", false, "2026-11-07T09:00", null)).toBeNull()
+    })
+    it("moves freely without limits", () => {
+        expect(moveDayWithin("2026-11-07", "ArrowLeft", false)).toBe("2026-11-06")
+    })
+})
+
+describe("the pickers pass their limits to the keyboard", () => {
+    const fs = require("fs") as typeof import("fs")
+    it.each(["components/DatePickerSingle.tsx", "components/DateRangePicker.tsx"])("%s passes both limits", f => {
+        expect(fs.readFileSync(f, "utf8")).toMatch(/usePickerKeyboard\(\{[^}]*minDate, maxDate/)
+    })
+    it("the date-and-time picker passes its first day", () => {
+        expect(fs.readFileSync("components/DateTimePicker.tsx", "utf8")).toMatch(/usePickerKeyboard\(\{[^}]*minDate, popupRef/)
+    })
+    it("the keyboard hook uses the bounded move", () => {
+        expect(fs.readFileSync("lib/usePickerKeyboard.ts", "utf8")).toContain("moveDayWithin(from, e.key, rtl, minDate, maxDate)")
+    })
+})
+

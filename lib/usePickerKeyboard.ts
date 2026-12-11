@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { isoOf, monthOf, moveDay } from '@/lib/calendar-keys'
+import { isoOf, monthOf, moveDayWithin } from '@/lib/calendar-keys'
 import { returnsFocus, trapTab } from '@/lib/focus-trap'
 
 /**
@@ -19,10 +19,13 @@ export function usePickerKeyboard(opts: {
     setCurrentMonth: (d: Date) => void
     isDisabled: (iso: string) => boolean
     rtl: boolean
+    /** The first and last days that may be chosen: the arrows stop there. */
+    minDate?: string | null
+    maxDate?: string | null
     /** The pop-up's element, when the picker already keeps a ref to it. */
     popupRef?: RefObject<HTMLDivElement | null>
 }) {
-    const { isOpen, close, currentMonth, setCurrentMonth, isDisabled, rtl } = opts
+    const { isOpen, close, currentMonth, setCurrentMonth, isDisabled, rtl, minDate, maxDate } = opts
     const ownRef = useRef<HTMLDivElement>(null)
     const popupRef = opts.popupRef ?? ownRef
     const returnTo = useRef<HTMLElement | null>(null)
@@ -69,8 +72,12 @@ export function usePickerKeyboard(opts: {
 
     const onGridKeyDown = (e: KeyboardEvent) => {
         const from = focusIso ?? isoOf(currentMonth)
-        const to = moveDay(from, e.key, rtl)
-        if (!to) return
+        const to = moveDayWithin(from, e.key, rtl, minDate, maxDate)
+        if (!to) {
+            // Past the first or last day that may be chosen: the key does nothing.
+            if (moveDayWithin(from, e.key, rtl) !== null) e.preventDefault()
+            return
+        }
         e.preventDefault()
         setFocusIso(to)
         const month = monthOf(to)
