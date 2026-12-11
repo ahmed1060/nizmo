@@ -78,7 +78,7 @@ describe("every path that hands out work", () => {
 
     it("holds the people it's for and refuses an owner, in the transaction it writes in", () => {
         // Creating and editing a task, transferring one, and the bulk upload.
-        expect(tasks).toContain("return await prisma.$transaction(async (tx) => {\n            if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")\n            if (resolvedClientId)")
+        expect(tasks).toContain("return await prisma.$transaction(async (tx) => {\n            if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")")
         // Who it has now, read under its hold, not as it was before: someone taken off meanwhile is new again.
         expect(tasks).toContain("if (assigneeIds) {\n                await tx.$queryRaw`SELECT id FROM \"Task\" WHERE id = ${id} FOR UPDATE`\n                const has = ((await tx.task.findUnique({ where: { id }, select: { assignees: { select: { id: true } } } }))?.assignees ?? []).map(a => a.id)\n                if ((await holdAssignees(tx, assigneeIds.filter((uid: string) => !has.includes(uid)))).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")\n            }")
         expect(tasks).toContain("await tx.$queryRaw`SELECT id FROM \"Task\" WHERE id = ${id} FOR UPDATE`\n            \n            const originalTask = await (tx.task as any).findUnique({")

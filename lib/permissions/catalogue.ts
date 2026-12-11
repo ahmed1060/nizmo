@@ -135,6 +135,9 @@ export const PERMISSIONS = {
     "requests.review":          { code: 13, module: "REQUESTS", scopes: TEAM_OR_COMPANY, implies: ["requests.view"] },
     "requests.reset_points":    { code: 14, module: "REQUESTS", scopes: COMPANY, implies: ["requests.view"], requires: ["employees.view"] },
 
+    "task_requests.create":     { code: 113, module: "TASKS", scopes: OWN, personal: true },
+    "task_requests.approve":    { code: 114, module: "TASKS", scopes: TEAM_OR_COMPANY },
+
     // --- Tasks -------------------------------------------------------------
     "tasks.view":               { code: 15, module: "TASKS", scopes: TEAM_OR_COMPANY },
     "tasks.create":             { code: 16, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], requires: ["locations.view"], lessWithout: ["clients.view"] },

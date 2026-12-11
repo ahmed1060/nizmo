@@ -1,8 +1,8 @@
 'use client'
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { Suspense, useState, useMemo, useRef, useEffect } from 'react'
 import useSWR from 'swr'
-import { fetcher } from '@/lib/swr-fetcher'
-import { useRouter } from 'next/navigation'
+import { fetcher, type SWRError } from '@/lib/swr-fetcher'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import DateTimePicker from '@/components/DateTimePicker'
 import { useLanguage } from '@/context/LanguageContext'
@@ -10,6 +10,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { useToast } from '@/context/ToastContext'
 import TaskPlacePicker, { type TaskPlace } from '@/components/locations/TaskPlacePicker'
 import { NamePicker } from '@/components/ui'
+import { MAX_TASK_REFERENCE_AMOUNT, taskReferenceAmount, taskRequestErrorKey, taskRequestHref, type TaskRequestPrefill } from "@/lib/task-request-values"
 import { TASK_TITLE_MAX, TASK_DESCRIPTION_MAX, TASK_FIELDS } from '@/lib/new-task'
 import { firstError } from '@/lib/form-errors'
 import AssigneeChecklist, { assigneesByRole } from '@/components/forms/AssigneeChecklist'
@@ -33,7 +34,7 @@ import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
 import { DownloadSimpleIcon, FileXlsIcon, IdentificationCardIcon, UploadSimpleIcon } from '@phosphor-icons/react/ssr'
-import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea } from '@/components/ui'
+import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
 
 const NO_CLIENTS: any[] = []
 
@@ -65,6 +66,30 @@ function peopleIn(result: any, locale: Locale): any[] | undefined {
 const clientsIn = (result: any): any[] | undefined => (Array.isArray(result?.data) ? result.data : undefined)
 
 export default function NewTaskPage() {
+    return <Suspense fallback={<TaskFormLoading />}><TaskFormAddress /></Suspense>
+}
+
+function TaskFormLoading() {
+    const { t } = useLanguage()
+    return <Page><p role="status">{t('loading')}</p></Page>
+}
+
+function TaskFormAddress() {
+    const { t } = useLanguage()
+    const requestId = useSearchParams().get('requestId')
+    const { data, error } = useSWR<{ data: TaskRequestPrefill }, SWRError>(
+        requestId ? `/api/requests/task-requests/${encodeURIComponent(requestId)}` : null, fetcher,
+    )
+    if (!requestId) return <TaskForm key="new" />
+    if (error) return <Page>
+        <PageHeader title={t('create_new_task')} back={{ href: taskRequestHref(requestId), label: t('task_request') }} />
+        <p className="ui-error" role="alert">{t(taskRequestErrorKey(error.info?.code ?? (error.status === 404 ? 'TASK_REQUEST_NOT_FOUND' : undefined)))}</p>
+    </Page>
+    if (!data) return <TaskFormLoading />
+    return <TaskForm key={requestId} source={data.data} />
+}
+
+function TaskForm({ source }: { source?: TaskRequestPrefill }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
     // The deadline floor offered to the picker, kept current while the form
@@ -72,11 +97,13 @@ export default function NewTaskPage() {
     const now = useNow()
     // Its title as typed, and the name it was picked as from the list
     // (CLIENTS_PLAN.md §5), in the company it was picked in.
-    const [titlePick, setTitlePick] = useState<CompanyPick>({ name: { text: '', entryId: null }, company: null })
-    const [description, setDescription] = useState('')
+    const [titlePick, setTitlePick] = useState<CompanyPick>({ name: { text: source?.title ?? '', entryId: null }, company: source?.companyId ?? null })
+    const [description, setDescription] = useState(source?.description ?? '')
+    const [fees, setFees] = useState(String(source?.fees ?? 0))
+    const [expectedCost, setExpectedCost] = useState(String(source?.expectedCost ?? 0))
     const [assigneeIds, setAssigneeIds] = useState<string[]>([])
     const [deadline, setDeadline] = useState('')
-    const [place, setPlace] = useState<TaskPlace>({ clientId: '', locationId: '' })
+    const [place, setPlace] = useState<TaskPlace>({ clientId: source?.clientId ?? '', locationId: '' })
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false)
     const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false)
     const [bulkTasks, setBulkTasks] = useState<BulkRow[]>([])
@@ -89,7 +116,8 @@ export default function NewTaskPage() {
     const { showToast } = useToast()
 
     const { data: session } = useSession()
-    const { selectedCompanyId } = useCompany()
+    const { selectedCompanyId: companyInView } = useCompany()
+    const selectedCompanyId = source?.companyId ?? companyInView
     const titleNames = useListNames('TASK_TITLE', selectedCompanyId)
     const titleName = pickIn(titlePick, selectedCompanyId)
     const title = titleName.text
@@ -120,7 +148,7 @@ export default function NewTaskPage() {
 
     // Reloading or closing the tab with something typed asks first, as it
     // would lose it; not once it's being sent (Vercel's web interface audit).
-    const started = !!(title || description || assigneeIds.length || deadline || place.clientId || place.locationId)
+    const started = !!(title || description || assigneeIds.length || deadline || place.clientId || place.locationId || Number(fees) || Number(expectedCost))
     useEffect(() => {
         if (!started || isSubmitting) return
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
@@ -153,7 +181,10 @@ export default function NewTaskPage() {
             errors.deadline = t('deadline_required')
         }
 
-        const first = firstError(errors, TASK_FIELDS)
+        if (!taskReferenceAmount.safeParse(Number(fees)).success) errors.fees = t('task_reference_amount_error')
+        if (!taskReferenceAmount.safeParse(Number(expectedCost)).success) errors.expectedCost = t('task_reference_amount_error')
+
+        const first = firstError(errors, [...TASK_FIELDS, 'fees', 'expectedCost'])
         if (first) {
             setFieldErrors(errors)
             setIsSubmitting(false)
@@ -170,6 +201,9 @@ export default function NewTaskPage() {
                 body: JSON.stringify({
                     title,
                     titleEntryId: titleName.entryId ?? undefined,
+                    sourceRequestId: source?.id,
+                    fees: Number(fees),
+                    expectedCost: Number(expectedCost),
                     description,
                     assigneeIds,
                     deadline,
@@ -182,11 +216,11 @@ export default function NewTaskPage() {
 
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))
-                const errorMessage = data.error || data.details || data.message || `${t('error_generic')} (${res.status})`
+                const errorMessage = data.code?.startsWith('TASK_REQUEST_') ? t(taskRequestErrorKey(data.code)) : data.error || data.details || data.message || `${t('error_generic')} (${res.status})`
                 throw new Error(errorMessage)
             }
 
-            router.push('/dashboard/tasks')
+            router.push(source ? taskRequestHref(source.id) : '/dashboard/tasks')
             router.refresh()
         } catch (err: any) {
             console.error(err)
@@ -260,11 +294,12 @@ export default function NewTaskPage() {
         <Page>
             <PageHeader
                 title={t('create_new_task')}
-                back={{ href: '/dashboard/tasks', label: modules.label('tasks') }}
+                subtitle={source ? t('task_request_from_approved') : undefined}
+                back={source ? { href: taskRequestHref(source.id), label: t('task_request') } : { href: '/dashboard/tasks', label: modules.label('tasks') }}
                 // Many tasks at once, from Excel: its template, the
                 // usernames it takes, and the upload. A Super Admin manages
                 // the templates instead of downloading one.
-                action={(
+                action={!source && (
                     <>
                         {userRole === 'SUPER_ADMIN'
                             ? <Button icon={FileXlsIcon} onClick={() => setIsManageTemplatesOpen(true)}>{t('manage_templates')}</Button>
@@ -322,6 +357,7 @@ export default function NewTaskPage() {
                             value={place}
                             onChange={next => { setPlace(next); clearError('locationId') }}
                             companyId={userRole === 'SUPER_ADMIN' ? selectedCompanyId : null}
+                            requestClient={source?.client}
                             error={fieldErrors.locationId || undefined}
                             disabled={isSubmitting}
                         />
@@ -346,12 +382,25 @@ export default function NewTaskPage() {
                             error={fieldErrors.deadline || undefined}
                         />
                     </div>
+                    <div id="field-fees">
+                        <Field label={t('task_reference_fees_egp')} error={fieldErrors.fees}>{p =>
+                            <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal"
+                                value={fees} onChange={e => { setFees(e.target.value); clearError('fees') }} disabled={isSubmitting} />
+                        }</Field>
+                    </div>
+                    <div id="field-expectedCost">
+                        <Field label={t('task_reference_expected_egp')} error={fieldErrors.expectedCost}>{p =>
+                            <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal"
+                                value={expectedCost} onChange={e => { setExpectedCost(e.target.value); clearError('expectedCost') }} disabled={isSubmitting} />
+                        }</Field>
+                    </div>
                     {error && <p className="ui-error" role="alert">{error}</p>}
                     <div className="ui-form-actions">
                         <Button type="submit" variant="primary" busy={isSubmitting}>
                             {isSubmitting ? t('creating') : t('create_task_button')}
                         </Button>
-                        <ButtonLink href={'/dashboard/tasks'}>{t('cancel')}</ButtonLink>
+                        {source ? <ButtonLink href={taskRequestHref(source.id)}>{t('cancel')}</ButtonLink>
+                            : <ButtonLink href={'/dashboard/tasks'}>{t('cancel')}</ButtonLink>}
                     </div>
                 </form>
             </Card>

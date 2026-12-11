@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { partialWithoutDefaults } from "./partial-update"
+import { taskReferenceAmount } from "@/lib/task-request-values"
 
 /**
  * createTaskSchema
@@ -34,10 +35,13 @@ export const createTaskSchema = z.object({
     // company, and writes the location's name and map link as its text.
     clientId: z.string().optional().nullable(),
     locationId: z.string().min(1).optional(),
+    sourceRequestId: z.string().min(1).optional(),
+    fees: taskReferenceAmount.optional(),
+    expectedCost: taskReferenceAmount.optional(),
     attachments: z.any().optional(), // Can be stringified JSON or array
 })
 
-export const updateTaskSchema = partialWithoutDefaults(createTaskSchema).extend({
+export const updateTaskSchema = partialWithoutDefaults(createTaskSchema.omit({ sourceRequestId: true, fees: true, expectedCost: true })).extend({
     id: z.string().min(1, "Task ID is required"),
 })
 

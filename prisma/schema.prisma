@@ -394,6 +394,7 @@ model Company {
   payments             CompanyPayment[]
   obligations          Obligation[]
   requests             Request[]
+  taskRequests         TaskRequest[]
   tasks                Task[]
   users                User[]
   clients              Client[]
@@ -647,6 +648,7 @@ model User {
   notifications              Notification[]
   profileUpdateRequests      ProfileUpdateRequest[]
   requests                   Request[]
+  taskRequests               TaskRequest[]
   salaryAdjustments          SalaryAdjustment[]
   salaryRecords              SalaryRecord[]
   createdTasks               Task[]                  @relation("CreatedTasks")
@@ -756,6 +758,10 @@ model Task {
   /// When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
   handedInAt          DateTime?
   difficulty          Int               @default(0)
+  /// Reference amounts only (LATER_CHANGES_PLAN.md §7.47).
+  fees                Decimal           @default(0) @db.Decimal(12, 2)
+  expectedCost        Decimal           @default(0) @db.Decimal(12, 2)
+  sourceRequest       TaskRequest?
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?
   // F-12: Json, not String. These held JSON serialized into text — Postgres
@@ -1420,6 +1426,42 @@ model Request {
   @@index([status])
 }
 
+enum TaskRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model TaskRequest {
+  id              String            @id @default(uuid())
+  companyId       String
+  requesterId     String
+  status          TaskRequestStatus @default(PENDING)
+  title           String
+  description     String
+  clientId        String?
+  fees            Decimal           @default(0) @db.Decimal(12, 2)
+  expectedCost    Decimal           @default(0) @db.Decimal(12, 2)
+  original        Json
+  clientName      String?
+  clientNameAr    String?
+  decidedAt       DateTime?
+  decidedById     String?
+  rejectionReason String?
+  createdTaskId   String?           @unique
+  taskCreatedAt   DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requester       User              @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  client          Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  task            Task?             @relation(fields: [createdTaskId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status, createdAt])
+  @@index([requesterId, createdAt])
+  @@index([clientId])
+}
+
 model RateLimit {
   key     String   @id
   count   Int
@@ -1482,6 +1524,7 @@ model Client {
   updatedAt    DateTime @updatedAt
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy    User?    @relation("ClientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  taskRequests TaskRequest[]
   tasks        Task[]
   expenses     ClientExpense[]
   issuedStatements IssuedClientStatement[]

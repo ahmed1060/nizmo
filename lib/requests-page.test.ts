@@ -49,7 +49,7 @@ async function page(props: Record<string, unknown> = {}) {
 describe("the Requests page", () => {
     // The first to render the page imports it, which takes a while on a cold start.
     it("has the page header, with New request for whoever asks for things", { timeout: 60_000 }, async () => {
-        const html = await page()
+        const html = await page({ mayAskTask: true })
         expect(html).toContain('class="ui-page-header"')
         expect(html).toMatch(/<h1[^>]*>Requests</)
         expect(html).toContain("requests_subtitle")
