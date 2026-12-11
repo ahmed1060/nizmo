@@ -1,16 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-
-/**
- * The Costs page's cards: one per member's share of a task's cost. A cost
- * that isn't split by member, as a task's was before memberCosts, is one card
- * for the task. That card was given `task.assignee`, which a task doesn't
- * have (it has assignees), so reading its id took the whole page down.
- *
- * A share already paid isn't waiting any more, as one employee's are once
- * Mark all as paid pays them, so the page leaves it out.
- */
+import { dueParts, namedParts } from "@/lib/costs-total"
 
 const address = { query: "" }
 const lang = vi.hoisted(() => ({ locale: "en" as "en" | "ar" }))
@@ -38,10 +29,22 @@ const task = (fields: object) => ({
     totalCost: 300, memberCosts: null, memberPaymentStatus: null, assignees: [ali, mona], ...fields,
 })
 
-async function costsPage(tasks: object[], query = "", costName: string | null = null) {
+async function costsPage(tasks: ReturnType<typeof task>[], query = "", costName: string | null = null) {
     address.query = query
+    const params = new URLSearchParams(query)
+    const employeeId = params.get("employeeId")
+    const rows = tasks.flatMap(task => {
+        const parts = costName
+            ? namedParts([{ ...task, costs: ("costs" in task ? task.costs : []) as Parameters<typeof namedParts>[0][number]["costs"] }], employeeId)
+            : dueParts([task], employeeId)
+        return parts.map(part => ({
+            ...part, title: task.title, status: task.status, updatedAt: task.updatedAt,
+            recipient: task.assignees.find(person => person.id === part.userId),
+            assignees: part.userId === null ? task.assignees : undefined,
+        }))
+    })
     const { default: CostsClient } = await import("@/app/(dashboard)/dashboard/costs/CostsClient")
-    return renderToStaticMarkup(h(CostsClient, { tasksWithCosts: tasks, total: tasks.length, page: 1, totalPages: 1, totalDue: 0, toPay: null, costName }))
+    return renderToStaticMarkup(h(CostsClient, { rows, total: tasks.length, page: 1, totalPages: 1, totalDue: 0, canPayBatch: false, costName }))
 }
 
 describe("the Costs page's cards", () => {
@@ -112,7 +115,7 @@ describe("the Costs page's cards", () => {
  */
 describe("the Costs page's names, in Arabic", () => {
     const aliAr = { ...ali, firstNameAr: "علي", lastNameAr: "حسن" }
-    async function inArabic(tasks: object[], query = "", costName: string | null = null) {
+    async function inArabic(tasks: ReturnType<typeof task>[], query = "", costName: string | null = null) {
         lang.locale = "ar"
         try { return await costsPage(tasks, query, costName) } finally { lang.locale = "en" }
     }
@@ -142,33 +145,27 @@ describe("the Costs page's names, in Arabic", () => {
     })
 })
 
-/**
- * The tab on the building blocks (UI_PLAN.md §5): the Costs page's header,
- * with Mark all as paid as its one main button, a filter bar, the totals as
- * tiles, and the list as a table on computers and cards on phones.
- */
 describe("the Employee costs tab", () => {
-    const toPay = { count: 2, amount: 300, digest: "d1" }
-    async function tab(query = "", pay: typeof toPay | null = toPay) {
+    async function tab(query = "", payable = true) {
         address.query = query
         const { default: CostsClient } = await import("@/app/(dashboard)/dashboard/costs/CostsClient")
-        return renderToStaticMarkup(h(CostsClient, { tasksWithCosts: [task({})], total: 1, page: 1, totalPages: 1, totalDue: 300, toPay: pay, costName: query.includes("costNameId") ? "Diesel" : null }))
+        const rows = [{ taskId: "t1", ...(payable && { costId: "cost-1" }), title: "Fix the gate", description: "Travel",
+            status: "APPROVED", updatedAt: "2026-10-20T09:00:00Z", amount: 300, userId: "u1", recipient: ali }]
+        return renderToStaticMarkup(h(CostsClient, { rows, total: 1, page: 1, totalPages: 1, totalDue: 300, canPayBatch: payable, costName: query.includes("costNameId") ? "Travel" : null }))
     }
     const header = (html: string) => html.match(/<header class="ui-page-header">[\s\S]*?<\/header>/)?.[0] ?? ""
 
-    it("has Mark all as paid in the page header, as its one primary button", async () => {
+    it("has Pay back in the header and beside each payable cost", async () => {
         const html = await tab()
         expect(header(html)).toContain("costs_subtitle")
-        expect(header(html)).toContain("mark_all_as_paid")
+        expect(header(html)).toContain("expenses_pay_back")
         expect(header(html)).toContain("ui-btn-primary")
-        expect(html.match(/ui-btn-primary/g)).toHaveLength(1)
+        expect(html.match(/<button[^>]*>expenses_pay_back<\/button>/g)?.length).toBeGreaterThanOrEqual(2)
     })
 
-    it("offers nothing to pay when there's nothing to, and with a cost name says why in the total's tile", async () => {
-        expect(header(await tab("", null))).not.toContain("mark_all_as_paid")
-        const named = await tab("costNameId=n1")
-        expect(header(named)).not.toContain("mark_all_as_paid")
-        expect(named).toMatch(/<dd class="ui-tile-note">costs_pay_by_name<\/dd>/)
+    it("offers no payment for a legacy balance and keeps exact payments under a cost name filter", async () => {
+        expect(header(await tab("", false))).not.toContain("expenses_pay_back")
+        expect(header(await tab("costNameId=n1"))).toContain("expenses_pay_back")
     })
 
     it("shows the tasks to pay and the total due as tiles, the list as a table and as cards", async () => {
@@ -178,7 +175,5 @@ describe("the Employee costs tab", () => {
         expect(html).toMatch(/costs_total_due<\/dt><dd>300\.00 egp<\/dd>/)
         expect(html).toContain('<table class="ui-table">')
         expect(html).toContain("ui-list-card")
-        // The old cards and their own colours are gone.
-        expect(html).not.toContain("--warn-solid")
     })
 })

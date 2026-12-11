@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-11",
+        prs: [500],
+        en: "Employee costs paid back one by one (§7.42): Expense.taskCostId, unique and optional, links a pay-back to its task cost, with a live costs signal on insert and update. Cash and custody receipts cover only the costs they name; a payslip one is marked paid with its payroll. Whole-share payment controls are refused once a cost was paid back or queued (TASK_COST_PAYMENT_RECORDED), and so is Return to In progress. My costs' still-to-be-paid-back total leaves out a cost paid back on its own. One additive migration.",
+        ar: "ردّ تكاليف الموظفين واحدةً واحدة (§٧٫٤٢): Expense.taskCostId، فريد واختياري، يربط الردّ بتكلفة مهمته، مع إشارة تحديث حيّة للتكاليف عند الإضافة والتعديل. إيصالات النقد والعهدة تغطي التكاليف المسمّاة فيها وحدها، وما في قسيمة الراتب يُعلَّم مدفوعًا مع مسيرها. وتُرفض أدوات دفع الحصة كاملة بعد ردّ تكلفة أو إدراجها (TASK_COST_PAYMENT_RECORDED)، وكذلك الإعادة إلى قيد التنفيذ. ومجموع «لم يُرد بعد» في تكاليفي يستثني ما رُدّ على حدة. ترحيل واحد إضافي.",
+    },
+    {
         on: "2026-12-10",
         prs: [523],
         en: "Custody for a task or a client (§7.42) is a company switch of its own, Company.cashAdvancesForPurposes, off for every company (production had none held for one). Off, Give custody hides For and the server refuses one for a task or a client (CASH_ADVANCE_FOR_OFF), read with the company held. It goes off only while nobody holds any for one (CASH_ADVANCES_PURPOSE_HELD), the company locked as for custody's own switch, and each change is in the company's audit log. One additive migration.",

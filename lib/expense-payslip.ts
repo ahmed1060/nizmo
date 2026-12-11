@@ -7,6 +7,7 @@
  */
 
 import type { Minor } from "./payroll"
+import { ownerIn } from "./owners"
 
 /** How a payslip line is traced back to the expenses it pays back. */
 export const EXPENSE_SOURCE = "EXPENSE"
@@ -50,4 +51,17 @@ export function payslipMonthName(m: PayrollMonthOf, locale: string): string {
  */
 export function salaryPaidOf(netMinor: Minor, expensesRepaidMinor: Minor): Minor {
     return Math.max(0, netMinor - expensesRepaidMinor)
+}
+
+type PayrollPerson = { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }
+
+/**
+ * Whether one added to a payslip can no longer be paid by it: whose it is
+ * has left payroll since, removed, their contract ended, or an owner for the
+ * month it's kept for. Pay back is then offered for it again (Codex on PR 465).
+ */
+export function leftPayroll(person: PayrollPerson, kept: { payWay: string | null; paidAt: Date | null; payslipYear: number | null; payslipMonth: number | null }): boolean {
+    if (kept.payWay !== "PAYSLIP" || kept.paidAt || kept.payslipYear === null || kept.payslipMonth === null) return false
+    if (person.status === "ARCHIVED" || person.status === "DELETED") return true
+    return ownerIn(person.ownerPeriods, `${kept.payslipYear}-${String(kept.payslipMonth).padStart(2, "0")}`)
 }

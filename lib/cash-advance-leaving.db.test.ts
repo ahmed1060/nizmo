@@ -59,6 +59,9 @@ const LAST_DAY = "2026-10-20"
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" })
 
+// A day this many days from today, as a date: an ending that's still ahead
+// whenever the test runs (they were fixed days, until those days passed).
+const daysAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () => {
     const dbName = `advance_leaving_test_${Date.now()}`
     let dbUrl: string
@@ -171,15 +174,15 @@ describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () 
     }, 60_000)
 
     it("turns what's held when a future ending takes effect into a debt too, as they're archived", async () => {
-        // Ezz leaves in December, so works on meanwhile, and is given another advance after the ending is recorded.
+        // Ezz leaves in 5 days, so works on meanwhile, and is given another advance after the ending is recorded.
         await give("e5", 300)
-        await Settlements.settleAndEnd({ userId: "e5", lastWorkingDay: "2026-12-10", createdById: "a1", actorRole: "ADMIN", actorName: "Amal One" })
+        await Settlements.settleAndEnd({ userId: "e5", lastWorkingDay: daysAhead(5), createdById: "a1", actorRole: "ADMIN", actorName: "Amal One" })
         expect(await held("e5")).toBe(0)
         await give("e5", 200)
         expect(await held("e5")).toBe(200)
 
         const Employment = (await import("@/lib/services/employment.service")).EmploymentService
-        await Employment.applyDueEvents(new Date("2026-12-20T12:00:00Z"))
+        await Employment.applyDueEvents(new Date(`${daysAhead(30)}T12:00:00Z`))
         expect((await db.query(`SELECT status FROM "User" WHERE id = 'e5'`)).rows[0].status).toBe("ARCHIVED")
         expect(await held("e5")).toBe(0)
         // Recorded as the ending was: by whoever recorded it.

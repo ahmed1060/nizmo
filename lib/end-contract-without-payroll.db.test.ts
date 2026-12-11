@@ -62,6 +62,9 @@ const LAST_DAY = "2026-10-20"
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" })
 
+// A day this many days from today, as a date: an ending that's still ahead
+// whenever the test runs (they were fixed days, until those days passed).
+const daysAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 describe.skipIf(!ADMIN_URL)("ending a contract without HR, in Postgres", () => {
     const dbName = `end_without_payroll_test_${Date.now()}`
     let db: Client
@@ -153,13 +156,13 @@ describe.skipIf(!ADMIN_URL)("ending a contract without HR, in Postgres", () => {
 
     it("leaves what's held on their advance as an ending dated ahead takes effect", async () => {
         await give("e3", 300)
-        await end("e3", "2026-12-10")
+        await end("e3", daysAhead(20))
         // At work until then.
         expect(await statusOf("e3")).not.toBe("ARCHIVED")
         // Given another as they work on.
         await give("e3", 200)
         const Employment = (await import("@/lib/services/employment.service")).EmploymentService
-        await Employment.applyDueEvents(new Date("2026-12-20T12:00:00Z"))
+        await Employment.applyDueEvents(new Date(`${daysAhead(30)}T12:00:00Z`))
         expect(await statusOf("e3")).toBe("ARCHIVED")
         expect(await held("e3")).toBe(500)
         expect(await debtsOf("e3")).toEqual([])

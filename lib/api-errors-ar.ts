@@ -152,6 +152,7 @@ export const REFUSALS_AR: Record<string, string> = {
     TASK_LOCATION_NEEDS_PIN: "لا دبوس لهذا الموقع بعد. يُرجى تثبيت دبوسه في صفحة المواقع، ثم اختياره.",
     TASK_LOCATION_OTHER_CLIENT: "هذا الموقع لعميل آخر. يُرجى اختيار أحد مواقع هذا العميل، أو موقع مشترك.",
     COMPANY_SELECTION_REQUIRED: "يُرجى اختيار شركة أولًا.",
+    TASK_COST_PAYMENT_RECORDED: "سُجّل دفع لهذه التكاليف أو أُدرجت في مسير الرواتب. يُرجى مراجعة المبالغ المتبقية في تكاليف الموظفين.",
     PAYMENT_LIST_CHANGED: "تغيّرت التكاليف المراد دفعها منذ عرضها. يُرجى مراجعة القائمة مرة أخرى، ثم الدفع.",
     PAYMENT_CONFIRMATION_REQUIRED: "يُرجى تأكيد ما يُدفع أولًا.",
     PAYMENT_BY_COST_NAME: "يتم الدفع لكل مهمة. يُرجى مسح فلتر اسم التكلفة للدفع.",

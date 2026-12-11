@@ -673,7 +673,20 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
                 expect(lastCosts.totals).toEqual(firstCosts.totals)
                 expect((await Expenses.ownTaskCosts(ESSAM)).totals).toEqual({ outstanding: "0.00", recordedThisMonth: "0.00" })
                 expect((await Expenses.ownTaskCosts(SUPER)).totals).toEqual({ outstanding: "0.00", recordedThisMonth: "0.00" })
+                // Paid back on its own (PR 500): out of what's still to be paid back, as its row says.
+                // Only queued for a payslip, it's still owed.
+                await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "fromAdvance", "createdAt") VALUES
+                    ('tc-reimbursed', 'k-custody', 'e2', 25, 0, $1), ('tc-queued', 'k-custody', 'e2', 10, 0, $1)`, [monthStart.toISOString()])
+                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose, status, "decidedAt", "updatedAt", "payWay", "paidAt") VALUES
+                    ('own-reimbursed', 'c1', 'e2', 'tc-reimbursed', 25, now(), 'Travel', 'PAID', now(), now(), 'CASH', now())`)
+                await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose, status, "decidedAt", "updatedAt", "payWay", "payslipYear", "payslipMonth") VALUES
+                    ('own-queued', 'c1', 'e2', 'tc-queued', 10, now(), 'Travel', 'APPROVED', now(), now(), 'PAYSLIP', 2026, 12)`)
+                const after = await Expenses.ownTaskCosts(EMAN, {})
+                expect(after.rows.find(c => c.id === "tc-reimbursed")).toMatchObject({ paid: true })
+                expect(after.rows.find(c => c.id === "tc-queued")).toMatchObject({ paid: false })
+                expect(after.totals).toEqual({ outstanding: "316.17", recordedThisMonth: "140.20" })
             } finally {
+                await db.query(`DELETE FROM "Expense" WHERE id IN ('own-reimbursed', 'own-queued')`)
                 await db.query(`DELETE FROM "Task" WHERE id IN ('k-custody', 'k-paid', 'k-other-company')`)
             }
         })

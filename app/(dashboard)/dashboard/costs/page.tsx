@@ -1,4 +1,3 @@
-import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { SESSION_ENDED_PATH } from '@/lib/session-ended'
@@ -7,9 +6,8 @@ import AccessDenied from '@/components/AccessDenied'
 import { redirect } from 'next/navigation'
 import CostsClient from './CostsClient'
 import { can } from '@/lib/permissions/can'
-import { costNameOf, pendingCostsSnapshot, pendingCostsWhere } from '@/lib/services/costs-query'
-import { costsDue, namedParts } from '@/lib/costs-total'
-import { costNamed } from '@/lib/saved-lists'
+import { costNameOf } from '@/lib/services/costs-query'
+import { taskCostPaymentQuote } from '@/lib/services/task-cost-payment-query'
 import CostsTabs from '@/components/charges/CostsTabs'
 import { costsPageTabs } from '@/lib/costs-page-tabs'
 import ChargesTab from '@/components/charges/ChargesTab'
@@ -71,98 +69,25 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} waiting={waiting} /> : null
 
     const { asked, page } = askedPage(searchParams.page)
-    const limit = parseInt(searchParams.limit || '10')
-    const skip = (page - 1) * limit
-
-    // The same query "Mark all as paid" runs, so it pays the list shown.
-    const where = await pendingCostsWhere(session.user as any, searchParams)
-    if (!where) {
-        return <CostsClient tabs={tabs} tasksWithCosts={[]} total={0} page={1} totalPages={0} totalDue={0} toPay={null} />
-    }
-
-    // A saved cost name (CLIENTS_PLAN.md §5.9): each task's costs of it, which
-    // its cards and the total show, rather than every share.
-    const named = searchParams.costNameId ? await costNameOf(session.user as any, searchParams) : null
-    const namedCosts = named ? { costs: { where: costNamed(named), select: { authorId: true, amount: true, fromAdvance: true } } } : {}
-
-    // Fetch tasks and total count, and what every page of them still owes.
-    const [tasksWithCosts, total, owed, ofName] = await Promise.all([
-        (prisma.task as any).findMany({
-            where,
-            select: {
-                id: true,
-                title: true,
-                totalCost: true,
-                memberCosts: true,
-                memberPaymentStatus: true,
-                status: true,
-                updatedAt: true,
-                assignees: {
-                    // In Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
-                    select: {
-                        id: true,
-                        firstName: true,
-                        lastName: true,
-                        firstNameAr: true,
-                        lastNameAr: true,
-                    }
-                },
-                ...namedCosts,
-            },
-            orderBy: {
-                updatedAt: 'desc'
-            },
-            skip,
-            take: limit
-        }),
-        (prisma.task as any).count({ where }),
-        // What Mark all as paid would pay, as it's confirmed (CLIENTS_PLAN.md §4.1):
-        // with an employee picked, their shares, as the button pays then.
-        pendingCostsSnapshot(where, searchParams.employeeId),
-        // Every page's costs of the name, for the total.
-        named ? prisma.task.findMany({ where, select: { id: true, memberCosts: true, memberPaymentStatus: true, ...namedCosts } }) : null,
+    const wantedLimit = Number(searchParams.limit || 10)
+    const limit = Number.isInteger(wantedLimit) && wantedLimit > 0 && wantedLimit <= 100 ? wantedLimit : 10
+    const [listing, named] = await Promise.all([
+        taskCostPaymentQuote(session.user, searchParams, { list: true }),
+        costNameOf(session.user, searchParams),
     ])
-    const totalDue = ofName
-        ? Math.round(namedParts(ofName as any[], searchParams.employeeId).reduce((sum, p) => sum + p.amount, 0) * 100) / 100
-        : costsDue(owed.rows, searchParams.employeeId)
-
+    const entries = [...listing.rows, ...listing.legacy].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.taskId.localeCompare(b.taskId))
+    const taskIds = [...new Set(entries.map(entry => entry.taskId))]
+    const total = taskIds.length
     const totalPages = Math.ceil(total / limit)
-    // A page past the last, as when its last task is paid elsewhere, goes to the last there is now.
     const elsewhere = pageRedirect('/dashboard/costs', searchParams, asked, totalPages)
     if (elsewhere) redirect(elsewhere)
 
-    // What each person's cash advance paid of their costs on each task, shown beside what's to pay back (CLIENTS_PLAN.md §7.5).
-    const advanced = tasksWithCosts.length === 0 ? [] : await prisma.taskCost.groupBy({
-        by: ['taskId', 'authorId'],
-        where: { taskId: { in: tasksWithCosts.map((task: any) => task.id) }, fromAdvance: { gt: 0 } },
-        _sum: { fromAdvance: true },
-    })
-    const memberAdvance = (taskId: string) => Object.fromEntries(advanced
-        .filter(a => a.taskId === taskId && a.authorId)
-        .map(a => [a.authorId, Number(a._sum.fromAdvance ?? 0)]))
-
-    // totalCost is a Prisma.Decimal (F-07) — Server Components can only pass
-    // plain serializable values to Client Components, so this has to become
-    // a plain number here rather than downstream in CostsClient.
-    const serializedTasks = tasksWithCosts.map((task: any) => ({
-        ...task,
-        totalCost: Number(task.totalCost),
-        memberAdvance: memberAdvance(task.id),
-        ...(task.costs ? { costs: task.costs.map((c: any) => ({ authorId: c.authorId, amount: Number(c.amount), fromAdvance: Number(c.fromAdvance) })) } : {}),
-    }))
+    const taskIdsOnPage = new Set(taskIds.slice((page - 1) * limit, page * limit))
+    const rows = entries.filter(entry => taskIdsOnPage.has(entry.taskId))
+    const totalDue = listing.total + listing.legacy.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0) / 100
 
     return (
-        <CostsClient
-            tabs={tabs}
-            tasksWithCosts={serializedTasks}
-           
-            total={total}
-            page={page}
-            totalPages={totalPages}
-            totalDue={totalDue}
-            // Not with a cost name: a payment is a share of a task, not one of its costs (§5.9).
-            toPay={searchParams.costNameId ? null : { count: owed.count, amount: owed.amount, digest: owed.digest }}
-            costName={named?.name ?? null}
-        />
+        <CostsClient tabs={tabs} rows={rows} total={total} page={page} totalPages={totalPages}
+            totalDue={totalDue} canPayBatch={listing.rows.length > 0} costName={named?.name ?? null} />
     )
 }

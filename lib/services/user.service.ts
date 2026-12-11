@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { toMinor } from "@/lib/payroll"
 import { learnSpellings } from "./name-spelling.service"
 import { can } from "@/lib/permissions/can"
 import { Prisma, UserStatus } from "@prisma/client"
@@ -1110,7 +1111,9 @@ export class UserService {
                 title: true,
                 updatedAt: true,
                 memberCosts: true,
-                memberPaymentStatus: true
+                memberPaymentStatus: true,
+                // Costs paid back on their own (PR 500) leave less of the share to pay (Codex on PR 524).
+                costs: { where: { authorId: userId }, select: { reimbursement: { select: { status: true, amount: true, userId: true } } } },
             }
         })
 
@@ -1122,10 +1125,12 @@ export class UserService {
                 const status = memberPaymentStatus[userId]
 
                 if (cost !== undefined && cost !== null) {
+                    const repaid = status === 'PAID' ? 0 : task.costs.reduce((sum, c) =>
+                        c.reimbursement?.status === 'PAID' && c.reimbursement.userId === userId ? sum + toMinor(c.reimbursement.amount.toString()) : sum, 0)
                     return {
                         id: task.id,
                         title: task.title,
-                        amount: cost,
+                        amount: repaid > 0 ? Math.max(0, toMinor(String(cost)) - repaid) / 100 : cost,
                         status: status || 'PENDING_PAYMENT',
                         date: task.updatedAt
                     }

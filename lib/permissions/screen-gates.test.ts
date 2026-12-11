@@ -78,7 +78,7 @@ const GATES: Gate[] = [
     // Its tabs: Employee costs for paying them, Charged to clients for seeing charges (CLIENTS_PLAN.md §6.4).
     // And Cash advances, for seeing them, in a company that uses them (§7.5).
     { what: "costs page: open", file: "lib/costs-page-tabs.ts", uses: "if (!others.length) return mine ? \"mine-only\" : null", before: managers, now: p => p.can("tasks.pay") || p.can("charges.view") || p.can("cash_advances.view") || p.can("expenses.approve") || p.can("expenses.pay") },
-    { what: "costs: pay everything", file: D + "costs/CostsClient.tsx", uses: "companyWide('tasks.pay') && total > 0", before: admins, now: p => p.companyWide("tasks.pay") },
+    { what: "costs: pay everything", file: D + "costs/CostsClient.tsx", uses: "companyWide('tasks.pay') && canPayBatch", before: admins, now: p => p.companyWide("tasks.pay") },
 
     // --- Requests and name changes ---------------------------------------------
     // The one Requests page (UI_PLAN.md §2.3) asks these on the server, in its feed, for each row.

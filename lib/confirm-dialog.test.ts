@@ -18,7 +18,6 @@ const DIALOG = "components/ui/Dialog.tsx"
 const ASKED: { file: string; count: number; danger: number }[] = [
     // Resetting points can't be undone; deleting someone can't either.
     { file: "app/(dashboard)/dashboard/employees/page.tsx", count: 2, danger: 2 },
-    { file: "app/(dashboard)/dashboard/costs/CostsClient.tsx", count: 1, danger: 0 },
     // Deleting a client, never archiving one; and deleting an archived one
     // for good (PR 313).
     { file: "app/(dashboard)/dashboard/clients/page.tsx", count: 2, danger: 2 },

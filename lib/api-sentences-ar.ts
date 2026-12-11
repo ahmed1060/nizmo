@@ -129,6 +129,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Incorrect password": "كلمة المرور غير صحيحة",
     "Insufficient credit": "الرصيد غير كافٍ.",
     "Insufficient permissions to delete this user": "لا صلاحية كافية لحذف هذا المستخدم.",
+    "Invalid task cost payment": "بيانات دفع تكلفة المهمة غير صالحة.",
     "Invalid action": "إجراء غير صالح.",
     "Invalid verification status": "حالة التحقق غير صالحة.",
     "Invalid adjustment, or it has already been rolled back or reversed": "التعديل غير صالح، أو سبق التراجع عنه أو عكسه.",

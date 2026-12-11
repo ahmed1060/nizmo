@@ -96,7 +96,7 @@ vi.mock("@/lib/prisma", () => {
         // What a cash advance paid of each cost (CLIENTS_PLAN.md §7.8): none here.
         taskCost: { groupBy: async () => [] },
         // Expenses waiting, counted on the Costs page's tabs (LATER_CHANGES_PLAN.md §7.25): none here.
-        expense: { count: async () => 0 },
+        expense: { count: async () => 0, findFirst: async () => null, findMany: async () => [] },
         // The rows it pays, locked first.
         $queryRaw: async () => { onHold.run(); return [] },
     }
@@ -119,9 +119,11 @@ const ACTORS = {
  */
 async function shown(actor: keyof typeof ACTORS, filters: object) {
     state.session = { user: stepUpConfirmed(ACTORS[actor]) }
-    const { default: CostsPage } = await import("@/app/(dashboard)/dashboard/costs/page")
-    const page: any = await CostsPage({ searchParams: Promise.resolve(filters as any) })
-    return page.props.toPay?.digest ?? "nothing"
+    const { pendingCostsWhere, pendingCostsSnapshot } = await import("@/lib/services/costs-query")
+    const where = await pendingCostsWhere(state.session.user, filters)
+    if (!where) return "nothing"
+    const employeeId = "employeeId" in filters && typeof filters.employeeId === "string" ? filters.employeeId : undefined
+    return (await pendingCostsSnapshot(where, employeeId)).digest
 }
 
 async function send(actor: keyof typeof ACTORS, body: object) {

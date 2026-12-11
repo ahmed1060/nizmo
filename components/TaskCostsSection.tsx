@@ -7,7 +7,7 @@ import SafeDate from './SafeDate'
 import { useCan } from '@/lib/useCan'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { isReviewed } from '@/lib/task-reviewed'
-import { cents, costLines } from '@/lib/task-costs'
+import { cents, costLines, type CostRow } from '@/lib/task-costs'
 import { personName } from '@/lib/names'
 import { Button, Card, FileChip, FileChips, StatusBadge, TotalTiles, type Tile } from '@/components/ui'
 
@@ -35,7 +35,9 @@ function TaskCostsSectionBody({
     const action = useBusyAction()
 
     // Each with its description (CLIENTS_PLAN.md §4.4, §4.5).
-    const costs = costLines(task.costs ?? [], task.comments)
+    const costRows: CostRow[] = task.costs ?? []
+    const reimbursements = new Map(costRows.filter(cost => cost.reimbursement).map(cost => [cost.id, cost.reimbursement]))
+    const costs = costLines(costRows, task.comments)
     if (costs.length === 0) return null
     // What came from cash advances, the task's and the viewer's (CLIENTS_PLAN.md §7.2):
     // its shares and total count only what's to be paid back.
@@ -89,7 +91,10 @@ function TaskCostsSectionBody({
                             <span className="ui-row-end">
                                 {/* An amount is never broken from its currency (DESIGN.md §5.5). */}
                                 <span className="ui-num ui-nowrap">{money(c.amount)}</span>
-                                {!locked && task.status === 'IN_PROGRESS' && (c.authorId === userId || can('tasks.edit')) && (
+                                {reimbursements.get(c.id) && (reimbursements.get(c.id)?.status === 'PAID'
+                                    ? paidBadge(true)
+                                    : <StatusBadge tone="waiting">{t('costs_pay_queued')}</StatusBadge>)}
+                                {!reimbursements.has(c.id) && !locked && task.status === 'IN_PROGRESS' && (c.authorId === userId || can('tasks.edit')) && (
                                     <Button size="sm" variant="quiet" icon={TrashIcon} aria-label={t('delete_cost_title')} title={t('delete_cost_title')} onClick={() => onDeleteItem('COST', c.id)}>{t('delete')}</Button>
                                 )}
                             </span>
@@ -106,6 +111,7 @@ function TaskCostsSectionBody({
                             const assignee = task.assignees.find((a: any) => a.id === uid)
                             if (!assignee) return null
                             const isPaid = getMemberPaymentStatus(task)[uid] === 'PAID'
+                            const hasReimbursement = costRows.some(cost => cost.authorId === uid && cost.reimbursement)
                             return (
                                 <li key={uid}>
                                     <div className="ui-row">
@@ -115,9 +121,9 @@ function TaskCostsSectionBody({
                                         </span>
                                         <span className="ui-row-end">
                                             {paidBadge(isPaid)}
-                                            <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
+                                            {!hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
                                                 {isPaid ? t('mark_as_unpaid') : t('mark_as_paid')}
-                                            </Button>
+                                            </Button>}
                                         </span>
                                     </div>
                                 </li>
