@@ -78,6 +78,7 @@ const TASK_ROUTES: Record<string, "returns a task" | "no task in the response"> 
     "app/api/tasks/[id]/rating/later/route.ts": "no task in the response",
     "app/api/tasks/bulk/route.ts": "no task in the response",
     "app/api/tasks/payment/bulk/route.ts": "no task in the response",
+    "app/api/tasks/payment/pay-back/route.ts": "no task in the response",
 }
 
 describe("a task sent from a task route is shaped", () => {

@@ -22,6 +22,7 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
         const task = await TaskService.updatePayment(taskId, session, json)
         return ApiResponse.success({ success: true, task: shapeTask(session.user, task) })
     } catch (error: any) {
+        if (error?.message === "TASK_COST_PAYMENT_RECORDED") throw error
         if (error.message === 'TASK_NOT_FOUND') return ApiResponse.notFound("Task not found")
         if (error.message === 'INVALID_PAYMENT_STATUS') return ApiResponse.badRequest("paymentStatus must be PAID or PENDING_PAYMENT")
         if (error.message === 'TASK_NOT_REVIEWED') return ApiResponse.badRequest("Only a reviewed task can be paid for")

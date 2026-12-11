@@ -19,7 +19,15 @@ vi.mock("@/app/(dashboard)/dashboard/costs/CostsClient", () => ({ default: () =>
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
-        task: { findMany: async (query: { select?: Record<string, unknown> }) => { state.asked.push(query); return [] }, count: async () => state.count },
+        task: { findMany: async (query: { select?: Record<string, unknown> }) => {
+            state.asked.push(query)
+            return Array.from({ length: state.count }, (_, index) => ({
+                id: `task-${index}`, title: "Task", companyId: "c1", status: "APPROVED", updatedAt: new Date(),
+                totalCost: 10, memberCosts: { u1: 10 }, memberPaymentStatus: {},
+                assignees: [{ id: "u1", companyId: "c1", teamLeaderId: null }],
+                costs: [{ id: `cost-${index}`, authorId: "u1", amount: 10, fromAdvance: 0, reimbursement: null }],
+            }))
+        } },
         taskCost: { groupBy: async () => [] },
         // The Expenses tab's count of those waiting (LATER_CHANGES_PLAN.md §7.25).
         expense: { count: async () => 0 },
@@ -55,6 +63,6 @@ describe("the Employee costs tab's people", () => {
         state.asked = []
         expect(await open({}, 1)).toBe("shown")
         const listed = state.asked.find(q => q.select && "assignees" in q.select)
-        expect(listed?.select?.assignees).toEqual({ select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
+        expect(listed?.select?.assignees).toEqual({ select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } })
     })
 })

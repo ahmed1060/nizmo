@@ -1,3 +1,5 @@
+import type { CostFilters } from "@/lib/task-cost-payment"
+export type { CostFilters } from "@/lib/task-cost-payment"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
@@ -26,26 +28,6 @@ export const unpaidShareOf = (userId: string) => ({
         },
     ],
 })
-
-/** The Costs page's filters, as its address carries them. */
-export type CostFilters = {
-    /** A Super Admin's chosen company, by name (`?company=`). */
-    company?: string
-    employeeId?: string
-    search?: string
-    dateFrom?: string
-    dateTo?: string
-    /** A client's tasks, or "none" for those with no client (CLIENTS_PLAN.md §3). */
-    clientId?: string
-    /** The tasks done at one location. */
-    locationId?: string
-    /**
-     * The tasks with a cost of one saved name (CLIENTS_PLAN.md §5.9), and
-     * what those costs come to. Mark all as paid isn't offered with it: a
-     * payment is a person's share of a task, not one of its costs.
-     */
-    costNameId?: string
-}
 
 /**
  * The company whose costs these are: the payer's own, or a Super Admin's
@@ -84,6 +66,7 @@ export async function costNameOf(user: Actor & { id: string }, filters: CostFilt
 export async function pendingCostsWhere(
     user: Actor & { id: string },
     filters: CostFilters,
+    options?: { requireTaskCompany?: boolean },
 ): Promise<{ AND: any[] } | null> {
     const companyId = await companyInView(user, filters)
     if (companyId === undefined) return null
@@ -95,7 +78,11 @@ export async function pendingCostsWhere(
             { paymentStatus: "PENDING_PAYMENT" },
         ] as any[],
     }
-    if (companyId) where.AND.push({ assignees: { some: { companyId } } })
+    if (options?.requireTaskCompany) {
+        where.AND.push({ companyId: companyId ?? { not: null } })
+    } else if (companyId) {
+        where.AND.push({ assignees: { some: { companyId } } })
+    }
 
     // A Team Leader pays their team's tasks — tasks.pay at TEAM scope, the rule
     // every single-task payment route applies through verifyResourceAccess.
@@ -168,6 +155,10 @@ export async function owedTo(user: Actor & { id: string }, personId: string) {
     if (!can(user, "tasks.pay")) return null
     const where = await pendingCostsWhere(user, { employeeId: personId })
     if (!where) return null
-    const { count, amount, digest } = await pendingCostsSnapshot(where, personId)
-    return count > 0 ? { count, amount, digest } : null
+    const { count, amount, digest, taskIds } = await pendingCostsSnapshot(where, personId)
+    if (count === 0 || await prisma.expense.findFirst({
+        where: { userId: personId, taskCost: { taskId: { in: taskIds } } },
+        select: { id: true },
+    })) return null
+    return { count, amount, digest }
 }

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { pendingCostsWhere } from "@/lib/services/costs-query"
 import { TaskService } from "@/lib/services/task.service"
-import { withGrants } from "@/lib/permissions/test-actors"
+import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
 
 /**
  * One employee's costs on the Costs page, and Mark all as paid for them
@@ -142,4 +142,183 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         expect(await row("t1-both")).toEqual({ paid: { e1: "PAID", e2: "PAID" }, task: "PAID", status: "COMPLETED" })
         expect(await row("t7-not-split")).toMatchObject({ task: "PAID", status: "COMPLETED" })
     })
+
+    it("quotes exact task costs and keeps a linked payslip out of the Expenses page", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { ExpenseService } = await import("@/lib/services/expense.service")
+        const { ExpensePayslipService } = await import("@/lib/services/expense-payslip.service")
+        await task("item-payments", { e1: 50 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount, "fromAdvance") VALUES
+            ('item1', 'item-payments', 'e1', 'Travel', 35, 5),
+            ('item2', 'item-payments', 'e1', 'Parking', 20, 0)`)
+        const quote = await taskCostPaymentQuote(admin, { search: "item-payments" }, { all: true })
+        expect(quote).toMatchObject({ total: 50, unresolvedCount: 0 })
+        expect(quote.rows.map(r => r.costId).sort()).toEqual(["item1", "item2"])
+        expect(await taskCostPaymentQuote(admin, {}, { costId: "item1" })).toMatchObject({
+            total: 30, rows: [{ costId: "item1", amount: 30, userId: "e1" }],
+        })
+        expect(await taskCostPaymentQuote(admin, { employeeId: "e2" }, { costId: "item1" })).toMatchObject({ rows: [] })
+
+        await db.query(`INSERT INTO "Expense"
+            (id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose, status, "decidedAt", "updatedAt", "payWay", "payslipYear", "payslipMonth")
+            VALUES ('linked-payroll', 'c1', 'e1', 'item1', 30, now(), 'Travel', 'APPROVED', now(), now(), 'PAYSLIP', 2026, 12)`)
+        const updated = await taskCostPaymentQuote(admin, { search: "item-payments" }, { all: true })
+        expect(updated).toMatchObject({ total: 20, rows: [{ costId: "item2" }] })
+        expect(updated.digest).not.toBe(quote.digest)
+        expect(await ExpenseService.list(session, {})).toMatchObject({ total: 0 })
+        await expect(ExpenseService.payBackFor("linked-payroll", session)).rejects.toThrow("EXPENSE_NOT_FOUND")
+        expect((await ExpensePayslipService.dueIn("c1", 2026, 12)).get("e1")).toEqual({ amountMinor: 3000, ids: ["linked-payroll"] })
+    })
+
+
+    it("records a cash payment once and closes only a fully reimbursed share", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await db.query(`CREATE TABLE live_seen (topic text, event text);
+            CREATE OR REPLACE FUNCTION live_signal(topic text, event text) RETURNS void LANGUAGE plpgsql AS $$
+            BEGIN
+                INSERT INTO live_seen VALUES (topic, event);
+            END
+            $$`)
+        await task("cash-items", { e1: 40 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('cash1', 'cash-items', 'e1', 'Travel', 15), ('cash2', 'cash-items', 'e1', 'Taxi', 25)`)
+        await db.query("TRUNCATE live_seen")
+        const first = { costId: "cash1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, first)
+        const results = await Promise.allSettled([
+            recordTaskCostsPayment(payer, {}, first, digest!, { way: "CASH" }),
+            recordTaskCostsPayment(payer, {}, first, digest!, { way: "CASH" }),
+        ])
+        expect(results.filter(result => result.status === "fulfilled")).toEqual([{ status: "fulfilled", value: { count: 1, amount: 15 } }])
+        expect(results.filter(result => result.status === "rejected")).toEqual([{ status: "rejected", reason: new Error("PAYMENT_LIST_CHANGED") }])
+        expect(await row("cash-items")).toMatchObject({ task: "PENDING_PAYMENT" })
+        expect((await db.query("SELECT topic, event FROM live_seen WHERE event = 'costs'")).rows)
+            .toContainEqual({ topic: "tasks:c1", event: "costs" })
+        await expect(TaskService.bulkUpdatePayment(["cash-items"], session)).rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
+        await expect(TaskService.updatePayment("cash-items", session, { targetUserId: "e1", paymentStatus: "PAID" })).rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
+
+        const second = { costId: "cash2" }
+        const remaining = await taskCostPaymentQuote(admin, {}, second)
+        await expect(recordTaskCostsPayment(payer, {}, second, remaining.digest!, { way: "CASH" })).resolves.toEqual({ count: 1, amount: 25 })
+        expect(await row("cash-items")).toEqual({ paid: { e1: "PAID" }, task: "PAID", status: "COMPLETED" })
+        const ledger = await db.query(`SELECT "taskCostId", amount, "payWay" FROM "Expense" WHERE "taskCostId" LIKE 'cash%' ORDER BY "taskCostId"`)
+        expect(ledger.rows).toEqual([
+            { taskCostId: "cash1", amount: "15.00", payWay: "CASH" },
+            { taskCostId: "cash2", amount: "25.00", payWay: "CASH" },
+        ])
+    })
+
+
+    it("deducts a task cost into negative running custody after confirming the balance", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("custody-items", { e1: 60 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('custody1', 'custody-items', 'e1', 'Transport', 60)`)
+        await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesOn" = true WHERE id = 'c1'`)
+        const scope = { costId: "custody1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, scope)
+        await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
+            way: "CUSTODY", seenByRecipient: { e1: 1 },
+        })).rejects.toThrow("CUSTODY_BALANCE_CHANGED")
+        await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
+            way: "CUSTODY", seenByRecipient: { e1: 0 }, fromCustody: 50,
+        })).resolves.toEqual({ count: 1, amount: 60 })
+        expect(await row("custody-items")).toMatchObject({ task: "PAID" })
+        const ledger = await db.query(`SELECT c.amount, c."forTaskId", c."forClientId", e."fromCustody"
+            FROM "CashAdvanceEntry" c JOIN "Expense" e ON c."expenseId" = e.id WHERE e."taskCostId" = 'custody1'`)
+        expect(ledger.rows).toEqual([{ amount: "-50.00", forTaskId: null, forClientId: null, fromCustody: "50.00" }])
+    })
+
+
+    it("queues a task cost and marks its share paid when payroll takes it", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const { ExpensePayslipService } = await import("@/lib/services/expense-payslip.service")
+        const { ExpenseService } = await import("@/lib/services/expense.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("payslip-items", { e1: 45 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('payroll1', 'payslip-items', 'e1', 'Transport', 45)`)
+        const month = await ExpenseService.payslipMonthOf(prisma, "c1", { status: "ACTIVE", ownerPeriods: [] })
+        expect(month).toBeTruthy()
+        const scope = { costId: "payroll1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, scope)
+        await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
+            way: "PAYSLIP", seenByRecipient: { e1: { ...month!, year: month!.year - 1 } },
+        })).rejects.toThrow("PAYMENT_LIST_CHANGED")
+        await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
+            way: "PAYSLIP", seenByRecipient: { e1: month! },
+        })).resolves.toEqual({ count: 1, amount: 45 })
+        expect(await row("payslip-items")).toMatchObject({ task: "PENDING_PAYMENT" })
+        expect(await taskCostPaymentQuote(admin, {}, scope)).toMatchObject({ rows: [] })
+        const linked = await prisma.expense.findUniqueOrThrow({ where: { taskCostId: "payroll1" }, select: { id: true } })
+        await prisma.$transaction(async tx => {
+            await ExpensePayslipService.hold(tx, "c1")
+            await ExpensePayslipService.markPaid(
+                tx,
+                new Map([["e1", { amountMinor: 4500, ids: [linked.id] }]]),
+                [{ userId: "e1", excluded: false, lines: [{ source: "EXPENSE" }] }],
+                new Date(), month!, admin,
+            )
+        })
+        expect(await row("payslip-items")).toMatchObject({ task: "PAID", paid: { e1: "PAID" }, status: "COMPLETED" })
+    })
+
+
+    it("can settle an unallocated balance after an individual reimbursement", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("mixed-legacy", { e1: 50 }, {}, 150)
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('mixed1', 'mixed-legacy', 'e1', 'Travel', 50)`)
+        const scope = { costId: "mixed1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, scope)
+        await recordTaskCostsPayment(payer, {}, scope, digest!, { way: "CASH" })
+        expect(await row("mixed-legacy")).toMatchObject({ task: "PENDING_PAYMENT", paid: { e1: "PAID" } })
+        expect(await taskCostPaymentQuote(admin, { search: "mixed-legacy" }, { all: true })).toMatchObject({
+            total: 0, unresolvedCount: 1, legacy: [{ amount: 100, userId: null }],
+        })
+        await TaskService.updatePayment("mixed-legacy", session, { paymentStatus: "PAID" })
+        expect(await row("mixed-legacy")).toMatchObject({ task: "PAID" })
+        await expect(TaskService.updatePayment("mixed-legacy", session, { paymentStatus: "PENDING_PAYMENT" }))
+            .rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
+    })
+
+
+    it("pays an existing queued receipt once when its recipient becomes an owner", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { previewTaskCostsPayment, recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const payer = { user: stepUpConfirmed(admin) }
+        await task("former-payroll", { e1: 35 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount)
+            VALUES ('owner-cost', 'former-payroll', 'e1', 'Travel', 35);
+            INSERT INTO "Expense" (id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose,
+                status, "decidedAt", "updatedAt", "payWay", "payslipYear", "payslipMonth")
+            VALUES ('owner-receipt', 'c1', 'e1', 'owner-cost', 35, now(), 'Travel', 'APPROVED',
+                now(), now(), 'PAYSLIP', 2026, 12)`)
+        const scope = { costId: "owner-cost" }
+        expect((await taskCostPaymentQuote(admin, {}, scope)).rows).toEqual([])
+        await db.query(`INSERT INTO "OwnerPeriod" (id, "userId", "startsAt") VALUES ('became-owner', 'e1', '2026-11-30T22:00:00Z')`)
+        try {
+            const preview = await previewTaskCostsPayment(admin, {}, scope, "en")
+            expect(preview).toMatchObject({ total: 35, offers: [{ userId: "e1", payslip: null }] })
+            const results = await Promise.allSettled([
+                recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),
+                recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),
+            ])
+            expect(results.map(result => result.status).sort()).toEqual(["fulfilled", "rejected"])
+            const ledger = await db.query(`SELECT id, "payWay", "payslipMonth", status FROM "Expense" WHERE "taskCostId" = 'owner-cost'`)
+            expect(ledger.rows).toEqual([{ id: "owner-receipt", payWay: "CASH", payslipMonth: null, status: "PAID" }])
+            expect(await row("former-payroll")).toMatchObject({ task: "PAID" })
+        } finally {
+            await db.query(`DELETE FROM "OwnerPeriod" WHERE id = 'became-owner'`)
+        }
+    })
+
 })

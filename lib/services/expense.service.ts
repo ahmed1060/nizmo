@@ -22,7 +22,7 @@ import { CashAdvanceService } from "./cash-advance.service"
 import { companyHasModule } from "./company-package"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { payrollMonthOfKey } from "@/lib/salary-advance"
-import { payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
+import { leftPayroll, payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
 import { ownerIn } from "@/lib/owners"
 import { LOCK_WAIT } from "./attendance-lock"
 
@@ -105,19 +105,6 @@ function whyNotPayable(now: { status: string; payWay?: string | null } | null): 
     if (!now) return "EXPENSE_NOT_FOUND"
     if (now.status === "PAID" || (now.status === "APPROVED" && now.payWay)) return "EXPENSE_ALREADY_PAID"
     return now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED"
-}
-
-type PayrollPerson = { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }
-
-/**
- * Whether one added to a payslip can no longer be paid by it: whose it is
- * has left payroll since, removed, their contract ended, or an owner for the
- * month it's kept for. Pay back is then offered for it again (Codex on PR 465).
- */
-function leftPayroll(person: PayrollPerson, kept: { payWay: string | null; paidAt: Date | null; payslipYear: number | null; payslipMonth: number | null }): boolean {
-    if (kept.payWay !== "PAYSLIP" || kept.paidAt || kept.payslipYear === null || kept.payslipMonth === null) return false
-    if (person.status === "ARCHIVED" || person.status === "DELETED") return true
-    return ownerIn(person.ownerPeriods, `${kept.payslipYear}-${String(kept.payslipMonth).padStart(2, "0")}`)
 }
 
 export class ExpenseService {
@@ -204,7 +191,7 @@ export class ExpenseService {
 
     /** The expense, for whoever added it, while it may be theirs to change; not found to anyone else. */
     private static async ownWaiting(db: Db, id: string, actor: ExpenseActor) {
-        const r = await db.expense.findUnique({ where: { id }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true, nameEntryId: true } })
+        const r = await db.expense.findFirst({ where: { id, taskCostId: null }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true, nameEntryId: true } })
         if (!r || !r.addedById || r.addedById !== personId(actor)) throw new Error("EXPENSE_NOT_FOUND")
         if (!mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)) throw new Error("EXPENSE_ALREADY_DECIDED")
         return r
@@ -271,8 +258,8 @@ export class ExpenseService {
      * there isn't told.
      */
     private static async decidable(id: string, actor: ExpenseActor) {
-        const r = await prisma.expense.findUnique({
-            where: { id },
+        const r = await prisma.expense.findFirst({
+            where: { id, taskCostId: null },
             select: { id: true, companyId: true, userId: true, addedById: true, amount: true, user: { select: { teamLeaderId: true, firstName: true } } },
         })
         if (!r || !can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })) throw new Error("EXPENSE_NOT_FOUND")
@@ -335,8 +322,8 @@ export class ExpenseService {
      * may not pay it.
      */
     private static async payable(id: string, actor: ExpenseActor) {
-        const r = await prisma.expense.findUnique({
-            where: { id },
+        const r = await prisma.expense.findFirst({
+            where: { id, taskCostId: null },
             select: { id: true, companyId: true, userId: true, amount: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } } },
         })
         const scope = r && { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }
@@ -353,7 +340,7 @@ export class ExpenseService {
      * works there, or is an owner that month, as owners aren't on payroll
      * (§7.3; Codex on PR 465).
      */
-    private static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }): Promise<PayrollMonthOf | null> {
+    static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }): Promise<PayrollMonthOf | null> {
         // Payroll leaves out whoever has left or was removed (Codex on PR 465).
         if (owner.status === "ARCHIVED" || owner.status === "DELETED") return null
         if (!(await companyHasModule(companyId, "PAYROLL", db))) return null
@@ -501,13 +488,13 @@ export class ExpenseService {
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             skip: (page - 1) * EXPENSE_PAGE,
             take: EXPENSE_PAGE,
-            select: { id: true, amount: true, fromAdvance: true, description: true, createdAt: true, task: { select: { id: true, title: true, memberPaymentStatus: true } } },
+            select: { id: true, amount: true, fromAdvance: true, description: true, createdAt: true, reimbursement: { select: { status: true } }, task: { select: { id: true, title: true, memberPaymentStatus: true } } },
         })
         return {
             total, pages, page,
             totals: { outstanding: outstanding.toFixed(2), recordedThisMonth: recordedThisMonth.toFixed(2) },
             rows: rows.map(r => {
-                const paid = r.fromAdvance.gte(r.amount) || (r.task.memberPaymentStatus as Record<string, string> | null)?.[authorId] === "PAID"
+                const paid = r.fromAdvance.gte(r.amount) || r.reimbursement?.status === "PAID" || (r.task.memberPaymentStatus as Record<string, string> | null)?.[authorId] === "PAID"
                 return {
                     id: r.id, taskId: r.task.id, taskTitle: r.task.title, description: r.description,
                     amount: r.amount.toFixed(2), fromAdvance: r.fromAdvance.toFixed(2), paid, createdAt: r.createdAt.toISOString(),
@@ -529,13 +516,13 @@ export class ExpenseService {
             if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
             const own = { companyId: actor.user.companyId, userId: actor.user.id }
             if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.approve", own)) throw new Error("FORBIDDEN")
-            return { companyId: actor.user.companyId, userId: actor.user.id }
+            return { taskCostId: null, companyId: actor.user.companyId, userId: actor.user.id }
         }
         const scope = [grantFor(actor.user, "expenses.pay"), grantFor(actor.user, "expenses.approve")]
-        if (scope.includes("ALL")) return options.companyId ? { companyId: options.companyId } : {}
+        if (scope.includes("ALL")) return { taskCostId: null, ...(options.companyId ? { companyId: options.companyId } : {}) }
         if (!actor.user.companyId) throw new Error("FORBIDDEN")
-        if (scope.includes("COMPANY")) return { companyId: actor.user.companyId }
-        if (scope.includes("TEAM")) return { companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
+        if (scope.includes("COMPANY")) return { taskCostId: null, companyId: actor.user.companyId }
+        if (scope.includes("TEAM")) return { taskCostId: null, companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
         throw new Error("FORBIDDEN")
     }
 
