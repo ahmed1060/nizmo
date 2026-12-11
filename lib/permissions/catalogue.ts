@@ -240,6 +240,12 @@ export const PERMISSIONS = {
     // (§7.8).
     "cash_advances.view":       { code: 63, module: "COSTS", scopes: TEAM_OR_COMPANY },
     "cash_advances.give":       { code: 64, module: "COSTS", scopes: COMPANY, implies: ["cash_advances.view"], highRisk: MOVES_MONEY, notOnOwn: true },
+    // Holding custody at all: given it, or giving from one's own
+    // (LATER_CHANGES_PLAN.md §7.51). Every role had it when it came.
+    "cash_advances.hold":       { code: 119, module: "COSTS", scopes: OWN, personal: true },
+    // Company cash accounts custody is paid from (§7.51).
+    "cash_accounts.use":        { code: 117, module: "COSTS", scopes: COMPANY, requires: ["cash_advances.give"] },
+    "cash_accounts.manage":     { code: 118, module: "COSTS", scopes: COMPANY, implies: ["cash_advances.view"], highRisk: MOVES_MONEY },
     // A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent
     // of their own for the company, to be paid back. Adding one's own, which
     // is also seeing one's own costs, only ever one's own, as asking for
@@ -489,7 +495,10 @@ export type Permission = keyof typeof PERMISSIONS
 // 28: client_expenses.record and client_expenses.approve (codes 113 and 114,
 // §7.46), which their own migration gives whoever could do each before.
 // 29: task_requests.create and task_requests.approve (codes 115 and 116, §7.50).
-export const CATALOGUE_VERSION = 29
+// 30: cash_accounts.use, cash_accounts.manage and cash_advances.hold (codes 117,
+// 118 and 119, §7.51), which their own migration gives: Hold custody to every
+// role, the two cash account ones to the built-in Admin.
+export const CATALOGUE_VERSION = 30
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

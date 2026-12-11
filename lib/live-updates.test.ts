@@ -858,7 +858,7 @@ describe("the screens that are drawn again", () => {
         expect(read("components/cash-advances/CashAdvanceHistory.tsx")).toContain("useLive('advances', () => { void mutate() })")
         expect(read("components/cash-advances/AdvanceBalanceHint.tsx")).toContain("useLive('advances', () => { void mutate() })")
         const dialog = read("components/cash-advances/CashAdvanceDialog.tsx")
-        expect(dialog).toContain("useLive('advances', () => { void refreshAbout() })")
+        expect(dialog).toContain("useLive('advances', () => { void refreshAbout(); void refreshFunding() })")
         // A live update supplies the running balance and each earmarked part independently.
         expect(dialog).toContain("const running = about?.data?.running ?? person?.running ?? person?.balance ?? 0")
         expect(dialog).toContain("const balance = earmarking ? earmarked?.amount ?? 0 : picked?.amount ?? running")

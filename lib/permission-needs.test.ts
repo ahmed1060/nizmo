@@ -26,6 +26,7 @@ vi.setConfig({ testTimeout: 120_000 })
 
 const NEEDS: [Permission, Permission][] = [
     ["tasks.create", "locations.view"],
+    ["cash_accounts.use", "cash_advances.give"],
     ["salary.edit", "employees.view"],
     ["dayoff.adjust_credit", "employees.view"],
     // Split since PR 382: adding a bonus or deduction, and undoing one.

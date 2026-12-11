@@ -10,7 +10,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext'
 import { useCompany } from '@/context/CompanyContext'
 import {
-    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge,
+    Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge,
     TotalTiles, type Column, type MenuItem,
 } from '@/components/ui'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -134,6 +134,9 @@ export default function CashAdvancesList() {
 
     return (
         <>
+            {can('cash_accounts.manage') && <div className="ui-form-actions">
+                <ButtonLink href="/dashboard/cash-advances/accounts">{t('cash_accounts')}</ButtonLink>
+            </div>}
             <FilterBar
                 search={<Field label={t('advances_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('advances_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
                 activeCount={filtersOn}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import type { Session } from "next-auth"
 import { prisma } from "@/lib/prisma"
@@ -13,6 +14,9 @@ import type { Paging } from "@/lib/pagination"
 import { owedTo } from "@/lib/services/costs-query"
 import { transferPlan } from "@/lib/cash-advance-transfer"
 import { companyHasModule } from "@/lib/services/company-package"
+import { custodyFunding } from "@/lib/cash-accounts"
+import { holdersOf } from "@/lib/permissions/holders"
+import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
 import {
     CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, settlementBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
 } from "@/lib/cash-advances"
@@ -64,15 +68,18 @@ export type CashAdvanceFilters = {
 export type CashAdvanceInput = {
     kind?: unknown; amount?: unknown; date?: unknown; note?: unknown; photoUrl?: unknown
     forTaskId?: unknown; forClientId?: unknown; seenBalance?: unknown; settlementId?: unknown
+    accountId?: unknown; transferTitle?: unknown; requestId?: unknown; sourceBalance?: unknown
 }
 
 // In Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
 const PERSON = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, companyId: true, teamLeaderId: true, role: true } satisfies Prisma.UserSelect
 
+const RUNNING = { taskId: null, clientId: null }
+
 const ENTRY = {
     id: true, kind: true, amount: true, date: true, note: true, photoUrl: true, confirmedAt: true, recordedByName: true, createdAt: true,
     // Passed on with a transfer: who it came from, or went to (§7.9, 7h).
-    counterpartName: true,
+    counterpartName: true, fundingSource: true, transferTitle: true, fundingReversedAt: true,
     // A Spent one's task, while it's there (§7.4).
     task: { select: { id: true, title: true } },
     // A Spent one's expense, paid back from custody (LATER_CHANGES_PLAN.md §7.25, 25b-1).
@@ -87,7 +94,24 @@ const ENTRY = {
  * passed to them with a task's transfer (§7.9, 7h). What follows a transfer
  * to the same person is confirmed as it's written: it was theirs already.
  */
-const AWAITING = { kind: { in: ["GIVEN", "TRANSFERRED"] }, amount: { gt: 0 }, confirmedAt: null } satisfies Prisma.CashAdvanceEntryWhereInput
+const AWAITING = { kind: { in: ["GIVEN", "TRANSFERRED"] }, amount: { gt: 0 }, confirmedAt: null, fundingReversedAt: null } satisfies Prisma.CashAdvanceEntryWhereInput
+
+/**
+ * Whether a person's role has Hold custody (LATER_CHANGES_PLAN.md §7.51): read
+ * from the live role, so taking it away counts at once, even on an old session.
+ */
+async function canHold(db: Db, userId: string, companyId: string): Promise<boolean> {
+    return !!await db.user.findFirst({
+        where: { id: userId, companyId, role: { not: "SUPER_ADMIN" }, ...holdersOf("cash_advances.hold") },
+        select: { id: true },
+    })
+}
+
+/** What the giver holds as running custody, to give from: only if their role has Hold custody (§7.51). */
+async function canGiveOwn(db: Db, user: Actor & { id: string }, companyId: string): Promise<number | null> {
+    if (user.role === "SUPER_ADMIN" || !await canHold(db, user.id, companyId)) return null
+    return partOf(db, companyId, user.id, RUNNING)
+}
 
 function nameOf(person: { firstName: string; lastName: string }) {
     return `${person.firstName} ${person.lastName}`.trim()
@@ -378,6 +402,9 @@ export class CashAdvanceService {
         await assertStepUp(session, "cash_advances.give")
         const kind = RECORDED_KINDS.includes(input.kind as RecordedKind) ? input.kind as RecordedKind : null
         if (!kind) throw new Error("CASH_ADVANCE_KIND_INVALID")
+        const parsed = kind === "GIVEN" ? custodyFunding(input) : null
+        if (parsed && !parsed.success) throw new Error("CASH_ACCOUNT_FUNDING_INVALID")
+        const funding = parsed?.data
         const amount = signedAmount(kind, input.amount)
         if (amount === null) throw new Error("CASH_ADVANCE_AMOUNT_INVALID")
         const date = dayOf(input.date)
@@ -404,6 +431,11 @@ export class CashAdvanceService {
         // Today or before, where the company is.
         if (date > await todayIn(companyId)) throw new Error("CASH_ADVANCE_DATE_INVALID")
         const superAdmin = session.user.role === "SUPER_ADMIN"
+        if (funding && superAdmin && !funding.accountId) throw new Error("CASH_ACCOUNT_SOURCE_REQUIRED")
+        const fundingKey = funding?.requestId ? `${companyId}:${session.user.id}:${funding.requestId}` : null
+        const fundingSignature = fundingKey ? createHash("sha256").update(JSON.stringify([
+            userId, amount, date, note, photoUrl, part, funding?.accountId ?? null, funding?.transferTitle ?? null,
+        ])).digest("hex") : null
         if (photoUrl && !(await uploadedHere([photoUrl], companyId, superAdmin, HANDOVER_FOLDER))) throw new Error("CASH_ADVANCE_PHOTO_INVALID")
 
         try {
@@ -413,10 +445,34 @@ export class CashAdvanceService {
                 // person's balance, one entry at a time.
                 await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR KEY SHARE`
                 await inUse(companyId, tx)
+                if (fundingKey) {
+                    await lockCashRequest(tx, fundingKey)
+                    const existing = await tx.cashAdvanceEntry.findUnique({ where: { fundingKey },
+                        select: { id: true, fundingSignature: true } })
+                    if (existing) {
+                        if (existing.fundingSignature !== fundingSignature) throw new Error("CASH_ACCOUNT_REQUEST_REUSED")
+                        const entry = await tx.cashAdvanceEntry.findUniqueOrThrow({ where: { id: existing.id }, select: ENTRY })
+                        return { entry: entryOf(entry), balance: await balanceOf(tx, companyId, person.id) }
+                    }
+                }
                 // What it's for, before the person (holdParts): read below once
                 // held. Given, it waits for an approval too, and finds it decided.
                 await holdParts(tx, [part], kind === "GIVEN" ? "SHARE" : "KEY SHARE")
-                await CashAdvanceService.lockPerson(tx, person.id)
+                const account = funding?.accountId
+                    ? await CashAccountService.fundingAccount(tx, session.user as Actor, companyId, funding.accountId) : null
+                const personal = !!funding && !account
+                const people = personal ? [person.id, session.user.id].sort() : [person.id]
+                for (const id of people) await CashAdvanceService.lockPerson(tx, id)
+                const giver = { id: session.user.id, name: session.user.name }
+                const sender = personal ? await tx.user.findFirst({
+                    where: { id: giver.id, companyId, role: { not: "SUPER_ADMIN" }, status: { in: [...AT_WORK] } },
+                    select: { firstName: true, lastName: true },
+                }) : null
+                if (personal && (!sender || !await canHold(tx, giver.id, companyId))) throw new Error("CASH_ACCOUNT_SOURCE_REQUIRED")
+                // Only someone whose role has Hold custody is given it (§7.51).
+                if (kind === "GIVEN" && !await canHold(tx, person.id, companyId)) throw new Error("CASH_ADVANCE_CANNOT_HOLD")
+                const sourceBalance = account ? Number(account.balance) : personal ? await partOf(tx, companyId, giver.id, RUNNING) : null
+                if (funding?.sourceBalance !== undefined && funding.sourceBalance !== sourceBalance) throw new Error("CASH_ACCOUNT_BALANCE_CHANGED")
                 // Deleted for good while this waited: nothing is theirs any more.
                 // And whether they're at work, or gone, as it is now: an ending
                 // may have been recorded while this waited (§7.3).
@@ -451,15 +507,26 @@ export class CashAdvanceService {
                         companyId, userId: person.id, kind, amount, date: new Date(`${date}T00:00:00Z`), note, photoUrl,
                         forTaskId: part.taskId, forClientId: part.clientId,
                         recordedById: session.user.id, recordedByName: session.user.name ?? null,
+                        fundingKey, fundingSignature, fundingSource: account?.name ?? (sender ? nameOf(sender) : null),
+                        transferTitle: account ? funding?.transferTitle : null,
                     },
                     select: ENTRY,
                 })
+                if (account) {
+                    await postCashMovement(tx, account, giver, { kind: "CUSTODY", title: funding!.transferTitle!, amount: -amount,
+                        recipientId: person.id, recipientName: nameOf(person), custodyEntryId: entry.id })
+                } else if (personal) {
+                    await tx.cashAdvanceEntry.create({ data: {
+                        companyId, userId: giver.id, kind: "TRANSFERRED", amount: -amount, date: entry.date,
+                        recordedById: giver.id, recordedByName: giver.name, counterpartName: nameOf(person),
+                    } })
+                }
                 await tx.auditLog.create({
                     data: {
                         action: { GIVEN: "GIVE_CASH_ADVANCE", RETURNED: "RETURN_CASH_ADVANCE", CORRECTION: "CORRECT_CASH_ADVANCE", SETTLED: "SETTLE_CASH_ADVANCE" }[kind],
                         entityType: "USER", entityId: person.id,
                         userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null,
-                        details: { entryId: entry.id, amount, date, balance: after, ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
+                        details: { entryId: entry.id, amount, date, balance: after, ...(account && { accountId: account.id }), ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
                     },
                 })
                 // Someone whose contract has ended holds nothing: a correction
@@ -484,14 +551,14 @@ export class CashAdvanceService {
      * Their own only.
      */
     static async confirm(session: Session, entryId: string) {
-        const entry = entryId ? await prisma.cashAdvanceEntry.findUnique({ where: { id: entryId }, select: { id: true, userId: true, companyId: true, kind: true, amount: true, confirmedAt: true } }) : null
+        const entry = entryId ? await prisma.cashAdvanceEntry.findUnique({ where: { id: entryId }, select: { id: true, userId: true, companyId: true, kind: true, amount: true, confirmedAt: true, fundingReversedAt: true } }) : null
         // An advance given, or money passed to them with a transfer (§7.9, 7h).
         const confirmable = entry?.kind === "GIVEN" || (entry?.kind === "TRANSFERRED" && Number(entry.amount) > 0)
-        if (!entry || entry.userId !== session.user.id || !confirmable) throw new Error("CASH_ADVANCE_NOT_FOUND")
+        if (!entry || entry.userId !== session.user.id || !confirmable || entry.fundingReversedAt) throw new Error("CASH_ADVANCE_NOT_FOUND")
         await inUse(entry.companyId)
         const confirmedAt = new Date()
         return prisma.$transaction(async tx => {
-            const done = await tx.cashAdvanceEntry.updateMany({ where: { id: entry.id, confirmedAt: null }, data: { confirmedAt } })
+            const done = await tx.cashAdvanceEntry.updateMany({ where: { id: entry.id, confirmedAt: null, fundingReversedAt: null }, data: { confirmedAt } })
             if (done.count === 0) throw new Error("CASH_ADVANCE_ALREADY_CONFIRMED")
             await tx.auditLog.create({
                 data: { action: "CONFIRM_CASH_ADVANCE", entityType: "USER", entityId: entry.userId, userId: session.user.id, details: { entryId: entry.id, amount: Number(entry.amount) } },
@@ -721,16 +788,71 @@ export class CashAdvanceService {
         await inUse(companyId)
         // Custody for a task or a client, while the company has it on (§7.42).
         const company = await prisma.company.findUnique({ where: { id: companyId }, select: { cashAdvancesForPurposes: true } })
-        if (!company?.cashAdvancesForPurposes) return { on: false, tasks: [], clients: [] }
-        const [tasks, clients] = await Promise.all([
+        const on = !!company?.cashAdvancesForPurposes
+        const [tasks, clients, accounts, personal, holds] = await Promise.all([
             prisma.task.findMany({
                 where: { companyId, status: { notIn: [...DECIDED] }, assignees: { some: { id: person.id } } },
                 select: { id: true, title: true },
                 orderBy: [{ deadline: "asc" }, { title: "asc" }, { id: "asc" }],
             }),
             prisma.client.findMany({ where: { companyId, archivedAt: null }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+            CashAccountService.sources(user, companyId),
+            canGiveOwn(prisma, user, companyId),
+            canHold(prisma, person.id, companyId),
         ])
-        return { on: true, tasks, clients }
+        // Only someone whose role has Hold custody can be given it, or give
+        // from their own (LATER_CHANGES_PLAN.md §7.51).
+        return on
+            ? { on: true, tasks, clients, holds, funding: { accounts, personal } }
+            : { on: false, tasks: [], clients: [], holds, funding: { accounts, personal } }
+    }
+
+    static async reverseAccountFunding(session: Session, companyId: string, accountId: string, movementId: string, title: string) {
+        const user = session.user
+        if (!can(user, "cash_accounts.manage", { companyId })) throw new Error("CASH_ACCOUNT_NOT_FOUND")
+        await assertStepUp(session, "cash_accounts.manage")
+        return prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR KEY SHARE`
+            await inUse(companyId, tx)
+            const initial = await tx.cashAccountMovement.findFirst({ where: { id: movementId, accountId, kind: "CUSTODY", account: { companyId } } })
+            const credit = initial?.custodyEntryId ? await tx.cashAdvanceEntry.findFirst({
+                where: { id: initial.custodyEntryId, companyId, kind: "GIVEN" },
+            }) : null
+            if (!initial || !credit) throw new Error("CASH_ACCOUNT_TRANSFER_MISSING")
+            const part = { taskId: credit.forTaskId, clientId: credit.forClientId }
+            await holdParts(tx, [part])
+            const account = await lockCashAccount(tx, companyId, accountId)
+            await CashAdvanceService.lockPerson(tx, credit.userId)
+            if (await tx.cashAccountMovement.findUnique({ where: { reversesId: initial.id }, select: { id: true } })) {
+                throw new Error("CASH_ACCOUNT_ALREADY_REVERSED")
+            }
+            const previous = await tx.cashAdvanceEntry.findUnique({ where: { id: credit.id },
+                select: { forTaskId: true, forClientId: true, user: { select: { companyId: true } } } })
+            if (!previous || previous.user.companyId !== companyId || previous.forTaskId !== part.taskId || previous.forClientId !== part.clientId) {
+                throw new Error("CASH_ACCOUNT_TRANSFER_MISSING")
+            }
+            const amount = -Number(initial.amount)
+            // Take back what is still earmarked, then the rest from running
+            // custody, as far as they still hold it.
+            const held = part.taskId || part.clientId ? Math.max(0, await partOf(tx, companyId, credit.userId, part)) : 0
+            const earmarked = Math.min(amount, held)
+            const date = new Date(`${await todayIn(companyId, tx)}T00:00:00Z`)
+            const correction = { companyId, userId: credit.userId, kind: "CORRECTION" as const, date, note: title,
+                recordedById: user.id, recordedByName: user.name, fundingSource: account.name, transferTitle: title }
+            if (earmarked > 0) await tx.cashAdvanceEntry.create({ data: {
+                ...correction, amount: -earmarked, forTaskId: part.taskId, forClientId: part.clientId,
+            } })
+            const running = cents(amount - earmarked)
+            // Only what they still hold comes back: a balance below zero means
+            // the company owes them (§7.42), which a reversal must not invent.
+            if (running > 0 && balanceAfter(await partOf(tx, companyId, credit.userId, RUNNING), -running) === null) {
+                throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
+            }
+            if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
+            await tx.cashAdvanceEntry.update({ where: { id: credit.id }, data: { fundingReversedAt: new Date() } })
+            return postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
+                recipientId: initial.recipientId, recipientName: initial.recipientName })
+        })
     }
 
     /**
