@@ -236,6 +236,8 @@ const EMPLOYEE_APPRAISAL = "20270226000000_employee_appraisal"
 const OPTIONAL_RATINGS = "20270227000000_optional_ratings"
 // Custody for a task or a client: the company's switch, off to start (LATER_CHANGES_PLAN.md §7.42).
 const CUSTODY_FOR_PURPOSES = "20270315000002_custody_for_purposes"
+// How the company pays costs and expenses back, manual with every way to start (LATER_CHANGES_PLAN.md §7.42; PR 501).
+const REIMBURSEMENT_METHODS = "20270317000000_reimbursement_methods"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -338,6 +340,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(EMPLOYEE_APPRAISAL))
         await db.query(sql(OPTIONAL_RATINGS))
         await db.query(sql(CUSTODY_FOR_PURPOSES))
+        // Its Company column only, of the pay-back ways' type: the tables it also changes aren't built here.
+        await db.query(`CREATE TYPE "ExpensePayWay" AS ENUM ('CUSTODY', 'CASH', 'PAYSLIP')`)
+        await db.query(sql(REIMBURSEMENT_METHODS).split(';')[0])
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
