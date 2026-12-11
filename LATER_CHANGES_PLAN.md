@@ -4511,6 +4511,27 @@ Built by Codex in #504; the owner asked for the fixes on 11 December.
   days or EGP: the owner asked for it on 11 December, in its own PR after
   this one.
 
+### 7.48 A final settlement takes the month's bonuses and deductions (Decided)
+
+Asked for by the owner on 11 December, after #504 (§7.47).
+
+**Decided:**
+- **What it takes:** the leaving month's bonuses and deductions in force, in
+  days or EGP, whatever made them, as the month's payslip would. Days are
+  valued at the rate in force at the month's end, however many days were
+  worked, as on a payslip; one that comes to nothing isn't shown.
+- **Against what was paid:** where the month's payslip was paid, it had them
+  in what it paid, so they come off again with it and nothing is paid twice.
+- **Payroll deductions** are taken of the pay after them, as a payslip takes
+  them of its net so far.
+- **None for an owner's month,** with no pay to add them to.
+- **Shown and kept:** each is a line on End contract, the settlement
+  statement and its email, named by its reason or as Bonus or Deduction, with
+  its days where it was in days. The settlement keeps each as it was taken.
+- **Changed meanwhile:** one added or undone while End contract was open,
+  ending is refused and End contract works it out again, as for payroll
+  deductions.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5870,3 +5891,4 @@ Built by Codex in #504; the owner asked for the fixes on 11 December.
 - **2026-12-11:** §7.42, after reviewing #501 (the owner asked): #501 joins today's main. Company.reimbursementMethods is read as cash, custody or payslip only, as the column's type also allows a final settlement's (#522); and What's new has its lines.
 - **2026-12-11:** §7.45 added, after reviewing #502 (the owner asked): record expiry on Home, as #502 built it; the relative expiry goes under the date instead of after " · ", the two new Records filters are named "Reminder due" and "Expired, active clients only", and both What's new lists get their entries.
 - **2026-12-11:** §7.47 added, after reviewing #504 (the owner asked): bonuses and deductions in days or a fixed EGP amount, as #504 built them; the amount type as radio buttons; every notice's numbers in Arabic digits in Arabic; both What's new lists. A final settlement taking the month's bonuses and deductions follows in its own PR.
+- **2026-12-11:** §7.48 added (the owner asked, under #504): a final settlement takes the leaving month's bonuses and deductions, in days or EGP, as its payslip would, set against what that payslip paid; each is a line on End contract, the statement and its email, and ending is refused if they changed meanwhile.
