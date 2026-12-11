@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import { MinusCircleIcon, PlusCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
-import { Button, ButtonLink, Card, Field, Page, PageHeader, Select, TextArea, TextInput } from '@/components/ui'
+import { Button, ButtonLink, Card, Choice, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { COPY, MAX_DAYS, MAX_EGP, daysError, fixedError, refusedDays, type AdjustmentKind, type AdjustmentUnit } from '@/lib/adjustment-form'
@@ -117,17 +117,17 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
                 {own ? <p className="ui-card-note">{t('adj_new_own_pay')}</p> : (
                     <form onSubmit={handleSubmit} noValidate className="ui-form">
                         {!fixed && <p className="ui-card-note">{t(copy.hint)}</p>}
-                        <Field label={t('adj_new_amount_type')}>{p => (
-                            <Select {...p} name="unit" value={unit} disabled={loading} onChange={e => {
-                                setUnit(e.target.value === 'EGP' ? 'EGP' : 'DAYS')
-                                setAmount('')
-                                setAmountWrong('')
-                                setError('')
-                            }} options={[
-                                { value: 'DAYS', label: t('adj_new_days_label') },
-                                { value: 'EGP', label: t('egp') },
-                            ]} />
-                        )}</Field>
+                        {/* Two choices, so radios, not a dropdown (DESIGN.md §5.5, §7.47). */}
+                        <Choice legend={t('adj_new_amount_type')} name="unit" value={unit} onChange={(next: AdjustmentUnit) => {
+                            if (loading) return
+                            setUnit(next)
+                            setAmount('')
+                            setAmountWrong('')
+                            setError('')
+                        }} options={[
+                            { value: 'DAYS' as AdjustmentUnit, label: t('adj_new_days_label'), disabled: loading },
+                            { value: 'EGP' as AdjustmentUnit, label: t('egp'), disabled: loading },
+                        ]} />
                         <Field label={t(fixed ? 'adj_new_egp_label' : 'adj_new_days_label')}
                             hint={t(fixed ? 'adj_new_egp_hint' : 'adj_new_days_hint').replace('{max}', max)}
                             error={amountWrong || undefined}>{p => (

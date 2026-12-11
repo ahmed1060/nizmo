@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "A bonus or deduction can be a fixed amount in EGP as well as days. Each shows on the payslip as a line of its own, and notices show numbers in Arabic digits in Arabic.",
+        ar: "يمكن أن تكون المكافأة أو الخصم مبلغًا ثابتًا بالجنيه المصري إلى جانب الأيام. ويظهر كلٌّ منها في قسيمة الراتب سطرًا مستقلًّا، وتظهر الأرقام في الإشعارات بالأرقام العربية في العربية.",
+    },
+    {
+        on: "2026-12-11",
         en: "Home shows how many client records are expiring soon or have expired, each linking to the matching list on Records. A record with a reminder counts from its reminder day, and records of archived clients aren't counted.",
         ar: "تعرض الصفحة الرئيسية عدد سجلات العملاء التي تنتهي قريبًا أو انتهت، ولكلٍّ منهما رابط إلى القائمة المطابقة في السجلات. ويُحسب السجل ذو التذكير من يوم تذكيره، ولا تُحسب سجلات العملاء المؤرشفين.",
     },

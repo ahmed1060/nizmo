@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [504, 529],
+        en: "Fixed EGP adjustments (§7.47): SalaryAdjustment.unit (DAYS default; EGP only for MANUAL, by a check), SalaryRecord.fixedBonus/fixedDeduction and PayslipLine.adjustmentDays, all additive. Adding or undoing an adjustment takes the month's payroll lock and is refused once approved. renderNotice takes a number formatter; the bell and push show numbers in Arabic digits in Arabic.",
+        ar: "التعديلات الثابتة بالجنيه (§٧٫٤٧): SalaryAdjustment.unit (افتراضيًّا DAYS، وEGP لـMANUAL فقط بقيد)، وSalaryRecord.fixedBonus/fixedDeduction وPayslipLine.adjustmentDays، كلها إضافات. إضافة التعديل أو التراجع عنه يأخذ قفل رواتب الشهر ويُرفض بعد الاعتماد. يأخذ renderNotice منسّقًا للأرقام، فيعرض الجرس والإشعار على الهاتف الأرقام بالأرقام العربية في العربية.",
+    },
+    {
+        on: "2026-12-11",
         prs: [502, 527],
         en: "Record expiry on Home (§7.45): RecordService.expiryAlertCounts and the Records filters expiry=alert-soon / alert-expired share one raw query by each company's own calendar day, across all companies for the Super Admin. Soon = from the reminder day (expiry day if none) to the expiry day; archived clients left out. Gated by View records. No migration.",
         ar: "انتهاء السجلات في الرئيسية (§٧٫٤٥): يتشارك RecordService.expiryAlertCounts وفلترا السجلات expiry=alert-soon / alert-expired استعلامًا واحدًا بيوم كل شركة في تقويمها، وعبر كل الشركات للمسؤول العام. «قريبًا» من يوم التذكير (أو يوم الانتهاء إن لم يكن) حتى يوم الانتهاء، ويُستثنى العملاء المؤرشفون. بصلاحية «عرض السجلات». لا ترحيل.",

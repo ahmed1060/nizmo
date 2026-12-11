@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { renderNotice, noticeDate, noticeTime, type NoticeParam } from "@/lib/notice"
+import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeParam } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
@@ -86,6 +86,7 @@ function textOf(n: { message: string; messageKey: string | null; messageParams: 
         key => dict[key] ?? (en as Record<TranslationKey, string>)[key] ?? key,
         noticeDate(language),
         noticeTime(language),
+        noticeNumber(language),
     )
 }
 
