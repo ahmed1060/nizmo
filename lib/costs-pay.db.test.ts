@@ -285,6 +285,35 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
     })
 
 
+    it("shows only what is left of a share in the person's cost history once some of it is paid back (Codex on PR 524)", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        const { UserService } = await import("@/lib/services/user.service")
+        await task("history-items", { e1: 50 }, {})
+        await db.query(`UPDATE "Task" SET "paymentStatus" = 'PENDING_PAYMENT' WHERE id = 'history-items'`)
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
+            ('history1', 'history-items', 'e1', 'Travel', 15), ('history2', 'history-items', 'e1', 'Taxi', 35)`)
+        const scope = { costId: "history1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, scope)
+        await recordTaskCostsPayment({ user: stepUpConfirmed(admin) }, {}, scope, digest!, { way: "CASH" })
+        const shown = (await UserService.getCostsHistory("e1")).find(c => c.id === "history-items")
+        expect(shown).toMatchObject({ amount: 35, status: "PENDING_PAYMENT" })
+    })
+
+    it("closes a share when the final settlement that took its cost is paid (Codex on PR 524)", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { ExpenseSettlementService } = await import("@/lib/services/expense-settlement.service")
+        await task("settled-items", { e1: 30 }, {})
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES ('settled1', 'settled-items', 'e1', 'Fuel', 30)`)
+        await db.query(`INSERT INTO "PayrollRun" (id, "companyId", month, year, status, "payrollDay", "updatedAt") VALUES ('run-settled', 'c1', 1, 2030, 'APPROVED', 1, now())`)
+        await db.query(`INSERT INTO "FinalSettlement" (id, "userId", "companyId", "lastWorkingDay", "earnedAmount", "netAmount", "dueDate", status, "payrollRunId", "updatedAt")
+            VALUES ('fs-settled', 'e1', 'c1', now(), 0, 30, now(), 'PAID', 'run-settled', now())`)
+        await db.query(`INSERT INTO "Expense" (id, "companyId", "userId", "taskCostId", amount, status, "payWay", "finalSettlementId", "spentOn", purpose, "decidedAt", "updatedAt")
+            SELECT 'exp-settled', 'c1', 'e1', 'settled1', 30, 'APPROVED', 'SETTLEMENT', 'fs-settled', now(), 'Fuel', now(), now()`)
+        await prisma.$transaction(tx => ExpenseSettlementService.markPaid(tx, "c1", "run-settled", new Date(), "a1", admin))
+        expect(await row("settled-items")).toMatchObject({ task: "PAID", paid: { e1: "PAID" }, status: "COMPLETED" })
+    })
+
     it("can settle an unallocated balance after an individual reimbursement", async () => {
         const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
         const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")

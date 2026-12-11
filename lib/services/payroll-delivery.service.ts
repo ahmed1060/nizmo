@@ -52,7 +52,7 @@ export class PayrollDeliveryService {
                 data: { status: "PAID" },
             })
             await ExpenseSettlementService.markPaid(tx, companyId, run.id, when,
-                session?.user?.role === "SUPER_ADMIN" ? null : session?.user?.id ?? null)
+                session?.user?.role === "SUPER_ADMIN" ? null : session?.user?.id ?? null, session.user)
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("MARK_PAYROLL_PAID", "PAYROLL", run.id, {
