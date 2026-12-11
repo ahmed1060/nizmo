@@ -4218,6 +4218,8 @@ export const ar = {
         perm_expenses_add_own: "إضافة المصروفات الشخصية",
         perm_expenses_approve: "اعتماد المصروفات",
         perm_expenses_pay: "رد المصروفات",
+        perm_client_expenses_record: "تسجيل مصروفات العملاء",
+        perm_client_expenses_approve: "اعتماد مصروفات العملاء",
         // Client charges (CLIENTS_PLAN.md §6), on the Costs page.
         costs_tabs_label: "قوائم التكاليف",
         costs_tab_employee: "تكاليف دفعها الموظف",

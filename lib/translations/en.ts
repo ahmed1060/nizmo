@@ -4239,6 +4239,8 @@ export const en = {
         perm_expenses_add_own: "Add own expenses",
         perm_expenses_approve: "Approve expenses",
         perm_expenses_pay: "Pay expenses",
+        perm_client_expenses_record: "Record client expenses",
+        perm_client_expenses_approve: "Approve client expenses",
         // Client charges (CLIENTS_PLAN.md §6), on the Costs page.
         costs_tabs_label: "Costs' lists",
         costs_tab_employee: "Employee costs",
@@ -4788,7 +4790,7 @@ export const en = {
         client_expense_approve: "Approve client charge",
         client_expense_correct: "Correct charge",
         client_expense_no_corrections: "No corrections",
-        client_expense_correction_change: "Expense {oldAmount} → {amount}, fee {oldFee} → {fee}",
+        client_expense_correction_change: "Expense changed from {oldAmount} to {amount}, fee from {oldFee} to {fee}",
         client_expense_correction_receipt: "A receipt is required for this amount.",
         client_expense_correction_reason: "Reason for correction",
         client_expense_charge_total: "Total charged to client: {amount}",

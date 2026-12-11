@@ -1,16 +1,16 @@
 import type { ClientName } from "@/lib/client-list"
 import type { ReceiptRule } from "@/lib/expenses"
 import type { PersonNames } from "@/lib/names"
-import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
+import { canCompanyWide, type Actor } from "@/lib/permissions/can"
 
-/** Record expenses for clients the employee already has company-wide access to. */
+/** Record client expenses, a permission of its own (LATER_CHANGES_PLAN.md §7.46). */
 export function mayRecordClientExpenses(actor: Actor) {
-    return can(actor, "charges.set")
-        || (can(actor, "expenses.add_own") && canCompanyWide(actor, "clients.view"))
+    return canCompanyWide(actor, "client_expenses.record")
 }
 
+/** Approve and correct them, a permission of its own (§7.46). */
 export function mayApproveClientExpenses(actor: Actor) {
-    return canCompanyWide(actor, "expenses.approve") && canCompanyWide(actor, "charges.view")
+    return canCompanyWide(actor, "client_expenses.approve")
 }
 
 export type ClientExpenseRow = {

@@ -247,6 +247,9 @@ export const PERMISSIONS = {
     "expenses.add_own":         { code: 101, module: "COSTS", scopes: OWN, personal: true },
     "expenses.approve":         { code: 102, module: "COSTS", scopes: TEAM_OR_COMPANY },
     "expenses.pay":             { code: 103, module: "COSTS", scopes: COMPANY, implies: ["expenses.approve"], highRisk: MOVES_MONEY },
+    // Client expenses, billed on a client's statement (LATER_CHANGES_PLAN.md §7.46).
+    "client_expenses.record":   { code: 113, module: "COSTS", scopes: COMPANY },
+    "client_expenses.approve":  { code: 114, module: "COSTS", scopes: COMPANY, implies: ["charges.view"] },
 
     // --- Client portal (CLIENT_PORTAL_PLAN.md §9) ----------------------------
     // A client's tax position: what it owes on the Tax Authority's portal,
@@ -480,7 +483,9 @@ export type Permission = keyof typeof PERMISSIONS
  */
 // 26: employees.view_appraisal (code 110, LATER_CHANGES_PLAN.md §7.38).
 // 27: tasks.revert and obligations.revert (codes 111 and 112, §7.37).
-export const CATALOGUE_VERSION = 27
+// 28: client_expenses.record and client_expenses.approve (codes 113 and 114,
+// §7.46), which their own migration gives whoever could do each before.
+export const CATALOGUE_VERSION = 28
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

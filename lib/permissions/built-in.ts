@@ -210,6 +210,9 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "expenses.add_own": "OWN",
         "expenses.approve": "COMPANY",
         "expenses.pay": "COMPANY",
+        // Bill a client for a company expense, and approve it (§7.46).
+        "client_expenses.record": "COMPANY",
+        "client_expenses.approve": "COMPANY",
 
         // Settings: the company's own settings, but only the tabs the Super
         // Admin chooses to show it, and none until they switch that on
@@ -309,6 +312,9 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // team's task costs (LATER_CHANGES_PLAN.md §7.25).
         "expenses.add_own": "OWN",
         "expenses.approve": "TEAM",
+        // Bill a client for a company expense, as they could with Add own
+        // expenses and every client to see (§7.46).
+        "client_expenses.record": "COMPANY",
         // They ask for leave of their own, as they did before it was a
         // permission (UI_PLAN.md §2.3, part 2a).
         "dayoff.request": "OWN",
