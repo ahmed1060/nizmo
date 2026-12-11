@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { renderNotice, noticeDate, noticeTime, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
+import { renderNotice, noticeDate, noticeNumber, noticeTime, roleParam, roleKindParam, optional, type NoticeText } from "./notice"
 import { englishNotice, noticeRow } from "./notice-row"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -26,6 +26,16 @@ describe("a notification's message, in either language", () => {
         expect(renderNotice(counted, tAr, noticeDate("ar"), noticeTime("ar"))).toContain("الساعة ٠٩:٣٠")
         expect(renderNotice(counted, tAr, noticeDate("ar"), noticeTime("ar"))).not.toMatch(/[0-9]/)
         expect(englishNotice(counted)).toBe(`Your check-in on "Count the stock" counted as your attendance on ${d("2026-12-05")}, at 09:30.`)
+    })
+
+    it("writes a number, such as a bonus's amount, in Arabic digits in Arabic (LATER_CHANGES_PLAN.md §7.47)", () => {
+        expect(noticeNumber("ar")(1500.5)).toBe("١٥٠٠٫٥")
+        expect(noticeNumber("en")(1500.5)).toBe("1500.5")
+        const bonus: NoticeText = { key: "notice_bonus_added_egp", params: { amount: 1500 } }
+        const read = (language: string) => renderNotice(bonus, language === "ar" ? tAr : (k: string) => (en as Record<string, string>)[k] ?? "", noticeDate(language), noticeTime(language), noticeNumber(language))
+        expect(read("ar")).toBe("حصلت على مكافأة قدرها ١٥٠٠ جنيه مصري.")
+        expect(read("ar")).not.toMatch(/[0-9]/)
+        expect(read("en")).toBe("You received a bonus of 1500 EGP.")
     })
 
     it("fills in names, numbers, dates and labels", () => {

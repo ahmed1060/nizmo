@@ -5,24 +5,17 @@ import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import { MinusCircleIcon, PlusCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
-import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
+import { Button, ButtonLink, Card, Choice, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { COPY, MAX_DAYS, daysError, refusedDays, type AdjustmentKind } from '@/lib/adjustment-form'
+import { COPY, MAX_DAYS, MAX_EGP, daysError, fixedError, refusedDays, type AdjustmentKind, type AdjustmentUnit } from '@/lib/adjustment-form'
+import { sentenceOf } from '@/lib/server-sentence'
 import { apiErrorText } from '@/lib/api-error-text'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useCan, useViewer } from '@/lib/useCan'
 import { useModules } from '@/lib/useModules'
 
-/**
- * Add a bonus or a deduction to somebody's pay this month, in days of their
- * pay (UI_PLAN.md §5 step 5, the pages left). It was two copies of one
- * form, each a card of its own making with its sides chosen by hand for
- * each language. On the building blocks: the page header, saying whose pay
- * it is; the days checked before sending and said under the field; and a
- * refusal said as the server said it, where every one was "Failed to add
- * bonus".
- */
+/** Add a bonus or deduction to this month’s pay, in days or fixed EGP. */
 export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -44,14 +37,14 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
     const person = useSWR<{ data: { firstName: string; lastName: string } }>(mayAdjust && id && !own ? `/api/users?id=${id}` : null, fetcher)
     const name = person.data?.data ? `${person.data.data.firstName} ${person.data.data.lastName}`.trim() : ''
 
+    const [unit, setUnit] = useState<AdjustmentUnit>('DAYS')
     const [amount, setAmount] = useState('')
     const [reason, setReason] = useState('')
-    const [daysWrong, setDaysWrong] = useState('')
+    const [amountWrong, setAmountWrong] = useState('')
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
-    // The days take the focus once the form can be used again, as they're
-    // off while it's sent; a new request each time, so it's focused again.
-    const [focusDays, setFocusDays] = useState<{ n: number } | null>(null)
+    // Refocus the amount after a failed submission once the input is enabled again.
+    const [focusAmount, setFocusAmount] = useState<{ n: number } | null>(null)
 
     // Reloading or closing the tab with something typed asks first; not once it's being sent.
     const started = !!(amount || reason)
@@ -63,25 +56,27 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
     }, [started, loading])
 
     useEffect(() => {
-        if (!focusDays || loading) return
+        if (!focusAmount || loading) return
         document.querySelector<HTMLElement>('[name="amount"]')?.focus()
-    }, [focusDays, loading])
+    }, [focusAmount, loading])
 
     if (!mayAdjust) return <AccessDenied />
 
-    const max = MAX_DAYS.toLocaleString(intl)
-    const wrongDays = (message: string) => {
-        setDaysWrong(message)
-        setFocusDays(f => ({ n: (f?.n ?? 0) + 1 }))
+    const fixed = unit === 'EGP'
+    const limit = fixed ? MAX_EGP : MAX_DAYS
+    const max = limit.toLocaleString(intl)
+    const wrongAmount = (message: string) => {
+        setAmountWrong(message)
+        setFocusAmount(f => ({ n: (f?.n ?? 0) + 1 }))
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError('')
-        setFocusDays(null)
-        const wrong = daysError(amount)
-        if (wrong) return wrongDays(t(wrong).replace('{max}', max))
-        setDaysWrong('')
+        setFocusAmount(null)
+        const wrong = (fixed ? fixedError : daysError)(amount)
+        if (wrong) return wrongAmount(t(wrong).replace('{max}', max))
+        setAmountWrong('')
         setLoading(true)
         try {
             // The server asks for an authenticator code first, where it's due,
@@ -89,13 +84,15 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
             const res = await fetch(`/api/users/${id}/${copy.path}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount: Number(amount.trim()), reason: reason.trim() }),
+                body: JSON.stringify({ amount: Number(amount.trim()), unit, reason: reason.trim() }),
             })
             if (!res.ok) {
                 const text = await res.text()
-                let answer: { error?: string } | null = null
+                let answer: { error?: string; english?: string } | null = null
                 try { answer = JSON.parse(text) } catch { /* not JSON: said as it came */ }
-                if (refusedDays(answer)) wrongDays(t('adj_new_days_invalid'))
+                if (fixed && sentenceOf(answer) === 'Invalid fixed EGP amount') {
+                    wrongAmount(t('adj_new_egp_invalid'))
+                } else if (!fixed && refusedDays(answer)) wrongAmount(t('adj_new_days_invalid'))
                 else setError(apiErrorText(text, t('error_generic')))
                 setLoading(false)
                 return
@@ -119,11 +116,24 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
             <Card>
                 {own ? <p className="ui-card-note">{t('adj_new_own_pay')}</p> : (
                     <form onSubmit={handleSubmit} noValidate className="ui-form">
-                        <p className="ui-card-note">{t(copy.hint)}</p>
-                        <Field label={t('adj_new_days_label')} hint={t('adj_new_days_hint').replace('{max}', max)} error={daysWrong || undefined}>{p => (
-                            <TextInput {...p} name="amount" type="number" inputMode="decimal" min={0} max={MAX_DAYS} step="any" autoComplete="off"
+                        {!fixed && <p className="ui-card-note">{t(copy.hint)}</p>}
+                        {/* Two choices, so radios, not a dropdown (DESIGN.md §5.5, §7.47). */}
+                        <Choice legend={t('adj_new_amount_type')} name="unit" value={unit} onChange={(next: AdjustmentUnit) => {
+                            if (loading) return
+                            setUnit(next)
+                            setAmount('')
+                            setAmountWrong('')
+                            setError('')
+                        }} options={[
+                            { value: 'DAYS' as AdjustmentUnit, label: t('adj_new_days_label'), disabled: loading },
+                            { value: 'EGP' as AdjustmentUnit, label: t('egp'), disabled: loading },
+                        ]} />
+                        <Field label={t(fixed ? 'adj_new_egp_label' : 'adj_new_days_label')}
+                            hint={t(fixed ? 'adj_new_egp_hint' : 'adj_new_days_hint').replace('{max}', max)}
+                            error={amountWrong || undefined}>{p => (
+                            <TextInput {...p} name="amount" type="number" inputMode="decimal" min={0} max={limit} step="any" autoComplete="off"
                                 value={amount} disabled={loading}
-                                onChange={e => { setAmount(e.target.value); setDaysWrong('') }} />
+                                onChange={e => { setAmount(e.target.value); setAmountWrong('') }} />
                         )}</Field>
                         <Field label={t('adj_new_reason_label')}>{p => (
                             <TextArea {...p} name="reason" dir="auto" autoComplete="off" value={reason} disabled={loading} onChange={e => setReason(e.target.value)} />

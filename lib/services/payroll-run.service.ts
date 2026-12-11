@@ -179,7 +179,7 @@ export class PayrollRunService {
                     where: { userId: user.id },
                     orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
                 }),
-                prisma.salaryAdjustment.findMany({
+                db.salaryAdjustment.findMany({
                     where: { userId: user.id, year, month, status: "ACTIVE" },
                     orderBy: { createdAt: "asc" },
                 }),
@@ -217,7 +217,7 @@ export class PayrollRunService {
                     ),
                     adjustments: adjustments.map((a): AdjustmentInput => ({
                         type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
-                        days: Number(a.amount),
+                        ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
                         reason: a.reason,
                         source: a.source,
                         sourceId: a.sourceId,
@@ -466,6 +466,7 @@ export class PayrollRunService {
                                 kind: line.kind,
                                 label: line.label,
                                 amount: toMajor(line.amountMinor),
+                                adjustmentDays: line.adjustmentDays,
                                 source: line.source,
                                 sourceId: line.sourceId ?? null,
                                 sortOrder: line.sortOrder,

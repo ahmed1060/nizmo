@@ -7,7 +7,7 @@ import useSWR from "swr"
 import { Button, Icon } from "@/components/ui"
 import { fetcher } from "@/lib/swr-fetcher"
 import { useLanguage } from "@/context/LanguageContext"
-import { renderNotice, noticeDate, noticeTime, type NoticeParam } from "@/lib/notice"
+import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeParam } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
 import { noticeTarget } from "@/lib/notice-target"
 import { noticeAge, noticeExactTime } from "@/lib/notice-age"
@@ -73,7 +73,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     // with a key this version does not know, shows the English it was written with.
     const text = (n: Notice) => {
         if (!n.messageKey || !t(n.messageKey as TranslationKey)) return n.message
-        return renderNotice({ key: n.messageKey as TranslationKey, params: n.messageParams ?? {} }, t, noticeDate(locale), noticeTime(locale))
+        return renderNotice({ key: n.messageKey as TranslationKey, params: n.messageParams ?? {} }, t, noticeDate(locale), noticeTime(locale), noticeNumber(locale))
     }
     const canMarkAll = notices.some(n => !n.read && !pinned(n))
 

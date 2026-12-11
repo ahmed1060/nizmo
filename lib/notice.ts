@@ -43,6 +43,7 @@ export function renderNotice(
     t: (key: TranslationKey) => string,
     formatDate: DateFormat,
     formatTime: TimeFormat = time => time,
+    formatNumber: NumberFormat = n => String(n),
 ): string {
     const params = text.params ?? {}
     // One pass: a title that happens to contain "{name}" is shown as written,
@@ -50,10 +51,11 @@ export function renderNotice(
     return t(text.key).replace(/\{(\w+)\}/g, (whole, name: string) => {
         if (!(name in params)) return whole
         const value = params[name]
-        if (typeof value === "string" || typeof value === "number") return String(value)
+        if (typeof value === "number") return formatNumber(value)
+        if (typeof value === "string") return value
         if ("date" in value) return formatDate(value.date)
         if ("time" in value) return formatTime(value.time)
-        return renderNotice(value, t, formatDate, formatTime)
+        return renderNotice(value, t, formatDate, formatTime, formatNumber)
     })
 }
 
@@ -66,6 +68,18 @@ export type TimeFormat = (hhmm: string) => string
  */
 export function noticeTime(language: string): TimeFormat {
     return hhmm => language === "ar" ? hhmm.replace(/[0-9]/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]) : hhmm
+}
+
+/** A number in a notice, an amount or a count, in the reader's digits. */
+export type NumberFormat = (n: number) => string
+
+/**
+ * A number as the bell and the phone's notice write it: Arabic digits in
+ * Arabic (DESIGN.md §3.3; LATER_CHANGES_PLAN.md §7.47), as noticeTime does
+ * for a time of day.
+ */
+export function noticeNumber(language: string): NumberFormat {
+    return n => language === "ar" ? String(n).replace(/[0-9]/g, d => "٠١٢٣٤٥٦٧٨٩"[Number(d)]).replace(".", "٫") : String(n)
 }
 
 /** An optional part of a sentence: the key when there is something to say, nothing otherwise. */

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [504, 529],
+        en: "Fixed EGP adjustments (§7.47): SalaryAdjustment.unit (DAYS default; EGP only for MANUAL, by a check), SalaryRecord.fixedBonus/fixedDeduction and PayslipLine.adjustmentDays, all additive. Adding or undoing an adjustment takes the month's payroll lock and is refused once approved. renderNotice takes a number formatter; the bell and push show numbers in Arabic digits in Arabic.",
+        ar: "التعديلات الثابتة بالجنيه (§٧٫٤٧): SalaryAdjustment.unit (افتراضيًّا DAYS، وEGP لـMANUAL فقط بقيد)، وSalaryRecord.fixedBonus/fixedDeduction وPayslipLine.adjustmentDays، كلها إضافات. إضافة التعديل أو التراجع عنه يأخذ قفل رواتب الشهر ويُرفض بعد الاعتماد. يأخذ renderNotice منسّقًا للأرقام، فيعرض الجرس والإشعار على الهاتف الأرقام بالأرقام العربية في العربية.",
+    },
+    {
+        on: "2026-12-11",
         prs: [503, 528],
         en: "Client expenses (§7.46): ClientExpense and IssuedClientStatement tables with RLS, Company.clientExpenseCorrections (off by default), and issued statements keeping their receipts and logo from cleanup. New permissions client_expenses.record (113) and client_expenses.approve (114), company-wide, catalogue v28; the migration gives Record to roles with Set charges or Add own expenses plus company-wide View clients, and Approve to roles with company-wide Approve expenses and View charges. CORRECT_CLIENT_EXPENSE audit entries are never pruned.",
         ar: "مصروفات العملاء (§٧٫٤٦): جدولا ClientExpense وIssuedClientStatement مع RLS، وCompany.clientExpenseCorrections (موقوف افتراضيًّا)، وتحتفظ كشوف الحساب الصادرة بإيصالاتها وشعارها من التنظيف. صلاحيتان جديدتان client_expenses.record (١١٣) وclient_expenses.approve (١١٤) على مستوى الشركة، والكتالوج v٢٨؛ ويعطي الترحيل «التسجيل» للأدوار التي لديها «تحديد الرسوم» أو «إضافة المصروفات الخاصة» مع «عرض العملاء» للشركة كلها، و«الاعتماد» للأدوار التي لديها «اعتماد المصروفات» و«عرض الرسوم» للشركة كلها. لا تُحذف أبدًا سجلات تدقيق CORRECT_CLIENT_EXPENSE.",

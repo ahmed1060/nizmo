@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "A bonus or deduction can be a fixed amount in EGP as well as days. Each shows on the payslip as a line of its own, and notices show numbers in Arabic digits in Arabic.",
+        ar: "يمكن أن تكون المكافأة أو الخصم مبلغًا ثابتًا بالجنيه المصري إلى جانب الأيام. ويظهر كلٌّ منها في قسيمة الراتب سطرًا مستقلًّا، وتظهر الأرقام في الإشعارات بالأرقام العربية في العربية.",
+    },
+    {
+        on: "2026-12-11",
         en: "Costs has a Client expenses tab: record money spent for a client, with a fee charged to them. Once approved, it goes on the client's statement as one line with the expense, the fee and their total. Issuing a statement keeps a fixed copy you can print.",
         ar: "أصبح في التكاليف تبويب «مصروفات العملاء»: يُسجَّل فيه ما أُنفق لعميل، مع أتعاب تُحتسب عليه. وبعد اعتماده يظهر في كشف حساب العميل سطرًا واحدًا فيه المصروف والأتعاب ومجموعهما. وعند إصدار كشف الحساب تُحفظ منه نسخة ثابتة قابلة للطباعة.",
     },
