@@ -8436,8 +8436,73 @@ a.ui-notice:focus-visible {
   inline-size: 100%;
   block-size: 0.5rem;
 }
-.ui-appraisal-overall {
-  margin-block: 0.75rem 0.25rem;
+.ui-appraisal {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
+}
+.ui-appraisal > p {
+  margin: 0;
+}
+/* The overall score large, tasks and obligations beside it (the mockup, §7.38). */
+.ui-appraisal-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-4);
+}
+.ui-appraisal-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+.ui-appraisal-tile-main {
+  background: var(--brand-tint);
+}
+.ui-appraisal-tile-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.ui-appraisal-tile-main .ui-appraisal-tile-label {
+  color: var(--brand-text);
+}
+.ui-appraisal-tile-value {
   font-size: var(--text-2xl);
   font-weight: 700;
+  line-height: 1.2;
+}
+.ui-appraisal-tile-main .ui-appraisal-tile-value {
+  font-size: var(--text-3xl);
+}
+.ui-appraisal-tile .ui-appraisal-tile-empty {
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--muted);
+}
+.ui-appraisal-tile meter {
+  inline-size: 100%;
+  block-size: 0.5rem;
+}
+/* Home's top performers: each one's place in a round badge. */
+.ui-appraisal-ranked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-appraisal-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  flex: none;
 }
