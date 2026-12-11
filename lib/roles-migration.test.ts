@@ -154,6 +154,15 @@ const CASH_ACCOUNT_PERMISSIONS = (() => {
     return true
 })()
 
+// And Pick a client's responsible accountant (§7.43), to every role holding
+// Edit clients, at its scope. Its SQL is checked to say so.
+const ACCOUNTANT_PERMISSION = (() => {
+    const sql = readFileSync("prisma/migrations/20270323000000_client_accountant_permission/migration.sql", "utf8")
+    for (const piece of ["'clients.pick_accountant', g.\"scope\"", `WHERE g."permission" = 'clients.edit'`])
+        if (!sql.includes(piece)) throw new Error(`the accountant grant doesn't name ${piece}`)
+    return true
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -198,6 +207,11 @@ function seeded(): Record<string, Record<string, string>> {
         if (!CASH_ACCOUNT_PERMISSIONS) continue
         grants["cash_advances.hold"] = "OWN"
         if (role === "ADMIN") Object.assign(grants, { "cash_accounts.use": "COMPANY", "cash_accounts.manage": "COMPANY" })
+    }
+    for (const grants of Object.values(out)) {
+        // clients.manage, as seeded, became clients.edit's holders (PR 385).
+        const edits = grants["clients.edit"] ?? grants["clients.manage"]
+        if (ACCOUNTANT_PERMISSION && edits) grants["clients.pick_accountant"] = edits
     }
     return out
 }

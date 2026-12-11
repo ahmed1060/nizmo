@@ -4,7 +4,8 @@ import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Field, Select, type SelectOption } from '@/components/ui'
+import { HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { Button, EmptyState, Field, Section, Select, type SelectOption } from '@/components/ui'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AccountantCandidate, ClientAccountant } from '@/lib/client-accountant'
 import { nameIn, namedInOrder } from '@/lib/names'
@@ -111,7 +112,7 @@ export default function ResponsibleAccountant({ clientId, accountant, archived, 
     clientId: string
     accountant: ClientAccountant
     archived: boolean
-    /** Whether the viewer may edit clients, and so pick one. */
+    /** Whether the viewer may pick a client's responsible accountant (§7.43). */
     picks: boolean
     /** Whether the viewer may edit a person's profile, where their number is changed (lib/profile-access.ts). */
     editsProfile: (person: { id: string; role: string }) => boolean
@@ -160,4 +161,36 @@ function AccountantPicker({ clientId, accountant, editsProfile, onSaved }: {
 
     const picker = { people: data?.data.people ?? null, value: pending ?? accountant.person?.id ?? '', busy: pending !== null, onPick: (id: string) => { void pick(id) } }
     return <AccountantPanel accountant={accountant} picker={picker} editsProfile={editsProfile} />
+}
+
+/**
+ * The responsible accountant on its own, for whoever may pick one but not see
+ * the tax position (LATER_CHANGES_PLAN.md §7.43): the tax figures stay behind
+ * See the tax position, the picker doesn't.
+ */
+export function AccountantCard({ clientId, archived, editsProfile }: {
+    clientId: string
+    // Whether the client is archived, as the page knows it: restored there, the picker comes back at once
+    // instead of waiting for this card to be read again.
+    archived: boolean
+    editsProfile: (person: { id: string; role: string }) => boolean
+}) {
+    const { t } = useLanguage()
+    const { data, error, isValidating, mutate } = useSWR<{ data: { people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean } }>(
+        `/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)
+    if (!data) {
+        // It's the only place this person can pick the accountant, so a failed read says so and can be tried again.
+        return (
+            <Section title={t('client_accountant_label')}>
+                {error
+                    ? <div className="ui-panel"><EmptyState icon={WarningCircleIcon} title={t('client_accountant_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} /></div>
+                    : <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('client_accountant_loading')} /></div>}
+            </Section>
+        )
+    }
+    return (
+        <Section title={t('client_accountant_label')}>
+            <ResponsibleAccountant clientId={clientId} accountant={data.data.accountant} archived={archived} picks editsProfile={editsProfile} onSaved={() => mutate()} />
+        </Section>
+    )
 }

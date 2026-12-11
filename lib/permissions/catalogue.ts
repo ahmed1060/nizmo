@@ -207,6 +207,8 @@ export const PERMISSIONS = {
     // restoring one from the archive, which undoes archiving.
     "clients.create":           { code: 72, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.edit":             { code: 73, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
+    // Picking who a client's people write to, apart from editing the client (LATER_CHANGES_PLAN.md §7.43).
+    "clients.pick_accountant":  { code: 120, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.delete":           { code: 74, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     // The places tasks happen at (CLIENTS_PLAN.md §2.9): seeing them, adding
     // one (as the task form does), and changing them, split from
@@ -498,7 +500,9 @@ export type Permission = keyof typeof PERMISSIONS
 // 30: cash_accounts.use, cash_accounts.manage and cash_advances.hold (codes 117,
 // 118 and 119, §7.51), which their own migration gives: Hold custody to every
 // role, the two cash account ones to the built-in Admin.
-export const CATALOGUE_VERSION = 30
+// 31: clients.pick_accountant (code 120, §7.43), which its own migration gives
+// every role holding clients.edit, at its scope.
+export const CATALOGUE_VERSION = 31
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

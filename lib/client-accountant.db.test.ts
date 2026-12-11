@@ -105,7 +105,9 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
 
     describe("who may be picked", () => {
         it("is the client's company's people whose contracts haven't ended, by name", async () => {
-            expect(await accountants.accountantCandidates(admin, "noor")).toEqual({
+            // With who's picked now and whether the client is archived, for the card shown without the tax position (§7.43).
+            expect(await accountants.accountantCandidates(admin, "noor")).toMatchObject({
+                archived: false,
                 people: [
                     { id: "a1", name: "Amal One", nameAr: null },
                     { id: "e1", name: "Eman One", nameAr: null },
@@ -120,8 +122,8 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
             expect((await accountants.accountantCandidates(superAdmin, "theirs")).people).toEqual([{ id: "a2", name: "Adel Two", nameAr: null }])
         })
 
-        it("is asked only by whoever may edit clients, of their own company's client", async () => {
-            await expect(accountants.accountantCandidates(leader, "noor")).rejects.toThrow("CLIENTS_EDIT_REQUIRED")
+        it("is asked only by whoever may pick a client's accountant, of their own company's client (§7.43)", async () => {
+            await expect(accountants.accountantCandidates(leader, "noor")).rejects.toThrow("CLIENTS_PICK_ACCOUNTANT_REQUIRED")
             await expect(accountants.accountantCandidates(admin, "theirs")).rejects.toThrow("CLIENT_NOT_FOUND")
             await expect(accountants.accountantCandidates(otherAdmin, "noor")).rejects.toThrow("CLIENT_NOT_FOUND")
             await expect(accountants.accountantCandidates(admin, "nobody")).rejects.toThrow("CLIENT_NOT_FOUND")
@@ -191,9 +193,9 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
             expect(await everything()).toEqual(before)
         })
 
-        it("whoever may not edit clients, and what isn't a pick", async () => {
+        it("whoever may not pick a client's accountant, and what isn't a pick", async () => {
             const before = await everything()
-            await expect(set(leader, "delta", "t1")).rejects.toThrow("CLIENTS_EDIT_REQUIRED")
+            await expect(set(leader, "delta", "t1")).rejects.toThrow("CLIENTS_PICK_ACCOUNTANT_REQUIRED")
             await expect(accountants.setClientAccountant(admin, { clientId: "delta", userId: 5 })).rejects.toThrow("ACCOUNTANT_PERSON_INVALID")
             await expect(accountants.setClientAccountant(admin, { clientId: "delta" })).rejects.toThrow("ACCOUNTANT_PERSON_INVALID")
             await expect(accountants.setClientAccountant(admin, { userId: "t1" })).rejects.toThrow("ACCOUNTANT_CLIENT_REQUIRED")

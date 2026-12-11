@@ -1139,6 +1139,8 @@ export const ar = {
         profile_whatsapp_failed: "تعذّر حفظ الرقم. يُرجى المحاولة مرة أخرى.",
         // A client's responsible accountant, at the foot of its Tax position (CLIENT_PORTAL_PLAN.md §7, PR 343).
         client_accountant_label: "المحاسب المسؤول",
+        client_accountant_loading: "جارٍ تحميل المحاسب المسؤول…",
+        client_accountant_load_failed: "تعذّر تحميل المحاسب المسؤول.",
         client_accountant_hint: "الاسم يظهر للعميل في صفحته، وزر التواصل يفتح واتساب على رقم المحاسب نفسه.",
         client_accountant_no_one: "لا أحد",
         client_accountant_number: "رقم واتساب {name}",
@@ -4260,7 +4262,8 @@ export const ar = {
         perm_clients_view: "عرض العملاء",
         perm_clients_manage: "إدارة العملاء",
         perm_clients_create: "إضافة العملاء",
-        perm_clients_edit: "تعديل العملاء واختيار المحاسب المسؤول",
+        perm_clients_edit: "تعديل العملاء",
+        perm_clients_pick_accountant: "اختيار المحاسب المسؤول عن العميل",
         perm_clients_delete: "حذف العملاء وأرشفتهم واستعادتهم",
         perm_costs_view: "عرض التكاليف",
         perm_charges_view: "عرض المستحقات",

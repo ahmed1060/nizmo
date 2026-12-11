@@ -131,6 +131,7 @@ export const REFUSALS_AR: Record<string, string> = {
     TAX_FILE_OTHER_COMPANY: "هذا الملف يذكر شركة أخرى. يُرجى تأكيد أنه ملف هذا العميل لحفظه.",
     CLIENT_ACCOUNTS_MANAGE_REQUIRED: "لا يجوز لك إدارة من يدخل نيابة عن العميل.",
     CLIENTS_EDIT_REQUIRED: "لا يجوز لك تعديل العملاء.",
+    CLIENTS_PICK_ACCOUNTANT_REQUIRED: "لا يجوز لك اختيار المحاسب المسؤول عن العميل.",
     ACCOUNTANT_CLIENT_REQUIRED: "يُرجى تحديد العميل الذي يخصه هذا المحاسب المسؤول.",
     ACCOUNTANT_PERSON_INVALID: "يُرجى اختيار أحد أفراد الشركة، أو لا أحد.",
     ACCOUNTANT_NOT_IN_COMPANY: "لا يكون المحاسب المسؤول إلا أحد أفراد شركة العميل.",

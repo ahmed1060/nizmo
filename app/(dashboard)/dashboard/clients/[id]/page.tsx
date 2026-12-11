@@ -11,6 +11,7 @@ import { Button, Card, Details, EmptyState, Page, PageHeader, Section, SectionLi
 import LocationsList from '@/components/locations/LocationsList'
 import ChargesList from '@/components/charges/ChargesList'
 import TaxPosition from '@/components/tax/TaxPosition'
+import { AccountantCard } from '@/components/tax/ResponsibleAccountant'
 import ClientPeople from '@/components/client-accounts/ClientPeople'
 import RecordsList from '@/components/records/RecordsList'
 import SectionsCard from '@/components/records/SectionsCard'
@@ -197,8 +198,12 @@ export default function ClientPage() {
 
             {/* What it owes on the tax portal, from the portal's file (CLIENT_PORTAL_PLAN.md §3.5).
                 Made again for another client, so one client's figures never stand in for the next's while those load. */}
-            {/* Its responsible accountant at the section's foot, picked by whoever may edit clients (PR 343, PR 365). */}
-            {seesTax && <TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.edit')} editsProfile={person => editsProfile({ can, viewer, person })} />}
+            {/* Its responsible accountant at the section's foot, picked by whoever holds Pick a client's responsible accountant
+                (PR 343, LATER_CHANGES_PLAN.md §7.43); for whoever picks without seeing the tax position, on its own. */}
+            {seesTax && <TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />}
+            {!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (
+                <AccountantCard key={`accountant-${id}`} clientId={id} archived={archived} editsProfile={person => editsProfile({ can, viewer, person })} />
+            )}
             {/* Its own key beside Tax position's: two with one key are drawn over and over. Another client's page starts afresh. */}
             {seesPeople && <ClientPeople key={`people-${id}`} clientId={id} archived={archived} />}
 

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Picking a client's responsible accountant is a permission of its own, apart from editing clients. Whoever may pick but can't see the tax position now finds the picker on its own card on the client's page.",
+        ar: "أصبح اختيار المحاسب المسؤول عن العميل صلاحية مستقلة عن تعديل العملاء. ومن يحق له الاختيار ولا يرى الموقف الضريبي يجد الاختيار الآن في بطاقة مستقلة على صفحة العميل.",
+    },
+    {
+        on: "2026-12-11",
         en: "Custody is paid from somewhere: Give custody asks to pay from a cash account or from your own custody, and shows what's left after it. Cash accounts keep their balance and every movement, and a transfer made by mistake can be reversed. Only people whose role has Hold custody can be given custody.",
         ar: "أصبحت العهدة تُدفع من مصدر: يسأل إعطاء العهدة عن الدفع من حساب نقدي أو من عهدتك، ويعرض الرصيد بعد الدفع. تحتفظ الحسابات النقدية برصيدها وبكل حركة، ويمكن عكس تحويل تم بالخطأ. ولا يُعطى العهدة إلا من يملك دوره صلاحية حمل العهدة.",
     },

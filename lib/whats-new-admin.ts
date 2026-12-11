@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [534],
+        en: "Pick a client's responsible accountant (§7.43): clients.pick_accountant (code 120), apart from clients.edit. Its migration gives it to every role and role template holding clients.edit, at that scope, so nobody loses the picker. /api/clients/accountant now asks for it, and returns who's picked and whether the client is archived.",
+        ar: "اختيار المحاسب المسؤول عن العميل (§٧٫٤٣): صلاحية clients.pick_accountant (رقم ١٢٠)، مستقلة عن clients.edit. ويعطيها ترحيلها لكل دور وقالب يملك clients.edit، بالنطاق نفسه، فلا يفقد أحد الاختيار. وأصبح /api/clients/accountant يطلبها، ويعيد المحاسب المختار وما إذا كان العميل مؤرشفًا.",
+    },
+    {
+        on: "2026-12-11",
         prs: [507],
         en: "Cash accounts and Hold custody (§7.51): CashAccount, CashAccountRole and CashAccountMovement tables with RLS and live updates, and funding columns on CashAdvanceEntry (20270310000000_cash_accounts). New permissions cash_accounts.use (117), cash_accounts.manage (118) and cash_advances.hold (119, own); 20270322000000_cash_account_permissions gives Hold custody to every role and template, and both cash account ones to each built-in Admin role, for the company. A reversal is refused once the person no longer holds the amount.",
         ar: "الحسابات النقدية وصلاحية حمل العهدة (§٧٫٥١): جداول CashAccount وCashAccountRole وCashAccountMovement مع RLS والتحديث المباشر، وأعمدة مصدر الدفع في CashAdvanceEntry. صلاحيات جديدة: cash_accounts.use (١١٧) وcash_accounts.manage (١١٨) وcash_advances.hold (١١٩، لنفسه)؛ ويعطي ترحيلها صلاحية حمل العهدة لكل دور وقالب، وصلاحيتي الحسابات النقدية لدور المدير المدمج في كل شركة، على مستوى الشركة. ويُرفض عكس التحويل إذا لم يعد الشخص يحمل المبلغ.",

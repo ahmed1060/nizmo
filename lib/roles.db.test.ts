@@ -159,7 +159,7 @@ const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
         : [...rows]
-    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"], ["obligations.edit_details", "obligations.edit"]]) {
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"], ["obligations.edit_details", "obligations.edit"], ["clients.pick_accountant", "clients.edit"]]) {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }
@@ -252,6 +252,10 @@ const CLIENT_EXPENSE_PERMISSIONS = "20270318000003_client_expense_permissions"
 const TASK_REQUEST_PERMISSIONS = "20270321000001_task_request_permissions"
 // Hold custody for every role, Use and Manage cash accounts for the built-in Admin (§7.51).
 const CASH_ACCOUNT_PERMISSIONS = "20270322000000_cash_account_permissions"
+// Pick a client's responsible accountant for every role holding Edit clients
+// (§7.43). Not run with the others: Edit clients is a part the split
+// (SPLIT_GRANTED) wrote, as Delete locations' is.
+const ACCOUNTANT_PERMISSION = "20270323000000_client_accountant_permission"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -1653,6 +1657,41 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             } finally {
                 await db.query(`DELETE FROM "Role" WHERE id IN ('r-hands', 'r-sees-ob')`)
                 await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-hands', 't-sees-ob')`)
+            }
+        })
+        it("Pick a client's responsible accountant is given to every role and template that edits clients, at its scope, once, by its migration (§7.43)", async () => {
+            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role" WHERE "companyId" = 'c1'`)).rows.map(r => [r.id, r.version]))
+            const scopeOf = async (builtIn: string, permission: string) => (await db.query(`SELECT g.scope FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."companyId" = 'c1' AND r."builtIn" = $1 AND g.permission = $2`, [builtIn, permission])).rows.map(r => r.scope)
+            try {
+                // After the split, which wrote Edit clients where Manage clients was.
+                await db.query(sql(SPLIT_GRANTED))
+                await db.query(sql(ACCOUNTANT_PERMISSION))
+                expect(await scopeOf("ADMIN", "clients.pick_accountant")).toEqual(["COMPANY"])
+                expect(await scopeOf("TEAM_LEADER", "clients.pick_accountant")).toEqual([])
+                expect(await scopeOf("EMPLOYEE", "clients.pick_accountant")).toEqual([])
+                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-edits-cl', 'c1', 'Edits clients', 'EMPLOYEE', now()), ('r-sees-cl', 'c1', 'Sees clients', 'EMPLOYEE', now())`)
+                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-edits-cl', 'clients.view', 'COMPANY'), ('r-edits-cl', 'clients.edit', 'COMPANY'), ('r-sees-cl', 'clients.view', 'COMPANY')`)
+                await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES
+                    ('t-edits-cl', 'Edits clients (test)', 'EMPLOYEE', '[{"permission":"clients.view","scope":"COMPANY"},{"permission":"clients.edit","scope":"COMPANY"}]', now()),
+                    ('t-sees-cl', 'Sees clients (test)', 'EMPLOYEE', '[{"permission":"clients.view","scope":"COMPANY"}]', now())`)
+                const was = await versions()
+                await db.query(sql(ACCOUNTANT_PERMISSION))
+                const grants = async (role: string) => (await db.query(`SELECT permission, scope FROM "RoleGrant" WHERE "roleId" = $1 ORDER BY permission`, [role])).rows
+                expect(await grants("r-edits-cl")).toContainEqual({ permission: "clients.pick_accountant", scope: "COMPANY" })
+                expect(await grants("r-sees-cl")).not.toContainEqual(expect.objectContaining({ permission: "clients.pick_accountant" }))
+                const template = async (id: string) => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = $1`, [id])).rows[0].grants
+                expect(await template("t-edits-cl")).toContainEqual({ permission: "clients.pick_accountant", scope: "COMPANY" })
+                expect(await template("t-sees-cl")).not.toContainEqual(expect.objectContaining({ permission: "clients.pick_accountant" }))
+                // Only the role it changed reloads: the built-in Admin had it already.
+                const now = await versions()
+                expect(Object.keys(now).filter(id => now[id] !== was[id])).toEqual(["r-edits-cl"])
+                // Run again, it changes nothing.
+                await db.query(sql(ACCOUNTANT_PERMISSION))
+                expect(await versions()).toEqual(now)
+                expect((await template("t-edits-cl")).filter((g: { permission: string }) => g.permission === "clients.pick_accountant")).toHaveLength(1)
+            } finally {
+                await db.query(`DELETE FROM "Role" WHERE id IN ('r-edits-cl', 'r-sees-cl')`)
+                await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-edits-cl', 't-sees-cl')`)
             }
         })
     })

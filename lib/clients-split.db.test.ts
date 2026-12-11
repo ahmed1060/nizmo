@@ -79,6 +79,8 @@ describe.skipIf(!ADMIN_URL)("a role and a template saved with clients.manage, in
         expect(decodeGrants((await RoleService.forToken("e1")).grants)).toEqual({
             "clients.view": "COMPANY", "clients.create": "COMPANY", "clients.edit": "COMPANY", "clients.delete": "COMPANY", "expenses.add_own": "OWN",
             "client_expenses.record": "COMPANY", "task_requests.create": "OWN", "cash_advances.hold": "OWN",
+            // And Pick a client's responsible accountant, which another gives whoever edits clients (§7.43).
+            "clients.pick_accountant": "COMPANY",
         })
     })
 
@@ -93,12 +95,12 @@ describe.skipIf(!ADMIN_URL)("a role and a template saved with clients.manage, in
     it("lists the three in what they can do, and not clients.manage", async () => {
         const { AccessReportService } = await import("@/lib/services/access-report.service")
         const { grants } = await AccessReportService.whatCan("e1")
-        expect(grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record", "task_requests.create", "cash_advances.hold"])
+        expect(grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record", "task_requests.create", "cash_advances.hold", "clients.pick_accountant"])
     })
 
     it("shows the template as the three, and the role made from it as no different from it", async () => {
         const { RoleTemplateService } = await import("@/lib/services/role-template.service")
-        expect((await RoleTemplateService.getById("t-desk")).grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record", "task_requests.create", "cash_advances.hold"])
+        expect((await RoleTemplateService.getById("t-desk")).grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record", "task_requests.create", "cash_advances.hold", "clients.pick_accountant"])
         const { roles } = await RoleTemplateService.offers("t-desk")
         expect(roles).toEqual([expect.objectContaining({ id: "r-desk", difference: { added: [], removed: [], rescoped: [] } })])
     })

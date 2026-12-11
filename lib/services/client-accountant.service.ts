@@ -7,7 +7,8 @@ import { accountantReach, contractEnded, ENDED_STATUSES, portalAccountantOf, typ
  * A client's responsible accountant (CLIENT_PORTAL_PLAN.md §7, §12 step 9b;
  * PR 343): who may be picked, picking one, and reading who it is.
  *
- * Picked by whoever may edit clients, from the client's own company's
+ * Picked by whoever holds Pick a client's responsible accountant
+ * (LATER_CHANGES_PLAN.md §7.43), from the client's own company's
  * people whose contracts haven't ended. Whose contract ends later stays
  * picked: the client's page says the client's people can't write to them
  * until another is.
@@ -15,11 +16,11 @@ import { accountantReach, contractEnded, ENDED_STATUSES, portalAccountantOf, typ
 
 const nameOf = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`.trim()
 
-/** The client asked about: by whoever may edit clients, in the client's own company. */
+/** The client asked about: by whoever may pick its accountant (§7.43), in the client's own company. */
 async function clientOf(user: Actor, clientId: unknown) {
-    if (!can(user, "clients.edit")) throw new Error("CLIENTS_EDIT_REQUIRED")
+    if (!can(user, "clients.pick_accountant")) throw new Error("CLIENTS_PICK_ACCOUNTANT_REQUIRED")
     if (typeof clientId !== "string" || !clientId) throw new Error("ACCOUNTANT_CLIENT_REQUIRED")
-    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true } })
+    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true, archivedAt: true } })
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
     return client
 }
@@ -46,8 +47,13 @@ export async function portalAccountant(clientId: string): Promise<PortalAccounta
     return portalAccountantOf(await accountantOf(clientId))
 }
 
-/** The client's company's people who may be picked: those whose contracts haven't ended, by name. */
-export async function accountantCandidates(user: Actor, clientId: unknown): Promise<{ people: AccountantCandidate[] }> {
+/**
+ * The client's company's people who may be picked: those whose contracts
+ * haven't ended, by name. With who's picked now and whether the client is
+ * archived, for the card shown to whoever picks without seeing the tax
+ * position (§7.43).
+ */
+export async function accountantCandidates(user: Actor, clientId: unknown): Promise<{ people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean }> {
     const client = await clientOf(user, clientId)
     const people = await prisma.user.findMany({
         where: { companyId: client.companyId, role: { not: "SUPER_ADMIN" }, status: { notIn: [...ENDED_STATUSES] } },
@@ -55,7 +61,11 @@ export async function accountantCandidates(user: Actor, clientId: unknown): Prom
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
     })
     // Each in Arabic too, listed in the page's language and order (PR 418).
-    return { people: people.map(p => ({ id: p.id, name: nameOf(p), nameAr: nameInArabic(p) })) }
+    return {
+        people: people.map(p => ({ id: p.id, name: nameOf(p), nameAr: nameInArabic(p) })),
+        accountant: await accountantOf(client.id),
+        archived: !!client.archivedAt,
+    }
 }
 
 /**
