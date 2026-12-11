@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { isoOf, monthOf, moveDayWithin } from '@/lib/calendar-keys'
+import { firstAllowedDay, isoOf, monthOf, moveDayWithin } from '@/lib/calendar-keys'
 import { returnsFocus, trapTab } from '@/lib/focus-trap'
 
 /**
@@ -95,7 +95,10 @@ export function usePickerKeyboard(opts: {
         const y = currentMonth.getFullYear(), m = currentMonth.getMonth()
         return { first: isoOf(new Date(y, m, 1)), inMonth: (iso: string) => iso.startsWith(`${String(y).padStart(4, '0')}-${String(m + 1).padStart(2, '0')}-`) }
     })()
-    const active = focusIso && shownIsos.inMonth(focusIso) ? focusIso : shownIsos.first
+    // Where Tab enters the days: the focused one, or else the month's first
+    // day that may be chosen, so the arrows can move on from it.
+    const firstAllowed = firstAllowedDay(shownIsos.first, minDate)
+    const active = focusIso && shownIsos.inMonth(focusIso) ? focusIso : firstAllowed
     const dayProps = (iso: string, selected: boolean) => ({
         'data-date': iso,
         tabIndex: iso === active ? 0 : -1,

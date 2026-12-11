@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import fs from "fs"
-import { calendarBounds, isoOf, monthAt, moveDay, moveDayWithin, monthOf, yearPage } from "./calendar-keys"
+import { calendarBounds, firstAllowedDay, isoOf, monthAt, moveDay, moveDayWithin, monthOf, yearPage } from "./calendar-keys"
 import { startDay } from "./usePickerKeyboard"
 
 /**
@@ -114,6 +114,23 @@ describe("the pickers pass their limits to the keyboard", () => {
     })
     it("the keyboard hook uses the bounded move", () => {
         expect(fs.readFileSync("lib/usePickerKeyboard.ts", "utf8")).toContain("moveDayWithin(from, e.key, rtl, minDate, maxDate)")
+    })
+})
+
+describe("where the keyboard enters a month's days", () => {
+    it("is the first day that may be chosen, where it falls later in that month", () => {
+        expect(firstAllowedDay("2026-11-01", "2026-11-20")).toBe("2026-11-20")
+        expect(firstAllowedDay("2026-11-01", "2026-11-20T09:00")).toBe("2026-11-20")
+        // From there the arrows can move on.
+        expect(moveDayWithin(firstAllowedDay("2026-11-01", "2026-11-20"), "ArrowRight", false, "2026-11-20", null)).toBe("2026-11-21")
+    })
+    it("is the month's first day otherwise", () => {
+        expect(firstAllowedDay("2026-11-01", null)).toBe("2026-11-01")
+        expect(firstAllowedDay("2026-12-01", "2026-11-20")).toBe("2026-12-01")
+        expect(firstAllowedDay("2026-11-01", "2026-11-01")).toBe("2026-11-01")
+    })
+    it("is what the day grid puts in the Tab order", () => {
+        expect(fs.readFileSync("lib/usePickerKeyboard.ts", "utf8")).toContain("focusIso && shownIsos.inMonth(focusIso) ? focusIso : firstAllowed")
     })
 })
 

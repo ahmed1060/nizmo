@@ -20,6 +20,16 @@ function dateOf(iso: string): Date {
 }
 
 /**
+ * Where the keyboard enters a month's days, given its first ("YYYY-MM-01"):
+ * that day, or the first that may be chosen where that falls later in the
+ * same month, so the arrows can move on from it.
+ */
+export function firstAllowedDay(monthFirst: string, minDate?: string | null): string {
+    const min = minDate ? minDate.slice(0, 10) : null
+    return min && min > monthFirst && min.slice(0, 7) === monthFirst.slice(0, 7) ? min : monthFirst
+}
+
+/**
  * The day a key moves to, kept inside a picker's first and last allowed
  * day: a move that would leave them doesn't happen, as the month arrows stop
  * at them (LATER_CHANGES_PLAN.md §7.49).
