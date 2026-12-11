@@ -657,6 +657,11 @@ input::-webkit-credentials-auto-fill-button {
   --space-6: 24px;
   --space-8: 32px;
   --space-12: 48px;
+  /* The date picker (LATER_CHANGES_PLAN.md §7.49): its width, seven days of
+     36px and the gaps between them, and how tall its list of years grows
+     before it scrolls. */
+  --calendar-width: calc(252px + 6 * var(--space-1));
+  --calendar-years-max: min(224px, 44dvh);
   /* Inside a card (DESIGN.md §4.1, §5.5): 20px above and below and 24px at
      the sides, as the owner's mockup of a client's tax position draws it;
      16px all round on phones (PR 342). Rows that run to a card's edges
