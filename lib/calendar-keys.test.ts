@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
+import fs from "fs"
 import { calendarBounds, isoOf, monthAt, moveDay, moveDayWithin, monthOf, yearPage } from "./calendar-keys"
 import { startDay } from "./usePickerKeyboard"
 
@@ -105,7 +106,6 @@ describe("moving with the keyboard inside a picker's limits", () => {
 })
 
 describe("the pickers pass their limits to the keyboard", () => {
-    const fs = require("fs") as typeof import("fs")
     it.each(["components/DatePickerSingle.tsx", "components/DateRangePicker.tsx"])("%s passes both limits", f => {
         expect(fs.readFileSync(f, "utf8")).toMatch(/usePickerKeyboard\(\{[^}]*minDate, maxDate/)
     })
