@@ -47,7 +47,7 @@ Nothing is waiting: every open and merged PR has been reviewed.
 
 ## Reviewed
 
-Every merged PR, #1 to #484, #487 to #497, #499, and #508 to #523, has been reviewed in full. Codex's two
+Every merged PR, #1 to #484, #487 to #497, #499, and #508 to #526, has been reviewed in full. Codex's two
 findings on #251, from its review after the merge, were fixed in #253,
 with a third Codex found there; #253 was reviewed at its last commit,
 4d3229e, after that fix. #254 to #261 were reviewed at their last
@@ -91,7 +91,7 @@ merging, on main at 50e4723 and 124721a, and found nothing.
 
 | PR | How |
 | --- | --- |
-| #4, #7, #8, #30–#32, #34, #39–#44, #46, #47, #49, #72, #79–#101, #103–#240, #242, #243, #245–#250, #252–#484, #487–#497, #499, #508–#523 | At its last commit |
+| #4, #7, #8, #30–#32, #34, #39–#44, #46, #47, #49, #72, #79–#101, #103–#240, #242, #243, #245–#250, #252–#484, #487–#497, #499, #508–#526 | At its last commit |
 | #1, #28, #29, #33, #35–#38, #45, #48, #73–#78, #102, #241, #244, #251 | After merging, on main containing its last commit |
 | #2 | Review-only #71 |
 | #3 | Review-only #69 |

@@ -131,6 +131,19 @@ describe("the records list", () => {
         expect(state.keys).toContain("/api/records?page=1&limit=20&expiry=alert-soon&companyId=c1")
     })
 
+    it("shows how far a record's expiry is under its date, never joined with a middle dot (§7.45)", async () => {
+        state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-11", daysToExpiry: 3 }], total: 1, totalPages: 1 } } }
+        const { default: RecordsList } = await import("@/components/records/RecordsList")
+        const props = { initialExpiry: "alert-soon" as const, linkedCompanyId: "c1" }
+        for (const locale of ["en", "ar"] as const) {
+            const html = render(h(RecordsList, props), locale)
+            expect(html).toContain(locale === "en" ? "Expires in 3 days" : "تنتهي خلال ٣ أيام")
+            expect(html).not.toContain(" · ")
+        }
+        expect(render(h(RecordsList, props), "en")).toContain("Reminder due")
+        expect(render(h(RecordsList, props), "ar")).toContain("حان التذكير")
+    })
+
     it("and who added it", async () => {
         expect(times(await list("ar"), "هناء سعد")).toBe(2)
         expect(times(await list("en"), "Hana Saad")).toBe(2)

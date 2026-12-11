@@ -169,7 +169,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const expiryText = (r: RecordItem) => {
         if (!r.expiryDate) return t('records_no_expiry')
         const timing = relativeExpiry(r)
-        return <>{formatDay(r.expiryDate, locale)}{timing && <span className="ui-item-detail"> · {timing}</span>}</>
+        // How far it is goes under the date, never joined to it with " · " (§7.45).
+        return timing ? <ItemTitle title={formatDay(r.expiryDate, locale)} detail={timing} /> : formatDay(r.expiryDate, locale)
     }
     const expires = (r: RecordItem) => r.expiryDate
         ? <ExpiryDate state={r.expiry}>{expiryText(r)}</ExpiryDate>

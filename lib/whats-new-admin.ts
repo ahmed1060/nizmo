@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [502, 527],
+        en: "Record expiry on Home (§7.45): RecordService.expiryAlertCounts and the Records filters expiry=alert-soon / alert-expired share one raw query by each company's own calendar day, across all companies for the Super Admin. Soon = from the reminder day (expiry day if none) to the expiry day; archived clients left out. Gated by View records. No migration.",
+        ar: "انتهاء السجلات في الرئيسية (§٧٫٤٥): يتشارك RecordService.expiryAlertCounts وفلترا السجلات expiry=alert-soon / alert-expired استعلامًا واحدًا بيوم كل شركة في تقويمها، وعبر كل الشركات للمسؤول العام. «قريبًا» من يوم التذكير (أو يوم الانتهاء إن لم يكن) حتى يوم الانتهاء، ويُستثنى العملاء المؤرشفون. بصلاحية «عرض السجلات». لا ترحيل.",
+    },
+    {
+        on: "2026-12-11",
         prs: [501, 526],
         en: "Reimbursement methods (§7.42): Company.reimbursementMethods (ExpensePayWay[], empty = manual with every eligible way), Expense/TaskCost.automaticPaymentFailure, and TaskCost.payableAt, filled for costs already payable so they're never paid automatically. One method other than cash pays new task costs on review. Only CASH, CUSTODY and PAYSLIP are read from the column.",
         ar: "طرق الردّ (§٧٫٤٢): Company.reimbursementMethods (ExpensePayWay[]، والفارغ يعني يدويًّا بكل الطرق المتاحة)، وExpense/TaskCost.automaticPaymentFailure، وTaskCost.payableAt المملوء للتكاليف المستحقة من قبل فلا تُردّ آليًّا أبدًا. طريقة واحدة غير النقد تردّ تكاليف المهام الجديدة عند المراجعة. لا يُقرأ من العمود إلا CASH وCUSTODY وPAYSLIP.",
