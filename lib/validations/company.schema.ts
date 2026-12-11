@@ -163,6 +163,7 @@ export const updateCompanySchema = z.object({
     reimbursementMethods: z.array(z.enum(["CASH", "CUSTODY", "PAYSLIP"])).min(1).max(3)
         .refine(methods => new Set(methods).size === methods.length).optional(),
     receiptsAsked: z.boolean().optional(),
+    clientExpenseCorrections: z.boolean().optional(),
     receiptFrom: z.number().min(0).max(9_999_999_999.99).refine(n => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, "Two decimals at most.").optional(),
 
     // Trial extension, in days, added on top of whichever preset was chosen.

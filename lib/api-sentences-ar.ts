@@ -76,6 +76,8 @@ export const SENTENCES_AR: Record<string, string> = {
     "Company ID required": "رقم الشركة مطلوب.",
     "Company not found": "الشركة غير موجودة.",
     "Choose a shorter period.": "يُرجى اختيار فترة أقصر.",
+    "Company selection required": "يُرجى اختيار شركة.",
+    "Invalid statement": "بيانات كشف الحساب غير صالحة.",
     "Company selection required for Super Admin": "على المسؤول العام اختيار شركة.",
     "companyId is required": "companyId مطلوب.",
     "Completed requests can only be deleted by Super Admins": "لا يحذف الطلبات المكتملة إلا المسؤولون العامّون.",

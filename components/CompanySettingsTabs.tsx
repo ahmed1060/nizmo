@@ -22,6 +22,7 @@ import TaskCheckInsCard from '@/components/TaskCheckInsCard'
 import AppraisalSettingsCard from '@/components/appraisal/AppraisalSettingsCard'
 import OptionalRatingCard from '@/components/rating/OptionalRatingCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
+import ClientExpenseCorrectionsCard from '@/components/expenses/ClientExpenseCorrectionsCard'
 import ReceiptsAskedCard from '@/components/expenses/ReceiptsAskedCard'
 import ReimbursementMethodsCard from '@/components/expenses/ReimbursementMethodsCard'
 import type { PayBackWay } from '@/lib/expenses'
@@ -94,6 +95,7 @@ export type CompanySettings = {
     appraisalTopForEveryone?: boolean
     mayShareAppraisal?: boolean
     /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
+    clientExpenseCorrections?: boolean
     receiptsAsked?: boolean
     receiptFrom?: number
     reimbursementMethods?: PayBackWay[]
@@ -226,6 +228,7 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         <AppraisalSettingsCard key={companyId} companyId={companyId} enabled={!!company.employeeAppraisal}
                             shared={!!company.appraisalTopForEveryone} mayShare={!!company.mayShareAppraisal} readOnly={readOnly} onSaved={onSaved} />
                         {/* Ask for receipts, for a company with Costs (LATER_CHANGES_PLAN.md §7.25). */}
+                        {company.costNamesOffered && <ClientExpenseCorrectionsCard companyId={companyId} enabled={!!company.clientExpenseCorrections} readOnly={readOnly} onSaved={onSaved} />}
                         {company.costNamesOffered && <ReceiptsAskedCard companyId={companyId} asked={!!company.receiptsAsked} from={company.receiptFrom ?? 0} readOnly={readOnly} onSaved={onSaved} />}
                         {company.costNamesOffered && <ReimbursementMethodsCard key={companyId}
                             companyId={companyId} configured={company.reimbursementMethods ?? []}
