@@ -75,6 +75,14 @@ describe("the side bar", () => {
         expect(shape(viewer("TEAM_LEADER")).join(" ")).not.toContain("savedLists")
     })
 
+    it("opens Costs to whoever records or approves client expenses and nothing else of it (§7.46, Codex on PR 528)", () => {
+        const employee = viewer("EMPLOYEE")
+        const only = (granted: string) => shape({ ...employee, can: (p: any) => p === granted }).join(" ")
+        expect(only("client_expenses.record")).toContain("money: costs")
+        expect(only("client_expenses.approve")).toContain("money: costs")
+        expect(only("records.view")).not.toContain("costs")
+    })
+
     it("opens Costs to whoever adds their own expenses, as My costs (LATER_CHANGES_PLAN.md §7.25)", () => {
         expect(shape(viewer("EMPLOYEE"))).toContain("money: costs")
     })

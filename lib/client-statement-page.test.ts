@@ -27,6 +27,7 @@ const state = {
     fetchers: [] as Fetch[],
 }
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => (en as Record<string, string>)[key] ?? key }) }))
+vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: vi.fn() }) }))
 vi.mock("@/lib/useHydrated", () => ({ useHydrated: () => true }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: () => "Clients" }) }))
 vi.mock("@/components/DateRangePicker", () => ({ default: () => null }))

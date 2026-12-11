@@ -4,13 +4,14 @@ import { useLanguage } from '@/context/LanguageContext'
 import { TabLinks } from '@/components/ui'
 import type { TranslationKey } from '@/lib/translations'
 
-export type CostsTab = 'employee' | 'charges' | 'advances' | 'expenses' | 'mine'
+export type CostsTab = 'employee' | 'charges' | 'advances' | 'expenses' | 'client-expenses' | 'mine'
 
 const TABS: Record<CostsTab, { href: string; label: TranslationKey }> = {
     employee: { href: '/dashboard/costs', label: 'costs_tab_employee' },
     charges: { href: '/dashboard/costs?tab=charges', label: 'costs_tab_charges' },
     advances: { href: '/dashboard/costs?tab=advances', label: 'costs_tab_advances' },
     expenses: { href: '/dashboard/costs?tab=expenses', label: 'costs_tab_expenses' },
+    'client-expenses': { href: '/dashboard/costs?tab=client-expenses', label: 'client_expenses_title' },
     mine: { href: '/dashboard/costs?tab=mine', label: 'my_costs_title' },
 }
 

@@ -5,7 +5,9 @@ import { accountRefusal } from '@/lib/account-refusal'
 import AccessDenied from '@/components/AccessDenied'
 import { redirect } from 'next/navigation'
 import CostsClient from './CostsClient'
-import { can } from '@/lib/permissions/can'
+import { mayRecordClientExpenses } from '@/lib/client-expenses'
+import ClientExpensesTab from '@/components/expenses/ClientExpensesTab'
+import { can, canCompanyWide } from '@/lib/permissions/can'
 import { costNameOf } from '@/lib/services/costs-query'
 import { taskCostPaymentQuote } from '@/lib/services/task-cost-payment-query'
 import CostsTabs from '@/components/charges/CostsTabs'
@@ -29,7 +31,9 @@ export default async function CostsPage(props: { searchParams: Promise<{
         clientId?: string,
         locationId?: string,
         costNameId?: string,
-        tab?: string
+        tab?: string,
+        expense?: string,
+        companyId?: string
     }> }) {
     // Next 15 hands a page its dynamic segments and query string as
     // promises rather than plain objects, so they are awaited here and
@@ -57,7 +61,8 @@ export default async function CostsPage(props: { searchParams: Promise<{
     // whole page or a tab of its own beside the rest (Codex on PR 460).
     const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')
     const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')
-    const tabsOf = costsPageTabs({ pays, seesCharges, seesAdvances, seesExpenses, addsOwn: can(session.user as any, 'expenses.add_own') }, searchParams.tab)
+    const seesClientExpenses = mayRecordClientExpenses(session.user) || canCompanyWide(session.user, 'charges.view')
+    const tabsOf = costsPageTabs({ pays, seesCharges, seesAdvances, seesExpenses, seesClientExpenses, addsOwn: can(session.user as any, 'expenses.add_own') }, searchParams.tab)
     if (tabsOf === 'mine-only') return <MyCosts />
     if (!tabsOf) redirect('/dashboard')
     const { shown, tab } = tabsOf
@@ -65,6 +70,7 @@ export default async function CostsPage(props: { searchParams: Promise<{
     if (tab === 'charges') return <ChargesTab tabs={shown} waiting={waiting} />
     if (tab === 'advances') return <CashAdvancesTab tabs={shown} waiting={waiting} />
     if (tab === 'expenses') return <ExpensesTab tabs={shown} waiting={waiting} adds={addsExpenses} />
+    if (tab === 'client-expenses') return <ClientExpensesTab tabs={shown} waiting={waiting} expenseId={searchParams.expense} linkedCompanyId={session.user.role === 'SUPER_ADMIN' ? searchParams.companyId : undefined} />
     if (tab === 'mine') return <MyCosts tabs={shown} />
     const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} waiting={waiting} /> : null
 

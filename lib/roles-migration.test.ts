@@ -123,6 +123,17 @@ const APPRAISAL = (() => {
     return { permission: grant[1], holders: [...grant[2].matchAll(/'([a-z_.]+)'/g)].map(([, permission]) => permission) }
 })()
 
+// And Record and Approve client expenses (LATER_CHANGES_PLAN.md §7.46): Record
+// to whoever has Set charges, or Add own expenses with every client to see;
+// Approve to whoever has Approve expenses and View charges, both for the
+// whole company. Its SQL is checked to name each.
+const CLIENT_EXPENSE_PERMISSIONS = (() => {
+    const sql = readFileSync("prisma/migrations/20270318000003_client_expense_permissions/migration.sql", "utf8")
+    for (const piece of ["'client_expenses.record', 'COMPANY'", "'client_expenses.approve', 'COMPANY'", "'charges.set'", "'expenses.add_own'", "'clients.view'", "'expenses.approve'", "'charges.view'"])
+        if (!sql.includes(piece)) throw new Error(`the client expenses grant doesn't name ${piece}`)
+    return true
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -152,6 +163,11 @@ function seeded(): Record<string, Record<string, string>> {
         const appraisalScopes = APPRAISAL.holders.map(holding => scopeOf(grants, holding))
         const widest = ["COMPANY", "TEAM", "OWN"].find(scope => appraisalScopes.includes(scope))
         if (widest) grants[APPRAISAL.permission] = widest
+
+        if (CLIENT_EXPENSE_PERMISSIONS && (scopeOf(grants, "charges.set") || (scopeOf(grants, "expenses.add_own") && scopeOf(grants, "clients.view") === "COMPANY")))
+            grants["client_expenses.record"] = "COMPANY"
+        if (scopeOf(grants, "expenses.approve") === "COMPANY" && scopeOf(grants, "charges.view") === "COMPANY")
+            grants["client_expenses.approve"] = "COMPANY"
     }
     return out
 }

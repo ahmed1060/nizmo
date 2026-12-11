@@ -106,14 +106,14 @@ export class ListService {
         allowAny(session, companyId)
         const rows = await prisma.listEntry.findMany({
             where: { companyId, kind },
-            select: { id: true, name: true, archivedAt: true, _count: { select: { tasks: true, costs: true, expenses: true } } },
+            select: { id: true, name: true, archivedAt: true, _count: { select: { tasks: true, costs: true, expenses: true, clientExpenses: true } } },
             orderBy: [{ name: "asc" }, { id: "asc" }],
         })
         // A cost name is used by task costs and expenses, and says how many of each (PR 460).
         return rows.map(r => ({
             id: r.id, name: r.name, archived: r.archivedAt !== null,
-            uses: r._count.tasks + r._count.costs + r._count.expenses,
-            ...(kind === "COST_NAME" ? { split: { costs: r._count.costs, expenses: r._count.expenses } } : {}),
+            uses: r._count.tasks + r._count.costs + r._count.expenses + r._count.clientExpenses,
+            ...(kind === "COST_NAME" ? { split: { costs: r._count.costs, expenses: r._count.expenses + r._count.clientExpenses } } : {}),
         }))
     }
 
@@ -201,8 +201,9 @@ export class ListService {
             const costs = await tx.taskCost.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             // Its expenses follow it too (LATER_CHANGES_PLAN.md §7.25, PR 460).
             const expenses = await tx.expense.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
+            const clientExpenses = await tx.clientExpense.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             await tx.listEntry.delete({ where: { id: from.id } })
-            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count } } })
+            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count + clientExpenses.count } } })
             return { id: into.id, name: into.name }
         })
     }

@@ -144,7 +144,9 @@ export class ClientService {
             const tasks = await tx.task.count({ where: { clientId: id } })
             // Its obligations too, which would lose it (LATER_CHANGES_PLAN.md §7.7, 7a).
             const obligations = await tx.obligation.count({ where: { clientId: id } })
-            const held = records > 0 || tasks > 0 || obligations > 0
+            const expenses = await tx.clientExpense.count({ where: { clientId: id } })
+            const issuedStatements = await tx.issuedClientStatement.count({ where: { clientId: id } })
+            const held = records > 0 || tasks > 0 || obligations > 0 || expenses > 0 || issuedStatements > 0
             // Its tax position is as much its history as its records are: a
             // file uploaded for it, with claims open or none
             // (CLIENT_PORTAL_PLAN.md §3.6).

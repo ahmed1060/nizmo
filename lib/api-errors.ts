@@ -59,6 +59,12 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CHARGE_NOT_COLLECTED: { status: 409, message: "This charge hasn't been collected, so there's nothing to undo." },
     // A client's statement (CLIENTS_PLAN.md §6.9).
     STATEMENT_CLIENT_REQUIRED: { status: 400, message: "Say which client the statement is for." },
+    CLIENT_EXPENSE_FORBIDDEN: { status: 403, message: "You do not have permission to manage these client charges." },
+    CLIENT_EXPENSE_FEE_INVALID: { status: 400, message: "Enter a fee of zero or more with up to two decimal places." },
+    CLIENT_EXPENSE_ISSUE_REQUIRED: { status: 409, message: "Issue the client statement before recording collection." },
+    CLIENT_EXPENSE_LOCKED: { status: 409, message: "This charge is locked by company policy or statement issue." },
+    CLIENT_EXPENSE_REASON_REQUIRED: { status: 400, message: "Enter a correction reason." },
+    CLIENT_STATEMENT_CHANGED: { status: 409, message: "The statement changed. Review it before issuing it." },
     STATEMENT_COMPANY_WIDE: { status: 403, message: "A client's statement lists all its charges, so it's for whoever sees all the company's charges." },
     STATEMENT_TOO_MANY: { status: 400, message: "This period has more than 200 charges, more than one statement holds. Pick a shorter period." },
     // Cash advances (CLIENTS_PLAN.md §7).
