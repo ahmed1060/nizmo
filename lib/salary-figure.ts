@@ -28,6 +28,8 @@ export interface SalaryRecordLike {
     totalDays: number
     deductions: number
     bonusDays: number
+    fixedBonus?: number
+    fixedDeduction?: number
     baseSalary: number
 }
 
@@ -55,12 +57,11 @@ export type SalaryFigure =
  */
 export function estimateNetMinor(record: SalaryRecordLike): Minor {
     const base = record.baseSalary
-    if (!(base > 0) || !(record.totalDays > 0)) return 0
     const payableDays = record.totalDays - record.deductions + (record.bonusDays || 0)
     // Never negative: more deductions than days is a debt, and a debt is the
     // payroll path's business, not this screen's.
-    if (payableDays <= 0) return 0
-    return toMinor((base / record.totalDays) * payableDays)
+    const dayPay = base > 0 && record.totalDays > 0 ? toMinor((base / record.totalDays) * payableDays) : 0
+    return Math.max(0, dayPay + toMinor(record.fixedBonus ?? 0) - toMinor(record.fixedDeduction ?? 0))
 }
 
 /**

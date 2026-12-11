@@ -1201,6 +1201,8 @@ model SalaryRecord {
   totalDays  Int
   deductions Decimal  @default(0) @db.Decimal(12, 2)
   bonusDays  Decimal  @default(0) @db.Decimal(12, 2)
+  fixedBonus Decimal  @default(0) @db.Decimal(12, 2)
+  fixedDeduction Decimal @default(0) @db.Decimal(12, 2)
   baseSalary Decimal  @default(0) @db.Decimal(12, 2)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -1352,7 +1354,7 @@ model DayOffRequest {
   @@index([userId, status])
 }
 
-/// A bonus or deduction, in days, against one month's salary record.
+/// A bonus or deduction in days or fixed EGP against one month's salary record.
 ///
 /// The two columns that matter most here are the ones that were missing. An
 /// adjustment belongs to a *period*, and until now that period was inferred
@@ -1365,6 +1367,7 @@ model SalaryAdjustment {
   userId    String
   type      String
   amount    Decimal  @db.Decimal(12, 2)
+  unit      String   @default("DAYS")
   reason    String?
   /// ACTIVE, ROLLED_BACK or REVERSED. The last two are both terminal and mean
   /// different things: rolled back is "this should never have existed",
@@ -2171,6 +2174,8 @@ model PayslipLine {
   kind      PayslipLineKind
   label     String
   amount    Decimal         @db.Decimal(12, 2)
+  /// Day quantity shown alongside a manual adjustment’s EGP value.
+  adjustmentDays Decimal? @db.Decimal(12, 2)
   /// Where it came from, on the same reasoning as SalaryAdjustment.source: a
   /// line somebody disputes has to be traceable to the thing that caused it,
   /// and matching on the label is matching on free text.

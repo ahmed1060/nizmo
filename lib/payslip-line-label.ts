@@ -1,4 +1,5 @@
-import type { TranslationKey } from "@/lib/translations"
+import { countOf } from "@/lib/plural"
+import type { Locale, TranslationKey } from "@/lib/translations"
 import { PAYROLL_DEDUCTION_SOURCES } from "@/lib/payroll-deductions"
 import { installmentOfLabel, SALARY_ADVANCE_SOURCE } from "@/lib/salary-advance-repay"
 import { EXPENSE_SOURCE } from "@/lib/expense-payslip"
@@ -14,9 +15,9 @@ import { EXPENSE_SOURCE } from "@/lib/expense-payslip"
  * gave it.
  */
 export function payslipLineLabel(
-    line: { label: string; source?: string | null; sourceId?: string | null },
+    line: { label: string; source?: string | null; sourceId?: string | null; adjustmentDays?: number | null },
     t: (key: TranslationKey) => string,
-    locale = "en",
+    locale: Locale = "en",
 ): string {
     if (line.source === SALARY_ADVANCE_SOURCE) {
         const of = installmentOfLabel(line.label)
@@ -29,5 +30,11 @@ export function payslipLineLabel(
     if (line.source === "ATTENDANCE" && line.sourceId) return t(`attpay_line_${line.sourceId}` as TranslationKey) || line.label
     if (line.source === PAYROLL_DEDUCTION_SOURCES.INCOME_TAX) return t("payslip_line_income_tax") || line.label
     if (line.source === PAYROLL_DEDUCTION_SOURCES.SOCIAL_INSURANCE) return t("payslip_line_social_insurance") || line.label
+    const days = line.adjustmentDays
+    if (days != null) {
+        return t("adj_payslip_with_days")
+            .replace("{days}", () => countOf(t, locale, days, "days"))
+            .replace("{label}", () => line.label)
+    }
     return line.label
 }
