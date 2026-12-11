@@ -47,7 +47,7 @@ export const GET = withStandardHandler(async (req, session) => {
             ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true,
             taskRatingOptional: true, obligationRatingOptional: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
-            receiptsAsked: true, receiptFrom: true,
+            receiptsAsked: true, receiptFrom: true, reimbursementMethods: true,
         },
     })
     if (!company) return ApiResponse.notFound("Company not found")
@@ -68,7 +68,9 @@ export const GET = withStandardHandler(async (req, session) => {
         // Cost names only from the saved list (CLIENTS_PLAN.md §6.9): for a
         // company with the Costs module, and how many names its list holds,
         // as it's switched on only once it has one.
-        shown.costNamesOffered = hasModule(resolveBundles(company.package), "COSTS")
+        const modules = resolveBundles(company.package)
+        shown.costNamesOffered = hasModule(modules, "COSTS")
+        shown.reimbursementPayrollAvailable = hasModule(modules, "PAYROLL")
         shown.costNamesSaved = await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } })
         // The high-risk confirmation (ROLES_PLAN.md §6.15): off for every
         // company, its own switch has nothing to turn.

@@ -334,7 +334,6 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
             .rejects.toThrow("TASK_COST_PAYMENT_RECORDED")
     })
 
-
     it("pays an existing queued receipt once when its recipient becomes an owner", async () => {
         const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
         const { previewTaskCostsPayment, recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
@@ -362,6 +361,63 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
             expect(await row("former-payroll")).toMatchObject({ task: "PAID" })
         } finally {
             await db.query(`DELETE FROM "OwnerPeriod" WHERE id = 'became-owner'`)
+        }
+    })
+
+    it("applies automatic custody to task costs becoming payable for the first time", async () => {
+        await task("automatic-task", { e1: 30 }, {})
+        await db.query(`UPDATE "Task" SET status = 'PENDING_CONFIRMATION' WHERE id = 'automatic-task';
+            INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount, "payableAt") VALUES
+                ('auto1', 'automatic-task', 'e1', 'New item', 10, NULL),
+                ('old1', 'automatic-task', 'e1', 'Existing item', 20, now());
+            UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesOn" = true,
+                "reimbursementMethods" = ARRAY['CUSTODY']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await TaskService.review("automatic-task", session, { status: "APPROVED" })
+        const ledger = () => db.query(`SELECT "taskCostId", amount FROM "Expense" WHERE "taskCostId" IN ('auto1','old1')`)
+        expect((await ledger()).rows).toEqual([{ taskCostId: "auto1", amount: "10.00" }])
+        expect(await row("automatic-task")).toMatchObject({ task: "PENDING_PAYMENT" })
+        await TaskService.review("automatic-task", session, { status: "APPROVED" })
+        expect((await ledger()).rows).toEqual([{ taskCostId: "auto1", amount: "10.00" }])
+    })
+
+
+    it("automatically queues a newly payable task cost when payslip is the only method", async () => {
+        await task("automatic-payslip", { e1: 22 }, {})
+        await db.query(`UPDATE "Task" SET status = 'PENDING_CONFIRMATION' WHERE id = 'automatic-payslip';
+            INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount)
+            VALUES ('auto-payroll', 'automatic-payslip', 'e1', 'Transport', 22);
+            UPDATE "Company" SET "reimbursementMethods" = ARRAY['PAYSLIP']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await TaskService.review("automatic-payslip", session, { status: "APPROVED" })
+        expect(await row("automatic-payslip")).toMatchObject({ task: "PENDING_PAYMENT" })
+        expect((await db.query(`SELECT "payWay", status, "payslipYear", "payslipMonth" FROM "Expense" WHERE "taskCostId" = 'auto-payroll'`)).rows)
+            .toMatchObject([{ payWay: "PAYSLIP", status: "APPROVED", payslipYear: expect.any(Number), payslipMonth: expect.any(Number) }])
+    })
+
+
+    it("blocks legacy cash marking when the company permits only the next payslip", async () => {
+        await task("blocked-cash", { e1: 20 }, {})
+        await expect(TaskService.updatePayment("blocked-cash", session, { paymentStatus: "PAID", targetUserId: "e1" }))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        await expect(TaskService.updatePayment("blocked-cash", session, { paymentStatus: "PAID" }))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        await expect(TaskService.bulkUpdatePayment(["blocked-cash"], session))
+            .rejects.toThrow("REIMBURSEMENT_METHOD_DISABLED")
+        expect(await row("blocked-cash")).toMatchObject({ task: "PENDING_PAYMENT" })
+
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CASH']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        await expect(TaskService.bulkUpdatePayment(["blocked-cash"], session)).resolves.toEqual({ count: 1 })
+    })
+
+
+    it("allows correcting a legacy paid status after cash is switched off", async () => {
+        await task("undo-legacy", { e1: 20 }, {})
+        await TaskService.updatePayment("undo-legacy", session, { paymentStatus: "PAID" })
+        await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['PAYSLIP']::"ExpensePayWay"[] WHERE id = 'c1'`)
+        try {
+            await TaskService.updatePayment("undo-legacy", session, { paymentStatus: "PENDING_PAYMENT", targetUserId: "e1" })
+            expect(await row("undo-legacy")).toMatchObject({ task: "PENDING_PAYMENT" })
+        } finally {
+            await db.query(`UPDATE "Company" SET "reimbursementMethods" = ARRAY['CASH']::"ExpensePayWay"[] WHERE id = 'c1'`)
         }
     })
 

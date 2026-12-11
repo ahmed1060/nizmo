@@ -27,7 +27,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 
 const C1 = {
     id: "c1", name: "One", isBanned: false,
-    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png",
+    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png", reimbursementMethods: [],
     terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false,
     payrollDay: 25, payslipsVisible: false, timezone: "Africa/Cairo", debtRecoveryPercent: 100,
     // Paid in the month after, its payroll closing on the month's last day (LATER_CHANGES_PLAN.md §7.10, PR 430).
@@ -224,7 +224,7 @@ describe("the company settings API", () => {
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
             "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesForPurposes", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
-            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "timezone",
+            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "reimbursementMethods", "reimbursementPayrollAvailable", "timezone",
         ])
     })
 
@@ -424,6 +424,21 @@ describe("the company settings API", () => {
         expect(await shown()).toMatchObject({ costNamesFromListOnly: false, costNamesSaved: 3, costNamesOffered: true })
         company.package = { hasCompanyManagement: false, hasHR: true }
         expect((await shown()).costNamesOffered).toBe(false)
+    })
+
+    it("shows configured reimbursement methods to the Super Admin and indicates payroll availability", async () => {
+        as("superAdmin")
+        const { GET } = await import("@/app/api/companies/route")
+        let selected = false
+        prismaMock.company.findUnique = async ({ where, select }: any) => {
+            selected = select?.reimbursementMethods === true
+            return where.id === "c1" ? { ...company, reimbursementMethods: ["PAYSLIP"] } : null
+        }
+        const shown = async () => (await (await GET(new Request(url("/api/companies?id=c1")))).json()).data
+        expect(await shown()).toMatchObject({ reimbursementMethods: ["PAYSLIP"], reimbursementPayrollAvailable: true })
+        expect(selected).toBe(true)
+        company.package = { hasCompanyManagement: true, hasHR: false }
+        expect(await shown()).toMatchObject({ reimbursementMethods: ["PAYSLIP"], reimbursementPayrollAvailable: false })
     })
 
     it("lets the Super Admin save any tab's fields, the debt cap included", async () => {

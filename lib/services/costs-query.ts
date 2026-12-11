@@ -151,8 +151,10 @@ export function snapshotOf(tasks: { id: string; totalCost: unknown; memberCosts:
  * offered at hand-over to whoever pays costs (§7.3), with the digest that
  * pays exactly that.
  */
-export async function owedTo(user: Actor & { id: string }, personId: string) {
+export async function owedTo(user: Actor & { id: string }, personId: string, companyId: string) {
     if (!can(user, "tasks.pay")) return null
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { reimbursementMethods: true } })
+    if (company?.reimbursementMethods?.length && !company.reimbursementMethods.includes("CASH")) return null
     const where = await pendingCostsWhere(user, { employeeId: personId })
     if (!where) return null
     const { count, amount, digest, taskIds } = await pendingCostsSnapshot(where, personId)

@@ -272,7 +272,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom, reimbursementMethods } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -378,6 +378,7 @@ export class CompanyService {
             ...(taskRatingOptional !== undefined && { taskRatingOptional }),
             ...(obligationRatingOptional !== undefined && { obligationRatingOptional }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
+            ...(reimbursementMethods !== undefined && { reimbursementMethods: [...reimbursementMethods].sort() }),
             ...(receiptsAsked !== undefined && { receiptsAsked }),
             ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
         }
@@ -517,6 +518,9 @@ export class CompanyService {
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }
+        }
+        if (reimbursementMethods && [...reimbursementMethods].sort().join() !== existing.reimbursementMethods.join()) {
+            changes.reimbursementMethods = { old: existing.reimbursementMethods, new: [...reimbursementMethods].sort() }
         }
         if (receiptsAsked !== undefined && receiptsAsked !== existing.receiptsAsked) {
             changes.receiptsAsked = { old: existing.receiptsAsked, new: receiptsAsked }

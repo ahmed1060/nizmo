@@ -64,6 +64,7 @@ function TaskCostsSectionBody({
         ? [{ label: advanced(userId) > 0 ? t('advances_to_pay_back') : t('my_total_cost'), value: money(getMemberCosts(task)[userId] || 0), note: note((getMemberPaymentStatus(task)[userId] || 'PENDING_PAYMENT') === 'PAID', userId) }, total]
         : [total]
     // Each person's share, paid one by one, once the task is reviewed, as the server pays only then.
+    const cashAllowed = !task.company?.reimbursementMethods?.length || task.company.reimbursementMethods.includes("CASH")
     const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0
 
     return (
@@ -121,7 +122,7 @@ function TaskCostsSectionBody({
                                         </span>
                                         <span className="ui-row-end">
                                             {paidBadge(isPaid)}
-                                            {!hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
+                                            {(cashAllowed || isPaid) && !hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
                                                 {isPaid ? t('mark_as_unpaid') : t('mark_as_paid')}
                                             </Button>}
                                         </span>

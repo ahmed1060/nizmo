@@ -12,6 +12,9 @@ import { toMinor, toMajor } from "@/lib/payroll"
 import type { PayrollMonthOf } from "@/lib/expense-payslip"
 import { CashAdvanceService } from "./cash-advance.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
+import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
+import { manualReimbursementMethods } from "@/lib/reimbursement-methods"
+import type { PayBackWay } from "@/lib/expenses"
 import { ExpenseService } from "./expense.service"
 
 type Payer = {
@@ -49,6 +52,10 @@ export async function recordTaskCostsPayment(
                 await ExpensePayslipService.lock(tx, id)
             }
         }
+        const companyIds = [...new Set(initial.rows.flatMap(row => row.companyId ? [row.companyId] : []))].sort()
+        const partial = method.way === "CUSTODY" && method.fromCustody !== undefined && method.fromCustody < initial.total
+        const wanted: PayBackWay[] = partial ? [method.way, "CASH"] : [method.way]
+        await assertConfiguredReimbursementMethods(tx, companyIds, wanted)
         const taskIds = [...new Set(initial.rows.map(row => row.taskId))].sort()
         await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ANY(${taskIds}) ORDER BY id FOR NO KEY UPDATE`
         const current = await taskCostPaymentQuote(payer, filters, scope, tx)
@@ -72,9 +79,6 @@ export async function recordTaskCostsPayment(
         const months = new Map<string, PayrollMonthOf>()
         const selectedPeople = [...new Set(current.rows.map(item => item.userId))].sort()
         if (method.way === "CUSTODY") {
-            // Company switches and all affected running balances stay as shown until posting finishes.
-            const companyIds = [...new Set(current.rows.flatMap(item => item.companyId ? [item.companyId] : []))].sort()
-            await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ANY(${companyIds}) ORDER BY id FOR KEY SHARE`
             const holders = await tx.cashAdvanceEntry.findMany({
                 where: { forTaskId: { in: taskIds } },
                 select: { userId: true },
@@ -185,13 +189,15 @@ export async function previewTaskCostsPayment(
     })
     const offers = await Promise.all(eligiblePeople.map(async person => {
         const companyId = people.get(person.id)?.companyId
-        if (!companyId || companyId !== person.companyId) return { userId: person.id, running: null, payslip: null }
-        const [running, payslip] = await Promise.all([
+        if (!companyId || companyId !== person.companyId) return { userId: person.id, running: null, payslip: null, methods: [] }
+        const [running, payslip, company] = await Promise.all([
             CashAdvanceService.runningForReimbursement(companyId, person.id),
             quote.rows.some(row => row.userId === person.id && row.reopenedReceiptId)
                 ? null : ExpenseService.payslipMonthOf(prisma, companyId, person),
+            prisma.company.findUnique({ where: { id: companyId }, select: { reimbursementMethods: true } }),
         ])
-        return { userId: person.id, running, payslip }
+        const methods = manualReimbursementMethods(company?.reimbursementMethods ?? [], { custody: running !== null, payslip: !!payslip })
+        return { userId: person.id, running, payslip, methods }
     }))
     return {
         digest: quote.digest, total: quote.total, unresolvedCount: quote.unresolvedCount, offers,

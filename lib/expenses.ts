@@ -76,7 +76,7 @@ export function custodyPartOf(raw: unknown, amount: number, held = Infinity): nu
 }
 
 /** What Pay back offers: custody, and how much they hold; and the next payslip, which month's, or none (25b-2). */
-export type PayOffer = { custody: boolean; held: number; payslip: { year: number; month: number } | null }
+export type PayOffer = { custody: boolean; held: number; payslip: { year: number; month: number } | null; methods?: PayBackWay[] }
 
 /**
  * What Pay back offers, read from the server's answer: custody, and how much
@@ -84,17 +84,25 @@ export type PayOffer = { custody: boolean; held: number; payslip: { year: number
  * load, so it's never taken as holding none (Codex on PR 462).
  */
 export function payOfferOf(body: unknown): PayOffer | null {
-    const data = (body as { data?: { custody?: unknown; held?: unknown; payslip?: unknown } } | null)?.data
+    const data = (body as { data?: { custody?: unknown; held?: unknown; payslip?: unknown; methods?: unknown } } | null)?.data
     if (!data || typeof data.custody !== "boolean" || typeof data.held !== "number" || !Number.isFinite(data.held)) return null
     const p = data.payslip as { year?: unknown; month?: unknown } | null | undefined
     const payslip = p && Number.isInteger(p.year) && Number.isInteger(p.month) && (p.month as number) >= 1 && (p.month as number) <= 12
         ? { year: p.year as number, month: p.month as number }
         : null
-    return { custody: data.custody, held: data.held, payslip }
+    const methods = Array.isArray(data.methods)
+        ? data.methods.filter((method): method is PayBackWay => method === "CASH" || method === "CUSTODY" || method === "PAYSLIP")
+        : undefined
+    return { custody: data.custody, held: data.held, payslip, ...(methods && { methods }) }
 }
 
 /** How one is paid back: from their custody, in cash, or on the next payslip (25b-2). */
 export type PayBackWay = "CUSTODY" | "CASH" | "PAYSLIP"
+
+export function payBackWayOffered(offer: PayOffer, way: PayBackWay): boolean {
+    return (!offer.methods || offer.methods.includes(way)) &&
+        (way === "CASH" || (way === "CUSTODY" ? offer.custody : !!offer.payslip))
+}
 
 /**
  * Pay back while it's open (Codex on PR 462): which one it's for, what it
@@ -132,17 +140,18 @@ export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackSt
             // A load for one no longer open is dropped.
             if (state.shown !== event.id) return state
             const { offer } = event
-            return offer.custody && offer.held > 0
-                ? { ...state, offer, failed: false, way: "CUSTODY", typed: Math.min(offer.held, event.amount).toFixed(2) }
-                : { ...state, offer, failed: false, way: "CASH", typed: offer.custody ? event.amount.toFixed(2) : "" }
+            const cash = payBackWayOffered(offer, "CASH")
+            const custody = payBackWayOffered(offer, "CUSTODY")
+            const way = custody && (offer.held > 0 || !cash) ? "CUSTODY" : cash ? "CASH" : "PAYSLIP"
+            const amount = custody ? (!cash || offer.held <= 0 ? event.amount : Math.min(offer.held, event.amount)) : null
+            return { ...state, offer, failed: false, way, typed: amount?.toFixed(2) ?? "" }
         }
         case "failed":
             return state.shown !== event.id ? state : { ...state, offer: null, failed: true }
         case "retry":
             return { ...state, offer: null, failed: false, tries: state.tries + 1 }
         case "way":
-            // The payslip only where it's offered.
-            return event.way === "PAYSLIP" && !state.offer?.payslip ? state : { ...state, way: event.way }
+            return !state.offer || !payBackWayOffered(state.offer, event.way) ? state : { ...state, way: event.way }
         case "typed":
             return { ...state, typed: event.typed }
     }
@@ -150,12 +159,13 @@ export function payBackStep(state: PayBackState, event: PayBackEvent): PayBackSt
 
 /** The custody part it would pay, or null where custody isn't picked or the amount can't be used. */
 export function payBackPart(state: PayBackState, amount: number): number | null {
-    return state.way === "CUSTODY" && state.offer?.custody ? custodyPartOf(state.typed, amount) : null
+    if (state.way !== "CUSTODY" || !state.offer || !payBackWayOffered(state.offer, "CUSTODY")) return null
+    return payBackWayOffered(state.offer, "CASH") ? custodyPartOf(state.typed, amount) : amount
 }
 
 /** Whether Pay back may pay: this opening's offer loaded, and the way picked can be used. */
 export function payBackReady(state: PayBackState, amount: number): boolean {
-    if (!state.shown || !state.offer || state.failed) return false
+    if (!state.shown || !state.offer || state.failed || !payBackWayOffered(state.offer, state.way)) return false
     if (state.way === "PAYSLIP") return !!state.offer.payslip
     return state.way === "CASH" || payBackPart(state, amount) !== null
 }
@@ -260,6 +270,7 @@ export type ExpenseRow = {
     decidedAt: string | null
     decidedByName: string | null
     rejectionReason: string | null
+    automaticPaymentFailure?: string | null
     /** Whoever added it, while it waits. */
     mayChange: boolean
     /** Whoever may approve it, while it waits. */

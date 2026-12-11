@@ -32,7 +32,7 @@ export const GET = withStandardHandler(async (req, session) => {
                 employeeAppraisal: true, appraisalTopForEveryone: true,
                 taskRatingOptional: true, obligationRatingOptional: true,
                 // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
-                receiptsAsked: true, receiptFrom: true,
+                receiptsAsked: true, receiptFrom: true, reimbursementMethods: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
                 payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).
@@ -50,6 +50,7 @@ export const GET = withStandardHandler(async (req, session) => {
         // company (ROLES_PLAN.md §6.15), as company-settings' General tab has them;
         // and whether it has fingerprint terminals to set up, as its Attendance
         // tab has it (ATTENDANCE_PLAN.md §17.10).
+        const bundles = resolveBundles(company.package)
         return ApiResponse.success({
             ...company,
             mayShareAppraisal: true,
@@ -58,9 +59,10 @@ export const GET = withStandardHandler(async (req, session) => {
             cashAdvancesHeld: await CashAdvanceService.heldIn(company.id),
             // What the switch for a task or a client shows, as on the company's own Settings (§7.42, Codex on PR 523).
             cashAdvancesForHeld: await CashAdvanceService.heldForPurposesIn(company.id),
-            costNamesOffered: hasModule(resolveBundles(company.package), "COSTS"),
+            costNamesOffered: hasModule(bundles, "COSTS"),
+            reimbursementPayrollAvailable: hasModule(bundles, "PAYROLL"),
             costNamesSaved: await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } }),
-            terminalsOffered: hasBundle(resolveBundles(company.package), "ATTENDANCE_TERMINALS"),
+            terminalsOffered: hasBundle(bundles, "ATTENDANCE_TERMINALS"),
             // A number, as the card types it, not the column's decimal (LATER_CHANGES_PLAN.md §7.25).
             receiptFrom: Number(company.receiptFrom),
         })
