@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [501, 526],
+        en: "Reimbursement methods (§7.42): Company.reimbursementMethods (ExpensePayWay[], empty = manual with every eligible way), Expense/TaskCost.automaticPaymentFailure, and TaskCost.payableAt, filled for costs already payable so they're never paid automatically. One method other than cash pays new task costs on review. Only CASH, CUSTODY and PAYSLIP are read from the column.",
+        ar: "طرق الردّ (§٧٫٤٢): Company.reimbursementMethods (ExpensePayWay[]، والفارغ يعني يدويًّا بكل الطرق المتاحة)، وExpense/TaskCost.automaticPaymentFailure، وTaskCost.payableAt المملوء للتكاليف المستحقة من قبل فلا تُردّ آليًّا أبدًا. طريقة واحدة غير النقد تردّ تكاليف المهام الجديدة عند المراجعة. لا يُقرأ من العمود إلا CASH وCUSTODY وPAYSLIP.",
+    },
+    {
+        on: "2026-12-11",
         prs: [500],
         en: "Employee costs paid back one by one (§7.42): Expense.taskCostId, unique and optional, links a pay-back to its task cost, with a live costs signal on insert and update. Cash and custody receipts cover only the costs they name; a payslip one is marked paid with its payroll. Whole-share payment controls are refused once a cost was paid back or queued (TASK_COST_PAYMENT_RECORDED), and so is Return to In progress. My costs' still-to-be-paid-back total leaves out a cost paid back on its own. One additive migration.",
         ar: "ردّ تكاليف الموظفين واحدةً واحدة (§٧٫٤٢): Expense.taskCostId، فريد واختياري، يربط الردّ بتكلفة مهمته، مع إشارة تحديث حيّة للتكاليف عند الإضافة والتعديل. إيصالات النقد والعهدة تغطي التكاليف المسمّاة فيها وحدها، وما في قسيمة الراتب يُعلَّم مدفوعًا مع مسيرها. وتُرفض أدوات دفع الحصة كاملة بعد ردّ تكلفة أو إدراجها (TASK_COST_PAYMENT_RECORDED)، وكذلك الإعادة إلى قيد التنفيذ. ومجموع «لم يُرد بعد» في تكاليفي يستثني ما رُدّ على حدة. ترحيل واحد إضافي.",

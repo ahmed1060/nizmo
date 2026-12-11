@@ -1684,7 +1684,7 @@ export class TaskService {
                 select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
-            if (tasks.some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
+            if ((tasks as unknown as { id: string; companyId: string | null }[]).some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
             if (tasks.length !== taskIds.length && userRole !== 'SUPER_ADMIN') {
                 throw new Error("SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED")
             }

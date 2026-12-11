@@ -1,13 +1,160 @@
 /**
- * What's new (LATER_CHANGES_PLAN.md §7.27; DESIGN.md §5.5), shown when the
- * version label is clicked, newest first. One entry for each change people
- * can see, in plain words in English and Arabic, added with the change
- * itself. Fixes nobody notices aren't listed. The day is when it went live,
- * in the company's calendar, "2026-11-30".
+ * What's new for everyone (LATER_CHANGES_PLAN.md §7.27, §7.44; DESIGN.md
+ * §5.5), shown when the version label is clicked, newest first. One entry
+ * for each change people can see, in plain words in English and Arabic,
+ * added with the change itself. Fixes nobody notices aren't listed, and
+ * nothing here speaks of companies, switches a company turns on, or how
+ * Nizmo keeps companies apart: that goes in the Super Admin's entries
+ * (lib/whats-new-admin.ts). The day is when it went live, "2026-11-30".
  */
 export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
+    {
+        on: "2026-12-11",
+        en: "Settings can now choose how costs and expenses are paid back: in cash, from running custody, on the next payslip, or any of them. Choosing only custody or only the payslip pays new task costs that way as soon as the task is reviewed, and says why when it can't.",
+        ar: "أصبح بالإمكان من الإعدادات اختيار طريقة ردّ التكاليف والمصروفات: نقدًا، أو من العهدة الجارية، أو في قسيمة الراتب التالية، أو أيّها. وعند اختيار العهدة وحدها أو القسيمة وحدها تُردّ تكاليف المهام الجديدة بها فور مراجعة المهمة، مع بيان السبب إن تعذّر ذلك.",
+    },
+    {
+        on: "2026-12-11",
+        en: "Employee costs can be paid back one by one: Pay back beside each cost, in cash, from running custody or on the next payslip. Paying several at once first shows the exact costs and totals for each person.",
+        ar: "يمكن ردّ تكاليف الموظفين واحدةً واحدة: «ردّ» بجانب كل تكلفة، نقدًا أو من العهدة الجارية أو في قسيمة الراتب التالية. وعند ردّ عدة تكاليف معًا تظهر أولًا التكاليف والمجاميع بدقة لكل شخص.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Custody for a specific task or client is now a setting of its own, off unless it's turned on in Settings. While it's off, custody is given as running custody only, and it can't be turned off while anyone still has custody for a task or a client.",
+        ar: "أصبحت العهدة لمهمة بعينها أو لعميل بعينه إعدادًا مستقلًّا، موقوفًا ما لم يُشغَّل من الإعدادات. وما دام موقوفًا فلا تُعطى العهدة إلا عهدةً جارية، ولا يمكن إيقافه ما دامت لدى أحد عهدة لمهمة أو لعميل.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Paying back an expense from custody can take the balance below zero, and the dialog shows what's owed after it. Custody then shows what's owed separately, with Settle to record cash paid toward it, and a final settlement pays it too.",
+        ar: "يمكن أن يُنزل ردّ المصروف من العهدة رصيدها إلى ما دون الصفر، ويعرض النموذج المبلغ المستحق بعده. ثم تعرض صفحة العهدة المبلغ المستحق على حدة، مع «تسوية» لتسجيل ما دُفع منه نقدًا، وتدفعه التسوية النهائية أيضًا.",
+    },
+    {
+        on: "2026-12-10",
+        en: "The attendance policy can be changed from any day whose payroll is still open. The change saved last applies from its date on, and the form says which changes it replaces.",
+        ar: "يمكن تغيير سياسة الحضور من أي يوم لم تُعتمد رواتبه بعد. يسري التغيير المحفوظ أخيرًا من تاريخه فصاعدًا، ويذكر النموذج التغييرات التي يحل محلها.",
+    },
+    {
+        on: "2026-12-10",
+        en: "My costs shows, above Task costs, what's still to be paid back and what was recorded this month.",
+        ar: "تعرض صفحة «تكاليفي» أعلى تكاليف المهام ما لم يُرد بعد وما سُجّل هذا الشهر.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Tasks and obligations can be sent back to In progress, with a reason, by whoever has the permission. Work past its deadline gets a new one as it goes back.",
+        ar: "يمكن إعادة المهام والالتزامات إلى قيد التنفيذ مع ذكر السبب، لمن لديه هذه الصلاحية. ويُحدَّد موعد نهائي جديد للعمل الذي تجاوز موعده عند إعادته.",
+    },
+    {
+        on: "2026-12-10",
+        en: "The note handed in with a task's work can be up to 10,000 characters.",
+        ar: "يمكن أن تصل الملاحظة المرفقة بتسليم المهمة إلى ١٠٬٠٠٠ حرف.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Ratings can be optional, for tasks and for obligations: finished work is then completed without waiting to be rated, and can still be rated later.",
+        ar: "يمكن أن يكون التقييم اختياريًا، للمهام وللالتزامات: فتكتمل الأعمال المنتهية دون انتظار التقييم، مع إمكانية تقييمها لاحقًا.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Employee appraisal: each person gets a score from their rated work, and Home shows the top performers.",
+        ar: "تقييم أداء الموظفين: يحصل كل شخص على درجة من أعماله المُقيَّمة، وتعرض الصفحة الرئيسية أصحاب الأداء الأعلى.",
+    },
+    {
+        on: "2026-12-10",
+        en: "The Expenses statement lists expenses by cost name, to print or download as Excel. Rejected expenses are listed but not counted in the totals.",
+        ar: "كشف المصروفات يعرض المصروفات حسب بند التكلفة، للطباعة أو التنزيل بصيغة Excel. تظهر المصروفات المرفوضة دون احتسابها في الإجماليات.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Approved expenses not yet paid back are paid on the person's final settlement.",
+        ar: "تُسدَّد المصروفات المعتمدة التي لم تُسدَّد بعد ضمن التسوية النهائية لصاحبها.",
+    },
+    {
+        on: "2026-12-10",
+        en: "An obligation's details can be changed after it's added, by whoever may edit obligations.",
+        ar: "يمكن تعديل تفاصيل الالتزام بعد إضافته، لمن لديه صلاحية تعديل الالتزامات.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Payroll deductions can use income tax brackets and insured wage limits, set on the Payroll deductions card.",
+        ar: "يمكن أن تعتمد استقطاعات الرواتب على شرائح ضريبة الدخل وحدود الأجر التأميني، من بطاقة استقطاعات الرواتب.",
+    },
+    {
+        on: "2026-12-10",
+        en: "A \"No connection\" bar shows while offline, and changes aren't sent until the connection is back.",
+        ar: "يظهر شريط «لا يوجد اتصال» عند انقطاع الإنترنت، ولا تُرسَل التغييرات حتى عودة الاتصال.",
+    },
+    {
+        on: "2026-12-10",
+        en: "When a session runs out, the page goes back to sign-in.",
+        ar: "عند انتهاء الجلسة، تعود الصفحة إلى تسجيل الدخول.",
+    },
+    {
+        on: "2026-12-10",
+        en: "Payroll approval waits for task check-ins still being reviewed, and the person is told when a check-in counts.",
+        ar: "ينتظر اعتماد الرواتب مراجعة مواقع المهام المعلّقة، ويصل إشعار لصاحب الموقع عند احتسابه حضورًا.",
+    },
+    {
+        on: "2026-12-05",
+        en: "A location sent from a task can count as attendance.",
+        ar: "يمكن احتساب الموقع المُرسَل من مهمة حضورًا.",
+    },
+    {
+        on: "2026-12-05",
+        en: "An obligation's people are reminded a day before it's due.",
+        ar: "يصل تذكير لأصحاب الالتزام قبل موعده بيوم.",
+    },
+    {
+        on: "2026-12-05",
+        en: "Dates in the notifications list are in Arabic digits in Arabic.",
+        ar: "تظهر التواريخ في قائمة الإشعارات بالأرقام العربية في الواجهة العربية.",
+    },
+    {
+        on: "2026-12-04",
+        en: "More time can be asked for on a task or an obligation.",
+        ar: "يمكن طلب وقت إضافي لمهمة أو التزام.",
+    },
+    {
+        on: "2026-12-04",
+        en: "A task's or an obligation's deadline can be extended, and work handed in after it is marked Handed in late.",
+        ar: "يمكن تمديد الموعد النهائي لمهمة أو التزام، ويُعلَّم ما يُسلَّم بعده «سُلِّم متأخرًا».",
+    },
+    {
+        on: "2026-12-04",
+        en: "An obligation's page has comments and its history.",
+        ar: "تضم صفحة الالتزام التعليقات وسجل التغييرات.",
+    },
+    {
+        on: "2026-12-04",
+        en: "An obligation's notification opens its page.",
+        ar: "يفتح إشعار الالتزام صفحته مباشرة.",
+    },
+    {
+        on: "2026-12-03",
+        en: "Rejecting an obligation asks for the reason, and the people on it can hand it in again.",
+        ar: "يتطلب رفض الالتزام ذكر السبب، ويمكن لأصحابه تسليمه مرة أخرى.",
+    },
+    {
+        on: "2026-12-03",
+        en: "The obligations list updates live, and new ones are marked as they come.",
+        ar: "تتحدث قائمة الالتزامات مباشرة، ويُعلَّم الجديد منها فور وصوله.",
+    },
+    {
+        on: "2026-12-03",
+        en: "A repeating obligation's next one is made at the deadline, and its people are told.",
+        ar: "يُنشأ الالتزام المتكرر التالي عند الموعد النهائي، ويصل إشعار لأصحابه.",
+    },
+    {
+        on: "2026-12-03",
+        en: "Error messages are in the page's language.",
+        ar: "تظهر رسائل الخطأ بلغة الصفحة.",
+    },
+    {
+        on: "2026-12-01",
+        en: "Approved expenses can be paid back on the next payslip.",
+        ar: "يمكن سداد المصروفات المعتمدة ضمن كشف الراتب التالي.",
+    },
     {
         on: "2026-11-30",
         en: "The version of Nizmo you're on, at the bottom of the side bar and on the sign-in page, with what's new in it.",
@@ -20,8 +167,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-11-30",
-        en: "Expenses: money spent for the company is added with its receipt, and approved or rejected on the Expenses tab.",
-        ar: "المصروفات: يُضاف ما صُرف للشركة مع إيصاله، ويُعتمد أو يُرفض من تبويب المصروفات.",
+        en: "Expenses: money spent for work is added with its receipt, and approved or rejected on the Expenses tab.",
+        ar: "المصروفات: يُضاف ما صُرف للعمل مع إيصاله، ويُعتمد أو يُرفض من تبويب المصروفات.",
     },
     {
         on: "2026-11-29",

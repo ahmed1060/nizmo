@@ -14,4 +14,10 @@ describe("company reimbursement methods", () => {
         expect(automaticReimbursementMethod(["CUSTODY"])).toBe("CUSTODY")
         expect(manualReimbursementMethods(["CUSTODY"], { custody: false, payslip: true })).toEqual([])
     })
+
+    it("ignores a way that can't be chosen, such as a final settlement's, rather than paying back automatically by it", () => {
+        expect(automaticReimbursementMethod(["SETTLEMENT"])).toBeNull()
+        expect(automaticReimbursementMethod(["SETTLEMENT", "PAYSLIP"])).toBe("PAYSLIP")
+        expect(manualReimbursementMethods(["SETTLEMENT"], { custody: true, payslip: true })).toEqual(["CASH", "CUSTODY", "PAYSLIP"])
+    })
 })
