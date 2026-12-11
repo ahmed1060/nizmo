@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-11",
+        en: "Someone whose last working day is the last day of a month now has that month's salary on their final settlement, and what they owe is taken from it, as for any other day.",
+        ar: "من يكون آخر يوم عمل له هو آخر يوم في الشهر يُحسب له الآن راتب ذلك الشهر في التسوية النهائية، ويُخصم منها ما عليه، كما في أي يوم آخر.",
+    },
+    {
         on: "2026-12-10",
         en: "Custody for a specific task or client is now a setting of its own, off unless it's turned on in Settings. While it's off, custody is given as running custody only, and it can't be turned off while anyone still has custody for a task or a client.",
         ar: "أصبحت العهدة لمهمة بعينها أو لعميل بعينه إعدادًا مستقلًّا، موقوفًا ما لم يُشغَّل من الإعدادات. وما دام موقوفًا فلا تُعطى العهدة إلا عهدةً جارية، ولا يمكن إيقافه ما دامت لدى أحد عهدة لمهمة أو لعميل.",

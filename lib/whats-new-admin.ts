@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-11",
+        prs: [525],
+        en: "Final settlement month fix: the preview took its month from the instant after the last working day, so a month's last day settled the month after, earning nothing and recovering no debt (the net it caps recovery at was 0). previewSettlement, SettlementService.preview and EmploymentService.previewSettlement now read the last working day's month. No migration.",
+        ar: "تصحيح شهر التسوية النهائية: كانت المعاينة تأخذ شهرها من اللحظة التالية لآخر يوم عمل، فكان آخر يوم في الشهر يُسوّى على الشهر التالي، فلا يُستحق شيء ولا يُسترد دين (إذ يُحدّ الاسترداد بالصافي وكان ٠). أصبحت previewSettlement وSettlementService.preview وEmploymentService.previewSettlement تقرأ شهر آخر يوم عمل. لا ترحيل لقاعدة البيانات.",
+    },
+    {
         on: "2026-12-10",
         prs: [523],
         en: "Custody for a task or a client (§7.42) is a company switch of its own, Company.cashAdvancesForPurposes, off for every company (production had none held for one). Off, Give custody hides For and the server refuses one for a task or a client (CASH_ADVANCE_FOR_OFF), read with the company held. It goes off only while nobody holds any for one (CASH_ADVANCES_PURPOSE_HELD), the company locked as for custody's own switch, and each change is in the company's audit log. One additive migration.",

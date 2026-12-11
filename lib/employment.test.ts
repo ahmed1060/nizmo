@@ -360,6 +360,14 @@ describe("the settlement preview shows the sign against the chosen date", () => 
         expect(formatMinor(preview.earnedMinor)).toBe("15000.00")
     })
 
+    it("settles the leaving month when the last working day is its last day, not the month after", () => {
+        // Ending on 30 September: the contract's end is 1 October's start, and the month settled is September's.
+        const preview = previewSettlement({ events: [HIRED_AT_EPOCH], rates, endsAt: local(2026, 10, 1), timeZone: CAIRO })
+        expect(preview).toMatchObject({ year: 2026, month: 9, lastWorkingDay: 30, daysWorked: 30 })
+        expect(formatMinor(preview.earnedMinor)).toBe("30000.00")
+        expect(preview.direction).toBe("COMPANY_OWES")
+    })
+
     it("earns nothing for a date before the person was employed at all", () => {
         const preview = previewSettlement({
             events: [event("HIRED", local(2026, 10, 1))], rates,

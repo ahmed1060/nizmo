@@ -59,6 +59,11 @@ const LAST_DAY = "2026-10-20"
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" })
 
+// A day this many days from today, as a date: an ending that's still ahead
+// whenever the test runs (they were fixed days, until those days passed).
+const daysAhead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+// Next month's last day, as a date: an ending on a month's last day that's still ahead.
+const nextMonthEnd = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 0)).toISOString().slice(0, 10) }
 describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () => {
     const dbName = `advance_leaving_test_${Date.now()}`
     let dbUrl: string
@@ -171,15 +176,15 @@ describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () 
     }, 60_000)
 
     it("turns what's held when a future ending takes effect into a debt too, as they're archived", async () => {
-        // Ezz leaves in December, so works on meanwhile, and is given another advance after the ending is recorded.
+        // Ezz leaves in 5 days, so works on meanwhile, and is given another advance after the ending is recorded.
         await give("e5", 300)
-        await Settlements.settleAndEnd({ userId: "e5", lastWorkingDay: "2026-12-10", createdById: "a1", actorRole: "ADMIN", actorName: "Amal One" })
+        await Settlements.settleAndEnd({ userId: "e5", lastWorkingDay: daysAhead(5), createdById: "a1", actorRole: "ADMIN", actorName: "Amal One" })
         expect(await held("e5")).toBe(0)
         await give("e5", 200)
         expect(await held("e5")).toBe(200)
 
         const Employment = (await import("@/lib/services/employment.service")).EmploymentService
-        await Employment.applyDueEvents(new Date("2026-12-20T12:00:00Z"))
+        await Employment.applyDueEvents(new Date(`${daysAhead(30)}T12:00:00Z`))
         expect((await db.query(`SELECT status FROM "User" WHERE id = 'e5'`)).rows[0].status).toBe("ARCHIVED")
         expect(await held("e5")).toBe(0)
         // Recorded as the ending was: by whoever recorded it.
@@ -187,6 +192,21 @@ describe.skipIf(!ADMIN_URL)("leaving with a cash advance held, in Postgres", () 
         expect(debts.map(d => [d.amount, d.status, d.source])).toEqual([[300, "SETTLED", "CASH_ADVANCE"], [200, "OUTSTANDING", "CASH_ADVANCE"]])
         const { rows } = await db.query(`SELECT kind, amount::float, "recordedById", "recordedByName" FROM "CashAdvanceEntry" WHERE id = $1`, [debts[1].sourceId])
         expect(rows).toEqual([{ kind: "DEBT", amount: -200, recordedById: "a1", recordedByName: "Amal One" }])
+    })
+
+    it("settles the month of a last working day that is its last day, and recovers what's held from it", async () => {
+        // Esraa leaves on next month's last day: that month's salary is the settlement's, not the month after's.
+        await give("e9", 300)
+        const last = nextMonthEnd()
+        // A raise from the day after: read as the month after's, the salary settled would be it.
+        await db.query(`INSERT INTO "SalaryChange"(id, "userId", "monthlyAmount", "effectiveFrom") VALUES ('s9b', 'e9', 18600, ($1::date + 1)::timestamp)`, [last])
+        const preview = await Settlements.preview("e9", last)
+        expect(preview).toMatchObject({ settles: true, year: Number(last.slice(0, 4)), month: Number(last.slice(5, 7)) })
+        if (!preview.settles) throw new Error("expected a settlement")
+        expect(preview.earnedMinor).toBe(930_000)
+        expect(preview.debtRecoveredMinor).toBe(30_000)
+        await Settlements.settleAndEnd({ userId: "e9", lastWorkingDay: last, createdById: "a1", actorRole: "ADMIN", actorName: "Amal One" })
+        expect((await debtsOf("e9")).map(d => [d.amount, d.recovered, d.status])).toEqual([[300, 300, "SETTLED"]])
     })
 
     it("turns what comes back to someone gone into a debt at once: a cost's part put back, or a correction", async () => {
