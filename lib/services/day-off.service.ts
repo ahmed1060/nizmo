@@ -265,7 +265,7 @@ export class DayOffService {
             )
 
             return updatedRequest
-        })
+        }, LOCK_WAIT)
         // Approved leave turns those days from absences into leave (ATTENDANCE_PLAN.md §6.5).
         if (requestToUpdate.user.companyId) {
             const { recomputeAfter } = await import("./attendance-recompute")

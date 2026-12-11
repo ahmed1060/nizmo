@@ -2247,6 +2247,7 @@ model FinalSettlement {
   /// Custody the company owed them, paid with the settlement (LATER_CHANGES_PLAN.md §7.42).
   custodyOwedAmount   Decimal     @default(0) @db.Decimal(12, 2)
   adjustments         Json        @default("[]")
+  carriedAmount       Decimal     @default(0) @db.Decimal(12, 2)
   expenses            Expense[]
   status              SettlementStatus @default(PENDING)
   /// Defaults to the settlement date and is editable when something else is

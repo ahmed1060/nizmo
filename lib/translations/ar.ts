@@ -1910,6 +1910,7 @@ export const ar = {
         settlement_custody_owed: "العهدة المستحقة على الشركة",
         settlement_bonus: "مكافأة",
         settlement_deduction: "خصم",
+        settlement_carried: "دَين قائم من قسيمة ذلك الشهر",
         end_contract_expenses_waiting: "يجب اعتماد المصروفات المعلّقة أو رفضها قبل إنهاء العقد.",
         settlement_debt_remains: "{amount} من المديونية تتجاوز ما تغطيه هذه التسوية، فتبقى قائمة إلى أن تُحصَّل أو يُعفى منها.",
         settlement_advance_to_debt: "يتحوّل ما بقي من العهدة، {amount}، إلى مديونية، تُحصّلها هذه التسوية بقدر ما تغطي، كما تُحصّل غيرها من المديونيات.",

@@ -68,6 +68,22 @@ describe("a final settlement's bonuses and deductions", () => {
     })
 })
 
+describe("what a paid payslip already carried as a debt", () => {
+    it("is given back as far as the month's deductions made it, so it isn't owed twice", () => {
+        // October paid with 9,300.00 less a 12,000.00 deduction: a net of nothing, and 2,700.00 carried as a debt.
+        const p = settle(31, { paidMinor: 0, carriedMinor: toMinor(2700), adjustments: [{ type: "DEDUCTION", reason: null, fixedMinor: toMinor(12000) }] })
+        expect(formatMinor(p.carriedMinor)).toBe("2700.00")
+        expect(formatMinor(p.netMinor)).toBe("0.00")
+    })
+
+    it("is left as it was where the month's deductions didn't make it", () => {
+        // Carried from something the settlement doesn't count, with no deductions for the month.
+        expect(settle(31, { paidMinor: 0, carriedMinor: toMinor(500), adjustments: [] }).carriedMinor).toBe(0)
+        // And only as far as the deductions go: 300.00 of deductions, 500.00 carried.
+        expect(formatMinor(settle(31, { paidMinor: 0, carriedMinor: toMinor(500), adjustments: [{ type: "DEDUCTION", reason: null, fixedMinor: toMinor(300) }] }).carriedMinor)).toBe("300.00")
+    })
+})
+
 describe("a settlement's bonus and deduction lines", () => {
     it("are named by their reason, or the word, with the days as on a payslip, in either language", () => {
         expect(settlementAdjustmentLabel({ type: "BONUS", reason: "Year-end", days: 2 }, k => en[k])).toBe("Year-end (2 days)")

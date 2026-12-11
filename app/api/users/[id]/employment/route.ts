@@ -83,6 +83,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 custodyOwed: toMajor(preview.custodyOwedMinor ?? 0),
                 // The month's bonuses and deductions, as its payslip would take them (§7.47).
                 adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor) })),
+                // What that month's payslip already carried as a debt, given back (§7.48).
+                carried: toMajor(preview.carriedMinor),
                 debtsOutstanding: toMajor(preview.debtsOutstandingMinor),
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),

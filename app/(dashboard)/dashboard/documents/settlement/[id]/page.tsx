@@ -42,6 +42,7 @@ type Doc = {
     expenseReimbursement?: number
     custodyOwed?: number
     adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number }[]
+    carried?: number
     salaryAdvancesOwed?: number
     payable: number
     direction: 'COMPANY_OWES' | 'PERSON_OWES' | 'SETTLED'
@@ -144,6 +145,7 @@ export default function SettlementDocumentPage() {
                     {!!doc.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(doc.attendance))} minus={doc.attendance < 0} />}
                     {/* The month's bonuses and deductions, as its payslip would take them (§7.47). */}
                     {(doc.adjustments ?? []).map((a, i) => <DocLine key={`adj-${i}`} label={settlementAdjustmentLabel(a, t, locale)} amount={money(a.amount)} minus={a.type === 'DEDUCTION'} />)}
+                    {!!doc.carried && <DocLine label={t('settlement_carried')} amount={money(doc.carried)} />}
                     {/* Each payroll deduction it took, by the days worked, named as on a payslip (§7.12, step 9c). */}
                     {doc.payrollDeductions.map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                     {!!doc.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(doc.expenseReimbursement)} />}

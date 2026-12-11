@@ -5,7 +5,7 @@ import { resolveTimeZone } from "@/lib/timezone"
 import { toMinor } from "@/lib/payroll"
 import { figureFor, byPeriod, periodKey } from "@/lib/salary-figure"
 import { daysError, fixedError, MAX_DAYS, type AdjustmentUnit } from "@/lib/adjustment-form"
-import { lockMonths } from "./attendance-lock"
+import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { monthKeyOf } from "@/lib/payroll-period"
 import { canUndoAdjustment } from "@/lib/approval"
 
@@ -156,6 +156,11 @@ export class SalaryService {
         const baseSalary = input.baseSalary ?? await this.baseSalaryFor(input.userId, period.month, period.year)
 
         const run = async (client: Prisma.TransactionClient) => {
+            // The month's payroll lock, whatever writes it: a final settlement reads the month's adjustments under
+            // it, so one written meanwhile, a task penalty or a day off taken from salary included, waits for it
+            // rather than slipping past (§7.48; Codex review on PR 530). Taken again where a caller holds it.
+            const owner = await client.user.findUnique({ where: { id: input.userId }, select: { companyId: true } })
+            if (owner?.companyId) await lockMonths(client, owner.companyId, [monthKeyOf(period.year, period.month)])
             const record = await this.ensureRecordExists(
                 input.userId, period.month, period.year, baseSalary, client,
             )
@@ -183,7 +188,7 @@ export class SalaryService {
             return { adjustment, record, month: period.month, year: period.year }
         }
 
-        return tx ? run(tx) : prisma.$transaction(run)
+        return tx ? run(tx) : prisma.$transaction(run, LOCK_WAIT)
     }
 
     /**

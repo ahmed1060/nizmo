@@ -406,6 +406,8 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
                 {!!settlement.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(settlement.attendance))} minus={settlement.attendance < 0} />}
                 {/* The month's bonuses and deductions, as its payslip would take them (LATER_CHANGES_PLAN.md §7.47). */}
                 {(settlement.adjustments ?? []).map((a, i) => <DocLine key={`adj-${i}`} label={settlementAdjustmentLabel(a, t, locale)} amount={money(a.amount)} minus={a.type === 'DEDUCTION'} />)}
+                {/* What that month's payslip already carried as a debt, given back so it isn't owed twice (§7.48). */}
+                {!!settlement.carried && <DocLine label={t('settlement_carried')} amount={money(settlement.carried)} />}
                 {/* Their payroll deductions, by the days worked, named as on a payslip (§7.12, step 9c). */}
                 {(settlement.payrollDeductions ?? []).map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                 {!!settlement.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(settlement.expenseReimbursement)} />}

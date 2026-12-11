@@ -413,6 +413,12 @@ export interface SettlementPreview {
      */
     adjustments: SettlementAdjustment[]
     adjustmentsMinor: Minor
+    /**
+     * What the month's paid payslip carried as a debt beyond its net, given
+     * back as far as the month's deductions made it (§7.48): that debt stands,
+     * so the settlement doesn't take it again.
+     */
+    carriedMinor: Minor
     /** Positive: the company owes. Negative: the person owes. */
     netMinor: Minor
     direction: SettlementDirection
@@ -472,6 +478,8 @@ export function previewSettlement(input: {
      * for an owner's month, with no pay to add them to.
      */
     adjustments?: SettlementAdjustmentInput[]
+    /** What the month's paid payslip carried as a debt beyond its net (PAYSLIP_CARRY). */
+    carriedMinor?: Minor
 }): SettlementPreview {
     const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE
     // The last working day's month: endsAt is the day after, which for a month's last day is the next month's
@@ -514,6 +522,10 @@ export function previewSettlement(input: {
         // Nothing to explain in one that comes to nothing, as on a payslip.
         .filter(a => a.amountMinor !== 0)
     const adjustmentsMinor = adjustments.reduce((sum, a) => sum + (a.type === "BONUS" ? a.amountMinor : -a.amountMinor), 0)
+    // A paid payslip that went below nothing carried the rest as a debt, which stands. As far as the month's
+    // deductions made it, it's given back here, or they'd be owed twice (Codex review on PR 530). A carry from
+    // anything the settlement doesn't count is left as it was.
+    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -adjustmentsMinor))
     // A fixed amount for the days worked out of the month's days, as the salary is. None from an owner's month,
     // with no pay to take them from.
     const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"
@@ -523,7 +535,7 @@ export function previewSettlement(input: {
     const payrollDeductions = deductionLines(earnedMinor + attendanceMinor + adjustmentsMinor, rules,
         amount => daysWorked > 0 ? valueDaysIn(year, month, daysWorked, amount) : amount)
     const payrollDeductionsMinor = payrollDeductions.reduce((sum, line) => sum + line.amountMinor, 0)
-    const netMinor = earnedMinor - paidMinor + attendanceMinor + adjustmentsMinor - payrollDeductionsMinor
+    const netMinor = earnedMinor - paidMinor + attendanceMinor + adjustmentsMinor + carriedMinor - payrollDeductionsMinor
 
     return {
         year,
@@ -537,6 +549,7 @@ export function previewSettlement(input: {
         payrollDeductionsMinor,
         adjustments,
         adjustmentsMinor,
+        carriedMinor,
         netMinor,
         direction: netMinor > 0 ? "COMPANY_OWES" : netMinor < 0 ? "PERSON_OWES" : "SETTLED",
     }

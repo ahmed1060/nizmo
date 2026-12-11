@@ -54,6 +54,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         custodyOwed: Number(settlement.custodyOwedAmount ?? 0),
         // The month's bonuses and deductions, as it took them (§7.47).
         adjustments: settlementAdjustmentsOf(settlement.adjustments),
+        carried: Number(settlement.carriedAmount ?? 0),
         net,
         debtRecovered: Number(settlement.debtRecoveredAmount),
         // What it took of their salary advances, after the debts, and what stays owed on them (§7.5, step 5b).

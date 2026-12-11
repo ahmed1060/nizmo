@@ -65,10 +65,10 @@ describe("the figure is read where it can be", () => {
     it("uses the net, which is what was actually transferred", () => {
         // Not earnings: a deduction is not money they hold. Not net plus
         // carried: what the run carried as debt is already owed somewhere else
-        // and counting it here would charge for it twice.
-        expect(SERVICE).toContain("toMinor(payslip.netAmount.toString())")
+        // and counting it here would charge for it twice. It's read on its own,
+        // to give back what the month's deductions put there (§7.48).
+        expect(SERVICE).toContain("minor: salaryPaidOf(toMinor(payslip.netAmount.toString()), expensesMinor), carriedMinor:")
         expect(SERVICE).not.toContain("earningsAmount")
-        expect(SERVICE).not.toContain("carriedAmount")
     })
 
     it("treats an excluded row as a recorded zero, not as unknown", () => {
