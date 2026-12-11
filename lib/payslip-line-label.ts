@@ -38,3 +38,34 @@ export function payslipLineLabel(
     }
     return line.label
 }
+
+/**
+ * A bonus or deduction a final settlement took (LATER_CHANGES_PLAN.md §7.47):
+ * its reason, or the word for it, and its days where it was recorded in days,
+ * as a payslip names it.
+ */
+export function settlementAdjustmentLabel(
+    line: { type: string; reason?: string | null; days?: number | null },
+    t: (key: TranslationKey) => string,
+    locale: Locale = "en",
+): string {
+    const label = line.reason?.trim() || t(line.type === "BONUS" ? "settlement_bonus" : "settlement_deduction")
+    const days = line.days
+    if (days == null) return label
+    return t("adj_payslip_with_days")
+        .replace("{days}", () => countOf(t, locale, days, "days"))
+        .replace("{label}", () => label)
+}
+
+/** A settlement's kept bonuses and deductions, read back, leaving out anything malformed. */
+export function settlementAdjustmentsOf(stored: unknown): { type: "BONUS" | "DEDUCTION"; reason: string | null; days: number | null; amount: number }[] {
+    if (!Array.isArray(stored)) return []
+    return stored
+        .filter(a => !!a && (a.type === "BONUS" || a.type === "DEDUCTION") && typeof a.amount === "number" && Number.isFinite(a.amount))
+        .map(a => ({
+            type: a.type,
+            reason: typeof a.reason === "string" ? a.reason : null,
+            days: typeof a.days === "number" && Number.isFinite(a.days) ? a.days : null,
+            amount: a.amount,
+        }))
+}

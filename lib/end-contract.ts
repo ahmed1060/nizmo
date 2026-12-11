@@ -35,6 +35,8 @@ export type Settlement = {
     expenseReimbursement?: number
     /** Custody the company owes them, paid with the settlement (LATER_CHANGES_PLAN.md §7.42). */
     custodyOwed?: number
+    /** The month's bonuses and deductions, as its payslip would take them (LATER_CHANGES_PLAN.md §7.47). */
+    adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number }[]
     expenseSnapshot?: string
     waitingExpenses?: number
 }
@@ -102,6 +104,8 @@ const REFUSED: Record<string, EndContractRefusal> = {
     // Or their payroll deductions (§7.12, step 9c).
     PAYROLL_DEDUCTIONS_CHANGED: { key: 'end_contract_changed', reload: true },
     SETTLEMENT_EXPENSES_CHANGED: { key: 'end_contract_changed', reload: true },
+    // Or the month's bonuses and deductions (§7.47).
+    SETTLEMENT_ADJUSTMENTS_CHANGED: { key: 'end_contract_changed', reload: true },
     SETTLEMENT_EXPENSES_WAITING: { key: 'end_contract_expenses_waiting', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },

@@ -109,7 +109,7 @@ describe("the wiring", () => {
         expect(service()).toContain("const payrollDeductions = owner || !companyId ? [] : await this.deductionsFor(companyId, userId, year, month)")
         expect(service()).toContain("rulesFor(deductionsKept(run.payrollDeductions), peopleKept(run.personDeductions).get(userId))")
         expect(service()).toContain("rulesFor(await PayrollDeductionService.rules(companyId, db), (await PersonDeductionService.settings(companyId, db)).get(userId))")
-        expect(service()).toContain("previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions })")
+        expect(service()).toContain("previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions, adjustments })")
     })
 
     it("takes a month taken as paid as paid after its deductions", () => {
