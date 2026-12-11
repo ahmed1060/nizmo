@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TrayIcon } from "@phosphor-icons/react/ssr"
 import { Button, ButtonLink, Card, Details, EmptyState, Field, Page, PageHeader, Row, Rows, Select, StatusBadge, TabLinks, TextArea, TextInput } from "@/components/ui"
 import { useLive } from "@/components/LiveUpdates"
+import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
 import { useToast } from "@/context/ToastContext"
 import { clientName, clientsInOrder } from "@/lib/client-list"
@@ -36,10 +37,12 @@ function CreationStatus({ created }: { created: boolean }) {
     return <StatusBadge tone={created ? "good" : "neutral"}>{t(created ? "task_request_created" : "task_request_not_created")}</StatusBadge>
 }
 
-export function TaskRequestList({ queues, queue, rows, page, pages, mayAsk, done, companyId }: {
+export function TaskRequestList({ queues, queue, rows, page, pages, mayAsk, done, companyId, superAdmin = false }: {
     queues: Record<TaskRequestQueue, boolean>; queue: TaskRequestQueue; mayAsk: boolean
     rows: { id: string; title: string; status: Status; taskCreated: boolean; requester: PersonNames }[]
     page: number; pages: number; done: boolean; companyId?: string
+    /** The Super Admin's list follows the company picked in the header, as Requests does. */
+    superAdmin?: boolean
 }) {
     const { t, locale } = useLanguage()
     const router = useRouter()
@@ -49,6 +52,15 @@ export function TaskRequestList({ queues, queue, rows, page, pages, mayAsk, done
         queue: next, ...(nextPage > 1 ? { page: String(nextPage) } : {}),
         ...(history ? { done: "true" } : {}), ...(companyId ? { companyId } : {}),
     })}`
+    // The Super Admin's picked company, which the server reads from the address
+    // (found by Codex on PR 532): a company picked in the header narrows the list.
+    const { selectedCompanyId } = useCompany()
+    useEffect(() => {
+        if (!superAdmin || (selectedCompanyId ?? "") === (companyId ?? "")) return
+        router.replace(`${BASE}?${new URLSearchParams({
+            queue, ...(done ? { done: "true" } : {}), ...(selectedCompanyId ? { companyId: selectedCompanyId } : {}),
+        })}`)
+    }, [superAdmin, selectedCompanyId, companyId, queue, done, router])
 
     return <Page>
         <PageHeader title={t("task_requests")} back={{ href: "/dashboard/requests", label: t("requests_tabs_label") }}

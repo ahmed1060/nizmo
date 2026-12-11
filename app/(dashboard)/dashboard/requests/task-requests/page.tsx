@@ -32,5 +32,6 @@ export default async function TaskRequestsPage({ searchParams }: {
     if (elsewhere) redirect(elsewhere)
     return <TaskRequestList queues={queues} queue={queue} rows={rows.map(({ taskCreatedAt, ...row }) => ({
         ...row, taskCreated: !!taskCreatedAt,
-    }))} mayAsk={mayAskForTask(viewer)} page={page} pages={pages} done={done} companyId={companyId} />
+    }))} mayAsk={mayAskForTask(viewer)} page={page} pages={pages} done={done} companyId={companyId}
+        superAdmin={viewer.role === "SUPER_ADMIN"} />
 }
