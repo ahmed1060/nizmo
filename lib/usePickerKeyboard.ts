@@ -29,16 +29,21 @@ export function usePickerKeyboard(opts: {
     const [focusIso, setFocusIso] = useState<string | null>(null)
     const [moved, setMoved] = useState(0)
 
-    /** Call when opening, with the day to start on. Shows its month. */
-    const opened = useCallback((startIso: string) => {
-        returnTo.current = document.activeElement as HTMLElement | null
-        setFocusIso(startIso)
-        setCurrentMonth(monthOf(startIso))
+    /** Show a day’s month and focus it without changing the selected date. */
+    const showDay = useCallback((iso: string) => {
+        setFocusIso(iso)
+        setCurrentMonth(monthOf(iso))
         setMoved(n => n + 1)
     }, [setCurrentMonth])
 
-    // Focus the day once it is drawn: on opening and after each arrow key, not
-    // when the month buttons are used (that would pull focus off them).
+    /** Call when opening, with the day to start on. */
+    const opened = useCallback((startIso: string) => {
+        returnTo.current = document.activeElement as HTMLElement | null
+        showDay(startIso)
+    }, [showDay])
+
+    // Focus the day once drawn: on opening, after a grid key, or when
+    // returning from a month or year choice. The month arrows keep focus.
     useEffect(() => {
         if (!isOpen || !focusIso) return
         const day = popupRef.current?.querySelector<HTMLElement>(`[data-date="${focusIso}"]`)
@@ -81,7 +86,7 @@ export function usePickerKeyboard(opts: {
      */
     const shownIsos = (() => {
         const y = currentMonth.getFullYear(), m = currentMonth.getMonth()
-        return { first: isoOf(new Date(y, m, 1)), inMonth: (iso: string) => iso.startsWith(`${y}-${String(m + 1).padStart(2, '0')}-`) }
+        return { first: isoOf(new Date(y, m, 1)), inMonth: (iso: string) => iso.startsWith(`${String(y).padStart(4, '0')}-${String(m + 1).padStart(2, '0')}-`) }
     })()
     const active = focusIso && shownIsos.inMonth(focusIso) ? focusIso : shownIsos.first
     const dayProps = (iso: string, selected: boolean) => ({
@@ -99,7 +104,7 @@ export function usePickerKeyboard(opts: {
         onKeyDown: onPopupKeyDown,
     }
 
-    return { opened, popupProps, gridProps: { onKeyDown: onGridKeyDown }, dayProps }
+    return { opened, showDay, popupProps, gridProps: { onKeyDown: onGridKeyDown }, dayProps }
 }
 
 /** What a calendar needs from usePickerKeyboard: its pop-up's, its grid's and each day's props. */

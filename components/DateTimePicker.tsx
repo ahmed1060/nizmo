@@ -45,7 +45,8 @@ export default function DateTimePicker({ value, onChange, label, min, hideLabel 
     // The day it holds, on the browser's clock.
     const picked = dayOf(value)
     // The day to start on: the one it holds, or today, or the earliest allowed.
-    const firstDay = () => startDay(picked, min ? dayOf(min) : null, null)
+    const minDate = min ? dayOf(min) : null
+    const firstDay = () => startDay(picked, minDate, null)
     const toggleOpen = () => {
         if (isOpen) return setIsOpen(false)
         keys.opened(firstDay())
@@ -77,7 +78,7 @@ export default function DateTimePicker({ value, onChange, label, min, hideLabel 
             </span>
             {error && <span id={`${openerId}-error`} className="ui-error">{error}</span>}
             <CalendarPopup open={isOpen} onClose={() => setIsOpen(false)} opener={opener} keys={keys} label={label}>
-                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} keys={keys} onPick={pick} look={iso => ({ picked: iso === picked })} />
+                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} minDate={minDate} keys={keys} onPick={pick} look={iso => ({ picked: iso === picked })} />
                 <div className="ui-calendar-foot ui-calendar-time">
                     <Field label={t('time_label')} error={tooEarly ? t('deadline_too_soon') : undefined}>{p => (
                         <TextInput {...p} type="time" name="time" step={300} autoComplete="off" value={timeOf(value)}

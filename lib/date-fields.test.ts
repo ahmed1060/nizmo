@@ -185,7 +185,9 @@ describe("the calendar (components/ui/Calendar.tsx)", () => {
 
     it("has the month and year at its top, said again as it changes, between the month before and the month after", async () => {
         const html = await month()
-        expect(html).toMatch(/<span class="ui-calendar-title" aria-live="polite">November 2026<\/span>/)
+        expect(html).toMatch(/<span class="ui-visually-hidden" aria-live="polite">November 2026<\/span>/)
+        expect(html).toContain('aria-label="Choose month, November">November</button>')
+        expect(html).toContain('aria-label="Choose year, 2026">2026</button>')
         const before = html.indexOf('aria-label="Previous month"'), title = html.indexOf("November 2026"), after = html.indexOf('aria-label="Next month"')
         expect(before).toBeGreaterThan(-1)
         expect(before).toBeLessThan(title)
@@ -197,6 +199,8 @@ describe("the calendar (components/ui/Calendar.tsx)", () => {
 
     it("has the month before on the start side in Arabic too, so the next month is on the left", async () => {
         const html = await month("ar")
+        expect(html).toContain('aria-label="اختيار الشهر، نوفمبر">نوفمبر</button>')
+        expect(html).toContain('aria-label="اختيار السنة، ٢٠٢٦">٢٠٢٦</button>')
         const before = html.indexOf(`aria-label="${ar.calendar_prev_month}"`), title = html.indexOf("نوفمبر ٢٠٢٦"), after = html.indexOf(`aria-label="${ar.calendar_next_month}"`)
         expect(before).toBeGreaterThan(-1)
         expect(before).toBeLessThan(title)
