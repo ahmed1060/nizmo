@@ -86,6 +86,15 @@ export function monthTitle(month: Date, locale: Lang): string {
     return new Intl.DateTimeFormat(intl(locale), { month: "long", year: "numeric" }).format(month)
 }
 
+/** The independently selectable words in the calendar header. */
+export function monthName(month: Date, locale: Lang): string {
+    return new Intl.DateTimeFormat(intl(locale), { month: "long" }).format(month)
+}
+
+export function yearName(year: number, locale: Lang): string {
+    return new Intl.NumberFormat(intl(locale), { useGrouping: false }).format(year)
+}
+
 /** A day read out in full: "Friday, 6 November 2026". */
 export function dayLabel(iso: string, locale: Lang): string {
     return new Intl.DateTimeFormat(intl(locale), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(calendarDay(iso))

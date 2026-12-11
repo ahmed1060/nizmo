@@ -17,6 +17,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-11",
+        en: "The date picker's month and year are buttons: the month opens all twelve months and the year a list of years, so a date far away is a couple of taps. Choosing one only moves the calendar; the date you picked stays.",
+        ar: "أصبح الشهر والسنة في منتقي التاريخ زرَّين: يفتح الشهر الشهور الاثني عشر وتفتح السنة قائمة بالسنوات، فيصل التاريخ البعيد بلمستين. واختيار أحدهما يحرّك التقويم فقط، ويبقى التاريخ المختار كما هو.",
+    },
+    {
+        on: "2026-12-11",
         en: "A final settlement now includes the last month's bonuses and deductions, in days or EGP, each as a line of its own on End contract, the settlement statement and its email.",
         ar: "أصبحت التسوية النهائية تشمل مكافآت وخصومات الشهر الأخير، بالأيام أو بالجنيه المصري، ولكلٍّ منها سطر مستقل في إنهاء العقد وكشف التسوية ورسالتها.",
     },
