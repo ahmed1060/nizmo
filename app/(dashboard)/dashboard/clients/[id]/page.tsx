@@ -202,7 +202,7 @@ export default function ClientPage() {
                 (PR 343, LATER_CHANGES_PLAN.md §7.43); for whoever picks without seeing the tax position, on its own. */}
             {seesTax && <TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />}
             {!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (
-                <AccountantCard key={`accountant-${id}`} clientId={id} editsProfile={person => editsProfile({ can, viewer, person })} />
+                <AccountantCard key={`accountant-${id}`} clientId={id} archived={archived} editsProfile={person => editsProfile({ can, viewer, person })} />
             )}
             {/* Its own key beside Tax position's: two with one key are drawn over and over. Another client's page starts afresh. */}
             {seesPeople && <ClientPeople key={`people-${id}`} clientId={id} archived={archived} />}

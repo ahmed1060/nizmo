@@ -1209,6 +1209,8 @@ export const en = {
         profile_whatsapp_failed: "The number couldn't be saved. Try again.",
         // A client's responsible accountant, at the foot of its Tax position (CLIENT_PORTAL_PLAN.md §7, PR 343).
         client_accountant_label: "Responsible accountant",
+        client_accountant_loading: "Loading the responsible accountant…",
+        client_accountant_load_failed: "The responsible accountant didn't load.",
         client_accountant_hint: "The client sees this name on their page, and the contact button opens WhatsApp on this accountant's own number.",
         client_accountant_no_one: "No one",
         client_accountant_number: "{name}'s WhatsApp number",

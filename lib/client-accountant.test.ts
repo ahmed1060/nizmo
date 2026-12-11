@@ -247,11 +247,26 @@ describe("on the client's page", () => {
 
     it("shows the picker on its own card to whoever picks without seeing the tax position, and only there (§7.43)", () => {
         expect(PAGE).toContain("{!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (")
-        expect(PAGE).toContain("<AccountantCard key={`accountant-${id}`} clientId={id} editsProfile={person => editsProfile({ can, viewer, person })} />")
+        expect(PAGE).toContain("<AccountantCard key={`accountant-${id}`} clientId={id} archived={archived} editsProfile={person => editsProfile({ can, viewer, person })} />")
         const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
         // Always the picker there: whoever sees it may pick.
-        expect(card).toContain("archived={data.data.archived} picks editsProfile={editsProfile}")
+        expect(card).toContain("archived={archived} picks editsProfile={editsProfile}")
         expect(PAGE).not.toContain("clients.edit")
+    })
+
+    it("takes the card's archived state from the page, so restoring the client brings the picker back at once (§7.43)", () => {
+        // The page's own state, which restoring reads again; not the card's first read, which stays as it was.
+        expect(PAGE).toContain("const archived = client ? !!client.archivedAt : !!sectionsBody?.data.client.archived")
+        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
+        expect(card).not.toContain("archived={data.data.archived}")
+    })
+
+    it("says so, with Try again, when the card doesn't load, instead of leaving nothing (§7.43)", () => {
+        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
+        expect(card).toContain("title={t('client_accountant_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>}")
+        expect(card).not.toContain("if (!data) return null")
+        expect(en.client_accountant_load_failed).toBe("The responsible accountant didn't load.")
+        expect(ar.client_accountant_load_failed).toBe("تعذّر تحميل المحاسب المسؤول.")
     })
 
     it("is a route of the client portal's, for whoever may pick a client's accountant (§7.43)", () => {

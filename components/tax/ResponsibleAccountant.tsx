@@ -4,7 +4,8 @@ import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Field, Section, Select, type SelectOption } from '@/components/ui'
+import { HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { Button, EmptyState, Field, Section, Select, type SelectOption } from '@/components/ui'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AccountantCandidate, ClientAccountant } from '@/lib/client-accountant'
 import { nameIn, namedInOrder } from '@/lib/names'
@@ -167,17 +168,29 @@ function AccountantPicker({ clientId, accountant, editsProfile, onSaved }: {
  * the tax position (LATER_CHANGES_PLAN.md §7.43): the tax figures stay behind
  * See the tax position, the picker doesn't.
  */
-export function AccountantCard({ clientId, editsProfile }: {
+export function AccountantCard({ clientId, archived, editsProfile }: {
     clientId: string
+    // Whether the client is archived, as the page knows it: restored there, the picker comes back at once
+    // instead of waiting for this card to be read again.
+    archived: boolean
     editsProfile: (person: { id: string; role: string }) => boolean
 }) {
     const { t } = useLanguage()
-    const { data, mutate } = useSWR<{ data: { people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean } }>(
+    const { data, error, isValidating, mutate } = useSWR<{ data: { people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean } }>(
         `/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)
-    if (!data) return null
+    if (!data) {
+        // It's the only place this person can pick the accountant, so a failed read says so and can be tried again.
+        return (
+            <Section title={t('client_accountant_label')}>
+                {error
+                    ? <div className="ui-panel"><EmptyState icon={WarningCircleIcon} title={t('client_accountant_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} /></div>
+                    : <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('client_accountant_loading')} /></div>}
+            </Section>
+        )
+    }
     return (
         <Section title={t('client_accountant_label')}>
-            <ResponsibleAccountant clientId={clientId} accountant={data.data.accountant} archived={data.data.archived} picks editsProfile={editsProfile} onSaved={() => mutate()} />
+            <ResponsibleAccountant clientId={clientId} accountant={data.data.accountant} archived={archived} picks editsProfile={editsProfile} onSaved={() => mutate()} />
         </Section>
     )
 }

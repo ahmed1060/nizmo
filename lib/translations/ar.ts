@@ -1139,6 +1139,8 @@ export const ar = {
         profile_whatsapp_failed: "تعذّر حفظ الرقم. يُرجى المحاولة مرة أخرى.",
         // A client's responsible accountant, at the foot of its Tax position (CLIENT_PORTAL_PLAN.md §7, PR 343).
         client_accountant_label: "المحاسب المسؤول",
+        client_accountant_loading: "جارٍ تحميل المحاسب المسؤول…",
+        client_accountant_load_failed: "تعذّر تحميل المحاسب المسؤول.",
         client_accountant_hint: "الاسم يظهر للعميل في صفحته، وزر التواصل يفتح واتساب على رقم المحاسب نفسه.",
         client_accountant_no_one: "لا أحد",
         client_accountant_number: "رقم واتساب {name}",
