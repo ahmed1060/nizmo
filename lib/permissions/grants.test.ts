@@ -39,6 +39,8 @@ describe("permission codes", () => {
         "task_requests.create": 115, "task_requests.approve": 116,
         // Cash accounts and Hold custody (LATER_CHANGES_PLAN.md §7.51).
         "cash_accounts.use": 117, "cash_accounts.manage": 118, "cash_advances.hold": 119,
+        // Picking a client's accountant, apart from editing it (§7.43).
+        "clients.pick_accountant": 120,
         "obligations.view": 23, "records.view": 25, "records.contribute": 26,
         "records.edit": 27, "records.delete": 28, "clients.view": 29, "costs.view": 31,
         "dayoff.view": 32, "dayoff.approve": 33, "dayoff.adjust_credit": 34,

@@ -166,6 +166,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // until the grant for them rewrites their roles.
         "clients.create": "COMPANY",
         "clients.edit": "COMPANY",
+        "clients.pick_accountant": "COMPANY",
         "clients.delete": "COMPANY",
         "costs.view": "COMPANY",
         // The places tasks happen at: whoever creates tasks sees and adds

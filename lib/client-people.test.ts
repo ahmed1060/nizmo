@@ -95,7 +95,8 @@ describe("the section on a client's page", () => {
         const people = source.indexOf("{seesPeople && <ClientPeople")
         expect(tax).toBeGreaterThan(0)
         expect(people).toBeGreaterThan(tax)
-        expect(source.slice(tax, people).split("\n").filter(l => l.trim() && !l.trim().startsWith("{/*") && !l.trim().startsWith("*")).length).toBeLessThanOrEqual(2)
+        // Tax position, and in its place for whoever picks the accountant without seeing it, the accountant's card (§7.43).
+        expect(source.slice(tax, people).split("\n").filter(l => l.trim() && !l.trim().startsWith("{/*") && !l.trim().startsWith("*")).length).toBeLessThanOrEqual(5)
     })
 
     it("says when someone was invited or last signed in as the moment it was, not as a day", () => {

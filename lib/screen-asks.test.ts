@@ -865,8 +865,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/clients": when("clients.view", "const seesClient = can('clients.view')", "(seesClient ? `/api/clients?id="),
             "PUT /api/clients": when("clients.delete", "? can('clients.delete') && <Button variant=\"primary\" icon={ArrowCounterClockwiseIcon}"),
-            "GET /api/clients/accountant": when("clients.edit", "picks={can('clients.edit')}", "if (picks && !archived) return <AccountantPicker"),
-            "PUT /api/clients/accountant": when("clients.edit", "picks={can('clients.edit')}", "if (picks && !archived) return <AccountantPicker"),
+            "GET /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
+            "PUT /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
             // Who signs in for it (lib/client-people.ts, found since PR 394).
             "GET /api/client-accounts": when("client_accounts.view", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople"),
             "GET /api/records": when("records.view", "const seesRecords = can('records.view')", "{seesRecords && !sectionsFailed && ("),

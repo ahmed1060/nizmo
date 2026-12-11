@@ -136,13 +136,13 @@ describe("the clients service, behind the routes", () => {
 })
 
 describe("the responsible accountant", () => {
-    it("is picked with clients.edit", async () => {
+    it("is picked with clients.pick_accountant, a permission of its own, and not with clients.edit (LATER_CHANGES_PLAN.md §7.43)", async () => {
         const { accountantCandidates } = await import("@/lib/services/client-accountant.service")
-        await expect(accountantCandidates(holding(viewAnd("clients.create", "clients.delete")), "v-1")).rejects.toThrow("CLIENTS_EDIT_REQUIRED")
-        await expect(accountantCandidates(holding(viewAnd("clients.edit")), "v-1")).resolves.toEqual({ people: [] })
+        await expect(accountantCandidates(holding(viewAnd("clients.create", "clients.edit", "clients.delete")), "v-1")).rejects.toThrow("CLIENTS_PICK_ACCOUNTANT_REQUIRED")
+        await expect(accountantCandidates(holding({ "clients.view": "COMPANY", "clients.pick_accountant": "COMPANY" }), "v-1")).resolves.toMatchObject({ people: [] })
         const route = readFileSync("app/api/clients/accountant/route.ts", "utf8")
-        expect(route.match(/\{ permission: "clients\.edit" \}/g)).toHaveLength(2)
-        expect(readFileSync("lib/api-errors.ts", "utf8")).toContain(`CLIENTS_EDIT_REQUIRED: { status: 403, message: "You may not edit clients." },`)
+        expect(route.match(/\{ permission: "clients\.pick_accountant" \}/g)).toHaveLength(2)
+        expect(route).not.toContain("clients.edit")
     })
 })
 
@@ -150,13 +150,13 @@ describe("the screens", () => {
     it("on a client's page, offers Restore to whoever may delete, and the accountant's select to whoever may edit", () => {
         const page = readFileSync("app/(dashboard)/dashboard/clients/[id]/page.tsx", "utf8")
         expect(page).toContain("? can('clients.delete') && <Button variant=\"primary\" icon={ArrowCounterClockwiseIcon}")
-        expect(page).toContain("picks={can('clients.edit')}")
+        expect(page).toContain("picks={can('clients.pick_accountant')}")
         expect(page).not.toContain("clients.manage")
     })
 
     it("names each part in both languages, and keeps the old one's name for the audit log", () => {
-        expect([en.perm_clients_create, en.perm_clients_edit, en.perm_clients_delete]).toEqual(["Add clients", "Edit clients and pick their accountant", "Delete, archive and restore clients"])
-        expect([ar.perm_clients_create, ar.perm_clients_edit, ar.perm_clients_delete]).toEqual(["إضافة العملاء", "تعديل العملاء واختيار المحاسب المسؤول", "حذف العملاء وأرشفتهم واستعادتهم"])
+        expect([en.perm_clients_create, en.perm_clients_edit, en.perm_clients_delete]).toEqual(["Add clients", "Edit clients", "Delete, archive and restore clients"])
+        expect([ar.perm_clients_create, ar.perm_clients_edit, ar.perm_clients_delete]).toEqual(["إضافة العملاء", "تعديل العملاء", "حذف العملاء وأرشفتهم واستعادتهم"])
         expect(en.perm_clients_manage).toBe("Manage clients")
     })
 
@@ -165,7 +165,9 @@ describe("the screens", () => {
         const row = (p: string) => plan.split("\n").find(l => l.startsWith("|") && l.includes(`\`${p}\` |`))
         expect(row("clients.create")).toContain("`POST /clients`")
         expect(row("clients.edit")).toContain("`PUT /clients`")
-        expect(row("clients.edit")).toContain("`/clients/accountant`")
+        expect(row("clients.edit")).not.toContain("`/clients/accountant`")
+        // Picking the accountant is a permission of its own since §7.43.
+        expect(row("clients.pick_accountant")).toContain("`/clients/accountant`")
         expect(row("clients.delete")).toContain("`DELETE /clients`")
         expect(row("clients.manage")).toContain("Retired (#386): split into the three above")
     })

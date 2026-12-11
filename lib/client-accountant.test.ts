@@ -234,8 +234,8 @@ describe("on the client's page", () => {
         expect(TAX.lastIndexOf("<ResponsibleAccountant")).toBeGreaterThan(TAX.lastIndexOf("<DataList"))
     })
 
-    it("takes its select from clients.edit, and its profile links from the profile's own rule", () => {
-        expect(PAGE).toContain("<TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.edit')} editsProfile={person => editsProfile({ can, viewer, person })} />")
+    it("takes its select from clients.pick_accountant, and its profile links from the profile's own rule", () => {
+        expect(PAGE).toContain("<TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />")
     })
 
     it("lists who may be picked only for whoever picks, on a client that isn't archived, and saves each pick", () => {
@@ -245,11 +245,20 @@ describe("on the client's page", () => {
         expect(OWN).toContain("JSON.stringify({ clientId, userId: id || null })")
     })
 
-    it("is a route of the client portal's, for whoever may edit clients", () => {
+    it("shows the picker on its own card to whoever picks without seeing the tax position, and only there (§7.43)", () => {
+        expect(PAGE).toContain("{!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (")
+        expect(PAGE).toContain("<AccountantCard key={`accountant-${id}`} clientId={id} editsProfile={person => editsProfile({ can, viewer, person })} />")
+        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
+        // Always the picker there: whoever sees it may pick.
+        expect(card).toContain("archived={data.data.archived} picks editsProfile={editsProfile}")
+        expect(PAGE).not.toContain("clients.edit")
+    })
+
+    it("is a route of the client portal's, for whoever may pick a client's accountant (§7.43)", () => {
         expect(moduleForApiPath("/api/clients/accountant")).toBe("TAX_POSITION")
         // The client's own details stay the Clients module's.
         expect(moduleForApiPath("/api/clients")).toBe("CLIENTS")
-        expect(ROUTE.match(/\{ permission: "clients\.edit" \}/g)).toHaveLength(2)
+        expect(ROUTE.match(/\{ permission: "clients\.pick_accountant" \}/g)).toHaveLength(2)
     })
 })
 

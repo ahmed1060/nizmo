@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Field, Select, type SelectOption } from '@/components/ui'
+import { Field, Section, Select, type SelectOption } from '@/components/ui'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AccountantCandidate, ClientAccountant } from '@/lib/client-accountant'
 import { nameIn, namedInOrder } from '@/lib/names'
@@ -111,7 +111,7 @@ export default function ResponsibleAccountant({ clientId, accountant, archived, 
     clientId: string
     accountant: ClientAccountant
     archived: boolean
-    /** Whether the viewer may edit clients, and so pick one. */
+    /** Whether the viewer may pick a client's responsible accountant (§7.43). */
     picks: boolean
     /** Whether the viewer may edit a person's profile, where their number is changed (lib/profile-access.ts). */
     editsProfile: (person: { id: string; role: string }) => boolean
@@ -160,4 +160,24 @@ function AccountantPicker({ clientId, accountant, editsProfile, onSaved }: {
 
     const picker = { people: data?.data.people ?? null, value: pending ?? accountant.person?.id ?? '', busy: pending !== null, onPick: (id: string) => { void pick(id) } }
     return <AccountantPanel accountant={accountant} picker={picker} editsProfile={editsProfile} />
+}
+
+/**
+ * The responsible accountant on its own, for whoever may pick one but not see
+ * the tax position (LATER_CHANGES_PLAN.md §7.43): the tax figures stay behind
+ * See the tax position, the picker doesn't.
+ */
+export function AccountantCard({ clientId, editsProfile }: {
+    clientId: string
+    editsProfile: (person: { id: string; role: string }) => boolean
+}) {
+    const { t } = useLanguage()
+    const { data, mutate } = useSWR<{ data: { people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean } }>(
+        `/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)
+    if (!data) return null
+    return (
+        <Section title={t('client_accountant_label')}>
+            <ResponsibleAccountant clientId={clientId} accountant={data.data.accountant} archived={data.data.archived} picks editsProfile={editsProfile} onSaved={() => mutate()} />
+        </Section>
+    )
 }

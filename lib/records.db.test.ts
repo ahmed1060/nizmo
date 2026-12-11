@@ -175,14 +175,14 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             // for leave, which 2b gives every role of a company's own (UI_PLAN.md §2.3), and Add
             // own expenses and Create task requests, which later migrations give every role
             // (LATER_CHANGES_PLAN.md §7.25, §7.50). And clients.manage written as its parts since PR 385.
-            expect(await grants(`r.id = 'r-0b'`)).toEqual(["cash_advances.hold OWN", "client_expenses.record COMPANY", "clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY", "dayoff.request OWN", "expenses.add_own OWN", "lists.add COMPANY", "task_requests.create OWN", "tasks.view TEAM"])
+            expect(await grants(`r.id = 'r-0b'`)).toEqual(["cash_advances.hold OWN", "client_expenses.record COMPANY", "clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.pick_accountant COMPANY", "clients.view COMPANY", "dayoff.request OWN", "expenses.add_own OWN", "lists.add COMPANY", "task_requests.create OWN", "tasks.view TEAM"])
             // The built-in roles the roles migration seeded with vendors.*.
-            expect(await grants(`r."companyId" = 'c1' AND r."builtIn" = 'ADMIN' AND g.permission LIKE 'clients.%'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.view COMPANY"])
+            expect(await grants(`r."companyId" = 'c1' AND r."builtIn" = 'ADMIN' AND g.permission LIKE 'clients.%'`)).toEqual(["clients.create COMPANY", "clients.delete COMPANY", "clients.edit COMPANY", "clients.pick_accountant COMPANY", "clients.view COMPANY"])
             const { rows: [template] } = await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't-0b'`)
             expect([...template.grants].sort((a: { permission: string }, b: { permission: string }) => a.permission.localeCompare(b.permission))).toEqual([
                 { permission: "cash_advances.hold", scope: "OWN" }, { permission: "client_expenses.record", scope: "COMPANY" },
                 { permission: "clients.create", scope: "COMPANY" }, { permission: "clients.delete", scope: "COMPANY" }, { permission: "clients.edit", scope: "COMPANY" },
-                { permission: "clients.view", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" },
+                { permission: "clients.pick_accountant", scope: "COMPANY" }, { permission: "clients.view", scope: "COMPANY" }, { permission: "expenses.add_own", scope: "OWN" },
                 { permission: "task_requests.create", scope: "OWN" }, { permission: "tasks.view", scope: "TEAM" },
             ])
         })
