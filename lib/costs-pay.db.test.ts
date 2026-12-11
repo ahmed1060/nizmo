@@ -211,6 +211,21 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
     })
 
 
+    it("completes work whose rating is optional, unrated, as its last cost is paid back on its own (Codex on PR 524)", async () => {
+        const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
+        const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")
+        await task("optional-items", { e1: 20 }, {})
+        await db.query(`UPDATE "Task" SET "ratingDue" = true, "ratingOptional" = true WHERE id = 'optional-items'`)
+        await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES ('optional1', 'optional-items', 'e1', 'Travel', 20)`)
+        const only = { costId: "optional1" }
+        const { digest } = await taskCostPaymentQuote(admin, {}, only)
+        await recordTaskCostsPayment({ user: stepUpConfirmed(admin) }, {}, only, digest!, { way: "CASH" })
+        const { rows } = await db.query(`SELECT status, "paymentStatus", "completedUnratedAt" IS NOT NULL AS unrated FROM "Task" WHERE id = 'optional-items'`)
+        expect(rows).toEqual([{ status: "COMPLETED", paymentStatus: "PAID", unrated: true }])
+        const told = await db.query(`SELECT "userId" FROM "Notification" WHERE type = 'TASK_COMPLETED_UNRATED' AND "relatedId" = 'optional-items' ORDER BY "userId"`)
+        expect(told.rows).toEqual([{ userId: "e1" }, { userId: "e2" }])
+    })
+
     it("deducts a task cost into negative running custody after confirming the balance", async () => {
         const { taskCostPaymentQuote } = await import("@/lib/services/task-cost-payment-query")
         const { recordTaskCostsPayment } = await import("@/lib/services/task-cost-payment.service")

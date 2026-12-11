@@ -55,7 +55,10 @@ export function taskCostsForPayment(task: PayableTask, employeeId?: string | nul
             if (!Number.isSafeInteger(cost.net) || cost.net < 0 || piastres(cost.fromAdvance) < 0) return true
             const payment = cost.reimbursement
             if (!payment) return false
-            const recorded = payment.status === "PAID" || (payment.status === "APPROVED" && payment.payWay === "PAYSLIP" && payment.payslipYear !== null && payment.payslipMonth !== null)
+            // Paid, queued for a payslip, or reserved for a final settlement (Codex on PR 524).
+            const recorded = payment.status === "PAID" ||
+                (payment.status === "APPROVED" && payment.payWay === "PAYSLIP" && payment.payslipYear !== null && payment.payslipMonth !== null) ||
+                (payment.status === "APPROVED" && payment.payWay === "SETTLEMENT")
             return !recorded || payment.userId !== userId || piastres(payment.amount) !== cost.net || cost.net === 0
         })
         if (isInvalid || amount !== piastres(part.amount)) {

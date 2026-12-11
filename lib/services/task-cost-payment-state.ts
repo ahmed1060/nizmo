@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client"
 import { allSharesPaid } from "@/lib/cost-shares"
 import { asRecord } from "@/lib/costs-total"
 import { toMinor } from "@/lib/payroll"
-import { isApproved, statusAfterPaid } from "@/lib/rating"
+import { isApproved } from "@/lib/rating"
+import { paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
 import { CashAdvanceService, type Mover } from "./cash-advance.service"
 
 export async function updateReimbursedTaskShares(
@@ -23,7 +24,8 @@ export async function updateReimbursedTaskShares(
         where: { id: { in: ids } },
         orderBy: { id: "asc" },
         select: {
-            id: true, status: true, companyId: true, ratingDue: true, totalCost: true, memberCosts: true, memberPaymentStatus: true,
+            id: true, title: true, status: true, companyId: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true,
+            totalCost: true, memberCosts: true, memberPaymentStatus: true, assignees: { select: { id: true } },
             _count: { select: { ratings: true } },
             costs: { select: { authorId: true, amount: true, fromAdvance: true, reimbursement: { select: { status: true, amount: true, userId: true } } } },
         },
@@ -53,13 +55,17 @@ export async function updateReimbursedTaskShares(
         }
         if (!changed) continue
         const allPaid = allSharesPaid(shares, paid, task.totalCost)
+        // Paid in full the way the task's own payment is: an optional rating
+        // not given completes it unrated, and its people are told (Codex on PR 524).
+        const after = paidRatingState(task, task.ratingDue && task._count.ratings > 0, new Date())
         await tx.task.update({
             where: { id: task.id },
             data: {
                 memberPaymentStatus: paid,
-                ...(allPaid && { paymentStatus: "PAID", status: statusAfterPaid(task.ratingDue, task._count.ratings > 0) }),
+                ...(allPaid && { paymentStatus: "PAID", ...after.data }),
             },
         })
+        if (allPaid && after.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
         if (task.companyId && allPaid && !isApproved(task.status)) {
             released.push({ companyId: task.companyId, part: { taskId: task.id, clientId: null } })
         }

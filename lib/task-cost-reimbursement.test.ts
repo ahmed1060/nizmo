@@ -44,6 +44,14 @@ describe("Employee Costs reimbursement details", () => {
         ]))).toMatchObject([{ kind: "cost", costId: "open", amount: 25 }])
     })
 
+    it("keeps a cost reserved for a final settlement out, and the rest of the share payable (Codex on PR 524)", () => {
+        const reserved = { userId: "employee", amount: 15, status: "APPROVED", payWay: "SETTLEMENT", payslipYear: null, payslipMonth: null }
+        expect(taskCostsForPayment(task([
+            cost("reserved", 15, { reimbursement: reserved }),
+            cost("open", 35),
+        ]))).toMatchObject([{ kind: "cost", costId: "open", amount: 35 }])
+    })
+
     it("keeps a recorded legacy share out of individual payment", () => {
         const t = task([cost("travel", 50)], { memberPaymentStatus: { employee: "PAID" } })
         expect(taskCostsForPayment(t)).toEqual([])
