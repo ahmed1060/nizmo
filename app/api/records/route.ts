@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions/can"
 import { assertStepUp } from "@/lib/step-up"
 import { parsePaging } from "@/lib/pagination"
 import { createRecordSchema, updateRecordSchema } from "@/lib/validations/record.schema"
+import { isExpiryAlertFilter } from "@/lib/record-expiry"
 import { RecordService } from "@/lib/services/record.service"
 
 /**
@@ -20,14 +21,15 @@ export const GET = withStandardHandler(async (req, session) => {
 
     const { page, limit } = parsePaging(searchParams, 20, 100)
     const expiry = searchParams.get("expiry") || null
-    if (expiry !== null && expiry !== "soon" && expiry !== "expired") return ApiResponse.badRequest("Filter by expiry with soon or expired.")
+    if (!isExpiryAlertFilter(expiry) && expiry !== null && expiry !== "soon" && expiry !== "expired") return ApiResponse.badRequest("Filter by expiry with soon or expired.")
 
     const result = await RecordService.list(session, {
         companyId: searchParams.get("companyId"),
         clientId: searchParams.get("clientId"),
         sectionId: searchParams.get("sectionId"),
         search: searchParams.get("search"),
-        expiry,
+        expiry: expiry === "soon" || expiry === "expired" ? expiry : null,
+        expiryAlert: isExpiryAlertFilter(expiry) ? expiry : undefined,
         page,
         limit,
     })

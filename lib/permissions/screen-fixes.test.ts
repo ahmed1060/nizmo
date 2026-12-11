@@ -81,7 +81,7 @@ describe("record screens offer only what the server allows", () => {
         const CLIENT = source("app/(dashboard)/dashboard/clients/[id]/page.tsx")
         const FORM = source("components/records/RecordForm.tsx")
         expect(PAGE).toContain("action={can('records.contribute') && <Button")
-        expect(PAGE).toContain("<RecordsList adding={adding && can('records.contribute')} onAddingChange={setAdding} />")
+        expect(PAGE).toContain("adding={adding && can('records.contribute')} onAddingChange={setAdding}")
         expect(LIST).toContain("action={canEdit && onAddingChange ? <Button")
         // The form opens on the Records page itself, with no client given, and the record is added there.
         expect(LIST).toContain("<RecordForm open={adding} onClose={() => onAddingChange?.(false)} clientId={clientId} sections={clientId ? sections : undefined} onSaved={changed} />")

@@ -280,6 +280,51 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         })
     })
 
+    it("matches dashboard expiry counts to the active records in each company's reminder window", async () => {
+        const previousClock = new Date()
+        const { rows: zones } = await db.query(`SELECT id, timezone FROM "Company" WHERE id IN ('c1', 'c2')`)
+        await db.query(`UPDATE "Company" SET timezone = CASE WHEN id = 'c1' THEN 'Asia/Tokyo' ELSE 'America/Los_Angeles' END
+            WHERE id IN ('c1', 'c2');
+            UPDATE "Client" SET "archivedAt" = now() WHERE id = 'v2';
+            INSERT INTO "ClientSection" (id,title,"clientId","updatedAt") VALUES
+                ('alert-one','Permits','v1',now()), ('alert-archive','Permits','v2',now()), ('alert-two','Permits','v3',now());
+            INSERT INTO "ClientNote" (id,content,"sectionId","updatedAt","expiryDate","reminderDays") VALUES
+                ('alert-first','Permit on first reminder day','alert-one',now(),'2026-10-24',7),
+                ('alert-future','Permit before its reminder','alert-one',now(),'2026-10-25',7),
+                ('alert-today','Permit expires today','alert-one',now(),'2026-10-17',NULL),
+                ('alert-expired','Permit expired yesterday','alert-one',now(),'2026-10-16',NULL),
+                ('alert-earlier','Permit expired earlier','alert-one',now(),'2026-10-15',7),
+                ('alert-dateless','Permit without expiry','alert-one',now(),NULL,NULL),
+                ('alert-archived','Archived permit','alert-archive',now(),'2026-10-17',7),
+                ('alert-other','Other company permit','alert-two',now(),'2026-10-16',NULL)`)
+        vi.setSystemTime(new Date("2026-10-16T21:30:00Z"))
+
+        try {
+            expect(await Records.expiryAlertCounts(admin, "c2")).toEqual({ soon: 2, expired: 2 })
+            expect(await Records.expiryAlertCounts(superAdmin, "c2")).toEqual({ soon: 1, expired: 0 })
+            expect(await Records.expiryAlertCounts(superAdmin)).toEqual({ soon: 3, expired: 2 })
+            await expect(Records.expiryAlertCounts({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1" } }))
+                .rejects.toThrow("RECORD_FORBIDDEN")
+            const page = await Records.list(admin, { expiryAlert: "alert-soon", companyId: "c2", page: 1, limit: 1 })
+            expect(page).toMatchObject({ total: 2, data: [{ id: "alert-today", daysToExpiry: 0, expiry: "soon" }] })
+            const next = await Records.list(admin, { expiryAlert: "alert-soon", page: 2, limit: 1 })
+            expect(next.data.map(row => [row.id, row.daysToExpiry])).toEqual([["alert-first", 7]])
+            const expired = await Records.list(admin, { expiryAlert: "alert-expired", page: 1, limit: 20, search: "expired" })
+            expect(expired.data.map(row => [row.id, row.daysToExpiry])).toEqual([["alert-expired", -1], ["alert-earlier", -2]])
+            const allSoon = await Records.list(superAdmin, { expiryAlert: "alert-soon", page: 1, limit: 20 })
+            expect(allSoon.data.map(row => [row.id, row.daysToExpiry])).toContainEqual(["alert-other", 0])
+            const broad = await Records.list(admin, { expiry: "soon", page: 1, limit: 20 })
+            expect(broad.data.map(row => row.id)).toContain("alert-future")
+            vi.setSystemTime(new Date("2026-10-17T21:30:00Z"))
+            expect(await Records.expiryAlertCounts(admin)).toEqual({ soon: 2, expired: 3 })
+        } finally {
+            vi.setSystemTime(previousClock)
+            await db.query(`DELETE FROM "ClientSection" WHERE id IN ('alert-one', 'alert-archive', 'alert-two');
+                UPDATE "Client" SET "archivedAt" = NULL WHERE id = 'v2'`)
+            for (const row of zones) await db.query(`UPDATE "Company" SET timezone = $1 WHERE id = $2`, [row.timezone, row.id])
+        }
+    })
+
     describe("RecordService", () => {
         let licence: string, contract: string, note: string, gamma: string
 

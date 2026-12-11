@@ -15,6 +15,9 @@ const follow = (fields: Partial<Parameters<typeof companyLinkToFollow>[0]>) =>
 describe("the link to follow", () => {
     it("is the company the link names", () => {
         expect(follow({})).toBe("delta")
+        expect(follow({ pathname: "/dashboard/records" })).toBe("delta")
+        expect(addressWithCompanyInView("expiry=alert-soon&companyId=delta", "Delta Sites"))
+            .toBe("expiry=alert-soon&company=Delta+Sites")
     })
 
     it("is followed even when its company is in view already, so it leaves the address (review on PR 148)", () => {

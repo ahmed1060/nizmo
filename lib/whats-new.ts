@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Home shows how many client records are expiring soon or have expired, each linking to the matching list on Records. A record with a reminder counts from its reminder day, and records of archived clients aren't counted.",
+        ar: "تعرض الصفحة الرئيسية عدد سجلات العملاء التي تنتهي قريبًا أو انتهت، ولكلٍّ منهما رابط إلى القائمة المطابقة في السجلات. ويُحسب السجل ذو التذكير من يوم تذكيره، ولا تُحسب سجلات العملاء المؤرشفين.",
+    },
+    {
+        on: "2026-12-11",
         en: "Settings can now choose how costs and expenses are paid back: in cash, from running custody, on the next payslip, or any of them. Choosing only custody or only the payslip pays new task costs that way as soon as the task is reviewed, and says why when it can't.",
         ar: "أصبح بالإمكان من الإعدادات اختيار طريقة ردّ التكاليف والمصروفات: نقدًا، أو من العهدة الجارية، أو في قسيمة الراتب التالية، أو أيّها. وعند اختيار العهدة وحدها أو القسيمة وحدها تُردّ تكاليف المهام الجديدة بها فور مراجعة المهمة، مع بيان السبب إن تعذّر ذلك.",
     },

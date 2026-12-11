@@ -19,7 +19,7 @@ import { fetchRetrying } from '@/lib/swr-fetcher'
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import type { ExpiryState } from '@/lib/record-expiry'
+import type { ExpiryAlertFilter, ExpiryState } from '@/lib/record-expiry'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import { clientName } from '@/lib/client-list'
@@ -36,7 +36,7 @@ const LIMIT = 20
 /** How long until an instant, from now; none once it's passed. */
 const msUntil = (iso: string) => Math.max(0, Date.parse(iso) - Date.now())
 
-export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId }: {
+export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId, initialExpiry, linkedCompanyId }: {
     /** One client's records; none for every client's. */
     clientId?: string
     /** That client's sections, for the filter and the form. */
@@ -49,16 +49,19 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     onChanged?: () => void
     /** A record to open on arrival, from the link in its reminder. */
     openRecordId?: string | null
+    initialExpiry?: ExpiryAlertFilter
+    linkedCompanyId?: string | null
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const { can } = useCan()
     const { selectedCompanyId } = useCompany()
     const showClient = !clientId
+    const companyId = linkedCompanyId || selectedCompanyId
 
     const [query, setQuery] = useState('')
     const [search, setSearch] = useState('')
-    const [expiry, setExpiry] = useState<ExpiryState | ''>('')
+    const [expiry, setExpiry] = useState<ExpiryState | ExpiryAlertFilter | ''>(initialExpiry ?? '')
     const [sectionId, setSectionId] = useState('')
     const [page, setPage] = useState(1)
     const [viewing, setViewing] = useState<RecordItem | null>(null)
@@ -77,11 +80,11 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     if (expiry) params.set('expiry', expiry)
     if (clientId) params.set('clientId', clientId)
     if (clientId && sectionId) params.set('sectionId', sectionId)
-    if (!clientId && selectedCompanyId) params.set('companyId', selectedCompanyId)
+    if (!clientId && companyId) params.set('companyId', companyId)
     const listUrl = `/api/records?${params}`
     // On a client's page the client decides the company; on the Records page,
     // a Super Admin's chosen one does, and another's rows mustn't linger.
-    const scope = clientId ?? selectedCompanyId
+    const scope = clientId ?? companyId
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(listUrl, scope), scopedFetcher, { keepPreviousData: true })
     const result = forScope(scoped, scope)
     const failed = loadFailed(scoped, error, listUrl)
@@ -98,7 +101,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         return () => clearTimeout(timer)
     }, [dayEndsAt, mutate])
 
-    useAdjustOnChange([selectedCompanyId], () => setPage(1))
+    useAdjustOnChange([companyId], () => setPage(1))
     // A record open in a dialog is the last company's once a Super Admin
     // picks another: closed, so it can't be edited or deleted unseen.
     useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })
@@ -157,8 +160,20 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const title = (r: RecordItem) => (
         <button type="button" className="ui-item-button ui-clamp" dir="auto" onClick={() => setViewing(r)}>{r.content}</button>
     )
+    const relativeExpiry = (r: RecordItem) => {
+        if (r.daysToExpiry === undefined) return null
+        if (r.daysToExpiry === 0) return t('records_expires_today')
+        const key = r.daysToExpiry < 0 ? 'records_expired_ago' : 'records_expires_in'
+        return t(key).replace('{days}', countOf(t, locale, Math.abs(r.daysToExpiry), 'days'))
+    }
+    const expiryText = (r: RecordItem) => {
+        if (!r.expiryDate) return t('records_no_expiry')
+        const timing = relativeExpiry(r)
+        // How far it is goes under the date, never joined to it with " · " (§7.45).
+        return timing ? <ItemTitle title={formatDay(r.expiryDate, locale)} detail={timing} /> : formatDay(r.expiryDate, locale)
+    }
     const expires = (r: RecordItem) => r.expiryDate
-        ? <ExpiryDate state={r.expiry}>{formatDay(r.expiryDate, locale)}</ExpiryDate>
+        ? <ExpiryDate state={r.expiry}>{expiryText(r)}</ExpiryDate>
         : <span className="ui-item-detail">{t('records_no_expiry')}</span>
     const client = (r: RecordItem) => (
         <ItemTitle
@@ -184,6 +199,10 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         { value: '', label: t('records_expiry_any') },
         { value: 'soon', label: t('records_expiry_soon') },
         { value: 'expired', label: t('records_expiry_expired') },
+        ...(showClient ? [
+            { value: 'alert-soon', label: t('records_expiry_reminder_window') },
+            { value: 'alert-expired', label: t('records_expiry_active_clients') },
+        ] : []),
     ]
 
     const empty = failed
@@ -210,7 +229,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                     )}</Field>
                 )}
                 <Field label={t('records_col_expires')} hideLabel>{p => (
-                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value as ExpiryState | ''); setPage(1) }} options={expiryOptions} />
+                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value as ExpiryState | ExpiryAlertFilter | ''); setPage(1) }} options={expiryOptions} />
                 )}</Field>
             </FilterBar>
 
@@ -232,7 +251,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                                     // Its company, in a Super Admin's view of every company's, as in the table:
                                     // two may have clients of the same name (Codex on #82).
                                     ...(showClient && r.client.company ? [{ icon: BuildingOfficeIcon, text: <bdi>{companyLabel(locale, r.client.company, r.client.companyAr)}</bdi> }] : []),
-                                    { icon: r.expiryDate ? CalendarXIcon : HourglassIcon, text: r.expiryDate ? formatDay(r.expiryDate, locale) : t('records_no_expiry') },
+                                    { icon: r.expiryDate ? CalendarXIcon : HourglassIcon, text: expiryText(r) },
                                     ...(r.files.length ? [{ icon: FileIcon, text: countOf(t, locale, r.files.length, 'files') }] : []),
                                 ]}
                                 foot={<><span className="ui-item-detail">{authorName(r.createdBy, r.createdBySuperAdmin, t, locale)}</span>{actions(r)}</>}

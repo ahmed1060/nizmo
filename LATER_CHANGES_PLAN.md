@@ -4471,6 +4471,26 @@ for a task or a client; that money is returned or moved first. What's
 already held keeps working as it does: spent on the task's costs, moved
 with a copied task, returned.
 
+### 7.45 Record expiry on Home (Decided)
+
+Built by Codex in #502, which named it §7.43 by mistake (§7.43 is the
+client-permission split); the owner asked for the fixes on 11 December.
+
+**Decided (the owner, 11 December):**
+- **A "Record expiry" card on Home** for anyone holding View records, on the
+  overview, a team's home and one's own home, with two numbers that link to
+  Records: **Expiring soon** and **Expired**. It shows only while either is
+  above zero.
+- **Expiring soon:** a record with a reminder counts from its reminder day
+  until its expiry day; a dated record with no reminder counts on its expiry
+  day. **Expired:** past its expiry day. Each by the record's company's own
+  calendar day. Records of archived clients aren't counted.
+- **On Records:** two filters for these lists, "Reminder due" and "Expired,
+  active clients only", beside the existing 30-day ones. A row in them shows
+  how far its expiry is ("Expires in 3 days", "Expired 5 days ago") under
+  the date, never joined to it with " · ".
+- No database change.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5828,3 +5848,4 @@ with a copied task, returned.
 - **2026-12-11:** §7.42, Codex on #524 again: a person's cost history shows only what is left of a share once some of its costs are paid back on their own, and paying the run that carried a final settlement closes the task shares whose costs it paid back, as a payslip does.
 - **2026-12-11:** §7.42, the owner asked: a final settlement whose last working day is a month's last day settles that month. The month was taken from the instant after the last working day, so such an ending settled the month after: nothing earned, and no debt recovered (recovery is capped at the net). The settlement preview, the settlement service and the employment service now read the last working day's month.
 - **2026-12-11:** §7.42, after reviewing #501 (the owner asked): #501 joins today's main. Company.reimbursementMethods is read as cash, custody or payslip only, as the column's type also allows a final settlement's (#522); and What's new has its lines.
+- **2026-12-11:** §7.45 added, after reviewing #502 (the owner asked): record expiry on Home, as #502 built it; the relative expiry goes under the date instead of after " · ", the two new Records filters are named "Reminder due" and "Expired, active clients only", and both What's new lists get their entries.
