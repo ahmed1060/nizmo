@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { EXPENSE_SOURCE, salaryPaidOf } from "@/lib/expense-payslip"
 import type { Prisma } from "@prisma/client"
-import { previewSettlement, endOfContractInstant } from "@/lib/employment"
+import { previewSettlement, endOfContractInstant, type SettlementAdjustmentInput } from "@/lib/employment"
 import { toMajor, toMinor, valueDaysIn } from "@/lib/payroll"
 import { planFinalRecovery, type RecoverableDebt } from "@/lib/debt-recovery"
 import { calendarDateStr, calendarParts, startOfDayIn } from "@/lib/time"
@@ -148,7 +148,7 @@ export class SettlementService {
      * different facts, and only the second one should fall back to a guess.
      */
     private static async paidForMonth(userId: string, year: number, month: number): Promise<
-        | { source: "PAYSLIP"; minor: number }
+        | { source: "PAYSLIP"; minor: number; carriedMinor?: number }
         | { source: "RUN_NOT_PAID" }
         | { source: "NO_RUN" }
     > {
@@ -156,6 +156,7 @@ export class SettlementService {
             where: { userId, payrollRun: { year, month } },
             select: {
                 netAmount: true,
+                carriedAmount: true,
                 excluded: true,
                 payrollRun: { select: { status: true } },
                 // Expenses it paid back, their own money, not salary (§7.25, 25b-2; Codex on PR 465).
@@ -181,7 +182,8 @@ export class SettlementService {
         if (payslip.excluded) return { source: "PAYSLIP", minor: 0 }
 
         const expensesMinor = payslip.lines.reduce((sum, l) => sum + toMinor(l.amount.toString()), 0)
-        return { source: "PAYSLIP", minor: salaryPaidOf(toMinor(payslip.netAmount.toString()), expensesMinor) }
+        // And what its deductions took beyond the net, carried as a debt (PAYSLIP_CARRY), which stands (§7.48).
+        return { source: "PAYSLIP", minor: salaryPaidOf(toMinor(payslip.netAmount.toString()), expensesMinor), carriedMinor: toMinor(payslip.carriedAmount.toString()) }
     }
 
     /**
@@ -266,7 +268,11 @@ export class SettlementService {
         // no settlement (Codex review on PR 430).
         const leavingClose = companyId ? (await PayrollPeriodService.periodOf(prisma, companyId, leaving.year, leaving.month)).to : null
         const attendanceMinor = counted?.minor ?? 0
-        const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions })
+        // The month's bonuses and deductions, as its payslip takes them (LATER_CHANGES_PLAN.md §7.47): none for an
+        // owner's month, with no pay to add them to.
+        const adjustments = owner ? [] : await this.adjustmentsFor(userId, year, month)
+        const carriedMinor = paid.source === "PAYSLIP" ? paid.carriedMinor ?? 0 : 0
+        const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions, adjustments, carriedMinor })
 
         // I1: the settlement is the last moment either side can be made whole,
         // and it was the one moment the system did not look. A leaver owing
@@ -312,6 +318,8 @@ export class SettlementService {
             expenseReimbursementMinor,
             /** Custody the company owes them, paid with it (§7.42). */
             custodyOwedMinor,
+            /** The month's bonuses and deductions as they were read, to read again as it's ended (§7.47). */
+            adjustmentInputs: adjustments,
             expenseSnapshot: expenses?.snapshot ?? "",
             waitingExpenses: expenses?.waiting ?? 0,
             // The leaving month and its close, and the days it counts after it, frozen
@@ -362,6 +370,23 @@ export class SettlementService {
      * where it was, so what a paid payslip took and what the settlement takes
      * are alike; otherwise as they are, their own in the company's place.
      */
+    /**
+     * The month's bonuses and deductions, as its payslip reads them
+     * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
+     */
+    private static async adjustmentsFor(userId: string, year: number, month: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
+        const rows = await db.salaryAdjustment.findMany({
+            where: { userId, year, month, status: "ACTIVE" },
+            orderBy: { createdAt: "asc" },
+            select: { type: true, amount: true, unit: true, reason: true },
+        })
+        return rows.map((a): SettlementAdjustmentInput => ({
+            type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
+            reason: a.reason,
+            ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
+        }))
+    }
+
     private static async deductionsFor(companyId: string, userId: string, year: number, month: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<PayrollDeductionRule[]> {
         const run = await db.payrollRun.findUnique({
             where: { companyId_month_year: { companyId, month, year } },
@@ -438,6 +463,11 @@ export class SettlementService {
         expenseSnapshot?: string | null
         /** The custody the company owes them as End contract showed it, in minor units (§7.42). */
         custodyOwedShown?: number | null
+        /**
+         * What the month's bonuses and deductions came to as End contract
+         * showed them, bonuses less deductions, in minor units (§7.47).
+         */
+        adjustmentsShown?: number | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -514,6 +544,14 @@ export class SettlementService {
                 // And as End contract showed them: worked out afresh here, a change since would otherwise end it
                 // with figures nobody saw.
                 if ((input.payrollDeductionsShown ?? 0) !== preview.payrollDeductionsMinor) throw new Error("PAYROLL_DEDUCTIONS_CHANGED")
+
+                // The month's bonuses and deductions read again under the months' locks, which adding one takes
+                // (§7.47): one added or cancelled while this was worked out, it's worked out again, and as End
+                // contract showed them.
+                // None for an owner's month, as worked out (Codex review on PR 530).
+                const adjustments = preview.paidSource === "OWNER" ? [] : await this.adjustmentsFor(input.userId, preview.year, preview.month, tx)
+                if (JSON.stringify(adjustments) !== JSON.stringify(preview.adjustmentInputs)) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
+                if ((input.adjustmentsShown ?? 0) !== preview.adjustmentsMinor) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
             }
 
             // Their salary advances being paid back, held and read again as the settlement counted them (§7.5,
@@ -581,6 +619,9 @@ export class SettlementService {
                     salaryAdvanceOwedAmount: toMajor(preview.salaryAdvances.owedMinor),
                     // Each payroll deduction it took, kept as it was taken (§7.12, step 9c).
                     payrollDeductions: preview.payrollDeductions.map(l => ({ source: l.source, sourceId: l.sourceId, label: l.label, amount: toMajor(l.amountMinor) })),
+                    // The month's bonuses and deductions, kept as they were taken (§7.47).
+                    adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor) })),
+                    carriedAmount: toMajor(preview.carriedMinor),
                     dueDate: preview.dueDate,
                     reason: input.reason ?? null,
                     createdById: input.createdById ?? null,

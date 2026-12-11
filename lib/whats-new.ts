@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "A final settlement now includes the last month's bonuses and deductions, in days or EGP, each as a line of its own on End contract, the settlement statement and its email.",
+        ar: "أصبحت التسوية النهائية تشمل مكافآت وخصومات الشهر الأخير، بالأيام أو بالجنيه المصري، ولكلٍّ منها سطر مستقل في إنهاء العقد وكشف التسوية ورسالتها.",
+    },
+    {
+        on: "2026-12-11",
         en: "A bonus or deduction can be a fixed amount in EGP as well as days. Each shows on the payslip as a line of its own, and notices show numbers in Arabic digits in Arabic.",
         ar: "يمكن أن تكون المكافأة أو الخصم مبلغًا ثابتًا بالجنيه المصري إلى جانب الأيام. ويظهر كلٌّ منها في قسيمة الراتب سطرًا مستقلًّا، وتظهر الأرقام في الإشعارات بالأرقام العربية في العربية.",
     },

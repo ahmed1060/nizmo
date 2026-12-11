@@ -69,6 +69,7 @@ vi.mock("@/lib/prisma", () => ({
                 // Their payroll deductions, read again holding the company (§7.12, step 9c): none here.
                 payrollRun: { findUnique: async () => null },
                 payrollDeduction: { findMany: async () => [] },
+                salaryAdjustment: { findMany: async () => [] },
                 personDeduction: { findMany: async () => [] },
                 expense: { findMany: async () => [] },
             })
@@ -83,6 +84,8 @@ const preview = {
     salaryAdvances: { way: null, leftMinor: 0, takenMinor: 0, owedMinor: 0, items: [] },
     // No payroll deductions (§7.12, step 9c).
     payrollDeductions: [], payrollDeductionRules: [], payrollDeductionsMinor: 0,
+    // No bonuses or deductions for the month (§7.48).
+    adjustments: [], adjustmentInputs: [], adjustmentsMinor: 0,
     waitingExpenses: 0, expenseReimbursementMinor: 0, expenseSnapshot: "",
 }
 // Where the company's package has no Payroll: no settlement to work out (DESIGN.md §5.5, Dialog).

@@ -81,6 +81,10 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 expenseReimbursement: toMajor(preview.expenseReimbursementMinor ?? 0),
                 // Custody the company owes them, paid with it (LATER_CHANGES_PLAN.md §7.42).
                 custodyOwed: toMajor(preview.custodyOwedMinor ?? 0),
+                // The month's bonuses and deductions, as its payslip would take them (§7.47).
+                adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor) })),
+                // What that month's payslip already carried as a debt, given back (§7.48).
+                carried: toMajor(preview.carriedMinor),
                 debtsOutstanding: toMajor(preview.debtsOutstandingMinor),
                 debtRecovered: toMajor(preview.debtRecoveredMinor),
                 cashAdvanceHeld: toMajor(preview.cashAdvanceHeldMinor),
@@ -186,6 +190,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             ...(typeof json?.expenseSnapshot === 'string' && { expenseSnapshot: json.expenseSnapshot }),
             // The custody the company owes them as End contract showed it, compared as it's paid (§7.42).
             custodyOwedShown: typeof json?.custodyOwedShown === 'number' && Number.isFinite(json.custodyOwedShown) && json.custodyOwedShown >= 0 ? toMinor(json.custodyOwedShown) : null,
+            // What the month's bonuses and deductions came to as End contract showed them, compared as they're read (§7.47).
+            adjustmentsShown: typeof json?.adjustmentsShown === 'number' && Number.isFinite(json.adjustmentsShown) ? toMinor(json.adjustmentsShown) : null,
         })
 
         return ApiResponse.success({
@@ -244,6 +250,10 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         }
         if (message === "SETTLEMENT_EXPENSES_WAITING") {
             return ApiResponse.refused(409, "Their pending expenses must be decided before ending the contract.", message)
+        }
+        // Or the month's bonuses and deductions (§7.47).
+        if (message === "SETTLEMENT_ADJUSTMENTS_CHANGED") {
+            return ApiResponse.refused(409, "Their bonuses or deductions for the month changed while this was worked out. Try again.", message)
         }
         if (message === "SETTLEMENT_EXPENSES_CHANGED") {
             return ApiResponse.refused(409, "Their expense reimbursements changed while this was worked out. Try again.", message)

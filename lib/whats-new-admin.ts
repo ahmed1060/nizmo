@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [530],
+        en: "Final settlements take the leaving month's ACTIVE salary adjustments, days valued at the month-end rate as payslips value them, set against the paid payslip and inside the payroll deductions' base (§7.48). Migration 20270320000000_settlement_adjustments adds FinalSettlement.adjustments (JSONB, default [], with a list check) and FinalSettlement.carriedAmount (what the paid payslip had carried as PAYSLIP_CARRY, given back as far as the deductions made it); settlements made before keep none. SalaryService.applyAdjustment now takes the month lock for every source. Ending is refused with SETTLEMENT_ADJUSTMENTS_CHANGED when they change after End contract showed them.",
+        ar: "تأخذ التسويات النهائية تعديلات الراتب السارية لشهر المغادرة، وتُقيَّم الأيام بأجر آخر الشهر كما في القسائم، وتُقابَل بالقسيمة المدفوعة وتدخل في وعاء استقطاعات الرواتب (§٧٫٤٨). ويضيف ترحيلٌ العمود FinalSettlement.adjustments ‏(JSONB، الافتراضي []، مع قيد القائمة) والعمود FinalSettlement.carriedAmount لما رحّلته القسيمة المدفوعة دَينًا، ولا شيء للتسويات السابقة. ويأخذ SalaryService.applyAdjustment قفل الشهر لكل مصدر. ويُرفض إنهاء العقد بالرمز SETTLEMENT_ADJUSTMENTS_CHANGED إذا تغيّرت بعد أن عرضها إنهاء العقد.",
+    },
+    {
+        on: "2026-12-11",
         prs: [504, 529],
         en: "Fixed EGP adjustments (§7.47): SalaryAdjustment.unit (DAYS default; EGP only for MANUAL, by a check), SalaryRecord.fixedBonus/fixedDeduction and PayslipLine.adjustmentDays, all additive. Adding or undoing an adjustment takes the month's payroll lock and is refused once approved. renderNotice takes a number formatter; the bell and push show numbers in Arabic digits in Arabic.",
         ar: "التعديلات الثابتة بالجنيه (§٧٫٤٧): SalaryAdjustment.unit (افتراضيًّا DAYS، وEGP لـMANUAL فقط بقيد)، وSalaryRecord.fixedBonus/fixedDeduction وPayslipLine.adjustmentDays، كلها إضافات. إضافة التعديل أو التراجع عنه يأخذ قفل رواتب الشهر ويُرفض بعد الاعتماد. يأخذ renderNotice منسّقًا للأرقام، فيعرض الجرس والإشعار على الهاتف الأرقام بالأرقام العربية في العربية.",

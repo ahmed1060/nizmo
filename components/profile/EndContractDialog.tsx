@@ -10,7 +10,7 @@ import { apiErrorText } from '@/lib/api-error-text'
 import { accessEndsNow, dayLabel, endContractRefusal, handoffRefusal, lastDayErrors, TEAM_LEADERS, undecidedDays, type Ending, type Settlement } from '@/lib/end-contract'
 import { countOf } from '@/lib/plural'
 import { fetcher, fetchRetrying } from '@/lib/swr-fetcher'
-import { payslipLineLabel } from '@/lib/payslip-line-label'
+import { payslipLineLabel, settlementAdjustmentLabel } from '@/lib/payslip-line-label'
 import { END_WAYS, endCheck, type EndWay } from '@/lib/salary-advance-repay'
 import type { TranslationKey } from '@/lib/translations'
 import { TeamHandOffDialog, type Leader, type Person } from './TeamHandOffDialog'
@@ -135,6 +135,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
     const advancesLeft = preview?.settles ? (preview.salaryAdvances?.left ?? 0) : 0
     // What its payroll deductions come to as they're shown (§7.12, step 9c).
     const deductionsShown = preview?.settles ? (preview.payrollDeductions ?? []).reduce((sum, l) => sum + l.amount, 0) : 0
+    // The month's bonuses less its deductions, as shown (§7.47).
+    const adjustmentsShown = preview?.settles ? Math.round((preview.adjustments ?? []).reduce((sum, a) => sum + (a.type === 'BONUS' ? a.amount : -a.amount), 0) * 100) / 100 : 0
     const retry = () => { setShown(null); setAttempt(n => n + 1) }
     // Refused as unanswered, for one approved while it was open: the question
     // shows once the settlement is worked out again, and has the focus, as it
@@ -168,6 +170,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     salaryAdvancesLeft: advancesLeft,
                     // And its payroll deductions, so it's ended with the figures shown (§7.12, step 9c).
                     payrollDeductionsShown: deductionsShown,
+                    // And its bonuses and deductions (§7.47).
+                    adjustmentsShown,
                     ...(preview?.settles && { expenseSnapshot: preview.expenseSnapshot, custodyOwedShown: preview.custodyOwed ?? 0 }),
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
@@ -400,6 +404,10 @@ export function SettlementPreview({ settlement, undecided = 0, stale = false, fa
                 <DocLine label={t('settlement_paid')} amount={money(settlement.paid)} minus={settlement.paid !== 0} />
                 {/* The days after the leaving month's payroll closed, which that month doesn't count (LATER_CHANGES_PLAN.md §7.10, PR 430). */}
                 {!!settlement.attendance && <DocLine label={t('doc_attendance_after_close')} amount={money(Math.abs(settlement.attendance))} minus={settlement.attendance < 0} />}
+                {/* The month's bonuses and deductions, as its payslip would take them (LATER_CHANGES_PLAN.md §7.47). */}
+                {(settlement.adjustments ?? []).map((a, i) => <DocLine key={`adj-${i}`} label={settlementAdjustmentLabel(a, t, locale)} amount={money(a.amount)} minus={a.type === 'DEDUCTION'} />)}
+                {/* What that month's payslip already carried as a debt, given back so it isn't owed twice (§7.48). */}
+                {!!settlement.carried && <DocLine label={t('settlement_carried')} amount={money(settlement.carried)} />}
                 {/* Their payroll deductions, by the days worked, named as on a payslip (§7.12, step 9c). */}
                 {(settlement.payrollDeductions ?? []).map((l, i) => <DocLine key={i} label={payslipLineLabel(l, t, locale)} amount={money(l.amount)} minus />)}
                 {!!settlement.expenseReimbursement && <DocLine label={t('settlement_expense_reimbursement')} amount={money(settlement.expenseReimbursement)} />}

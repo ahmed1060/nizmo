@@ -3,6 +3,7 @@ import { sendPlainEmail, type SendOutcome } from "@/lib/email"
 import { nextIssueBatch, ISSUE_BATCH_SIZE } from "@/lib/register"
 import { csvFile } from "@/lib/csv"
 import { deductionsOf, deductionWords } from "@/lib/payroll-deductions"
+import { settlementAdjustmentsOf } from "@/lib/payslip-line-label"
 import { nameInArabic } from "@/lib/names"
 import { ExpenseSettlementService } from "./expense-settlement.service"
 
@@ -195,6 +196,10 @@ export class PayrollDeliveryService {
                 ``,
                 `Earned for the final month: ${Number(settlement.earnedAmount).toFixed(2)}`,
                 `Already paid for that month: ${Number(settlement.paidAmount).toFixed(2)}`,
+                // The month's bonuses and deductions, as it took them (LATER_CHANGES_PLAN.md §7.47).
+                ...settlementAdjustmentsOf(settlement.adjustments).map(a =>
+                    `${a.type === "BONUS" ? "Plus" : "Less"} ${a.reason?.trim() || (a.type === "BONUS" ? "bonus" : "deduction")}: ${a.amount.toFixed(2)}`),
+                ...(Number(settlement.carriedAmount ?? 0) > 0 ? [`Plus what is already owed from that month's payslip: ${Number(settlement.carriedAmount).toFixed(2)}`] : []),
                 // Each payroll deduction it took, by the days worked (LATER_CHANGES_PLAN.md §7.12, step 9c).
                 ...deductionsOf(settlement.payrollDeductions).map(l => `Less ${deductionWords(l)}: ${l.amount.toFixed(2)}`),
                 ...(expenses > 0 ? [`Approved expense reimbursements: ${expenses.toFixed(2)}`] : []),

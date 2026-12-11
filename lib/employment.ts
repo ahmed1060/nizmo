@@ -4,6 +4,7 @@ import {
     splitMonth,
     toMajor,
     toMinor,
+    valueDayQuantity,
     valueDaysIn,
     valueSegment,
     type Minor,
@@ -367,6 +368,24 @@ export function payableWindows(timeline: MonthTimeline): DayRange[] {
 
 export type SettlementDirection = "COMPANY_OWES" | "PERSON_OWES" | "SETTLED"
 
+/**
+ * A bonus or deduction recorded for the final month (LATER_CHANGES_PLAN.md
+ * §7.47): a quantity of days, valued as a payslip values it, or an amount.
+ */
+export type SettlementAdjustmentInput = {
+    type: "BONUS" | "DEDUCTION"
+    reason?: string | null
+} & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
+
+/** One of them as the settlement takes it. */
+export type SettlementAdjustment = {
+    type: "BONUS" | "DEDUCTION"
+    reason: string | null
+    /** The days it was recorded in, when it was; none for an amount. */
+    days: number | null
+    amountMinor: Minor
+}
+
 export interface SettlementPreview {
     year: number
     /** 1-12. */
@@ -387,6 +406,19 @@ export interface SettlementPreview {
      */
     payrollDeductions: DeductionLine[]
     payrollDeductionsMinor: Minor
+    /**
+     * The month's bonuses and deductions, as its payslip would take them
+     * (LATER_CHANGES_PLAN.md §7.47), and what they come to: bonuses less
+     * deductions.
+     */
+    adjustments: SettlementAdjustment[]
+    adjustmentsMinor: Minor
+    /**
+     * What the month's paid payslip carried as a debt beyond its net, given
+     * back as far as the month's deductions made it (§7.48): that debt stands,
+     * so the settlement doesn't take it again.
+     */
+    carriedMinor: Minor
     /** Positive: the company owes. Negative: the person owes. */
     netMinor: Minor
     direction: SettlementDirection
@@ -437,6 +469,17 @@ export function previewSettlement(input: {
      * Against a payslip already paid, after its own, so none comes back.
      */
     payrollDeductions?: PayrollDeductionRule[]
+    /**
+     * The month's bonuses and deductions (LATER_CHANGES_PLAN.md §7.47), in
+     * days or an amount. Days are valued at the rate in force at the month's
+     * end, as a payslip values them, however many days were worked. Paid with
+     * the settlement where the month's payslip didn't pay them: a paid
+     * payslip had them in what it paid, so they come off again with it. None
+     * for an owner's month, with no pay to add them to.
+     */
+    adjustments?: SettlementAdjustmentInput[]
+    /** What the month's paid payslip carried as a debt beyond its net (PAYSLIP_CARRY). */
+    carriedMinor?: Minor
 }): SettlementPreview {
     const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE
     // The last working day's month: endsAt is the day after, which for a month's last day is the next month's
@@ -467,15 +510,32 @@ export function previewSettlement(input: {
 
     const paidMinor = input.owner ? 0 : input.paidMinor ?? 0
     const attendanceMinor = input.owner ? 0 : input.attendanceMinor ?? 0
+    // The rate a payslip values them at: the one in force at the month's end (register.ts, adjustmentRate).
+    const dayRate = input.rates.length ? input.rates[input.rates.length - 1].monthlyMinor : 0
+    const adjustments: SettlementAdjustment[] = (input.owner ? [] : input.adjustments ?? [])
+        .map(a => ({
+            type: a.type,
+            reason: a.reason?.trim() || null,
+            days: a.days === undefined ? null : a.days,
+            amountMinor: a.days === undefined ? a.fixedMinor : valueDayQuantity(year, month, a.days, dayRate),
+        }))
+        // Nothing to explain in one that comes to nothing, as on a payslip.
+        .filter(a => a.amountMinor !== 0)
+    const adjustmentsMinor = adjustments.reduce((sum, a) => sum + (a.type === "BONUS" ? a.amountMinor : -a.amountMinor), 0)
+    // A paid payslip that went below nothing carried the rest as a debt, which stands. As far as the month's
+    // deductions made it, it's given back here, or they'd be owed twice (Codex review on PR 530). A carry from
+    // anything the settlement doesn't count is left as it was.
+    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -adjustmentsMinor))
     // A fixed amount for the days worked out of the month's days, as the salary is. None from an owner's month,
     // with no pay to take them from.
     const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"
         ? { ...rule, value: toMajor(valueDaysIn(year, month, daysWorked, toMinor(rule.value))) }
         : rule)
-    const payrollDeductions = deductionLines(earnedMinor + attendanceMinor, rules,
+    // Of the pay after its bonuses and deductions, as a payslip takes them of its net so far.
+    const payrollDeductions = deductionLines(earnedMinor + attendanceMinor + adjustmentsMinor, rules,
         amount => daysWorked > 0 ? valueDaysIn(year, month, daysWorked, amount) : amount)
     const payrollDeductionsMinor = payrollDeductions.reduce((sum, line) => sum + line.amountMinor, 0)
-    const netMinor = earnedMinor - paidMinor + attendanceMinor - payrollDeductionsMinor
+    const netMinor = earnedMinor - paidMinor + attendanceMinor + adjustmentsMinor + carriedMinor - payrollDeductionsMinor
 
     return {
         year,
@@ -487,6 +547,9 @@ export function previewSettlement(input: {
         attendanceMinor,
         payrollDeductions,
         payrollDeductionsMinor,
+        adjustments,
+        adjustmentsMinor,
+        carriedMinor,
         netMinor,
         direction: netMinor > 0 ? "COMPANY_OWES" : netMinor < 0 ? "PERSON_OWES" : "SETTLED",
     }

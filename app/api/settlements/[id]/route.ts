@@ -3,6 +3,7 @@ import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { managesCompany } from "@/lib/payroll-scope"
 import { deductionsOf } from "@/lib/payroll-deductions"
+import { settlementAdjustmentsOf } from "@/lib/payslip-line-label"
 
 /**
  * One final settlement, as the statement needs it.
@@ -51,6 +52,9 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         expenseReimbursement: Number(settlement.expenseReimbursementAmount ?? 0),
         // Custody the company owed them, paid with it (LATER_CHANGES_PLAN.md §7.42).
         custodyOwed: Number(settlement.custodyOwedAmount ?? 0),
+        // The month's bonuses and deductions, as it took them (§7.47).
+        adjustments: settlementAdjustmentsOf(settlement.adjustments),
+        carried: Number(settlement.carriedAmount ?? 0),
         net,
         debtRecovered: Number(settlement.debtRecoveredAmount),
         // What it took of their salary advances, after the debts, and what stays owed on them (§7.5, step 5b).

@@ -858,7 +858,7 @@ export class TaskService {
             })
 
             return { id }
-        })
+        }, LOCK_WAIT)
     }
 
     /**
