@@ -4491,6 +4491,26 @@ client-permission split); the owner asked for the fixes on 11 December.
   the date, never joined to it with " · ".
 - No database change.
 
+### 7.47 Bonuses and deductions in a fixed EGP amount (Decided)
+
+Built by Codex in #504; the owner asked for the fixes on 11 December.
+
+**Decided (the owner, 11 December):**
+- **Days or EGP:** Add bonus and Add deduction ask for the amount type, as
+  radio buttons: Days, as before and the default, or a fixed amount in EGP.
+  Only one added by hand may be in EGP.
+- **On the payslip,** each adjustment is a line of its own; a line in days
+  shows the days and what they come to.
+- **Undoing one** takes off exactly what it added, in its own unit, from its
+  own month. Adding or undoing one waits for a payroll approval under way,
+  and is refused in an approved month.
+- **Notices show numbers in the reader's digits:** Arabic digits in Arabic,
+  for every notice, as times already are (#509).
+- **Existing adjustments** are in days; approved payslips aren't touched.
+- **Final settlements** take that month's bonuses and deductions too, in
+  days or EGP: the owner asked for it on 11 December, in its own PR after
+  this one.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5849,3 +5869,4 @@ client-permission split); the owner asked for the fixes on 11 December.
 - **2026-12-11:** §7.42, the owner asked: a final settlement whose last working day is a month's last day settles that month. The month was taken from the instant after the last working day, so such an ending settled the month after: nothing earned, and no debt recovered (recovery is capped at the net). The settlement preview, the settlement service and the employment service now read the last working day's month.
 - **2026-12-11:** §7.42, after reviewing #501 (the owner asked): #501 joins today's main. Company.reimbursementMethods is read as cash, custody or payslip only, as the column's type also allows a final settlement's (#522); and What's new has its lines.
 - **2026-12-11:** §7.45 added, after reviewing #502 (the owner asked): record expiry on Home, as #502 built it; the relative expiry goes under the date instead of after " · ", the two new Records filters are named "Reminder due" and "Expired, active clients only", and both What's new lists get their entries.
+- **2026-12-11:** §7.47 added, after reviewing #504 (the owner asked): bonuses and deductions in days or a fixed EGP amount, as #504 built them; the amount type as radio buttons; every notice's numbers in Arabic digits in Arabic; both What's new lists. A final settlement taking the month's bonuses and deductions follows in its own PR.
