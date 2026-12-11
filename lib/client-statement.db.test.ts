@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
-import { withGrants } from "@/lib/permissions/test-actors"
+import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
 import { calendarDateStr } from "@/lib/time"
 
 /**
@@ -165,6 +165,115 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(s.charges[0]).toMatchObject({ id: "m1", description: "Spare parts" })
         expect(s.charges[0]).not.toHaveProperty("entryName")
         expect(s.totals.charged).toBe(255)
+    })
+
+    it("posts a standalone client expense once, corrects it before issue, then preserves the issued amount", async () => {
+        const expenses = await import("@/lib/services/client-expense.service")
+        const day = calendarDateStr(new Date(), "Africa/Cairo")
+        const input = { clientId: "noor", from: day, to: day }
+        const draft = { amount: "500", fee: "", spentOn: day, purpose: "Government filing" }
+        const logoUrl = "https://p.supabase.co/storage/v1/object/public/app-assets/c1/logos/client-statement.png"
+        await prisma.company.update({ where: { id: "c1" }, data: { logoUrl } })
+        await prisma.listEntry.createMany({ data: [
+            { id: "filing", companyId: "c1", kind: "COST_NAME", name: draft.purpose },
+            { id: "filing-canonical", companyId: "c1", kind: "COST_NAME", name: "Registration services" },
+        ] })
+        await prisma.role.create({ data: { id: "statement-admin-role", companyId: "c1", name: "Statement admin", baseRole: "ADMIN" } })
+        await db.query(`INSERT INTO "User" (id, username, email, password, role, "companyId", "firstName", "lastName", "lastDayOffResetYear", "roleId")
+            VALUES ('a1', 'statement-admin', 'statement-admin@example.test', 'hash', 'ADMIN', 'c1', 'Amal', 'One', 2026, 'statement-admin-role')`)
+        await expect(expenses.recordClientExpense(admin, "noor", draft)).rejects.toThrow("CLIENT_EXPENSE_FEE_INVALID")
+        await expect(expenses.recordClientExpense(admin, "theirs", { ...draft, fee: "0" })).rejects.toThrow("CLIENT_NOT_FOUND")
+        const { id } = await expenses.recordClientExpense(admin, "noor", { ...draft, fee: "0" })
+        expect((await statements.clientStatement(admin, input)).charges).toEqual([])
+        expect(await prisma.expense.count()).toBe(0)
+        expect((await expenses.listClientExpenses(admin, { companyId: "c1", page: 1 })).rows.map(row => row.id)).toContain(id)
+        await expect(expenses.listClientExpenses(otherAdmin, { companyId: "c1", page: 1 })).rejects.toThrow("CLIENT_EXPENSE_FORBIDDEN")
+        const row = () => prisma.clientExpense.findUniqueOrThrow({ where: { id } })
+        let seenAt = (await row()).updatedAt.toISOString()
+        await expenses.changeClientExpense(admin, id, "edit", { ...draft, fee: "100", seenAt })
+        seenAt = (await row()).updatedAt.toISOString()
+        await expect(expenses.changeClientExpense(otherAdmin, id, "approve", { ...draft, seenAt })).rejects.toThrow("EXPENSE_NOT_FOUND")
+        await Promise.all([
+            expenses.changeClientExpense(admin, id, "approve", { ...draft, seenAt }),
+            expenses.changeClientExpense(admin, id, "approve", { ...draft, seenAt }),
+        ])
+        const initial = await statements.clientStatement(admin, input)
+        expect(initial.charges).toMatchObject([{ id, paid: 500, fee: 100, total: 600, task: null }])
+        seenAt = (await row()).updatedAt.toISOString()
+        const correction = { ...draft, fee: "70", seenAt, reason: "Agreed fee was EGP 70" }
+        await expect(expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, seenAt)).rejects.toThrow("CLIENT_EXPENSE_ISSUE_REQUIRED")
+        await expect(expenses.changeClientExpense(admin, id, "correct", correction)).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
+        await prisma.company.update({ where: { id: "c1" }, data: { clientExpenseCorrections: true } })
+        await expenses.changeClientExpense(admin, id, "correct", correction)
+        const revised = await statements.clientStatement(admin, input)
+        expect(revised.charges).toMatchObject([{ id, paid: 500, fee: 70, total: 570 }])
+        expect(revised.charges[0]).not.toHaveProperty("previousFee")
+        expect(await prisma.auditLog.findFirst({ where: { entityId: id, action: "CORRECT_CLIENT_EXPENSE" } }))
+            .toMatchObject({ userId: "a1", details: { previousFee: "100.00", fee: "70.00", reason: correction.reason } })
+        await expect(statements.issueClientStatement(admin, { ...input, token: initial.issue!.token })).rejects.toThrow("CLIENT_STATEMENT_CHANGED")
+        const copy = await statements.issueClientStatement(admin, { ...input, token: revised.issue!.token })
+        expect(await statements.issueClientStatement(admin, { ...input, token: revised.issue!.token })).toEqual(copy)
+        const issued = await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })
+        expect(issued.charges).toEqual(revised.charges)
+        expect(issued.issue).toBeUndefined()
+        expect(issued.company.logoUrl).toBe(logoUrl)
+        const { CompanyService } = await import("@/lib/services/company.service")
+        const { MaintenanceService } = await import("@/lib/services/maintenance.service")
+        const { ListService } = await import("@/lib/services/list.service")
+        await CompanyService.clearLogo("c1", { user: admin })
+        expect(await MaintenanceService.collectReferencedPaths()).toContain("c1/logos/client-statement.png")
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).company.logoUrl).toBe(logoUrl)
+
+        await ListService.merge({ user: admin }, { id: "filing", into: "filing-canonical" })
+        expect((await row()).nameEntryId).toBe("filing-canonical")
+        expect((await statements.clientStatement(admin, input)).names.map(group => group.name)).toEqual(["Registration services"])
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).names.map(group => group.name))
+            .toEqual(["Government filing"])
+
+        await prisma.auditLog.updateMany({ where: { entityId: id }, data: { createdAt: new Date("2024-01-01") } })
+        expect(await MaintenanceService.pruneOldLogs()).toBeGreaterThan(0)
+        await expect(statements.clientStatement(otherAdmin, { clientId: "noor", issuedId: copy.id })).rejects.toThrow("CLIENT_NOT_FOUND")
+        await expect(expenses.changeClientExpense(admin, id, "correct", {
+            ...correction, fee: "50", seenAt: (await row()).updatedAt.toISOString(),
+        })).rejects.toThrow("CLIENT_EXPENSE_LOCKED")
+        expect(await expenses.clientExpenseCorrections(admin, id)).toMatchObject([{ details: { fee: "70.00" } }])
+        await expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, (await row()).updatedAt.toISOString())
+        expect((await statements.clientStatement(admin, input)).totals).toMatchObject({ collected: 570, due: 0 })
+        expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).totals).toMatchObject({ collected: 0, due: 570 })
+    })
+
+    it("refuses to issue if a task receipt is removed while it waits for that receipt's lock", async () => {
+        const day = calendarDateStr(new Date(), "Africa/Cairo")
+        const input = { clientId: "delta", from: day, to: day }
+        const url = `${RECEIPTS}/statement-race.jpg`
+        await prisma.clientExpense.create({ data: {
+            id: "statement-race-expense", companyId: "c1", clientId: "delta", purpose: "License",
+            amount: 500, fee: 0, approvedAt: new Date(), spentOn: new Date(day),
+        } })
+        await prisma.taskCost.create({ data: { id: "statement-race-task", taskId: "k5", authorName: "Amal", amount: 99, receiptUrl: url } })
+        const preview = await statements.clientStatement(admin, input)
+        expect(preview.charges.some(charge => charge.receipt?.url === url)).toBe(true)
+        await db.query("BEGIN")
+        try {
+            await db.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`cost-receipt:${url}`])
+            const result = statements.issueClientStatement(admin, { ...input, token: preview.issue!.token })
+                .then(() => null, (error: Error) => error.message)
+            await vi.waitFor(async () => {
+                await db.query("SELECT pg_stat_clear_snapshot()")
+                const waiting = await db.query(`SELECT 1 FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event = 'advisory'
+                      AND query LIKE '%pg_advisory_xact_lock%'`)
+                expect(waiting.rowCount).toBeGreaterThan(0)
+            }, { timeout: 3000, interval: 40 })
+            await db.query(`DELETE FROM "TaskCost" WHERE id = 'statement-race-task'`)
+            await db.query("COMMIT")
+            expect(await result).toBe("CLIENT_STATEMENT_CHANGED")
+            expect(await prisma.issuedClientStatement.count({ where: { clientId: "delta" } })).toBe(0)
+        } finally {
+            await db.query("ROLLBACK")
+            await prisma.taskCost.deleteMany({ where: { id: "statement-race-task" } })
+            await prisma.clientExpense.delete({ where: { id: "statement-race-expense" } })
+        }
     })
 
     it("counts its days where the company is, the period's first and last whole", async () => {

@@ -17,6 +17,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-11",
+        en: "Costs has a Client expenses tab: record money spent for a client, with a fee charged to them. Once approved, it goes on the client's statement as one line with the expense, the fee and their total. Issuing a statement keeps a fixed copy you can print.",
+        ar: "أصبح في التكاليف تبويب «مصروفات العملاء»: يُسجَّل فيه ما أُنفق لعميل، مع أتعاب تُحتسب عليه. وبعد اعتماده يظهر في كشف حساب العميل سطرًا واحدًا فيه المصروف والأتعاب ومجموعهما. وعند إصدار كشف الحساب تُحفظ منه نسخة ثابتة قابلة للطباعة.",
+    },
+    {
+        on: "2026-12-11",
         en: "Home shows how many client records are expiring soon or have expired, each linking to the matching list on Records. A record with a reminder counts from its reminder day, and records of archived clients aren't counted.",
         ar: "تعرض الصفحة الرئيسية عدد سجلات العملاء التي تنتهي قريبًا أو انتهت، ولكلٍّ منهما رابط إلى القائمة المطابقة في السجلات. ويُحسب السجل ذو التذكير من يوم تذكيره، ولا تُحسب سجلات العملاء المؤرشفين.",
     },

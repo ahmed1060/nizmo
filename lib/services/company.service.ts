@@ -272,7 +272,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom, reimbursementMethods } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom, reimbursementMethods, clientExpenseCorrections } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -379,6 +379,7 @@ export class CompanyService {
             ...(obligationRatingOptional !== undefined && { obligationRatingOptional }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             ...(reimbursementMethods !== undefined && { reimbursementMethods: [...reimbursementMethods].sort() }),
+            ...(clientExpenseCorrections !== undefined && { clientExpenseCorrections }),
             ...(receiptsAsked !== undefined && { receiptsAsked }),
             ...(receiptFrom !== undefined && { receiptFrom: receiptFrom.toFixed(2) }),
         }
@@ -522,6 +523,9 @@ export class CompanyService {
         if (reimbursementMethods && [...reimbursementMethods].sort().join() !== existing.reimbursementMethods.join()) {
             changes.reimbursementMethods = { old: existing.reimbursementMethods, new: [...reimbursementMethods].sort() }
         }
+        if (clientExpenseCorrections !== undefined && clientExpenseCorrections !== existing.clientExpenseCorrections) {
+            changes.clientExpenseCorrections = { old: existing.clientExpenseCorrections, new: clientExpenseCorrections }
+        }
         if (receiptsAsked !== undefined && receiptsAsked !== existing.receiptsAsked) {
             changes.receiptsAsked = { old: existing.receiptsAsked, new: receiptsAsked }
         }
@@ -659,8 +663,10 @@ export class CompanyService {
      *  Never throws: losing the file is a storage cost, not a failed request. */
     private static async removeStoredLogo(url: string | null | undefined) {
         const path = bucketPathFor(url)
-        if (!path) return
+        if (!path || !url) return
         try {
+            const kept = await prisma.issuedClientStatement.findFirst({ where: { logoUrl: url }, select: { id: true } })
+            if (kept) return
             const { supabase } = await import("@/lib/storage")
             await supabase?.storage.from('app-assets').remove([path])
         } catch (e) {

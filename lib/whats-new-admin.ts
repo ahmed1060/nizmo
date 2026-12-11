@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-11",
+        prs: [503, 528],
+        en: "Client expenses (§7.46): ClientExpense and IssuedClientStatement tables with RLS, Company.clientExpenseCorrections (off by default), and issued statements keeping their receipts and logo from cleanup. New permissions client_expenses.record (113) and client_expenses.approve (114), company-wide, catalogue v28; the migration gives Record to roles with Set charges or Add own expenses plus company-wide View clients, and Approve to roles with company-wide Approve expenses and View charges. CORRECT_CLIENT_EXPENSE audit entries are never pruned.",
+        ar: "مصروفات العملاء (§٧٫٤٦): جدولا ClientExpense وIssuedClientStatement مع RLS، وCompany.clientExpenseCorrections (موقوف افتراضيًّا)، وتحتفظ كشوف الحساب الصادرة بإيصالاتها وشعارها من التنظيف. صلاحيتان جديدتان client_expenses.record (١١٣) وclient_expenses.approve (١١٤) على مستوى الشركة، والكتالوج v٢٨؛ ويعطي الترحيل «التسجيل» للأدوار التي لديها «تحديد الرسوم» أو «إضافة المصروفات الخاصة» مع «عرض العملاء» للشركة كلها، و«الاعتماد» للأدوار التي لديها «اعتماد المصروفات» و«عرض الرسوم» للشركة كلها. لا تُحذف أبدًا سجلات تدقيق CORRECT_CLIENT_EXPENSE.",
+    },
+    {
+        on: "2026-12-11",
         prs: [502, 527],
         en: "Record expiry on Home (§7.45): RecordService.expiryAlertCounts and the Records filters expiry=alert-soon / alert-expired share one raw query by each company's own calendar day, across all companies for the Super Admin. Soon = from the reminder day (expiry day if none) to the expiry day; archived clients left out. Gated by View records. No migration.",
         ar: "انتهاء السجلات في الرئيسية (§٧٫٤٥): يتشارك RecordService.expiryAlertCounts وفلترا السجلات expiry=alert-soon / alert-expired استعلامًا واحدًا بيوم كل شركة في تقويمها، وعبر كل الشركات للمسؤول العام. «قريبًا» من يوم التذكير (أو يوم الانتهاء إن لم يكن) حتى يوم الانتهاء، ويُستثنى العملاء المؤرشفون. بصلاحية «عرض السجلات». لا ترحيل.",

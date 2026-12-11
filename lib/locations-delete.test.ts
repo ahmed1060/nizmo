@@ -59,8 +59,9 @@ describe("the permission", () => {
         expect(PERMISSIONS["locations.delete"]).toEqual({ code: 96, module: "CLIENTS", scopes: ["COMPANY"], implies: ["locations.view"] })
         expect(PERMISSIONS["locations.archive"]).toEqual({ code: 80, module: "CLIENTS", scopes: ["COMPANY"], implies: ["locations.view"] })
         // 18 since salary_advances.approve (PR 452), 19 since salary_advances.manage (PR 454), 20 since tasks.rate and obligations.rate (§7.6),
-        // 21 since the expenses' three (§7.25), 22 since obligations.move (§7.33), 23 since obligations.extend (§7.34, 34a-1), 24 since tasks.extend (34a-2).
-        expect(CATALOGUE_VERSION).toBe(27)
+        // 21 since the expenses' three (§7.25), 22 since obligations.move (§7.33), 23 since obligations.extend (§7.34, 34a-1), 24 since tasks.extend (34a-2),
+        // 28 since Record and Approve client expenses (§7.46).
+        expect(CATALOGUE_VERSION).toBe(28)
     })
 
     it("is an Admin's, and never a Team Leader's or an Employee's", () => {

@@ -167,6 +167,12 @@ const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const rated = out.filter(r => r.permission === "tasks.rate" || r.permission === "obligations.rate").map(r => r.scope)
     if (rated.length && !out.some(r => r.permission === "employees.view_appraisal"))
         out.push({ permission: "employees.view_appraisal", scope: rated.includes("COMPANY") ? "COMPANY" : rated.includes("TEAM") ? "TEAM" : "OWN" })
+    // Record and Approve client expenses, for whoever could do each before (§7.46).
+    const at = (permission: string) => out.find(r => r.permission === permission)?.scope
+    if ((at("charges.set") || (at("expenses.add_own") && at("clients.view") === "COMPANY")) && !at("client_expenses.record"))
+        out.push({ permission: "client_expenses.record", scope: "COMPANY" })
+    if (at("expenses.approve") === "COMPANY" && at("charges.view") === "COMPANY" && !at("client_expenses.approve"))
+        out.push({ permission: "client_expenses.approve", scope: "COMPANY" })
     return out
 }
 // User.whatsappNumber, which every read of a person's whole row now carries
@@ -238,6 +244,10 @@ const OPTIONAL_RATINGS = "20270227000000_optional_ratings"
 const CUSTODY_FOR_PURPOSES = "20270315000002_custody_for_purposes"
 // How the company pays costs and expenses back, manual with every way to start (LATER_CHANGES_PLAN.md §7.42; PR 501).
 const REIMBURSEMENT_METHODS = "20270317000000_reimbursement_methods"
+// Company.clientExpenseCorrections, and Record and Approve client expenses for
+// whoever could do each before (LATER_CHANGES_PLAN.md §7.46).
+const CLIENT_EXPENSES = "20270318000000_client_expenses"
+const CLIENT_EXPENSE_PERMISSIONS = "20270318000003_client_expense_permissions"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -343,6 +353,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         // Its Company column only, of the pay-back ways' type: the tables it also changes aren't built here.
         await db.query(`CREATE TYPE "ExpensePayWay" AS ENUM ('CUSTODY', 'CASH', 'PAYSLIP')`)
         await db.query(sql(REIMBURSEMENT_METHODS).split(';')[0])
+        // Only the company's switch: the roles never touch client expenses.
+        await db.query(sql(CLIENT_EXPENSES).split(';')[0])
+        await db.query(sql(CLIENT_EXPENSE_PERMISSIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -420,8 +433,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for the Admin role: salary_advances.approve (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
             // And one for the Admin role: salary_advances.manage (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
             // And one for every built-in role: expenses.* (LATER_CHANGES_PLAN.md §7.25, step 25a).
+            // And one for the Admin and Team Leader roles: client_expenses.* (LATER_CHANGES_PLAN.md §7.46).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 22, TEAM_LEADER: 8, EMPLOYEE: 5 } as Record<string, number>
+            const version = { ADMIN: 23, TEAM_LEADER: 9, EMPLOYEE: 5 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([
