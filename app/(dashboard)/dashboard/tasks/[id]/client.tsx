@@ -41,6 +41,7 @@ import type { TranslationKey } from '@/lib/translations'
 import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
 import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/lib/deadline-extension'
+import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 
 /** Done with: decided, and nothing more is handed in. */
@@ -999,6 +1000,13 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                         </FileChips>
                     )
                     : <p className="ui-hint">{t('no_attachments_msg')}</p>}
+            </Card>
+
+            <Card title={t('task_reference_title')}>
+                <Details items={[
+                    { label: t('task_reference_fees'), value: taskReferenceMoney(task.fees ?? 0, locale) },
+                    { label: t('task_reference_expected'), value: taskReferenceMoney(task.expectedCost ?? 0, locale) },
+                ]} />
             </Card>
 
             <TaskCostsSection

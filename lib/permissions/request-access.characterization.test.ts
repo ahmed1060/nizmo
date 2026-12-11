@@ -73,7 +73,7 @@ const resetPoints = (userId: string) => async () =>
 const OTHER: [string, () => Promise<Response>, Row][] = [
     // Lists are scoped in the query; everyone may ask for theirs.
     ["listing requests",           async () => (await import("@/app/api/requests/route")).GET(new Request(url("/api/requests"))), [200, 200, 200, 200, 200]],
-    ["raising a request",          async () => (await import("@/app/api/requests/route")).POST(withBody("POST", "/api/requests", { title: "Need a laptop", details: "Mine is broken again" })), [201, 201, 201, 201, 201]],
+    ["legacy general request submission is closed",          async () => (await import("@/app/api/requests/route")).POST(withBody("POST", "/api/requests", { title: "Need a laptop", details: "Mine is broken again" })), [410, 410, 410, 410, 410]],
     ["listing name-change requests", async () => (await import("@/app/api/profile-requests/route")).GET(new Request(url("/api/profile-requests"))), [200, 200, 200, 200, 200]],
     // A Super Admin has no employee record to rename. Asked in both languages, as the profile asks (PR 404).
     ["asking to change your name", async () => (await import("@/app/api/profile-requests/route")).POST(withBody("POST", "/api/profile-requests", { newFirstName: "New", newFirstNameAr: "جديد", newLastName: "Name", newLastNameAr: "اسم" })), [404, 201, 201, 201, 201]],

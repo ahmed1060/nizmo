@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [506],
+        en: "Task requests (§7.50): a TaskRequest table with RLS and live updates, and Task.fees and Task.expectedCost (reference only, 0 for existing tasks, kept on transfer). POST /api/requests now answers 410: General requests are closed to new ones and old ones stay readable. New permissions task_requests.create (115, own) and task_requests.approve (116, team or company), catalogue v29; the migration gives Create to every role and to every role template, and Approve, company-wide, to the built-in Admin role only.",
+        ar: "طلبات المهام (§٧٫٥٠): جدول TaskRequest مع RLS والتحديث المباشر، وحقلا Task.fees وTask.expectedCost (للاطلاع فقط، صفر للمهام الموجودة، ويُحتفظ بهما عند التحويل). يرد POST /api/requests الآن بـ٤١٠: أُغلقت الطلبات العامة أمام الجديد وتبقى القديمة متاحة للقراءة. صلاحيتان جديدتان task_requests.create (١١٥، شخصية) وtask_requests.approve (١١٦، للفريق أو للشركة)، والكتالوج v٢٩؛ ويعطي الترحيل «الإنشاء» لكل الأدوار ولكل قوالب الأدوار، و«الاعتماد» على مستوى الشركة لدور المدير المدمج فقط.",
+    },
+    {
+        on: "2026-12-11",
         prs: [505, 531],
         en: "Date picker month and year shortcuts (§7.49): CalendarMonth gets month and year views, bounded by the field's minDate and maxDate, with years from 100 to 9999 paged 41 at a time. Sizes moved into --calendar-width and --calendar-years-max. No data or permission changes.",
         ar: "اختصارات الشهر والسنة في منتقي التاريخ (§٧٫٤٩): أصبح لـCalendarMonth عرضان للشهور والسنوات، تحدّهما minDate وmaxDate للحقل، والسنوات من ١٠٠ إلى ٩٩٩٩ في صفحات من ٤١ سنة. ونُقلت المقاسات إلى --calendar-width و--calendar-years-max. لا تغيير في البيانات ولا الصلاحيات.",

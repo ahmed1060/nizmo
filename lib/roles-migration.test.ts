@@ -134,6 +134,16 @@ const CLIENT_EXPENSE_PERMISSIONS = (() => {
     return true
 })()
 
+// And Create and Approve task requests (LATER_CHANGES_PLAN.md §7.50): Create
+// to every role for its own, Approve to the built-in Admin role only, for the
+// whole company. Its SQL is checked to say so.
+const TASK_REQUEST_PERMISSIONS = (() => {
+    const sql = readFileSync("prisma/migrations/20270321000001_task_request_permissions/migration.sql", "utf8")
+    for (const piece of ["'task_requests.create', 'OWN'", "'task_requests.approve', 'COMPANY'", `WHERE r."builtIn" = 'ADMIN'`])
+        if (!sql.includes(piece)) throw new Error(`the task request grant doesn't name ${piece}`)
+    return true
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -168,6 +178,11 @@ function seeded(): Record<string, Record<string, string>> {
             grants["client_expenses.record"] = "COMPANY"
         if (scopeOf(grants, "expenses.approve") === "COMPANY" && scopeOf(grants, "charges.view") === "COMPANY")
             grants["client_expenses.approve"] = "COMPANY"
+    }
+    for (const [role, grants] of Object.entries(out)) {
+        if (!TASK_REQUEST_PERMISSIONS) continue
+        grants["task_requests.create"] = "OWN"
+        if (role === "ADMIN") grants["task_requests.approve"] = "COMPANY"
     }
     return out
 }

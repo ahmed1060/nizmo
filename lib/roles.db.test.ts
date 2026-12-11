@@ -248,6 +248,8 @@ const REIMBURSEMENT_METHODS = "20270317000000_reimbursement_methods"
 // whoever could do each before (LATER_CHANGES_PLAN.md §7.46).
 const CLIENT_EXPENSES = "20270318000000_client_expenses"
 const CLIENT_EXPENSE_PERMISSIONS = "20270318000003_client_expense_permissions"
+// Create task requests for every role, Approve task requests for the built-in Admin (§7.50).
+const TASK_REQUEST_PERMISSIONS = "20270321000001_task_request_permissions"
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
 // Given to a new company's built-in roles only: no migration gives it to the
@@ -356,6 +358,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         // Only the company's switch: the roles never touch client expenses.
         await db.query(sql(CLIENT_EXPENSES).split(';')[0])
         await db.query(sql(CLIENT_EXPENSE_PERMISSIONS))
+        await db.query(sql(TASK_REQUEST_PERMISSIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -414,6 +417,19 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             }
         })
 
+        it("gives every role Create task requests for its own, and Approve task requests to the built-in Admin role only (§7.50)", async () => {
+            const { rows } = await db.query(`
+                SELECT r."builtIn",
+                       (SELECT g."scope"::text FROM "RoleGrant" g WHERE g."roleId" = r."id" AND g."permission" = 'task_requests.create') AS "create",
+                       (SELECT g."scope"::text FROM "RoleGrant" g WHERE g."roleId" = r."id" AND g."permission" = 'task_requests.approve') AS "approve"
+                FROM "Role" r`)
+            expect(rows.length).toBeGreaterThan(0)
+            for (const row of rows) {
+                expect(row.create, String(row.builtIn)).toBe("OWN")
+                expect(row.approve, String(row.builtIn)).toBe(row.builtIn === "ADMIN" ? "COMPANY" : null)
+            }
+        })
+
         it("later gives the built-in Admin role the settings and attendance permissions, has its holders reload, and shows no company its settings", async () => {
             // ATTENDANCE_PLAN.md §5.2: the grants open nothing while the switch is off.
             // Five later grants to the Admin role (settings, attendance, attendance requests, check-in phones, face verification), each a reload.
@@ -434,8 +450,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for the Admin role: salary_advances.manage (LATER_CHANGES_PLAN.md §7.5, step 5a, PR 454).
             // And one for every built-in role: expenses.* (LATER_CHANGES_PLAN.md §7.25, step 25a).
             // And one for the Admin and Team Leader roles: client_expenses.* (LATER_CHANGES_PLAN.md §7.46).
+            // And one for every built-in role: task_requests.* (LATER_CHANGES_PLAN.md §7.50).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 23, TEAM_LEADER: 9, EMPLOYEE: 5 } as Record<string, number>
+            const version = { ADMIN: 24, TEAM_LEADER: 10, EMPLOYEE: 6 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([

@@ -15,6 +15,7 @@ import { DayOffService } from "@/lib/services/day-off.service"
 import AccessDenied from "@/components/AccessDenied"
 import { REQUEST_KINDS, requestFeed, tabsFor, type RequestKind, type RequestsShow, type RequestsTab, type Viewer } from "@/lib/requests/feed"
 import RequestsClient from "./RequestsClient"
+import { TaskRequestService, mayAskForTask } from "@/lib/services/task-request.service"
 import { permissionAllowance } from "@/lib/attendance/permission-left"
 
 /**
@@ -126,8 +127,10 @@ export default async function RequestsPage(props: { searchParams: Promise<Record
     // §7.5, step 3a, PR 449). What may be asked for, the dialog reads.
     const mayAskAdvance = !owner && !superAdmin && !!viewer.companyId && sessionHasModule({ user: viewer }, 'PAYROLL')
 
+    const taskRequestQueues = TaskRequestService.queues(viewer)
     return (
         <RequestsClient
+            mayAskTask={mayAskForTask(viewer)} showTaskRequests={Object.values(taskRequestQueues).some(Boolean)}
             rows={feed.rows} total={feed.total} page={page} totalPages={feed.totalPages} kinds={feed.kinds}
             tabs={tabs} tab={tab} show={show} superAdmin={superAdmin} dayOffAsk={dayOffAsk} credit={credit}
             mayAskAttendance={mayAskAttendance} attendanceToday={attendanceToday} allowance={allowance} mayAskMission={mayAskMission} missionDays={missionDays} mayAskAdvance={mayAskAdvance}

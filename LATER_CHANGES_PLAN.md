@@ -4573,6 +4573,30 @@ Built by Codex in #505; the owner asked for the fixes on 11 December.
 - **Mockup:** built without one; it's on the list for the mockup review
   after the plan.
 
+### 7.50 Task requests in place of General requests (Decided)
+
+The owner's call on 11 December, reviewing PR 506 (Codex): General requests
+had been sent once and weren't used, so new ones are closed and a request for
+a task takes their place. Existing General requests stay readable.
+
+- **Asking:** whoever holds Create task requests (own) asks for a task: a
+  title, a description, and optionally a client, fees and expected cost.
+- **Deciding:** whoever holds Approve task requests, for their team or the
+  company, can change what was asked, approve it, or reject it with a reason.
+  The person who asked is told either way.
+- **Creating the task:** an approved request waits under Ready to create for
+  whoever may add tasks for it. The task form opens filled in from it; the
+  task is saved and linked to the request at once, so only one task comes of
+  it.
+- **Fees and Expected cost** on every task are for reference only and change
+  no total. Existing tasks start at zero; a transferred task keeps both.
+- **Who holds what when it ships:** Create task requests goes to every role,
+  as anyone could send a General request before. Approve task requests goes
+  to the built-in Admin role only, for the whole company; the owner gives it
+  to any other role in the role editor.
+- **Mockup:** the Task requests pages were built without one; they're on the
+  list for the mockup review once the plan is done.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5939,3 +5963,5 @@ Built by Codex in #505; the owner asked for the fixes on 11 December.
 - **2026-12-11:** §7.49 added, after reviewing #505 (the owner asked): month and year shortcuts in the shared date picker, as #505 built them; its fixed sizes moved into tokens, both What's new lists, and the date picker added to the mockup review list.
 - **2026-12-11:** §7.49 after Codex's review of #531: the arrow, Home, End and Page keys on a calendar's days stop at its first and last allowed day too, as its month arrows do; a key that would leave them does nothing.
 - **2026-12-11:** §7.49 after Codex's second review of #531: where the first allowed day falls mid-month, Tab enters that month's days on it rather than on the 1st, so the arrows can move on from it.
+- **2026-12-11:** §7.50 added (the owner decided, reviewing #506): task requests take the place of General requests, which are closed to new ones; Create task requests goes to every role and Approve task requests to the built-in Admin role only.
+- **2026-12-11:** §7.50 after Codex's review of #532: the Super Admin's task request list follows the company picked in the header, as Requests does. The table's migration keeps #506's name (20270309000000_task_requests): renamed, it ran again on the preview database, which already had it, and Prisma applies a pending migration dated before applied ones as it is.

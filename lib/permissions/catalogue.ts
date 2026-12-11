@@ -135,6 +135,9 @@ export const PERMISSIONS = {
     "requests.review":          { code: 13, module: "REQUESTS", scopes: TEAM_OR_COMPANY, implies: ["requests.view"] },
     "requests.reset_points":    { code: 14, module: "REQUESTS", scopes: COMPANY, implies: ["requests.view"], requires: ["employees.view"] },
 
+    "task_requests.create":     { code: 115, module: "TASKS", scopes: OWN, personal: true },
+    "task_requests.approve":    { code: 116, module: "TASKS", scopes: TEAM_OR_COMPANY },
+
     // --- Tasks -------------------------------------------------------------
     "tasks.view":               { code: 15, module: "TASKS", scopes: TEAM_OR_COMPANY },
     "tasks.create":             { code: 16, module: "TASKS", scopes: TEAM_OR_COMPANY, implies: ["tasks.view"], requires: ["locations.view"], lessWithout: ["clients.view"] },
@@ -485,7 +488,8 @@ export type Permission = keyof typeof PERMISSIONS
 // 27: tasks.revert and obligations.revert (codes 111 and 112, §7.37).
 // 28: client_expenses.record and client_expenses.approve (codes 113 and 114,
 // §7.46), which their own migration gives whoever could do each before.
-export const CATALOGUE_VERSION = 28
+// 29: task_requests.create and task_requests.approve (codes 115 and 116, §7.50).
+export const CATALOGUE_VERSION = 29
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

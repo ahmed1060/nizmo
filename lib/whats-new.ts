@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Task requests take the place of General requests: ask for a task with a title, a description and, if you like, a client, fees and expected cost. Whoever approves can change it, approve it or reject it with a reason, and you're told either way. An approved request opens the task form filled in, and the task links back to it. Every task now shows Fees and Expected cost for reference. General requests already sent stay readable.",
+        ar: "حلّت طلبات المهام محل الطلبات العامة: اطلب مهمة بعنوان ووصف، ويمكن إضافة عميل وأتعاب وتكلفة متوقعة. ويمكن لمن يعتمد الطلب أن يعدّله أو يعتمده أو يرفضه مع ذكر السبب، ويصلك إشعار في الحالتين. ويفتح الطلب المعتمد نموذج المهمة معبّأً، وترتبط المهمة به. وتظهر في كل مهمة الآن الأتعاب والتكلفة المتوقعة للاطلاع فقط. وتبقى الطلبات العامة المرسلة من قبل متاحة للقراءة.",
+    },
+    {
+        on: "2026-12-11",
         en: "The date picker's month and year are buttons: the month opens all twelve months and the year a list of years, so a date far away is a couple of taps. Choosing one only moves the calendar; the date you picked stays.",
         ar: "أصبح الشهر والسنة في منتقي التاريخ زرَّين: يفتح الشهر الشهور الاثني عشر وتفتح السنة قائمة بالسنوات، فيصل التاريخ البعيد بلمستين. واختيار أحدهما يحرّك التقويم فقط، ويبقى التاريخ المختار كما هو.",
     },

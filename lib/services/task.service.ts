@@ -8,6 +8,7 @@ import { roleKindParam } from "@/lib/notice"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { scopesToTeam, assignedToTeamWhere, and } from "@/lib/team-scope"
 import { checkAssignees } from "./assignee-guard"
+import { lockTaskRequest, mayMakeRequestedTask } from "./task-request.service"
 import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
 import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
@@ -167,7 +168,7 @@ export class TaskService {
 
         // A typed location is no more (CLIENTS_PLAN.md §2.3): one is picked,
         // and its text below takes the place of any the request carried.
-        const { assigneeIds, deadline, clientId, locationId, titleEntryId, ...rest } = input
+        const { assigneeIds, deadline, clientId, locationId, titleEntryId, sourceRequestId, fees, expectedCost, ...rest } = input
         const deadlineDate = new Date(deadline)
         if (!locationId) throw new Error("TASK_LOCATION_REQUIRED")
 
@@ -207,6 +208,20 @@ export class TaskService {
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
         return await prisma.$transaction(async (tx) => {
             if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
+            const request = sourceRequestId ? await lockTaskRequest(tx, sourceRequestId) : null
+            if (sourceRequestId) {
+                if (!request || !mayMakeRequestedTask(session.user, request) || request.companyId !== targetCompanyId) {
+                    throw new Error("TASK_REQUEST_NOT_FOUND")
+                }
+                if (request.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
+                if (request.status !== "APPROVED") throw new Error("TASK_REQUEST_NOT_READY")
+                if (resolvedClientId && resolvedClientId !== request.clientId && !can(session.user, "clients.view")) {
+                    throw new Error("TASK_REQUEST_CLIENT")
+                }
+                const people = [...new Set(assigneeIds)]
+                const inCompany = await tx.user.count({ where: { id: { in: people }, companyId: request.companyId } })
+                if (inCompany !== people.length) throw new Error("CROSS_COMPANY_ASSIGNMENT_FORBIDDEN")
+            }
             if (resolvedClientId) await holdClientInUse(tx, resolvedClientId)
             const place = await LocationService.forTask(tx, locationId, { companyId: targetCompanyId, clientId: resolvedClientId })
             // Its title as typed, and the name it was picked as (CLIENTS_PLAN.md §5.5).
@@ -214,6 +229,8 @@ export class TaskService {
             const task = await tx.task.create({
                 data: {
                     ...rest,
+                    fees: fees ?? request?.fees ?? 0,
+                    expectedCost: expectedCost ?? request?.expectedCost ?? 0,
                     titleEntryId: titleEntry,
                     // Its name and map link, as the releases before read them.
                     location: place.text,
@@ -234,6 +251,13 @@ export class TaskService {
                     } : {})
                 }
             })
+
+            if (sourceRequestId) {
+                await tx.taskRequest.update({
+                    where: { id: sourceRequestId },
+                    data: { createdTaskId: task.id, taskCreatedAt: new Date() },
+                })
+            }
 
             // Create notifications
             await tx.notification.createMany({
@@ -945,6 +969,8 @@ export class TaskService {
                         // The same title, picked as the same name (CLIENTS_PLAN.md §5.5).
                         titleEntryId: originalTask.titleEntryId,
                         description: originalTask.description,
+                        fees: originalTask.fees,
+                        expectedCost: originalTask.expectedCost,
                         companyId: originalTask.companyId,
                         assignees: { connect: newAssigneeIds.map((id: string) => ({ id })) },
                         deadline: originalTask.deadline,

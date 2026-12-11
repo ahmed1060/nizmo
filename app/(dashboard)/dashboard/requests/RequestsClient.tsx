@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSWRConfig } from 'swr'
 import Link from 'next/link'
@@ -28,8 +28,8 @@ import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
 import { useArrivals } from '@/components/useArrivals'
 import {
-    Button, Choice, DataList, Details, Dialog, DialogActions, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
-    Row, Rows, RowMenu, SearchInput, Section, Select, StatusBadge, TabLinks, TextArea, TextInput, visibleRow, type Column, type StatusTone,
+    Button, ButtonLink, Choice, DataList, Details, Dialog, DialogActions, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
+    Row, Rows, RowMenu, SearchInput, Section, Select, StatusBadge, TabLinks, visibleRow, type Column, type StatusTone,
 } from '@/components/ui'
 import { AskDayOff, DecideDayOff } from './DayOffDialogs'
 import { ApproveSalaryAdvance, AskSalaryAdvance } from './SalaryAdvanceDialog'
@@ -98,10 +98,6 @@ const NEXT: Record<string, { to: string; label: TranslationKey; icon: typeof Pla
     IN_PROGRESS: { to: 'COMPLETED', label: 'requests_mark_done', icon: CheckIcon },
 }
 
-/** The server's own checks on a new request (lib/validations/request.schema.ts). */
-const TITLE = { min: 3, max: 100 }
-const DETAILS = { min: 10, max: 1000 }
-
 interface RequestsClientProps {
     rows: FeedRow[]
     total: number
@@ -133,10 +129,12 @@ interface RequestsClientProps {
     missionDays?: DayOffDays | null
     /** Whether they may ask for a salary advance: theirs, in a company with Payroll, not an owner (LATER_CHANGES_PLAN.md §7.5, step 3a). */
     mayAskAdvance?: boolean
+    mayAskTask?: boolean
+    showTaskRequests?: boolean
 }
 
 export default function RequestsClient({
-    rows, total, page, totalPages, kinds, tabs, tab, show, superAdmin, dayOffAsk = null, credit = null, mayAskAttendance = false, attendanceToday = null, allowance = null, mayAskMission = false, missionDays = null, mayAskAdvance = false,
+    rows, total, page, totalPages, kinds, tabs, tab, show, superAdmin, dayOffAsk = null, credit = null, mayAskAttendance = false, attendanceToday = null, allowance = null, mayAskMission = false, missionDays = null, mayAskAdvance = false, mayAskTask = false, showTaskRequests = false,
 }: RequestsClientProps) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -471,13 +469,14 @@ export default function RequestsClient({
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: actions },
     ]
 
+    const canAsk = mayAskTask || !!dayOffAsk || mayAskAttendance || mayAskAdvance
     const empty = filtersOn > 0 || query
         ? <EmptyState icon={TrayIcon} title={t('requests_empty_filters')} action={<Button variant="quiet" onClick={resetFilters}>{t('ui_reset_filters')}</Button>} />
         : show === 'done'
             ? <EmptyState icon={TrayIcon} title={t('requests_empty_done')} />
             : review
                 ? <EmptyState icon={TrayIcon} title={t('requests_empty_review')} />
-                : <EmptyState icon={TrayIcon} title={t('requests_empty_mine')} action={<Button icon={PlusIcon} onClick={() => setAsking(true)}>{t('requests_new')}</Button>} />
+                : <EmptyState icon={TrayIcon} title={t('requests_empty_mine')} action={canAsk && <Button icon={PlusIcon} onClick={() => setAsking(true)}>{t('requests_new')}</Button>} />
     // A request has a title; the others, a reason.
     const searchLabel = t(kinds.length > 0 && !kinds.includes('internal') ? 'requests_search_reason' : kinds.some(k => k !== 'internal') ? 'requests_search_any' : 'requests_search')
 
@@ -486,7 +485,10 @@ export default function RequestsClient({
             <PageHeader
                 title={modules.label('requests')}
                 subtitle={t('requests_subtitle')}
-                action={tabs.mine && <Button variant="primary" icon={PlusIcon} onClick={() => setAsking(true)}>{t('requests_new')}</Button>}
+                action={<>
+                    {showTaskRequests && <ButtonLink href={`/dashboard/requests/task-requests${superAdmin && selectedCompanyId ? `?companyId=${encodeURIComponent(selectedCompanyId)}` : ''}`}>{t('task_requests')}</ButtonLink>}
+                    {tabs.mine && canAsk && <Button variant="primary" icon={PlusIcon} onClick={() => setAsking(true)}>{t('requests_new')}</Button>}
+                </>}
             />
 
             {tabs.mine && tabs.review && (
@@ -713,7 +715,7 @@ export default function RequestsClient({
                         onClose={() => setCancelling(null)} onCancelled={() => { setCancelling(null); setViewing(null); refreshed() }} />
                 )}
 
-                <NewRequest open={asking} dayOffAsk={dayOffAsk} today={mayAskAttendance ? attendanceToday : null} mayAskMission={mayAskMission} missionDays={missionDays} mayAskAdvance={mayAskAdvance} onClose={() => setAsking(false)} onAsked={() => {
+                <NewRequest open={asking} mayAskTask={mayAskTask} dayOffAsk={dayOffAsk} today={mayAskAttendance ? attendanceToday : null} mayAskMission={mayAskMission} missionDays={missionDays} mayAskAdvance={mayAskAdvance} onClose={() => setAsking(false)} onAsked={() => {
                     setAsking(false)
                     // Theirs, waiting: where it now is.
                     if (tab === 'mine' && show === 'waiting') refreshed()
@@ -731,116 +733,40 @@ export default function RequestsClient({
  * own (part 3); or a mission, while their policy has missions on
  * (ATTENDANCE_PLAN.md §6.10, PR 283).
  */
-function NewRequest({ open, dayOffAsk, today, mayAskMission, missionDays, mayAskAdvance, onClose, onAsked }: {
+function NewRequest({ open, dayOffAsk, today, mayAskMission, missionDays, mayAskAdvance, mayAskTask, onClose, onAsked }: {
     open: boolean
-    /** For whoever may ask for leave: the days it may be asked for, and their balance. */
     dayOffAsk: { days: DayOffDays; balance: number } | null
     mayAskMission: boolean
-    /** The days a mission may be asked for (LATER_CHANGES_PLAN.md §7.4, 4c). */
     missionDays: DayOffDays | null
-    /** The company's day, for whoever has attendance of their own; null for whoever hasn't. */
     today: string | null
-    /** Whether they may ask for a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3a). */
     mayAskAdvance: boolean
+    mayAskTask: boolean
     onClose: () => void
     onAsked: () => void
 }) {
     const { t } = useLanguage()
-    const [what, setWhat] = useState<RequestKind>('internal')
-    const offered = REQUEST_KINDS.filter(k => k === 'internal' || (k === 'dayOff' && !!dayOffAsk) || ((k === 'permission' || k === 'missingPunch') && today !== null)
+    const [what, setWhat] = useState<string>('')
+    const offered = REQUEST_KINDS.filter(k => (k === 'dayOff' && !!dayOffAsk) || ((k === 'permission' || k === 'missingPunch') && today !== null)
         || (k === 'mission' && mayAskMission && today !== null && missionDays !== null) || (k === 'salaryAdvance' && mayAskAdvance))
-    const close = () => {
-        setWhat('internal')
-        onClose()
-    }
-    const asked = () => {
-        setWhat('internal')
-        onAsked()
-    }
+        .map(k => ({ value: k, label: t(KIND_LABEL[k]) }))
+    const options = mayAskTask ? [{ value: 'task', label: t('task_request') }, ...offered] : offered
+    const selected = options.some(option => option.value === what) ? what : options[0]?.value
+    const close = () => { setWhat(''); onClose() }
+    const asked = () => { setWhat(''); onAsked() }
     return (
         <Dialog open={open} onClose={close} title={t('requests_new')}>
-            {offered.length > 1 && (
-                <Choice legend={t('requests_ask_for')} name="ask-for" value={what} onChange={setWhat}
-                    options={offered.map(k => ({ value: k, label: t(KIND_LABEL[k]) }))} />
+            {options.length > 1 && (
+                <Choice legend={t('requests_ask_for')} name="ask-for" value={selected ?? ''} onChange={setWhat} options={options} />
             )}
-            {what === 'dayOff' && dayOffAsk
-                ? <AskDayOff days={dayOffAsk.days} balance={dayOffAsk.balance} onCancel={close} onAsked={asked} />
-                : what === 'permission' && today
-                    ? <AskPermission today={today} onCancel={close} onAsked={asked} />
-                    : what === 'mission' && today && missionDays
-                        ? <AskMission today={today} days={missionDays} onCancel={close} onAsked={asked} />
-                    : what === 'missingPunch' && today
-                        ? <ReportMissingPunch today={today} onCancel={close} onReported={asked} />
-                    : what === 'salaryAdvance' && mayAskAdvance
-                        ? <AskSalaryAdvance onCancel={close} onAsked={asked} />
-                        : <AskInternal onCancel={close} onAsked={onAsked} />}
-        </Dialog>
-    )
-}
-
-/** An internal request: a title and what it's about. */
-function AskInternal({ onCancel, onAsked }: { onCancel: () => void; onAsked: () => void }) {
-    const { t, locale } = useLanguage()
-    const { showToast } = useToast()
-    const action = useBusyAction()
-    const formId = useId()
-    const [title, setTitle] = useState('')
-    const [details, setDetails] = useState('')
-    const [errors, setErrors] = useState<{ title?: string; details?: string }>({})
-    const num = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
-    const used = (n: number, max: number) => t('ui_characters_used').replace('{used}', num(n)).replace('{max}', num(max))
-
-    const close = () => {
-        setTitle('')
-        setDetails('')
-        setErrors({})
-        onCancel()
-    }
-    const submit = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault()
-        const form = e.currentTarget
-        const found = {
-            title: title.trim().length < TITLE.min ? t('requests_title_short') : undefined,
-            details: details.trim().length < DETAILS.min ? t('requests_details_short') : undefined,
-        }
-        setErrors(found)
-        if (found.title || found.details) {
-            // To the first field that needs fixing, once it's marked.
-            requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
-            return
-        }
-        void action.run('ask', async () => {
-            try {
-                const res = await fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: title.trim(), details: details.trim() }) })
-                if (!res.ok) {
-                    showToast(t('failed_submit_request'), 'error')
-                    return
-                }
-                showToast(t('request_submitted_success'), 'success')
-                setTitle('')
-                setDetails('')
-                setErrors({})
-                onAsked()
-            } catch {
-                showToast(t('error_generic'), 'error')
-            }
-        })
-    }
-
-    return (
-        <form id={formId} className="ui-form" noValidate onSubmit={submit}>
-            <Field label={t('requests_title_label')} hint={used(title.length, TITLE.max)} error={errors.title}>{p => (
-                <TextInput {...p} name="title" autoComplete="off" dir="auto" maxLength={TITLE.max} placeholder={t('requests_title_placeholder')} value={title}
-                    onChange={e => { setTitle(e.target.value); setErrors(x => ({ ...x, title: undefined })) }} />
-            )}</Field>
-            <Field label={t('requests_details_label')} hint={used(details.length, DETAILS.max)} error={errors.details}>{p => (
-                <TextArea {...p} name="details" dir="auto" rows={5} maxLength={DETAILS.max} placeholder={t('requests_details_placeholder')} value={details}
-                    onChange={e => { setDetails(e.target.value); setErrors(x => ({ ...x, details: undefined })) }} />
-            )}</Field>
-            <DialogActions>
+            {selected === 'task' && <DialogActions>
                 <Button onClick={close}>{t('cancel')}</Button>
-                <Button type="submit" variant="primary" disabled={action.running} busy={action.is('ask')}>{t('requests_send')}</Button>
-            </DialogActions>
-        </form>
+                <ButtonLink href="/dashboard/requests/task-requests/new" variant="primary">{t('task_request_new')}</ButtonLink>
+            </DialogActions>}
+            {selected === 'dayOff' && dayOffAsk && <AskDayOff days={dayOffAsk.days} balance={dayOffAsk.balance} onCancel={close} onAsked={asked} />}
+            {selected === 'permission' && today && <AskPermission today={today} onCancel={close} onAsked={asked} />}
+            {selected === 'mission' && today && missionDays && <AskMission today={today} days={missionDays} onCancel={close} onAsked={asked} />}
+            {selected === 'missingPunch' && today && <ReportMissingPunch today={today} onCancel={close} onReported={asked} />}
+            {selected === 'salaryAdvance' && mayAskAdvance && <AskSalaryAdvance onCancel={close} onAsked={asked} />}
+        </Dialog>
     )
 }
