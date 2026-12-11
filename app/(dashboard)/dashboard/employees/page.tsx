@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
     ArrowCounterClockwiseIcon, ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
     LockIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, ShieldIcon, SortAscendingIcon, TrashIcon,
@@ -114,7 +115,9 @@ export default function EmployeesPage() {
     const [role, setRole] = useState('')
     const [team, setTeam] = useState('')
     const [names, setNames] = useState<'' | 'missing'>('')
-    const [sortKey, setSortKey] = useState<SortKey>('name_asc')
+    // Opened from Home's top performers with ?sort=performance_desc (§7.38): that order first.
+    const asked = useSearchParams().get('sort')
+    const [sortKey, setSortKey] = useState<SortKey>(asked && asked in SORTS ? asked as SortKey : 'name_asc')
 
     // Bulk team assignment. A Set rather than an array because the only two
     // operations are "is this one picked" and "toggle it".

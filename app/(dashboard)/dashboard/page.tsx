@@ -199,14 +199,22 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const topPerformers = async (id: string | null | undefined) => {
         const rows = id ? await AppraisalService.top(viewer, id) : []
         if (!rows.length) return null
-        return <Section title={t('appraisal_top')}>
+        // As the approved mockup draws it (§7.38): each one's place, a way to everyone's scores, and what ranks them.
+        const allEmployees = can(viewer, 'employees.view')
+            ? <SectionLink href="/dashboard/employees?sort=performance_desc">{t('appraisal_all_employees')}</SectionLink>
+            : undefined
+        return <Section title={t('appraisal_top')} action={allEmployees}>
             <Rows label={t('appraisal_top')}>
-                {rows.map(row => <Row key={row.id}
+                {rows.map((row, i) => <Row key={row.id}
                     href={row.link ? `/dashboard/employees/${row.id}?mode=view` : undefined}
-                    title={personName(row.name, locale)}
+                    title={<span className="ui-appraisal-ranked">
+                        <span className="ui-appraisal-rank" aria-label={t('appraisal_rank').replace('{rank}', num(i + 1))}>{num(i + 1)}</span>
+                        {personName(row.name, locale)}
+                    </span>}
                     detail={t('appraisal_points_count').replace('{points}', countOf(t, locale, row.points, 'points')).replace('{count}', num(row.count))}
                     end={<strong>{percent(row.points, row.count * 10)}</strong>} />)}
             </Rows>
+            <p className="ui-hint">{t('appraisal_top_note')}</p>
         </Section>
     }
 

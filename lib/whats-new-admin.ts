@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [535],
+        en: "Employee appraisal (§7.38) brought into line with the approved mockup, found in the review of the work Codex built: three tiles with bars on an employee's page, unrated work counted per type, recent work with work not rated yet among it, and Home's top 3 numbered with an All employees link to Employees sorted by performance. No data or permission changes.",
+        ar: "مطابقة تقييم أداء الموظفين (§٧٫٣٨) للتصميم المعتمد، بعد مراجعة ما بناه Codex: ثلاث بطاقات بأشرطة على صفحة الموظف، وعدّ ما لم يُقيَّم لكل نوع، وأحدث الأعمال ومعها ما لم يُقيَّم بعد، وترقيم الثلاثة الأعلى في الرئيسية مع رابط إلى الموظفين مرتّبين بالأداء. دون تغيير في البيانات أو الصلاحيات.",
+    },
+    {
+        on: "2026-12-11",
         prs: [534],
         en: "Pick a client's responsible accountant (§7.43): clients.pick_accountant (code 120), apart from clients.edit. Its migration gives it to every role and role template holding clients.edit, at that scope, so nobody loses the picker. /api/clients/accountant now asks for it, and returns who's picked and whether the client is archived.",
         ar: "اختيار المحاسب المسؤول عن العميل (§٧٫٤٣): صلاحية clients.pick_accountant (رقم ١٢٠)، مستقلة عن clients.edit. ويعطيها ترحيلها لكل دور وقالب يملك clients.edit، بالنطاق نفسه، فلا يفقد أحد الاختيار. وأصبح /api/clients/accountant يطلبها، ويعيد المحاسب المختار وما إذا كان العميل مؤرشفًا.",
