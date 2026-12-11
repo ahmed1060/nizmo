@@ -4597,6 +4597,38 @@ a task takes their place. Existing General requests stay readable.
 - **Mockup:** the Task requests pages were built without one; they're on the
   list for the mockup review once the plan is done.
 
+### 7.51 Cash accounts and Hold custody (Decided)
+
+The owner's call on 11 December, reviewing PR 507 (Codex), with the mockup
+approved the same day: custody is paid from somewhere, and only people whose
+role may hold custody are given it.
+
+- **Cash accounts:** a company keeps cash accounts (petty cash, a bank, a
+  safe), each with its balance, the roles that may use it, and every movement:
+  an opening balance, top-ups, adjustments, custody paid from it and
+  reversals. Whoever holds Manage cash accounts adds accounts, tops them up,
+  adjusts them, reverses a transfer and chooses who uses each one.
+- **Pay from:** Give custody asks where the money comes from: a cash account
+  the giver's role may use (with Use cash accounts), or the giver's own
+  running custody. A transfer from an account needs a note of what it's for.
+  The form shows what's left after it; a source can go below zero, with a
+  warning first.
+- **Hold custody** (a permission of its own, for one's own): only someone
+  whose role has it can be given custody, and only a giver whose role has it
+  can give from their own custody. Without it, a person never holds custody.
+- **Reversing** a transfer from an account puts the amount back in the
+  account and takes it from what the person holds, for a task or client
+  first, then running custody. It's refused if they no longer hold all of it:
+  a balance below zero means the company owes them (§7.42), which a reversal
+  must not invent.
+- **Kept from before:** the check that a giver may give custody to that
+  person, §7.42's rules for custody below zero and settling it, and §7.42's
+  switch for custody for a task or a client.
+- **Who holds what when it ships:** Hold custody goes to every role, so
+  nobody loses custody they could be given before. Use and Manage cash
+  accounts go to the built-in Admin role only, for the whole company; the
+  owner gives them to any other role in the role editor.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5965,3 +5997,4 @@ a task takes their place. Existing General requests stay readable.
 - **2026-12-11:** §7.49 after Codex's second review of #531: where the first allowed day falls mid-month, Tab enters that month's days on it rather than on the 1st, so the arrows can move on from it.
 - **2026-12-11:** §7.50 added (the owner decided, reviewing #506): task requests take the place of General requests, which are closed to new ones; Create task requests goes to every role and Approve task requests to the built-in Admin role only.
 - **2026-12-11:** §7.50 after Codex's review of #532: the Super Admin's task request list follows the company picked in the header, as Requests does. The table's migration keeps #506's name (20270309000000_task_requests): renamed, it ran again on the preview database, which already had it, and Prisma applies a pending migration dated before applied ones as it is.
+- **2026-12-11:** §7.51 added (the owner decided, reviewing #507, mockup approved): cash accounts custody is paid from, a giver's own custody as a source, and Hold custody, which every role gets when it ships; the cash account permissions go to the built-in Admin role only.
