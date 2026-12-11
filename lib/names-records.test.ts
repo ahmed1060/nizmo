@@ -122,6 +122,15 @@ describe("the records list", () => {
         expect(times(await list("en"), "<bdi>Al Noor Trading</bdi>")).toBe(2)
     })
 
+    it("opens the dashboard's reminder window for the linked company and explains today's expiry", async () => {
+        state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-08", daysToExpiry: 0 }], total: 1, totalPages: 1 } } }
+        const { default: RecordsList } = await import("@/components/records/RecordsList")
+        const props = { initialExpiry: "alert-soon" as const, linkedCompanyId: "c1" }
+        expect(render(h(RecordsList, props), "en")).toContain(en.records_expires_today)
+        expect(render(h(RecordsList, props), "ar")).toContain(ar.records_expires_today)
+        expect(state.keys).toContain("/api/records?page=1&limit=20&expiry=alert-soon&companyId=c1")
+    })
+
     it("and who added it", async () => {
         expect(times(await list("ar"), "هناء سعد")).toBe(2)
         expect(times(await list("en"), "Hana Saad")).toBe(2)

@@ -17,7 +17,7 @@
  * of the address, and left in, the page went on preferring it and put that
  * company back after another tab picked a different one (review on PR 148).
  */
-export const LINKED_PAGES = ['/dashboard/attendance']
+export const LINKED_PAGES = ['/dashboard/attendance', '/dashboard/records']
 
 export function companyLinkToFollow({ pathname, linked, known, leftBehind }: {
     pathname: string

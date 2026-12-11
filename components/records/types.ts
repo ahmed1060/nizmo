@@ -13,6 +13,7 @@ export type RecordItem = {
     expiryDate: string | null
     /** Worked out by the server, against the same day its filter uses. */
     expiry: ExpiryState | null
+    daysToExpiry?: number
     reminderDays: number | null
     createdAt: string
     lastEditedAt: string | null

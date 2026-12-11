@@ -6,7 +6,7 @@ import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
 import type { Permission } from "@/lib/permissions/catalogue"
-import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryState } from "@/lib/record-expiry"
+import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
 import { ownFilePath, parseRecordFiles, storeRecordFiles, type RecordFile } from "@/lib/record-files"
 import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
@@ -81,6 +81,7 @@ export type RecordRow = {
     files: RecordFile[]
     expiryDate: string | null
     expiry: ExpiryState | null
+    daysToExpiry?: number
     reminderDays: number | null
     createdAt: Date
     lastEditedAt: Date | null
@@ -284,11 +285,59 @@ export type RecordListQuery = {
     sectionId?: string | null
     search?: string | null
     expiry?: ExpiryState | null
+    expiryAlert?: ExpiryAlertFilter
     page: number
     limit: number
 }
 
+/** Distances from each active client's local day, shared by counts and linked lists. */
+function expiryAlertRows(
+    companyId: string | null,
+    days: { timezone: string | null; today: string }[],
+    query: Pick<RecordListQuery, "clientId" | "sectionId" | "search"> = {},
+) {
+    const localDays = Prisma.join(days.map(({ timezone, today }) => Prisma.sql`(${timezone}::text, ${today}::date)`))
+    const search = query.search?.trim()
+    const pattern = search ? `%${likeText(search)}%` : null
+    return Prisma.sql`
+        SELECT n.id, n."expiryDate", n."createdAt",
+            n."expiryDate"::date - d.today AS "daysLeft",
+            COALESCE(n."reminderDays", 0) AS "reminderDays"
+        FROM "ClientNote" n
+        JOIN "ClientSection" s ON s.id = n."sectionId"
+        JOIN "Client" c ON c.id = s."clientId"
+        JOIN "Company" co ON co.id = c."companyId"
+        JOIN (VALUES ${localDays}) AS d(zone, today) ON (d.zone IS NULL OR co.timezone = d.zone)
+        WHERE c."archivedAt" IS NULL AND n."expiryDate" IS NOT NULL
+            ${companyId ? Prisma.sql`AND c."companyId" = ${companyId}` : Prisma.empty}
+            ${query.clientId ? Prisma.sql`AND c.id = ${query.clientId}` : Prisma.empty}
+            ${query.sectionId ? Prisma.sql`AND s.id = ${query.sectionId}` : Prisma.empty}
+            ${pattern ? Prisma.sql`AND (n.content ILIKE ${pattern} OR s.title ILIKE ${pattern}
+                OR c.name ILIKE ${pattern} OR c."nameAr" ILIKE ${pattern})` : Prisma.empty}
+    `
+}
+
+const upcomingExpiry = Prisma.sql`"daysLeft" BETWEEN 0 AND "reminderDays"`
+
 export class RecordService {
+    static async expiryAlertCounts(session: Session, selectedCompany?: string | null) {
+        const sa = isSuperAdmin(session)
+        const companyId = (sa ? selectedCompany : session.user.companyId) ?? null
+        if (!sa && (!companyId || !can(session.user, "records.view", { companyId }))) {
+            throw new Error("RECORD_FORBIDDEN")
+        }
+        const days = companyId
+            ? [{ timezone: null, today: await companyToday(companyId) }]
+            : await companyDays()
+        if (!days.length) return { soon: 0, expired: 0 }
+        const [counts] = await prisma.$queryRaw<{ soon: number; expired: number }[]>`
+            SELECT COUNT(*) FILTER (WHERE ${upcomingExpiry})::int AS soon,
+                COUNT(*) FILTER (WHERE "daysLeft" < 0)::int AS expired
+            FROM (${expiryAlertRows(companyId, days)}) AS records
+        `
+        return counts
+    }
+
     /**
      * Records across the company's clients, or one client's: newest first, or
      * soonest to expire when filtered by expiry. The search finds a record by
@@ -304,6 +353,47 @@ export class RecordService {
         const days = companyId ? null : await companyDays()
         const zone = companyId ? await companyZone(companyId) : null
         const today = companyId ? recordsToday(zone) : recordsToday()
+        if (query.expiryAlert) {
+            const localDays = days ?? [{ timezone: null, today }]
+            const dayEnd = dayEndsAt(days ? days.map(d => d.timezone) : [zone])
+            if (!localDays.length) return { data: [] as RecordRow[], total: 0, today, dayEndsAt: dayEnd }
+            const expired = query.expiryAlert === "alert-expired"
+            const predicate = expired ? Prisma.sql`"daysLeft" < 0` : upcomingExpiry
+            const order = expired ? Prisma.sql`DESC` : Prisma.sql`ASC`
+            const result = await prisma.$transaction(async tx => {
+                const [summary] = await tx.$queryRaw<{
+                    total: number
+                    page: { id: string; daysLeft: number }[]
+                }[]>`
+                    WITH matching AS (
+                        SELECT * FROM (${expiryAlertRows(companyId ?? null, localDays, query)}) AS records
+                        WHERE ${predicate}
+                    )
+                    SELECT (SELECT COUNT(*)::int FROM matching) AS total,
+                        COALESCE((SELECT json_agg(p ORDER BY p."expiryDate" ${order}, p."createdAt" DESC, p.id)
+                        FROM (
+                            SELECT id, "daysLeft", "expiryDate", "createdAt" FROM matching
+                            ORDER BY "expiryDate" ${order}, "createdAt" DESC, id
+                            OFFSET ${(query.page - 1) * query.limit} LIMIT ${query.limit}
+                        ) p), '[]'::json) AS page
+                `
+                const records = await tx.clientRecord.findMany({
+                    where: { id: { in: summary.page.map(row => row.id) } },
+                    select: ROW(sa && !companyId),
+                })
+                const byId = new Map(records.map(record => [record.id, record]))
+                const data = summary.page.flatMap(({ id, daysLeft }) => {
+                    const row = byId.get(id)
+                    return row ? [{
+                        ...shape(row, today),
+                        expiry: expired ? "expired" as const : "soon" as const,
+                        daysToExpiry: daysLeft,
+                    }] : []
+                })
+                return { data, total: summary.total }
+            }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
+            return { ...result, today, dayEndsAt: dayEnd }
+        }
         const trimmed = query.search?.trim()
         const search = trimmed ? likeText(trimmed) : ""
         const where: Prisma.ClientRecordWhereInput = {

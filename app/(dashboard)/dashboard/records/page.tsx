@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { isExpiryAlertFilter } from '@/lib/record-expiry'
 import { useSession } from 'next-auth/react'
 import { PlusIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
@@ -16,6 +18,9 @@ import { useCan } from '@/lib/useCan'
  * it's for in the same form, and the record is added without leaving.
  */
 export default function RecordsPage() {
+    const params = useSearchParams()
+    const expiry = params?.get('expiry') ?? null
+    const initialExpiry = isExpiryAlertFilter(expiry) ? expiry : undefined
     const { t } = useLanguage()
     const modules = useModules()
     const { data: session } = useSession()
@@ -32,7 +37,9 @@ export default function RecordsPage() {
                 subtitle={t('records_subtitle')}
                 action={can('records.contribute') && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('records_add')}</Button>}
             />
-            <RecordsList adding={adding && can('records.contribute')} onAddingChange={setAdding} />
+            <RecordsList key={initialExpiry} initialExpiry={initialExpiry}
+                linkedCompanyId={initialExpiry ? params?.get('companyId') : undefined}
+                adding={adding && can('records.contribute')} onAddingChange={setAdding} />
         </Page>
     )
 }

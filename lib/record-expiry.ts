@@ -13,6 +13,11 @@
 export const EXPIRES_SOON_DAYS = 30
 
 export type ExpiryState = "expired" | "soon"
+export type ExpiryAlertFilter = "alert-soon" | "alert-expired"
+
+export function isExpiryAlertFilter(value: string | null): value is ExpiryAlertFilter {
+    return value === "alert-soon" || value === "alert-expired"
+}
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 

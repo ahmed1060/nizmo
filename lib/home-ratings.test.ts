@@ -34,6 +34,7 @@ vi.mock("@/lib/services/rating.service", () => ({
 }))
 vi.mock("@/lib/prisma", () => ({
     prisma: {
+        $queryRaw: async () => [{ soon: 0, expired: 0 }],
         task: { groupBy: async () => [], findMany: async () => [] },
         salaryRecord: { aggregate: async () => ({ _sum: { bonusDays: 0, deductions: 0 } }), findUnique: async () => null },
         dayOffRequest: { count: async () => 0, findFirst: async () => null },

@@ -65,7 +65,8 @@ describe("editing a record from the Records page", () => {
     it("closes, as do viewing and deleting one, when a Super Admin picks another company", () => {
         // Each holds a record of the company before, which Save or Delete would still act on.
         const LIST = readFileSync("components/records/RecordsList.tsx", "utf8")
-        expect(LIST).toContain("const scope = clientId ?? selectedCompanyId")
+        expect(LIST).toContain("const companyId = linkedCompanyId || selectedCompanyId")
+        expect(LIST).toContain("const scope = clientId ?? companyId")
         expect(LIST).toContain("useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })")
     })
 
