@@ -1,4 +1,5 @@
 import { loggedAs } from "@/lib/client-session"
+import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
@@ -690,12 +691,19 @@ export class TaskService {
 
         return await prisma.$transaction(async (tx) => {
             if (status !== 'REJECTED') await lockRatingApproval(tx, "TASK", id)
+            const seed = await tx.task.findUnique({ where: { id }, select: { companyId: true } })
+            if (!seed) throw new Error("TASK_NOT_FOUND")
+            const inCompany = seed.companyId
+            if (userRole !== "SUPER_ADMIN" && inCompany !== session.user.companyId) throw new Error("ACCESS_DENIED")
+            const { autoReimburseNewTaskCosts, taskReimbursementMethod } = await import("./task-cost-automatic-payment")
+            const automaticMethod = inCompany ? await taskReimbursementMethod(tx, inCompany) : null
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
                 select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
+            if (oldTask.companyId !== inCompany && oldTask.companyId !== null) throw new Error("PAYMENT_LIST_CHANGED")
             // Waiting for its rating, or rated, it's decided: what's left is the rating (LATER_CHANGES_PLAN.md §7.6).
             if (oldTask.status === 'AWAITING_RATING' || oldTask.completedUnratedAt || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
             // Rated, it stays decided when its payment is marked pending again and
@@ -750,6 +758,13 @@ export class TaskService {
             // Approved, what anyone still holds for it in cash advances joins
             // their running balance (CLIENTS_PLAN.md §7.9). Rejected, it
             // stays: the task can be handed in again.
+            if (automaticMethod === "CUSTODY" && !isReviewed(oldTask.status)) {
+                const holders = await tx.cashAdvanceEntry.findMany({
+                    where: { forTaskId: id }, select: { userId: true }, distinct: ["userId"],
+                })
+                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
+                for (const personId of people) await CashAdvanceService.lockPerson(tx, personId)
+            }
             if (approving && oldTask.companyId) {
                 await CashAdvanceService.movePart(tx, oldTask.companyId, { taskId: id, clientId: null }, "TASK_APPROVED", { id: userId, name: session.user.name, role: userRole })
             }
@@ -773,8 +788,12 @@ export class TaskService {
             // rating card ("Handed in late", LATER_CHANGES_PLAN.md §7.34, 34a-3),
             // not flagged in its log on approving.
 
+            if (!isReviewed(oldTask.status) && Number(oldTask.totalCost) > 0) {
+                await autoReimburseNewTaskCosts(tx, id, automaticMethod, { id: userId, name: session.user.name, role: userRole })
+                return tx.task.findUniqueOrThrow({ where: { id }, include: { assignees: { select: { id: true } } } })
+            }
             return task
-        })
+        }, { timeout: 120_000 })
     }
 
     /**
@@ -1202,6 +1221,10 @@ export class TaskService {
         if (paymentStatus !== 'PAID' && paymentStatus !== 'PENDING_PAYMENT') throw new Error("INVALID_PAYMENT_STATUS")
 
         return await prisma.$transaction(async (tx) => {
+            const seed = await tx.task.findUnique({ where: { id }, select: { companyId: true } })
+            if (!seed) throw new Error("TASK_NOT_FOUND")
+            if (userRole !== "SUPER_ADMIN" && seed.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
+            if (paymentStatus === "PAID" && seed.companyId) await assertConfiguredReimbursementMethods(tx, [seed.companyId], ["CASH"])
             // Held first, as Mark all as paid and rating hold it: a rating given
             // meanwhile is finished before its count is read, so paying again
             // doesn't send rated work back to waiting (review on PR 457).
@@ -1211,6 +1234,7 @@ export class TaskService {
                 include: { assignees: { select: { id: true, companyId: true, teamLeaderId: true } } }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
+            if (task.companyId !== seed.companyId) throw new Error("PAYMENT_LIST_CHANGED")
 
             // Security: Company Isolation
             if (userRole !== 'SUPER_ADMIN') {
@@ -1638,6 +1662,14 @@ export class TaskService {
         const userRole = session.user.role
 
         return await prisma.$transaction(async (tx) => {
+            const whereClause: Prisma.TaskWhereInput = { id: { in: taskIds }, paymentStatus: "PENDING_PAYMENT" }
+            if (userRole !== "SUPER_ADMIN") whereClause.companyId = session.user.companyId
+            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, assignedToTeamWhere(userId))
+
+            const before = await tx.task.findMany({ where: whereClause, select: { id: true, companyId: true } })
+            const companyOf = new Map(before.map(task => [task.id, task.companyId]))
+            const companies = [...new Set(before.flatMap(task => task.companyId ? [task.companyId] : []))].sort()
+            await assertConfiguredReimbursementMethods(tx, companies, ["CASH"])
             // Held, in one order, until this commits: a share paid or a cost
             // added meanwhile is read here, not overwritten with what was
             // read before it.
@@ -1647,23 +1679,12 @@ export class TaskService {
                 if (snapshotOf(held, memberId).digest !== confirmed) throw new Error("PAYMENT_LIST_CHANGED")
             }
 
-            const whereClause: any = {
-                id: { in: taskIds },
-                paymentStatus: 'PENDING_PAYMENT'
-            }
-
-            // Security: Company Isolation
-            if (userRole !== 'SUPER_ADMIN') {
-                whereClause.companyId = (session.user as any).companyId
-            }
-            // And a team-scoped payer's team, whatever ids they were handed.
-            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, assignedToTeamWhere(userId))
-
             const tasks = await tx.task.findMany({
                 where: whereClause,
                 select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
+            if ((tasks as unknown as { id: string; companyId: string | null }[]).some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
             if (tasks.length !== taskIds.length && userRole !== 'SUPER_ADMIN') {
                 throw new Error("SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED")
             }

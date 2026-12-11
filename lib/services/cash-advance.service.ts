@@ -358,7 +358,7 @@ export class CashAdvanceService {
             // Nobody gives or settles their own (§7.8): can() refuses it.
             canGive: can(user, "cash_advances.give", target),
             // What they're owed, offered at hand-over (§7.3).
-            owed: person.id !== user.id ? await owedTo(user, person.id) : null,
+            owed: person.id !== user.id ? await owedTo(user, person.id, person.companyId) : null,
         }
     }
 

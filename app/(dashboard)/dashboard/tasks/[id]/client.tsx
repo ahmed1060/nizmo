@@ -129,7 +129,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const [task, setTask] = useState(initialTask)
     const reimbursements = (task.costs ?? []).filter((cost: { reimbursement?: unknown }) => Boolean(cost.reimbursement))
     const hasReimbursements = reimbursements.length > 0
-    const blockedPayment = hasReimbursements && (task.paymentStatus === 'PAID' ||
+    const cashAllowed = !task.company?.reimbursementMethods?.length || task.company.reimbursementMethods.includes("CASH")
+    const blockedPayment = (!cashAllowed && task.paymentStatus === 'PENDING_PAYMENT') ||
+        hasReimbursements && (task.paymentStatus === 'PAID' ||
         reimbursements.some((cost: { authorId: string }) => getMemberPaymentStatus(task)[cost.authorId] !== 'PAID'))
     const hasPaidCosts = hasReimbursements || task.paymentStatus === 'PAID' || Object.values(getMemberPaymentStatus(task) ?? {}).includes('PAID')
 

@@ -4,7 +4,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
-import { PAY_BACK_CLOSED, payBackPart, payBackReady, payBackStep, payOfferOf, type ExpenseRow, type PayBackWay } from '@/lib/expenses'
+import { PAY_BACK_CLOSED, payBackPart, payBackReady, payBackStep, payBackWayOffered, payOfferOf, type ExpenseRow, type PayBackWay } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -67,6 +67,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
     const amount = Number(expense?.amount ?? 0)
     const part = payBackPart(state, amount)
     const ready = payBackReady(state, amount)
+    const cash = !!offer && payBackWayOffered(offer, 'CASH')
     const rest = part === null ? null : Math.round((amount - part) * 100) / 100
     const first = (name: string) => name.split(' ')[0] || name
     const month = offer?.payslip ? payslipMonthName(offer.payslip, locale) : null
@@ -122,6 +123,8 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                         </div>
                         : !offer
                         ? <p className="ui-hint" role="status">{t('expenses_pay_loading')}</p>
+                        : offer.methods?.length === 0
+                        ? <p className="ui-hint" role="alert">{t('costs_pay_method_unavailable')}</p>
                         : <>
                             <Choice<Way>
                                 legend={t('expenses_pay_how')}
@@ -130,7 +133,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                                 onChange={w => dispatch({ type: 'way', way: w })}
                                 options={[
                                     ...(offer.custody ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
-                                    { value: 'CASH' as const, label: t('expenses_pay_way_CASH') },
+                                    ...(cash ? [{ value: 'CASH' as const, label: t('expenses_pay_way_CASH') }] : []),
                                     ...(offer.payslip ? [{ value: 'PAYSLIP' as const, label: t('expenses_pay_way_PAYSLIP') }] : []),
                                 ]}
                                 hint={way === 'CUSTODY'
@@ -141,14 +144,14 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
                             />
                             {way === 'CUSTODY' && (
                                 <div className="ui-field-row ui-field-row-top">
-                                    <Field label={t('expenses_pay_from_custody')} hint={t('expenses_pay_custody_hint')}
+                                    {cash && <Field label={t('expenses_pay_from_custody')} hint={t('expenses_pay_custody_hint')}
                                         error={typed && part === null ? t('expenses_err_custody_invalid') : undefined}>{p => (
                                         <TextInput {...p} name="fromCustody" autoComplete="off" inputMode="decimal" value={typed} onChange={e => dispatch({ type: 'typed', typed: e.target.value })} />
-                                    )}</Field>
-                                    <div className="ui-field">
+                                    )}</Field>}
+                                    {cash && <div className="ui-field">
                                         <span className="ui-label">{t('expenses_pay_rest_cash')}</span>
                                         <strong className="ui-num" aria-live="polite">{rest === null ? '—' : money(rest)}</strong>
-                                    </div>
+                                    </div>}
                                     {part !== null && <div className="ui-field">
                                         <span className="ui-label">{t('advances_balance_after')}</span>
                                         <strong className="ui-num" aria-live="polite">{money(offer.held - part)}</strong>

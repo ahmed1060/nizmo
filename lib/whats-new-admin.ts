@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [501, 526],
+        en: "Reimbursement methods (§7.42): Company.reimbursementMethods (ExpensePayWay[], empty = manual with every eligible way), Expense/TaskCost.automaticPaymentFailure, and TaskCost.payableAt, filled for costs already payable so they're never paid automatically. One method other than cash pays new task costs on review. Only CASH, CUSTODY and PAYSLIP are read from the column.",
+        ar: "طرق الردّ (§٧٫٤٢): Company.reimbursementMethods (ExpensePayWay[]، والفارغ يعني يدويًّا بكل الطرق المتاحة)، وExpense/TaskCost.automaticPaymentFailure، وTaskCost.payableAt المملوء للتكاليف المستحقة من قبل فلا تُردّ آليًّا أبدًا. طريقة واحدة غير النقد تردّ تكاليف المهام الجديدة عند المراجعة. لا يُقرأ من العمود إلا CASH وCUSTODY وPAYSLIP.",
+    },
+    {
+        on: "2026-12-11",
         prs: [525],
         en: "Final settlement month fix: the preview took its month from the instant after the last working day, so a month's last day settled the month after, earning nothing and recovering no debt (the net it caps recovery at was 0). previewSettlement, SettlementService.preview and EmploymentService.previewSettlement now read the last working day's month. No migration.",
         ar: "تصحيح شهر التسوية النهائية: كانت المعاينة تأخذ شهرها من اللحظة التالية لآخر يوم عمل، فكان آخر يوم في الشهر يُسوّى على الشهر التالي، فلا يُستحق شيء ولا يُسترد دين (إذ يُحدّ الاسترداد بالصافي وكان ٠). أصبحت previewSettlement وSettlementService.preview وEmploymentService.previewSettlement تقرأ شهر آخر يوم عمل. لا ترحيل لقاعدة البيانات.",

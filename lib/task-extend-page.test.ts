@@ -101,7 +101,7 @@ describe("Extend deadline on a task's page", () => {
         expect(client).toContain("{mayExtendThis && extending && (")
         expect(client).toContain("<ExtendDeadlineDialog item={task} endpoint={() => `/api/tasks/${task.id}/extend`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}")
         const server = read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")
-        expect(server).toContain("company: { select: { costNamesFromListOnly: true, timezone: true } },")
+        expect(server).toContain("company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },")
     })
 
     it("reads the deadline as set, then \"extended to\" its extension, and goes by the extension for overdue", async () => {

@@ -1,3 +1,4 @@
+import type { PayBackWay } from "@/lib/expenses"
 import type { PayrollMonthOf } from "@/lib/expense-payslip"
 
 /** The Costs page's filters, as its address carries them. */
@@ -27,5 +28,5 @@ export type TaskCostPaymentPreview = {
     total: number
     unresolvedCount: number
     rows: { costId: string; title: string; description: string | null; amount: number; userId: string; recipient: string }[]
-    offers: { userId: string; running: number | null; payslip: PayrollMonthOf | null }[]
+    offers: { userId: string; running: number | null; payslip: PayrollMonthOf | null; methods: PayBackWay[] }[]
 }

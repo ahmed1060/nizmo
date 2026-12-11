@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Settings can now choose how costs and expenses are paid back: in cash, from running custody, on the next payslip, or any of them. Choosing only custody or only the payslip pays new task costs that way as soon as the task is reviewed, and says why when it can't.",
+        ar: "أصبح بالإمكان من الإعدادات اختيار طريقة ردّ التكاليف والمصروفات: نقدًا، أو من العهدة الجارية، أو في قسيمة الراتب التالية، أو أيّها. وعند اختيار العهدة وحدها أو القسيمة وحدها تُردّ تكاليف المهام الجديدة بها فور مراجعة المهمة، مع بيان السبب إن تعذّر ذلك.",
+    },
+    {
+        on: "2026-12-11",
         en: "Someone whose last working day is the last day of a month now has that month's salary on their final settlement, and what they owe is taken from it, as for any other day.",
         ar: "من يكون آخر يوم عمل له هو آخر يوم في الشهر يُحسب له الآن راتب ذلك الشهر في التسوية النهائية، ويُخصم منها ما عليه، كما في أي يوم آخر.",
     },
