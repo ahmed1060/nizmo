@@ -4556,6 +4556,23 @@ Asked for by the owner on 11 December, after #504 (§7.47).
   ending is refused and End contract works it out again, as for payroll
   deductions.
 
+### 7.49 Month and year shortcuts in the date picker (Decided)
+
+Built by Codex in #505; the owner asked for the fixes on 11 December.
+
+**Decided:**
+- **The calendar's title is two buttons:** the month opens a grid of the
+  twelve months, the year a list of the years around it, with earlier and
+  later pages for the rest. The arrows still step a month at a time.
+- **Moving, not choosing:** picking a month or a year only shows it; the
+  date picked, or a range half chosen, stays as it was.
+- **Limits hold:** months and years outside a field's earliest and latest
+  dates can't be picked, and the arrows stop at them.
+- **Everywhere the shared calendar is used:** one date, a range, and a date
+  and time.
+- **Mockup:** built without one; it's on the list for the mockup review
+  after the plan.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -5919,3 +5936,4 @@ Asked for by the owner on 11 December, after #504 (§7.47).
 - **2026-12-11:** §7.47 added, after reviewing #504 (the owner asked): bonuses and deductions in days or a fixed EGP amount, as #504 built them; the amount type as radio buttons; every notice's numbers in Arabic digits in Arabic; both What's new lists. A final settlement taking the month's bonuses and deductions follows in its own PR.
 - **2026-12-11:** §7.48 added (the owner asked, under #504): a final settlement takes the leaving month's bonuses and deductions, in days or EGP, as its payslip would, set against what that payslip paid; each is a line on End contract, the statement and its email, and ending is refused if they changed meanwhile.
 - **2026-12-11:** §7.48 after Codex's review of #530: what the month's paid payslip already carried as a debt is given back, as far as the month's deductions made it, so it isn't owed twice; an owner's month ignores its adjustments when ending too; every adjustment, a task penalty or a day off taken from salary included, takes the month's payroll lock, so none slips past a settlement.
+- **2026-12-11:** §7.49 added, after reviewing #505 (the owner asked): month and year shortcuts in the shared date picker, as #505 built them; its fixed sizes moved into tokens, both What's new lists, and the date picker added to the mockup review list.
