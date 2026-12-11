@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [525],
+        en: "Final settlement month fix: the preview took its month from the instant after the last working day, so a month's last day settled the month after, earning nothing and recovering no debt (the net it caps recovery at was 0). previewSettlement, SettlementService.preview and EmploymentService.previewSettlement now read the last working day's month. No migration.",
+        ar: "تصحيح شهر التسوية النهائية: كانت المعاينة تأخذ شهرها من اللحظة التالية لآخر يوم عمل، فكان آخر يوم في الشهر يُسوّى على الشهر التالي، فلا يُستحق شيء ولا يُسترد دين (إذ يُحدّ الاسترداد بالصافي وكان ٠). أصبحت previewSettlement وSettlementService.preview وEmploymentService.previewSettlement تقرأ شهر آخر يوم عمل. لا ترحيل لقاعدة البيانات.",
+    },
+    {
+        on: "2026-12-11",
         prs: [500],
         en: "Employee costs paid back one by one (§7.42): Expense.taskCostId, unique and optional, links a pay-back to its task cost, with a live costs signal on insert and update. Cash and custody receipts cover only the costs they name; a payslip one is marked paid with its payroll. Whole-share payment controls are refused once a cost was paid back or queued (TASK_COST_PAYMENT_RECORDED), and so is Return to In progress. My costs' still-to-be-paid-back total leaves out a cost paid back on its own. One additive migration.",
         ar: "ردّ تكاليف الموظفين واحدةً واحدة (§٧٫٤٢): Expense.taskCostId، فريد واختياري، يربط الردّ بتكلفة مهمته، مع إشارة تحديث حيّة للتكاليف عند الإضافة والتعديل. إيصالات النقد والعهدة تغطي التكاليف المسمّاة فيها وحدها، وما في قسيمة الراتب يُعلَّم مدفوعًا مع مسيرها. وتُرفض أدوات دفع الحصة كاملة بعد ردّ تكلفة أو إدراجها (TASK_COST_PAYMENT_RECORDED)، وكذلك الإعادة إلى قيد التنفيذ. ومجموع «لم يُرد بعد» في تكاليفي يستثني ما رُدّ على حدة. ترحيل واحد إضافي.",

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-11",
+        en: "Someone whose last working day is the last day of a month now has that month's salary on their final settlement, and what they owe is taken from it, as for any other day.",
+        ar: "من يكون آخر يوم عمل له هو آخر يوم في الشهر يُحسب له الآن راتب ذلك الشهر في التسوية النهائية، ويُخصم منها ما عليه، كما في أي يوم آخر.",
+    },
+    {
+        on: "2026-12-11",
         en: "Employee costs can be paid back one by one: Pay back beside each cost, in cash, from running custody or on the next payslip. Paying several at once first shows the exact costs and totals for each person.",
         ar: "يمكن ردّ تكاليف الموظفين واحدةً واحدة: «ردّ» بجانب كل تكلفة، نقدًا أو من العهدة الجارية أو في قسيمة الراتب التالية. وعند ردّ عدة تكاليف معًا تظهر أولًا التكاليف والمجاميع بدقة لكل شخص.",
     },

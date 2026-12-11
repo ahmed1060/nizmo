@@ -84,12 +84,14 @@ describe("a final settlement's payroll deductions", () => {
     })
 
     it("takes none, and owes nothing back, for days not worked", () => {
-        // Leaving on the last day of September settles nothing in October.
-        const p = previewSettlement({ events: [HIRED], rates, endsAt: local(2026, 10, 1), timeZone: CAIRO, payrollDeductions: RULES })
+        // Hired after the date chosen, so no day of the month is worked. (Leaving on a month's last day settles
+        // that month, its days worked and all, LATER_CHANGES_PLAN.md §7.42.)
+        const later: EmploymentEventRow = { type: "HIRED", effectiveFrom: local(2026, 10, 1), createdAt: new Date(0) }
+        const p = previewSettlement({ events: [later], rates, endsAt: local(2026, 9, 21), timeZone: CAIRO, payrollDeductions: RULES })
         expect(p.daysWorked).toBe(0)
         expect(p.payrollDeductions).toEqual([])
         // Only the percentages of attendance after the close, then: no fixed amount for no days.
-        const after = previewSettlement({ events: [HIRED], rates, endsAt: local(2026, 10, 1), timeZone: CAIRO, payrollDeductions: RULES, attendanceMinor: toMinor(100) })
+        const after = previewSettlement({ events: [later], rates, endsAt: local(2026, 9, 21), timeZone: CAIRO, payrollDeductions: RULES, attendanceMinor: toMinor(100) })
         expect(lines(after)).toEqual(["Income tax 10.00", "Social insurance 11.00"])
     })
 })

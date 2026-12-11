@@ -439,7 +439,9 @@ export function previewSettlement(input: {
     payrollDeductions?: PayrollDeductionRule[]
 }): SettlementPreview {
     const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE
-    const { year, month } = calendarParts(input.endsAt, timeZone)
+    // The last working day's month: endsAt is the day after, which for a month's last day is the next month's
+    // first, and settled as that month it earned nothing (LATER_CHANGES_PLAN.md §7.42).
+    const { year, month } = calendarParts(new Date(input.endsAt.getTime() - 1), timeZone)
 
     // The proposed end, applied on top of the real history. Dated to win any
     // tie on its own instant: the preview is answering "what if we end it
