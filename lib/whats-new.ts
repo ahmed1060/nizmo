@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-11",
+        en: "Employee costs can be paid back one by one: Pay back beside each cost, in cash, from running custody or on the next payslip. Paying several at once first shows the exact costs and totals for each person.",
+        ar: "يمكن ردّ تكاليف الموظفين واحدةً واحدة: «ردّ» بجانب كل تكلفة، نقدًا أو من العهدة الجارية أو في قسيمة الراتب التالية. وعند ردّ عدة تكاليف معًا تظهر أولًا التكاليف والمجاميع بدقة لكل شخص.",
+    },
+    {
         on: "2026-12-10",
         en: "Custody for a specific task or client is now a setting of its own, off unless it's turned on in Settings. While it's off, custody is given as running custody only, and it can't be turned off while anyone still has custody for a task or a client.",
         ar: "أصبحت العهدة لمهمة بعينها أو لعميل بعينه إعدادًا مستقلًّا، موقوفًا ما لم يُشغَّل من الإعدادات. وما دام موقوفًا فلا تُعطى العهدة إلا عهدةً جارية، ولا يمكن إيقافه ما دامت لدى أحد عهدة لمهمة أو لعميل.",

@@ -474,6 +474,8 @@ export class ExpenseService {
             SELECT count(*)::int AS total,
                 coalesce(sum(greatest(cost.amount - cost."fromAdvance", 0)) FILTER (
                     WHERE task."memberPaymentStatus" ->> ${authorId}::text IS DISTINCT FROM 'PAID'
+                        -- Paid back on its own, as its row says (PR 500).
+                        AND NOT EXISTS (SELECT 1 FROM "Expense" paid WHERE paid."taskCostId" = cost.id AND paid.status = 'PAID')
                 ), 0) AS outstanding,
                 coalesce(sum(cost.amount) FILTER (
                     WHERE cost."createdAt" >= ${monthStart} AND cost."createdAt" <= ${now}
