@@ -217,7 +217,9 @@ export class SettlementService {
         // Where the package has no Payroll there's no statement to work out,
         // and no salary is asked for: the ending is all that's recorded.
         if (!settles) return { settles: false as const, endsAt, timeZone, cashAdvanceHeldMinor: heldMinor, waitingExpenses: expenses?.waiting ?? 0 }
-        const { year, month } = calendarParts(endsAt, timeZone)
+        // The last working day's month, not the day after's: a contract ending on a month's last day settles that
+        // month, its salary and what it recovers too (LATER_CHANGES_PLAN.md §7.42).
+        const { year, month } = calendarParts(new Date(endsAt.getTime() - 1), timeZone)
 
         const [events, rates] = await Promise.all([
             EmploymentService.history(userId),
@@ -254,8 +256,8 @@ export class SettlementService {
         // §7.10, PR 430): those days are the next month's, which doesn't pay
         // them, so the settlement does, where attendance reaches that payroll.
         // The leaving month is the last working day's, a month's last day's
-        // too, whose days after the close no payroll would pay either, though
-        // the salary's month above is the one after (Codex review on PR 430).
+        // too, whose days after the close no payroll would pay either, and
+        // the salary's month above is the same one (Codex review on PR 430; §7.42).
         const lastDay = calendarDateStr(lastDayInstant, timeZone)
         const leaving = { year: Number(lastDay.slice(0, 4)), month: Number(lastDay.slice(5, 7)) }
         const counted = owner || !companyId ? null : await this.afterClose(companyId, userId, leaving.year, leaving.month, lastDay)

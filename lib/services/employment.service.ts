@@ -285,7 +285,8 @@ export class EmploymentService {
         paidMinor?: number
         timeZone?: string
     }): Promise<SettlementPreview> {
-        const { year, month } = calendarParts(input.endsAt, input.timeZone)
+        // The last working day's month, as previewSettlement settles (LATER_CHANGES_PLAN.md §7.42).
+        const { year, month } = calendarParts(new Date(input.endsAt.getTime() - 1), input.timeZone)
         const [events, rates] = await Promise.all([
             this.history(input.userId),
             SalaryHistoryService.ratesForMonth(input.userId, year, month, input.timeZone),
