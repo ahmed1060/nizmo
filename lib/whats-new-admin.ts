@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-11",
+        prs: [505, 531],
+        en: "Date picker month and year shortcuts (§7.49): CalendarMonth gets month and year views, bounded by the field's minDate and maxDate, with years from 100 to 9999 paged 41 at a time. Sizes moved into --calendar-width and --calendar-years-max. No data or permission changes.",
+        ar: "اختصارات الشهر والسنة في منتقي التاريخ (§٧٫٤٩): أصبح لـCalendarMonth عرضان للشهور والسنوات، تحدّهما minDate وmaxDate للحقل، والسنوات من ١٠٠ إلى ٩٩٩٩ في صفحات من ٤١ سنة. ونُقلت المقاسات إلى --calendar-width و--calendar-years-max. لا تغيير في البيانات ولا الصلاحيات.",
+    },
+    {
+        on: "2026-12-11",
         prs: [530],
         en: "Final settlements take the leaving month's ACTIVE salary adjustments, days valued at the month-end rate as payslips value them, set against the paid payslip and inside the payroll deductions' base (§7.48). Migration 20270320000000_settlement_adjustments adds FinalSettlement.adjustments (JSONB, default [], with a list check) and FinalSettlement.carriedAmount (what the paid payslip had carried as PAYSLIP_CARRY, given back as far as the deductions made it); settlements made before keep none. SalaryService.applyAdjustment now takes the month lock for every source. Ending is refused with SETTLEMENT_ADJUSTMENTS_CHANGED when they change after End contract showed them.",
         ar: "تأخذ التسويات النهائية تعديلات الراتب السارية لشهر المغادرة، وتُقيَّم الأيام بأجر آخر الشهر كما في القسائم، وتُقابَل بالقسيمة المدفوعة وتدخل في وعاء استقطاعات الرواتب (§٧٫٤٨). ويضيف ترحيلٌ العمود FinalSettlement.adjustments ‏(JSONB، الافتراضي []، مع قيد القائمة) والعمود FinalSettlement.carriedAmount لما رحّلته القسيمة المدفوعة دَينًا، ولا شيء للتسويات السابقة. ويأخذ SalaryService.applyAdjustment قفل الشهر لكل مصدر. ويُرفض إنهاء العقد بالرمز SETTLEMENT_ADJUSTMENTS_CHANGED إذا تغيّرت بعد أن عرضها إنهاء العقد.",

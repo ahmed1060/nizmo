@@ -48,7 +48,7 @@ export default function DateRangePicker({ dateFrom, dateTo, onChange, label, min
     const popupRef = useRef<HTMLDivElement>(null)
     const openerId = useId()
     const isDayDisabled = (iso: string) => !!((minDate && iso < minDate) || (maxDate && iso > maxDate))
-    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', popupRef })
+    const keys = usePickerKeyboard({ isOpen, close: () => setIsOpen(false), currentMonth, setCurrentMonth, isDisabled: isDayDisabled, rtl: locale === 'ar', minDate, maxDate, popupRef })
     const toggleOpen = () => {
         if (isOpen) return setIsOpen(false)
         if (disabled) return
@@ -100,7 +100,7 @@ export default function DateRangePicker({ dateFrom, dateTo, onChange, label, min
             </span>
             {error ? <span id={`${openerId}-error`} className="ui-error">{error}</span> : hint && <span id={`${openerId}-hint`} className="ui-hint">{hint}</span>}
             <CalendarPopup open={isOpen} onClose={() => setIsOpen(false)} opener={opener} keys={keys} label={name}>
-                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} keys={keys} onPick={pick}
+                <CalendarMonth month={currentMonth} onMonth={setCurrentMonth} minDate={minDate} maxDate={maxDate} keys={keys} onPick={pick}
                     look={iso => ({ picked: iso === start || iso === end, inRange: !!start && !!end && iso > start && iso < end })} />
                 <div className="ui-calendar-foot">
                     <span className="ui-calendar-next" aria-live="polite">{first === null ? t('select_start_date') : t('select_end_date')}</span>
