@@ -265,10 +265,10 @@ describe("a client with obligations", () => {
         const service = read("lib/services/client.service.ts")
         const body = service.slice(service.indexOf("static async delete"), service.indexOf("static async restore"))
         expect(body).toContain("const obligations = await tx.obligation.count({ where: { clientId: id } })")
-        expect(body).toContain("const held = records > 0 || tasks > 0 || obligations > 0")
+        expect(body).toContain("const held = records > 0 || tasks > 0 || obligations > 0 || expenses > 0 || issuedStatements > 0")
         const route = read("app/api/clients/route.ts")
-        expect(route).toContain("_count: { select: { tasks: true, obligations: true, taxClaims: true, accounts: true } }")
-        expect(route).toContain("inUse: _count.tasks > 0 || _count.obligations > 0 || recordSections.length > 0")
+        expect(route).toContain("_count: { select: { tasks: true, obligations: true, expenses: true, issuedStatements: true, taxClaims: true, accounts: true } }")
+        expect(route).toContain("inUse: _count.tasks > 0 || _count.obligations > 0 || _count.expenses > 0 || _count.issuedStatements > 0 || recordSections.length > 0")
     })
 })
 

@@ -4491,6 +4491,30 @@ client-permission split); the owner asked for the fixes on 11 December.
   the date, never joined to it with " · ".
 - No database change.
 
+### 7.46 Client expenses billed on a client's statement (Decided)
+
+Built by Codex in #503; the owner asked for the fixes on 11 December.
+
+**Decided (the owner, 11 December):**
+- **Client expenses, under Costs:** money the company spent for a client,
+  with a fee charged to the client that may be 0. It bills the client only:
+  nobody is paid back, and custody and payroll aren't touched.
+- **Approved first:** a client expense reaches the client's statement once
+  it's approved, as one line with the expense, the fee and their total.
+- **Corrections after approval:** under a company setting, "Allow
+  corrections after approval", off unless turned on; each keeps the old
+  amounts and the reason, never pruned from the audit log.
+- **Issuing a statement** saves a fixed, printable copy, with its receipts
+  and logo kept, and locks the client expenses on it. Collecting uses the
+  existing Collect charges.
+- **Two permissions of their own:** Record client expenses and Approve
+  client expenses, for the whole company. Their migration gives each to the
+  roles that could do it before (Record: Set charges, or Add own expenses
+  with every client to see; Approve: Approve expenses and View charges, both
+  for the whole company), so nobody gains or loses anything when it ships.
+- **Mockup:** the Client expenses tab and issuing a statement were built
+  without one; they're on the list for the mockup review after the plan.
+
 ### 7.47 Bonuses and deductions in a fixed EGP amount (Decided)
 
 Built by Codex in #504; the owner asked for the fixes on 11 December.
@@ -5890,6 +5914,8 @@ Asked for by the owner on 11 December, after #504 (§7.47).
 - **2026-12-11:** §7.42, the owner asked: a final settlement whose last working day is a month's last day settles that month. The month was taken from the instant after the last working day, so such an ending settled the month after: nothing earned, and no debt recovered (recovery is capped at the net). The settlement preview, the settlement service and the employment service now read the last working day's month.
 - **2026-12-11:** §7.42, after reviewing #501 (the owner asked): #501 joins today's main. Company.reimbursementMethods is read as cash, custody or payslip only, as the column's type also allows a final settlement's (#522); and What's new has its lines.
 - **2026-12-11:** §7.45 added, after reviewing #502 (the owner asked): record expiry on Home, as #502 built it; the relative expiry goes under the date instead of after " · ", the two new Records filters are named "Reminder due" and "Expired, active clients only", and both What's new lists get their entries.
+- **2026-12-11:** §7.46 added, after reviewing #503 (the owner asked): client expenses as #503 built them, with Record client expenses and Approve client expenses as permissions of their own, given by their migration to whoever could do each before; the correction history says "changed from … to …" instead of "→"; both What's new lists get their entries.
+- **2026-12-11:** §7.46, Codex on #528: Costs shows in the side bar for whoever holds only Record or Approve client expenses, as the page already lets them in.
 - **2026-12-11:** §7.47 added, after reviewing #504 (the owner asked): bonuses and deductions in days or a fixed EGP amount, as #504 built them; the amount type as radio buttons; every notice's numbers in Arabic digits in Arabic; both What's new lists. A final settlement taking the month's bonuses and deductions follows in its own PR.
 - **2026-12-11:** §7.48 added (the owner asked, under #504): a final settlement takes the leaving month's bonuses and deductions, in days or EGP, as its payslip would, set against what that payslip paid; each is a line on End contract, the statement and its email, and ending is refused if they changed meanwhile.
 - **2026-12-11:** §7.48 after Codex's review of #530: what the month's paid payslip already carried as a debt is given back, as far as the month's deductions made it, so it isn't owed twice; an owner's month ignores its adjustments when ending too; every adjustment, a task penalty or a day off taken from salary included, takes the month's payroll lock, so none slips past a settlement.

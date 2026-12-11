@@ -416,17 +416,17 @@ describe("the server", () => {
 
     it("is for whoever sees all the company's charges, before anything is read", () => {
         expect(service).toContain('if (!canCompanyWide(user, "charges.view")) throw new Error("STATEMENT_COMPANY_WIDE")')
-        expect(service.indexOf("canCompanyWide(")).toBeLessThan(service.indexOf("prisma.client.findUnique"))
+        expect(service.indexOf("canCompanyWide(")).toBeLessThan(service.indexOf("db.client.findUnique"))
         // Another company's client is none of theirs; a Super Admin's is any.
         expect(service).toContain('if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")')
     })
 
     it("picks the client's charges in the company's own days, none left off the bill, and no more than one statement holds", () => {
-        expect(service).toContain("filterTimeZone(client.companyId)")
+        expect(service).toContain("filterTimeZone(client.companyId, db)")
         expect(service).toContain("dayRange(period.from, period.to, timeZone)")
         expect(service).toMatch(/notCharged: false, createdAt: range, task: tasks/)
         expect(service).toContain("take: STATEMENT_MAX_CHARGES + 1")
-        expect(service).toContain('if (rows.length > STATEMENT_MAX_CHARGES) throw new Error("STATEMENT_TOO_MANY")')
+        expect(service).toContain('if (rows.length + expenses.length > STATEMENT_MAX_CHARGES) throw new Error("STATEMENT_TOO_MANY")')
         expect(STATEMENT_MAX_CHARGES).toBe(200)
     })
 
@@ -457,7 +457,7 @@ describe("the page and the button", () => {
         expect(page).toContain("const withReceipts = params.get('receipts') !== '0'")
         expect(page).toContain("<DateRangePicker")
         expect(page).toContain("onClick={() => window.print()}")
-        expect(page).toContain("t('statement_pdf_hint')")
+        expect(page).toContain("'statement_pdf_hint'")
         expect(page).toContain("code === 'STATEMENT_TOO_MANY'")
     })
 

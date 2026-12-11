@@ -514,14 +514,15 @@ describe.skipIf(!ADMIN_URL)("saved lists, in Postgres", () => {
                 task({ title: "Old checklist" }),
                 task({ title: "Something new", titleEntryId: "f-audit" }),
             ], admin)
-            const saved = await prisma.task.findMany({ where: { id: { in: made.map((t: any) => t.id) } }, select: { title: true, titleEntryId: true }, orderBy: { title: "asc" } })
-            expect(saved).toEqual([
+            const saved = await prisma.task.findMany({ where: { id: { in: made.map((t: any) => t.id) } }, select: { title: true, titleEntryId: true } })
+            expect(saved).toHaveLength(3)
+            expect(saved).toEqual(expect.arrayContaining([
                 // Its title as typed, and the company's saved one.
                 { title: "  quarterly audit ", titleEntryId: "f-audit" },
                 // An archived name isn't offered, so isn't matched.
                 { title: "Old checklist", titleEntryId: null },
                 { title: "Something new", titleEntryId: null },
-            ])
+            ]))
         })
     })
 })

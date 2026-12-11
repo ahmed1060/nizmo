@@ -32,7 +32,7 @@ export const GET = withStandardHandler(async (req, session) => {
                 employeeAppraisal: true, appraisalTopForEveryone: true,
                 taskRatingOptional: true, obligationRatingOptional: true,
                 // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
-                receiptsAsked: true, receiptFrom: true, reimbursementMethods: true,
+                receiptsAsked: true, receiptFrom: true, reimbursementMethods: true, clientExpenseCorrections: true,
                 moduleLabels: true, moduleIcons: true, logoUrl: true, brandColour: true,
                 payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).

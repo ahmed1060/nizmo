@@ -73,9 +73,11 @@ describe.skipIf(!ADMIN_URL)("a role and a template saved with clients.manage, in
     it("gives the session of whoever holds it the three, and not clients.manage", async () => {
         const { RoleService } = await import("@/lib/services/role.service")
         const { decodeGrants } = await import("@/lib/permissions/grants")
-        // With Add own expenses, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25).
+        // With Add own expenses, which a later migration gives every role (LATER_CHANGES_PLAN.md §7.25), and
+        // so Record client expenses, which a later one gives whoever has it with every client to see (§7.46).
         expect(decodeGrants((await RoleService.forToken("e1")).grants)).toEqual({
             "clients.view": "COMPANY", "clients.create": "COMPANY", "clients.edit": "COMPANY", "clients.delete": "COMPANY", "expenses.add_own": "OWN",
+            "client_expenses.record": "COMPANY",
         })
     })
 
@@ -90,12 +92,12 @@ describe.skipIf(!ADMIN_URL)("a role and a template saved with clients.manage, in
     it("lists the three in what they can do, and not clients.manage", async () => {
         const { AccessReportService } = await import("@/lib/services/access-report.service")
         const { grants } = await AccessReportService.whatCan("e1")
-        expect(grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own"])
+        expect(grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record"])
     })
 
     it("shows the template as the three, and the role made from it as no different from it", async () => {
         const { RoleTemplateService } = await import("@/lib/services/role-template.service")
-        expect((await RoleTemplateService.getById("t-desk")).grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own"])
+        expect((await RoleTemplateService.getById("t-desk")).grants.map(g => g.permission)).toEqual(["clients.view", ...PARTS, "expenses.add_own", "client_expenses.record"])
         const { roles } = await RoleTemplateService.offers("t-desk")
         expect(roles).toEqual([expect.objectContaining({ id: "r-desk", difference: { added: [], removed: [], rescoped: [] } })])
     })

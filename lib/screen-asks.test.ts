@@ -107,6 +107,11 @@ const ADVANCE_MANAGES: Gate[] = [
 ]
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
 // An expense's Change and Withdraw, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25).
+const CLIENT_EXPENSES = "lib/services/client-expense.service.ts"
+const CLIENT_EXPENSE_ACCESS = "lib/client-expenses.ts"
+// Record and Approve client expenses, permissions of their own (LATER_CHANGES_PLAN.md §7.46).
+const RECORD_CLIENT_EXPENSE: Gate[] = [{ in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.record")' }]
+const APPROVE_CLIENT_EXPENSE: Gate = { in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.approve")' }
 const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
@@ -770,6 +775,19 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
+            "GET /api/client-expenses": {
+                when: ["charges.view"],
+                gates: [...RECORD_CLIENT_EXPENSE, "canCompanyWide(session.user, 'charges.view')"],
+                routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
+            },
+            "POST /api/client-expenses": whenIn(CLIENT_EXPENSE_ACCESS, "client_expenses.record", ...RECORD_CLIENT_EXPENSE, "list?.records && list.clients.length > 0"),
+            "GET /api/client-expenses/[x]": whenIn(CLIENT_EXPENSE_ACCESS, "client_expenses.approve", APPROVE_CLIENT_EXPENSE, "row.maySeeHistory"),
+            "PATCH /api/client-expenses/[x]": {
+                when: ["client_expenses.approve", "client_expenses.record", "charges.collect"],
+                gates: [...RECORD_CLIENT_EXPENSE, APPROVE_CLIENT_EXPENSE,
+                    { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }],
+                routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
+            },
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
             "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
                 "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
@@ -848,6 +866,9 @@ const SCREENS: Record<string, Screen> = {
         opens: ["charges.view"],
         asks: {
             "GET /api/charges/statement": needs("charges.view"),
+            "POST /api/charges/statement": when("charges.set", "statement?.issue?.allowed", {
+                in: CLIENT_EXPENSES, code: 'canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")',
+            }),
         },
     },
     "employees": {
