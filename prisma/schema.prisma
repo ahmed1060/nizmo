@@ -1572,6 +1572,7 @@ model TaskCost {
   task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   nameEntry   ListEntry? @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)
   advanceEntries CashAdvanceEntry[]
+  reimbursement Expense? @relation("TaskCostReimbursement")
 
   @@index([taskId])
   @@index([nameEntryId])
@@ -2001,13 +2002,15 @@ model SalaryAdvance {
 }
 
 /// A cost with no task (LATER_CHANGES_PLAN.md §7.25): money someone spent of
-/// their own for the company, to be paid back. No task's and no client's,
-/// and never linked to one. Approved or rejected first, then paid.
+/// their own for the company, to be paid back. Approved or rejected first,
+/// then paid. A row linked to a task cost
+/// records its reimbursement and is managed from Employee Costs.
 model Expense {
   id              String        @id @default(uuid())
   companyId       String
   /// Whose it is: who spent it, and who's paid back.
   userId          String
+  taskCostId      String?       @unique
   /// Who added it: themselves, or whoever pays expenses for them. Null for
   /// the Super Admin, who isn't one of the company's people, or once
   /// they're gone; the audit log keeps who it was.
@@ -2053,6 +2056,7 @@ model Expense {
   paidBy          User?         @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: SetNull)
   finalSettlement FinalSettlement? @relation(fields: [finalSettlementId], references: [id], onDelete: NoAction)
   custodySpent    CashAdvanceEntry[]
+  taskCost        TaskCost?     @relation("TaskCostReimbursement", fields: [taskCostId], references: [id], onDelete: Restrict)
   addedBy         User?         @relation("ExpenseAdder", fields: [addedById], references: [id], onDelete: SetNull)
   decidedBy       User?         @relation("ExpenseDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   nameEntry       ListEntry?    @relation(fields: [nameEntryId], references: [id], onDelete: SetNull)

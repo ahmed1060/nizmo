@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { toMinor } from "@/lib/payroll"
+import type { Mover } from "./cash-advance.service"
+import { updateReimbursedTaskShares } from "./task-cost-payment-state"
 import { EXPENSE_SOURCE, type ExpensesRepaid } from "@/lib/expense-payslip"
 
 /**
@@ -89,9 +91,11 @@ export class ExpensePayslipService {
         payslips: { userId: string; excluded: boolean; lines: { source: string }[] }[],
         paidAt: Date,
         paidIn: { year: number; month: number },
+        approvedBy: Mover,
     ): Promise<number> {
         let paid = 0
         const told: { userId: string; id: string }[] = []
+        const reimbursements: { taskId: string; userId: string }[] = []
         for (const payslip of payslips) {
             if (payslip.excluded || !payslip.lines.some(l => l.source === EXPENSE_SOURCE)) continue
             const ids = due.get(payslip.userId)?.ids ?? []
@@ -101,9 +105,17 @@ export class ExpensePayslipService {
                 data: { status: "PAID", paidAt, payslipYear: paidIn.year, payslipMonth: paidIn.month },
             })
             if (count !== ids.length) throw new Error("EXPENSE_PAYSLIP_CHANGED")
+            const linked = await tx.expense.findMany({
+                where: { id: { in: ids }, taskCostId: { not: null } },
+                select: { userId: true, taskCost: { select: { taskId: true } } },
+            })
+            for (const entry of linked) {
+                if (entry.taskCost) reimbursements.push({ taskId: entry.taskCost.taskId, userId: entry.userId })
+            }
             paid += count
             for (const id of ids) told.push({ userId: payslip.userId, id })
         }
+        await updateReimbursedTaskShares(tx, reimbursements, approvedBy)
         if (told.length > 0) {
             const { NotificationService } = await import("./notification.service")
             for (const { userId, id } of told) await NotificationService.notifyMany([userId], "EXPENSE_RESULT", { key: "notice_expense_paid" }, id, tx)

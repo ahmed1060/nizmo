@@ -61,6 +61,8 @@ describe("every high-risk action asks", () => {
         // Which tasks a team-scoped payer may see in the payment list.
         "lib/services/task.service.ts": "tasks.pay scope for a list; the delete path is the route's, which asks",
         // Which costs a payer sees; POST /api/tasks/payment/bulk asks before paying them.
+        "lib/services/task-cost-payment-query.ts": "tasks.pay for the preview and the Costs list, with no writes",
+        "app/api/tasks/payment/pay-back/route.ts": "checks permission for previews and delegates payment to recordTaskCostsPayment, which asks",
         "lib/services/costs-query.ts": "tasks.pay scope for the Costs list and Mark all as paid",
         // Same checks as the routes that call them, after the route asked.
         "lib/services/record.service.ts": "called by DELETE /api/records and /api/records/sections, which ask",

@@ -887,12 +887,12 @@ describe("the screens that are drawn again", () => {
         expect(shown).not.toContain("updatedAt")
         expect(employee).toContain("rowKey={rowKey}")
         expect(employee).toContain("arrived={arrivals.arrived}")
-        // Mark all as paid is the person's own, from its start, and its draw once it's saved.
-        const pay = employee.slice(employee.indexOf("const handleMarkAllAsPaid"), employee.indexOf("const wording"))
-        expect(pay).toContain("const answered = arrivals.own()")
-        expect(pay).toContain("arrivals.saved()")
-        expect(pay.indexOf("arrivals.saved()")).toBeGreaterThan(pay.indexOf("else if (res.ok)"))
-        expect(pay).toContain("answered()")
+        // A submitted payment is the viewer's own until the request completes.
+        expect(employee).toContain("onRecording={arrivals.own}")
+        expect(employee).toContain("onRecorded={() => { arrivals.saved(); router.refresh() }}")
+        const dialog = read("components/expenses/TaskCostsPayBackDialog.tsx")
+        expect(dialog).toContain("const answered = onRecording()")
+        expect(dialog).toContain("answered()")
 
         const charges = read("components/charges/ChargesList.tsx")
         expect(charges).toContain("useLive(['tasks', 'costs'], () => { void mutate() })")

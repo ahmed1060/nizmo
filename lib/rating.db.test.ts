@@ -347,6 +347,11 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await task("return-own", ["a1"], { status: "COMPLETED" })
             await task("return-paid", ["e1", "e2"], { status: "APPROVED", cost: 20 })
             await task("return-cross", ["o1"], { status: "COMPLETED", companyId: "c2" })
+            // A cost paid back on its own, queued for a payslip: no share is marked paid (PR 500).
+            await task("return-queued", ["e1"], { status: "COMPLETED", cost: 30 })
+            await db.query(`INSERT INTO "TaskCost"(id, "taskId", "authorId", amount, "fromAdvance") VALUES ('return-queued-cost', 'return-queued', 'e1', 30, 0)`)
+            await db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "taskCostId", amount, "spentOn", purpose, status, "decidedAt", "updatedAt", "payWay", "payslipYear", "payslipMonth")
+                VALUES ('return-queued-receipt', 'c1', 'e1', 'return-queued-cost', 30, now(), 'Travel', 'APPROVED', now(), now(), 'PAYSLIP', 2026, 12)`)
             try {
                 await db.query(`UPDATE "Task" SET "memberPaymentStatus" = '{"e1":"PAID","e2":"PENDING_PAYMENT"}' WHERE id = 'return-paid'`)
                 await Tasks.review("return-task", ADMIN, { status: "APPROVED" })
@@ -359,6 +364,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await refusal(Tasks.revert("return-own", manager, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
                 expect(await refusal(Tasks.revert("return-cross", manager, { reason }))).toBe("WORK_REVERT_NOT_ALLOWED")
                 expect(await refusal(Tasks.revert("return-paid", lead, { reason }))).toBe("WORK_REVERT_TASK_PAID")
+                expect(await refusal(Tasks.revert("return-queued", lead, { reason }))).toBe("WORK_REVERT_TASK_PAID")
 
                 await db.query(`UPDATE "Task" SET deadline = now() - interval '6 day' WHERE id = 'return-task'`)
                 const { deadline } = (await prisma.task.findUniqueOrThrow({ where: { id: "return-task" } }))
@@ -382,6 +388,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                     { userId: "t1", details: { reason, from: deadline.toISOString(), to: saved.extendedTo!.toISOString() } },
                 ])
             } finally {
+                await db.query(`DELETE FROM "Expense" WHERE id = 'return-queued-receipt'`)
                 await db.query(`DELETE FROM "Task" WHERE id LIKE 'return-%'`)
             }
         })
