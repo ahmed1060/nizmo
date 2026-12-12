@@ -90,11 +90,13 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
         : null
 
+    // Open assigned tasks before rendering so their cards and details use the same status.
+    const openedTasks = await Promise.all(visible.map(item => openAssignedTask(item, viewer.id)))
     return <NestedTaskPage standalone={!grouped} original={grouped && seesOriginal ? {
         id: originalId, title: original.title, createdAt: original.createdAt.toISOString(),
         finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
     } : null}
-        tasks={visible.map(item => ({
+        tasks={openedTasks.map(item => ({
             id: item.id, title: item.title, status: item.status, original: item.id === originalId,
             content: <TaskOnPage task={item} session={session} now={now} nested={grouped ? {
                 finished: hasFinished,
@@ -103,7 +105,21 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
             } : undefined} />,
         }))}
         addTo={addTo} mayFinish={mayFinish}
-        approvalsNeeded={grouped && canSeeAll ? all.filter(item => !isApproved(item.status)).length : null} />
+        approvalsNeeded={grouped && canSeeAll ? openedTasks.filter(item => !isApproved(item.status)).length : null} />
+}
+
+async function openAssignedTask(task: TaskWithDetails, userId: string): Promise<TaskWithDetails> {
+    if (task.status !== "PENDING" || !task.assignees.some(person => person.id === userId)) return task
+
+    const opened = await prisma.task.updateMany({
+        where: { id: task.id, status: "PENDING", assignees: { some: { id: userId } } },
+        data: { status: "IN_PROGRESS" },
+    })
+    if (opened.count) return { ...task, status: "IN_PROGRESS" }
+
+    // A concurrent view or other action may already have changed the status.
+    const current = await prisma.task.findUnique({ where: { id: task.id }, select: { status: true } })
+    return current ? { ...task, status: current.status } : task
 }
 
 async function TaskOnPage({ task, session, now, nested }: {
@@ -115,16 +131,6 @@ async function TaskOnPage({ task, session, now, nested }: {
     const userId = (session?.user as any)?.id
     const userRole = (session?.user as any)?.role
     const isAssigned = task.assignees?.some((a: any) => a.id === userId)
-
-    let status = task.status
-    // Auto-update status to IN_PROGRESS if viewed by an assignee
-    if (task.status === 'PENDING' && isAssigned) {
-        const opened = await prisma.task.updateMany({
-            where: { id: task.id, status: 'PENDING' },
-            data: { status: 'IN_PROGRESS' },
-        })
-        if (opened.count) status = 'IN_PROGRESS'
-    }
 
     // Fetch creator details. Task.createdBy has been null-for-Super-Admin
     // since this feature shipped (the FK only targets User) — that's the
@@ -156,7 +162,6 @@ async function TaskOnPage({ task, session, now, nested }: {
     // plain serializable values to Client Components.
     const serializedTask = {
         ...task,
-        status,
         nestedUnderTaskId: undefined,
         nestedFinishedAt: undefined,
         totalCost: Number(task.totalCost),
