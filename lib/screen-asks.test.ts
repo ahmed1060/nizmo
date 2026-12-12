@@ -245,7 +245,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/templates/status": notHere("if (nested) return form", "<TaskForm nested="),
             "POST /api/tasks": notHere("fetch(nested ?", "<TaskForm nested="),
             "POST /api/tasks/[x]/nested": whenIn("lib/nested-task-access.ts", "tasks.create",
-                "mayAddNestedTask(viewer, original)", "mayAddNestedTask(viewer, task)",
+                "mayAddNestedTask(viewer, original)",
                 { in: "lib/nested-task-access.ts", code: 'can(actor, "tasks.create")' }),
             "PATCH /api/tasks/[x]/nested": whenIn("lib/nested-task-access.ts", "tasks.review",
                 "all.every(item => mayFinishNestedTask(viewer, item))",

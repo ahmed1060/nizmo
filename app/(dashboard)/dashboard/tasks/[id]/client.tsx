@@ -1,8 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { TaskForm } from '@/components/tasks/TaskCreationForm'
-import { PlusIcon, ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
 import SafeDate from '@/components/SafeDate'
 import DiffViewer from '@/components/DiffViewer'
@@ -75,7 +74,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested, addTo }: {
+export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -92,7 +91,6 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
     /** One of this person's requests for more time on it waits (§7.34, 34b-2). */
     moreTimeAsked?: boolean
     nested?: { finished: boolean; originalHref?: string; original: boolean }
-    addTo?: { id: string; companyId: string; clientId?: string }
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
@@ -175,7 +173,6 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
     const [isTransferModalOpen, setIsTransferModalOpen] = useState(false)
     const [transferring, setTransferring] = useState(false)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-    const [addingNested, setAddingNested] = useState(false)
     const [showRevertConfirm, setShowRevertConfirm] = useState(false)
     const [isEditing, setIsEditing] = useState(false)
     const [editForm, setEditForm] = useState(() => editFormFrom(initialTask))
@@ -889,9 +886,18 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             </>}
         </>
     ) : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>
+    const paymentBadge = owesCosts && (
+        <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{t(task.paymentStatus === 'PAID' ? 'task_payment_paid' : 'task_payment_pending')}</StatusBadge>
+    )
     const content = (
         <>
-            {nested ? (reviewActions && <div className="ui-page-actions">{reviewActions}</div>) : (
+            {nested ? (
+                <>
+                    {decidedBy && <p className="ui-hint">{decidedBy}</p>}
+                    {paymentBadge && <div>{paymentBadge}</div>}
+                    {reviewActions && <div className="ui-page-actions">{reviewActions}</div>}
+                </>
+            ) : (
                 <PageHeader
                     title={(
                         <span className="ui-title-with-badge">
@@ -977,9 +983,6 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                     ...(holdsTypedPoints(task.status, !!task.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, task.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: names.length ? <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> : t('no_assignee') },
                 ]} />
-                {addTo && !addingNested && <div className="ui-form-actions">
-                    <Button icon={PlusIcon} onClick={() => setAddingNested(true)}>{t('nested_add_task')}</Button>
-                </div>}
             </Card>
 
             <SectionBoundary name="TaskCommentsLog">
@@ -1077,7 +1080,6 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 </>
             )}
 
-            {addTo && addingNested && <TaskForm nested={{ ...addTo, onClose: () => setAddingNested(false) }} />}
             <Dialog
                 open={!!diffField}
                 onClose={() => setDiffField(null)}

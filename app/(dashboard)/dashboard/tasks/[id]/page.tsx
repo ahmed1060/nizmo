@@ -86,7 +86,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const canSeeAll = visible.length === all.length
     const hasFinished = !!original.nestedFinishedAt
     const mayFinish = grouped && !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
-    const addTo = grouped && !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
+    const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
         ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
         : null
 
@@ -183,10 +183,5 @@ async function TaskOnPage({ task, session, now, nested }: {
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
         moreTimeAsked={moreTimeAsked}
         nested={nested}
-        addTo={!nested && task.companyId && mayAddNestedTask(viewer, task) ? {
-            id: task.id,
-            companyId: task.companyId,
-            clientId: can(viewer, "clients.view") ? task.clientId ?? undefined : undefined,
-        } : undefined}
     />
 }
