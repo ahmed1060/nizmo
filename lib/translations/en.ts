@@ -5843,6 +5843,7 @@ export const en = {
         audit_field_daysToDeduct: "Days to deduct",
         audit_field_extendedTo: "Extended deadline",
         audit_field_deadline: "Deadline",
+        audit_field_handedInAt: "Previous hand-in time",
         audit_field_debtRecoveryPercent: "Debt recovery per payslip (%)",
         audit_field_decision: "Decision",
         audit_field_deductionType: "Deducted from",

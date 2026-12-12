@@ -5817,6 +5817,7 @@ export const ar = {
         audit_field_daysToDeduct: "الأيام المطلوب خصمها",
         audit_field_extendedTo: "الموعد النهائي الممدد",
         audit_field_deadline: "الموعد النهائي",
+        audit_field_handedInAt: "وقت التسليم السابق",
         audit_field_debtRecoveryPercent: "نسبة استرداد الدين من كل قسيمة (%)",
         audit_field_decision: "القرار",
         audit_field_deductionType: "يُخصم من",
