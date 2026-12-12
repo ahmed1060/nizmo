@@ -27,6 +27,7 @@ import type { TranslationKey } from '@/lib/translations'
 import { decidedByName } from '@/lib/decided-by'
 import { clientName } from '@/lib/client-list'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
+import { listenForEmergencySave } from "@/lib/emergency-save"
 import { useLive } from '@/components/LiveUpdates'
 import { OBLIGATION_REASON_MAX, rejectionReasonOf } from '@/lib/obligation-reject'
 import ObligationComments, { type ObligationCommentView, type ObligationHistoryView } from '@/components/obligations/ObligationComments'
@@ -259,25 +260,9 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         }
     }, [pendingFiles, handInNote, obligation.id, router, t, userId, userName, fail, showToast, setPendingFiles])
 
-    // Listen for suspension auto-save event
-    useEffect(() => {
-        const handleSuspendSave = async () => {
-            try {
-                // Only auto-save while its assignee is working on it.
-                if (isOnIt && working) {
-                    await handleUpload(true, true)
-                }
-            } finally {
-                // Tells UserHeartbeat it can stop waiting and sign out/redirect
-                // now — whether or not there was anything to save. Without
-                // this it has no way to know a save on this page even
-                // happened, so it just waits out its own flat timeout.
-                window.dispatchEvent(new CustomEvent('app:emergency-save-complete'))
-            }
-        }
-        window.addEventListener('app:suspend-detected', handleSuspendSave)
-        return () => window.removeEventListener('app:suspend-detected', handleSuspendSave)
-    }, [isOnIt, working, handleUpload])
+    useEffect(() => listenForEmergencySave(async () => {
+        if (isOnIt && working) await handleUpload(true, true)
+    }), [isOnIt, working, handleUpload])
 
     const attachments = attachmentsOf(obligation.attachments)
     // Taking a file off is for whoever edits it: their own files, or

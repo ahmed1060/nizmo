@@ -17,7 +17,8 @@ import type { TranslationKey } from "@/lib/translations"
 type TaskCard = { id: string; title: string; status: string; original: boolean; content: ReactNode }
 type VisibleOriginal = { id: string; title: string; createdAt: string; finishedAt: string | null }
 
-export default function NestedTaskPage({ original, tasks, addTo, mayFinish, approvalsNeeded }: {
+export default function NestedTaskPage({ standalone = false, original, tasks, addTo, mayFinish, approvalsNeeded }: {
+    standalone?: boolean
     original: VisibleOriginal | null
     tasks: TaskCard[]
     addTo: { id: string; companyId: string; clientId?: string } | null
@@ -52,14 +53,14 @@ export default function NestedTaskPage({ original, tasks, addTo, mayFinish, appr
 
     const format = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB")
     return <Page>
-        <PageHeader title={
+        {!standalone && <PageHeader title={
             <span className="ui-title-with-badge">
                 <bdi>{original?.title ?? t("nested_tasks")}</bdi>
                 {original && <StatusBadge tone={original.finishedAt ? "good" : "progress"}>
                     {t(original.finishedAt ? "nested_finished" : "status_in_progress")}
                 </StatusBadge>}
             </span>
-        } back={{ href: "/dashboard/tasks", label: modules.label("tasks") }} />
+        } back={{ href: "/dashboard/tasks", label: modules.label("tasks") }} />}
 
         {original && <Card>
             <div className="ui-details">
@@ -76,11 +77,12 @@ export default function NestedTaskPage({ original, tasks, addTo, mayFinish, appr
 
         {tasks.map(task => {
             const choice = expanded[task.id]
-            const open = choice?.status === task.status ? choice.open : !isApproved(task.status)
+            const open = standalone || (choice?.status === task.status ? choice.open : !isApproved(task.status))
             const contentId = `nested-task-${task.id}`
             const Arrow = open ? CaretUpIcon : CaretDownIcon
-            return <section className="ui-nested-task" key={task.id}>
-                <h2 className="ui-nested-task-heading">
+            // Keep the keyed card and its content in place when the first linked task arrives.
+            return <section className={standalone ? undefined : "ui-nested-task"} key={task.id}>
+                {!standalone && <h2 className="ui-nested-task-heading">
                     <button type="button" className="ui-nested-task-toggle" aria-expanded={open} aria-controls={contentId}
                         onClick={() => setExpanded({ ...expanded, [task.id]: { status: task.status, open: !open } })}>
                         <span>
@@ -90,7 +92,7 @@ export default function NestedTaskPage({ original, tasks, addTo, mayFinish, appr
                         <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
                         <Arrow size={16} aria-hidden="true" />
                     </button>
-                </h2>
+                </h2>}
                 <div id={contentId} hidden={!open}>{task.content}</div>
             </section>
         })}

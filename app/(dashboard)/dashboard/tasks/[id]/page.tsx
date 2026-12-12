@@ -72,41 +72,38 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     })
     // eslint-disable-next-line react-hooks/purity -- calculated on the server per request
     const now = Date.now()
-    if (!task.nestedUnderTaskId && !members.length) {
-        return <TaskOnPage task={task} session={session} now={now} />
-    }
-
+    const grouped = !!task.nestedUnderTaskId || members.length > 0
     const viewer = session.user
-    if (!mayViewNestedTask(viewer, task)) return <AccessDenied />
+    if (grouped && !mayViewNestedTask(viewer, task)) return <AccessDenied />
     const original = task.nestedUnderTaskId
         ? await prisma.task.findUnique({ where: { id: originalId }, include: taskDetails })
         : task
     if (!original || original.companyId !== task.companyId || original.nestedUnderTaskId) return <TaskNotFound />
 
     const all = [original, ...members]
-    const visible = all.filter(item => mayViewNestedTask(viewer, item))
+    const visible = grouped ? all.filter(item => mayViewNestedTask(viewer, item)) : [task]
     const seesOriginal = visible.some(item => item.id === originalId)
     const canSeeAll = visible.length === all.length
     const hasFinished = !!original.nestedFinishedAt
-    const mayFinish = !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
-    const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
+    const mayFinish = grouped && !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
+    const addTo = grouped && !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
         ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
         : null
 
-    return <NestedTaskPage original={seesOriginal ? {
+    return <NestedTaskPage standalone={!grouped} original={grouped && seesOriginal ? {
         id: originalId, title: original.title, createdAt: original.createdAt.toISOString(),
         finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
     } : null}
         tasks={visible.map(item => ({
             id: item.id, title: item.title, status: item.status, original: item.id === originalId,
-            content: <TaskOnPage task={item} session={session} now={now} nested={{
+            content: <TaskOnPage task={item} session={session} now={now} nested={grouped ? {
                 finished: hasFinished,
                 original: item.id === originalId,
                 originalHref: seesOriginal ? `/dashboard/tasks/${originalId}` : undefined,
-            }} />,
+            } : undefined} />,
         }))}
         addTo={addTo} mayFinish={mayFinish}
-        approvalsNeeded={canSeeAll ? all.filter(item => !isApproved(item.status)).length : null} />
+        approvalsNeeded={grouped && canSeeAll ? all.filter(item => !isApproved(item.status)).length : null} />
 }
 
 async function TaskOnPage({ task, session, now, nested }: {

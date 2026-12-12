@@ -21,7 +21,7 @@ import { Button, Card, Details, Dialog, DueDate, EmptyState, FileChip, FileChips
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import { useLive } from '@/components/LiveUpdates'
+import { listenForEmergencySave } from '@/lib/emergency-save'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
 import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
@@ -75,7 +75,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested, addTo }: {
+export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested, addTo }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -202,10 +202,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         setExistingAttachments(attachmentsOf(initialTask))
         if (!isEditing) setEditForm(editFormFrom(initialTask))
     })
-
-    // Changed elsewhere, as by its being assigned, submitted or reviewed, it
-    // shows as it now is (REALTIME_PLAN.md).
-    useLive(nested ? [] : ['tasks', 'costs', 'requests'], () => router.refresh())
 
     // What the most recent edit changed, for the "edited" badges and the diff
     // viewer. task.comments arrives already parsed (F-12: Json, not a
@@ -472,27 +468,12 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
-    // Listen for suspension auto-save event
-    useEffect(() => {
-        const handleSuspendSave = async () => {
-            console.log('Suspension detected, auto-saving task progress...')
-            try {
-                // Only auto-save if employee interaction is active and not already submitted or finalized
-                const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
-                if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
-                    await handleUpload(true, true)
-                }
-            } finally {
-                // Tells UserHeartbeat it can stop waiting and sign out/redirect
-                // now — whether or not there was anything to save. Without
-                // this it has no way to know a save on this page even
-                // happened, so it just waits out its own flat timeout.
-                window.dispatchEvent(new CustomEvent('app:emergency-save-complete'))
-            }
+    useEffect(() => listenForEmergencySave(async () => {
+        const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
+        if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
+            await handleUpload(true, true)
         }
-        window.addEventListener('app:suspend-detected', handleSuspendSave)
-        return () => window.removeEventListener('app:suspend-detected', handleSuspendSave)
-    }, [task.status, userRole, userId, note, costEntries, location, task.assignees, handleUpload, seesOthersTasks])
+    }), [task.status, userId, task.assignees, handleUpload, seesOthersTasks])
 
     const handleCaptureLocation = async () => {
         if (['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
@@ -1171,7 +1152,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             )}
         </>
     )
-    return nested ? <div className="ui-nested-task-body">{content}</div> : <Page>{content}</Page>
+    return <div className={nested ? "ui-nested-task-body" : "ui-page"}>{content}</div>
 }
 
 /**
