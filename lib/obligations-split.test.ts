@@ -214,7 +214,7 @@ describe("the screens", () => {
         expect(page).toContain("const mayDeleteThis = ownRule('obligations.delete')")
         expect(page).toContain("const canEdit = can('obligations.edit')")
         expect(page).toContain("const reviewing = mayApproveThis && obligation.status === 'PENDING_CONFIRMATION'")
-        expect(page).toContain("const showReturnInHeader = obligation.status === 'PENDING_CONFIRMATION' && mayReturnToProgress")
+        expect(page).toContain("const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(obligation.status) && mayReturnToProgress")
         expect(page).toContain("action={(reviewing || showReturnInHeader) && (")
         expect(page).toContain("{reviewing && <>")
         expect(page).toContain("const canMove = can('obligations.move')")

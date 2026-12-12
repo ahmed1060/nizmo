@@ -4630,6 +4630,47 @@ role may hold custody are given it.
   accounts go to the built-in Admin role only, for the whole company; the
   owner gives them to any other role in the role editor.
 
+### 7.52 Individual submissions and selected resubmissions (Approved, 12 December)
+
+- **First hand-in.** Every current task or obligation assignee submits their
+  own part. Files and notes are optional and stay attributed to the person
+  who supplied them. Each hand-in has its own timestamp. While anyone is
+  still due, the item remains In progress and shows who has and has not
+  submitted, for example 2 of 3. The last required hand-in sets Pending
+  confirmation and notifies the reviewer once.
+- **Sending back.** Extend Return to In progress from §7.37. The reviewer
+  selects at least one current assignee or uses Select all. Only selected
+  people must submit again. Everyone else's hand-in still counts, and
+  previous hand-ins and files remain in history. The reason is required,
+  and the people selected receive it with the deadline.
+- **Adding people while corrections are open.** A reviewer can ask other
+  assignees to resubmit from the same return flow while the item is In
+  progress. Their requests are added to the outstanding requests. The
+  people already redoing the work stay on that list and keep their work.
+  Once the item is back in Pending confirmation, start a new return if
+  needed.
+- **Deadline in the return dialog.** If the effective deadline has arrived
+  or passed, require a future deadline in the same dialog, including when
+  adding someone to an open round. Save the deadline and resubmission
+  requests together. When the date is still ahead, keep it. The deadline is
+  for the whole occurrence, including for people already redoing the work.
+- **Extending time alone.** For an overdue item still In progress, someone
+  with Extend deadline can use that action on its own. It changes the shared
+  deadline without changing who must submit again or which hand-ins count.
+  Work still missing after the deadline stays In progress and overdue.
+  Keep the actual hand-in time and mark a late hand-in accordingly.
+- **Assignment and existing work.** On a reassignment, the current
+  assignees determine whose hand-ins count. A new assignee must submit.
+  Keep the previous assignee's hand-in in history and log the assignment
+  change. Preserve items already in review or completed at rollout without
+  inventing individual historical hand-ins. Preserve the scope, self-return
+  and paid-task restrictions from §7.37 and the original schedule of
+  repeating obligations.
+- **Verification.** Check single and multiple assignees, simultaneous final
+  hand-ins, retries, returning one or all, adding someone to an open round,
+  overdue returns, extending the deadline on its own, and reassignment.
+  Deliver in a separate PR after #537.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.

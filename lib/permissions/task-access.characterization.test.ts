@@ -61,7 +61,8 @@ const ON_TASK: [string, string, (t: string) => Promise<Response>][] = [
     ["edit details",       "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/details/route")).PUT(withBody("PUT", `/api/tasks/${t}/details`, { id: t, title: "Renamed task" }), P(t))],
     ["delete",             "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/delete/route")).DELETE(new Request(url(`/api/tasks/${t}/delete`), { method: "DELETE" }), P(t))],
     ["review",             "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/review/route")).POST(withBody("POST", `/api/tasks/${t}/review`, { status: "COMPLETED", difficulty: 3 }), P(t))],
-    ["submit",             "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/submit/route")).PUT(withBody("PUT", `/api/tasks/${t}/submit`, { note: "done" }), P(t))],
+    ["submit",             "IN_PROGRESS",   async t => (await import("@/app/api/tasks/[id]/submit/route")).PUT(withBody("PUT", `/api/tasks/${t}/submit`, { note: "done" }), P(t))],
+    ["save draft",             "IN_PROGRESS",   async t => (await import("@/app/api/tasks/[id]/submit/route")).PUT(withBody("PUT", `/api/tasks/${t}/submit`, { note: "draft", isDraft: true }), P(t))],
     ["transfer",           "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/transfer/route")).POST(withBody("POST", `/api/tasks/${t}/transfer`, { newAssigneeIds: ["loner"] }), P(t))],
     ["acknowledge",        "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/acknowledge/route")).PUT(withBody("PUT", `/api/tasks/${t}/acknowledge`, {}), P(t))],
     // On reviewed work, with a real status: the route refuses anything else
@@ -82,7 +83,8 @@ const EXPECTED: Record<string, Record<string, Row>> = {
         "edit details":        [200, 200, 403, 200, 403],
         "delete":              [200, 200, 403, 200, 403],
         "review":              [200, 200, 403, 200, 403],
-        "submit":              [200, 200, 403, 200, 200],
+        "submit":              [403, 403, 403, 403, 200],
+        "save draft":          [200, 200, 403, 200, 200],
         // Changed in PR 371, the owner's decision: transferring for a team goes
         // to the team, as creating does, and 'loner' isn't on it. Recorded
         // first as 200 for the leader. The employee is on the task, and moves
@@ -99,7 +101,8 @@ const EXPECTED: Record<string, Record<string, Row>> = {
         "edit details":        [200, 200, 403, 403, 403],
         "delete":              [200, 200, 403, 403, 403],
         "review":              [200, 200, 403, 403, 403],
-        "submit":              [200, 200, 403, 403, 403],
+        "submit":              [403, 403, 403, 403, 403],
+        "save draft":          [200, 200, 403, 403, 403],
         "transfer":            [200, 200, 403, 403, 403],
         "acknowledge":         [200, 403, 403, 403, 403],
         "record payment":      [200, 200, 403, 403, 403],
@@ -112,7 +115,8 @@ const EXPECTED: Record<string, Record<string, Row>> = {
         "edit details":        [200, 200, 403, 403, 403],
         "delete":              [200, 403, 403, 403, 403],   // an Admin may not delete their own task
         "review":              [200, 403, 403, 403, 403],   // nor review it
-        "submit":              [200, 200, 403, 403, 403],
+        "submit":              [403, 200, 403, 403, 403],
+        "save draft":          [200, 200, 403, 403, 403],
         "transfer":            [200, 200, 403, 403, 403],
         "acknowledge":         [200, 200, 403, 403, 403],   // the Admin is the assignee
         "record payment":      [200, 200, 403, 403, 403],
@@ -125,7 +129,8 @@ const EXPECTED: Record<string, Record<string, Row>> = {
         "edit details":        [200, 403, 200, 403, 403],
         "delete":              [200, 403, 200, 403, 403],
         "review":              [200, 403, 200, 403, 403],
-        "submit":              [200, 403, 200, 403, 403],
+        "submit":              [403, 403, 403, 403, 403],
+        "save draft":          [200, 403, 200, 403, 403],
         "transfer":            [200, 403, 403, 403, 403],   // 'loner' is not in c2
         "acknowledge":         [200, 403, 403, 403, 403],
         "record payment":      [200, 403, 200, 403, 403],

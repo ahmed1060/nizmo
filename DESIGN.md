@@ -2725,6 +2725,13 @@ These are built once, in the building-blocks PR, and every page uses them
     item cannot send it back. Paid task costs prevent the action, including
     when only one share is paid.
   - Existing repeat links and task attendance punches are retained.
+- **Individual hand-ins** (Later Changes Plan §7.52): the task and obligation
+  pages name each assignee and show who has submitted. The last required
+  hand-in sends the work for confirmation. Return to In progress lets the
+  reviewer choose individual assignees or Select all. During an open round,
+  Request resubmission adds people who have already handed in. The same
+  dialog asks for a future deadline if the effective deadline has passed.
+  Extend deadline on its own preserves submission progress.
 - **Optional ratings** (`LATER_CHANGES_PLAN.md` §7.36): the Tasks and
   Obligations tabs in Company Settings have separate switches, both off at
   first. With a switch on, approved work completes without a rating as soon
