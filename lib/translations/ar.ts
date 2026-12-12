@@ -1293,6 +1293,7 @@ export const ar = {
         work_revert_days: "أيام إضافية للموعد النهائي الجديد",
         work_revert_current_deadline: "الموعد النهائي الحالي: {date}",
         notice_work_sent_back: "أُعيد العمل «{title}» إلى قيد التنفيذ. السبب: {reason}",
+        notice_submission_sent_back: "أُعيد العمل «{title}» إلى قيد التنفيذ. الموعد النهائي {date} الساعة {time}. السبب: {reason}",
         return_to_in_progress: "إعادة إلى قيد التنفيذ",
         reverting: "جاري الإعادة...",
         task_reverted_success: "أُعيدت المهمة إلى قيد التنفيذ",

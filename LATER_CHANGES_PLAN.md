@@ -4132,7 +4132,7 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
-#### Deadline rules for Return to In progress (Approved, 7 December)
+#### Deadline rules for Return to In progress (Approved, updated 12 December)
 
 The owner approved this update to PR #496 on 7 December. Use its existing
 task and obligation permissions with team or company scope.
@@ -4140,24 +4140,25 @@ task and obligation permissions with team or company scope.
 | Effective deadline and current status | Action |
 | --- | --- |
 | Deadline is still ahead, and the status already supports Return to In progress | Return to In progress, keeping the deadline. |
-| Deadline has arrived or passed, and the item is Completed or Awaiting rating | Ask for a new future deadline and a reason. Save the deadline and return to In progress together. |
+| Deadline has arrived or passed, and the item is Pending confirmation, Completed or Awaiting rating | Ask for a new future deadline and a reason. Save the deadline and return to In progress together. |
 | Deadline has arrived or passed, and the item is in any other status | Block Return to In progress. Offer Extend deadline where the separate extension permission and existing status rules allow it. |
 
 - Use the effective deadline, including an existing extension. At the exact
   deadline the overdue rule applies. Check the latest status, effective
   deadline, permissions and payment state on the server when the action is
   saved, including for Super Admin.
-- **Confirmed by the owner:** **Completed** and **Awaiting rating** qualify
-  for overdue return with a new deadline. Pending confirmation, Approved
-  and Rejected follow the overdue unfinished rule. If those statuses should
-  also gain standalone deadline
-  extensions, review that separately. The existing rejection and redo flow
-  stays under §7.34.
+- **Approved by the owner on 12 December:** put Return to In progress on
+  the Pending confirmation page alongside the review actions for tasks and
+  obligations. Show it to whoever may return the item, independently of
+  the permission to approve or reject. Keep the earlier hand-in time in the
+  return's audit entry, and tell the assignees the reason and the deadline
+  that now applies. Keep Approved and Rejected under the overdue unfinished
+  rule. Use Extend deadline for overdue work already In progress.
 - The Return to In progress permission covers selection of the new deadline
-  when returning overdue Completed or Awaiting rating work. A standalone
-  extension requires its own permission. Use the existing 1–30 extra days
-  control on the company's clock and show the current deadline and the
-  resulting new one before confirming.
+  when returning overdue Pending confirmation, Completed or Awaiting rating
+  work. A standalone extension requires its own permission. Use the existing
+  1–30 extra days control on the company's clock and show the current
+  deadline and the resulting new one before confirming.
 - Keep §7.37's scope and own-work restrictions, required reason, assignee
   notification, audit history, and paid-task guard. Record both deadline
   values when the return sets a new one. Preserve existing attendance punches
@@ -6001,3 +6002,5 @@ role may hold custody are given it.
 - **2026-12-11:** §7.43 built: Pick a client's responsible accountant (`clients.pick_accountant`, code 120) apart from Edit clients; its migration gives it to every role and template holding Edit clients, at its scope. The picker shows on a card of its own to whoever picks without seeing the tax position. And §7.51: a task transfer that passes custody on doesn't check Hold custody, only giving custody does (the owner's call, 11 Dec).
 - 11 Dec 2026, PR 534 (§7.43), Codex's review: the Accountant card takes the client's archived state from the page, so restoring the client brings the picker back at once, and a card that doesn't load says so with Try again instead of disappearing.
 - 11 Dec 2026, the mockup review after the plan (§7.38): employee appraisal brought into line with the approved mockup (GoytEyJbshQM4v8nuXmvoy), which Codex hadn't seen. An employee's page shows Overall, Tasks and Obligations as tiles with bars, unrated work as a badge on its own tile, what the score means, and recent work out of ten with work not rated yet among it. Home's top 3 are numbered, link to Employees sorted by performance, and say only people with at least 3 rated this month are ranked. The owner also approved the Expenses statement (25c, #493) from screenshots on 11 Dec, so it's off the mockup list.
+
+- **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.

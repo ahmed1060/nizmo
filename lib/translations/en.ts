@@ -1363,6 +1363,7 @@ export const en = {
         work_revert_days: "Extra days for the new deadline",
         work_revert_current_deadline: "Current deadline: {date}",
         notice_work_sent_back: "\"{title}\" was sent back to In progress: {reason}",
+        notice_submission_sent_back: "\"{title}\" was sent back to In progress. Due {date} at {time}. Reason: {reason}",
         return_to_in_progress: "Return to in progress",
         reverting: "Reverting...",
         task_reverted_success: "Task returned to in progress",
