@@ -5,9 +5,10 @@ type HandInEvent = {
     resubmission?: true
     late?: true
     note?: string
+    assigneeName?: string
 }
 
-function handInHistory(saved: unknown): HandInEvent[] {
+export function handInHistory(saved: unknown): HandInEvent[] {
     if (!Array.isArray(saved)) return []
     return saved.filter((event): event is HandInEvent => event !== null && typeof event === "object"
         && typeof event.assigneeId === "string"
@@ -23,11 +24,11 @@ export function countsAsHandIn(event: HandInEvent | undefined): boolean {
 }
 
 /** Call while holding the parent work row so the final hand-in is decided once. */
-export function recordAssigneeHandIn(saved: unknown, assigneeIds: string[], userId: string, now: Date, options: { late?: boolean; note?: string } = {}) {
+export function recordAssigneeHandIn(saved: unknown, assigneeIds: string[], userId: string, now: Date, options: { late?: boolean; note?: string; assigneeName?: string } = {}) {
     if (!assigneeIds.includes(userId)) return null
     const submitted = latestHandIns(saved)
     if (countsAsHandIn(submitted.get(userId))) return null
-    const event: HandInEvent = { assigneeId: userId, submittedAt: now.toISOString(), ...(options.late && { late: true }), ...(options.note && { note: options.note }) }
+    const event: HandInEvent = { assigneeId: userId, submittedAt: now.toISOString(), ...(options.late && { late: true }), ...(options.note && { note: options.note }), ...(options.assigneeName && { assigneeName: options.assigneeName }) }
     submitted.set(userId, event)
     return {
         history: [...handInHistory(saved), event],
@@ -42,7 +43,11 @@ export function requestAssigneeHandIns(saved: unknown, assigneeIds: string[]) {
 
 export function hasOpenResubmissions(saved: unknown, assignees: readonly { id: string }[]): boolean {
     const latest = latestHandIns(saved)
-    return assignees.some(person => latest.get(person.id)?.resubmission === true)
+    return requiredAssigneeIds(assignees).some(id => latest.get(id)?.resubmission === true)
+}
+
+export function requiredAssigneeIds(assignees: readonly { id: string; status?: string }[]): string[] {
+    return assignees.filter(person => person.status !== "DELETED").map(person => person.id)
 }
 
 export function resubmissionCandidates(work: { status: string; assigneeHandIns?: unknown; assignees: readonly { id: string; status?: string }[] }) {

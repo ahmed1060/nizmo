@@ -1371,6 +1371,8 @@ export const en = {
         work_hand_in_late: "Submitted late",
         work_hand_in_done: "Submitted",
         work_hand_in_redo: "Resubmission requested",
+        work_hand_in_history: "Submission history",
+        work_former_assignee: "Former assignee",
         work_hand_in_waiting: "Awaiting submission",
         work_hand_in_recorded: "Your submission was recorded. Waiting for the other assignees.",
         work_hand_in_note: "Submission note (optional)",

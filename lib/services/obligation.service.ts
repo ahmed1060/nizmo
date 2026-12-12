@@ -1,5 +1,5 @@
 import { TASK_NOTE_MAX } from "@/lib/new-task"
-import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
@@ -533,12 +533,14 @@ export class ObligationService {
             if (submitting && assigneeIds) throw new Error("INVALID_STATUS")
             const handInNote = submitting && typeof input.handInNote === "string" ? input.handInNote.trim() : ""
             if (handInNote.length > TASK_NOTE_MAX) throw new Error("WORK_HAND_IN_NOTE_TOO_LONG")
-            if (approving && current.status === "IN_PROGRESS" && current.assigneeHandIns !== null && current.assigneeHandIns !== undefined) {
+            if (approving && ["PENDING", "IN_PROGRESS"].includes(current.status) && current.assignees.length > 0) {
                 throw new Error("WORK_HAND_INS_PENDING")
             }
             const currentAssigneeIds = current.assignees.map(person => person.id)
             const handIn = submitting ? recordAssigneeHandIn(
-                current.assigneeHandIns, assigneeIds ?? currentAssigneeIds, userId, now, { late: now.getTime() > current.deadline.getTime(), note: handInNote },
+                current.assigneeHandIns, requiredAssigneeIds(current.assignees), userId, now, {
+                    late: now.getTime() > current.deadline.getTime(), note: handInNote, assigneeName: userName,
+                },
             ) : null
             if (submitting && !isAssignee) throw new Error("ACCESS_DENIED")
             if (submitting && (current.status === "PENDING_CONFIRMATION" || !handIn)) {
@@ -584,7 +586,9 @@ export class ObligationService {
                 if (!verdict.ok) throw new Error(REASSIGN_CODES[verdict.reason])
                 updateData.assignees = { set: assigneeIds.map((uid: string) => ({ id: uid })) }
                 if (!status || status === "IN_PROGRESS") {
-                    const handIns = reassignedHandIns(current.assigneeHandIns, currentAssigneeIds, assigneeIds, current.status, now)
+                    const stillAssigned = new Set(requiredAssigneeIds(current.assignees))
+                    const required: string[] = assigneeIds.filter((id: string) => !currentAssigneeIds.includes(id) || stillAssigned.has(id))
+                    const handIns = reassignedHandIns(current.assigneeHandIns, currentAssigneeIds, required, current.status, now)
                     if (handIns) {
                         Object.assign(updateData, handIns)
                         newStatus = handIns.status

@@ -68,6 +68,17 @@ describe("an obligation's page", () => {
         expect(html).not.toContain("style=")
     })
 
+    it("keeps earlier hand-in notes visible during corrections and after approval", async () => {
+        const earlier = { assigneeId: mona.id, submittedAt: "2026-10-29T12:00:00Z", note: "Original filing note" }
+        const sentBack = { assigneeId: mona.id, submittedAt: null, resubmission: true }
+        const afterReturn = await page(obligation({ assigneeHandIns: [earlier, sentBack] }))
+        expect(afterReturn).toContain("work_hand_in_redo")
+        expect(afterReturn).toContain("Original filing note")
+        const approved = await page(obligation({ status: "APPROVED", assigneeHandIns: [earlier] }))
+        expect(approved).toContain("work_hand_in_history")
+        expect(approved).toContain("Original filing note")
+    })
+
     it("says who decided it, once it's decided", async () => {
         expect(header(await page(obligation({ status: "APPROVED", lastStatusUpdateBy: "ADMIN Hana Saad" })))).toContain("list_status_by")
         expect(header(await page(obligation()))).not.toContain("list_status_by")
@@ -173,7 +184,8 @@ describe("a manager", () => {
         const decided = await page(obligation({ status: "APPROVED" }), "superAdmin")
         expect(decided).toContain('aria-label="ui_more_actions_for"')
         const client = readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8")
-        expect(client).toContain("label: t('return_to_in_progress')")
+        expect(client).toContain("label: returnLabel")
+        expect(client).toContain("t(obligation.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')")
         expect(client).toContain("label: t('delete_obligation_button'), danger: true")
     })
 

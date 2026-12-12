@@ -497,11 +497,33 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect(first.handedInAt).toBeNull()
             const countNotices = () => prisma.notification.count({ where: { relatedId: id, type: "TASK_SUBMITTED" } })
             expect(await countNotices()).toBe(0)
+            expect(await refusal(Tasks.review(id, ADMIN, { status: "APPROVED" }))).toBe("WORK_HAND_INS_PENDING")
+            expect(await refusal(Tasks.review(id, ADMIN, { status: "COMPLETED" }))).toBe("WORK_HAND_INS_PENDING")
             expect(await refusal(Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {}))).toBe("WORK_HAND_IN_ALREADY_RECORDED")
             const last = await Tasks.submit(id, "e2", as("e2", "EMPLOYEE"), {})
             expect(last.status).toBe("PENDING_CONFIRMATION")
             expect(last.handedInAt).toBeInstanceOf(Date)
             expect(await countNotices()).toBe(1)
+        })
+
+        it("does not wait on a deleted assignee in either work type", async () => {
+            const id = "deleted-assignee-hand-in"
+            await task(id, ["e1", "e3"], { status: "IN_PROGRESS" })
+            await obligation(id, ["e1", "e3"], { status: "IN_PROGRESS" })
+            await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 'e3'`)
+            try {
+                const [taskFinal, obligationFinal] = await Promise.all([
+                    Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {}),
+                    Obligations.update(id, { status: "PENDING_CONFIRMATION", handInNote: "Reviewed and filed" }, as("e1", "EMPLOYEE")),
+                ])
+                expect(taskFinal.status).toBe("PENDING_CONFIRMATION")
+                expect(obligationFinal).toMatchObject({
+                    status: "PENDING_CONFIRMATION",
+                    assigneeHandIns: [{ assigneeId: "e1", note: "Reviewed and filed" }],
+                })
+            } finally {
+                await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e3'`)
+            }
         })
 
         it("approved with nothing to pay waits for its rating, with no points given yet", async () => {

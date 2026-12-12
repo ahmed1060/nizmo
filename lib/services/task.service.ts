@@ -1,4 +1,4 @@
-import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
@@ -456,12 +456,14 @@ export class TaskService {
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
                 const current = await tx.task.findUnique({
                     where: { id },
-                    select: { status: true, assigneeHandIns: true, assignees: { select: { id: true } } },
+                    select: { status: true, assigneeHandIns: true, assignees: { select: { id: true, status: true } } },
                 })
                 if (!current) throw new Error("TASK_NOT_FOUND")
                 const has = current.assignees.map(person => person.id)
                 if ((await holdAssignees(tx, assigneeIds.filter(uid => !has.includes(uid)))).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
-                const handIns = reassignedHandIns(current.assigneeHandIns, has, assigneeIds, current.status, new Date())
+                const stillAssigned = new Set(requiredAssigneeIds(current.assignees))
+                const required = assigneeIds.filter(uid => !has.includes(uid) || stillAssigned.has(uid))
+                const handIns = reassignedHandIns(current.assigneeHandIns, has, required, current.status, new Date())
                 if (handIns) {
                     Object.assign(updateData, handIns)
                     readyForReview = handIns.status === "PENDING_CONFIRMATION" && current.status !== handIns.status
@@ -583,7 +585,9 @@ export class TaskService {
             if (currentTask.status === "PENDING_CONFIRMATION") throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
             if (submitting && !isAssignee && currentTask.assignees.length) throw new Error("ACCESS_DENIED")
             const handIn = submitting ? recordAssigneeHandIn(
-                currentTask.assigneeHandIns, currentTask.assignees.map(person => person.id), userId, now, { late: now.getTime() > currentTask.deadline.getTime() },
+                currentTask.assigneeHandIns, requiredAssigneeIds(currentTask.assignees), userId, now, {
+                    late: now.getTime() > currentTask.deadline.getTime(), assigneeName: session.user.name,
+                },
             ) : null
             if (submitting && !handIn && isAssignee) throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
             const readyForReview = submitting && (handIn?.complete ?? currentTask.assignees.length === 0)
@@ -756,7 +760,7 @@ export class TaskService {
                 select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
-            if (status === "APPROVED" && oldTask.status === "IN_PROGRESS" && oldTask.assigneeHandIns !== null && oldTask.assigneeHandIns !== undefined) {
+            if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
                 throw new Error("WORK_HAND_INS_PENDING")
             }
             if (oldTask.companyId !== inCompany && oldTask.companyId !== null) throw new Error("PAYMENT_LIST_CHANGED")
