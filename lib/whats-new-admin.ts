@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-12",
+        prs: [536],
+        en: "Pay back for task costs (\u00a77.42) brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): one row per person with their costs as notes, a hint under each way to pay, custody after paying back in a note that turns to the waiting tone when a balance goes below zero, and a button naming the count and the total. No data or permission change.",
+        ar: "مطابقة رد تكاليف المهام (§٧٫٤٢) للتصميم المعتمد: صف لكل شخص وتحته تكاليفه، وسطر تحت كل طريقة للرد، والعهدة بعد الرد في ملاحظة تتحول إلى لون الانتظار إذا نزل رصيد عن الصفر، وزر يذكر العدد والمجموع. لا تغيير في البيانات أو الصلاحيات.",
+    },
+    {
         on: "2026-12-11",
         prs: [535],
         en: "Employee appraisal (§7.38) brought into line with the approved mockup, found in the review of the work Codex built: three tiles with bars on an employee's page, unrated work counted per type, recent work with work not rated yet among it, and Home's top 3 numbered with an All employees link to Employees sorted by performance. No data or permission changes.",

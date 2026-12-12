@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-12",
+        en: "Paying back task costs is clearer: each person shows on one line with their costs under it, each way to pay says what it does, paying from custody shows what's left for each person and warns when it goes below zero, and the button says how many costs and how much.",
+        ar: "أصبح رد تكاليف المهام أوضح: يظهر كل شخص في سطر وتحته تكاليفه، وتوضح كل طريقة للرد ما تفعله، ويعرض الرد من العهدة ما يتبقى لكل شخص وينبّه إذا نزلت عن الصفر، ويذكر الزر عدد التكاليف ومبلغها.",
+    },
+    {
         on: "2026-12-11",
         en: "Performance is easier to read: an employee's page shows the overall score large, then tasks and obligations, each with a bar, and marks work not rated yet. Recent work shows each score out of ten. Home's top performers are numbered, with a link to everyone's scores.",
         ar: "أصبح الأداء أسهل في القراءة: تعرض صفحة الموظف النسبة الإجمالية بخط كبير، ثم المهام والالتزامات، لكلٍّ منها شريط، وتُعلِّم ما لم يُقيَّم بعد. وتعرض أحدث الأعمال كل تقييم من ١٠. وأصبح الأعلى أداءً في الرئيسية مرقّمين، مع رابط إلى نسب الجميع.",
