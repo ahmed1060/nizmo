@@ -4671,6 +4671,40 @@ role may hold custody are given it.
   overdue returns, extending the deadline on its own, and reassignment.
   Deliver in a separate PR after #537.
 
+### 7.53 Nested tasks on one page (Approved, 12 December)
+
+- **Start with an existing task.** Add task opens the usual task creation
+  fields below the task cards. Saving the first additional task creates the
+  group around the original. Cancel or failed validation leaves the original
+  as it was. The group title and first creation date come from the original.
+- **One page.** The original appears first and the linked tasks follow as
+  cards on the same scrollable page. Approved task cards start collapsed and
+  show their title and status. Tapping their headers expands details in place.
+  Open tasks start expanded. Several cards can be open at once. Add task
+  opens the form on this page, and each task's existing actions and details
+  belong inside its own card, including hand-in, review, notes and files.
+- **Parallel work.** Several linked tasks can be In progress together. Each
+  has its own assignees, deadline, submissions, and approval. Adding a linked
+  task uses the existing Create task permission and rules. Viewing the group
+  does not grant permission to see or act on another task.
+- **Finish the group.** Finish nested task is available only when the
+  original and every linked task are approved. While an approval is missing,
+  show how many still need approval where the viewer can see all of them.
+  The current approval decision counts even when the task is awaiting its
+  rating. The group stays In progress after the last approval until someone
+  chooses Finish. Use the existing review scope for every task.
+- **Finish confirmation and timestamp.** Confirm on the group page. Check
+  the latest members and approvals when saving. If a task was added or
+  returned and still needs approval, keep the group In progress and show
+  what changed within the viewer's access. Otherwise, record who finished
+  it and when. Field 3 shows In progress while open and the finish date and
+  time after confirmation. A finished group remains readable, with
+  expandable task cards and their individual approval history.
+- **Verification.** Check the initial save and cancel, access to mixed-scope
+  groups, parallel work, collapsed cards, inline submission and approval,
+  a stale finish, and repeated finish requests. Deliver in a separate PR
+  following #538.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
