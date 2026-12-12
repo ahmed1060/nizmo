@@ -23,7 +23,7 @@ import { isTeamWork } from "@/lib/security"
 import { isReviewed } from "@/lib/task-reviewed"
 import { statusAfterApproval, holdsTypedPoints, isApproved } from "@/lib/rating"
 import { lockRatingApproval, paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
-import { canReopenStatus, hasPaidTaskCosts, mayReopen, readReopenDetails, type ReopenInput } from "@/lib/work-reopen"
+import { canReopenStatus, hasPaidTaskCosts, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
@@ -1217,7 +1217,7 @@ export class TaskService {
 
             const { NotificationService } = await import("./notification.service")
             await NotificationService.notifyMany(assignees, 'TASK_REVERTED',
-                { key: 'notice_work_sent_back', params: { title: work.title, reason } }, id, tx)
+                reopenedWorkNotice(work, reason, extendedTo, work.company?.timezone || DEFAULT_TIME_ZONE), id, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('REVERT_TASK', 'TASK', id, {
@@ -1226,6 +1226,7 @@ export class TaskService {
                 userId: superAdmin ? null : actor.id,
                 details: {
                     oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    ...(work.status === "PENDING_CONFIRMATION" && work.handedInAt && { handedInAt: work.handedInAt.toISOString() }),
                     ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
                 },
             })

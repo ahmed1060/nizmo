@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-12",
+        prs: [537],
+        en: "Return to In progress (§7.37) now appears in the task and obligation review header for Pending confirmation. It uses the existing return permissions, requires extra days after the effective deadline, and records the previous hand-in time in the audit log.",
+        ar: "تظهر إعادة العمل إلى قيد التنفيذ (§٧٫٣٧) أعلى صفحة مراجعة المهمة والالتزام في حالة انتظار التأكيد. وتستخدم صلاحيات الإعادة الحالية وتتطلب أيامًا إضافية بعد حلول الموعد النهائي الساري، وتحفظ وقت التسليم السابق في سجل التدقيق.",
+    },
+    {
         on: "2026-12-11",
         prs: [535],
         en: "Employee appraisal (§7.38) brought into line with the approved mockup, found in the review of the work Codex built: three tiles with bars on an employee's page, unrated work counted per type, recent work with work not rated yet among it, and Home's top 3 numbered with an All employees link to Employees sorted by performance. No data or permission changes.",

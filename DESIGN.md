@@ -2712,10 +2712,14 @@ These are built once, in the building-blocks PR, and every page uses them
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
 - **Return to in progress** (`LATER_CHANGES_PLAN.md` §7.37): the task and
-  obligation detail menus ask for a reason before sending work back. If the
-  current deadline has passed, the same dialog can add days and previews
-  the new date on the company's clock. The reason goes to the assignees
-  and the audit log. Existing ratings and their points are removed.
+  obligation detail pages ask for a reason before sending work back. In
+  Pending confirmation, the action appears in the header beside the review
+  actions when available. Once the deadline arrives, Pending confirmation,
+  Completed and Awaiting rating require a future deadline. The dialog
+  previews the new date on the company's clock. Returning from Pending
+  confirmation records the previous hand-in time in the audit log and tells
+  the assignees the reason and their deadline. Existing ratings and their
+  points are removed.
   - The two permissions are available at team or company scope and start
     unticked for roles. Everyone assigned must be in scope. A person on an
     item cannot send it back. Paid task costs prevent the action, including

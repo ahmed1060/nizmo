@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-12",
+        en: "A task or obligation waiting for confirmation can be sent back to In progress from its page. If its deadline has passed, set a new one when sending it back.",
+        ar: "يمكن إعادة مهمة أو التزام بانتظار التأكيد إلى قيد التنفيذ من صفحته. وإذا انقضى الموعد النهائي، يُحدَّد موعد جديد عند الإعادة.",
+    },
+    {
         on: "2026-12-11",
         en: "Performance is easier to read: an employee's page shows the overall score large, then tasks and obligations, each with a bar, and marks work not rated yet. Recent work shows each score out of ten. Home's top performers are numbered, with a link to everyone's scores.",
         ar: "أصبح الأداء أسهل في القراءة: تعرض صفحة الموظف النسبة الإجمالية بخط كبير، ثم المهام والالتزامات، لكلٍّ منها شريط، وتُعلِّم ما لم يُقيَّم بعد. وتعرض أحدث الأعمال كل تقييم من ١٠. وأصبح الأعلى أداءً في الرئيسية مرقّمين، مع رابط إلى نسب الجميع.",
