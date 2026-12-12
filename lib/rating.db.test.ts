@@ -409,11 +409,44 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await prisma.notification.findMany({ where: { relatedId: saved.id, type: "OBLIGATION_REVERTED" } })).toMatchObject([
                     { userId: "e2", messageKey: "notice_submission_sent_back", messageParams: { title: saved.title, reason } },
                 ])
+                expect(await refusal(Obligations.update(saved.id, { status: "APPROVED" }, ADMIN))).toBe("WORK_HAND_INS_PENDING")
+                await Obligations.update(saved.id, { status: "PENDING_CONFIRMATION" }, as("e2", "EMPLOYEE"))
                 await Obligations.update(saved.id, { status: "APPROVED" }, ADMIN)
                 expect(await stillToRecur(prisma, { id: saved.id })).toEqual([])
 
             } finally {
                 await db.query(`DELETE FROM "Obligation" WHERE id LIKE 'return-%'`)
+            }
+        })
+
+        it("adds a person to an overdue round and extends time without losing earlier hand-ins", async () => {
+            for (const { table, create, revert, submit, extend } of [
+                { table: "Task", create: task, revert: Tasks.revert, submit: (id: string, person: string) => Tasks.submit(id, person, as(person, "EMPLOYEE"), {}), extend: Tasks.extend },
+                { table: "Obligation", create: obligation, revert: Obligations.revert, submit: (id: string, person: string) =>
+                    Obligations.update(id, { status: "PENDING_CONFIRMATION", handInNote: "Revised" }, as(person, "EMPLOYEE")), extend: Obligations.extend },
+            ]) {
+                const id = `selected-${table}`
+                await create(id, ["e1", "e2", "e3"], { status: "PENDING_CONFIRMATION" })
+                const expire = () => db.query(`UPDATE "${table}" SET deadline = now() - interval '2 days', "extendedTo" = NULL WHERE id = $1`, [id])
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: [] }))).toBe("WORK_RESUBMISSION_SELECTION")
+                const first = await revert(id, manager, { reason, assigneeIds: ["e1"] })
+                expect(first.status).toBe("IN_PROGRESS")
+                await expire()
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: ["e2"] }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
+                const second = await revert(id, manager, { reason, assigneeIds: ["e2"], days: 2 })
+                expect(second.extendedTo!.getTime()).toBeGreaterThan(Date.now())
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: ["e2"] }))).toBe("WORK_RESUBMISSION_SELECTION")
+                await expire()
+                const root = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }
+                await extend(id, { days: 3, reason }, root)
+                const afterExtension = await db.query(`SELECT "assigneeHandIns" FROM "${table}" WHERE id = $1`, [id])
+                expect(afterExtension.rows[0].assigneeHandIns).toEqual(second.assigneeHandIns)
+                expect((await submit(id, "e1")).status).toBe("IN_PROGRESS")
+                expect((await submit(id, "e2")).status).toBe("PENDING_CONFIRMATION")
+                const notified = await prisma.notification.findMany({
+                    where: { relatedId: id, type: `${table.toUpperCase()}_REVERTED` }, select: { userId: true }, orderBy: { userId: "asc" },
+                })
+                expect(notified).toEqual([{ userId: "e1" }, { userId: "e2" }])
             }
         })
 

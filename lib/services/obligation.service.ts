@@ -1,4 +1,5 @@
-import { recordAssigneeHandIn, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
+import { TASK_NOTE_MAX } from "@/lib/new-task"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
@@ -6,7 +7,7 @@ import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
 import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
-import { canReopenStatus, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
+import { canReopenStatus, canReturnWork, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
@@ -529,15 +530,21 @@ export class ObligationService {
             const approving = status === 'APPROVED'
             const optionalCompletion = approving && !!current.company?.obligationRatingOptional
             const submitting = status === "PENDING_CONFIRMATION"
+            if (submitting && assigneeIds) throw new Error("INVALID_STATUS")
+            const handInNote = submitting && typeof input.handInNote === "string" ? input.handInNote.trim() : ""
+            if (handInNote.length > TASK_NOTE_MAX) throw new Error("WORK_HAND_IN_NOTE_TOO_LONG")
+            if (approving && current.status === "IN_PROGRESS" && current.assigneeHandIns !== null && current.assigneeHandIns !== undefined) {
+                throw new Error("WORK_HAND_INS_PENDING")
+            }
             const currentAssigneeIds = current.assignees.map(person => person.id)
             const handIn = submitting ? recordAssigneeHandIn(
-                current.assigneeHandIns, assigneeIds ?? currentAssigneeIds, userId, now,
+                current.assigneeHandIns, assigneeIds ?? currentAssigneeIds, userId, now, { late: now.getTime() > current.deadline.getTime(), note: handInNote },
             ) : null
             if (submitting && !isAssignee) throw new Error("ACCESS_DENIED")
             if (submitting && (current.status === "PENDING_CONFIRMATION" || !handIn)) {
                 throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
             }
-            const newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack || (submitting && !handIn?.complete) ? 'IN_PROGRESS' : status
+            let newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack || (submitting && !handIn?.complete) ? 'IN_PROGRESS' : status
             const newRatingDue = approving ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
@@ -576,6 +583,13 @@ export class ObligationService {
                 const verdict = await checkAssignees(assigneeIds, session, "obligations.edit", { client: tx as any, kept: current.assignees.map(a => a.id) })
                 if (!verdict.ok) throw new Error(REASSIGN_CODES[verdict.reason])
                 updateData.assignees = { set: assigneeIds.map((uid: string) => ({ id: uid })) }
+                if (!status || status === "IN_PROGRESS") {
+                    const handIns = reassignedHandIns(current.assigneeHandIns, currentAssigneeIds, assigneeIds, current.status, now)
+                    if (handIns) {
+                        Object.assign(updateData, handIns)
+                        newStatus = handIns.status
+                    }
+                }
             }
 
             const updated = await tx.obligation.update({
@@ -631,7 +645,11 @@ export class ObligationService {
             }
             if (newStatus === 'PENDING_CONFIRMATION' && current.status !== 'PENDING_CONFIRMATION' && updated.companyId) {
                 const approvers = await approversOf(tx, updated.companyId, Array.isArray(updated.assignees) ? updated.assignees : [])
-                await tell(tx, approvers, userId, 'OBLIGATION_HANDED_IN', 'notice_obligation_handed_in', { name: userName, title: updated.title }, id)
+                if (submitting) {
+                    await tell(tx, approvers, userId, 'OBLIGATION_HANDED_IN', 'notice_obligation_handed_in', { name: userName, title: updated.title }, id)
+                } else {
+                    await tell(tx, approvers, "", 'OBLIGATION_HANDED_IN', 'notice_obligation_all_handed_in', { title: updated.title }, id)
+                }
             }
 
             // 7. Audit Log (Centralized)
@@ -748,14 +766,14 @@ export class ObligationService {
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const work = await tx.obligation.findUnique({
                 where: { id },
-                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true } } },
+                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true, status: true } } },
             })
             if (!work) throw new Error(superAdmin ? "OBLIGATION_NOT_FOUND" : "WORK_REVERT_NOT_ALLOWED")
             if (!mayReopen((permission, target) => can(actor, permission, target), "obligations.revert", work)) {
                 throw new Error("WORK_REVERT_NOT_ALLOWED")
             }
-            if (!canReopenStatus(work.status)) throw new Error("WORK_REVERT_STATUS")
-            const { reason, days } = readReopenDetails(input, work)
+            if (!canReturnWork(work)) throw new Error("WORK_REVERT_STATUS")
+            const { reason, days, selected } = readReopenDetails(input, work)
             const assignees = work.assignees.map(a => a.id)
             const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
             if (work.ratingDue) await RatingService.takeBack(tx, "OBLIGATION", id)
@@ -770,18 +788,18 @@ export class ObligationService {
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
-                    assigneeHandIns: requestAssigneeHandIns(work.assigneeHandIns, assignees),
+                    assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS"),
                     ratingDue: false,
                     completedUnratedAt: null,
                     lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
                 },
             })
             const extendedTo = days === null ? null : await extendLocked(tx, { ...work, status: updated.status }, {
-                days, reason, actorId: actor.id, superAdmin, quiet: assignees,
+                days, reason, actorId: actor.id, superAdmin, quiet: selected,
             })
 
             const { NotificationService } = await import("./notification.service")
-            await NotificationService.notifyMany(assignees, 'OBLIGATION_REVERTED',
+            await NotificationService.notifyMany(selected, 'OBLIGATION_REVERTED',
                 reopenedWorkNotice(work, reason, extendedTo, work.company?.timezone || DEFAULT_TIME_ZONE), id, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
@@ -790,7 +808,7 @@ export class ObligationService {
                 superAdminId: superAdmin ? actor.id : null,
                 userId: superAdmin ? null : actor.id,
                 details: {
-                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason, assigneeIds: selected,
                     ...(work.status === "PENDING_CONFIRMATION" && work.handedInAt && { handedInAt: work.handedInAt.toISOString() }),
                     ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
                 },

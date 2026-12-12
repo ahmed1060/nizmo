@@ -1,6 +1,10 @@
 type HandInEvent = {
     assigneeId: string
     submittedAt: string | null
+    carried?: true
+    resubmission?: true
+    late?: true
+    note?: string
 }
 
 function handInHistory(saved: unknown): HandInEvent[] {
@@ -11,22 +15,71 @@ function handInHistory(saved: unknown): HandInEvent[] {
 }
 
 export function latestHandIns(saved: unknown) {
-    return new Map(handInHistory(saved).map(event => [event.assigneeId, event.submittedAt]))
+    return new Map(handInHistory(saved).map(event => [event.assigneeId, event]))
+}
+
+export function countsAsHandIn(event: HandInEvent | undefined): boolean {
+    return !!(event?.submittedAt || event?.carried)
 }
 
 /** Call while holding the parent work row so the final hand-in is decided once. */
-export function recordAssigneeHandIn(saved: unknown, assigneeIds: string[], userId: string, now: Date) {
+export function recordAssigneeHandIn(saved: unknown, assigneeIds: string[], userId: string, now: Date, options: { late?: boolean; note?: string } = {}) {
     if (!assigneeIds.includes(userId)) return null
     const submitted = latestHandIns(saved)
-    if (submitted.get(userId)) return null
-    submitted.set(userId, now.toISOString())
+    if (countsAsHandIn(submitted.get(userId))) return null
+    const event: HandInEvent = { assigneeId: userId, submittedAt: now.toISOString(), ...(options.late && { late: true }), ...(options.note && { note: options.note }) }
+    submitted.set(userId, event)
     return {
-        history: [...handInHistory(saved), { assigneeId: userId, submittedAt: now.toISOString() }],
-        complete: assigneeIds.every(id => !!submitted.get(id)),
+        history: [...handInHistory(saved), event],
+        complete: assigneeIds.every(id => countsAsHandIn(submitted.get(id))),
     }
 }
 
-/** Clear the current submissions for the selected people without losing their earlier hand-ins. */
+/** Clear current submissions for these people and retain the earlier events. */
 export function requestAssigneeHandIns(saved: unknown, assigneeIds: string[]) {
     return [...handInHistory(saved), ...assigneeIds.map(assigneeId => ({ assigneeId, submittedAt: null }))]
+}
+
+export function hasOpenResubmissions(saved: unknown, assignees: readonly { id: string }[]): boolean {
+    const latest = latestHandIns(saved)
+    return assignees.some(person => latest.get(person.id)?.resubmission === true)
+}
+
+export function resubmissionCandidates(work: { status: string; assigneeHandIns?: unknown; assignees: readonly { id: string; status?: string }[] }) {
+    const latest = latestHandIns(work.assigneeHandIns)
+    if (work.status === "IN_PROGRESS" && !hasOpenResubmissions(work.assigneeHandIns, work.assignees)) return []
+    return work.assignees.filter(person => person.status !== "DELETED"
+        && (work.status !== "IN_PROGRESS" || countsAsHandIn(latest.get(person.id)))).map(person => person.id)
+}
+
+export function reopenAssigneeHandIns(saved: unknown, assigneeIds: string[], selected: string[], alreadyInProgress: boolean) {
+    const history = handInHistory(saved)
+    if (!alreadyInProgress) {
+        const latest = latestHandIns(history)
+        // A decision can predate individual hand-ins. Carry its acceptance
+        // forward for unselected people, with no fabricated hand-in timestamp.
+        for (const assigneeId of assigneeIds) {
+            if (!selected.includes(assigneeId) && !countsAsHandIn(latest.get(assigneeId))) {
+                history.push({ assigneeId, submittedAt: null, carried: true })
+            }
+        }
+    }
+    return [...history, ...selected.map((assigneeId): HandInEvent => ({ assigneeId, submittedAt: null, resubmission: true }))]
+}
+
+export function reassignedHandIns(saved: unknown, before: string[], after: string[], status: string, now: Date) {
+    const added = after.filter(id => !before.includes(id))
+    const removed = before.filter(id => !after.includes(id))
+    if ((!added.length && !removed.length) || !["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"].includes(status)) return null
+    const history = status === "PENDING_CONFIRMATION"
+        ? reopenAssigneeHandIns(saved, before, [], false)
+        : handInHistory(saved)
+    const latest = latestHandIns(history)
+    const last = after.every(id => !added.includes(id) && countsAsHandIn(latest.get(id)))
+    const nextStatus = after.length > 0 && last ? "PENDING_CONFIRMATION" : status === "PENDING" ? "PENDING" : "IN_PROGRESS"
+    return {
+        assigneeHandIns: requestAssigneeHandIns(history, [...removed, ...added]),
+        status: nextStatus,
+        ...(nextStatus === "PENDING_CONFIRMATION" && status !== nextStatus && { handedInAt: now }),
+    }
 }

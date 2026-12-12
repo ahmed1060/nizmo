@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-12",
+        prs: [538],
+        en: "Individual hand-ins (§7.52) are kept on the task or obligation occurrence. The existing Return to In progress permissions also allow selected resubmissions and new requests during a round. Existing reviewed items remain reviewed, and standalone deadline extensions leave submission progress intact.",
+        ar: "تُحفظ التسليمات الفردية (§٧٫٥٢) لكل مهمة أو نسخة من الالتزام. وتسمح صلاحيات الإعادة الحالية باختيار مَن يعيد التسليم وإضافة طلبات خلال الجولة. وتبقى الأعمال التي روجعت كما هي، ويمدّد إجراء التمديد المستقل الموعد دون تغيير حالة التسليم.",
+    },
+    {
+        on: "2026-12-12",
         prs: [537],
         en: "Return to In progress (§7.37) now appears in the task and obligation review header for Pending confirmation. It uses the existing return permissions, requires extra days after the effective deadline, and records the previous hand-in time in the audit log.",
         ar: "تظهر إعادة العمل إلى قيد التنفيذ (§٧٫٣٧) أعلى صفحة مراجعة المهمة والالتزام في حالة انتظار التأكيد. وتستخدم صلاحيات الإعادة الحالية وتتطلب أيامًا إضافية بعد حلول الموعد النهائي الساري، وتحفظ وقت التسليم السابق في سجل التدقيق.",
