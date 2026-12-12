@@ -135,6 +135,35 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
     })
 
+    it("creates independent linked tasks under one original and protects the group boundary", async () => {
+        const draft = {
+            title: "Prepare client filing", description: "Prepare the client's filing.", difficulty: 0,
+            locationId: "shared", assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+        }
+        const root = await TaskService.create(draft, { user: creator })
+        const [documents, forms] = await Promise.all([
+            TaskService.create({ ...draft, title: "Collect documents" }, { user: creator }, root.id),
+            TaskService.create({ ...draft, title: "Prepare forms", assigneeIds: ["peer"] }, { user: creator }, root.id),
+        ])
+        expect(documents).toMatchObject({ nestedUnderTaskId: root.id, status: "PENDING" })
+        expect(forms).toMatchObject({ nestedUnderTaskId: root.id, status: "PENDING" })
+        expect(await prisma.task.findUniqueOrThrow({
+            where: { id: forms.id }, include: { assignees: { select: { id: true } } },
+        })).toMatchObject({ assignees: [{ id: "peer" }] })
+        expect(await prisma.task.findUniqueOrThrow({
+            where: { id: root.id }, include: { nestedTasks: { select: { id: true } } },
+        })).toMatchObject({
+            createdAt: root.createdAt, nestedFinishedAt: null,
+            nestedTasks: expect.arrayContaining([{ id: documents.id }, { id: forms.id }]),
+        })
+        await expect(TaskService.create(draft, { user: creator }, documents.id)).rejects.toThrow("NESTED_TASK_ORIGINAL_REQUIRED")
+        await expect(TaskService.create(draft, { user: requester }, root.id)).rejects.toThrow("ACCESS_DENIED")
+        await expect(TaskService.create({ ...draft, assigneeIds: ["elsewhere"] }, { user: outsider }, root.id)).rejects.toThrow("TASK_NOT_FOUND")
+        await prisma.task.update({ where: { id: root.id }, data: { nestedFinishedAt: new Date() } })
+        await expect(TaskService.create(draft, { user: creator }, root.id)).rejects.toThrow("NESTED_TASK_GROUP_FINISHED")
+        expect(await prisma.task.count({ where: { nestedUnderTaskId: root.id } })).toBe(2)
+    })
+
     it("saves a reason, notifies the requester, and keeps rejected requests out of task creation", async () => {
         const { id } = await requests.submit(requester, { ...fields, clientId: null })
         await requests.decide(reviewer, id, { ...fields, clientId: null, decision: "REJECTED", reason: "Duplicate request" })

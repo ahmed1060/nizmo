@@ -162,7 +162,7 @@ export class TaskService {
     /**
      * Creates a new task with assignment and company validation.
      */
-    static async create(input: CreateTaskInput, session: any) {
+    static async create(input: CreateTaskInput, session: any, nestedUnderTaskId?: string) {
         const userRole = session.user.role
         const userId = session.user.id
         const userCompanyId = session.user.companyId
@@ -208,6 +208,31 @@ export class TaskService {
         // 3. Database Transaction: for no owner, the Super Admin's too,
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
         return await prisma.$transaction(async (tx) => {
+            if (nestedUnderTaskId) {
+                // Addition and finishing use the original task row as the group lock.
+                if (!can(session.user, "tasks.create")) throw new Error("ACCESS_DENIED")
+                if (sourceRequestId) throw new Error("NESTED_TASK_REQUEST_CONFLICT")
+                if (!targetCompanyId) throw new Error("TASK_NOT_FOUND")
+                await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${nestedUnderTaskId} AND "companyId" = ${targetCompanyId} FOR UPDATE`
+                const original = await tx.task.findUnique({
+                    where: { id: nestedUnderTaskId },
+                    select: {
+                        companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true,
+                        assignees: { select: { id: true, teamLeaderId: true } },
+                    },
+                })
+                const scopeIsTeam = scopesToTeam(session.user, "tasks.create") || scopesToTeam(session.user, "tasks.view")
+                if (!original || original.companyId !== targetCompanyId
+                    || (scopeIsTeam && !isTeamWork(original.assignees, userId))) {
+                    throw new Error("TASK_NOT_FOUND")
+                }
+                if (original.nestedUnderTaskId) throw new Error("NESTED_TASK_ORIGINAL_REQUIRED")
+                if (original.nestedFinishedAt) throw new Error("NESTED_TASK_GROUP_FINISHED")
+                const people = [...new Set(assigneeIds)]
+                if (await tx.user.count({ where: { id: { in: people }, companyId: targetCompanyId } }) !== people.length) {
+                    throw new Error("CROSS_COMPANY_ASSIGNMENT_FORBIDDEN")
+                }
+            }
             if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const request = sourceRequestId ? await lockTaskRequest(tx, sourceRequestId) : null
             if (sourceRequestId) {
@@ -230,6 +255,7 @@ export class TaskService {
             const task = await tx.task.create({
                 data: {
                     ...rest,
+                    ...(nestedUnderTaskId && { nestedUnderTaskId }),
                     fees: fees ?? request?.fees ?? 0,
                     expectedCost: expectedCost ?? request?.expectedCost ?? 0,
                     titleEntryId: titleEntry,
