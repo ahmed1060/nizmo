@@ -455,6 +455,22 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
     })
 
     describe("a task", () => {
+        it("waits for all task assignees and notifies the reviewer once", async () => {
+            const id = "individual-hand-in"
+            await task(id, ["e1", "e2"], { status: "IN_PROGRESS" })
+            await db.query(`UPDATE "Task" SET "createdBy" = 'a1' WHERE id = $1`, [id])
+            const first = await Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {})
+            expect(first.status).toBe("IN_PROGRESS")
+            expect(first.handedInAt).toBeNull()
+            const countNotices = () => prisma.notification.count({ where: { relatedId: id, type: "TASK_SUBMITTED" } })
+            expect(await countNotices()).toBe(0)
+            expect(await refusal(Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {}))).toBe("WORK_HAND_IN_ALREADY_RECORDED")
+            const last = await Tasks.submit(id, "e2", as("e2", "EMPLOYEE"), {})
+            expect(last.status).toBe("PENDING_CONFIRMATION")
+            expect(last.handedInAt).toBeInstanceOf(Date)
+            expect(await countNotices()).toBe(1)
+        })
+
         it("approved with nothing to pay waits for its rating, with no points given yet", async () => {
             await task("free", ["e1"], { difficulty: 5 })
             const before = await points("e1")

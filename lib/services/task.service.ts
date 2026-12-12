@@ -1,3 +1,4 @@
+import { recordAssigneeHandIn, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
@@ -560,6 +561,16 @@ export class TaskService {
             // task owes. A rejected one is redone and submitted, as before.
             if (isApproved(currentTask.status)) throw new Error("TASK_ALREADY_DECIDED")
 
+            const submitting = !isDraft
+            const now = new Date()
+            if (currentTask.status === "PENDING_CONFIRMATION") throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            if (submitting && !isAssignee && currentTask.assignees.length) throw new Error("ACCESS_DENIED")
+            const handIn = submitting ? recordAssigneeHandIn(
+                currentTask.assigneeHandIns, currentTask.assignees.map(person => person.id), userId, now,
+            ) : null
+            if (submitting && !handIn && isAssignee) throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            const readyForReview = submitting && (handIn?.complete ?? currentTask.assignees.length === 0)
+
             // Handle Attachments
             let finalAttachments: any[] = []
             if (currentTask.attachments) {
@@ -657,11 +668,12 @@ export class TaskService {
 
             // Update data
             const updateData: any = {
-                status: isDraft ? 'IN_PROGRESS' : 'PENDING_CONFIRMATION',
+                status: readyForReview ? 'PENDING_CONFIRMATION' : 'IN_PROGRESS',
+                ...(handIn && { assigneeHandIns: handIn.history }),
                 attachments: finalAttachments,
                 comments: comments,
                 // Handed in: when, each time, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
-                ...(!isDraft && { handedInAt: new Date() }),
+                ...(readyForReview && { handedInAt: now }),
             }
 
             if (owedAdded > 0) {
@@ -688,7 +700,7 @@ export class TaskService {
                 await CashAdvanceService.spent(tx, currentTask.companyId, id, rows.map((r, i) => ({ id: r.id, authorId: userId, part: fromAdvance[i], parts: spentParts[i] })), -1, { id: userId, name: session.user.name, role: session.user.role })
             }
 
-            if (!isDraft && task.createdBy) {
+            if (readyForReview && task.createdBy) {
                 await tx.notification.create({
                     data: { userId: task.createdBy, type: 'TASK_SUBMITTED', ...noticeRow({ key: 'notice_task_submitted', params: { title: task.title, name: session.user.name ?? '' } }), relatedId: id }
                 })
@@ -724,7 +736,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (oldTask.companyId !== inCompany && oldTask.companyId !== null) throw new Error("PAYMENT_LIST_CHANGED")
@@ -761,7 +773,11 @@ export class TaskService {
 
             const task = await tx.task.update({
                 where: { id },
-                data: { status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt, lastStatusUpdateBy: `${userRole} ${session.user.name}` },
+                data: {
+                    status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt,
+                    ...(!approving && { assigneeHandIns: requestAssigneeHandIns(oldTask.assigneeHandIns, oldTask.assignees.map(person => person.id)) }),
+                    lastStatusUpdateBy: `${userRole} ${session.user.name}`,
+                },
                 // select, not `assignees: true` — the latter pulls every User
                 // column, password hash and mfaSecret included, straight into
                 // this function's return value, which the API route sends to
@@ -1205,6 +1221,7 @@ export class TaskService {
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
+                    assigneeHandIns: requestAssigneeHandIns(work.assigneeHandIns, assignees),
                     ratingDue: false,
                     ratingOptional: false,
                     completedUnratedAt: null,

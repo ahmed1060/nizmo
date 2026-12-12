@@ -18,6 +18,7 @@ export const REFUSALS_AR: Record<string, string> = {
     WORK_REVERT_TASK_PAID: "لا يمكن إعادة مهمة دُفعت تكاليفها.",
     WORK_REVERT_OVERDUE: "انتهى الموعد النهائي. يمكن تمديده إذا كان خيار التمديد متاحًا.",
     WORK_REVERT_DEADLINE_NEEDED: "يُرجى اختيار موعد نهائي جديد لإعادة العمل.",
+    WORK_HAND_IN_ALREADY_RECORDED: "سُجّل هذا التسليم بالفعل.",
     RATING_NOT_ALLOWED: "لا يقيّم هذا إلا من يجوز له تقييم كل من عليه، ولم يكن منهم.",
     RATING_NOT_AWAITING: "تم التقييم في الأثناء، أو تغيّر شيء. تعرضه الصفحة كما هو الآن.",
     RATINGS_NOT_EVERYONE: "يُرجى تقييم كل شخص عليه مرة واحدة.",

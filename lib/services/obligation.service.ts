@@ -1,3 +1,4 @@
+import { recordAssigneeHandIn, requestAssigneeHandIns } from "@/lib/assignee-hand-ins"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
@@ -527,7 +528,16 @@ export class ObligationService {
             // ratings let it complete at approval.
             const approving = status === 'APPROVED'
             const optionalCompletion = approving && !!current.company?.obligationRatingOptional
-            const newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack ? 'IN_PROGRESS' : status
+            const submitting = status === "PENDING_CONFIRMATION"
+            const currentAssigneeIds = current.assignees.map(person => person.id)
+            const handIn = submitting ? recordAssigneeHandIn(
+                current.assigneeHandIns, assigneeIds ?? currentAssigneeIds, userId, now,
+            ) : null
+            if (submitting && !isAssignee) throw new Error("ACCESS_DENIED")
+            if (submitting && (current.status === "PENDING_CONFIRMATION" || !handIn)) {
+                throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            }
+            const newStatus = approving ? (optionalCompletion ? 'COMPLETED' : 'AWAITING_RATING') : sentBack || (submitting && !handIn?.complete) ? 'IN_PROGRESS' : status
             const newRatingDue = approving ? true
                 : status && !['AWAITING_RATING', 'COMPLETED', 'ARCHIVED'].includes(status) ? false
                 : current.ratingDue
@@ -539,6 +549,8 @@ export class ObligationService {
             }
             const updateData: any = {
                 attachments: JSON.stringify(finalAttachments),
+                ...(handIn && { assigneeHandIns: handIn.history }),
+                ...(rejecting && { assigneeHandIns: requestAssigneeHandIns(current.assigneeHandIns, currentAssigneeIds) }),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
                 ...((approving || newRatingDue === false) && { completedUnratedAt: optionalCompletion ? now : null }),
                 ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
@@ -758,6 +770,7 @@ export class ObligationService {
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
+                    assigneeHandIns: requestAssigneeHandIns(work.assigneeHandIns, assignees),
                     ratingDue: false,
                     completedUnratedAt: null,
                     lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
