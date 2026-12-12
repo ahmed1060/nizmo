@@ -10,7 +10,14 @@ import { PROTECTED_FIELDS } from "./fields"
  * stored as a JSON string, so both forms are read.
  */
 export function shapeTask<T>(actor: Actor, task: T): T {
-    if (!task || typeof task !== "object" || !("memberCosts" in task)) return task
+    if (!task || typeof task !== "object") return task
+    if ("nestedUnderTaskId" in task || "nestedFinishedAt" in task) {
+        // Only the group page exposes its links, after checking access to the original.
+        task = { ...task }
+        Reflect.deleteProperty(task as object, "nestedUnderTaskId")
+        Reflect.deleteProperty(task as object, "nestedFinishedAt")
+    }
+    if (!("memberCosts" in (task as object))) return task
     if (can(actor, PROTECTED_FIELDS.Task.memberCosts)) return task
     const raw = (task as any).memberCosts
     if (!raw) return task

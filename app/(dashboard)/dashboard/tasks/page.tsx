@@ -188,6 +188,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     const serializedTasks = tasks.map((task: any) => ({
         ...task,
+        nestedUnderTaskId: undefined,
+        nestedFinishedAt: undefined,
         memberCosts: visibleMemberCosts(task.memberCosts),
     }))
 

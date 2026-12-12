@@ -61,6 +61,25 @@ async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestrict
 const header = (html: string) => html.slice(html.indexOf('class="ui-page-header"'), html.indexOf("</header>"))
 const client = () => readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")
 
+describe("a nested task group", () => {
+    it("shows approved work collapsed and pending work expanded on the same page", async () => {
+        const { default: Group } = await import("@/app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage")
+        const html = renderToStaticMarkup(h(Group, {
+            original: { id: "original", title: "Prepare filing", createdAt: "2026-12-12T09:00:00Z", finishedAt: null },
+            tasks: [
+                { id: "original", title: "Prepare filing", status: "APPROVED", original: true, content: "Original task details" },
+                { id: "follow-up", title: "Collect documents", status: "PENDING_CONFIRMATION", original: false, content: "Follow-up task details" },
+            ],
+            addTo: null, mayFinish: true, approvalsNeeded: 1,
+        }))
+        expect(html).toContain('aria-expanded="false" aria-controls="nested-task-original"')
+        expect(html).toContain('aria-expanded="true" aria-controls="nested-task-follow-up"')
+        expect(html).toContain('id="nested-task-original" hidden=""')
+        expect(html).toContain("Follow-up task details")
+        expect(html).toMatch(/disabled=""[^>]*>nested_finish_action<\/button>/)
+    })
+})
+
 describe("a task's page", () => {
     it("has the page header: its title and status, and the way back to the list", async () => {
         const top = header(await page(task()))

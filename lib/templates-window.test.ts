@@ -32,7 +32,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const SRC = () => readFileSync("components/ManageTemplatesModal.tsx", "utf8")
-const PAGE = () => readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+const PAGE = () => readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
 const AT = "2026-11-05T12:30:00.000Z"
 
 async function window(open = true) {

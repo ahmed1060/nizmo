@@ -24,7 +24,7 @@ describe("a name picked from a company's list", () => {
     })
 
     it("is how New task holds its title, and what it sends", () => {
-        const src = readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+        const src = readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
         expect(src).toContain("const titleName = pickIn(titlePick, selectedCompanyId)")
         expect(src).toContain("setTitlePick({ name: next, company: selectedCompanyId })")
         expect(src).toContain("titleEntryId: titleName.entryId ?? undefined")

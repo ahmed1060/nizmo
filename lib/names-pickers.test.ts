@@ -116,7 +116,7 @@ describe("the people a task or an obligation is for", () => {
         const { assigneesByRole } = await import("@/components/forms/AssigneeChecklist")
         expect(assigneesByRole([BOSS, OMAR, BOB, HANA, ADAM], "ar").map(p => p.id)).toEqual(["p4", "p1", "p3", "p2", "p5"])
         expect(assigneesByRole([BOSS, OMAR, BOB, HANA, ADAM], "en").map(p => p.id)).toEqual(["p4", "p3", "p1", "p2", "p5"])
-        expect(read("app/(dashboard)/dashboard/tasks/new/page.tsx")).toContain("return assigneesByRole(list, locale)")
+        expect(read("components/tasks/TaskCreationForm.tsx")).toContain("return assigneesByRole(list, locale)")
         const obligation = read("components/obligations/ObligationForm.tsx")
         expect(obligation).toContain("const ordered = useMemo(() => assigneesByRole(users, locale), [users, locale])")
         expect(obligation).toContain("people={people === 'loading' ? undefined : people === 'failed' ? null : ordered}")

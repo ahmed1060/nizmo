@@ -8506,3 +8506,44 @@ a.ui-notice:focus-visible {
   font-weight: 700;
   flex: none;
 }
+
+/* Linked tasks reuse the normal task cards inside one expandable group. */
+.ui-nested-task {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--elev-1);
+  min-width: 0;
+}
+.ui-nested-task-heading {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.ui-nested-task-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: start;
+  padding: var(--card-pad-block) var(--card-pad-inline);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ui-nested-task-toggle small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.ui-nested-task-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--card-pad-block) var(--card-pad-inline);
+  border-block-start: 1px solid var(--rule);
+}

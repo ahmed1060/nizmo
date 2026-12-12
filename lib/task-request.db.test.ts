@@ -14,7 +14,7 @@ const employee = (id: string, grants: Grants, companyId = "c1") => ({
 const requester = employee("report", { "task_requests.create": "OWN" })
 const reviewer = employee("leader", { "task_requests.approve": "TEAM" })
 const outsider = employee("elsewhere", { "task_requests.approve": "COMPANY", "tasks.create": "COMPANY" }, "c2")
-const creator = employee("creator", { "tasks.create": "COMPANY", "tasks.transfer": "COMPANY" })
+const creator = employee("creator", { "tasks.create": "COMPANY", "tasks.transfer": "COMPANY", "tasks.view": "COMPANY" })
 const fields = {
     title: "Renew trade licence", description: "Prepare and submit the renewal.",
     clientId: "client-own", fees: 1500, expectedCost: 0,
@@ -158,10 +158,37 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         })
         await expect(TaskService.create(draft, { user: creator }, documents.id)).rejects.toThrow("NESTED_TASK_ORIGINAL_REQUIRED")
         await expect(TaskService.create(draft, { user: requester }, root.id)).rejects.toThrow("ACCESS_DENIED")
-        await expect(TaskService.create({ ...draft, assigneeIds: ["elsewhere"] }, { user: outsider }, root.id)).rejects.toThrow("TASK_NOT_FOUND")
+        await expect(TaskService.create({ ...draft, assigneeIds: ["elsewhere"] }, { user: outsider }, root.id)).rejects.toThrow("NESTED_TASK_NOT_FOUND")
         await prisma.task.update({ where: { id: root.id }, data: { nestedFinishedAt: new Date() } })
         await expect(TaskService.create(draft, { user: creator }, root.id)).rejects.toThrow("NESTED_TASK_GROUP_FINISHED")
         expect(await prisma.task.count({ where: { nestedUnderTaskId: root.id } })).toBe(2)
+    })
+
+    it("finishes a nested group only after every task is approved and keeps the timestamp on retry", async () => {
+        const { finishNestedTask } = await import("./services/nested-task.service")
+        const manager = employee("creator", { "tasks.create": "COMPANY", "tasks.review": "COMPANY", "tasks.revert": "COMPANY", "tasks.view": "COMPANY" })
+        const draft = {
+            title: "Finish this filing", description: "Review all work in the group.", difficulty: 0,
+            locationId: "shared", assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+        }
+        const original = await TaskService.create(draft, { user: manager })
+        const member = await TaskService.create({ ...draft, title: "Verify the filing" }, { user: manager }, original.id)
+        await expect(finishNestedTask(original.id, manager)).rejects.toThrow("NESTED_TASK_APPROVALS_PENDING")
+        await expect(finishNestedTask(original.id, outsider)).rejects.toThrow("NESTED_TASK_NOT_FOUND")
+        for (const task of [original, member]) {
+            await TaskService.submit(task.id, "report", { user: requester }, {})
+            expect((await TaskService.review(task.id, { user: manager }, { status: "APPROVED" })).status).toBe("AWAITING_RATING")
+        }
+        await TaskService.revert(member.id, { user: manager }, { reason: "Check totals again" })
+        await expect(finishNestedTask(original.id, manager)).rejects.toThrow("NESTED_TASK_APPROVALS_PENDING")
+        await TaskService.submit(member.id, "report", { user: requester }, {})
+        await TaskService.review(member.id, { user: manager }, { status: "APPROVED" })
+        const [first, retry] = await Promise.all([finishNestedTask(original.id, manager), finishNestedTask(original.id, manager)])
+        expect(first).toEqual(retry)
+        expect((await prisma.task.findUniqueOrThrow({ where: { id: original.id } })).nestedFinishedAt).toEqual(first)
+        expect(await prisma.auditLog.count({ where: { entityId: original.id, action: "FINISH_NESTED_TASK" } })).toBe(1)
+        await expect(TaskService.create(draft, { user: manager }, original.id)).rejects.toThrow("NESTED_TASK_GROUP_FINISHED")
+        await expect(TaskService.revert(member.id, { user: manager }, { reason: "Try another revision" })).rejects.toThrow("NESTED_TASK_GROUP_FINISHED")
     })
 
     it("saves a reason, notifies the requester, and keeps rejected requests out of task creation", async () => {

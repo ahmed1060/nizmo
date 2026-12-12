@@ -72,7 +72,7 @@ export function useLive(kinds: LiveKind | readonly LiveKind[], onChange: () => v
     // By value: a screen hearing several names them in a new array each draw.
     const heard = (typeof kinds === 'string' ? [kinds] : kinds).join(' ')
     useEffect(() => {
-        if (!live) return
+        if (!live || !heard) return
         // One function for them all, which the drawer calls once however many came.
         const once = () => draw()
         const stops = heard.split(' ').map(kind => live.drawer.on(kind as LiveKind, once))

@@ -1,4 +1,8 @@
-import { getServerSession } from "next-auth"
+import type { Prisma } from "@prisma/client"
+import NestedTaskPage from "./NestedTaskPage"
+import { mayAddNestedTask, mayFinishNestedTask, mayViewNestedTask } from "@/lib/nested-task-access"
+import { isApproved } from "@/lib/rating"
+import { getServerSession, type Session } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { verifyResourceAccess } from "@/lib/security"
@@ -9,6 +13,32 @@ import { can } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
 import type { CostRow } from '@/lib/task-costs'
 import { RatingService } from '@/lib/services/rating.service'
+
+const taskDetails = {
+    // Select, not `assignees: true` — the latter fetches every User
+    // column (password hash, salary, plainPasswordEnc historically)
+    // straight into the Server->Client RSC payload. Only pick what
+    // this page's client component actually renders.
+    // Each name in Arabic too, for the page's language (PR 413).
+    assignees: {
+        select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
+    },
+    // In Arabic too, for Edit details' client picker (PR 412).
+    client: { select: { name: true, nameAr: true } },
+    // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they
+    // are now, a pin corrected since included. A task from before
+    // locations has none, and shows its own text.
+    place: { select: { name: true, latitude: true, longitude: true, client: { select: { name: true, nameAr: true } } } },
+    // Its costs, each with its description (CLIENTS_PLAN.md §4.4, §4.5).
+    costs: { select: { id: true, amount: true, description: true, authorId: true, authorName: true, receiptUrl: true, fromAdvance: true, createdAt: true, reimbursement: { select: { status: true } } } },
+    // Whether its company names costs from the saved list only
+    // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
+    // after the page came, a cost added first wasn't checked.
+    // Its clock, for the extend dialog's new date (§7.34, 34a-2).
+    company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
+} satisfies Prisma.TaskInclude
+
+type TaskWithDetails = Prisma.TaskGetPayload<{ include: typeof taskDetails }>
 
 export default async function TaskDetailPage(props: { params: Promise<{ id: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
@@ -22,29 +52,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     if (accountRefusal(session?.user ?? {})) return <AccessDenied />
     const task = await prisma.task.findUnique({
         where: { id: params.id },
-        include: {
-            // Select, not `assignees: true` — the latter fetches every User
-            // column (password hash, salary, plainPasswordEnc historically)
-            // straight into the Server->Client RSC payload. Only pick what
-            // this page's client component actually renders.
-            // Each name in Arabic too, for the page's language (PR 413).
-            assignees: {
-                select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
-            },
-            // In Arabic too, for Edit details' client picker (PR 412).
-            client: { select: { name: true, nameAr: true } },
-            // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they
-            // are now, a pin corrected since included. A task from before
-            // locations has none, and shows its own text.
-            place: { select: { name: true, latitude: true, longitude: true, client: { select: { name: true, nameAr: true } } } },
-            // Its costs, each with its description (CLIENTS_PLAN.md §4.4, §4.5).
-            costs: { select: { id: true, amount: true, description: true, authorId: true, authorName: true, receiptUrl: true, fromAdvance: true, createdAt: true, reimbursement: { select: { status: true } } } },
-            // Whether its company names costs from the saved list only
-            // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
-            // after the page came, a cost added first wasn't checked.
-            // Its clock, for the extend dialog's new date (§7.34, 34a-2).
-            company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
-        }
+        include: taskDetails,
     })
 
     if (!task) return <TaskNotFound />
@@ -55,17 +63,70 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const hasAccess = await verifyResourceAccess(session, task.id, 'TASK')
     if (!hasAccess) return <AccessDenied />
 
+    if (!session?.user) return <AccessDenied />
+    const originalId = task.nestedUnderTaskId ?? task.id
+    const members = await prisma.task.findMany({
+        where: { nestedUnderTaskId: originalId, companyId: task.companyId },
+        include: taskDetails,
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    })
+    // eslint-disable-next-line react-hooks/purity -- calculated on the server per request
+    const now = Date.now()
+    if (!task.nestedUnderTaskId && !members.length) {
+        return <TaskOnPage task={task} session={session} now={now} />
+    }
+
+    const viewer = session.user
+    if (!mayViewNestedTask(viewer, task)) return <AccessDenied />
+    const original = task.nestedUnderTaskId
+        ? await prisma.task.findUnique({ where: { id: originalId }, include: taskDetails })
+        : task
+    if (!original || original.companyId !== task.companyId || original.nestedUnderTaskId) return <TaskNotFound />
+
+    const all = [original, ...members]
+    const visible = all.filter(item => mayViewNestedTask(viewer, item))
+    const seesOriginal = visible.some(item => item.id === originalId)
+    const canSeeAll = visible.length === all.length
+    const hasFinished = !!original.nestedFinishedAt
+    const mayFinish = !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
+    const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
+        ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
+        : null
+
+    return <NestedTaskPage original={seesOriginal ? {
+        id: originalId, title: original.title, createdAt: original.createdAt.toISOString(),
+        finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
+    } : null}
+        tasks={visible.map(item => ({
+            id: item.id, title: item.title, status: item.status, original: item.id === originalId,
+            content: <TaskOnPage task={item} session={session} now={now} nested={{
+                finished: hasFinished,
+                original: item.id === originalId,
+                originalHref: seesOriginal ? `/dashboard/tasks/${originalId}` : undefined,
+            }} />,
+        }))}
+        addTo={addTo} mayFinish={mayFinish}
+        approvalsNeeded={canSeeAll ? all.filter(item => !isApproved(item.status)).length : null} />
+}
+
+async function TaskOnPage({ task, session, now, nested }: {
+    task: TaskWithDetails
+    session: Session
+    now: number
+    nested?: { finished: boolean; originalHref?: string; original: boolean }
+}) {
     const userId = (session?.user as any)?.id
     const userRole = (session?.user as any)?.role
     const isAssigned = task.assignees?.some((a: any) => a.id === userId)
 
+    let status = task.status
     // Auto-update status to IN_PROGRESS if viewed by an assignee
     if (task.status === 'PENDING' && isAssigned) {
-        await prisma.task.update({
-            where: { id: task.id },
-            data: { status: 'IN_PROGRESS' }
+        const opened = await prisma.task.updateMany({
+            where: { id: task.id, status: 'PENDING' },
+            data: { status: 'IN_PROGRESS' },
         })
-        task.status = 'IN_PROGRESS' // Update local object for rendering
+        if (opened.count) status = 'IN_PROGRESS'
     }
 
     // Fetch creator details. Task.createdBy has been null-for-Super-Admin
@@ -98,6 +159,9 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     // plain serializable values to Client Components.
     const serializedTask = {
         ...task,
+        status,
+        nestedUnderTaskId: undefined,
+        nestedFinishedAt: undefined,
         totalCost: Number(task.totalCost),
         fees: Number(task.fees),
         expectedCost: Number(task.expectedCost),
@@ -109,8 +173,6 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const id = task.id
     const moreTimeAsked = !!session && (await prisma.deadlineRequest.count({ where: { taskId: id, userId: session.user.id, status: "PENDING" } })) > 0
 
-    // eslint-disable-next-line react-hooks/purity -- server-rendered once per request
-    const now = Date.now()
     return <TaskDetailClient
         task={serializedTask}
         now={now}
@@ -123,5 +185,11 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
         moreTimeAsked={moreTimeAsked}
+        nested={nested}
+        addTo={!nested && task.companyId && mayAddNestedTask(viewer, task) ? {
+            id: task.id,
+            companyId: task.companyId,
+            clientId: can(viewer, "clients.view") ? task.clientId ?? undefined : undefined,
+        } : undefined}
     />
 }

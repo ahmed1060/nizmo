@@ -13,7 +13,7 @@ import { en } from "./translations/en"
  * was dropped with nothing said.
  */
 
-const PAGE = () => readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+const PAGE = () => readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
 const TZ = process.env.TZ
 afterEach(() => { process.env.TZ = TZ })
 

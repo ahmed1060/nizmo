@@ -1,3 +1,5 @@
+import { mayAddNestedTask } from "@/lib/nested-task-access"
+import { assertNestedTaskOpen } from "./nested-task.service"
 import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
@@ -212,7 +214,7 @@ export class TaskService {
                 // Addition and finishing use the original task row as the group lock.
                 if (!can(session.user, "tasks.create")) throw new Error("ACCESS_DENIED")
                 if (sourceRequestId) throw new Error("NESTED_TASK_REQUEST_CONFLICT")
-                if (!targetCompanyId) throw new Error("TASK_NOT_FOUND")
+                if (!targetCompanyId) throw new Error("NESTED_TASK_NOT_FOUND")
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${nestedUnderTaskId} AND "companyId" = ${targetCompanyId} FOR UPDATE`
                 const original = await tx.task.findUnique({
                     where: { id: nestedUnderTaskId },
@@ -221,10 +223,8 @@ export class TaskService {
                         assignees: { select: { id: true, teamLeaderId: true } },
                     },
                 })
-                const scopeIsTeam = scopesToTeam(session.user, "tasks.create") || scopesToTeam(session.user, "tasks.view")
-                if (!original || original.companyId !== targetCompanyId
-                    || (scopeIsTeam && !isTeamWork(original.assignees, userId))) {
-                    throw new Error("TASK_NOT_FOUND")
+                if (!original || original.companyId !== targetCompanyId || !mayAddNestedTask(session.user, original)) {
+                    throw new Error("NESTED_TASK_NOT_FOUND")
                 }
                 if (original.nestedUnderTaskId) throw new Error("NESTED_TASK_ORIGINAL_REQUIRED")
                 if (original.nestedFinishedAt) throw new Error("NESTED_TASK_GROUP_FINISHED")
@@ -482,9 +482,10 @@ export class TaskService {
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
                 const current = await tx.task.findUnique({
                     where: { id },
-                    select: { status: true, assigneeHandIns: true, assignees: { select: { id: true, status: true } } },
+                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, assignees: { select: { id: true, status: true } } },
                 })
                 if (!current) throw new Error("TASK_NOT_FOUND")
+                await assertNestedTaskOpen(tx, current)
                 const has = current.assignees.map(person => person.id)
                 if ((await holdAssignees(tx, assigneeIds.filter(uid => !has.includes(uid)))).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
                 const stillAssigned = new Set(requiredAssigneeIds(current.assignees))
@@ -605,6 +606,7 @@ export class TaskService {
             // added them a second time, and new costs changed what a paid
             // task owes. A rejected one is redone and submitted, as before.
             if (isApproved(currentTask.status)) throw new Error("TASK_ALREADY_DECIDED")
+            await assertNestedTaskOpen(tx, currentTask)
 
             const submitting = !isDraft
             const now = new Date()
@@ -783,7 +785,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -810,6 +812,8 @@ export class TaskService {
             if (canCompanyWide(session.user, "tasks.review") && oldTask.assignees.some(a => a.id === userId)) {
                 throw new Error("SELF_REVIEW_FORBIDDEN")
             }
+
+            await assertNestedTaskOpen(tx, oldTask)
 
             // Approved, it's rated work (LATER_CHANGES_PLAN.md §7.6): with nothing to
             // pay it waits for its rating, otherwise it's paid first. Its points
@@ -967,12 +971,16 @@ export class TaskService {
         const picked = typeof heldGoesTo === "string" ? heldGoesTo : null
 
         return await prisma.$transaction(async (tx) => {
+            const membership = await tx.task.findUnique({ where: { id }, select: { nestedUnderTaskId: true } })
+            if (membership?.nestedUnderTaskId) {
+                await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${membership.nestedUnderTaskId} FOR UPDATE`
+            }
             // Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             // 1. Fetch original task with assignees
             const originalTask = await (tx.task as any).findUnique({
                 where: { id },
-                include: { assignees: true }
+                include: { assignees: true, nestedTasks: { take: 1, select: { id: true } } }
             })
 
             if (!originalTask) throw new Error("TASK_NOT_FOUND")
@@ -999,6 +1007,10 @@ export class TaskService {
             if ((await holdAssignees(tx, newAssigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const verdict = await checkAssignees(addedIds, session, "tasks.transfer", { client: tx as any })
             if (!verdict.ok) throw new Error(TRANSFER_CODES[verdict.reason])
+
+            await assertNestedTaskOpen(tx, originalTask)
+            const groupId = originalTask.nestedUnderTaskId ??
+                (originalTask.nestedTasks?.length ? id : null)
 
             // 2. Prepare original task update
             const existingComments: any[] = Array.isArray(originalTask.comments) ? originalTask.comments : []
@@ -1032,6 +1044,7 @@ export class TaskService {
                 newTask = await (tx.task as any).create({
                     data: {
                         title: baseTitle + " (Transfer Copy)",
+                        ...(groupId && { nestedUnderTaskId: groupId }),
                         // The same title, picked as the same name (CLIENTS_PLAN.md §5.5).
                         titleEntryId: originalTask.titleEntryId,
                         description: originalTask.description,
@@ -1152,7 +1165,9 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const task = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
+                select: { status: true, difficulty: true, ratingDue: true, nestedUnderTaskId: true, nestedFinishedAt: true,
+                    nestedTasks: { take: 1, select: { id: true } },
+                    assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1167,6 +1182,11 @@ export class TaskService {
             const isSelfAssigned = task.assignees.some((a: any) => a.id === userId)
             if (canCompanyWide(session.user, "tasks.delete") && isSelfAssigned) {
                 throw new Error("SELF_DELETION_FORBIDDEN")
+            }
+
+            await assertNestedTaskOpen(tx, task)
+            if (task.nestedTasks?.length) {
+                throw new Error("NESTED_TASK_ORIGINAL_HAS_MEMBERS")
             }
 
             // Its costs paid, it stays, and its payment record with it
@@ -1252,6 +1272,7 @@ export class TaskService {
             if (!mayReopen((permission, target) => can(actor, permission, target), "tasks.revert", work)) {
                 throw new Error("WORK_REVERT_NOT_ALLOWED")
             }
+            await assertNestedTaskOpen(tx, work)
             if (!canReturnWork(work)) throw new Error("WORK_REVERT_STATUS")
             if (hasPaidTaskCosts(work)) throw new Error("WORK_REVERT_TASK_PAID")
             // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).

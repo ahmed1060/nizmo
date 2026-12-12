@@ -2732,6 +2732,12 @@ These are built once, in the building-blocks PR, and every page uses them
   Request resubmission adds people who have already handed in. The same
   dialog asks for a future deadline if the effective deadline has passed.
   Extend deadline on its own preserves submission progress.
+- **Nested tasks** (Later Changes Plan §7.53): the original task heads a
+  single page of expandable task cards. Approved cards start collapsed.
+  Add task uses the standard form inline, and task actions stay in their
+  own card. The group shows In progress until a reviewer with scope over
+  every member confirms finishing. One transaction rechecks every approval
+  and records the finish time and the reviewer.
 - **Optional ratings** (`LATER_CHANGES_PLAN.md` §7.36): the Tasks and
   Obligations tabs in Company Settings have separate switches, both off at
   first. With a switch on, approved work completes without a rating as soon
