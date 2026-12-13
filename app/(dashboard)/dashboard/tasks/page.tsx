@@ -154,6 +154,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const shown = {
         id: true, title: true, status: true, deadline: true, extendedTo: true,
         nestedUnderTaskId: true, nestedFinishedAt: true, companyId: true,
+        _count: { select: { nestedTasks: true } },
         createdAt: true, updatedAt: true, completedUnratedAt: true, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
@@ -212,12 +213,14 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const serializedTasks = pageKeys.flatMap(({ id }) => {
         const task = taskById.get(id)
         if (!task) return []
-        const { nestedUnderTaskId, nestedFinishedAt, companyId, ...row } = task
+        const { nestedUnderTaskId, nestedFinishedAt, companyId, _count, ...row } = task
         const groupId = nestedUnderTaskId ?? id
         const parent = nestedUnderTaskId ? originalById.get(nestedUnderTaskId) : task
         const original = parent?.companyId === companyId ? parent : undefined
         const children = (membersByOriginal.get(groupId) ?? []).filter(member => member.companyId === companyId)
-        const group: NestedTaskListGroup | undefined = nestedUnderTaskId || children.length ? {
+        // As on the detail page, the original can indicate it is grouped.
+        // Only the visible members contribute to the displayed counts.
+        const group: NestedTaskListGroup | undefined = nestedUnderTaskId || _count.nestedTasks ? {
             original: original ? { id: original.id, title: original.title, createdAt: original.createdAt, finishedAt: nestedUnderTaskId ? original.nestedFinishedAt : nestedFinishedAt } : null,
             members: [...(original ? [original] : []), ...children].map(({ id, title, status, assignees }) => ({ id, title, status, assignees })),
         } : undefined

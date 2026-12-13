@@ -19,7 +19,7 @@ const date = new Date('2026-12-13T09:00:00Z')
 const person = { id: 'me', firstName: 'Mona', lastName: 'Adel' }
 const root = {
     id: 'root-private-id', nestedUnderTaskId: null, title: 'Original task', status: 'APPROVED', companyId: 'company',
-    createdAt: date, updatedAt: date, deadline: date, nestedFinishedAt: null, assignees: [person],
+    createdAt: date, updatedAt: date, deadline: date, nestedFinishedAt: null, assignees: [person], _count: { nestedTasks: 1 },
 }
 const child = { ...root, id: 'child', nestedUnderTaskId: root.id, title: 'Linked task', status: 'PENDING' }
 const other = { ...root, id: 'other' }
@@ -47,6 +47,17 @@ describe('nested tasks on the Tasks list', () => {
         const scope = { companyId: 'company', AND: [{ assignees: { some: { id: 'me' } } }] }
         expect(findMany.mock.calls[0][0].where).toEqual({ ...scope, title: { contains: child.title, mode: 'insensitive' } })
         expect(findMany.mock.calls[2][0].where.AND[0]).toEqual(scope)
+    })
+
+    it('recognizes a group when the original is the only task the viewer can see', async () => {
+        findMany.mockResolvedValueOnce([root]).mockResolvedValueOnce([root]).mockResolvedValueOnce([])
+        const page = await TasksPage({ searchParams: Promise.resolve({}) }) as List
+        const [row] = page.props.tasks
+        expect(row.group).toMatchObject({
+            original: { id: root.id, title: root.title },
+            members: [{ id: root.id }],
+        })
+        expect(row).not.toHaveProperty('_count')
     })
 
     it('omits the original and its metadata for someone who only sees a linked task', async () => {
