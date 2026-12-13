@@ -21,6 +21,8 @@ import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/sessi
 import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useLive } from '@/components/LiveUpdates'
+import WorkHandInProgress from '@/components/WorkHandInProgress'
+import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
 import { hasPaidTaskCosts, mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
@@ -158,6 +160,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // uploaded, so a save tried again doesn't upload them again.
     const [costReceipt, setCostReceipt] = useState<File | null>(null)
     const uploadedReceipts = useRef(new Map<File, string>())
+    const uploadedFiles = useRef(new Map<File, string>())
     const [location, setLocation] = useState('')
     const [locationStatus, setLocationStatus] = useState('')
     const [uploading, setUploading] = useState(false)
@@ -219,6 +222,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const clock = useDeadlineClock(deadlineAt, now)
     const isOverdue = deadlineAt < clock && ['PENDING', 'IN_PROGRESS'].includes(task.status)
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-2).
+    const ownHandInRecorded = countsAsHandIn(latestHandIns(task.assigneeHandIns).get(userId))
+    const returnLabel = t(task.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')
     const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && reopenDeadlineMode(task, clock) !== 'blocked' && !hasPaidTaskCosts(task)
     const mayExtendThis = can('tasks.extend')
         && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
@@ -304,6 +309,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             const uploadedUrls: string[] = []
             if (pendingFiles.length > 0) {
                 for (const file of pendingFiles) {
+                    const cached = uploadedFiles.current.get(file)
+                    if (cached) {
+                        uploadedUrls.push(cached)
+                        continue
+                    }
                     const formData = new FormData()
                     formData.append('file', file)
                     formData.append('taskId', task.id)
@@ -325,6 +335,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                             const result = await uploadRes.json()
                             const data = result.data
                             if (result.success && data.url) {
+                                uploadedFiles.current.set(file, data.url)
                                 uploadedUrls.push(data.url)
                             }
                         } else {
@@ -335,8 +346,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     }
                 }
 
-                if (uploadedUrls.length === 0 && pendingFiles.length > 0) {
-                    throw new Error('All uploads failed')
+                if (!isEmergency && uploadedUrls.length !== pendingFiles.length) {
+                    showToast(t('failed_upload_files'), 'error')
+                    return
                 }
             }
 
@@ -377,8 +389,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             setCostEntries([])
             setCostReceipt(null)
             uploadedReceipts.current.clear()
+            uploadedFiles.current.clear()
 
-            showToast(isDraft ? t('draft_saved_success') : t('task_submitted_success'), 'success')
+            const result = await res.json()
+            showToast(t(isDraft ? 'draft_saved_success'
+                : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'task_submitted_success'), 'success')
             router.refresh()
         } catch (error: any) {
             console.error('handleUpload error:', error)
@@ -868,14 +883,14 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const editedBy = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')?.author || t('an_admin')
     const place = (task.place || task.location) ? placeOf(task) : null
 
-    const showReturnInHeader = task.status === 'PENDING_CONFIRMATION' && mayReturnToProgress && !hasReimbursements
+    const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(task.status) && mayReturnToProgress && !hasReimbursements
     const menu: MenuItem[] = [
         ...(transferable ? [{ key: 'transfer', icon: UserSwitchIcon, label: t('transfer_to_another_employee'), onSelect: openTransfer }] : []),
         ...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
             ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t(hasReimbursements ? 'costs_pay_remaining_only' : 'mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
             : []),
         ...(mayReturnToProgress && !hasReimbursements && !showReturnInHeader
-            ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setShowRevertConfirm(true) }]
+            ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: returnLabel, onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).
         ...(!isRestricted && mayManage('tasks.delete') && !hasPaidCosts
@@ -901,7 +916,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 action={reviewing || showReturnInHeader
                     ? (
                         <>
-                            {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{t('return_to_in_progress')}</Button>}
+                            {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{returnLabel}</Button>}
                             {reviewing && <>
                                 <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
                                 <Button variant="primary" icon={CheckIcon} onClick={handleApprove}>{t('approve_button')}</Button>
@@ -910,6 +925,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     )
                     : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}
             />
+
+            <WorkHandInProgress people={task.assignees} saved={task.assigneeHandIns} status={task.status} />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
@@ -1034,7 +1051,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     />
 
                     {/* What whoever it's for hands in, while they're working on it. */}
-                    {(!seesOthersTasks || isOnTask) && !['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'PENDING_CONFIRMATION', 'REJECTED'].includes(task.status) && (
+                    {isOnTask && !ownHandInRecorded && ['PENDING', 'IN_PROGRESS'].includes(task.status) && (
                         <TaskSubmissionForm
                             pendingFiles={pendingFiles}
                             onAddFiles={handleFiles}

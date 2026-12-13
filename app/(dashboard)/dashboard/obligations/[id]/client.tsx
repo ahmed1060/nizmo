@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, HourglassMediumIcon, PencilSimpleIcon, PushPinIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
@@ -13,6 +13,9 @@ import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { countOf } from '@/lib/plural'
 import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
+import { TASK_NOTE_MAX } from '@/lib/new-task'
+import WorkHandInProgress from '@/components/WorkHandInProgress'
+import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
 import { mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
@@ -139,6 +142,10 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
     const isRestrictedRole = !seesOthers || (teamReach && isUserAssignee)
     const locked = isRestrictedRole && isOverdue
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-1).
+    const [handInNote, setHandInNote] = useState('')
+    const uploadedFiles = useRef(new Map<File, { name: string; url: string; type: string; uploadedBy: string; uploadedById: string; uploadedAt: string }>())
+    const ownHandInRecorded = countsAsHandIn(latestHandIns(obligation.assigneeHandIns).get(userId))
+    const returnLabel = t(obligation.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')
     const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation) && reopenDeadlineMode(obligation, clock) !== 'blocked'
     const mayExtendThis = can('obligations.extend')
         && (scope('obligations.extend') !== 'TEAM' || !!obligation.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
@@ -176,6 +183,11 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         const notSent: File[] = []
         try {
             for (const file of pendingFiles) {
+                const cached = uploadedFiles.current.get(file)
+                if (cached) {
+                    uploadedAttachments.push(cached)
+                    continue
+                }
                 const formData = new FormData()
                 formData.append('file', file)
                 try {
@@ -191,14 +203,16 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     })
                     const result = await res.json()
                     if (result.success && result.data?.url) {
-                        uploadedAttachments.push({
+                        const attachment = {
                             name: file.name,
                             url: result.data.url,
                             type: file.type,
                             uploadedBy: userName,
                             uploadedById: userId,
                             uploadedAt: new Date().toISOString()
-                        })
+                        }
+                        uploadedFiles.current.set(file, attachment)
+                        uploadedAttachments.push(attachment)
                     } else {
                         notSent.push(file)
                     }
@@ -208,6 +222,11 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                 }
             }
 
+            if (!isDraft && notSent.length > 0) {
+                showToast(t('failed_upload_files'), 'error')
+                return
+            }
+
             const headers: Record<string, string> = { 'Content-Type': 'application/json' }
             if (isEmergency) headers['X-Emergency-Save'] = 'true'
             const res = await fetch(`/api/obligations/${obligation.id}`, {
@@ -215,7 +234,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                 headers,
                 body: JSON.stringify({
                     status: isDraft ? 'IN_PROGRESS' : 'PENDING_CONFIRMATION',
-                    newAttachments: uploadedAttachments
+                    newAttachments: uploadedAttachments,
+                    ...(!isDraft && { handInNote }),
                 })
             })
             if (!res.ok) {
@@ -224,16 +244,20 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             }
             // A file that didn't go up stays, to be sent again.
             setPendingFiles(notSent)
+            uploadedFiles.current.clear()
+            if (!isDraft) setHandInNote('')
+            const result = await res.json()
             router.refresh()
             if (notSent.length) showToast(t('failed_upload_files'), 'error')
-            else showToast(isDraft ? t('draft_saved_success') : t('obligation_submitted_success'), 'success')
+            else showToast(t(isDraft ? 'draft_saved_success'
+                : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'obligation_submitted_success'), 'success')
         } catch (error: any) {
             console.error('Update failed', error)
             showToast(error.message || t('failed_save_generic'), 'error')
         } finally {
             setSending(null)
         }
-    }, [pendingFiles, obligation.id, router, t, userId, userName, fail, showToast, setPendingFiles])
+    }, [pendingFiles, handInNote, obligation.id, router, t, userId, userName, fail, showToast, setPendingFiles])
 
     // Listen for suspension auto-save event
     useEffect(() => {
@@ -401,7 +425,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
     const rejectedByName = obligation.rejectedBy ? personName(obligation.rejectedBy, locale) : null
 
     const reviewing = mayApproveThis && obligation.status === 'PENDING_CONFIRMATION'
-    const showReturnInHeader = obligation.status === 'PENDING_CONFIRMATION' && mayReturnToProgress
+    const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(obligation.status) && mayReturnToProgress
     const menu: MenuItem[] = [
         ...(mayEditDetails ? [{
             key: 'edit-details', icon: PencilSimpleIcon, label: t('edit_obligation'),
@@ -415,7 +439,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             ? [{ key: 'reassign', icon: UserSwitchIcon, label: t('reassign_button'), onSelect: () => setReassigning(true) }]
             : []),
         ...(mayReturnToProgress && !showReturnInHeader
-            ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setReverting(true) }]
+            ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: returnLabel, onSelect: () => setReverting(true) }]
             : []),
         ...(mayDeleteThis
             ? [{ key: 'delete', icon: TrashIcon, label: t('delete_obligation_button'), danger: true, onSelect: () => setDeleting(true) }]
@@ -436,7 +460,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                 // Handed in: the manager's decision.
                 action={(reviewing || showReturnInHeader) && (
                     <>
-                        {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setReverting(true)} disabled={action.running}>{t('return_to_in_progress')}</Button>}
+                        {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setReverting(true)} disabled={action.running}>{returnLabel}</Button>}
                         {reviewing && <>
                             <Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>
                             <Button variant="primary" icon={CheckIcon} onClick={() => action.run('approve', handleApprove)} disabled={action.running} busy={action.is('approve')}>{t('approve_button')}</Button>
@@ -444,6 +468,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     </>
                 )}
             />
+
+            <WorkHandInProgress people={obligation.assignees} saved={obligation.assigneeHandIns} status={obligation.status} />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {editNote && <p className="ui-hint" role="status">{t(editNote === 'closed' ? 'obligation_edit_closed' : 'obligation_edit_changed')}</p>}
@@ -511,7 +537,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             </Card>
 
             {/* What its assignee hands in, while they're working on it. */}
-            {isOnIt && working && (
+            {isOnIt && working && !ownHandInRecorded && (
                 <Card title={t('obligation_your_submission')}>
                     <div className="ui-form">
                         {rejection && <p className="ui-error" role="status">{t('obligation_sent_back_msg')}</p>}
@@ -524,6 +550,10 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                                 ))}
                             </FileChips>
                         )}
+                        <Field label={t('work_hand_in_note')}>
+                            {props => <TextArea {...props} value={handInNote} rows={3} maxLength={TASK_NOTE_MAX} disabled={sending !== null}
+                                onChange={event => setHandInNote(event.target.value)} />}
+                        </Field>
                         <div className="ui-form-actions">
                             <Button variant="primary" onClick={() => handleUpload(false)} disabled={sending !== null} busy={sending === 'SUBMIT'}>
                                 {sending === 'SUBMIT' ? t('submitting_obligation') : t('submit_obligation')}

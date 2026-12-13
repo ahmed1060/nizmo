@@ -11,12 +11,14 @@ import { redirectAfterSessionExpiry, SESSION_EXPIRED_MESSAGE } from '@/lib/sessi
 import { useBusyAction } from '@/lib/useBusyAction'
 import { useNow } from '@/lib/useNow'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
+import { resubmissionCandidates } from '@/lib/assignee-hand-ins'
+import { peopleInOrder, personName, type PersonNames } from '@/lib/names'
 import { reopenDeadlineMode } from '@/lib/work-reopen'
 
 export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone, onClose }: {
     kind: 'task' | 'obligation'
     revertUrl: () => string
-    item: Parameters<typeof reopenDeadlineMode>[0]
+    item: Omit<Parameters<typeof reopenDeadlineMode>[0], "assignees"> & { assignees?: (PersonNames & { id: string; status?: string })[] }
     timeZone: string
     onClose: () => void
 }) {
@@ -26,6 +28,13 @@ export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone
     const action = useBusyAction()
     const [reason, setReason] = useState('')
     const [days, setDays] = useState('')
+    const [picked, setPicked] = useState<string[]>([])
+    const people = item.assignees ?? []
+    const candidateIds = resubmissionCandidates({ ...item, assignees: people })
+    const candidates = peopleInOrder(people.filter(person => candidateIds.includes(person.id)), locale)
+    const selected = candidateIds.filter(id => picked.includes(id))
+    const adding = item.status === 'IN_PROGRESS'
+    const label = t(adding ? 'work_resubmission_action' : 'return_to_in_progress')
     const current = countingDeadline(item)
     const minute = useNow()
     const now = new Date(useDeadlineClock(current.getTime(), minute))
@@ -36,7 +45,7 @@ export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone
         dateStyle: 'medium', timeStyle: 'short', timeZone,
     })
     const text = moreTimeReasonOf(reason)
-    const ready = text && extension && mode !== 'blocked' && (mode !== 'extend' || next)
+    const ready = text && extension && (!people.length || selected.length > 0) && mode !== 'blocked' && (mode !== 'extend' || next)
     const failure = t(kind === 'task' ? 'failed_revert_task' : 'failed_revert_obligation')
 
     async function sendBack() {
@@ -45,7 +54,7 @@ export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone
             const res = await fetch(revertUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason: text, days: extension?.days ?? null }),
+                body: JSON.stringify({ reason: text, days: extension?.days ?? null, assigneeIds: selected, expectedStatus: item.status }),
             })
             if (res.status === 401) {
                 showToast(SESSION_EXPIRED_MESSAGE, 'error')
@@ -57,7 +66,7 @@ export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone
                 if (res.status === 409) router.refresh()
                 return
             }
-            showToast(t(kind === 'task' ? 'task_reverted_success' : 'obligation_reverted_success'), 'success')
+            showToast(t(adding ? 'work_resubmission_sent' : kind === 'task' ? 'task_reverted_success' : 'obligation_reverted_success'), 'success')
             onClose()
             router.refresh()
         } catch {
@@ -65,14 +74,25 @@ export default function ReturnToProgressDialog({ kind, revertUrl, item, timeZone
         }
     }
 
-    return <Dialog open title={t('return_to_in_progress')}
+    return <Dialog open title={label}
         onClose={() => { if (!action.running) onClose() }}
         actions={<>
             <Button onClick={onClose} disabled={action.running}>{t('cancel')}</Button>
             <Button variant="primary" busy={action.running} disabled={!ready || action.running}
-                onClick={() => { void action.run('revert', sendBack) }}>{t('return_to_in_progress')}</Button>
+                onClick={() => { void action.run('revert', sendBack) }}>{label}</Button>
         </>}>
-        <p>{t(kind === 'task' ? 'task_revert_body' : 'obligation_revert_body')}</p>
+        <p>{t(adding ? 'work_resubmission_more_body' : kind === 'task' ? 'task_revert_body' : 'obligation_revert_body')}</p>
+        {people.length > 0 && <fieldset className="ui-fieldset" disabled={action.running}>
+            <legend>{t('work_resubmission_people')}</legend>
+            {candidates.length > 0 && <Button onClick={() => setPicked(selected.length === candidateIds.length ? [] : candidateIds)}>
+                {t(selected.length === candidateIds.length ? 'work_resubmission_clear' : 'work_resubmission_select_all')}
+            </Button>}
+            {candidates.map(person => <label key={person.id} className="ui-choice">
+                <input type="checkbox" className="ui-check" checked={selected.includes(person.id)}
+                    onChange={event => setPicked(event.target.checked ? [...selected, person.id] : selected.filter(id => id !== person.id))} />
+                <bdi>{personName(person, locale)}</bdi>
+            </label>)}
+        </fieldset>}
         <Field label={t('work_revert_reason')}>{p => <TextArea {...p} name="reason" required value={reason}
             maxLength={EXTEND_REASON_MAX} rows={3} onChange={e => setReason(e.target.value)} />}</Field>
         {mode === 'extend' && <p className="ui-hint">{t('work_revert_current_deadline').replace('{date}', date.format(current))}</p>}

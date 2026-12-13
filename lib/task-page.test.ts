@@ -194,7 +194,8 @@ describe("a manager", () => {
         const src = client()
         expect(src).toContain("label: t('transfer_to_another_employee')")
         expect(src).toContain("companyWide('tasks.pay') && (")
-        expect(src).toContain("label: t('return_to_in_progress')")
+        expect(src).toContain("label: returnLabel")
+        expect(src).toContain("t(task.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')")
         expect(src).toContain("label: t('delete_task_button'), danger: true")
     })
 

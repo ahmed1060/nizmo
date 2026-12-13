@@ -202,7 +202,7 @@ const GATES: Gate[] = [
     // Was `r === "EMPLOYEE"`, then `!can('obligations.view')`: handing it in is
     // for whoever it's assigned to, whatever their role, as a task's is
     // (LATER_CHANGES_PLAN.md §7.14, PR 438).
-    { what: "obligation: acts as assignee (flag: on it)", file: OBL, uses: "{isOnIt && working && (", before: (_r, on) => on, now: (_p, on) => on },
+    { what: "obligation: acts as assignee (flag: on it)", file: OBL, uses: "{isOnIt && working && !ownHandInRecorded && (", before: (_r, on) => on, now: (_p, on) => on },
     { what: "obligation: edit", file: OBL, uses: "const canEdit = can('obligations.edit')", before: managers, now: p => p.can("obligations.edit") },
     ...(["obligations.approve", "obligations.delete"] as const).map((perm): Gate => ({
         what: `obligation: ${perm} (flag: on it)`, file: OBL, uses: "const ownRule = (permission: 'obligations.approve' | 'obligations.delete') => can(permission) && (scope(permission) === 'TEAM' || !isOnIt)",
