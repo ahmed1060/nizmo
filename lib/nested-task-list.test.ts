@@ -18,7 +18,7 @@ vi.mock('@/components/AccessDenied', () => ({ default: () => null }))
 const date = new Date('2026-12-13T09:00:00Z')
 const person = { id: 'me', firstName: 'Mona', lastName: 'Adel' }
 const root = {
-    id: 'original', nestedUnderTaskId: null, title: 'Original task', status: 'APPROVED', companyId: 'company',
+    id: 'root-private-id', nestedUnderTaskId: null, title: 'Original task', status: 'APPROVED', companyId: 'company',
     createdAt: date, updatedAt: date, deadline: date, nestedFinishedAt: null, assignees: [person],
 }
 const child = { ...root, id: 'child', nestedUnderTaskId: root.id, title: 'Linked task', status: 'PENDING' }

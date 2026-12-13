@@ -117,7 +117,7 @@ describe("the lists", () => {
         for (const dir of LISTS) {
             const page = readFileSync(`${dir}/page.tsx`, "utf8")
             expect(page, dir).toContain("const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)")
-            expect(page, dir).toContain("pageInOrder")
+            expect(page, dir).toContain(dir.endsWith("tasks") ? "nestedTaskPageKeys(ordered, skip, limit)" : "pageInOrder")
         }
     })
 })
