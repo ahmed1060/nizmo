@@ -4705,6 +4705,19 @@ role may hold custody are given it.
   a stale finish, and repeated finish requests. Deliver in a separate PR
   following #538.
 
+#### Tasks list follow-up (Approved, 13 December)
+
+- Show one expandable list item for a nested group, including on mobile.
+  Use the actual preview's Tasks page as the visual reference. Mark the group
+  with a violet outline, link icon, and Nested task label.
+- Keep the original task name, creation date, and finish status at the top.
+  While work is open, show In progress. After someone finishes the group,
+  display the recorded finish time.
+- Expand the group to see its tasks, approval count, individual statuses,
+  and assignees. View nested task opens the existing group detail page.
+- Apply task filters within the viewer's scope, group matching tasks before
+  pagination, and only show details for members the viewer can see.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.

@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
@@ -9,7 +10,8 @@ import TasksClient from "./TasksClient"
 import { and, assignedToReportsWhere, assignedToTeamWhere } from '@/lib/team-scope'
 import { grantFor } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
-import { listSortOf, pageInOrder } from '@/lib/list-sort'
+import { activeFirst, deadlineFirst, listSortOf, orderByOf } from '@/lib/list-sort'
+import { nestedTaskPageKeys, type NestedTaskListGroup } from '@/lib/nested-task-list'
 import { dayRangeIn } from '@/lib/services/filter-zone'
 import { placeFilters } from '@/lib/place-filters'
 import { titleNamed } from '@/lib/saved-lists'
@@ -26,7 +28,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const session = await getServerSession(authOptions)
     // Refused as the APIs refuse it: suspended, archived, banned, lapsed or under
     // maintenance, before anything is read (found after PR 139).
-    if (accountRefusal(session?.user ?? {})) return <AccessDenied />
+    if (!session?.user || accountRefusal(session.user)) return <AccessDenied />
     const { asked, page } = askedPage(searchParams.page)
     const limit = 10
     const skip = (page - 1) * limit
@@ -103,13 +105,17 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         }
     }
 
+    // Expanding a match shows the group members in this view's access scope.
+    const memberScope: Prisma.TaskWhereInput = { ...whereClause }
+
     // Apply Filters from searchParams
     if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
     else if (searchParams.status) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless
         // zero-match a plain String column gave a garbage filter value.
-        whereClause.status = isValidTaskStatus(searchParams.status) ? searchParams.status : '__no_match__'
+        if (isValidTaskStatus(searchParams.status)) whereClause.status = searchParams.status
+        else whereClause.id = { in: [] }
     }
     if (searchParams.search) {
         whereClause.title = { contains: searchParams.search, mode: 'insensitive' }
@@ -147,6 +153,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     // What the list shows, and nothing else of the row.
     const shown = {
         id: true, title: true, status: true, deadline: true, extendedTo: true,
+        nestedUnderTaskId: true, nestedFinishedAt: true, companyId: true,
         createdAt: true, updatedAt: true, completedUnratedAt: true, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
@@ -158,20 +165,18 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         place: { select: { name: true, client: { select: { name: true, nameAr: true } } } },
         location: true,
     }
-    // In the order picked, across the whole list, not the page shown
-    // (LATER_CHANGES_PLAN.md §7.33, 33c-3).
+    // Sort the matching tasks first, then page by group. A child matching a
+    // filter can surface the group without taking a second slot.
     const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)
-    const [tasks, total] = await Promise.all([
-        pageInOrder<any>(sort, skip, limit, {
-            keys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
-            byIds: ids => (prisma.task as any).findMany({ where: { id: { in: ids } }, select: shown }),
-            ordered: orderBy => (prisma.task as any).findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
-            // By the date that counts, the one shown: its extension once extended (§7.34, 34a-2).
-            dueKeys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, deadline: true, extendedTo: true } }),
-        }),
-        (prisma.task as any).count({ where: whereClause })
-    ])
-
+    const keys = await prisma.task.findMany({
+        where: whereClause,
+        select: { id: true, nestedUnderTaskId: true, status: true, updatedAt: true, deadline: true, extendedTo: true },
+        orderBy: sort === 'createdAt_asc' || sort === 'createdAt_desc' ? orderByOf(sort) : undefined,
+    })
+    const ordered = sort === 'smart_asc' ? activeFirst(keys)
+        : sort === 'deadline_asc' || sort === 'deadline_desc' ? deadlineFirst(keys, sort === 'deadline_asc' ? 'asc' : 'desc')
+        : keys
+    const { pageKeys, total } = nestedTaskPageKeys(ordered, skip, limit)
     const totalPages = Math.ceil(total / limit)
     // A page past the last, as when its last task is deleted, goes to the last there is now.
     const elsewhere = pageRedirect('/dashboard/tasks', searchParams, asked, totalPages)
@@ -186,12 +191,42 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         return shapeTask(viewer, { memberCosts: raw }).memberCosts
     }
 
-    const serializedTasks = tasks.map((task: any) => ({
-        ...task,
-        nestedUnderTaskId: undefined,
-        nestedFinishedAt: undefined,
-        memberCosts: visibleMemberCosts(task.memberCosts),
-    }))
+    const [tasks, members] = pageKeys.length ? await Promise.all([
+        prisma.task.findMany({
+            where: { AND: [whereClause, { id: { in: pageKeys.map(task => task.id) } }] },
+            select: shown,
+        }),
+        prisma.task.findMany({
+            where: { AND: [memberScope, { OR: [
+                { id: { in: pageKeys.flatMap(task => task.nestedUnderTaskId ? [task.nestedUnderTaskId] : []) } },
+                { nestedUnderTaskId: { in: pageKeys.map(task => task.nestedUnderTaskId ?? task.id) } },
+            ] }] },
+            select: { id: true, title: true, status: true, companyId: true, createdAt: true, nestedFinishedAt: true,
+                nestedUnderTaskId: true, assignees: shown.assignees },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        }),
+    ]) : [[], []]
+    const taskById = new Map(tasks.map(task => [task.id, task]))
+    const originalById = new Map(members.filter(task => !task.nestedUnderTaskId).map(task => [task.id, task]))
+    const membersByOriginal = Map.groupBy(members.filter(task => task.nestedUnderTaskId), task => task.nestedUnderTaskId)
+    const serializedTasks = pageKeys.flatMap(({ id }) => {
+        const task = taskById.get(id)
+        if (!task) return []
+        const { nestedUnderTaskId, nestedFinishedAt, companyId, ...row } = task
+        const groupId = nestedUnderTaskId ?? id
+        const parent = nestedUnderTaskId ? originalById.get(nestedUnderTaskId) : task
+        const original = parent?.companyId === companyId ? parent : undefined
+        const children = (membersByOriginal.get(groupId) ?? []).filter(member => member.companyId === companyId)
+        const group: NestedTaskListGroup | undefined = nestedUnderTaskId || children.length ? {
+            original: original ? { id: original.id, title: original.title, createdAt: original.createdAt, finishedAt: nestedUnderTaskId ? original.nestedFinishedAt : nestedFinishedAt } : null,
+            members: [...(original ? [original] : []), ...children].map(({ id, title, status, assignees }) => ({ id, title, status, assignees })),
+        } : undefined
+        return [{
+            ...row,
+            memberCosts: visibleMemberCosts(task.memberCosts),
+            group,
+        }]
+    })
 
     return (
         <TasksClient

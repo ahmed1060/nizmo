@@ -8547,3 +8547,73 @@ a.ui-notice:focus-visible {
   padding: var(--card-pad-block) var(--card-pad-inline);
   border-block-start: 1px solid var(--rule);
 }
+
+/* A nested task group is one list item on phones and in the table. */
+.ui-table td.ui-table-wide-row {
+  padding: var(--space-2);
+}
+.ui-list-card.ui-nested-list-card {
+  margin: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--brand-text) 52%, var(--rule));
+  border-radius: var(--radius-panel);
+}
+.ui-cards > li:last-child .ui-list-card.ui-nested-list-card {
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-text) 52%, var(--rule));
+}
+.ui-table-wide-row > .ui-nested-list-card {
+  margin: 0;
+}
+.ui-nested-list-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--brand-text);
+  font-size: var(--text-sm);
+  margin-block-end: var(--space-1);
+}
+.ui-nested-list-dates {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.ui-nested-list-dates dt,
+.ui-nested-list-members small {
+  color: var(--muted);
+}
+.ui-nested-list-dates dd {
+  margin: 0;
+}
+.ui-nested-list-disclosure {
+  border-block-start: 1px solid var(--rule);
+}
+.ui-nested-list-disclosure summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.ui-nested-list-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.ui-nested-list-disclosure[open] summary svg {
+  transform: rotate(180deg);
+}
+.ui-nested-list-members {
+  list-style: none;
+  border-inline-start: 1px solid var(--rule);
+  margin: 0;
+  padding-inline: var(--space-3) 0;
+}
+.ui-nested-list-members li {
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+.ui-nested-list-members small {
+  display: block;
+  font-weight: 400;
+}

@@ -28,6 +28,8 @@ import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
 import { LIST_SORTS, listSortOf, type ListSort } from '@/lib/list-sort'
 import { useArrivals } from '@/components/useArrivals'
+import type { NestedTaskListGroup } from '@/lib/nested-task-list'
+import NestedTaskListCard from './NestedTaskListCard'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
     SearchInput, Select, StatusBadge, TabLinks, taskStatusTone, visibleRow, type Column,
@@ -55,6 +57,7 @@ type TaskRow = {
     client?: ClientName | null
     place?: { name: string; client?: ClientName | null } | null
     location?: string | null
+    group?: NestedTaskListGroup
 }
 
 interface TasksClientProps {
@@ -70,6 +73,7 @@ interface TasksClientProps {
 
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses that a task past its deadline is overdue in. */
+const rowKey = (task: TaskRow) => task.group?.members[0]?.id ?? task.id
 const OPEN = ['PENDING', 'IN_PROGRESS']
 
 
@@ -130,19 +134,20 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     // (DESIGN.md §8; REALTIME_PLAN.md, part 5). Nothing on this list changes
     // a task: the person's own changes are made on its page, and the list
     // is drawn afresh as they come back to it.
-    const arrivals = useArrivals('tasks', sorted, task => task.id)
+    const arrivals = useArrivals('tasks', sorted, rowKey)
 
     // The task a notification opened, brought into view while it's on the
     // page shown. The list has it twice, as a table row and as a phone card,
     // so it's the one showing at this width.
     const highlightId = picked.get('highlight')
     const highlighted = useFadingHighlight(highlightId, 6000)
-    const highlightShown = !!highlightId && tasks.some(task => task.id === highlightId)
+    const highlightedTask = highlightId && tasks.find(task => task.id === highlightId || task.group?.members.some(member => member.id === highlightId))
+    const highlightedRow = highlightedTask ? rowKey(highlightedTask) : null
     useEffect(() => {
-        if (!highlightId || !highlightShown) return
+        if (!highlightedRow) return
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        visibleRow(highlightId)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-    }, [highlightId, highlightShown])
+        visibleRow(highlightedRow)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+    }, [highlightId, highlightedRow])
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
     const overdue = (task: TaskRow) => OPEN.includes(task.status) && countingDeadline(task).getTime() < now
@@ -266,10 +271,11 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                 caption={modules.label('tasks')}
                 columns={columns}
                 rows={sorted}
-                rowKey={task => task.id}
-                tone={task => highlighted === task.id ? 'selected' : overdue(task) ? 'overdue' : undefined}
+                rowKey={rowKey}
+                tone={task => highlighted && highlightedRow === rowKey(task) ? 'selected' : !task.group && overdue(task) ? 'overdue' : undefined}
                 arrived={arrivals.arrived}
-                card={task => (
+                wideRow={task => task.group && <NestedTaskListCard group={task.group} hrefId={rowKey(task)} />}
+                card={task => task.group ? <NestedTaskListCard group={task.group} hrefId={rowKey(task)} /> : (
                     <ListCard
                         title={title(task)}
                         status={badge(task)}
@@ -284,7 +290,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         foot={<>{due(task)}<span className="ui-row-actions">{action(task)}</span></>}
                     />
                 )}
-                footer={<Pager page={page} pageCount={totalPages} onPage={p => go({ page: String(p) })} summary={countOf(t, locale, total, 'tasks')} />}
+                footer={<Pager page={page} pageCount={totalPages} onPage={p => go({ page: String(p) })} summary={total === 1 && tasks[0]?.group ? t('nested_single_result') : countOf(t, locale, total, 'tasks')} />}
                 empty={empty}
             />
         </Page>
