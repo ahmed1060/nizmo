@@ -369,7 +369,8 @@ describe("the lists", () => {
 
     it("are the tasks, which nothing on the list changes", () => {
         const tasks = stripComments(readFileSync("app/(dashboard)/dashboard/tasks/TasksClient.tsx", "utf8"))
-        expect(tasks).toContain("const arrivals = useArrivals('tasks', sorted, task => task.id)")
+        expect(tasks).toContain("const arrivals = useArrivals('tasks', sorted, rowKey)")
+        expect(tasks).toContain("rowKey={rowKey}")
         expect(tasks).toContain("arrived={arrivals.arrived}")
         expect(tasks).not.toContain("arrivals.own()")
     })
