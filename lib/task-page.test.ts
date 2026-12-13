@@ -16,7 +16,7 @@ import type { RatingPage } from "./rating"
  */
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, back: () => {} }) }))
-vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key === "list_status_by" ? "By {name}" : key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: () => "Tasks" }) }))
 const viewer = { manager: true, reach: "COMPANY" as "COMPANY" | "TEAM" }
@@ -47,7 +47,7 @@ const task = (fields: object = {}) => ({
 })
 
 type Who = "manager" | "assignee" | "superAdmin" | "leader"
-async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestricted = false, rating: RatingPage | null = null) {
+async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestricted = false, rating: RatingPage | null = null, nested = false) {
     viewer.manager = who !== "assignee"
     viewer.reach = who === "leader" ? "TEAM" : "COMPANY"
     const { default: TaskDetailClient } = await import("@/app/(dashboard)/dashboard/tasks/[id]/client")
@@ -55,11 +55,41 @@ async function page(t: ReturnType<typeof task>, who: Who = "manager", isRestrict
         task: t, now: NOW, isRestricted,
         userRole: who === "superAdmin" ? "SUPER_ADMIN" : who === "assignee" ? "EMPLOYEE" : "ADMIN",
         userId: who === "assignee" ? mona.id : "admin", creator: { firstName: "Hana", lastName: "Saad" }, currentUserName: "Hana Saad",
-        rating,
+        rating, nested: nested ? { finished: false, original: true } : undefined,
     }))
 }
 const header = (html: string) => html.slice(html.indexOf('class="ui-page-header"'), html.indexOf("</header>"))
 const client = () => readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")
+
+describe("a nested task group", () => {
+    it.each(["APPROVED", "REJECTED"])("preserves attribution for a %s card", async status => {
+        const html = await page(task({ status, lastStatusUpdateBy: "ADMIN Hana Saad" }), "manager", false, null, true)
+        expect(html).toContain('<p class="ui-hint">By Hana Saad</p>')
+        expect(html).not.toContain('class="ui-page-header"')
+    })
+
+    it("shows payment status when an approved card is expanded", async () => {
+        const html = await page(task({ status: "APPROVED", totalCost: 150, paymentStatus: "PAID" }), "manager", false, null, true)
+        expect(html).toContain("task_payment_paid")
+    })
+
+    it("shows approved work collapsed and pending work expanded on the same page", async () => {
+        const { default: Group } = await import("@/app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage")
+        const html = renderToStaticMarkup(h(Group, {
+            original: { id: "original", title: "Prepare filing", createdAt: "2026-12-12T09:00:00Z", finishedAt: null },
+            tasks: [
+                { id: "original", title: "Prepare filing", status: "APPROVED", original: true, content: "Original task details" },
+                { id: "follow-up", title: "Collect documents", status: "PENDING_CONFIRMATION", original: false, content: "Follow-up task details" },
+            ],
+            addTo: null, mayFinish: true, approvalsNeeded: 1,
+        }))
+        expect(html).toContain('aria-expanded="false" aria-controls="nested-task-original"')
+        expect(html).toContain('aria-expanded="true" aria-controls="nested-task-follow-up"')
+        expect(html).toContain('id="nested-task-original" hidden=""')
+        expect(html).toContain("Follow-up task details")
+        expect(html).toMatch(/disabled=""[^>]*>nested_finish_action<\/button>/)
+    })
+})
 
 describe("a task's page", () => {
     it("has the page header: its title and status, and the way back to the list", async () => {
@@ -73,10 +103,10 @@ describe("a task's page", () => {
 
     it("says who decided it, by their name, once it's decided, and whether its costs are paid", async () => {
         const decided = header(await page(task({ status: "APPROVED", lastStatusUpdateBy: "ADMIN Hana Saad", totalCost: 150 })))
-        expect(decided).toContain("list_status_by")
+        expect(decided).toContain("By Hana Saad")
         expect(decided).toContain("task_payment_pending")
         expect(header(await page(task({ status: "APPROVED", totalCost: 150, paymentStatus: "PAID" })))).toContain("task_payment_paid")
-        expect(header(await page(task()))).not.toContain("list_status_by")
+        expect(header(await page(task()))).not.toContain("By Hana Saad")
     })
 
     it("lists its details: where, for which client, who assigned it, its deadline and who it's for, and its points only as the old way gave them", async () => {

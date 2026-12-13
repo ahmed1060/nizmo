@@ -18,7 +18,7 @@ import { stripComments } from "./strip-comments"
  */
 
 const PICKERS = [
-    ["new task", "app/(dashboard)/dashboard/tasks/new/page.tsx"],
+    ["new task", "components/tasks/TaskCreationForm.tsx"],
     ["task detail", "app/(dashboard)/dashboard/tasks/[id]/client.tsx"],
     ["new obligation", "components/obligations/ObligationForm.tsx"],
     ["obligation detail", "app/(dashboard)/dashboard/obligations/[id]/client.tsx"],
@@ -57,7 +57,7 @@ describe("no picker filters people out in the browser", () => {
  */
 describe("each picker asks the list for its own action", () => {
     const ASKS: [string, string, string][] = [
-        ["new task", "app/(dashboard)/dashboard/tasks/new/page.tsx", "tasks.create"],
+        ["new task", "components/tasks/TaskCreationForm.tsx", "tasks.create"],
         ["task detail's Transfer", "app/(dashboard)/dashboard/tasks/[id]/client.tsx", "tasks.transfer"],
         ["new obligation", "components/obligations/ObligationForm.tsx", "obligations.create"],
         ["obligation detail's Reassign", "app/(dashboard)/dashboard/obligations/[id]/client.tsx", "obligations.edit"],

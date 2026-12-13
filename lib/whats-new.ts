@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-12",
+        en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
+        ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",
+    },
+    {
+        on: "2026-12-12",
         en: "Tasks and obligations show who has submitted. The last required submission sends the work for review. When sending it back, you can choose who must resubmit and set a new deadline in the same dialog if it is overdue.",
         ar: "تُظهر المهام والالتزامات مَن سلّم العمل. ويُرسل العمل للمراجعة بعد آخر تسليم مطلوب. وعند إعادته، يمكنك اختيار مَن عليه إعادة التسليم وتحديد موعد نهائي جديد في النافذة نفسها إذا انتهت المهلة.",
     },

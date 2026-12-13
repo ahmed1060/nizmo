@@ -11,41 +11,7 @@ import { useDialog } from "@/lib/useDialog"
 import { HEARTBEAT_MS } from "@/lib/presence"
 import { createTabReporter, newTabId, nextSeq, type TabState } from "@/lib/tab-presence"
 import { useLive } from "@/components/LiveUpdates"
-
-// How long to give tasks/[id]/client.tsx or obligations/[id]/client.tsx to
-// finish an in-flight emergency save (upload + PUT) before giving up and
-// acting anyway. Real-world testing found the naive fixed 4s delay this used
-// to be raced the save itself: a pending-file upload alone took ~2s, then
-// the PUT that actually persists the note/status hadn't even been sent yet
-// when the timer fired sign-out/redirect and invalidated the session out
-// from under it — the request that did eventually go out came back 401,
-// and the work was silently lost. 8s comfortably covers that observed
-// ~6s round trip with margin, while resolving() below still lets the common
-// case (nothing to save on the current page) finish near-instantly instead
-// of always waiting the full 8s.
-const EMERGENCY_SAVE_GRACE_MS = 8000
-
-// Resolves as soon as whichever task/obligation page is mounted reports it's
-// done saving (see the 'app:emergency-save-complete' dispatch in
-// tasks/[id]/client.tsx / obligations/[id]/client.tsx), or after the grace
-// period elapses — covering both "nothing on this page needed saving" (that
-// listener acks immediately) and "no such page is even mounted right now"
-// (nobody ever acks, so this is the only signal).
-function waitForEmergencySave(): Promise<void> {
-    return new Promise((resolve) => {
-        let done = false
-        const finish = () => {
-            if (done) return
-            done = true
-            window.removeEventListener('app:emergency-save-complete', onComplete)
-            clearTimeout(timer)
-            resolve()
-        }
-        const onComplete = () => finish()
-        window.addEventListener('app:emergency-save-complete', onComplete)
-        const timer = setTimeout(finish, EMERGENCY_SAVE_GRACE_MS)
-    })
-}
+import { waitForEmergencySave } from "@/lib/emergency-save"
 
 export default function UserHeartbeat() {
     const { data: session } = useSession()
@@ -80,11 +46,6 @@ export default function UserHeartbeat() {
         wasMaintenanceActive.current = true
         setMaintenanceMessage(message)
         if (pathname !== '/dashboard/maintenance') setShowMaintenanceOverlay(true)
-
-        // Same auto-save signal as suspension/ban — the listeners in
-        // tasks/[id]/client.tsx and obligations/[id]/client.tsx don't care
-        // why they were told to save, just that they were.
-        window.dispatchEvent(new CustomEvent('app:suspend-detected'))
 
         // Unlike suspension/ban this isn't a dead end — the account is
         // fine, so redirect to the holding page instead of signing out.
@@ -160,7 +121,6 @@ export default function UserHeartbeat() {
     const onAccountState = useEffectEvent((data: { status?: string; maintenanceMessage?: string | null }) => {
         try {
             if (data.status === 'SUSPENDED') {
-                window.dispatchEvent(new CustomEvent('app:suspend-detected'))
                 setIsSuspended(true)
                 // Waits for the save (or the grace period) instead of a
                 // flat delay — a fixed 4s here is what raced a real
@@ -173,17 +133,14 @@ export default function UserHeartbeat() {
                 // to run, because a person whose last day this is may have
                 // unsaved work open — but a different screen. "Suspended"
                 // would read as a punishment to somebody who simply left.
-                window.dispatchEvent(new CustomEvent('app:suspend-detected'))
                 setIsArchived(true)
                 waitForEmergencySave().then(() => signOut({ callbackUrl: '/login' }))
             } else if (data.status === 'DELETED') {
                 // Deleted while signed in: the same exit, its own screen
                 // (PR 247). It went on working until then.
-                window.dispatchEvent(new CustomEvent('app:suspend-detected'))
                 setIsDeleted(true)
                 waitForEmergencySave().then(() => signOut({ callbackUrl: '/login' }))
             } else if (data.status === 'COMPANY_BANNED') {
-                window.dispatchEvent(new CustomEvent('app:suspend-detected'))
                 setIsCompanyBanned(true)
                 waitForEmergencySave().then(() => signOut({ callbackUrl: '/login' }))
             } else if (data.status === 'MAINTENANCE') {

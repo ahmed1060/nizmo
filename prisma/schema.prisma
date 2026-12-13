@@ -764,6 +764,11 @@ model Task {
   /// Reference amounts only (LATER_CHANGES_PLAN.md §7.47).
   fees                Decimal           @default(0) @db.Decimal(12, 2)
   expectedCost        Decimal           @default(0) @db.Decimal(12, 2)
+  /// Linked work appears on the original task's page (Later Changes Plan §7.53).
+  nestedUnderTaskId   String?
+  nestedFinishedAt    DateTime?
+  nestedUnder         Task?             @relation("NestedTaskMembers", fields: [nestedUnderTaskId], references: [id], onDelete: NoAction)
+  nestedTasks         Task[]            @relation("NestedTaskMembers")
   sourceRequest       TaskRequest?
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?
@@ -826,6 +831,7 @@ model Task {
   /// Its check-ins counted as attendance (LATER_CHANGES_PLAN.md §7.24, 24a).
   checkInPunches      AttendancePunch[]
 
+  @@index([nestedUnderTaskId])
   @@index([createdBy])
   @@index([companyId])
   @@index([clientId])

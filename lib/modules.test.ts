@@ -324,7 +324,7 @@ describe("the contract step", () => {
         "components/DashboardHeader.tsx",
         "components/BulkTaskReviewModal.tsx",
         "app/(dashboard)/dashboard/clients/page.tsx",
-        "app/(dashboard)/dashboard/tasks/new/page.tsx",
+        "components/tasks/TaskCreationForm.tsx",
         "app/(dashboard)/dashboard/companies/[id]/settings/page.tsx",
     ]
 

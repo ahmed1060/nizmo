@@ -119,9 +119,8 @@ describe("Ask for more time on a task's page", () => {
         const server = read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")
         expect(server).toContain(`prisma.deadlineRequest.count({ where: { taskId: id, userId: session.user.id, status: "PENDING" } })`)
         expect(server).toContain("moreTimeAsked={moreTimeAsked}")
-        const client = read("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
-        expect(client).toContain("useLive('tasks', () => router.refresh())")
-        expect(client).toContain("useLive('requests', () => router.refresh())")
+        const shell = read("app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage.tsx")
+        expect(shell).toContain('useLive(["tasks", "costs", "requests"], () => router.refresh())')
     })
 })
 

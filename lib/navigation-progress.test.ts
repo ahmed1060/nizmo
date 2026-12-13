@@ -76,7 +76,7 @@ describe("the bar", () => {
         expect(payments).not.toContain("router.push(")
         expect(payments).toContain("back={{ href: '/dashboard/companies', label: t('companies') }}")
         // Create task's, Add obligation's and Add employee's Cancel are the building blocks' link that looks like a button.
-        for (const [file, to] of [["app/(dashboard)/dashboard/tasks/new/page.tsx", "'/dashboard/tasks'"], ["app/(dashboard)/dashboard/employees/new/page.tsx", "'/dashboard/employees'"]]) {
+        for (const [file, to] of [["components/tasks/TaskCreationForm.tsx", "'/dashboard/tasks'"], ["app/(dashboard)/dashboard/employees/new/page.tsx", "'/dashboard/employees'"]]) {
             const src = readFileSync(file, "utf8")
             expect(src, file).not.toContain(`onClick={() => router.push(${to})}`)
             expect(src, file).toContain(`<ButtonLink href={${to}}>`)

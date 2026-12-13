@@ -211,6 +211,12 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     // Only one no task has used is deleted (LATER_CHANGES_PLAN.md §7.21): a task took it meanwhile.
     TASK_LOCATION_IN_USE: { status: 409, message: "A task uses this location now, so it can't be deleted. It can be archived instead." },
     // A task's location (§2.3).
+    NESTED_TASK_NOT_FOUND: { status: 404, message: "The nested task is unavailable." },
+    NESTED_TASK_APPROVALS_PENDING: { status: 409, message: "At least one task still needs approval." },
+    NESTED_TASK_ORIGINAL_HAS_MEMBERS: { status: 409, message: "The original task has linked tasks." },
+    NESTED_TASK_REQUEST_CONFLICT: { status: 400, message: "A linked task must be created from its original task." },
+    NESTED_TASK_ORIGINAL_REQUIRED: { status: 409, message: "Open the original task to add work to this group." },
+    NESTED_TASK_GROUP_FINISHED: { status: 409, message: "This nested task group has already finished." },
     TASK_LOCATION_REQUIRED: { status: 400, message: "Pick where the task is done." },
     TASK_LOCATION_NEEDS_PIN: { status: 400, message: "This location has no pin yet. Place its pin on the Locations page, then pick it." },
     TASK_LOCATION_OTHER_CLIENT: { status: 400, message: "That location is another client's. Pick one of this client's locations, or a shared one." },

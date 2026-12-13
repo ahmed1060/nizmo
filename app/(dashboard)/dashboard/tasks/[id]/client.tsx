@@ -20,7 +20,7 @@ import { Button, Card, Details, Dialog, DueDate, EmptyState, FileChip, FileChips
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import { useLive } from '@/components/LiveUpdates'
+import { listenForEmergencySave } from '@/lib/emergency-save'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
 import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
@@ -74,7 +74,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false }: {
+export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -90,6 +90,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     rating?: RatingPage | null
     /** One of this person's requests for more time on it waits (§7.34, 34b-2). */
     moreTimeAsked?: boolean
+    nested?: { finished: boolean; originalHref?: string; original: boolean }
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
@@ -199,13 +200,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         if (!isEditing) setEditForm(editFormFrom(initialTask))
     })
 
-    // Changed elsewhere, as by its being assigned, submitted or reviewed, it
-    // shows as it now is (REALTIME_PLAN.md).
-    useLive('tasks', () => router.refresh())
-    useLive('costs', () => router.refresh())
-    // A request for more time on it decided or withdrawn elsewhere, its note and button as they now are (§7.34, 34b-2).
-    useLive('requests', () => router.refresh())
-
     // What the most recent edit changed, for the "edited" badges and the diff
     // viewer. task.comments arrives already parsed (F-12: Json, not a
     // JSON-in-string column) — no JSON.parse needed anymore.
@@ -224,7 +218,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // Extending its deadline, once passed, for whoever holds it over this one (§7.34, 34a-2).
     const ownHandInRecorded = countsAsHandIn(latestHandIns(task.assigneeHandIns).get(userId))
     const returnLabel = t(task.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')
-    const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && reopenDeadlineMode(task, clock) !== 'blocked' && !hasPaidTaskCosts(task)
+    const mayReturnToProgress = mayReopen(can, 'tasks.revert', task) && !nested?.finished && reopenDeadlineMode(task, clock) !== 'blocked' && !hasPaidTaskCosts(task)
     const mayExtendThis = can('tasks.extend')
         && (scope('tasks.extend') !== 'TEAM' || !!task.assignees?.some((a: any) => a.id === userId || a.teamLeaderId === userId))
         && mayExtend(task, new Date(clock))
@@ -471,27 +465,12 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
-    // Listen for suspension auto-save event
-    useEffect(() => {
-        const handleSuspendSave = async () => {
-            console.log('Suspension detected, auto-saving task progress...')
-            try {
-                // Only auto-save if employee interaction is active and not already submitted or finalized
-                const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
-                if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
-                    await handleUpload(true, true)
-                }
-            } finally {
-                // Tells UserHeartbeat it can stop waiting and sign out/redirect
-                // now — whether or not there was anything to save. Without
-                // this it has no way to know a save on this page even
-                // happened, so it just waits out its own flat timeout.
-                window.dispatchEvent(new CustomEvent('app:emergency-save-complete'))
-            }
+    useEffect(() => listenForEmergencySave(async () => {
+        const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
+        if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
+            await handleUpload(true, true)
         }
-        window.addEventListener('app:suspend-detected', handleSuspendSave)
-        return () => window.removeEventListener('app:suspend-detected', handleSuspendSave)
-    }, [task.status, userRole, userId, note, costEntries, location, task.assignees, handleUpload, seesOthersTasks])
+    }), [task.status, userId, task.assignees, handleUpload, seesOthersTasks])
 
     const handleCaptureLocation = async () => {
         if (['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
@@ -685,7 +664,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 return
             }
             showToast(t('task_deleted_success'), 'success')
-            router.push('/dashboard/tasks')
+            router.push(nested?.originalHref ?? '/dashboard/tasks')
             router.refresh()
         } catch (e) {
             console.error(e)
@@ -877,7 +856,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const creatorName = creator && personName(creator, locale)
     const reviewing = !isRestricted && mayManage('tasks.review') && task.status === 'PENDING_CONFIRMATION'
     const editable = !isRestricted && ['PENDING', 'IN_PROGRESS'].includes(task.status) && mayManage('tasks.edit')
-    const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)
+    const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)
     // What the last edit changed, for whoever it's for to see.
     const seesChanges = (task.isEdited || isEditedPersistent) && isOnTask
     const editedBy = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')?.author || t('an_admin')
@@ -893,38 +872,47 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: returnLabel, onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).
-        ...(!isRestricted && mayManage('tasks.delete') && !hasPaidCosts
+        ...(!isRestricted && !nested?.finished && !nested?.original && mayManage('tasks.delete') && !hasPaidCosts
             ? [{ key: 'delete', icon: TrashIcon, label: t('delete_task_button'), danger: true, onSelect: () => setShowDeleteConfirm(true) }]
             : []),
     ]
 
-    return (
-        <Page>
-            <PageHeader
-                title={(
-                    <span className="ui-title-with-badge">
-                        <bdi>{task.title}</bdi>
-                        <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
-                        {owesCosts && (
-                            <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{task.paymentStatus === 'PAID' ? t('task_payment_paid') : t('task_payment_pending')}</StatusBadge>
-                        )}
-                    </span>
-                )}
-                subtitle={decidedBy}
-                back={{ href: '/dashboard/tasks', label: modules.label('tasks') }}
-                // Handed in: the manager's decision. Being worked on: Edit task.
-                action={reviewing || showReturnInHeader
-                    ? (
-                        <>
-                            {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{returnLabel}</Button>}
-                            {reviewing && <>
-                                <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
-                                <Button variant="primary" icon={CheckIcon} onClick={handleApprove}>{t('approve_button')}</Button>
-                            </>}
-                        </>
-                    )
-                    : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}
-            />
+    const reviewActions = reviewing || showReturnInHeader ? (
+        <>
+            {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{returnLabel}</Button>}
+            {reviewing && <>
+                <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
+                <Button variant="primary" icon={CheckIcon} onClick={handleApprove}>{t('approve_button')}</Button>
+            </>}
+        </>
+    ) : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>
+    const paymentBadge = owesCosts && (
+        <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{t(task.paymentStatus === 'PAID' ? 'task_payment_paid' : 'task_payment_pending')}</StatusBadge>
+    )
+    const content = (
+        <>
+            {nested ? (
+                <>
+                    {decidedBy && <p className="ui-hint">{decidedBy}</p>}
+                    {paymentBadge && <div>{paymentBadge}</div>}
+                    {reviewActions && <div className="ui-page-actions">{reviewActions}</div>}
+                </>
+            ) : (
+                <PageHeader
+                    title={(
+                        <span className="ui-title-with-badge">
+                            <bdi>{task.title}</bdi>
+                            <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+                            {owesCosts && (
+                                <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{task.paymentStatus === 'PAID' ? t('task_payment_paid') : t('task_payment_pending')}</StatusBadge>
+                            )}
+                        </span>
+                    )}
+                    subtitle={decidedBy}
+                    back={{ href: '/dashboard/tasks', label: modules.label('tasks') }}
+                    action={reviewActions}
+                />
+            )}
 
             <WorkHandInProgress people={task.assignees} saved={task.assigneeHandIns} status={task.status} />
 
@@ -1164,8 +1152,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 <AskMoreTime item={task} askUrl={() => `/api/tasks/${task.id}/more-time`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
                     now={clock} open={askingTime} onClose={() => setAskingTime(false)} />
             )}
-        </Page>
+        </>
     )
+    return <div className={nested ? "ui-nested-task-body" : "ui-page"}>{content}</div>
 }
 
 /**

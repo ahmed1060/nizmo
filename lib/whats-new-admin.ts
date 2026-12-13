@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-12",
+        prs: [539],
+        en: "Nested tasks (§7.53) use the original task as the group. Creation uses the existing task permissions, and finishing checks review scope and approvals for every task before saving the finish timestamp.",
+        ar: "تجمع المهام المرتبطة (§٧٫٥٣) تحت المهمة الأصلية. ويستخدم الإنشاء صلاحيات المهام الحالية، ويتحقق الإنهاء من نطاق المراجعة واعتماد كل مهمة قبل حفظ وقت الإنهاء.",
+    },
+    {
+        on: "2026-12-12",
         prs: [538],
         en: "Individual hand-ins (§7.52) are kept on the task or obligation occurrence. The existing Return to In progress permissions also allow selected resubmissions and new requests during a round. Existing reviewed items remain reviewed, and standalone deadline extensions leave submission progress intact.",
         ar: "تُحفظ التسليمات الفردية (§٧٫٥٢) لكل مهمة أو نسخة من الالتزام. وتسمح صلاحيات الإعادة الحالية باختيار مَن يعيد التسليم وإضافة طلبات خلال الجولة. وتبقى الأعمال التي روجعت كما هي، ويمدّد إجراء التمديد المستقل الموعد دون تغيير حالة التسليم.",
