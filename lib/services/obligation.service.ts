@@ -5,7 +5,7 @@ import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
 import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
-import { canReopenStatus, mayReopen, readReopenDetails, type ReopenInput } from "@/lib/work-reopen"
+import { canReopenStatus, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
@@ -769,7 +769,7 @@ export class ObligationService {
 
             const { NotificationService } = await import("./notification.service")
             await NotificationService.notifyMany(assignees, 'OBLIGATION_REVERTED',
-                { key: 'notice_work_sent_back', params: { title: work.title, reason } }, id, tx)
+                reopenedWorkNotice(work, reason, extendedTo, work.company?.timezone || DEFAULT_TIME_ZONE), id, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('REVERT_OBLIGATION', 'OBLIGATION', id, {
@@ -778,6 +778,7 @@ export class ObligationService {
                 userId: superAdmin ? null : actor.id,
                 details: {
                     oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    ...(work.status === "PENDING_CONFIRMATION" && work.handedInAt && { handedInAt: work.handedInAt.toISOString() }),
                     ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
                 },
             })

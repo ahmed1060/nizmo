@@ -407,7 +407,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(saved).toMatchObject({ status: "IN_PROGRESS", deadline: before.deadline, extendedTo: before.extendedTo })
                 expect(await prisma.obligation.findUniqueOrThrow({ where: { id: "return-repeat" } })).toMatchObject({ repeatOfId: saved.id })
                 expect(await prisma.notification.findMany({ where: { relatedId: saved.id, type: "OBLIGATION_REVERTED" } })).toMatchObject([
-                    { userId: "e2", messageKey: "notice_work_sent_back", messageParams: { title: saved.title, reason } },
+                    { userId: "e2", messageKey: "notice_submission_sent_back", messageParams: { title: saved.title, reason } },
                 ])
                 await Obligations.update(saved.id, { status: "APPROVED" }, ADMIN)
                 expect(await stillToRecur(prisma, { id: saved.id })).toEqual([])
@@ -417,20 +417,20 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             }
         })
 
-        it("requires a future deadline for overdue Awaiting rating and Completed work and refuses other overdue returns", async () => {
+        it("requires a future deadline for overdue Pending confirmation, Awaiting rating and Completed work", async () => {
             for (const { table, create, revert } of [
                 { table: "Task", create: task, revert: Tasks.revert },
                 { table: "Obligation", create: obligation, revert: Obligations.revert },
             ]) {
                 const id = `return-overdue-${table}`
-                await create(id, ["e1"], { status: "PENDING_CONFIRMATION" })
+                await create(id, ["e1"], { status: "REJECTED" })
                 try {
                     // The extension is the date that counts, including when one has expired.
                     await db.query(`UPDATE "${table}" SET deadline = now() - interval '6 days',
-                        "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id])
+                        "extendedTo" = now() - interval '3 days', "handedInAt" = now() - interval '4 days' WHERE id = $1`, [id])
                     const root = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }
                     expect(await refusal(revert(id, root, { reason, days: 2 }))).toBe("WORK_REVERT_OVERDUE")
-                    for (const status of ["AWAITING_RATING", "COMPLETED"]) {
+                    for (const status of ["PENDING_CONFIRMATION", "AWAITING_RATING", "COMPLETED"]) {
                         // Reuse the same row, restoring its expired effective deadline for each status.
                         await db.query(`UPDATE "${table}" SET status = $2, "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id, status])
                         expect(await refusal(revert(id, lead, { reason }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
@@ -438,6 +438,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                         expect(saved).toMatchObject({ status: "IN_PROGRESS" })
                         expect(saved.extendedTo!.getTime()).toBeGreaterThan(Date.now())
                         expect(saved.deadline.getTime()).toBeLessThan(Date.now())
+                        if (status === "PENDING_CONFIRMATION") {
+                            expect(await prisma.auditLog.findMany({ where: { entityId: id, action: `REVERT_${table.toUpperCase()}` } })).toMatchObject([
+                                { details: { handedInAt: saved.handedInAt!.toISOString(), to: saved.extendedTo!.toISOString() } },
+                            ])
+                            expect(await prisma.notification.findMany({ where: { relatedId: id, messageKey: "notice_submission_sent_back" } })).toMatchObject([
+                                { userId: "e1", messageParams: { title: saved.title, reason, date: { date: expect.any(String) }, time: { time: expect.any(String) } } },
+                            ])
+                        }
                     }
                 } finally {
                     await db.query(`DELETE FROM "${table}" WHERE id = $1`, [id])

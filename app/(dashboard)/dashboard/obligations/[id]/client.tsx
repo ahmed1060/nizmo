@@ -400,6 +400,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         : null
     const rejectedByName = obligation.rejectedBy ? personName(obligation.rejectedBy, locale) : null
 
+    const reviewing = mayApproveThis && obligation.status === 'PENDING_CONFIRMATION'
+    const showReturnInHeader = obligation.status === 'PENDING_CONFIRMATION' && mayReturnToProgress
     const menu: MenuItem[] = [
         ...(mayEditDetails ? [{
             key: 'edit-details', icon: PencilSimpleIcon, label: t('edit_obligation'),
@@ -412,7 +414,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         ...(canEdit && OPEN.includes(obligation.status)
             ? [{ key: 'reassign', icon: UserSwitchIcon, label: t('reassign_button'), onSelect: () => setReassigning(true) }]
             : []),
-        ...(mayReturnToProgress
+        ...(mayReturnToProgress && !showReturnInHeader
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setReverting(true) }]
             : []),
         ...(mayDeleteThis
@@ -432,10 +434,13 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                 subtitle={decidedBy}
                 back={{ href: '/dashboard/obligations', label: modules.label('obligations') }}
                 // Handed in: the manager's decision.
-                action={mayApproveThis && obligation.status === 'PENDING_CONFIRMATION' && (
+                action={(reviewing || showReturnInHeader) && (
                     <>
-                        <Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>
-                        <Button variant="primary" icon={CheckIcon} onClick={() => action.run('approve', handleApprove)} disabled={action.running} busy={action.is('approve')}>{t('approve_button')}</Button>
+                        {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setReverting(true)} disabled={action.running}>{t('return_to_in_progress')}</Button>}
+                        {reviewing && <>
+                            <Button icon={XIcon} onClick={() => setRejecting(true)} disabled={action.running}>{t('reject_button')}</Button>
+                            <Button variant="primary" icon={CheckIcon} onClick={() => action.run('approve', handleApprove)} disabled={action.running} busy={action.is('approve')}>{t('approve_button')}</Button>
+                        </>}
                     </>
                 )}
             />

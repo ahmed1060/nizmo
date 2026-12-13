@@ -868,12 +868,13 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const editedBy = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')?.author || t('an_admin')
     const place = (task.place || task.location) ? placeOf(task) : null
 
+    const showReturnInHeader = task.status === 'PENDING_CONFIRMATION' && mayReturnToProgress && !hasReimbursements
     const menu: MenuItem[] = [
         ...(transferable ? [{ key: 'transfer', icon: UserSwitchIcon, label: t('transfer_to_another_employee'), onSelect: openTransfer }] : []),
         ...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
             ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t(hasReimbursements ? 'costs_pay_remaining_only' : 'mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
             : []),
-        ...(mayReturnToProgress && !hasReimbursements
+        ...(mayReturnToProgress && !hasReimbursements && !showReturnInHeader
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: t('return_to_in_progress'), onSelect: () => setShowRevertConfirm(true) }]
             : []),
         // A task whose costs are paid, in full or in part, stays (CLIENTS_PLAN.md §4.2).
@@ -897,11 +898,14 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 subtitle={decidedBy}
                 back={{ href: '/dashboard/tasks', label: modules.label('tasks') }}
                 // Handed in: the manager's decision. Being worked on: Edit task.
-                action={reviewing
+                action={reviewing || showReturnInHeader
                     ? (
                         <>
-                            <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
-                            <Button variant="primary" icon={CheckIcon} onClick={handleApprove}>{t('approve_button')}</Button>
+                            {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{t('return_to_in_progress')}</Button>}
+                            {reviewing && <>
+                                <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
+                                <Button variant="primary" icon={CheckIcon} onClick={handleApprove}>{t('approve_button')}</Button>
+                            </>}
                         </>
                     )
                     : editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}
@@ -1131,7 +1135,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 onConfirmDeleteLocation={confirmDeleteLocation}
 
             />
-            {mayReturnToProgress && showRevertConfirm && <ReturnToProgressDialog kind="task" item={task}
+            {mayReturnToProgress && !hasReimbursements && showRevertConfirm && <ReturnToProgressDialog kind="task" item={task}
                 revertUrl={() => `/api/tasks/${task.id}/revert`} timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
                 onClose={() => setShowRevertConfirm(false)} />}
             {/* Drawn only while open, so it reads the clock as it opens (review on PR 477). */}
