@@ -148,7 +148,7 @@ describe("the tasks list", () => {
 
     it("orders by it, across the whole list", () => {
         const server = read("app/(dashboard)/dashboard/tasks/page.tsx")
-        expect(server).toContain("dueKeys: () => (prisma.task as any).findMany({ where: whereClause, select: { id: true, deadline: true, extendedTo: true } }),")
+        expect(server).toContain("deadlineFirst(keys,")
         expect(server).toContain("id: true, title: true, status: true, deadline: true, extendedTo: true,")
     })
 })
