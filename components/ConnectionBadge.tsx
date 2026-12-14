@@ -24,13 +24,13 @@ export function useOnline() {
 
 /**
  * The connection badge as the approved mockup draws it (canvas
- * N9tvb9q6XEB2LELjQ19Cuc, "No connection badge (#545)"): in the top bar, at
+ * N9tvb9q6XEB2LELjQ19Cuc, "No connection badge (PR 545)"): in the top bar, at
  * its end side, so it never covers a page's own buttons. Offline it's light
  * red with a crossed-out Wi-Fi icon and stays; when the connection returns
  * it turns green with a Wi-Fi icon for 3 seconds, then goes. The icon says
  * the state without the colour. On a phone the top bar has no room for
  * the words, so the badge is its icon alone and the words are for screen
- * readers (Codex review on #545).
+ * readers (Codex review on PR 545).
  *
  * `corner`: the copy for a page with no top bar (sign-in and the like),
  * fixed at the top end corner; hidden by CSS wherever a top bar is shown.

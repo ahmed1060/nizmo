@@ -3842,7 +3842,7 @@ tbody + tbody .ui-doc-group-row th {
 body:has(.ui-topbar) .ui-connection-corner {
   display: none;
 }
-/* There, toasts start below the badge, not under it (Codex review on #545):
+/* There, toasts start below the badge, not under it (Codex review on PR 545):
    its 32px and the stack's gap. */
 body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-toasts {
   inset-block-start: calc(2 * var(--space-4) + 32px);
@@ -3852,9 +3852,9 @@ body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-t
    form's submit) are greyed out with the same crossed-out Wi-Fi icon, and the
    page's actions say why. A button that works offline is left alone: one
    marked data-works-offline (Print), and one that only opens a menu or a
-   panel (Codex review on #545). */
+   panel (Codex review on PR 545). */
 html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline], [aria-expanded], [aria-haspopup]) {
-  background: var(--status-neutral-bg, #ebeef1);
+  background: var(--status-neutral-bg);
   border-color: var(--rule);
   color: var(--muted);
   box-shadow: none;
