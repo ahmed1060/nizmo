@@ -74,6 +74,9 @@ export async function lockTaskRequest(tx: Prisma.TransactionClient, id: string) 
 function viewerWhere(viewer: Viewer): Prisma.TaskRequestWhereInput | null {
     if (!sessionHasModule({ user: viewer }, "TASKS")) return null
     const review = scopeWhere(viewer, "task_requests.approve")
+    // Reviewing every request already sees them all. Prisma drops an empty {}
+    // inside OR rather than matching everything, so it's returned as it is.
+    if (review && Object.keys(review).length === 0) return {}
     const create = scopeWhere(viewer, "tasks.create")
     const parts: Prisma.TaskRequestWhereInput[] = [
         ...(viewer.companyId && viewer.id ? [{ companyId: viewer.companyId, requesterId: viewer.id }] : []),

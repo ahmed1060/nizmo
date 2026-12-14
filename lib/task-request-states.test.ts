@@ -61,4 +61,11 @@ describe("the task request screens follow the approved mockup", () => {
     it("lists the asker's own requests under the form", () => {
         expect(client).toContain('<Section title={t("task_request_yours")}>')
     })
+
+    it("lets a reviewer of every request see them all, not only approved ones", () => {
+        // Prisma drops {} inside OR, so a Super Admin's waiting list came back empty (Codex on 0f8a72b).
+        const service = readFileSync("lib/services/task-request.service.ts", "utf8")
+        expect(service).toContain("if (review && Object.keys(review).length === 0) return {}")
+        expect(service.indexOf("return {}\n    const create")).toBeGreaterThan(service.indexOf("function viewerWhere"))
+    })
 })
