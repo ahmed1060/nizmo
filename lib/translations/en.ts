@@ -4014,6 +4014,7 @@ export const en = {
         backup_folder_daily: "Daily",
         backup_folder_weekly: "Weekly",
         backup_folder_monthly: "Monthly",
+        backup_folder_manual: "Manual",
 
         maintenance_mode_header: "Maintenance mode",
         maintenance_mode_description: "Holds everyone but the Super Admins on a waiting page and refuses their changes, after one automatic save of what they had open. Use it while doing something disruptive, such as restoring a backup.",

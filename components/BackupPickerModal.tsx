@@ -9,13 +9,13 @@ import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import type { TranslationKey } from '@/lib/translations'
 
 export type BackupEntry = {
-    folder: 'daily' | 'weekly' | 'monthly'
+    folder: 'daily' | 'weekly' | 'monthly' | 'manual'
     baseName: string
     sizeBytes: number
     modifiedTime: string
 }
 
-const FOLDER: Record<BackupEntry['folder'], TranslationKey> = { daily: 'backup_folder_daily', weekly: 'backup_folder_weekly', monthly: 'backup_folder_monthly' }
+const FOLDER: Record<BackupEntry['folder'], TranslationKey> = { daily: 'backup_folder_daily', weekly: 'backup_folder_weekly', monthly: 'backup_folder_monthly', manual: 'backup_folder_manual' }
 
 /**
  * The backups on Google Drive, to pick one to restore (System health). On

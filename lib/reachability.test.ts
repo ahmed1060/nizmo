@@ -31,23 +31,26 @@ describe("G1: a long-horizon copy can be taken on any day", () => {
         // was decided entirely by today's date — so after the format changed on
         // 17 September, the earliest possible replacement monthly was 1 October.
         expect(BACKUP).toContain("destination:")
-        expect(BACKUP).toContain("options: [auto, daily, weekly, monthly]")
+        expect(BACKUP).toContain("options: [auto, daily, weekly, monthly, manual]")
     })
 
     it("still falls back to the calendar when nothing is named", () => {
         // The nightly schedule sends no inputs at all, so the old behaviour has
         // to survive an empty string.
-        expect(BACKUP).toContain('CHOICE="${{ github.event.inputs.destination }}"')
+        // The force backup button names "manual" in its dispatch payload
+        // (LATER_CHANGES_PLAN.md §7.54); the schedule names nothing.
+        expect(BACKUP).toContain("CHOICE: ${{ github.event.inputs.destination || github.event.client_payload.destination || 'auto' }}")
         expect(BACKUP).toMatch(/case "\$CHOICE" in/)
-        expect(BACKUP).toContain("daily|weekly|monthly)")
+        expect(BACKUP).toContain("weekly|monthly|manual)")
     })
 
-    it("only ever files under one of the three known folders", () => {
+    it("only ever files under one of the known folders", () => {
         // DEST is interpolated straight into an rclone path. A free-text input
         // reaching it would be a path, not a folder name; the case arm is what
         // stops that, so it is pinned rather than trusted.
-        expect(BACKUP).toContain('DEST="$CHOICE"')
-        expect(BACKUP).not.toMatch(/DEST="\$\{?\{? ?github\.event\.inputs/)
+        expect(BACKUP).toContain('FULL="$CHOICE"')
+        expect(BACKUP).not.toMatch(/\$\{\{ ?github\.event\.(inputs|client_payload)\.destination ?\}\}"/)
+        expect(BACKUP).not.toMatch(/^\s+(FULL|DEST|FULL_COPIES)=[^\n]*github\.event/m)
     })
 })
 

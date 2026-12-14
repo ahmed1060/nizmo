@@ -4718,6 +4718,50 @@ role may hold custody are given it.
 - Apply task filters within the viewer's scope, group matching tasks before
   pagination, and only show details for members the viewer can see.
 
+### 7.54 Backups from an encrypted Drive mirror (Decided, 14 December)
+
+Supabase egress went past the free plan's 5 GB in the cycle from 22 November
+to 22 December because every backup run downloaded the whole app-assets
+bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
+14 December.
+
+- **Mirror.** `assets-mirror` in Drive is an encrypted (rclone crypt) copy of
+  the bucket as it is now. Each run syncs it from Supabase, downloading only
+  new and changed files. The key is the existing `AGE_PRIVATE_KEY` secret.
+  Names of files and folders inside are encrypted; the top-level folder
+  names and dates stay readable.
+- **daily.** One folder per run, named for its Cairo date and time, such as
+  `daily/2026-12-23_0317`. It holds the dump, the encrypted list of files the
+  bucket held, and `assets-changes`, the files that run changed or deleted.
+  Folders older than 7 days are removed at the end of each run.
+- **weekly and monthly.** On Sundays and on the 1st, the run also writes
+  `weekly/<stamp>` or `monthly/<stamp>`: the dump and a full copy of the
+  assets made inside Drive from the mirror, with no Supabase egress. The
+  newest 4 weekly and 3 monthly are kept.
+- **manual.** The force backup button sends `destination: manual`. The run
+  writes `manual/<stamp>` with the dump and a full copy from the mirror. The
+  newest 3 are kept.
+- **Restore.** The restore picker lists dated folders from daily, weekly,
+  monthly and manual, newest first, and flat backups from before this layout
+  until they age out. Restoring a date loads its dump and makes the bucket
+  match that date: a daily date is rebuilt from the mirror and the changes
+  kept since it; the others come from their full copy. Files added after
+  that date are removed. The restore stops before touching the bucket if any
+  file on the date's list can't be rebuilt. The safety snapshot before a
+  restore goes the same way, into `prerestore/<stamp>`; the newest 3 are kept.
+- **First run.** The first run downloads the whole bucket into the mirror,
+  so it runs after the quota resets on 22 December. The backup workflow was
+  disabled in GitHub's Actions tab on 14 December and is enabled again there
+  (Backup to Google Drive, Enable workflow) on or after 22 December. Until
+  then System Health shows the backup as late.
+- **Privacy page.** /privacy states the new windows, and the old ones for
+  copies made before this layout.
+- **Verification.** `lib/backup-workflow.test.ts` and
+  `lib/backup-folders.test.ts`; the scripts in `scripts/backup` were run end
+  to end against local stand-ins for Drive and the bucket (backups on three
+  days, a weekly and a manual copy, restores of each, a run that stopped
+  halfway, and the prune).
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6092,3 +6136,4 @@ role may hold custody are given it.
 - 11 Dec 2026, the mockup review after the plan (§7.38): employee appraisal brought into line with the approved mockup (GoytEyJbshQM4v8nuXmvoy), which Codex hadn't seen. An employee's page shows Overall, Tasks and Obligations as tiles with bars, unrated work as a badge on its own tile, what the score means, and recent work out of ten with work not rated yet among it. Home's top 3 are numbered, link to Employees sorted by performance, and say only people with at least 3 rated this month are ranked. The owner also approved the Expenses statement (25c, #493) from screenshots on 11 Dec, so it's off the mockup list.
 
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
+- **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.

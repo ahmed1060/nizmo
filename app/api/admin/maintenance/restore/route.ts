@@ -1,5 +1,6 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
+import { isRestoreTarget } from "@/lib/backup-folders"
 
 /**
  * Fires the GitHub Actions restore workflow (.github/workflows/restore.yml)
@@ -21,7 +22,7 @@ export const POST = withStandardHandler(async (req, session, body) => {
     const folder = mode === 'specific' ? body?.folder : undefined
     const baseName = mode === 'specific' ? body?.baseName : undefined
 
-    if (mode === 'specific' && (!folder || !baseName)) {
+    if (mode === 'specific' && !isRestoreTarget(folder, baseName)) {
         return ApiResponse.badRequest("folder and baseName are required when mode is 'specific'")
     }
 

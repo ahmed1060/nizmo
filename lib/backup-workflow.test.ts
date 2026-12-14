@@ -24,6 +24,10 @@ function code(yaml: string): string {
 const BACKUP_CODE = code(BACKUP)
 const RESTORE_CODE = code(RESTORE)
 
+/** The asset half of both workflows (LATER_CHANGES_PLAN.md §7.54). */
+const SNAPSHOT = code(readFileSync("scripts/backup/assets-snapshot.sh", "utf8"))
+const ASSETS_RESTORE = code(readFileSync("scripts/backup/assets-restore.sh", "utf8"))
+
 describe("a restore is all-or-nothing", () => {
     it("stops psql on the first error", () => {
         // Without this psql prints errors and exits 0, so a restore that
@@ -110,21 +114,32 @@ describe("the asset mirror can fail", () => {
         // other end it was the most dangerous line in the repository: a backup
         // that silently captured nothing became a restore that deleted
         // everything.
-        const mirror = BACKUP_CODE.split("- name:").find(s => s.includes("supa:app-assets"))
-        expect(mirror, "backup.yml no longer mirrors the bucket").toBeDefined()
-        expect(mirror!).not.toMatch(/rclone copy supa:app-assets[^\n]*\|\|\s*true/)
+        expect(BACKUP_CODE, "backup.yml no longer mirrors the bucket").toContain("bash scripts/backup/assets-snapshot.sh")
+        expect(SNAPSHOT).toContain("set -euo pipefail")
+        expect(SNAPSHOT).toMatch(/rclone sync supa:app-assets mirror:current/)
+        expect(SNAPSHOT).not.toMatch(/rclone sync supa:app-assets[^\n]*\|\|\s*true/)
     })
 
-    it("records how much there was supposed to be", () => {
-        expect(BACKUP_CODE).toContain("rclone size supa:app-assets --json")
-        expect(BACKUP_CODE).toContain("manifest.json")
+    it("records how much there was supposed to be, and checks the mirror holds it", () => {
+        expect(SNAPSHOT).toContain("rclone size supa:app-assets --json")
+        expect(SNAPSHOT).toContain("manifest.json")
+        expect(SNAPSHOT).toMatch(/test "\$HAVE" -ge "\$EXPECTED"/)
     })
 
-    it("keeps the manifest out of the tree that gets synced", () => {
-        // Anything under ./assets is uploaded into the bucket on restore, so
-        // the manifest travels beside that directory, never inside it.
-        expect(BACKUP_CODE).toContain("tar -czf assets.tar.gz assets manifest.json")
-        expect(BACKUP_CODE).not.toContain("> assets/manifest.json")
+    it("keeps the manifest and the list out of the mirror", () => {
+        // Anything in the mirror is synced into the bucket on restore, so the
+        // manifest and the file list travel beside it, never inside it.
+        expect(SNAPSHOT).not.toMatch(/mirror:current\/[^\s]*(manifest|assets-list)/)
+    })
+
+    it("only ever downloads what changed", () => {
+        // A full download every night spent the free plan's egress four times
+        // over. sync to a mirror that outlives the runner fetches only new
+        // and changed files; full copies are made inside Drive.
+        expect(BACKUP_CODE).not.toContain("rclone copy supa:app-assets")
+        expect(RESTORE_CODE).not.toContain("rclone copy supa:app-assets")
+        expect(SNAPSHOT).not.toContain("rclone copy supa:app-assets")
+        expect(SNAPSHOT).toMatch(/--backup-dir "?mirror:pending/)
     })
 })
 
@@ -139,6 +154,23 @@ describe("nothing syncs over the bucket unchecked", () => {
         expect(syncStep!).toMatch(/-ge\s+"\$EXPECTED"|"\$FOUND"\s+-ge/)
     })
 
+    it("rebuilds a dated backup in full before the database is touched, or stops", () => {
+        // A dated backup's assets are rebuilt from Drive. Every file on its
+        // list must be there before anything changes: a backup whose dump
+        // uploaded but whose assets didn't would otherwise restore the
+        // database and then fail on the bucket, leaving the two out of step.
+        const rebuild = RESTORE_CODE.indexOf("bash scripts/backup/assets-restore.sh")
+        expect(rebuild).toBeGreaterThan(-1)
+        expect(rebuild, "the assets are rebuilt after the database restore").toBeLessThan(RESTORE_CODE.indexOf("- name: Restore database"))
+        expect(rebuild).toBeLessThan(RESTORE_CODE.indexOf("DROP SCHEMA IF EXISTS public CASCADE"))
+        const rebuildStep = RESTORE_CODE.split("- name:").find(s => s.includes("bash scripts/backup/assets-restore.sh"))!
+        expect(rebuildStep, "a drill no longer rehearses the rebuild").not.toContain("IS_DRILL")
+        const syncStep = RESTORE_CODE.split("- name:").find(s => s.includes("rclone sync ./assets supa:app-assets"))!
+        expect(syncStep, "the bucket step rebuilds again instead of using the checked tree").not.toContain("assets-restore.sh")
+        expect(ASSETS_RESTORE).toContain("set -euo pipefail")
+        expect(ASSETS_RESTORE).toMatch(/if \[ -s "\$WORK\/missing\.txt" \]; then[^]*?could not be rebuilt[^]*?exit 1/)
+    })
+
     it("falls back to copy rather than sync when a snapshot predates the manifest", () => {
         // Every backup taken before the manifest existed has none. Refusing
         // outright would make the entire current archive unrestorable; copy
@@ -149,19 +181,19 @@ describe("nothing syncs over the bucket unchecked", () => {
 })
 
 describe("the safety snapshot is restorable by the tool that made it", () => {
-    it("names its tarball root the same as every other snapshot", () => {
-        // It used to tar a directory called pre_assets/, while the restore step
-        // extracts and syncs ./assets — so restoring a pre-restore snapshot,
-        // which is the entire point of having one, brought the database back
-        // and then failed on a directory that was not there.
-        expect(RESTORE_CODE).toContain("tar -czf pre_assets.tar.gz -C prerestore-stage assets manifest.json")
-        expect(RESTORE_CODE).not.toMatch(/tar -czf pre_assets\.tar\.gz pre_assets/)
+    it("is taken the same way as every other backup", () => {
+        // A pre-restore snapshot is a dated folder in prerestore, made by the
+        // same script as the nightly, so the restore that reads every other
+        // backup reads it too.
+        expect(RESTORE_CODE).toContain('bash scripts/backup/assets-snapshot.sh "$STAMP" prerestore')
+        expect(RESTORE_CODE).toContain('"gdrive:prerestore/${STAMP}/"')
     })
 
-    it("clears its staging directory before the target snapshot is extracted", () => {
-        // Two trees named assets/ in the workspace would merge, and the sync
-        // would then upload the union of a snapshot and the state it replaced.
-        expect(RESTORE_CODE).toContain("rm -rf prerestore-stage")
+    it("is taken before anything is changed", () => {
+        const snapshot = RESTORE_CODE.indexOf("assets-snapshot.sh")
+        expect(snapshot).toBeGreaterThan(-1)
+        expect(snapshot).toBeLessThan(RESTORE_CODE.indexOf("DROP SCHEMA IF EXISTS public CASCADE"))
+        expect(snapshot).toBeLessThan(RESTORE_CODE.indexOf("rclone sync ./assets supa:app-assets"))
     })
 })
 
@@ -328,7 +360,7 @@ describe("every night's dump is loaded back", () => {
     it("does it after the upload, so a night that cannot prove itself is still stored", () => {
         // And because the step failing stops the job, the prune never runs —
         // a night that cannot verify also cannot age out the nights that could.
-        const upload = BACKUP_CODE.indexOf("Upload to Google Drive")
+        const upload = BACKUP_CODE.indexOf("Encrypt and upload the dump")
         const prove = BACKUP_CODE.indexOf("Prove the dump restores")
         const prune = BACKUP_CODE.indexOf("Prune old backups")
         expect(upload).toBeGreaterThan(-1)

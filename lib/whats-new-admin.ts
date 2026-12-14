@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-14",
+        prs: [541],
+        en: "Backups (§7.54) keep an encrypted mirror of uploaded files in Google Drive and download only what changed. Each run gets a dated folder under daily; Sundays, the 1st and Force backup also get a full copy, filed under weekly, monthly and the new Manual folder. Restore picks a date and rebuilds the files as they were then. The backup workflow stays off until 22 December.",
+        ar: "النسخ الاحتياطي (§٧٫٥٤) يحتفظ بنسخة مشفّرة من الملفات المرفوعة في Google Drive ولا ينزّل إلا ما تغيّر. لكل تشغيل مجلد بتاريخه في daily، ويوم الأحد وأول الشهر وزر النسخ اليدوي يأخذون نسخة كاملة في weekly وmonthly ومجلد يدوي الجديد. والاستعادة تختار تاريخًا وتعيد الملفات كما كانت فيه. يبقى سير عمل النسخ متوقفًا حتى ٢٢ ديسمبر.",
+    },
+    {
         on: "2026-12-12",
         prs: [539],
         en: "Nested tasks (§7.53) use the original task as the group. Creation uses the existing task permissions, and finishing checks review scope and approvals for every task before saving the finish timestamp.",

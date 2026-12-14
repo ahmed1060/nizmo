@@ -110,28 +110,32 @@ describe("the documents say what the system actually does", () => {
     })
 
     it("states the retention windows the workflows actually enforce", () => {
-        // These four numbers are --min-age values in the backup and restore
-        // workflows. If someone changes a retention window, the policy becomes a
-        // written promise the system is not keeping, and this fails.
-        const backup = readFileSync(".github/workflows/backup.yml", "utf8")
-        const restore = readFileSync(".github/workflows/restore.yml", "utf8")
+        // These are the counts and ages in scripts/backup/prune.sh, which both
+        // workflows run (LATER_CHANGES_PLAN.md §7.54). If someone changes one,
+        // the policy becomes a written promise the system is not keeping, and
+        // this fails.
+        const prune = readFileSync("scripts/backup/prune.sh", "utf8")
 
-        const windows: Array<[string, string]> = [
-            ["7d", "gdrive:daily"],
-            ["28d", "gdrive:weekly"],
-            ["365d", "gdrive:monthly"],
-        ]
-        for (const [age, folder] of windows) {
-            // The workflow pads these into a column, so match on the pair
-            // rather than on one exact spelling of the whitespace between them.
-            const prune = new RegExp(`${folder}\\s+--min-age\\s+${age}\\b`)
-            expect(prune.test(backup), `${folder} no longer prunes at ${age}`).toBe(true)
-            expect(privacy, `the policy does not state the ${age} window`).toContain(
-                `<strong>${age.replace("d", "")} day`,
-            )
+        expect(prune, "daily folders no longer age out at 7 days").toContain("date -d '7 days ago'")
+        expect(privacy, "the policy does not state the 7 day window").toContain("<strong>7 days</strong>")
+        for (const [folder, count, words] of [
+            ["weekly", 4, "4 weekly"],
+            ["monthly", 3, "3 monthly"],
+            ["manual", 3, "3 copies"],
+            ["prerestore", 3, "3 safety copies"],
+        ] as const) {
+            expect(prune, `${folder} no longer keeps the newest ${count}`).toMatch(new RegExp(`keep_newest ${folder} ${count}\\b`))
+            expect(privacy, `the policy does not state the newest ${count} ${folder}`).toContain(`<strong>${words}</strong>`)
         }
-        expect(restore, "pre-restore snapshots no longer prune at 30d").toContain("--min-age 30d")
-        expect(privacy, "the policy does not state the 30 day window").toContain("<strong>30 days</strong>")
+
+        // Copies from before the dated folders keep their old windows.
+        for (const [age, folder] of [["7d", "gdrive:daily"], ["28d", "gdrive:weekly"], ["365d", "gdrive:monthly"], ["30d", "gdrive:prerestore"]]) {
+            expect(new RegExp(`${folder}\\s+--max-depth 1 --min-age\\s+${age}\\b`).test(prune), `${folder} no longer prunes flat copies at ${age}`).toBe(true)
+            expect(privacy, `the policy does not state the old ${age} window`).toContain(`<strong>${age.replace("d", "")} days</strong>`)
+        }
+        for (const workflow of [".github/workflows/backup.yml", ".github/workflows/restore.yml"]) {
+            expect(readFileSync(workflow, "utf8"), `${workflow} no longer runs the prune`).toContain("bash scripts/backup/prune.sh")
+        }
     })
 
     it("does not print the location radius", () => {
