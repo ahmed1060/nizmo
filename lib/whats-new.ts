@@ -12,8 +12,8 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
-        en: "The No connection bar at the top of the page now shows a Wi-Fi icon, crossed out while you're offline, so it's easier to notice.",
-        ar: "يعرض شريط «لا يوجد اتصال» أعلى الصفحة الآن أيقونة Wi-Fi، مشطوبة أثناء انقطاع الاتصال، ليسهل الانتباه إليه.",
+        en: "When there's no internet connection, a light red badge now shows in the top bar instead of a bar across the page, and buttons that need the internet are greyed out. When the connection returns, the badge turns green for 3 seconds and then goes.",
+        ar: "عند انقطاع الاتصال بالإنترنت تظهر الآن شارة حمراء فاتحة في الشريط العلوي بدلًا من شريط يمتد على الصفحة، وتظهر الأزرار التي يلزمها الإنترنت باهتة. وعند عودة الاتصال تصبح الشارة خضراء لثلاث ثوانٍ ثم تختفي.",
     },
     {
         on: "2026-12-12",

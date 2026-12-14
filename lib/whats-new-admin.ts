@@ -16,8 +16,8 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
         prs: [545],
-        en: "The No connection bar (§7.31) built to the approved mockup: a Wi-Fi icon beside its words, crossed out while offline, and a hairline under it. No change to how offline saves are refused or told.",
-        ar: "شريط «لا يوجد اتصال» (§٧٫٣١) بُني وفق التصميم المعتمد: أيقونة Wi-Fi بجانب النص، مشطوبة أثناء انقطاع الاتصال، وخط رفيع أسفله. لم يتغيّر رفض الحفظ أثناء الانقطاع ولا رسالته.",
+        en: "The No connection bar (§7.31) is now a badge in the top bar, as the approved mockup draws it: light red with a crossed-out Wi-Fi icon while offline, green with a Wi-Fi icon for 3 seconds when the connection returns. It covers no page button. While offline, a page's own action buttons and form submit buttons are greyed out and say they need an internet connection. No change to how offline saves are refused or told.",
+        ar: "صار شريط «لا يوجد اتصال» (§٧٫٣١) شارة في الشريط العلوي وفق التصميم المعتمد: حمراء فاتحة مع أيقونة Wi-Fi مشطوبة أثناء الانقطاع، وخضراء مع أيقونة Wi-Fi لثلاث ثوانٍ عند عودة الاتصال. لا تغطي أي زر في الصفحة. وأثناء الانقطاع تظهر أزرار الصفحة وأزرار إرسال النماذج باهتة مع عبارة تفيد أنه يلزمها اتصال بالإنترنت. لم يتغيّر رفض الحفظ أثناء الانقطاع ولا رسالته.",
     },
     {
         on: "2026-12-14",

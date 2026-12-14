@@ -10,6 +10,7 @@ import { addressWithCompanyInView, companyLinkToFollow } from '@/lib/company-lin
 import { sessionCompanyName } from '@/lib/company-name'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
+import ConnectionBadge from '@/components/ConnectionBadge'
 import LanguageToggleButton from './LanguageToggleButton'
 import CompanyPicker from './CompanyPicker'
 import ThemeToggleButton from './ThemeToggleButton'
@@ -321,6 +322,7 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
             {currentUser.role === 'SUPER_ADMIN' && <CompanyPicker companies={companies} inViewId={selectedCompanyId || null} onPick={handleSelectCompany} />}
 
             <span className="ui-topbar-spacer" />
+            <ConnectionBadge />
             <LanguageToggleButton />
             <Suspense fallback={<span className="ui-topbar-button" aria-hidden="true" />}>
                 <NotificationBell initialUnreadCount={unreadNotificationsCount} />

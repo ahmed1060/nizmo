@@ -3785,36 +3785,84 @@ tbody + tbody .ui-doc-group-row th {
   }
 }
 
-/* Connection status (§5.5): stays above the app's sticky controls. */
-.ui-connection-region {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 10003;
+/* Connection status (§5.5), as the approved mockup draws it: a badge in the
+   top bar's end side, so it never covers a page's own buttons. Light red
+   with a crossed-out Wi-Fi icon while offline, green with a Wi-Fi icon for
+   3 seconds when the connection returns; the icon says it without colour. */
+.ui-connection-slot {
+  display: contents;
 }
-.ui-connection-banner {
-  display: flex;
+.ui-connection-badge {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  min-height: 36px;
-  margin: 0;
-  padding: var(--space-1) var(--space-4);
-  background: var(--status-waiting-bg);
-  color: var(--status-waiting-fg);
-  border-block-end: 1px solid color-mix(in srgb, var(--status-waiting-fg) 30%, transparent);
+  min-block-size: 32px;
+  padding-inline: var(--space-3);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-pill);
+  background: var(--status-problem-bg);
+  color: var(--status-problem-fg);
   font-size: var(--text-sm);
-  font-weight: 500;
-  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
   box-sizing: border-box;
+  animation: ui-toast-in 200ms var(--ease-out);
 }
-.ui-connection-banner > svg { flex-shrink: 0; }
-.ui-connection-banner[data-tone="good"] {
+.ui-connection-badge > svg { flex-shrink: 0; }
+.ui-connection-badge[data-tone="good"] {
   background: var(--status-good-bg);
   color: var(--status-good-fg);
-  border-block-end-color: color-mix(in srgb, var(--status-good-fg) 30%, transparent);
+}
+.ui-connection-short { display: none; }
+@media (max-width: 599px) {
+  .ui-connection-long { display: none; }
+  .ui-connection-short { display: inline; }
+  .ui-connection-badge { padding-inline: var(--space-2); }
+}
+/* A page with no top bar (sign-in and the like): the same badge in the top
+   end corner, where toasts start. Hidden wherever a top bar shows it. */
+.ui-connection-corner .ui-connection-badge {
+  position: fixed;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 10003;
+  box-shadow: var(--elev-2);
+}
+body:has(.ui-topbar) .ui-connection-corner {
+  display: none;
+}
+/* While offline, buttons that need the internet (a page's own actions and a
+   form's submit) are greyed out with the same crossed-out Wi-Fi icon, and the
+   page's actions say why. A button marked data-works-offline is left alone. */
+html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline]) {
+  background: var(--status-neutral-bg, #ebeef1);
+  border-color: var(--rule);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline]) > svg {
+  display: none;
+}
+html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline])::before {
+  content: "";
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 8.8a15 15 0 0 1 4.2-2.6M9.5 5.3A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 4-2.2M15 10.6a10 10 0 0 1 4 1.9M8.5 16.1a5 5 0 0 1 7 0M3 3l18 18'/%3E%3Ccircle cx='12' cy='19.5' r='1' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 8.8a15 15 0 0 1 4.2-2.6M9.5 5.3A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 4-2.2M15 10.6a10 10 0 0 1 4 1.9M8.5 16.1a5 5 0 0 1 7 0M3 3l18 18'/%3E%3Ccircle cx='12' cy='19.5' r='1' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html[data-offline] .ui-page-actions:has(.ui-btn:not([data-works-offline]))::after {
+  content: var(--needs-online, "");
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: end;
 }
 @media print {
-  .ui-connection-region { display: none; }
+  .ui-connection-slot { display: none; }
 }
 
 /* ── Toast (§5.5) ── */
