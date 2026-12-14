@@ -1297,7 +1297,7 @@ export class TaskService {
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
-                    assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS"),
+                    assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS", { at: new Date(), reason }),
                     ratingDue: false,
                     ratingOptional: false,
                     completedUnratedAt: null,

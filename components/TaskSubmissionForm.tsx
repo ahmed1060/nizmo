@@ -56,6 +56,8 @@ interface TaskSubmissionFormProps {
      * from it, files, costs, a location or a draft. It can still be handed in.
      */
     locked?: boolean
+    /** More than one person is on it: each hands in their own part (§7.52 follow-up). */
+    shared?: boolean
 }
 
 export default function TaskSubmissionForm({
@@ -63,7 +65,7 @@ export default function TaskSubmissionForm({
     costName, setCostName, companyId, taskId, clientId, cost, setCost, onAddCost, costReceipt, onCostReceipt, onClearCostReceipt, costEntries, onRemoveCostEntry,
     note, setNote,
     capturingLocation, locationStatus, onCaptureLocation,
-    onSaveDraft, onSubmitRequest, loadingType, locked = false, listOnly = false
+    onSaveDraft, onSubmitRequest, loadingType, locked = false, listOnly = false, shared = false
 }: TaskSubmissionFormProps) {
     const { t, locale } = useLanguage()
     const costNames = useListNames('COST_NAME', companyId)
@@ -102,8 +104,9 @@ export default function TaskSubmissionForm({
 
     // Not a form: Enter in a cost's amount adds nothing, and hands nothing in.
     return (
-        <Card title={t('submit_task_title')}>
+        <Card title={t(shared ? 'work_hand_in_your_part' : 'submit_task_title')}>
             <div className="ui-form">
+                {shared && <p className="ui-hint">{t('task_hand_in_your_part_body')}</p>}
                 {locked && <p className="ui-error" role="status">{t('overdue_task_alert_msg')}</p>}
 
                 <div className="ui-field">
@@ -195,7 +198,7 @@ export default function TaskSubmissionForm({
                     it would go without that cost (Codex on PR 238). */}
                 <div className="ui-form-actions">
                     <Button variant="primary" icon={PaperPlaneTiltIcon} onClick={onSubmitRequest} disabled={uploading || checking} busy={loadingType === 'SUBMIT'}>
-                        {loadingType === 'SUBMIT' ? t('submitting') : t('submit_task_button')}
+                        {loadingType === 'SUBMIT' ? t('submitting') : t(shared ? 'work_hand_in_my_part' : 'submit_task_button')}
                     </Button>
                     <Button onClick={onSaveDraft} disabled={uploading || locked || checking} busy={loadingType === 'DRAFT'}>
                         {loadingType === 'DRAFT' ? t('saving') : t('save_draft_button')}

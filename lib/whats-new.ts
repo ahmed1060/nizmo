@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "Submission progress on a task or obligation shared by several people now shows a bar with how many have submitted, each person's note, and why someone was asked to resubmit. Request resubmission shows when each person submitted and who is already asked, and its button names who will be asked. When several people share the work, each one sees Hand in your part.",
+        ar: "تعرض حالة التسليم في المهمة أو الالتزام المشترك بين أكثر من شخص شريطًا بعدد من سلّموا، وملاحظة كل شخص، وسبب طلب إعادة التسليم. ويعرض طلب إعادة التسليم وقت تسليم كل شخص ومن سبق أن طُلبت منهم الإعادة، ويذكر الزر الأشخاص الذين سيُطلب منهم. وعند اشتراك أكثر من شخص في العمل يظهر لكل منهم «تسليم الجزء الخاص بك».",
+    },
+    {
+        on: "2026-12-14",
         en: "Task requests are easier to follow: one list shows what waits for review, what's ready to create, and what was created, not created or rejected, with who asked, when, the client and the money. An approved request nobody will make a task for can be closed with a reason, and the person who asked is told.",
         ar: "أصبحت متابعة طلبات المهام أسهل: قائمة واحدة تعرض ما ينتظر المراجعة، وما هو جاهز للإنشاء، وما أُنشئ أو لم يُنشأ أو رُفض، مع صاحب الطلب وتاريخه والعميل والمبالغ. ويمكن إغلاق طلب موافَق عليه لن تُنشأ له مهمة مع ذكر السبب، ويُبلَّغ صاحب الطلب.",
     },
