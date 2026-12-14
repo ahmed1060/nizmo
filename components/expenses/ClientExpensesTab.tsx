@@ -65,13 +65,19 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const list = data?.data
     const money = moneyIn(locale, t('egp'))
     const refresh = () => { void mutate() }
+    // Under what it was for, in the table and on a phone's card alike: its details,
+    // then the newest correction with its reason.
+    const underPurpose = (row: ClientExpenseRow) => <>
+        {row.details && <div className="ui-item-detail">{row.details}</div>}
+        {row.lastCorrection && <div className="ui-item-detail">
+            {correctionLine(row.lastCorrection, t, money)} <bdi>{row.lastCorrection.reason}</bdi>
+        </div>}
+    </>
     const columns: Column<ClientExpenseRow>[] = [
         { key: 'date', header: t('expenses_date'), cell: row => dayLabel(row.spentOn, locale) },
         { key: 'purpose', header: t('expenses_purpose'), cell: row => <>
-            <ItemTitle title={<bdi>{row.purpose}</bdi>} detail={row.details} />
-            {row.lastCorrection && <div className="ui-item-detail">
-                {correctionLine(row.lastCorrection, t, money)} <bdi>{row.lastCorrection.reason}</bdi>
-            </div>}
+            <ItemTitle title={<bdi>{row.purpose}</bdi>} />
+            {underPurpose(row)}
         </> },
         { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
         { key: 'recorder', header: t('client_expense_recorded_by'), cell: row => row.recordedBy ? <bdi>{personName(row.recordedBy, locale)}</bdi> : '—' },
@@ -124,6 +130,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                             ? <DataList caption={t('client_expenses_title')} rows={list.rows} rowKey={row => row.id} columns={columns}
                                 tone={row => row.id === expenseId ? 'selected' : undefined}
                                 card={row => <ListCard title={<bdi>{row.purpose}</bdi>} note={<>
+                                    {underPurpose(row)}
                                     {columns.filter(column => column.key !== 'purpose' && column.key !== 'actions').map(column => (
                                         <div key={column.key}><span className="ui-hint">{column.header} </span>{column.cell(row)}</div>
                                     ))}

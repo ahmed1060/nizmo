@@ -42,6 +42,10 @@ describe("client expenses as the approved mockup draws them", () => {
 
     it("shows the newest correction under what it was for, with its reason", () => {
         expect(tab).toContain("{row.lastCorrection && <div className=\"ui-item-detail\">")
+        // On a phone too: the card leaves out the purpose column, so it says the
+        // same lines under its title (Codex on 628e2d0).
+        expect(tab).toContain("<ItemTitle title={<bdi>{row.purpose}</bdi>} />\n            {underPurpose(row)}")
+        expect(tab).toContain("note={<>\n                                    {underPurpose(row)}")
         expect(en.client_expense_corrected_amount).toBe("Corrected: expense changed from {oldAmount} to {amount}.")
         for (const key of ["client_expense_corrected_amount", "client_expense_corrected_fee", "client_expense_corrected_both"] as const) {
             expect(ar[key]).toContain("صُحّح")
