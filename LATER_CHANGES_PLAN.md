@@ -3509,6 +3509,17 @@ in-flight request loses its response, its toast says to check whether it
 was saved. Reads keep their existing behavior, and no write is replayed
 when the connection returns.
 
+**Badge (14 December):** the owner saw the bar on the preview and asked for a
+badge instead; approved on canvas N9tvb9q6XEB2LELjQ19Cuc ("No connection
+badge (#545)"). It sits in the top bar's end side (right in English, left in
+Arabic), so it covers no page button: light red, "No internet connection",
+with a crossed-out Wi-Fi icon, staying while offline; green, "Connected
+again", with a Wi-Fi icon, for 3 seconds when the connection returns. A page
+with no top bar shows it in the top end corner. While offline, a page's own
+action buttons and form submit buttons are greyed out with the same icon, and
+the page's actions say they need an internet connection. The toasts stay as
+they were: one message per failure.
+
 ### 7.32 Editing an obligation (Decided)
 
 The owner, 2 December: "I want to be able to edit an obligation", with a
@@ -6146,3 +6157,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
 - **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.
+- **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.

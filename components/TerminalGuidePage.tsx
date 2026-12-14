@@ -60,7 +60,7 @@ export default function TerminalGuidePage({ companyId }: { companyId?: string })
                 back={{ href: back, label: t('att_term_title') }}
                 title={t('att_guide_button')}
                 subtitle={t('att_guide_subtitle')}
-                action={<Button icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>}
+                action={<Button icon={PrinterIcon} onClick={() => window.print()} data-works-offline>{t('doc_print')}</Button>}
             />
             {/* What the steps depend on; the page's own heading names it. */}
             <div className="ui-panel ui-card ui-guide-picks">

@@ -285,7 +285,7 @@ describe("above the sheet", () => {
             const html = render(STATEMENT, locale)
             expect(html, locale).toContain(`<p class="ui-page-overline">Al Noor Trading</p><h1 class="ui-page-title">${esc(words.tax_statement_title)}</h1><p class="ui-page-subtitle">${esc(words.statement_pdf_hint)}</p>`)
             const actions = html.slice(html.indexOf(`<div class="ui-page-actions">`), html.indexOf("</header>"))
-            expect(actions, locale).toMatch(new RegExp(`^<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary">.*${esc(words.doc_print)}</button><button type="button" class="ui-btn ui-btn-secondary">${esc(words.close)}</button></div>$`))
+            expect(actions, locale).toMatch(new RegExp(`^<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary" data-works-offline="true">.*${esc(words.doc_print)}</button><button type="button" class="ui-btn ui-btn-secondary">${esc(words.close)}</button></div>$`))
         }
     })
 

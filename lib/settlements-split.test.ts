@@ -153,7 +153,7 @@ describe("the statement's page", () => {
         const page = source("app/(dashboard)/dashboard/documents/settlement/[id]/page.tsx")
         expect(page).toContain("const canSend = can('settlements.resend')")
         expect(page).toContain("{canSend && <Button busy={sending} onClick={resend}>")
-        expect(page).toContain("<Button variant=\"primary\" icon={PrinterIcon} onClick={() => window.print()}>")
+        expect(page).toContain("<Button variant=\"primary\" icon={PrinterIcon} onClick={() => window.print()} data-works-offline>")
     })
 })
 

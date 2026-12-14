@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { LockKeyIcon, SignOutIcon } from '@phosphor-icons/react/ssr'
 import { Avatar, CompanyMark, Icon } from '@/components/ui'
 import { AccountButton, type AccountPerson } from '@/components/DashboardHeader'
+import ConnectionBadge from '@/components/ConnectionBadge'
 import LanguageToggleButton from '@/components/LanguageToggleButton'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
@@ -92,6 +93,7 @@ export function PortalTopBar({ company, person }: {
                 <span className="ui-portal-company-name"><bdi>{companyName}</bdi></span>
             </span>
             <span className="ui-topbar-spacer" />
+            <ConnectionBadge />
             <LanguageToggleButton />
             {/* Escape closes the menu from anywhere in it, the button included,
                 and Tab past its last control closes it too, as the company's

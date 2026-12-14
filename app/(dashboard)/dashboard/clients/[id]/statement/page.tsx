@@ -108,7 +108,7 @@ export default function ClientStatementPage() {
         })
     }
 
-    const printButton = <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>
+    const printButton = <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()} data-works-offline>{t('doc_print')}</Button>
     const issueButton = statement?.issue?.allowed && <Button variant="primary" onClick={() => setConfirming(statement.issue!.token)}>{t('client_statement_issue')}</Button>
 
     // In the page's language (PR 417).

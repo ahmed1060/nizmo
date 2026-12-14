@@ -94,7 +94,7 @@ export default function SettlementDocumentPage() {
             subtitle={doc && <bdi>{personName(doc.person, locale)}</bdi>}
             action={doc && <>
                 {canSend && <Button busy={sending} onClick={resend}>{doc.emailedAt ? t('doc_send_again') : t('doc_send')}</Button>}
-                <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>
+                <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()} data-works-offline>{t('doc_print')}</Button>
             </>}
         />
     )

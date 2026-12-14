@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [545],
+        en: "The No connection bar (§7.31) is now a badge in the top bar, as the approved mockup draws it: light red with a crossed-out Wi-Fi icon while offline, green with a Wi-Fi icon for 3 seconds when the connection returns. It covers no page button. While offline, a page's own action buttons and form submit buttons are greyed out and say they need an internet connection. No change to how offline saves are refused or told.",
+        ar: "صار شريط «لا يوجد اتصال» (§٧٫٣١) شارة في الشريط العلوي وفق التصميم المعتمد: حمراء فاتحة مع أيقونة Wi-Fi مشطوبة أثناء الانقطاع، وخضراء مع أيقونة Wi-Fi لثلاث ثوانٍ عند عودة الاتصال. لا تغطي أي زر في الصفحة. وأثناء الانقطاع تظهر أزرار الصفحة وأزرار إرسال النماذج باهتة مع عبارة تفيد أنه يلزمها اتصال بالإنترنت. لم يتغيّر رفض الحفظ أثناء الانقطاع ولا رسالته.",
+    },
+    {
+        on: "2026-12-14",
         prs: [536],
         en: "Pay back for task costs (\u00a77.42) brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): one row per person with their costs as notes, a hint under each way to pay, custody after paying back in a note that turns to the waiting tone when a balance goes below zero, and a button naming the count and the total. No data or permission change.",
         ar: "مطابقة رد تكاليف المهام (§٧٫٤٢) للتصميم المعتمد: صف لكل شخص وتحته تكاليفه، وسطر تحت كل طريقة للرد، والعهدة بعد الرد في ملاحظة تتحول إلى لون الانتظار إذا نزل رصيد عن الصفر، وزر يذكر العدد والمجموع. لا تغيير في البيانات أو الصلاحيات.",
