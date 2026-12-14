@@ -197,8 +197,8 @@ jobs:
           set -o pipefail
           echo "${{ secrets.AGE_PRIVATE_KEY }}" > key.age
           if [ "$LAYOUT" = dated ]; then
-            # The dump only: a dated folder's assets are rebuilt from Drive by
-            # the storage step (scripts/backup/assets-restore.sh).
+            # The dump only: a dated folder's assets are rebuilt from Drive in
+            # the next step (scripts/backup/assets-restore.sh).
             mkdir -p target
             rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}/" target/ --include '*_db.sql.gz.age' -P
             DUMP=$(find target -name '*_db.sql.gz.age' | head -1)
@@ -263,6 +263,15 @@ jobs:
             exit 1
           fi
           rm -f /tmp/restore-dump.sql
+
+      # Before anything is changed: a backup whose dump uploaded but whose
+      # assets can't be rebuilt in full stops here, with the database and the
+      # bucket as they were. Drills run it too: it reads only from Drive.
+      - name: Rebuild the target's assets
+        if: env.LAYOUT == 'dated'
+        env:
+          AGE_PRIVATE_KEY: ${{ secrets.AGE_PRIVATE_KEY }}
+        run: bash scripts/backup/assets-restore.sh "$TARGET_FOLDER" "$TARGET_BASE" ./assets
 
       - name: Restore database
         env:
@@ -383,15 +392,12 @@ jobs:
       # from.
       - name: Restore storage
         if: env.IS_DRILL != 'true'
-        env:
-          AGE_PRIVATE_KEY: ${{ secrets.AGE_PRIVATE_KEY }}
         run: |
-          # A dated folder (LATER_CHANGES_PLAN.md §7.54): the bucket as that
-          # backup had it, rebuilt from Drive. The script refuses, before the
-          # bucket is touched, when a file on the backup's list can't be
-          # rebuilt, so sync never runs on a partial tree.
+          # A dated folder (LATER_CHANGES_PLAN.md §7.54): ./assets is the
+          # bucket as that backup had it, rebuilt and checked against its file
+          # list before the database step, so sync never runs on a partial tree.
           if [ "$LAYOUT" = dated ]; then
-            bash scripts/backup/assets-restore.sh "$TARGET_FOLDER" "$TARGET_BASE" ./assets
+            test -d ./assets || { echo "::error::The rebuilt assets are missing"; exit 1; }
             rclone sync ./assets supa:app-assets -P
             exit 0
           fi

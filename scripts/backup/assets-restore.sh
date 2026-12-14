@@ -18,6 +18,12 @@ case "$FOLDER" in daily|weekly|monthly|manual|prerestore) ;; *) echo "::error::N
 [[ $STAMP =~ $STAMP_RE ]] || { echo "::error::Not a stamp: $STAMP"; exit 1; }
 test -n "${AGE_PRIVATE_KEY:-}" || { echo "::error::AGE_PRIVATE_KEY is not set"; exit 1; }
 
+# The tree becomes the bucket, so it starts empty: nothing already in the
+# folder may ride along into the sync.
+if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then
+  echo "::error::$OUT is not empty; the rebuild needs an empty folder"; exit 1
+fi
+
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
 mkdir -p "$OUT"

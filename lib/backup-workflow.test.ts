@@ -154,13 +154,19 @@ describe("nothing syncs over the bucket unchecked", () => {
         expect(syncStep!).toMatch(/-ge\s+"\$EXPECTED"|"\$FOUND"\s+-ge/)
     })
 
-    it("rebuilds a dated backup in full before the sync, or stops", () => {
+    it("rebuilds a dated backup in full before the database is touched, or stops", () => {
         // A dated backup's assets are rebuilt from Drive. Every file on its
-        // list must be there before sync runs, or the bucket would lose what
-        // the rebuild missed.
+        // list must be there before anything changes: a backup whose dump
+        // uploaded but whose assets didn't would otherwise restore the
+        // database and then fail on the bucket, leaving the two out of step.
+        const rebuild = RESTORE_CODE.indexOf("bash scripts/backup/assets-restore.sh")
+        expect(rebuild).toBeGreaterThan(-1)
+        expect(rebuild, "the assets are rebuilt after the database restore").toBeLessThan(RESTORE_CODE.indexOf("- name: Restore database"))
+        expect(rebuild).toBeLessThan(RESTORE_CODE.indexOf("DROP SCHEMA IF EXISTS public CASCADE"))
+        const rebuildStep = RESTORE_CODE.split("- name:").find(s => s.includes("bash scripts/backup/assets-restore.sh"))!
+        expect(rebuildStep, "a drill no longer rehearses the rebuild").not.toContain("IS_DRILL")
         const syncStep = RESTORE_CODE.split("- name:").find(s => s.includes("rclone sync ./assets supa:app-assets"))!
-        expect(syncStep.indexOf("assets-restore.sh")).toBeGreaterThan(-1)
-        expect(syncStep.indexOf("assets-restore.sh")).toBeLessThan(syncStep.indexOf("rclone sync ./assets supa:app-assets"))
+        expect(syncStep, "the bucket step rebuilds again instead of using the checked tree").not.toContain("assets-restore.sh")
         expect(ASSETS_RESTORE).toContain("set -euo pipefail")
         expect(ASSETS_RESTORE).toMatch(/if \[ -s "\$WORK\/missing\.txt" \]; then[^]*?could not be rebuilt[^]*?exit 1/)
     })
