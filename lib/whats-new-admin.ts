@@ -17,7 +17,7 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
         on: "2026-12-14",
         prs: [542],
         en: "Individual hand-ins (§7.52), two fixes after reviewing #538: a task transferred by one of its people records only that person's hand-in and waits for the others, instead of going to Pending confirmation as a whole; a transfer by someone not on the task still hands it in as it stands. Edit task shows in the task header beside Request resubmission while a round is open.",
-        ar: "التسليم الفردي (§٧٫٥٢)، إصلاحان بعد مراجعة #538: المهمة التي ينقلها أحد المكلّفين بها تسجّل تسليمه هو فقط وتنتظر الباقين، بدل أن تنتقل كلها إلى بانتظار التأكيد، ونقلها ممن ليس مكلّفًا بها يسلّمها كما هي كما كان. ويظهر زر تعديل المهمة في رأس الصفحة بجانب طلب إعادة التسليم أثناء جولة مفتوحة.",
+        ar: "التسليم الفردي (§٧٫٥٢)، إصلاحان بعد مراجعة #٥٣٨: المهمة التي ينقلها أحد المكلّفين بها تسجّل تسليمه هو فقط وتنتظر الباقين، بدل أن تنتقل كلها إلى بانتظار التأكيد، ونقلها ممن ليس مكلّفًا بها يسلّمها كما هي كما كان. ويظهر زر تعديل المهمة في رأس الصفحة بجانب طلب إعادة التسليم أثناء جولة مفتوحة.",
     },
     {
         on: "2026-12-14",
