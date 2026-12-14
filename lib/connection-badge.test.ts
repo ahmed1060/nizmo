@@ -66,10 +66,17 @@ describe("the connection badge", () => {
     it("greys out buttons that need the internet while offline, and says why", () => {
         expect(status).toContain("root.dataset.offline = 'true'")
         expect(status).toContain("root.style.setProperty('--needs-online', JSON.stringify(t('connection_needs_online')))")
-        const off = 'html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline])'
+        const off = 'html[data-offline] :is(.ui-page-actions .ui-btn, button[type="submit"]):not([data-works-offline], [aria-expanded], [aria-haspopup])'
         expect(rule(off)).toContain("pointer-events: none;")
         expect(rule(`${off}::before`)).toContain("mask: url(")
-        expect(rule("html[data-offline] .ui-page-actions:has(.ui-btn:not([data-works-offline]))::after")).toContain('content: var(--needs-online, "");')
+        expect(rule("html[data-offline] .ui-page-actions:has(.ui-btn:not([data-works-offline], [aria-expanded], [aria-haspopup]))::after")).toContain('content: var(--needs-online, "");')
+    })
+
+    it("leaves Print and menu buttons working offline", () => {
+        for (const file of ["components/TerminalGuidePage.tsx", "components/tax/TaxStatement.tsx", "app/(dashboard)/dashboard/documents/payslip/[id]/page.tsx",
+            "app/(dashboard)/dashboard/documents/settlement/[id]/page.tsx", "app/(dashboard)/dashboard/clients/[id]/statement/page.tsx", "app/(dashboard)/dashboard/costs/expenses/statement/page.tsx"]) {
+            expect(readFileSync(file, "utf8"), file).toContain("onClick={() => window.print()} data-works-offline>")
+        }
     })
 
     it("keeps one toast for a save stopped offline", () => {
