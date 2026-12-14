@@ -3062,11 +3062,12 @@ These are built once, in the building-blocks PR, and every page uses them
     reminded again. Each repeat is its own obligation, and reminded too.
   - **Where it leads:** the bell's row opens the obligation's page, as its
     other notices do. Tasks have no reminder (the owner).
-- **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
-  permission of its own, Answer access reviews, beside Assign roles in the
-  role editor's Employees.
-  - Roles and access left the app on 2026-12-14 (`LATER_CHANGES_PLAN.md`
-    §7.59): what follows was its page. Roles and access, in the side bar, was for whoever held either. Its
+- **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15), removed:
+  access reviews, role change requests, asking for a role and both their
+  permissions left the app on 2026-12-14 with their tables
+  (`LATER_CHANGES_PLAN.md` §7.59). What follows is how they were.
+  - A permission of its own, Answer access reviews, beside Assign roles in
+    the role editor's Employees. What follows was the Roles and access page. Roles and access, in the side bar, was for whoever held either. Its
     tabs are each for whoever holds theirs: Changes to roles for Assign
     roles, Access reviews for Answer access reviews. Holding only one, the page
     opens on that one and the other tab isn't there, and the line under the

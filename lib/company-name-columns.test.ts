@@ -67,11 +67,6 @@ describe("what gives each company's Arabic", () => {
         expect(flags).toContain("companyName: company.name, companyNameAr: company.nameAr }")
     })
 
-    it("role change requests and access reviews", () => {
-        expect(read("lib/services/role-change-request.service.ts")).toContain("company: { select: { name: true, nameAr: true } },\n    role:")
-        expect(read("lib/services/access-review.service.ts")).toContain("company: { select: { name: true, nameAr: true } },\n    lines:")
-    })
-
     it("template offers", () => {
         const templates = read("lib/services/role-template.service.ts")
         expect(templates).toContain("id: true, name: true, companyId: true, company: { select: { name: true, nameAr: true } },")
@@ -132,16 +127,6 @@ describe("each screen shows it in the page's language", () => {
     it("Add employee's and Copy roles' company selects", () => {
         expect(read("app/(dashboard)/dashboard/employees/new/page.tsx")).toContain("options={[{ value: '', label: t('select_company_placeholder') }, ...companyOptions(companyList, locale)]}")
         expect(read("components/CopyRolesModal.tsx")).toContain("options={[{ value: '', label: t('roles_copy_choose') }, ...companyOptions(companies, locale)]} />")
-    })
-
-    it("role change requests: each one's facts and its menu", () => {
-        const requests = read("components/RoleChangeRequests.tsx")
-        expect(requests).toContain("detail={facts([side === 'superAdmin' ? companyNameIn(locale, r.company) : null, name(r.requestedBy), day(r.createdAt)])}")
-        expect(requests).toContain("`${roleName(r)}${t('list_separator')}${companyNameIn(locale, r.company)}`")
-    })
-
-    it("access reviews: each one's heading", () => {
-        expect(read("components/AccessReviews.tsx")).toContain("return <>{before}<bdi>{companyNameIn(locale, review.company)}</bdi>{after}</>")
     })
 
     it("template offers: each role's company", () => {

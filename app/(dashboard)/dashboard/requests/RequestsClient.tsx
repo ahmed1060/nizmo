@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSWRConfig } from 'swr'
 import Link from 'next/link'
-import { ArrowUUpLeftIcon, CalendarBlankIcon, CalendarIcon, CheckIcon, CircleHalfIcon, ClockIcon, CoinsIcon, DeviceMobileIcon, EyeIcon, HourglassMediumIcon, IdentificationCardIcon, MapPinIcon, PlayIcon, PlusIcon, ProhibitIcon, ShapesIcon, ShieldCheckIcon, TrashIcon, TrayIcon, UserFocusIcon, UserIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowUUpLeftIcon, CalendarBlankIcon, CalendarIcon, CheckIcon, CircleHalfIcon, ClockIcon, CoinsIcon, DeviceMobileIcon, EyeIcon, HourglassMediumIcon, IdentificationCardIcon, MapPinIcon, PlayIcon, PlusIcon, ProhibitIcon, ShapesIcon, TrashIcon, TrayIcon, UserFocusIcon, UserIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
@@ -13,7 +13,6 @@ import { useFadingHighlight } from '@/lib/useFadingHighlight'
 import { countOf } from '@/lib/plural'
 import { spansDays, workDays } from '@/lib/day-off-range'
 import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
-import { roleLabel } from '@/lib/role-label'
 import { bothLanguages, hasArabic } from '@/lib/names'
 import type { TranslationKey } from '@/lib/translations'
 import { REQUEST_KINDS, WAITING_FOR_REVIEW_KEY, named, type FeedRow, type RequestKind, type RequestsShow, type RequestsTab } from '@/lib/requests/kinds'
@@ -82,7 +81,6 @@ const KIND_LABEL: Record<RequestKind, TranslationKey> = {
     phone: 'requests_kind_phone',
     flagged: 'requests_kind_flagged',
     nameChange: 'requests_kind_name_change',
-    role: 'requests_kind_role',
     // LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449.
     salaryAdvance: 'requests_kind_salary_advance',
     // LATER_CHANGES_PLAN.md §7.34, 34b-1.
@@ -267,8 +265,6 @@ export default function RequestsClient({
                     : r.kind === 'phone' ? r.what || platform(r)
                         // A flagged check-in by why it waits.
                         : r.kind === 'flagged' ? why(r)
-                            // A role request by the role, a built-in one in their language.
-                            : r.role ? roleLabel(r.role.to, t)
                                 // A salary advance by its kind (PR 449).
                                 : r.salaryAdvance ? kindName('salaryAdvance')
                                 // A name change by the name it's for, which is its what.
@@ -341,11 +337,6 @@ export default function RequestsClient({
             : null
         return parts || map ? <span>{parts}{parts && map ? sep : null}{map}</span> : null
     }
-    // A role request: whose it would be, since that isn't who asked; and an acting one, until when (§2.3, part 5b).
-    const roleWhen = (r: FeedRow) => [
-        t('requests_role_for').replace('{name}', isolated(named(locale, r.role!.person))!),
-        r.role!.actingUntil ? `${t('requests_role_acting_label')} ${day(r.role!.actingUntil)}` : null,
-    ].filter(Boolean).join(sep)
     // A salary advance: the amount, the months, the first installment, each and the last, when it was agreed to, and over which limit (PR 449);
     // once approved, how it's paid, and what was asked where it changed (PR 452).
     const advanceDetails = (a: NonNullable<FeedRow['salaryAdvance']>) => {
@@ -372,7 +363,7 @@ export default function RequestsClient({
     // What came of a day off: the days taken and from what, or why it was refused;
     // and why permission hours were.
     const outcome = (r: FeedRow) => {
-        const why = r.dayOff?.rejectionReason ?? r.permission?.rejectionReason ?? r.mission?.rejectionReason ?? r.missingPunch?.rejectionReason ?? r.overtime?.note ?? r.phone?.reason ?? r.flagged?.reason ?? r.nameChange?.note ?? r.role?.note ?? r.moreTime?.rejectionReason
+        const why = r.dayOff?.rejectionReason ?? r.permission?.rejectionReason ?? r.mission?.rejectionReason ?? r.missingPunch?.rejectionReason ?? r.overtime?.note ?? r.phone?.reason ?? r.flagged?.reason ?? r.nameChange?.note ?? r.moreTime?.rejectionReason
             ?? r.salaryAdvance?.rejectionReason
         const d = r.dayOff
         if (d && r.status === 'APPROVED') return t(d.deductedFrom === 'SALARY' ? 'day_off_deducted_salary' : 'day_off_deducted_credit').replace('{days}', countOf(t, locale, d.deducted, 'days'))
@@ -388,7 +379,7 @@ export default function RequestsClient({
     const when = (r: FeedRow) => r.dayOff ? leaveWhen(r) : r.permission ? permissionWhen(r) : r.mission ? missionDates(r) : r.missingPunch ? punchWhen(r) : r.overtime ? overtimeWhen(r)
         : r.phone ? phoneWhen(r) || null : r.flagged ? flaggedWhen(r) || null
             : r.nameChange ? t('requests_name_change_from').replace('{name}', r.nameChange.from)
-                : r.role ? roleWhen(r) : r.salaryAdvance ? advanceLine(t, locale, r.salaryAdvance) : r.moreTime ? moreTimeWhen(r) : null
+                : r.salaryAdvance ? advanceLine(t, locale, r.salaryAdvance) : r.moreTime ? moreTimeWhen(r) : null
     // A salary advance's name is its kind already.
     const detail = (r: FeedRow) => {
         const parts = [kinds.length > 1 && !r.salaryAdvance ? kindLabel(r) : null, when(r)].filter(Boolean)
@@ -414,7 +405,7 @@ export default function RequestsClient({
             <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setApprovingAdvance(r) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
-        if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'role' || r.kind === 'moreTime') return r.mayDecide && <>
+        if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'moreTime') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { void approveAttendance(r) }} disabled={action.running} busy={action.is(r.id)} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
@@ -445,7 +436,6 @@ export default function RequestsClient({
     const rejectQuestion = (r: FeedRow) => {
         if (r.moreTime) return t('requests_more_time_reject_question').replace('{name}', named(locale, r.who)).replace('{title}', r.what)
         if (r.salaryAdvance) return t('requests_salary_advance_reject_question').replace('{name}', isolated(named(locale, r.who))!).replace('{amount}', moneyText(r.salaryAdvance.amountMinor, locale))
-        if (r.role) return t('requests_role_reject_question').replace('{name}', named(locale, r.role.person)).replace('{role}', name(r))
         if (r.nameChange) return t('requests_name_change_reject_question').replace('{name}', named(locale, r.who)).replace('{to}', r.nameChange.to)
         if (r.flagged) return t('requests_flagged_reject_question').replace('{name}', named(locale, r.who)).replace('{time}', punchTime(r.flagged.at, locale)).replace('{date}', punchDay(r.flagged.at, locale))
         if (r.phone) return t('requests_phone_reject_question').replace('{name}', named(locale, r.who)).replace('{phone}', name(r))
@@ -566,7 +556,6 @@ export default function RequestsClient({
                             ...(r.phone && phoneWhen(r) ? [{ icon: DeviceMobileIcon, text: <span>{phoneWhen(r)}</span> }] : []),
                             ...(r.flagged && flaggedWhen(r) ? [{ icon: MapPinIcon, text: <span>{flaggedWhen(r)}</span> }] : []),
                             ...(r.nameChange ? [{ icon: IdentificationCardIcon, text: <bdi>{t('requests_name_change_from').replace('{name}', r.nameChange.from)}</bdi> }] : []),
-                            ...(r.role ? [{ icon: ShieldCheckIcon, text: <span>{roleWhen(r)}</span> }] : []),
                             ...(r.salaryAdvance ? [{ icon: CoinsIcon, text: <span>{advanceLine(t, locale, r.salaryAdvance)}</span> }] : []),
                             ...(r.moreTime ? [{ icon: HourglassMediumIcon, text: <span>{moreTimeWhen(r)}</span> }] : []),
                             ...(review ? [{ icon: UserIcon, text: <bdi>{named(locale, r.who)}</bdi> }] : []),
@@ -627,13 +616,6 @@ export default function RequestsClient({
                                 { label: t('requests_name_change_from_label'), value: inBoth(viewing.nameChange.from, viewing.nameChange.fromAr) },
                                 { label: t('requests_name_change_to_label'), value: inBoth(viewing.nameChange.to, viewing.nameChange.toAr) },
                             ] : []),
-                            ...(viewing.role ? [
-                                { label: t('requests_role_person_label'), value: <bdi>{named(locale, viewing.role.person)}</bdi> },
-                                { label: t('requests_role_to_label'), value: <bdi>{name(viewing)}</bdi> },
-                                ...(viewing.role.now ? [{ label: t('requests_role_now_label'), value: <bdi>{roleLabel(viewing.role.now, t)}</bdi> }] : []),
-                                ...(viewing.role.actingUntil ? [{ label: t('requests_role_acting_label'), value: day(viewing.role.actingUntil) }] : []),
-                                ...(viewing.role.decidedBy ? [{ label: t('requests_role_decided_by_label'), value: <bdi>{viewing.role.decidedBy}</bdi> }] : []),
-                            ] : []),
                             ...(viewing.salaryAdvance ? advanceDetails(viewing.salaryAdvance) : []),
                             // A request for more time: its obligation, the days, its deadline, and the new one once approved (§7.34, 34b-1).
                             ...(viewing.moreTime ? [
@@ -685,10 +667,8 @@ export default function RequestsClient({
                         placeholder={t(rejecting.missingPunch ? 'requests_missing_reject_placeholder' : rejecting.overtime ? 'requests_overtime_reject_placeholder'
                             : rejecting.phone ? 'requests_phone_reject_placeholder' : rejecting.flagged ? 'requests_flagged_reject_placeholder'
                                 : rejecting.nameChange ? 'requests_name_change_reject_placeholder'
-                                    : rejecting.role ? 'requests_role_reject_placeholder'
                                         : rejecting.mission ? 'requests_mission_reject_placeholder'
                                             : rejecting.salaryAdvance || rejecting.moreTime ? 'rejection_reason_placeholder' : 'requests_permission_reject_placeholder')}
-                        reasonRequired={rejecting.kind === 'role'}
                         onClose={() => setRejecting(null)} onDecided={() => { setRejecting(null); refreshed() }} />
                 )}
                 {approvingAdvance && (
@@ -698,7 +678,6 @@ export default function RequestsClient({
                     <WithdrawAttendance key={withdrawing.id} request={withdrawing}
                         title={t(withdrawing.overtime ? 'requests_overtime_withdraw_title' : 'requests_withdraw_title')}
                         hint={t(withdrawing.missingPunch ? 'requests_missing_withdraw_hint' : withdrawing.overtime ? 'requests_overtime_withdraw_hint'
-                            : withdrawing.role ? 'requests_role_withdraw_hint'
                                 : withdrawing.salaryAdvance ? 'salary_advance_withdraw_hint'
                                 : withdrawing.mission ? 'requests_mission_withdraw_hint' : 'req_withdraw_hint')}
                         onClose={() => setWithdrawing(null)} onWithdrawn={() => { setWithdrawing(null); setViewing(null); refreshed() }} />

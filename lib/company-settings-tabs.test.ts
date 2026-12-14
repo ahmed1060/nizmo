@@ -56,21 +56,7 @@ describe("the company settings tabs", () => {
         expect(readFileSync("components/CompanyPayrollCard.tsx", "utf8")).toContain("useReportUnsaved('payroll', dirty)")
         expect(readFileSync("components/CompanyModulesCard.tsx", "utf8")).toContain("useReportUnsaved('modules', isDirty)")
         expect(readFileSync("components/CompanySettingsAccessCard.tsx", "utf8")).toContain("useReportUnsaved('access', dirty)")
-        // The access review switch, on the Roles tab.
-        expect(readFileSync("components/AccessReviewSetting.tsx", "utf8")).toContain("useReportUnsaved('access-review', dirty)")
         expect(TABS).toContain("if (dirty) setLeavingFor({ tab: next })")
-    })
-
-    it("count the access review switch as saved once it is, not once the page has read it back (review on #5)", () => {
-        // It compared with the setting it was given, which changes only after
-        // a fresh read: until then Save stayed on and leaving asked about
-        // edits already kept, and for good if that read failed.
-        const review = readFileSync("components/AccessReviewSetting.tsx", "utf8")
-        expect(review).toContain("const dirty = enabled !== saved.enabled || months !== saved.months")
-        const save = review.slice(review.indexOf("const save = async"))
-        const kept = save.indexOf("setSaved({ enabled, months })")
-        expect(kept).toBeGreaterThan(save.indexOf("if (!res.ok) return"))
-        expect(kept).toBeLessThan(save.indexOf("onSaved()"))
     })
 
     it("ask before a card's own way out too: the Roles tab's Preview (review on #5)", () => {

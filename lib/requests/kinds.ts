@@ -22,7 +22,7 @@ export function named(locale: Locale, person: { name: string; nameAr?: string | 
 }
 
 /** The kinds the page lists, in the order its filter offers them. */
-export const REQUEST_KINDS = ["internal", "dayOff", "permission", "mission", "missingPunch", "overtime", "phone", "flagged", "nameChange", "role", "salaryAdvance", "moreTime"] as const
+export const REQUEST_KINDS = ["internal", "dayOff", "permission", "mission", "missingPunch", "overtime", "phone", "flagged", "nameChange", "salaryAdvance", "moreTime"] as const
 export type RequestKind = typeof REQUEST_KINDS[number]
 
 export type RequestsTab = "mine" | "review"
@@ -67,8 +67,6 @@ export type FeedRow = {
     flagged?: FlaggedFacts
     /** A name change's own facts (§2.3, part 5a). Its `what` is the name it's for. */
     nameChange?: NameChangeFacts
-    /** A role request's own facts (§2.3, part 5b). Its `what` is the role's name, as stored; `who` is who asked, as every row's is. */
-    role?: RoleFacts
     /** A salary advance's own facts (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449). */
     salaryAdvance?: SalaryAdvanceFacts
     /** More time asked for (LATER_CHANGES_PLAN.md §7.34, 34b-1). Its `what` is the work's title; its `detail`, the reason. */
@@ -187,23 +185,6 @@ export type NameChangeFacts = {
     /** Each in Arabic, where it was asked with both parts (PR 404). */
     fromAr: string | null
     toAr: string | null
-    /** The note it was decided with, if any. */
-    note: string | null
-}
-
-/** A role, as lib/role-label.ts names it: a built-in one in the person's language. */
-export type RoleName = { name: string; builtIn: string | null }
-
-export type RoleFacts = {
-    /** The role asked for; while it waits, the one they hold now. */
-    to: RoleName
-    now: RoleName | null
-    /** Asked for as an acting role, until this day of the company's calendar, "2026-11-05" (ROLES_PLAN.md §6.13). */
-    actingUntil: string | null
-    /** Whose role it would be (found in the browser: they aren't who asked). */
-    person: { id: string; name: string; nameAr?: string | null }
-    /** Who decided: nobody named for the Super Admin. */
-    decidedBy: string | null
     /** The note it was decided with, if any. */
     note: string | null
 }

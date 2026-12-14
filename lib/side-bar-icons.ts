@@ -1,6 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import {
-    ArrowsLeftRightIcon,
     BuildingsIcon,
     CalendarBlankIcon,
     ChatsCircleIcon,
@@ -72,8 +71,6 @@ export const ITEM_ICONS: Record<SideBarItemKey, PhosphorIcon> = {
     terminalBrands: FingerprintIcon,
     clientMessages: ChatsCircleIcon,
     superAdmins: ShieldCheckIcon,
-    roleChanges: ArrowsLeftRightIcon,
-    accessReviews: ListChecksIcon,
     whoCan: MagnifyingGlassIcon,
     checkIns: MapPinIcon,
     auditLogs: ClipboardTextIcon,

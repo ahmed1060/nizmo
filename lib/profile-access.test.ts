@@ -51,19 +51,20 @@ describe("a person's pay and day off credit", () => {
 })
 
 describe("a person's role and team", () => {
-    it("shows the role to whoever may give one or ask for one, never on one's own", () => {
+    it("shows the role to whoever may give one, never on one's own", () => {
         expect(access(ADMIN, someone("EMPLOYEE")).role).toBe(true)
-        expect(access(custom({ "employees.request_role": "COMPANY" }), someone("EMPLOYEE")).role).toBe(true)
+        // Asking for a role is gone (LATER_CHANGES_PLAN.md §7.59): seeing employees alone shows no role here.
+        expect(access(custom({ "employees.view": "COMPANY" }), someone("EMPLOYEE")).role).toBe(false)
         expect(access(LEADER, someone("EMPLOYEE")).role).toBe(false)
         expect(access(ADMIN, { id: "admin", role: "ADMIN" }).role).toBe(false)
     })
 
-    // Part 4, PR 194: the role field, and asking from their details, ask this.
-    it("gives a role with the assign permission, asks for one with the request permission alone", () => {
+    // Part 4, PR 194: the role field asks this.
+    it("gives a role with the assign permission, and asks for none", () => {
         expect(access(ADMIN, someone("EMPLOYEE")).changeRole).toBe("assign")
         expect(access(SUPER, someone("TEAM_LEADER")).changeRole).toBe("assign")
-        expect(access(custom({ "employees.request_role": "COMPANY" }), someone("EMPLOYEE")).changeRole).toBe("ask")
-        expect(access(custom({ "employees.request_role": "COMPANY", "employees.assign_role": "COMPANY" }), someone("EMPLOYEE")).changeRole).toBe("assign")
+        expect(access(custom({ "employees.view": "COMPANY" }), someone("EMPLOYEE")).changeRole).toBeNull()
+        expect(access(custom({ "employees.assign_role": "COMPANY" }), someone("EMPLOYEE")).changeRole).toBe("assign")
         expect(access(LEADER, someone("EMPLOYEE")).changeRole).toBeNull()
     })
 
@@ -71,7 +72,6 @@ describe("a person's role and team", () => {
         expect(access(ADMIN, { id: "admin", role: "ADMIN" }).changeRole).toBeNull()
         expect(access(SUPER, someone("SUPER_ADMIN")).changeRole).toBeNull()
         expect(access(ADMIN, someone("ADMIN")).changeRole).toBeNull()
-        expect(access(custom({ "employees.request_role": "COMPANY" }), someone("ADMIN")).changeRole).toBeNull()
         expect(access(SUPER, someone("ADMIN")).changeRole).toBe("assign")
         // Nor before their role is known.
         expect(access(ADMIN, someone("")).changeRole).toBeNull()

@@ -9,10 +9,10 @@ import { en } from "./translations/en"
  * A person's profile, part 4 (UI_PLAN.md §5 step 5, PR 194): its role field
  * on the building blocks, its label above it and what's wrong under it
  * (DESIGN.md §5.3). Whoever may give a role picks one, and the day an acting
- * one ends; whoever may only ask for one (ROLES_PLAN.md §6.12) picks one too,
- * and saving sends it for approval, or asks from their details. It was a
- * select of its own making with a button of its own beside it, its date and
- * notes styled by hand, and its refusals said in a toast, in English.
+ * one ends. Asking for a role, for approval, is gone (LATER_CHANGES_PLAN.md
+ * §7.59). It was a select of its own making with a button of its own beside
+ * it, its date and notes styled by hand, and its refusals said in a toast, in
+ * English.
  */
 
 const state = { locale: "en" as "en" | "ar" }
@@ -27,9 +27,6 @@ beforeEach(() => { state.locale = "en" })
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const FORM = readFileSync("components/EmployeeProfileForm.tsx", "utf8")
 const FIELDS = () => readFileSync("components/profile/RoleFields.tsx", "utf8")
-const DIALOG = () => readFileSync("components/profile/RoleRequestDialog.tsx", "utf8")
-/** The day an acting role ends, on the calendar, the same in the form and in the dialog. */
-const PICKER = "<DatePickerSingle name=\"actingUntil\" label={t('acting_until_label')} hint={t('acting_until_hint')} error={errors.actingUntil} minDate={actingFrom} value={actingUntil} disabled={busy}"
 
 const ROLES = [
     { id: "r-emp", name: "Employee", baseRole: "EMPLOYEE", builtIn: "EMPLOYEE", isDefault: true },
@@ -37,11 +34,10 @@ const ROLES = [
     { id: "r-acc", name: "Accountant", baseRole: "EMPLOYEE", builtIn: null, isDefault: false },
 ]
 const HELD = { id: "r-emp", name: "Employee", builtIn: "EMPLOYEE" }
-const WAITING = { id: "rq1", role: { name: "Accountant", builtIn: null } }
 
 const fieldProps = (over: Record<string, unknown> = {}) => ({
     how: "assign", superAdmin: false, roles: ROLES, current: HELD, value: "r-emp", onChange: () => {},
-    actingUntil: "", onActingUntil: () => {}, actingFrom: "2026-11-05", acting: null, waiting: null, errors: {}, busy: false, ...over,
+    actingUntil: "", onActingUntil: () => {}, actingFrom: "2026-11-05", acting: null, errors: {}, busy: false, ...over,
 })
 async function fields(over: Record<string, unknown> = {}) {
     const { RoleFields } = await import("@/components/profile/RoleFields")
@@ -92,14 +88,6 @@ describe("what's checked before it's sent", () => {
         expect(route).toContain("company: { select: { timezone: true } },")
     })
 
-    it("asks, from their details, for a role that isn't theirs already", async () => {
-        const { roleAskErrors } = await import("@/lib/profile-form")
-        const ask = { current: "r-emp", actingFrom: "2026-11-05", actingUntil: "" }
-        expect(roleAskErrors({ ...ask, roleId: "r-tl" })).toEqual({})
-        expect(roleAskErrors({ ...ask, roleId: "r-emp" })).toEqual({ roleId: "profile_role_same" })
-        expect(roleAskErrors({ ...ask, roleId: "r-tl", actingUntil: "2026-11-01" })).toEqual({ actingUntil: "profile_acting_past" })
-    })
-
     it("focuses the role, then its date, after the fields before them", async () => {
         const { PROFILE_FIELDS } = await import("@/lib/profile-form")
         expect(PROFILE_FIELDS.slice(-3)).toEqual(["password", "roleId", "actingUntil"])
@@ -114,22 +102,19 @@ describe("the server's refusals, said under the role or its date", () => {
             ["ROLE_EXCEEDS_YOURS", "profile_role_exceeds"],
             ["ROLE_NOT_IN_COMPANY", "requests_role_gone"],
             ["ADMIN_IS_SUPER_ADMINS", "profile_role_admin"],
-            ["SAME_ROLE", "profile_role_same"],
-            ["ALREADY_PENDING", "profile_role_already_asked"],
             ["LAST_ADMIN", "profile_role_last_admin"],
         ]) expect(refusedField({ error: "said in English", code }), code).toEqual({ field: "roleId", key })
         expect(refusedField({ error: "An acting role must end in the future", code: "ACTING_END_IN_PAST" })).toEqual({ field: "actingUntil", key: "profile_acting_past" })
-        // About whom, not which role: said above the buttons, as it comes.
-        for (const code of ["FORBIDDEN", "USER_NOT_FOUND", "OWN_ROLE"]) expect(refusedField({ error: "said in English", code }), code).toBeNull()
+        // About whom, not which role, or a request's, which are gone: said above the buttons, as it comes.
+        for (const code of ["FORBIDDEN", "USER_NOT_FOUND", "OWN_ROLE", "SAME_ROLE", "ALREADY_PENDING"]) expect(refusedField({ error: "said in English", code }), code).toBeNull()
     })
 
-    it("come with their codes from the profile's save too, as they do from asking for a role", async () => {
-        const { adminRefusal, roleRequestRefusal } = await import("@/lib/role-errors")
+    it("come with their codes from the profile's save too", async () => {
+        const { adminRefusal } = await import("@/lib/role-errors")
         for (const [code, status] of [["LAST_ADMIN", 400], ["ADMIN_IS_SUPER_ADMINS", 403]] as const) {
             const res = adminRefusal(new Error(code))!
             expect(res.status, code).toBe(status)
             expect(await res.json(), code).toMatchObject({ success: false, code })
-            expect(await roleRequestRefusal(new Error(code))!.json(), code).toMatchObject({ code })
         }
         expect(adminRefusal(new Error("SOMETHING_ELSE"))).toBeNull()
         const route = readFileSync("app/api/users/route.ts", "utf8")
@@ -195,36 +180,6 @@ describe("the role field, to whoever gives a role", () => {
     })
 })
 
-describe("the role field, to whoever may only ask for one", () => {
-    it("says the role picked is sent for approval, and asks until when too", async () => {
-        const html = await fields({ how: "ask", value: "r-tl" })
-        expect(hint(field(html, en.role_label))).toBe(esc(en.profile_role_will_ask))
-        expect(html).toContain(`>${esc(en.acting_until_label)}</label>`)
-        // Not before another is picked.
-        expect(hint(field(await fields({ how: "ask" }), en.role_label))).toBeNull()
-    })
-
-    it("is off while a change waits, and says which, linked to it on the Requests page", async () => {
-        const role = field(await fields({ how: "ask", waiting: WAITING }), en.role_label)
-        expect(tag(role, "select")).toContain('disabled=""')
-        const [before, after] = en.role_requests_pending_for.split("{role}")
-        expect(hint(role)).toBe(`<a href="/dashboard/requests?kind=role&amp;highlight=rq1">${esc(before)}<bdi>Accountant</bdi>${esc(after)}</a>`)
-    })
-})
-
-describe("a change waiting that the viewer can't see", () => {
-    // Asked for by someone else who may only ask, a change waiting isn't in
-    // the list whoever may only ask is given, which holds their own: told one
-    // waits, the field stayed open, and every save asked again (Codex review).
-    it("is off once the server says one waits, and says so, with nothing more asked", async () => {
-        const role = field(await fields({ how: "ask", value: "r-tl", blocked: true }), en.role_label)
-        expect(tag(role, "select")).toContain('disabled=""')
-        expect(role).toMatch(/<option value="r-emp" selected="">/)
-        expect(hint(role)).toBe(esc(en.profile_role_already_asked))
-        expect(await fields({ how: "ask", value: "r-tl", blocked: true })).not.toContain(`>${esc(en.acting_until_label)}</label>`)
-    })
-})
-
 describe("a role that isn't changed here", () => {
     it("is a Super Admin's, shown off, and says so", async () => {
         const role = field(await fields({ superAdmin: true, how: null, current: null, value: "" }), en.role_label)
@@ -242,17 +197,17 @@ describe("a role that isn't changed here", () => {
 })
 
 describe("the role field in Arabic", () => {
-    it("says each role, and what picking one means, in Arabic", async () => {
+    it("says each role, and until when, in Arabic", async () => {
         state.locale = "ar"
-        const html = await fields({ how: "ask", value: "r-tl" })
+        const html = await fields({ value: "r-tl" })
         const role = field(html, ar.role_label)
         expect(options(role).map(([, label]) => label)).toEqual([ar.role_employee, ar.role_team_leader, "Accountant"])
-        expect(hint(role)).toBe(esc(ar.profile_role_will_ask))
+        expect(hint(role)).toBeNull()
         expect(hint(field(html, ar.acting_until_label))).toBe(esc(ar.acting_until_hint))
     })
 })
 
-describe("asking for another role from their details", () => {
+describe("their details, beside the role", () => {
     const details = (html: string) => [...html.matchAll(/<div class="ui-detail"><dt>(.*?)<\/dt><dd>(.*?)<\/dd><\/div>/g)].map(m => [m[1], m[2]])
     const ACCESS = { own: false, edit: false, company: false, salary: false, dayOffCredit: false, resetPassword: false, role: true, ownTeamLeader: false, teamLeader: false, status: false, endContract: false }
     const FACTS = { email: "mona@delta.test", username: "ds7", gender: "FEMALE", company: null, role: "Employee", acting: null as string | null, teamLeader: null, status: "ACTIVE", salary: "", dayOffCredit: "" }
@@ -261,97 +216,29 @@ describe("asking for another role from their details", () => {
         return Object.fromEntries(details(renderToStaticMarkup(h(ProfileView, { name: "Mona Ali", photo: null, access: ACCESS, facts: FACTS, onResetPassword: () => {}, onEndContract: () => {}, ...over } as never))))
     }
 
-    it("is a small button beside the role", async () => {
-        const got = await view({ roleAsk: { waiting: null, onAsk: () => {} } })
-        expect(got[en.role_label]).toBe(`<span class="ui-detail-act">Employee<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">${en.profile_role_ask}</button></span>`)
-    })
-
-    it("is the change waiting, under the role, linked to it on the Requests page, while one waits", async () => {
-        const got = await view({ roleAsk: { waiting: WAITING, onAsk: () => {} }, facts: { ...FACTS, acting: "Acting until 5 December 2026" } })
-        const [before, after] = en.role_requests_pending_for.split("{role}")
-        expect(got[en.role_label]).toBe(`Employee<span class="ui-detail-note">Acting until 5 December 2026</span><span class="ui-detail-note"><a href="/dashboard/requests?kind=role&amp;highlight=rq1">${esc(before)}<bdi>Accountant</bdi>${esc(after)}</a></span>`)
-    })
-
-    it("is said waiting, with no button, once asking was refused as one waits", async () => {
-        const got = await view({ roleAsk: { waiting: null, blocked: true, onAsk: () => {} } })
-        expect(got[en.role_label]).toBe(`Employee<span class="ui-detail-note">${esc(en.profile_role_already_asked)}</span>`)
-    })
-
-    it("is nothing beside the role to whoever may not ask", async () => {
+    // Asking for a role from here is gone with role requests (LATER_CHANGES_PLAN.md §7.59).
+    it("is the role, and until when they're acting in it, with nothing to ask", async () => {
         expect((await view())[en.role_label]).toBe("Employee")
-    })
-})
-
-describe("the dialog to ask in", () => {
-    const dialogProps = (over: Record<string, unknown> = {}) => ({
-        name: "Mona Ali", roles: ROLES, current: HELD, actingFrom: "2026-11-05", onCancel: () => {}, onSend: async () => null, ...over,
-    })
-    async function dialog(over: Record<string, unknown> = {}) {
-        const { RoleRequestDialog } = await import("@/components/profile/RoleRequestDialog")
-        // Its portal is a stand-in's here, which still asks where it goes.
-        vi.stubGlobal("document", { body: {} })
-        try {
-            return renderToStaticMarkup(h(RoleRequestDialog, dialogProps(over) as never))
-        } finally {
-            vi.unstubAllGlobals()
-        }
-    }
-
-    it("is the building blocks' dialog, a form: who it's for, the role, then Cancel and Send request", async () => {
-        const html = await dialog()
-        expect(html).toContain(`<h2 id="`)
-        expect(html).toContain(`class="ui-dialog-title">${esc(en.profile_role_ask)}</h2>`)
-        expect(html).toMatch(/<form class="ui-form" novalidate="">/i)
-        const [before, after] = en.profile_role_ask_body.split("{name}")
-        expect(html).toContain(`<p>${esc(before)}<bdi>Mona Ali</bdi>${esc(after)}</p>`)
-        const role = field(html, en.role_label)
-        expect(tag(role, "select")).toContain('name="roleId"')
-        // Theirs to start from: what's asked for is another.
-        expect(role).toMatch(/<option value="r-emp" selected="">/)
-        expect(html).toMatch(new RegExp(`<div class="ui-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary">${en.cancel}</button><button type="submit" class="ui-btn ui-btn-primary">${en.profile_role_ask_send}</button></div>`))
-    })
-
-    // A button that opens the calendar, so nothing a password manager could
-    // fill, as the browser's own date field was (web interface audit).
-    it("picks the date on the calendar, in the form and in the dialog", async () => {
-        expect(field(await fields({ value: "r-tl" }), en.acting_until_label)).not.toContain("<input")
-        const asked = await dialog()
-        expect(asked).not.toContain(`>${esc(en.acting_until_label)}</label>`)
-        expect(DIALOG()).toContain(PICKER)
-        expect(DIALOG()).not.toMatch(/badInput|namedItem\(/)
-    })
-
-    it("is the same role field, its date and its words, as the form's", () => {
-        const src = DIALOG()
-        expect(src).toContain("roleOptions(roles, current, t)")
-        expect(src).toContain("const wrong = roleAskErrors({")
-        expect(src).toContain("focusFirstWrong(form.current)")
-        // Told what's wrong, it stays, with the field it's about.
-        expect(src).toContain("const problem = await onSend({ roleId, actingUntil: changing ? actingUntil : '' })")
-        expect(src).toContain("const cancel = () => { if (!busy) onCancel() }")
-        expect(src).toContain(PICKER)
-        expect(FIELDS()).toContain(PICKER)
+        const got = await view({ facts: { ...FACTS, acting: "Acting until 5 December 2026" } })
+        expect(got[en.role_label]).toBe(`Employee<span class="ui-detail-note">Acting until 5 December 2026</span>`)
+        expect(readFileSync("components/profile/ProfileView.tsx", "utf8")).not.toMatch(/roleAsk|RoleWaiting|profile_role_ask/)
     })
 })
 
 describe("the profile, wired to its role", () => {
-    it("asks for the roles to pick from only where a role is picked: the form, or asking from their details", () => {
-        expect(FORM).toContain("const picksRole = !!access.changeRole && (!seeing || access.changeRole === 'ask')")
+    it("asks for the roles to pick from only where a role is picked: the form", () => {
+        expect(FORM).toContain("const picksRole = !!access.changeRole && !seeing")
         expect(FORM).toContain("const roles = useAssignableRoles(companyId, picksRole)")
         expect(FORM).toContain("role={access.role && (")
         expect(FORM).toContain("<RoleFields")
     })
 
-    it("checks the date before one's password is asked for, and sends a request before the save", () => {
+    it("checks the date before one's password is asked for", () => {
         const submit = FORM.slice(FORM.indexOf("const handleSubmit"), FORM.indexOf("const executeSubmit"))
         // Its number fields are asked what the browser couldn't read; its date, picked on the calendar, is whole.
         expect(submit).toContain("(['salary', 'dayOffCredit'] as const).filter(")
         expect(submit).toContain("actingUntil: roleChange ? actingDate : undefined,")
         expect(submit).toContain("actingFrom: tomorrow,")
-        const save = FORM.slice(FORM.indexOf("const executeSubmit"), FORM.indexOf("// Their role, as the form may change it"))
-        expect(save).toContain("if (access.changeRole === 'ask' && roleChange) {")
-        expect(save.indexOf("await askForRole(")).toBeGreaterThan(-1)
-        expect(save.indexOf("await askForRole(")).toBeLessThan(save.indexOf("method: 'PUT'"))
     })
 
     it("gives a role in the save only to whoever may give it, and never sends its kind", () => {
@@ -368,46 +255,24 @@ describe("the profile, wired to its role", () => {
         expect(FORM).toContain("if (access.changeRole === 'assign') setRole(id === currentRole?.id ? savedRole : chosen?.baseRole ?? savedRole)")
     })
 
-    it("asks for a role in the reader's language, and says what's refused under its field", () => {
-        const ask = FORM.slice(FORM.indexOf("const askForRole"), FORM.indexOf("const executeSubmit"))
-        expect(ask).toContain("fetch('/api/role-requests', {")
-        expect(ask).toContain("const refused = refusedField(answer)")
-        expect(ask).toContain("showToast(t('role_requests_sent'), 'success')")
-        expect(ask).not.toMatch(/showToast\([^)]*'error'\)/)
-        expect(ask).not.toContain("refusalOf(")
-    })
-
     it("says a refusal about the role under it only when the save changed the role", () => {
         const save = FORM.slice(FORM.indexOf("const executeSubmit"), FORM.indexOf("// Their role, as the form may change it"))
         expect(save).toContain("if (refused && (refused.field !== 'roleId' || roleGiven)) wrongAt({ [refused.field]: mistakeText(t, locale, refused.field, refused.key) })")
         expect(save).toContain("else if (refused) setFormError(t(refused.key))")
     })
 
-    // Told a change already waits, asked for meanwhile in another tab, the
-    // form still offered the role it had picked, and every save asked again,
-    // and was refused again: the rest couldn't be saved (browser flows).
-    it("shows the change waiting once it's told one does, and saves the rest", () => {
-        const ask = FORM.slice(FORM.indexOf("const askForRole"), FORM.indexOf("const executeSubmit"))
-        expect(ask.indexOf("void mutateWaiting()")).toBeGreaterThan(ask.indexOf("const text = await res.text()"))
-        // While one waits, a role picked before is no change of theirs to ask for.
-        expect(FORM).toContain("const roleChange = !!access.changeRole && !(access.changeRole === 'ask' && (waitingRole || askedElsewhere)) && !!roleId && roleId !== currentRole?.id")
-        // One asked for by someone else isn't in the list theirs is given: the refusal is remembered.
-        expect(ask).toContain("if (answer?.code === 'ALREADY_PENDING') setAskedElsewhere(true)")
-        expect(FORM).toContain("blocked={askedElsewhere}")
-        expect(FORM).toContain("roleAsk={access.changeRole === 'ask' ? { waiting: waitingRole, blocked: askedElsewhere, onAsk: () => setAsking(true) } : undefined}")
-    })
-
-    it("asks from their details, and shows the change waiting, to whoever may only ask", () => {
-        expect(FORM).toContain("access.changeRole === 'ask' ? `/api/role-requests?userId=${encodeURIComponent(userId)}&status=PENDING` : null")
-        expect(FORM).toContain("{asking && (")
-        expect(FORM).toContain("<RoleRequestDialog")
+    // Role requests are gone (LATER_CHANGES_PLAN.md §7.59): a role is given, or not changed at all.
+    it("asks for no role, and shows no change waiting", () => {
+        expect(FORM).toContain("const roleChange = !!access.changeRole && !!roleId && roleId !== currentRole?.id")
+        for (const gone of ["askForRole", "/api/role-requests", "RoleRequestDialog", "setAskedElsewhere", "waitingRole", "roleAsk=", "'ask'"]) expect(FORM, gone).not.toContain(gone)
+        expect(existsSync("components/profile/RoleRequestDialog.tsx")).toBe(false)
     })
 
     it("leaves the old role controls behind: their own select and button, and the styles typed in", () => {
         expect(existsSync("components/RoleRequestControl.tsx")).toBe(false)
         expect(existsSync("components/RoleSelect.tsx")).toBe(false)
         for (const gone of ["RoleSelect", "RoleRequestControl", "style={{", 'className="input"', "textAlign"]) expect(FORM, gone).not.toContain(gone)
-        for (const src of [FIELDS(), DIALOG()]) {
+        for (const src of [FIELDS()]) {
             expect(src).not.toContain("style={")
             expect(src).not.toMatch(/'left'|'right'/)
             expect(src).not.toContain('className="btn')
@@ -416,9 +281,8 @@ describe("the profile, wired to its role", () => {
 })
 
 describe("its words", () => {
-    const KEYS = ["profile_role_will_ask", "profile_role_super_admin", "profile_role_not_given", "profile_role_exceeds", "profile_role_admin",
-        "profile_role_last_admin", "profile_role_same", "profile_role_already_asked", "profile_acting_past",
-        "profile_role_ask", "profile_role_ask_body", "profile_role_ask_send", "acting_until_hint", "acting_now"] as const
+    const KEYS = ["profile_role_super_admin", "profile_role_not_given", "profile_role_exceeds", "profile_role_admin",
+        "profile_role_last_admin", "profile_acting_past", "acting_until_hint", "acting_now"] as const
 
     it("are in both languages, and the Arabic asks nothing in the masculine", () => {
         for (const key of KEYS) {
@@ -429,10 +293,10 @@ describe("its words", () => {
         }
     })
 
-    it("are sentence case, and the old control's button is gone", () => {
-        expect(en.profile_role_ask).toBe("Ask for another role")
-        expect(en.profile_role_ask_send).toBe("Send request")
-        expect(en).not.toHaveProperty("role_requests_ask")
-        expect(ar).not.toHaveProperty("role_requests_ask")
+    it("leave asking for a role behind", () => {
+        for (const gone of ["role_requests_ask", "profile_role_ask", "profile_role_ask_send", "profile_role_will_ask", "profile_role_already_asked", "role_requests_pending_for"]) {
+            expect(en, gone).not.toHaveProperty(gone)
+            expect(ar, gone).not.toHaveProperty(gone)
+        }
     })
 })

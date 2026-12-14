@@ -99,18 +99,6 @@ export function profileErrors(typed: {
 }
 
 /**
- * Asking for another role from their details (ROLES_PLAN.md §6.12): one that
- * isn't theirs already, and the day it ends, if it's an acting one.
- */
-export function roleAskErrors(asked: { roleId: string; current: string; actingUntil: string; actingFrom: string }): Partial<Record<'roleId' | 'actingUntil', TranslationKey>> {
-    const wrong = actingError(asked.actingUntil, asked.actingFrom)
-    return {
-        ...(!asked.roleId || asked.roleId === asked.current ? { roleId: 'profile_role_same' as const } : {}),
-        ...(wrong ? { actingUntil: wrong } : {}),
-    }
-}
-
-/**
  * An acting role ends after today; left empty, the change is for good. The
  * calendar offers no day before it, but the page can stay open past midnight.
  */
@@ -168,16 +156,13 @@ const USERNAME_RESERVED = "Username follows another company's username code"
 
 /**
  * A role's refusals, by their codes (lib/role-errors.ts), from the profile's
- * save and from asking for a role alike. Who may ask for whom, and one's own
- * role, which the profile doesn't offer, aren't any field's.
+ * save. One's own role, which the profile doesn't offer, isn't any field's.
  */
 const ROLE_REFUSED: Record<string, { field: ProfileField; key: TranslationKey }> = {
     FORBIDDEN_ROLE_ASSIGNMENT: { field: 'roleId', key: 'profile_role_not_given' },
     ROLE_EXCEEDS_YOURS: { field: 'roleId', key: 'profile_role_exceeds' },
     ROLE_NOT_IN_COMPANY: { field: 'roleId', key: 'requests_role_gone' },
     ADMIN_IS_SUPER_ADMINS: { field: 'roleId', key: 'profile_role_admin' },
-    SAME_ROLE: { field: 'roleId', key: 'profile_role_same' },
-    ALREADY_PENDING: { field: 'roleId', key: 'profile_role_already_asked' },
     LAST_ADMIN: { field: 'roleId', key: 'profile_role_last_admin' },
     OWNER_STAYS_ADMIN: { field: 'roleId', key: 'profile_role_owner' },
     ACTING_END_IN_PAST: { field: 'actingUntil', key: 'profile_acting_past' },

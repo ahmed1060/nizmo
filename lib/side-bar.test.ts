@@ -150,7 +150,7 @@ describe("the side bar", () => {
         expect(groups.slice(-4)).toEqual([
             "customers: companies, packages, allUsers",
             "templates: roleTemplates, policyTemplates, publicHolidays, terminalBrands, clientMessages",
-            "access: superAdmins, roleChanges, accessReviews, whoCan",
+            "access: superAdmins, whoCan",
             "operations: checkIns, auditLogs, systemHealth, systemSettings",
         ])
         // Nobody's employee: no payslips, and no Me.

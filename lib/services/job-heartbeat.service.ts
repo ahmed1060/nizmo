@@ -16,9 +16,7 @@ export const SCHEDULED_JOBS = [
     { job: "check-subscriptions", label: "Subscriptions", everyHours: 24 },
     { job: "prune", label: "Prune logs", everyHours: 24 },
     { job: "employment", label: "Employment dates", everyHours: 24 },
-    { job: "role-requests", label: "Role request reminders", everyHours: 24 },
     { job: "acting-roles", label: "Acting roles", everyHours: 24 },
-    { job: "access-reviews", label: "Access reviews", everyHours: 24 },
     { job: "attendance", label: "Attendance days", everyHours: 24 },
     { job: "ratings", label: "Rating reminders", everyHours: 24 },
     // Every five minutes, which Vercel's Hobby plan can't schedule: fired from

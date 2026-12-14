@@ -123,8 +123,6 @@ describe("data buttons that had no busy state", () => {
         ["app/(dashboard)/dashboard/companies/[id]/payments/page.tsx", /<MarkPaidDialog[^\n]*busy=\{busy\}/],
         ["app/(dashboard)/dashboard/tasks/[id]/client.tsx", /action\.run\('dismiss', handleDismiss\)/],
         ["app/(dashboard)/dashboard/attendance/NumbersTab.tsx", /action\.run\(`map-\$\{u\.code\}`/],
-        ["components/AccessReviews.tsx", /action\.run\(`confirm-\$\{line\.id\}`/],
-        ["components/RoleChangeRequests.tsx", /action\.run\(`done-\$\{r\.id\}`/],
         ["components/CompanyRolesCard.tsx", /action\.run\(`default-\$\{role\.id\}`/],
         ["components/TaskConfirmModals.tsx", /action\.run\('item', onConfirmDeleteItem\)/],
         ["components/TaskEditDetailsModal.tsx", /action\.run\('save'/],

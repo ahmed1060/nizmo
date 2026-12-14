@@ -101,7 +101,7 @@ describe("a person's profile", () => {
     it("asks only its number fields what the browser couldn't read, as its date is the calendar's", () => {
         expect(read("components/EmployeeProfileForm.tsx")).toContain("const unreadable = (['salary', 'dayOffCredit'] as const).filter(name => {")
         expect(read("lib/profile-form.ts")).toContain("unreadable?: readonly ('salary' | 'dayOffCredit')[]")
-        for (const path of ["components/profile/RoleRequestDialog.tsx", "components/profile/EndContractDialog.tsx"]) {
+        for (const path of ["components/profile/EndContractDialog.tsx"]) {
             expect(read(path), path).not.toContain("badInput")
             expect(read(path), path).not.toContain("namedItem(")
         }

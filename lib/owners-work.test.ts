@@ -201,7 +201,6 @@ describe("only an Admin is an owner", () => {
         expect(owners).toContain("export async function keepsOwnerAnAdmin(tx: Prisma.TransactionClient, userId: string) {\n    await lockOwner(tx, userId)")
         expect(source("lib/role-errors.ts")).toContain(`case "OWNER_STAYS_ADMIN": return refused(400, "They're among the owners, so their role stays Admin. Remove them from owners first.", "OWNER_STAYS_ADMIN")`)
         expect(source("lib/profile-form.ts")).toContain("OWNER_STAYS_ADMIN: { field: 'roleId', key: 'profile_role_owner' },")
-        expect(source("app/(dashboard)/dashboard/requests/AttendanceDialogs.tsx")).toContain("OWNER_STAYS_ADMIN: 'requests_role_owner',")
-        for (const words of [en, ar]) for (const key of ["owner_not_admin", "profile_role_owner", "requests_role_owner"] as const) expect(words[key], key).toBeTruthy()
+        for (const words of [en, ar]) for (const key of ["owner_not_admin", "profile_role_owner"] as const) expect(words[key], key).toBeTruthy()
     })
 })

@@ -19,7 +19,7 @@ type PageKey =
     | 'checkIn' | 'owners' | 'attendance' | 'myAttendance' | 'payroll' | 'myPayslips' | 'myCashAdvance' | 'companySettings' | 'savedLists'
     | 'companies' | 'packages' | 'allUsers'
     | 'roleTemplates' | 'policyTemplates' | 'publicHolidays' | 'terminalBrands' | 'clientMessages'
-    | 'superAdmins' | 'roleChanges' | 'accessReviews' | 'whoCan'
+    | 'superAdmins' | 'whoCan'
     | 'checkIns' | 'auditLogs' | 'systemHealth' | 'systemSettings'
 
 export type SideBarItemKey = ModuleKey | PageKey
@@ -50,8 +50,6 @@ export const PAGES: Record<PageKey, { href: string; labelKey: TranslationKey }> 
     // Nizmo's client messages on WhatsApp (CLIENT_PORTAL_PLAN.md §7.1, PR 347).
     clientMessages: { href: '/dashboard/client-messages', labelKey: 'cmsg_nav' },
     superAdmins: { href: '/dashboard/super-admins', labelKey: 'super_admins' },
-    roleChanges: { href: '/dashboard/role-change-requests', labelKey: 'role_changes_title' },
-    accessReviews: { href: '/dashboard/access-reviews', labelKey: 'access_review_title' },
     whoCan: { href: '/dashboard/who-can', labelKey: 'who_can_title' },
     checkIns: { href: '/dashboard/check-ins', labelKey: 'chk_title' },
     auditLogs: { href: '/dashboard/audit-logs', labelKey: 'audit_logs' },
@@ -84,7 +82,7 @@ export const COMPANY_GROUPS: readonly SideBarGroup[] = [
 export const SUPER_ADMIN_GROUPS: readonly SideBarGroup[] = [
     { key: 'customers', labelKey: 'nav_group_customers', items: ['companies', 'packages', 'allUsers'] },
     { key: 'templates', labelKey: 'nav_group_templates', items: ['roleTemplates', 'policyTemplates', 'publicHolidays', 'terminalBrands', 'clientMessages'] },
-    { key: 'access', labelKey: 'nav_group_access', items: ['superAdmins', 'roleChanges', 'accessReviews', 'whoCan'] },
+    { key: 'access', labelKey: 'nav_group_access', items: ['superAdmins', 'whoCan'] },
     { key: 'operations', labelKey: 'nav_group_operations', items: ['checkIns', 'auditLogs', 'systemHealth', 'systemSettings'] },
 ]
 

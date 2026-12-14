@@ -160,9 +160,8 @@ const GATES: Gate[] = [
     { what: "profile: day-off credit shown (flag: own profile)", file: ACCESS, uses: "dayOffCredit: (can('dayoff.view') || own) && paid && leave,", before: (r, self) => admins(r) || self, now: (p, self) => p.can("dayoff.view") || self },
     { what: "profile: day-off credit editable", file: ACCESS, uses: "changeDayOffCredit: can('dayoff.adjust_credit') && !own", before: admins, now: p => p.can("dayoff.adjust_credit") },
     { what: "profile: reset password", file: ACCESS, uses: "resetPassword: can('employees.reset_password') && !own", before: admins, now: p => p.can("employees.reset_password") },
-    // B4: shown to whoever may ask for a role too (ROLES_PLAN.md §6.12). No
-    // built-in role may only ask, so who sees it is unchanged for them.
-    { what: "profile: role", file: ACCESS, uses: "role: (can('employees.assign_role') || can('employees.request_role')) && !own,", before: r => r === "SUPER_ADMIN" || r === "ADMIN", now: p => p.can("employees.assign_role") || p.can("employees.request_role") },
+    // Asking for a role is gone (LATER_CHANGES_PLAN.md §7.59): shown to whoever gives one.
+    { what: "profile: role", file: ACCESS, uses: "role: can('employees.assign_role') && !own,", before: r => r === "SUPER_ADMIN" || r === "ADMIN", now: p => p.can("employees.assign_role") },
     // It followed the status, for whoever could change one (PR 192).
     { what: "profile: end contract", file: ACCESS, uses: "endContract: can('employees.end_contract') && !own", before: admins, now: p => p.can("employees.end_contract") },
     { what: "profile: status", file: ACCESS, uses: "status: can('employees.change_status') && !own,", before: r => r === "SUPER_ADMIN" || r === "ADMIN", now: p => p.can("employees.change_status") },
