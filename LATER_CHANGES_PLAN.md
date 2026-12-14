@@ -4789,6 +4789,34 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.58 A code in six boxes (Approved, 14 December)
+
+The owner approved the mockup on 14 December (canvas
+BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
+
+- **Where.** Signing in, with a code from the authenticator app or one
+  emailed; the step-up dialog before a high-risk action; setting up two
+  factor; verifying an email; and a new password's code. One building
+  block, `components/ui/CodeBoxes.tsx`, in place of each one-line field.
+- **Typing.** Six boxes, one digit each, left to right in either language.
+  A digit moves the focus to the next box; Backspace in an empty box goes
+  back and empties it; the arrow keys, Home and End move between boxes.
+  A code pasted into any box, or filled in by the phone from its message,
+  fills them all, "123 456" and Arabic digits too.
+- **Sent by itself.** Once the sixth digit is in, the form is submitted as
+  its button would, with no press. The button stays, as does Enter. After a
+  wrong code, typing it again from the first box sends it at the sixth; a
+  single digit put right in the middle of a full code waits for the button.
+  A new password's code doesn't send itself: the passwords come after it.
+- **Motion.** A box settles in as it's filled, the box being typed in
+  glows, the boxes rise in turn while the code is checked, a wrong code
+  shakes the row with what's wrong under it, and a right one turns the
+  boxes green with a check and "Verified" for half a second before what it
+  opens goes on. With "reduce motion" the colours stay and nothing moves.
+- **Not changed.** What's checked, what's sent and what the server answers.
+  Remember this device, Email me a code instead and the other ways on stay
+  where they were.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6169,3 +6197,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 - **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
+- **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.

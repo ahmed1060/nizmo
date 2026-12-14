@@ -36,12 +36,20 @@ const source = (path: string) => readFileSync(path, "utf8")
 const RESET = () => source("components/sign-in/ResetPassword.tsx")
 const PAGE = () => source("app/(auth)/login/page.tsx")
 
-/** A field by its label, up to its end: its control, and its hint or its error. */
+/** A field by its label, up to its own end: its control, and its hint or its error. */
 function field(html: string, label: string): string {
     const at = html.indexOf(`>${esc(label)}</label>`)
     expect(at, `no field labelled ${label}`).toBeGreaterThan(-1)
     const start = html.lastIndexOf('<div class="ui-field">', at)
-    return html.slice(start, html.indexOf("</div>", at) + 6)
+    // To the field's own closing tag: a code's boxes are in a div of their own.
+    const tags = /<div\b|<\/div>/g
+    tags.lastIndex = start
+    let depth = 0
+    for (let m = tags.exec(html); m; m = tags.exec(html)) {
+        depth += m[0] === "</div>" ? -1 : 1
+        if (depth === 0) return html.slice(start, m.index + 6)
+    }
+    return html.slice(start)
 }
 const input = (chunk: string) => chunk.match(/<input[^>]*>/)?.[0] ?? ""
 /** The step's own buttons, as [kind, words]: not a password's eye button. */
@@ -91,10 +99,13 @@ describe("Forgot your password's first step", () => {
 describe("its second step", () => {
     it("asks for the code sent, focused, its six digits left to right, with where it may be", async () => {
         const chunk = field(await codeStep(), en.sign_in_code)
-        for (const attr of ['name="code"', 'inputMode="numeric"', 'autoComplete="one-time-code"', 'maxLength="6"', 'spellCheck="false"', 'dir="ltr"', 'autofocus=""']) {
+        for (const attr of ['name="code"', 'inputMode="numeric"', 'autoComplete="one-time-code"', 'spellCheck="false"', 'dir="ltr"', 'autofocus=""']) {
             expect(input(chunk), attr).toContain(attr)
         }
         expect(chunk).toMatch(new RegExp(`<span id="[^"]+-hint" class="ui-hint">${re(en.sign_in_code_spam)}</span></div>$`))
+        expect(chunk.match(/class="ui-code-box/g)).toHaveLength(6)
+        // Not sent by itself: the new password comes after it (§7.58).
+        expect(RESET()).toContain("<CodeBoxes field={p} name=\"code\" autoFocus autoSend={false}")
     })
 
     it("asks for the new password twice, as Change password does, its hint saying how long it must be", async () => {

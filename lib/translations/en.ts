@@ -37,6 +37,9 @@ export const en = {
         sign_in_code_spam: "Not in your inbox? It may be in your spam folder.",
         sign_in_remember_device: "Remember this device for 30 days",
         sign_in_verify: "Verify",
+        // A code's boxes (components/ui/CodeBoxes.tsx): each after the first named by its place, and a right code said.
+        code_digit: "Digit {n} of {total}",
+        code_verified: "Verified",
         sign_in_email_code: "Email me a code instead",
         sign_in_email_code_again: "Send a new code",
         sign_in_email_code_sent: "A new code is on its way to your email.",

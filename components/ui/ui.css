@@ -7704,6 +7704,149 @@ a.ui-notice:focus-visible {
   }
 }
 
+/* ── A code's six boxes (components/ui/CodeBoxes.tsx; LATER_CHANGES_PLAN.md
+   §7.58) ── One digit to a box, left to right in either language, in
+   even-width digits. The box being typed in glows in the brand's colour; a
+   filled one settles in; while the code is checked they rise in turn; a
+   wrong code shakes the row; a right one turns them green. Each is short and
+   small (§8), and "reduce motion" keeps only the colours (at the end, with
+   the rest of the motion). */
+.ui-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ui-code-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-code-box {
+  width: 44px;
+  height: 52px;
+  min-width: 0;
+  flex: 0 1 44px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: var(--brand);
+  outline: none;
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+.ui-code-box:focus {
+  border-color: var(--brand-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+  transform: translateY(-1px);
+}
+.ui-code-box.is-filled {
+  border-color: var(--brand-text);
+  animation: ui-code-pop 220ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.ui-code-box[aria-invalid="true"] {
+  border-color: var(--problem-text);
+}
+.ui-code-box[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--problem-text) 18%, transparent);
+}
+.ui-code-box:disabled {
+  background: var(--page);
+  border-color: var(--rule);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.ui-code-row.is-checking .ui-code-box {
+  border-color: var(--brand-text);
+  background: var(--brand-tint);
+  animation: ui-code-wave 900ms ease-in-out infinite;
+}
+.ui-code-row.is-verified .ui-code-box {
+  border-color: var(--status-good-fg);
+  background: var(--status-good-bg);
+  color: var(--status-good-fg);
+  animation: ui-code-ok 350ms var(--ease-out) both;
+}
+.ui-code-row.is-checking .ui-code-box:nth-child(2),
+.ui-code-row.is-verified .ui-code-box:nth-child(2) {
+  animation-delay: 70ms;
+}
+.ui-code-row.is-checking .ui-code-box:nth-child(3),
+.ui-code-row.is-verified .ui-code-box:nth-child(3) {
+  animation-delay: 140ms;
+}
+.ui-code-row.is-checking .ui-code-box:nth-child(4),
+.ui-code-row.is-verified .ui-code-box:nth-child(4) {
+  animation-delay: 210ms;
+}
+.ui-code-row.is-checking .ui-code-box:nth-child(5),
+.ui-code-row.is-verified .ui-code-box:nth-child(5) {
+  animation-delay: 280ms;
+}
+.ui-code-row.is-checking .ui-code-box:nth-child(6),
+.ui-code-row.is-verified .ui-code-box:nth-child(6) {
+  animation-delay: 350ms;
+}
+/* Two names for one shake, so a second wrong code shakes the row again. */
+.ui-code-row.ui-code-shake-0 {
+  animation: ui-code-shake-a 360ms var(--ease-out);
+}
+.ui-code-row.ui-code-shake-1 {
+  animation: ui-code-shake-b 360ms var(--ease-out);
+}
+.ui-code-verified {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--status-good-fg);
+  font-size: var(--text-sm);
+  animation: ui-fade-in 250ms var(--ease-out);
+}
+@keyframes ui-code-pop {
+  0% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.07);
+  }
+}
+@keyframes ui-code-wave {
+  40% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes ui-code-ok {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes ui-code-shake-a {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes ui-code-shake-b {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
 /* ── Motion (§8): what opens from a button, and dialogs ──
    Each is put on the page as it opens and taken off as it closes, so it
    comes in from its keyframes every time, and goes at once. What comes in
@@ -7850,6 +7993,19 @@ a.ui-notice:focus-visible {
   .ui-cards > li[data-arrived] .ui-list-card {
     animation: none;
     background-color: var(--brand-tint);
+  }
+  /* A code's boxes keep their colours, green or red, and don't move. */
+  .ui-code-box,
+  .ui-code-box:focus,
+  .ui-code-box.is-filled,
+  .ui-code-row.is-checking .ui-code-box,
+  .ui-code-row.is-verified .ui-code-box,
+  .ui-code-row.ui-code-shake-0,
+  .ui-code-row.ui-code-shake-1,
+  .ui-code-verified {
+    transform: none;
+    animation: none;
+    transition: none;
   }
 }
 /* end of the motion */

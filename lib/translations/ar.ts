@@ -32,6 +32,8 @@ export const ar = {
         sign_in_code_spam: "لم يصل الرمز؟ قد يكون في مجلد الرسائل غير المرغوب فيها.",
         sign_in_remember_device: "الوثوق بهذا الجهاز لمدة ٣٠ يومًا",
         sign_in_verify: "التحقق",
+        code_digit: "الرقم {n} من {total}",
+        code_verified: "تم التحقق",
         sign_in_email_code: "إرسال رمز إلى البريد الإلكتروني بدلاً من ذلك",
         sign_in_email_code_again: "إرسال رمز جديد",
         sign_in_email_code_sent: "أُرسل رمز جديد إلى بريدك الإلكتروني.",

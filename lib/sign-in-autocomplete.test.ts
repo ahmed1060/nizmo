@@ -17,9 +17,10 @@ const files = [
     "components/sign-in/ResetPassword.tsx",
 ]
 const inputs = files
-    .flatMap(f => [...readFileSync(f, "utf8").matchAll(/<(?:input|TextInput|PasswordInput)\b([\s\S]*?)\/>/g)].map(m => m[1]))
-    .filter(attrs => !attrs.includes('type="checkbox"'))
-const purpose = (attrs: string) => attrs.match(/autoComplete="([^"]+)"/)?.[1] ?? null
+    .flatMap(f => [...readFileSync(f, "utf8").matchAll(/<(input|TextInput|PasswordInput|CodeBoxes)\b([\s\S]*?)\/>/g)].map(m => ({ tag: m[1], attrs: m[2] })))
+    .filter(({ attrs }) => !attrs.includes('type="checkbox"'))
+// A code's boxes name theirs inside them: the first box, where the phone offers the code (checked below).
+const purpose = ({ tag, attrs }: { tag: string; attrs: string }) => tag === "CodeBoxes" ? "one-time-code" : attrs.match(/autoComplete="([^"]+)"/)?.[1] ?? null
 
 describe("the sign-in fields", () => {
     it("are all found", () => {
@@ -28,7 +29,7 @@ describe("the sign-in fields", () => {
 
     it("name the account, the password, a new password and one-time codes", () => {
         const got = inputs.map(a => {
-            const kind = /value=\{(\w+)\}/.exec(a)?.[1]
+            const kind = /value=\{(\w+)\}/.exec(a.attrs)?.[1]
             return `${kind}: ${purpose(a)}`
         })
         expect(got).toEqual([
@@ -42,5 +43,9 @@ describe("the sign-in fields", () => {
             "newPassword: new-password",
             "confirmPassword: new-password",
         ])
+    })
+
+    it("name a code's first box a one-time code, where the phone offers it, and the others nothing", () => {
+        expect(readFileSync("components/ui/CodeBoxes.tsx", "utf8")).toContain("autoComplete={i === 0 ? 'one-time-code' : 'off'}")
     })
 })
