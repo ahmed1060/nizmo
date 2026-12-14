@@ -10,7 +10,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { useToast } from '@/context/ToastContext'
 import TaskPlacePicker, { type TaskPlace } from '@/components/locations/TaskPlacePicker'
 import { NamePicker } from '@/components/ui'
-import { MAX_TASK_REFERENCE_AMOUNT, taskReferenceAmount, taskRequestErrorKey, taskRequestHref, type TaskRequestPrefill } from "@/lib/task-request-values"
+import { MAX_TASK_REFERENCE_AMOUNT, taskReferenceAmount, taskReferenceAmountText, taskReferenceAmountValue, taskRequestErrorKey, taskRequestHref, type TaskRequestPrefill } from "@/lib/task-request-values"
 import { TASK_TITLE_MAX, TASK_DESCRIPTION_MAX, TASK_FIELDS } from '@/lib/new-task'
 import { firstError } from '@/lib/form-errors'
 import AssigneeChecklist, { assigneesByRole } from '@/components/forms/AssigneeChecklist'
@@ -102,8 +102,9 @@ export function TaskForm({ source, nested }: {
     // (CLIENTS_PLAN.md §5), in the company it was picked in.
     const [titlePick, setTitlePick] = useState<CompanyPick>({ name: { text: source?.title ?? '', entryId: null }, company: source?.companyId ?? null })
     const [description, setDescription] = useState(source?.description ?? '')
-    const [fees, setFees] = useState(String(source?.fees ?? 0))
-    const [expectedCost, setExpectedCost] = useState(String(source?.expectedCost ?? 0))
+    // Empty, with 0 as the placeholder; left empty, a real 0 is saved with the task.
+    const [fees, setFees] = useState(taskReferenceAmountText(source?.fees))
+    const [expectedCost, setExpectedCost] = useState(taskReferenceAmountText(source?.expectedCost))
     const [assigneeIds, setAssigneeIds] = useState<string[]>([])
     const [deadline, setDeadline] = useState('')
     const [place, setPlace] = useState<TaskPlace>({ clientId: source?.clientId ?? nested?.clientId ?? '', locationId: '' })
@@ -205,8 +206,8 @@ export function TaskForm({ source, nested }: {
                     title,
                     titleEntryId: titleName.entryId ?? undefined,
                     sourceRequestId: source?.id,
-                    fees: Number(fees),
-                    expectedCost: Number(expectedCost),
+                    fees: taskReferenceAmountValue(fees) ?? 0,
+                    expectedCost: taskReferenceAmountValue(expectedCost) ?? 0,
                     description,
                     assigneeIds,
                     deadline,
@@ -356,13 +357,13 @@ export function TaskForm({ source, nested }: {
                     <div id="field-fees">
                         <Field label={t('task_reference_fees_egp')} error={fieldErrors.fees}>{p =>
                             <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal"
-                                value={fees} onChange={e => { setFees(e.target.value); clearError('fees') }} disabled={isSubmitting} />
+                                placeholder="0" value={fees} onChange={e => { setFees(e.target.value); clearError('fees') }} disabled={isSubmitting} />
                         }</Field>
                     </div>
                     <div id="field-expectedCost">
                         <Field label={t('task_reference_expected_egp')} error={fieldErrors.expectedCost}>{p =>
                             <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal"
-                                value={expectedCost} onChange={e => { setExpectedCost(e.target.value); clearError('expectedCost') }} disabled={isSubmitting} />
+                                placeholder="0" value={expectedCost} onChange={e => { setExpectedCost(e.target.value); clearError('expectedCost') }} disabled={isSubmitting} />
                         }</Field>
                     </div>
                     {error && <p className="ui-error" role="alert">{error}</p>}

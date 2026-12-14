@@ -1451,8 +1451,9 @@ model TaskRequest {
   title           String
   description     String
   clientId        String?
-  fees            Decimal           @default(0) @db.Decimal(12, 2)
-  expectedCost    Decimal           @default(0) @db.Decimal(12, 2)
+  /// Empty (null) while waiting if the person asking left it blank; 0 once approved.
+  fees            Decimal?          @db.Decimal(12, 2)
+  expectedCost    Decimal?          @db.Decimal(12, 2)
   original        Json
   clientName      String?
   clientNameAr    String?

@@ -5,12 +5,35 @@ export const MAX_TASK_REFERENCE_AMOUNT = 9_999_999_999.99
 
 export const taskReferenceAmount = z.number().min(0).max(MAX_TASK_REFERENCE_AMOUNT).multipleOf(0.01)
 
+/**
+ * Fees and expected cost start empty, with 0 only as a placeholder, so whoever
+ * fills them types a number without clearing a 0 first (product owner,
+ * 2026-12-14). A request keeps an empty amount as null while it waits; a real
+ * 0 is written only when it's approved, or when a task is created.
+ */
+export const optionalTaskReferenceAmount = taskReferenceAmount.nullable().default(null)
+
+/** What an amount box shows: empty for none or 0, so the 0 placeholder shows. */
+export function taskReferenceAmountText(amount: number | null | undefined) {
+    return amount ? String(amount) : ""
+}
+
+/** An amount box's text as a value: null when left empty. */
+export function taskReferenceAmountValue(text: string) {
+    return text.trim() === "" ? null : Number(text)
+}
+
+/** A stored amount, kept empty (null) where none was given yet. */
+export function storedTaskReferenceAmount(amount: { toString(): string } | number | null) {
+    return amount == null ? null : Number(amount)
+}
+
 export const taskRequestFields = z.object({
     title: z.string().trim().min(3).max(100),
     description: z.string().trim().min(10).max(1000),
     clientId: z.string().min(1).nullish(),
-    fees: taskReferenceAmount.default(0),
-    expectedCost: taskReferenceAmount.default(0),
+    fees: optionalTaskReferenceAmount,
+    expectedCost: optionalTaskReferenceAmount,
 })
 
 export const taskRequestDecision = z.discriminatedUnion("decision", [
@@ -35,7 +58,7 @@ export type TaskRequestState = typeof TASK_REQUEST_STATES[number]
  */
 export type TaskRequestRow = {
     id: string; title: string; state: TaskRequestState; day: string; requester: PersonNames
-    clientName: string | null; clientNameAr: string | null; fees: number; expectedCost: number; reason: string | null
+    clientName: string | null; clientNameAr: string | null; fees: number | null; expectedCost: number | null; reason: string | null
 }
 
 export function taskRequestState(row: { status: string; taskCreatedAt: Date | string | null; closedAt: Date | string | null }): TaskRequestState {
@@ -63,10 +86,10 @@ export type TaskRequestPrefill = TaskRequestFields & {
     client: { id: string; name: string; nameAr: string | null } | null
 }
 
-export function taskReferenceMoney(amount: number, locale: string) {
+export function taskReferenceMoney(amount: number | null, locale: string) {
     return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", {
         style: "currency", currency: "EGP",
-    }).format(amount)
+    }).format(amount ?? 0)
 }
 
 const ERROR_KEYS = {
