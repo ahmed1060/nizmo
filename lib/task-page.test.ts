@@ -219,6 +219,14 @@ describe("a manager", () => {
         expect(header(await page(task({ status: "APPROVED" })))).not.toContain("edit_task_button")
     })
 
+    it("keeps Edit task beside Request resubmission while a round is open (§7.52)", () => {
+        const src = client()
+        const actions = src.slice(src.indexOf("const reviewActions"), src.indexOf("const paymentBadge"))
+        const shown = actions.slice(0, actions.indexOf(") : editable"))
+        expect(shown).toContain("{editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}")
+        expect(shown.indexOf("{editable &&")).toBeLessThan(shown.indexOf("{showReturnInHeader &&"))
+    })
+
     it("transfers it, marks it paid, returns it to in progress or deletes it from More actions", async () => {
         expect(await page(task())).toContain('aria-label="ui_more_actions_for"')
         const src = client()

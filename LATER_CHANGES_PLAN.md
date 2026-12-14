@@ -4670,6 +4670,13 @@ role may hold custody are given it.
   hand-ins, retries, returning one or all, adding someone to an open round,
   overdue returns, extending the deadline on its own, and reassignment.
   Deliver in a separate PR after #537.
+- **Handing a task over (14 December, the owner's call after reviewing
+  #538).** One of its people transferring it hands in their own part only:
+  the task stays In progress for the others and goes to Pending
+  confirmation with the last hand-in, as a submission does. Someone who
+  isn't one of its people hands the whole task in as it stands, as before.
+  Edit task stays in the header beside Request resubmission while a round
+  is open.
 
 ### 7.53 Nested tasks on one page (Approved, 12 December)
 
@@ -6138,3 +6145,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
+- **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.

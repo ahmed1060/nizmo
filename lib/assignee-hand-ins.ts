@@ -88,3 +88,34 @@ export function reassignedHandIns(saved: unknown, before: string[], after: strin
         ...(nextStatus === "PENDING_CONFIRMATION" && status !== nextStatus && { handedInAt: now }),
     }
 }
+
+/**
+ * What handing a task over to someone else does to the task left behind
+ * (§7.52). One of its people handing it over hands in their own part: the
+ * task goes to Pending confirmation only when that was the last hand-in it
+ * waited for, and otherwise stays In progress for the others. Their part
+ * already handed in, nothing changes. Someone who isn't one of its people
+ * hands the whole task in as it stands, as before (34a-3).
+ * Call while holding the task's row, as the hand-in is decided once.
+ */
+export function transferHandIn(task: {
+    status: string
+    deadline: Date
+    assigneeHandIns?: unknown
+    assignees: readonly { id: string; status?: string }[]
+}, userId: string, now: Date, userName?: string | null): {
+    status?: "PENDING_CONFIRMATION" | "IN_PROGRESS"
+    handedInAt?: Date
+    assigneeHandIns?: HandInEvent[]
+} {
+    const required = requiredAssigneeIds(task.assignees)
+    if (!required.includes(userId)) {
+        return { status: "PENDING_CONFIRMATION", handedInAt: now }
+    }
+    const handIn = recordAssigneeHandIn(task.assigneeHandIns, required, userId, now, {
+        late: now.getTime() > task.deadline.getTime(), ...(userName ? { assigneeName: userName } : {}),
+    })
+    if (!handIn) return {}
+    if (handIn.complete) return { assigneeHandIns: handIn.history, status: "PENDING_CONFIRMATION", handedInAt: now }
+    return { assigneeHandIns: handIn.history, ...(task.status === "PENDING" ? { status: "IN_PROGRESS" as const } : {}) }
+}

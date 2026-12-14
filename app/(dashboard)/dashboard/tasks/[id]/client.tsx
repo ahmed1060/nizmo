@@ -879,6 +879,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
     const reviewActions = reviewing || showReturnInHeader ? (
         <>
+            {/* Edit task stays beside Request resubmission while a round is open (§7.52). */}
+            {editable && <Button icon={PencilSimpleIcon} onClick={handleEditClick}>{t('edit_task_button')}</Button>}
             {showReturnInHeader && <Button icon={ArrowCounterClockwiseIcon} onClick={() => setShowRevertConfirm(true)}>{returnLabel}</Button>}
             {reviewing && <>
                 <Button icon={XIcon} onClick={handleReject}>{t('reject_button')}</Button>
