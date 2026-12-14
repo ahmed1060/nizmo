@@ -58,7 +58,7 @@ describe("its place in the side menu", () => {
     })
 
     it("comes after Employees under People, with its own page and the Crown", () => {
-        expect(COMPANY_GROUPS.find(g => g.key === "people")?.items).toEqual(["employees", "owners", "attendance", "requests"])
+        expect(COMPANY_GROUPS.find(g => g.key === "people")?.items).toEqual(["employees", "owners", "attendance", "requests", "taskRequests"])
         expect(PAGES.owners).toEqual({ href: "/dashboard/owners", labelKey: "owners_title" })
         expect(ITEM_ICONS.owners).toBe(CrownIcon)
     })

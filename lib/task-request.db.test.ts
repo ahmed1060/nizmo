@@ -92,14 +92,30 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(await requests.clients(requester, "c1")).toEqual([{ id: "client-own", name: "Atlas", nameAr: null }])
         await expect(requests.submit(requester, { ...fields, clientId: "client-peer" })).rejects.toThrow("TASK_REQUEST_CLIENT")
         await expect(requests.submit({ ...requester, grants: null }, fields)).rejects.toThrow("ACCESS_DENIED")
+        // The team leader's role reviews their team's requests, as the reviewer's session says (§7.55).
+        await prisma.roleGrant.create({ data: {
+            permission: "task_requests.approve", scope: "TEAM",
+            role: { connect: { id: (await prisma.user.findUniqueOrThrow({ where: { id: "leader" }, select: { roleId: true } })).roleId! } },
+        } })
         const { id } = await requests.submit(requester, fields)
-        expect((await requests.list(reviewer, "waiting", 1, 20)).rows.map(r => r.id)).toContain(id)
-        expect((await requests.list(outsider, "waiting", 1, 20)).rows).toEqual([])
+        expect((await requests.list(reviewer, { state: "waiting" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(outsider, { state: "waiting" }, 1, 20)).rows).toEqual([])
+        // Whoever may review it is told it's waiting: the company's Admin, and
+        // the asker's team leader. Not the asker, nor another company (§7.55).
+        const told = await prisma.notification.findMany({ where: { relatedId: id, type: "TASK_REQUEST_NEW" } })
+        expect(told.map(n => n.userId).sort()).toEqual(["creator", "leader"])
+        expect(JSON.stringify(told)).toContain("notice_task_request_new")
+        expect(await requests.waitingCount(reviewer)).toBeGreaterThan(0)
+        expect(await requests.waitingCount(outsider)).toBe(0)
+        // One list, narrowed by words and the days it was sent between.
+        expect((await requests.list(reviewer, { search: fields.title.slice(0, 5).toLowerCase() }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(reviewer, { search: "no such words" }, 1, 20)).rows).toEqual([])
+        expect((await requests.list(reviewer, { to: "2020-01-01" }, 1, 20)).rows).toEqual([])
         expect(await requests.read(outsider, id)).toBeNull()
         expect(await requests.read(creator, id)).toBeNull()
         await requests.decide(reviewer, id, { ...fields, expectedCost: 400, decision: "APPROVED" })
         await expect(requests.decide(reviewer, id, { ...fields, expectedCost: 500, decision: "APPROVED" })).rejects.toThrow("TASK_REQUEST_DECIDED")
-        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows.map(r => r.id)).toContain(id)
         expect((await requests.read(creator, id))?.mayCreate).toBe(true)
 
         const draft = {
@@ -124,7 +140,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(read?.row.status).toBe("APPROVED")
         expect(Number(read?.row.expectedCost)).toBe(400)
         expect(read?.row.original).toMatchObject({ expectedCost: 0 })
-        expect((await requests.list(creator, "ready", 1, 20)).rows).toEqual([])
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows).toEqual([])
         const previous = await prisma.task.findUniqueOrThrow({ where: { id: "old-task" } })
         expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
 
@@ -141,13 +157,13 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         const { id } = await requests.submit(requester, { ...fields, title: "Annual return" })
         await expect(closeTaskRequest(creator, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
         await requests.decide(reviewer, id, { ...fields, title: "Annual return", decision: "APPROVED" })
-        expect((await requests.list(creator, "ready", 1, 20)).counts.ready).toBeGreaterThan(0)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).counts.ready).toBeGreaterThan(0)
         await expect(closeTaskRequest(requester, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
         await closeTaskRequest(creator, id, "The client filed it themselves")
         await expect(closeTaskRequest(creator, id, "Again")).rejects.toThrow("TASK_REQUEST_CLOSED")
-        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).not.toContain(id)
-        expect((await requests.list(creator, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
-        expect((await requests.list(requester, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows.map(r => r.id)).not.toContain(id)
+        expect((await requests.list(creator, { state: "not_created" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(requester, { state: "not_created" }, 1, 20)).rows.map(r => r.id)).toContain(id)
         const read = await requests.read(creator, id)
         expect(read?.mayCreate).toBe(false)
         expect(read?.row.closeReason).toBe("The client filed it themselves")

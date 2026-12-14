@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "fs"
-import { TASK_REQUEST_STATES, taskRequestClose, taskRequestState, taskRequestStateOf } from "./task-request-values"
+import { TASK_REQUEST_STATES, taskRequestClose, taskRequestFiltersOf, taskRequestState, taskRequestStateOf } from "./task-request-values"
 
 // Task requests as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf, §7.50):
 // one list filtered by where a request stands, cards with who asked, when, the
@@ -22,6 +22,14 @@ describe("where a task request stands", () => {
         expect(taskRequestStateOf(undefined)).toBeUndefined()
     })
 
+    it("reads the list's filters from its address, leaving out what isn't one", () => {
+        expect(taskRequestFiltersOf({})).toEqual({ state: undefined, from: undefined, to: undefined, search: undefined })
+        expect(taskRequestFiltersOf({ state: "ready", from: "2026-12-01", to: "2026-12-14", search: "  Krones " }))
+            .toEqual({ state: "ready", from: "2026-12-01", to: "2026-12-14", search: "Krones" })
+        expect(taskRequestFiltersOf({ state: "nope", from: "1 Dec", search: "   " }))
+            .toEqual({ state: undefined, from: undefined, to: undefined, search: undefined })
+    })
+
     it("asks for a reason to close one", () => {
         expect(taskRequestClose.safeParse({ reason: " " }).success).toBe(false)
         expect(taskRequestClose.safeParse({ reason: "x".repeat(501) }).success).toBe(false)
@@ -35,8 +43,21 @@ describe("the task request screens follow the approved mockup", () => {
     const migration = readFileSync("prisma/migrations/20270326000000_task_request_not_created/migration.sql", "utf8")
 
     it("filters one list by state, counting what waits", () => {
-        expect(client).toContain("TASK_REQUEST_STATES.map(item =>")
+        expect(client).toContain("TASK_REQUEST_STATES.map(stateOption)")
         expect(client).toContain('item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0')
+    })
+
+    it("searches and filters by date like the other lists, with no tab per state (§7.55)", () => {
+        expect(client).toContain("<FilterBar")
+        expect(client).toContain("<SearchInput")
+        expect(client).toContain("<DateRangePicker")
+        expect(client).not.toContain("TabLinks")
+    })
+
+    it("tells whoever may review a new request that it's waiting (§7.55)", () => {
+        expect(service).toContain('holdersOf("task_requests.approve", "COMPANY")')
+        expect(service).toContain('"TASK_REQUEST_NEW"')
+        expect(service).toContain('"notice_task_request_new"')
     })
 
     it("shows who asked and when, the client or none yet, and the money on each card", () => {

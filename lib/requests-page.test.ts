@@ -100,7 +100,7 @@ describe("the Requests page", () => {
 
     it("keeps when it was asked on one line, its time not broken from its day (found in the browser)", () => {
         const client = readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8")
-        expect(client).toMatch(/<span className="ui-nowrap">\{r\.overtime \? permissionDay\(r\.overtime\.date, locale\)[\s\S]{0,200}: <SafeDate date=\{r\.asked\} locale=\{locale\} format="short" \/>\}<\/span>/)
+        expect(client).toMatch(/<span className="ui-nowrap">\{r\.overtime \? permissionDay\(r\.overtime\.date, locale\)[\s\S]{0,200}: <SafeDate date=\{r\.asked\} locale=\{locale\} format="short" weekday \/>\}<\/span>/)
     })
 
     it("offers the next step to whoever may decide it: Start, then Mark as done", async () => {
@@ -141,7 +141,8 @@ describe("day off on it (UI_PLAN.md §2.3, part 2c)", () => {
     it("reads as any request does: the kind of leave, which days and how many work days, who asked and its status", async () => {
         const html = await page({ rows: [leave()], kinds: ["internal", "dayOff"] })
         expect(html).toContain("regular_day_off")
-        expect(html).toContain("3 Nov 2026 – 5 Nov 2026")
+        // With their weekdays (LATER_CHANGES_PLAN.md §7.55).
+        expect(html).toContain("Tue, 3 Nov 2026 – Thu, 5 Nov 2026")
         expect(html).toContain("count_days_other")
         expect(html).toContain("Mona Adel")
         expect(html).toContain("ui-badge ui-badge-waiting")
@@ -589,7 +590,7 @@ describe("role requests on it (UI_PLAN.md §2.3, part 5b)", () => {
 
     it("as an acting role, says the day it was asked until, as the company's calendar has it (found by Codex on PR 138)", async () => {
         const html = await page({ rows: [request({ role: { ...facts, actingUntil: "2026-11-05" } })], kinds: ["role"] })
-        expect(html).toContain("requests_role_acting_label 5 Nov 2026")
+        expect(html).toContain("requests_role_acting_label Thu, 5 Nov 2026")
     })
 
     it("names a built-in role in the person's language", async () => {

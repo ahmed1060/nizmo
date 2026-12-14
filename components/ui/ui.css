@@ -6241,6 +6241,40 @@ a.ui-donut-row:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* Requests, folding open to show Requests and Task requests under it
+   (LATER_CHANGES_PLAN.md §7.55): a button drawn as an item, its caret
+   turning as it opens, and the two items set in under it. */
+.ui-side-folder-head {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ui-side-folder-head[data-here="true"] {
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+.ui-side-caret {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: transform 150ms ease-out;
+}
+.ui-side-count + .ui-side-caret {
+  margin-inline-start: 0;
+}
+.ui-side-folder-head[aria-expanded="true"] .ui-side-caret {
+  transform: rotate(180deg);
+}
+.ui-side-sub {
+  padding-inline-start: var(--space-4);
+}
+.ui-side-sub[hidden] {
+  display: none;
+}
 /* How many wait on this person under To review, at the end of Requests in
    the side bar (DESIGN.md §5.1). Its digits are heard with the item's name
    instead, so it's hidden from screen readers. The tab count's size
@@ -6371,6 +6405,10 @@ a.ui-donut-row:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .ui-side-bar,
   .ui-side-bar[data-open="true"] {
+    transition: none;
+  }
+  /* Requests' caret turns at once (§7.55). */
+  .ui-side-caret {
     transition: none;
   }
 }
