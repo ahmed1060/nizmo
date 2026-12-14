@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "When rating finished work, someone's part can now be excluded from rating. It's recorded as 0 of 0, doesn't count in their performance, and they're told. Undo exclusion puts the scale back before the ratings are saved.",
+        ar: "عند تقييم عمل منتهٍ يمكن الآن استبعاد تقييم أي شخص عليه. يُسجَّل ٠ من ٠ ولا يدخل في حساب الأداء، ويُرسل إشعار بذلك. وزر «التراجع عن الاستبعاد» يعيد سلّم التقييم قبل حفظ التقييمات.",
+    },
+    {
+        on: "2026-12-14",
         en: "Task requests are easier to follow: one list shows what waits for review, what's ready to create, and what was created, not created or rejected, with who asked, when, the client and the money. An approved request nobody will make a task for can be closed with a reason, and the person who asked is told.",
         ar: "أصبحت متابعة طلبات المهام أسهل: قائمة واحدة تعرض ما ينتظر المراجعة، وما هو جاهز للإنشاء، وما أُنشئ أو لم يُنشأ أو رُفض، مع صاحب الطلب وتاريخه والعميل والمبالغ. ويمكن إغلاق طلب موافَق عليه لن تُنشأ له مهمة مع ذكر السبب، ويُبلَّغ صاحب الطلب.",
     },

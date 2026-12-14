@@ -12,6 +12,9 @@ import { workCompletedIn } from "./rating.service"
 type AppraisalPerson = { id: string; companyId: string | null; teamLeaderId: string | null }
 const personName = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } as const
 
+/** Excluded from rating (§7.57): 0 of 0, out of a score and its count. */
+const counted = { excluded: false } as const
+
 function finished(companyId: string): Prisma.WorkRatingWhereInput {
     return { OR: [
         { task: { companyId, status: "COMPLETED" } },
@@ -64,14 +67,15 @@ export class AppraisalService {
             const unrated = { ...pending, ...(monthly ? { completedUnratedAt: period } : {}) }
             const unratedSelect = { id: true, title: true, completedUnratedAt: true, updatedAt: true } as const
             const unratedOrder = [{ completedUnratedAt: { sort: "desc" as const, nulls: "last" as const } }, { updatedAt: "desc" as const }]
-            const [tasks, obligations, unratedTasks, unratedObligations, recent, latestTasks, latestObligations] = await Promise.all([
-                prisma.workRating.aggregate({ where: { ...where, taskId: { not: null } }, _count: true, _sum: { points: true } }),
-                prisma.workRating.aggregate({ where: { ...where, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
+            const [tasks, obligations, excluded, unratedTasks, unratedObligations, recent, latestTasks, latestObligations] = await Promise.all([
+                prisma.workRating.aggregate({ where: { ...where, ...counted, taskId: { not: null } }, _count: true, _sum: { points: true } }),
+                prisma.workRating.aggregate({ where: { ...where, ...counted, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
+                prisma.workRating.count({ where: { ...where, excluded: true } }),
                 prisma.task.count({ where: unrated }),
                 prisma.obligation.count({ where: unrated }),
                 prisma.workRating.findMany({
                     where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 5,
-                    select: { id: true, points: true, createdAt: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
+                    select: { id: true, points: true, excluded: true, createdAt: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
                 }),
                 prisma.task.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
                 prisma.obligation.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
@@ -81,9 +85,9 @@ export class AppraisalService {
             return {
                 overall: appraisalScore(taskScore.points + obligationScore.points, taskScore.count + obligationScore.count),
                 tasks: taskScore, obligations: obligationScore, unrated: unratedTasks + unratedObligations,
-                unratedTasks, unratedObligations,
+                unratedTasks, unratedObligations, excluded,
                 recent: latestWork(
-                    recent.map(r => ({ id: r.id, points: r.points, at: r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "" })),
+                    recent.map(r => ({ id: r.id, points: r.points, excluded: r.excluded, at: r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "" })),
                     [...latestTasks, ...latestObligations].map(w => ({ id: w.id, title: w.title, at: w.completedUnratedAt ?? w.updatedAt })),
                 ),
             }
@@ -97,7 +101,7 @@ export class AppraisalService {
         const rows = await prisma.workRating.groupBy({
             by: ["userId"],
             where: {
-                ...finished(companyId), user: { AND: [people, { companyId }, notOwnerNow()] },
+                ...finished(companyId), ...counted, user: { AND: [people, { companyId }, notOwnerNow()] },
                 ...(period ? { AND: [workCompletedIn(period)] } : {}),
             },
             _count: true, _sum: { points: true },

@@ -4789,6 +4789,35 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.57 Excluding someone's work from rating (Approved, 14 December)
+
+The owner approved the mockup "Nizmo: استبعاد التقييم" on 14 December, after
+its reason field and its Rate later button were taken out, and asked for it
+to be built.
+
+- **On the rating card.** Under each person's scale there's an Exclude rating
+  button, with a line saying it's for work that shouldn't count for them.
+  Pressed, their score reads 0 / 0 with an Excluded badge, the 1 to 10 scale
+  is greyed out and can't be used, tags and the note are hidden, and the line
+  says it's recorded as 0 of 0 and doesn't count in their performance. The
+  same button then reads Undo exclusion and puts the scale back, empty. There
+  is no reason field. An excluded person counts as rated for Save ratings.
+- **Kept.** `WorkRating.excluded` (migration
+  `20270328000000_work_rating_excluded`). An excluded rating is kept as 0
+  points with no tags and no note; the table's checks allow 0 only when
+  excluded, and nothing else with it. Nothing is added to the person's
+  points.
+- **Shown after.** The work's page shows the person at 0 / 0 with a hatched
+  bar, the Excluded badge, "Doesn't count in [name]'s performance." and who
+  excluded it and when. The person is told their work was excluded from
+  rating and doesn't count in their performance.
+- **Performance.** Excluded ratings are left out of the appraisal score, the
+  month on Home, the employees list sorted by performance and Home's top 3,
+  both from the points and from the count. The appraisal card says how many
+  were excluded, and the latest work lists one as "Rating excluded · 0 / 0".
+- **Not changed.** The company's "Rating is optional" setting, and the Tasks
+  list, which shows no scores.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6169,3 +6198,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 - **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
+- **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.

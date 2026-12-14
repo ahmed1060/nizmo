@@ -50,6 +50,15 @@ describe("checking the ratings sent", () => {
         expect(checkRatings(["u1"], [{ userId: "u1", points: 9, tags: [], note: "  " }])).toEqual({ ok: true, ratings: [{ userId: "u1", points: 9, tags: [], note: null }] })
     })
 
+    it("keeps someone excluded from rating as 0 of 0, with no tags and no note, whatever else was sent (§7.57)", () => {
+        expect(checkRatings(on, [good, { userId: "u2", excluded: true, points: 4, tags: ["LATE"], note: "x" }])).toEqual({ ok: true, ratings: [
+            { userId: "u1", points: 8, tags: ["ON_TIME", "ACCURATE"], note: "Clean work." },
+            { userId: "u2", points: 0, tags: [], note: null, excluded: true },
+        ] })
+        // Excluded or not, everyone on it still needs one.
+        expect(checkRatings(on, [{ userId: "u2", excluded: true }])).toEqual({ ok: false, code: "RATINGS_NOT_EVERYONE" })
+    })
+
     it("refuses one missing, one twice, or someone not on it", () => {
         expect(checkRatings(on, [good])).toEqual({ ok: false, code: "RATINGS_NOT_EVERYONE" })
         expect(checkRatings(on, [good, good, low])).toEqual({ ok: false, code: "RATINGS_NOT_EVERYONE" })

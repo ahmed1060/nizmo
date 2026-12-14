@@ -611,6 +611,30 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect((await db.query(`SELECT "userId", "superAdminId" FROM "AuditLog" WHERE action = 'RATE_TASK' AND "entityId" = 'root'`)).rows).toEqual([{ userId: null, superAdminId: "sa" }])
         })
 
+        it("excluded from rating, is kept as 0 of 0, adds nothing, completes the work and is told as excluded (§7.57)", async () => {
+            await task("skip", ["e1", "e2"])
+            await Tasks.review("skip", ADMIN, { status: "APPROVED" })
+            const before = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            // Whatever else is sent with it, excluded is kept as 0 of 0, no tags, no note.
+            await Rating.rate("TASK", "skip", ADMIN, [good("e1", 9), { userId: "e2", excluded: true, points: 2, tags: ["LATE"], note: "ignored" }])
+            const after = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            expect(after).toEqual([before[0] + 9, before[1]])
+            expect(await taskOf("skip")).toMatchObject({ status: "COMPLETED" })
+            const ratings = (await db.query(`SELECT "userId", points, tags, note, excluded FROM "WorkRating" WHERE "taskId" = 'skip' ORDER BY "userId"`)).rows
+            expect(ratings).toEqual([
+                { userId: "e1", points: 9, tags: ["ON_TIME"], note: null, excluded: false },
+                { userId: "e2", points: 0, tags: [], note: null, excluded: true },
+            ])
+            const told = (await db.query(`SELECT "userId", "messageKey" AS key FROM "Notification" WHERE "relatedId" = 'skip' AND type = 'TASK_RATED' ORDER BY "userId"`)).rows
+            expect(told).toEqual([{ userId: "e1", key: "notice_task_rated" }, { userId: "e2", key: "notice_task_rating_excluded" }])
+            // The page shows it as excluded; Eman's month leaves it out.
+            const page = await Rating.pageFor("TASK", "skip", ADMIN.user)
+            expect(page?.ratings.find(r => r.userId === "e2")).toMatchObject({ points: 0, excluded: true })
+            expect(page?.ratings.find(r => r.userId === "e1")?.excluded).toBeUndefined()
+            const month = await Rating.monthFor("e2", "Africa/Cairo")
+            expect(month.recent.some(r => r.taskId === "skip")).toBe(false)
+        })
+
         it("is refused a rating not awaited, by someone who may not, or that leaves anyone out", async () => {
             await task("open", ["e1"], { status: "IN_PROGRESS" })
             expect(await refusal(Rating.rate("TASK", "open", ADMIN, [good("e1")]))).toBe("RATING_NOT_AWAITING")
@@ -957,6 +981,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await expect(insert(`('x6', 'pair', 'vat', 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
             await expect(insert(`('x7', NULL, NULL, 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
             await expect(insert(`('x8', 'pair', NULL, 'e1', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_taskId_userId_key/)
+            // Excluded (§7.57): 0 of 0 only, with no tags and no note; not excluded, never 0.
+            const excluded = (values: string) => db.query(`INSERT INTO "WorkRating"(id, "taskId", "obligationId", "userId", points, tags, note, excluded) VALUES ${values}`)
+            await expect(excluded(`('x11', 'pair', NULL, 'e3', 5, '{}', NULL, true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x12', 'pair', NULL, 'e3', 0, '{LATE}', NULL, true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x13', 'pair', NULL, 'e3', 0, '{}', 'Why', true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x14', 'pair', NULL, 'e3', 0, '{}', NULL, false)`)).rejects.toThrow(/WorkRating_points/)
+            await excluded(`('x15', 'pair', NULL, 'e3', 0, '{}', NULL, true)`)
+            await db.query(`DELETE FROM "WorkRating" WHERE id = 'x15'`)
             const rls = (await db.query(`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('WorkRating', 'RatingLater') ORDER BY relname`)).rows
             expect(rls).toEqual([{ relname: "RatingLater", relrowsecurity: true }, { relname: "WorkRating", relrowsecurity: true }])
         })

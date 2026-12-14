@@ -8284,6 +8284,38 @@ a.ui-notice:focus-visible {
 .ui-rating-segments[data-small] > span {
   block-size: 6px;
 }
+/* Excluded from rating (§7.57): 0 of 0 muted, the scale locked and faded, a hatched bar once sent. */
+.ui-rating-score[data-excluded] {
+  gap: var(--space-2);
+}
+.ui-rating-score[data-excluded] .ui-rating-points {
+  color: var(--muted);
+}
+.ui-rating-scale[data-excluded] {
+  opacity: 0.35;
+}
+.ui-rating-scale[data-excluded] .ui-rating-step {
+  opacity: 1;
+}
+.ui-rating-exclude {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-rating-exclude .ui-btn[aria-pressed="true"] {
+  border-color: var(--ink-2);
+  background: var(--status-neutral-bg);
+  color: var(--ink);
+}
+.ui-rating-segments-excluded {
+  display: inline-block;
+  inline-size: min(100%, 200px);
+  block-size: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, var(--status-neutral-bg) 0 6px, var(--panel) 6px 10px);
+}
 /* end of rating finished work */
 
 /* ── Expenses (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5, Expenses) ── */
