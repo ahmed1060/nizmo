@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [536],
+        en: "Pay back for task costs (\u00a77.42) brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): one row per person with their costs as notes, a hint under each way to pay, custody after paying back in a note that turns to the waiting tone when a balance goes below zero, and a button naming the count and the total. No data or permission change.",
+        ar: "مطابقة رد تكاليف المهام (§٧٫٤٢) للتصميم المعتمد: صف لكل شخص وتحته تكاليفه، وسطر تحت كل طريقة للرد، والعهدة بعد الرد في ملاحظة تتحول إلى لون الانتظار إذا نزل رصيد عن الصفر، وزر يذكر العدد والمجموع. لا تغيير في البيانات أو الصلاحيات.",
+    },
+    {
+        on: "2026-12-14",
         prs: [542],
         en: "Individual hand-ins (§7.52), two fixes after reviewing #538: a task transferred by one of its people records only that person's hand-in and waits for the others, instead of going to Pending confirmation as a whole; a transfer by someone not on the task still hands it in as it stands. Edit task shows in the task header beside Request resubmission while a round is open.",
         ar: "التسليم الفردي (§٧٫٥٢)، إصلاحان بعد مراجعة #٥٣٨: المهمة التي ينقلها أحد المكلّفين بها تسجّل تسليمه هو فقط وتنتظر الباقين، بدل أن تنتقل كلها إلى بانتظار التأكيد، ونقلها ممن ليس مكلّفًا بها يسلّمها كما هي كما كان. ويظهر زر تعديل المهمة في رأس الصفحة بجانب طلب إعادة التسليم أثناء جولة مفتوحة.",

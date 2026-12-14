@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "Paying back task costs is clearer: each person shows on one line with their costs under it, each way to pay says what it does, paying from custody shows what's left for each person and warns when it goes below zero, and the button says how many costs and how much.",
+        ar: "أصبح رد تكاليف المهام أوضح: يظهر كل شخص في سطر وتحته تكاليفه، وتوضح كل طريقة للرد ما تفعله، ويعرض الرد من العهدة ما يتبقى لكل شخص وينبّه إذا نزلت عن الصفر، ويذكر الزر عدد التكاليف ومبلغها.",
+    },
+    {
+        on: "2026-12-14",
         en: "Transferring a task you share with others now counts as your own submission: the task waits for the others to submit before it goes for review. Edit task stays at the top of the page while people are asked to resubmit.",
         ar: "نقل مهمة مشتركة مع آخرين يُحسب الآن تسليمًا منك أنت فقط، وتنتظر المهمة تسليم الباقين قبل أن تذهب للمراجعة. ويبقى زر تعديل المهمة أعلى الصفحة أثناء طلب إعادة التسليم.",
     },
