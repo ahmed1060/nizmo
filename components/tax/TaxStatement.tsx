@@ -57,7 +57,7 @@ export function TaxStatementPage({ statement, home }: { statement: TaxStatement;
                 title={t('tax_statement_title')}
                 subtitle={asOf ? t('statement_pdf_hint') : undefined}
                 action={<>
-                    {asOf && <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>}
+                    {asOf && <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()} data-works-offline>{t('doc_print')}</Button>}
                     <Button onClick={close}>{t('close')}</Button>
                 </>}
             />

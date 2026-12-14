@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Choice, Dialog, Field, TextInput } from '@/components/ui'
+import { Button, Choice, Dialog, Field, Row, Rows, TextInput } from '@/components/ui'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { custodyPartOf, type PayBackWay } from '@/lib/expenses'
 import { payslipMonthName } from '@/lib/expense-payslip'
+import { countOf } from '@/lib/plural'
 import type { CostFilters, TaskCostPaymentPreview as Preview, TaskCostPaymentScope } from '@/lib/task-cost-payment'
 import { moneyIn, refusalWords } from './shared'
 
@@ -64,14 +65,27 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
     const canUse = (way: PayBackWay) => preview?.offers.length === groups.size && groups.size > 0 && preview.offers.every(offer => offer.methods.includes(way))
     const cash = canUse('CASH')
     const part = first ? custodyPartOf(!cash || input === '' ? first.amount : input, first.amount) : null
+    // Each way says what it does under its name (the approved mockup,
+    // KwRyaaZ6ZfZ7yeWRRX5TAf).
+    const option = (value: PayBackWay) => ({ value, label: <span className="ui-choice-text">
+        {t(`expenses_pay_way_${value}`)}<span className="ui-hint">{t(`costs_pay_way_${value}_hint`)}</span>
+    </span> })
     const options = [
-        ...(cash ? [{ value: 'CASH' as const, label: t('expenses_pay_way_CASH') }] : []),
-        ...(canUse('CUSTODY') ? [{ value: 'CUSTODY' as const, label: t('expenses_pay_way_CUSTODY') }] : []),
-        ...(canUse('PAYSLIP') ? [{ value: 'PAYSLIP' as const, label: t('expenses_pay_way_PAYSLIP') }] : []),
+        ...(cash ? [option('CASH')] : []),
+        ...(canUse('CUSTODY') ? [option('CUSTODY')] : []),
+        ...(canUse('PAYSLIP') ? [option('PAYSLIP')] : []),
     ]
     const selected = way ?? options[0]?.value ?? 'CASH'
     const offered = options.some(option => option.value === selected)
     const ready = !failed && offered && !!preview?.digest && (selected !== 'CUSTODY' || !first || part !== null)
+    const afterCustody = [...groups.entries()].flatMap(([id, group]) => {
+        const running = preview?.offers.find(found => found.userId === id)?.running
+        return running == null ? [] : [{ id, name: group.recipient, after: running - (first ? part ?? 0 : group.amount) }]
+    })
+    const count = preview?.rows.length ?? 0
+    const confirm = selected === 'PAYSLIP' ? t('expenses_pay_confirm_payslip')
+        : count > 0 ? t('costs_pay_confirm_count').replace('{costs}', countOf(t, locale, count, 'task_costs')).replace('{amount}', money(total))
+        : t('expenses_pay_confirm')
     const reload = () => { setPreview(null); setFailed(false); retry(value => value + 1) }
 
     const record = async () => {
@@ -109,7 +123,7 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
         <Dialog open onClose={close} title={t('expenses_pay_back')} actions={<>
             <Button onClick={close} disabled={busy.running}>{t('cancel')}</Button>
             <Button variant="primary" busy={busy.running} disabled={!ready} onClick={() => { void busy.run('record', record) }}>
-                {t(selected === 'PAYSLIP' ? 'expenses_pay_confirm_payslip' : 'expenses_pay_confirm')}
+                {confirm}
             </Button>
         </>}>
             {note && <p className="ui-dialog-note" role="alert">{note}</p>}
@@ -121,28 +135,25 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
             {preview && <div className="ui-dialog-body">
                 {preview.unresolvedCount > 0 && <p className="ui-hint">{t('costs_pay_legacy_review')}</p>}
                 {groups.size === 0 ? <p>{t('costs_pay_no_items')}</p> : <>
+                    <Rows label={t('expenses_pay_back')}>
+                        {[...groups.entries()].map(([id, group]) => {
+                            const offer = preview.offers.find(found => found.userId === id)
+                            return <Row key={id} title={<bdi>{group.recipient}</bdi>}
+                                detail={countOf(t, locale, group.rows.length, 'task_costs')}
+                                note={[
+                                    ...group.rows.map(row => <span key={row.costId}>
+                                        {t('costs_pay_cost_line').replace('{amount}', money(row.amount)).split('{cost}').flatMap((piece, i) =>
+                                            i === 0 ? [piece] : [<bdi key={i}>{row.description ? `${row.title} (${row.description})` : row.title}</bdi>, piece])}
+                                    </span>),
+                                    selected === 'PAYSLIP' && offer?.payslip ? payslipMonthName(offer.payslip, locale) : null,
+                                ]}
+                                end={<strong className="ui-num">{money(group.amount)}</strong>} />
+                        })}
+                    </Rows>
                     <div className="ui-field">
                         <span className="ui-label">{t('costs_total_due')}</span>
                         <strong className="ui-num">{money(total)}</strong>
                     </div>
-                    {[...groups.entries()].map(([id, group]) => {
-                        const offer = preview.offers.find(found => found.userId === id)
-                        const deduction = first ? part ?? 0 : group.amount
-                        return <div className="ui-field" key={id}>
-                            <strong><bdi>{group.recipient}</bdi> · {money(group.amount)}</strong>
-                            <ul>
-                                {group.rows.map(row => <li key={row.costId}>
-                                    <bdi>{row.description ? `${row.title} · ${row.description}` : row.title}</bdi> · {money(row.amount)}
-                                </li>)}
-                            </ul>
-                            {selected === 'CUSTODY' && offer?.running != null && <span className="ui-hint">
-                                {t('advances_balance_after')} <strong>{money(offer.running - deduction)}</strong>
-                            </span>}
-                            {selected === 'PAYSLIP' && offer?.payslip && <span className="ui-hint">
-                                {payslipMonthName(offer.payslip, locale)}
-                            </span>}
-                        </div>
-                    })}
                     {options.length === 0 ? <p className="ui-hint" role="alert">{t('costs_pay_method_unavailable')}</p>
                     : <Choice<PayBackWay> name="task-cost-pay-way" legend={t('expenses_pay_how')}
                         value={selected} onChange={setWay} options={options}
@@ -157,6 +168,15 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
                     {selected === 'CUSTODY' && cash && first && part !== null && <p className="ui-hint">
                         {t('expenses_pay_rest_cash')} <strong>{money(total - part)}</strong>
                     </p>}
+                    {selected === 'CUSTODY' && afterCustody.length > 0 && <div className="ui-dialog-note" data-tone={afterCustody.some(row => row.after < 0) ? 'waiting' : undefined}>
+                        <p><strong>{t('costs_pay_custody_after')}</strong></p>
+                        <ul>{afterCustody.map(row => <li key={row.id}>
+                            <bdi>{row.name}</bdi>{': '}
+                            {row.after < 0
+                                ? t('costs_pay_below_zero').replace('{amount}', money(row.after)).replace('{owed}', money(-row.after))
+                                : money(row.after)}
+                        </li>)}</ul>
+                    </div>}
                 </>}
             </div>}
         </Dialog>
