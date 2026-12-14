@@ -27,7 +27,8 @@ trap 'rm -rf "${WORK:?}"' EXIT
 # A run that synced and then failed left what it replaced under pending/.
 # File it under its own run's day before this run adds its own, so a restore
 # still steps back through it.
-for d in $(dated_dirs mirror:pending); do
+STRANDED=$(dated_dirs mirror:pending)
+for d in $STRANDED; do
   [ "$d" = "$STAMP" ] || move_pending "$d"
 done
 

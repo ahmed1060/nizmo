@@ -10,13 +10,15 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 
 CUTOFF=$(TZ=Africa/Cairo date -d '7 days ago' +%Y-%m-%d_%H%M)
-for d in $(dated_dirs gdrive:daily); do
+DAILY=$(dated_dirs gdrive:daily)
+for d in $DAILY; do
   if [[ "$d" < "$CUTOFF" ]]; then echo "Removing daily/$d"; rclone purge "gdrive:daily/$d"; fi
 done
 
 keep_newest() {
-  local folder=$1 keep=$2 d
-  for d in $(dated_dirs "gdrive:$folder" | LC_ALL=C sort -r | tail -n +"$((keep + 1))"); do
+  local folder=$1 keep=$2 d dirs
+  dirs=$(dated_dirs "gdrive:$folder") || return 1
+  for d in $(printf '%s\n' "$dirs" | LC_ALL=C sort -r | tail -n +"$((keep + 1))"); do
     echo "Removing $folder/$d"
     rclone purge "gdrive:$folder/$d"
   done

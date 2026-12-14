@@ -32,15 +32,20 @@ LC_ALL=C sort -o "$WORK/want.txt" "$WORK/want.txt"
 
 if [ "$FOLDER" = daily ]; then
   rclone copy mirror:current "$OUT" --transfers 8 --fast-list
+  # A listing Drive fails to give stops the restore (list_dir): a day
+  # skipped here would leave the newer version of a file it changed.
+  DAILY=$(dated_dirs gdrive:daily)
+  PENDING=$(dated_dirs mirror:pending)
   {
-    for d in $(dated_dirs gdrive:daily);   do if [[ "$d" > "$STAMP" ]]; then echo "$d daily";   fi; done
-    for d in $(dated_dirs mirror:pending); do if [[ "$d" > "$STAMP" ]]; then echo "$d pending"; fi; done
+    for d in $DAILY;   do if [[ "$d" > "$STAMP" ]]; then echo "$d daily";   fi; done
+    for d in $PENDING; do if [[ "$d" > "$STAMP" ]]; then echo "$d pending"; fi; done
   } | LC_ALL=C sort -r > "$WORK/chain.txt"
   while read -r d kind; do
     if [ "$kind" = pending ]; then
       SRC="mirror:pending/$d"
     else
-      [ -n "$(rclone lsf --max-depth 1 "gdrive:daily/$d/assets-changes" 2>/dev/null | head -1)" ] || continue
+      CHANGES=$(list_dir --max-depth 1 "gdrive:daily/$d/assets-changes")
+      [ -n "$CHANGES" ] || continue
       SRC=$(crypt_at "gdrive:daily/$d/assets-changes")
     fi
     echo "Putting back what the run of $d replaced or deleted."

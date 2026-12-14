@@ -34,11 +34,31 @@ crypt_at() {
   printf ":crypt,remote='%s':" "$1"
 }
 
+# Lists one folder (rclone lsf, with the arguments given). A folder that isn't
+# there yet lists as empty. Any other failure fails the call, so a run never
+# reads "Drive didn't answer" as "no history" and restores the wrong version
+# of a file. Callers take the listing into a variable first: under set -e a
+# failure inside `for d in $(...)` would not stop the script.
+list_dir() {
+  local out rc=0 err
+  err=$(mktemp)
+  out=$(rclone lsf "$@" 2>"$err") || rc=$?
+  if [ "$rc" = 3 ]; then rm -f "$err"; return 0; fi # directory not found
+  if [ "$rc" != 0 ]; then
+    cat "$err" >&2; rm -f "$err"
+    echo "::error::Could not list ${*: -1} (rclone exit $rc)" >&2
+    return "$rc"
+  fi
+  rm -f "$err"
+  if [ -n "$out" ]; then printf '%s\n' "$out"; fi
+}
+
 # Moves what one run replaced or deleted out of the mirror, into its day.
 move_pending() {
-  local stamp=$1 enc
+  local stamp=$1 enc listed
   enc=$(enc_path "pending/$stamp")
-  if [ -n "$(rclone lsf -R --files-only "$MIRROR_ROOT/$enc" 2>/dev/null | head -1)" ]; then
+  listed=$(list_dir -R --files-only "$MIRROR_ROOT/$enc") || return 1
+  if [ -n "$listed" ]; then
     rclone move "$MIRROR_ROOT/$enc" "gdrive:daily/$stamp/assets-changes" \
       --delete-empty-src-dirs --fast-list --transfers 8
   fi
@@ -47,6 +67,7 @@ move_pending() {
 
 # The dated folders under one remote folder, oldest first.
 dated_dirs() {
-  { rclone lsf --dirs-only "$1" 2>/dev/null || true; } \
-    | sed 's#/$##' | { grep -E "$STAMP_RE" || true; } | LC_ALL=C sort
+  local listing
+  listing=$(list_dir --dirs-only "$1") || return 1
+  printf '%s\n' "$listing" | sed 's#/$##' | { grep -E "$STAMP_RE" || true; } | LC_ALL=C sort
 }
