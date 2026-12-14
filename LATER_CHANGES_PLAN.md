@@ -4789,6 +4789,35 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.59 Roles and access out of the app, and the side bar's foot (Decided, 14 December)
+
+The owner sets each client company's roles with it when the contract
+starts, and anything after that comes to the owner by mail or phone, so
+nobody used Roles and access. On 14 December the owner chose to take it out
+of the app altogether, and picked the side bar mock-up's E for the foot.
+
+- **What went.** The company's Roles and access page
+  (`/dashboard/roles-and-access`) and its side bar item, with its tabs:
+  asking the Super Admin to change a role, and answering access reviews.
+  `lib/roles-and-access.ts` and the page's own words went with them.
+- **What stayed.** Who may do what is decided as before: the permissions
+  (Assign roles, Answer access reviews and the rest), the checks on every
+  route and page, and the Super Admin's own Role change requests and
+  Access reviews pages. The routes the page called stay too, and still
+  check their permissions.
+- **Old links.** The Role requests page's old Changes and Reviews tabs open
+  the home page. A notice that names Roles and access (a reply to a role
+  change request, or an access review that opened) is a row with nowhere
+  to go on the bell's panel, rather than a page that isn't there. Its icon
+  is still the badge Roles and access had.
+- **Access reviews.** Switched on for a company by the Super Admin, a
+  review still opens on schedule and still tells whoever holds Answer
+  access reviews, but only the Super Admin can answer its lines now, from
+  their own page.
+- **The foot (E).** Settings folds open on Company settings and Saved
+  lists; About Nizmo, under it, holds What's new, the privacy policy and
+  the terms, with the version at its end (`DESIGN.md` §5.1).
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.

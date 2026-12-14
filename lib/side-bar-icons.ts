@@ -15,7 +15,6 @@ import {
     GearSixIcon,
     HandshakeIcon,
     HeartbeatIcon,
-    IdentificationBadgeIcon,
     ListChecksIcon,
     MagnifyingGlassIcon,
     MapPinIcon,
@@ -61,7 +60,6 @@ export const ITEM_ICONS: Record<SideBarItemKey, PhosphorIcon> = {
     payroll: ReceiptIcon,
     myPayslips: FileTextIcon,
     myCashAdvance: WalletIcon,
-    rolesAndAccess: IdentificationBadgeIcon,
     savedLists: ListChecksIcon,
     companySettings: GearSixIcon,
     // The Super Admin's.

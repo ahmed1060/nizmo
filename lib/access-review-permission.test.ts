@@ -1,9 +1,8 @@
 import { describe, it, expect } from "vitest"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { PERMISSIONS, CATALOGUE_VERSION } from "./permissions/catalogue"
 import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { sideBarFor, type SideBarViewer } from "./side-bar"
-import { rolesAndAccessTabs, rolesAndAccessTab } from "./roles-and-access"
 import { stripComments } from "./strip-comments"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -60,50 +59,23 @@ describe("given to the roles already there", () => {
     })
 })
 
-describe("Roles and access", () => {
+describe("Roles and access, taken out of the app (LATER_CHANGES_PLAN.md §7.59)", () => {
     const holds = (...permissions: string[]) => (p: string) => permissions.includes(p)
 
-    it("has a tab for each of the two the viewer holds", () => {
-        expect(rolesAndAccessTabs(holds("employees.assign_role", "employees.review_access"))).toEqual(["changes", "reviews"])
-        expect(rolesAndAccessTabs(holds("employees.assign_role"))).toEqual(["changes"])
-        expect(rolesAndAccessTabs(holds("employees.review_access"))).toEqual(["reviews"])
-        expect(rolesAndAccessTabs(holds("employees.request_role"))).toEqual([])
-    })
-
-    it("opens on the tab asked for where it's theirs, else their first", () => {
-        expect(rolesAndAccessTab("reviews", ["changes", "reviews"])).toBe("reviews")
-        expect(rolesAndAccessTab(undefined, ["changes", "reviews"])).toBe("changes")
-        expect(rolesAndAccessTab(undefined, ["reviews"])).toBe("reviews")
-        // A notice's link to Changes to roles, for someone with only reviews.
-        expect(rolesAndAccessTab("changes", ["reviews"])).toBe("reviews")
-        expect(rolesAndAccessTab("reviews", ["changes"])).toBe("changes")
-    })
-
-    it("is in the side bar for whoever holds either", () => {
-        const viewer = (...permissions: string[]): SideBarViewer => ({ superAdmin: false, can: holds(...permissions) as any, has: () => true, checkIn: false, companySettings: false, cashAdvances: false })
+    it("has no page and no item in the side bar, for anyone", () => {
+        expect(existsSync("app/(dashboard)/dashboard/roles-and-access")).toBe(false)
+        expect(existsSync("lib/roles-and-access.ts")).toBe(false)
+        const viewer = (...permissions: string[]): SideBarViewer => ({ superAdmin: false, can: holds(...permissions) as any, has: () => true, checkIn: false, companySettings: true, cashAdvances: false })
         const items = (v: SideBarViewer) => sideBarFor(v).flatMap(g => g.items)
-        expect(items(viewer("employees.review_access"))).toContain("rolesAndAccess")
-        expect(items(viewer("employees.assign_role"))).toContain("rolesAndAccess")
-        expect(items(viewer("employees.request_role"))).not.toContain("rolesAndAccess")
+        for (const p of ["employees.review_access", "employees.assign_role", "employees.request_role"]) {
+            expect(items(viewer(p)) as string[], p).not.toContain("rolesAndAccess")
+        }
     })
 
-    it("asks the page's tabs of the viewer's permissions, and shows only theirs", () => {
-        const page = read("app/(dashboard)/dashboard/roles-and-access/page.tsx")
-        expect(page).toContain("const tabs = rolesAndAccessTabs(p => can(viewer, p))")
-        expect(page).toContain(`if (accountRefusal(viewer) || viewer.role === "SUPER_ADMIN" || tabs.length === 0) return <AccessDenied />`)
-        expect(page).toContain("<RolesAndAccessClient tabs={tabs} tab={rolesAndAccessTab(tab, tabs)} highlight={highlight ?? null} />")
-        const client = read("app/(dashboard)/dashboard/roles-and-access/RolesAndAccessClient.tsx")
-        expect(client).toContain("tabs.includes('changes')")
-        expect(client).toContain("tabs.includes('reviews')")
-    })
-
-    it("says under its title what the tabs held are for", () => {
-        const client = read("app/(dashboard)/dashboard/roles-and-access/RolesAndAccessClient.tsx")
-        expect(client).toContain("const hint = tabs.length > 1 ? 'roles_access_hint' : tabs[0] === 'reviews' ? 'roles_access_hint_reviews' : 'roles_access_hint_changes'")
-        expect(client).toContain("subtitle={t(hint)}")
-        expect(en.roles_access_hint_changes).toBe("Ask the Super Admin to change a role.")
-        expect(en.roles_access_hint_reviews).toBe("Review who holds which.")
-        expect(ar.roles_access_hint_changes).toBe("يُرجى طلب تعديل أي دور من مدير النظام.")
-        expect(ar.roles_access_hint_reviews).toBe("مراجعة من يحمل كل دور.")
+    it("leaves who may answer access reviews and give roles as it was: only the page went", () => {
+        // The permissions themselves, and the Super Admin's own pages for both, stay.
+        expect(read("lib/services/access-review.service.ts")).toContain('holdersOf("employees.review_access")')
+        expect(existsSync("app/(dashboard)/dashboard/access-reviews/page.tsx")).toBe(true)
+        expect(existsSync("app/(dashboard)/dashboard/role-change-requests/page.tsx")).toBe(true)
     })
 })

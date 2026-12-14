@@ -711,18 +711,20 @@ describe("the old history page and links to it", () => {
         }
     })
 
-    it("send people from the Role requests page to role requests on the Requests page, and its other two tabs to Roles and access (part 5b)", () => {
+    it("send people from the Role requests page to role requests on the Requests page, and its other two tabs home, as Roles and access left the app (part 5b; LATER_CHANGES_PLAN.md §7.59)", () => {
         const old = readFileSync("app/(dashboard)/dashboard/role-requests/page.tsx", "utf8")
         expect(old).toContain("redirect(")
         expect(old).toContain("kind: 'role'")
-        expect(old).toContain("`/dashboard/roles-and-access?${")
+        expect(old).toContain("if (tab === 'changes' || tab === 'reviews') redirect('/dashboard')")
+        expect(old).not.toContain("redirect(`/dashboard/roles-and-access")
         expect(old).toContain("highlight")
     })
 
     it("are a role request's notices, and the Role field's waiting one, on the Requests page (part 5b)", () => {
         // The profile's role field, and its details, since part 4 of a person's profile (PR 194).
         expect(readFileSync("components/profile/RoleFields.tsx", "utf8")).toContain("href={`/dashboard/requests?kind=role&highlight=${encodeURIComponent(request.id)}`}")
-        // Asking the Super Admin to change a role, and access reviews, on their own page.
+        // Asking the Super Admin to change a role, and access reviews: their notices still name Roles and
+        // access, which the bell shows as rows with nowhere to go since the page left the app (§7.59).
         expect(readFileSync("lib/services/role-change-request.service.ts", "utf8")).toContain("`/dashboard/roles-and-access?tab=changes&highlight=${id}`")
         expect(readFileSync("lib/services/access-review.service.ts", "utf8")).toContain("`/dashboard/roles-and-access?tab=reviews&highlight=${review.id}`")
         for (const f of ["components/profile/RoleFields.tsx", "lib/services/role-request.service.ts", "lib/services/role-change-request.service.ts", "lib/services/access-review.service.ts"]) {

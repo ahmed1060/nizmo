@@ -28,9 +28,9 @@ describe("the side bar", () => {
             "people: employees, attendance, requests",
             "money: costs, payroll",
             "me: myPayslips",
-            // The saved lists, for whoever manages them (CLIENTS_PLAN.md §5.6), and Roles and
-            // access beside Company Settings, for whoever gives roles (decided on 2026-10-31).
-            "bottom: companySettings, rolesAndAccess, savedLists",
+            // The saved lists, for whoever manages them (CLIENTS_PLAN.md §5.6). Roles and access
+            // was between them until it left the app (LATER_CHANGES_PLAN.md §7.59).
+            "bottom: companySettings, savedLists",
         ])
     })
 
@@ -43,14 +43,14 @@ describe("the side bar", () => {
         expect(Object.keys(PAGES)).not.toContain("profileRequests")
     })
 
-    it("offers Roles and access to whoever gives roles or answers access reviews, not whoever only asks for them, nor the Super Admin (part 5b)", () => {
+    it("offers Roles and access to nobody: it left the app (LATER_CHANGES_PLAN.md §7.59)", () => {
         const asks = (permission: string) => ({ ...viewer("EMPLOYEE"), can: (p: string) => p === permission })
-        expect(shape(asks("employees.assign_role")).join(" ")).toContain("rolesAndAccess")
-        // Answering access reviews, a permission of its own (LATER_CHANGES_PLAN.md §7.15, PR 439).
-        expect(shape(asks("employees.review_access")).join(" ")).toContain("rolesAndAccess")
-        expect(shape(asks("employees.request_role")).join(" ")).not.toContain("rolesAndAccess")
+        for (const p of ["employees.assign_role", "employees.review_access", "employees.request_role"]) {
+            expect(shape(asks(p)).join(" "), p).not.toContain("rolesAndAccess")
+        }
         expect(shape(viewer("SUPER_ADMIN")).join(" ")).not.toContain("rolesAndAccess")
-        expect(PAGES.rolesAndAccess.href).toBe("/dashboard/roles-and-access")
+        expect(Object.keys(PAGES)).not.toContain("rolesAndAccess")
+        expect(Object.values(PAGES).map(p => p.href)).not.toContain("/dashboard/roles-and-access")
     })
 
     it("puts My cash advance under Me, only where the company uses cash advances (CLIENTS_PLAN.md §7.5)", () => {
@@ -118,7 +118,7 @@ describe("the side bar", () => {
             "people: employees, requests",
             "money: costs",
             "me: myCashAdvance",
-            "bottom: companySettings, rolesAndAccess, savedLists",
+            "bottom: companySettings, savedLists",
         ])
         // HR alone: no tasks, clients, records, costs or saved lists, so no Work, Clients or Money.
         const management = ["TASKS", "OBLIGATIONS", "RECORDS", "CLIENTS", "COSTS"]
@@ -127,7 +127,7 @@ describe("the side bar", () => {
             "people: employees, requests",
             "money: payroll",
             "me: myPayslips",
-            "bottom: companySettings, rolesAndAccess",
+            "bottom: companySettings",
         ])
         // Nobody's role puts it back: an employee's Attendance, and a Team Leader's.
         for (const role of ["EMPLOYEE", "TEAM_LEADER", "ADMIN"]) {

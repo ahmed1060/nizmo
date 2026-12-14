@@ -91,9 +91,11 @@ describe("What's new", () => {
 })
 
 describe("where it's shown", () => {
-    it("at the bottom of the side bar, under the legal links, and under the sign-in box", () => {
+    it("at the bottom of the side bar, on About Nizmo (LATER_CHANGES_PLAN.md §7.59), and under the sign-in box", () => {
         const side = readFileSync("components/SideBar.tsx", "utf8")
-        expect(side.indexOf("<VersionLabel")).toBeGreaterThan(side.indexOf("terms_of_service"))
+        expect(side).toContain("<SideBarAbout ruled={pinned.length === 0} />")
+        expect(side.indexOf("<SideBarAbout")).toBeGreaterThan(side.indexOf("</nav>"))
+        expect(readFileSync("components/SideBarAbout.tsx", "utf8")).toContain("<VersionLabel render={v => <About {...v} ruled={ruled} />} />")
         const signIn = readFileSync("components/sign-in/SignInScreen.tsx", "utf8")
         expect(signIn.indexOf("<VersionLabel")).toBeGreaterThan(signIn.indexOf("ui-signin-card"))
     })
