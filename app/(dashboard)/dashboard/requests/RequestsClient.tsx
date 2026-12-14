@@ -364,7 +364,7 @@ export default function RequestsClient({
             { label: t('salary_advance_first_label'), value: t('salary_advance_month_payroll').replace('{month}', payrollMonthName(locale, a.first)) },
             { label: t('salary_advance_detail_each'), value: egp(each) },
             ...(last !== each ? [{ label: t('salary_advance_detail_last'), value: egp(last) }] : []),
-            { label: t('salary_advance_detail_agreed'), value: <SafeDate date={a.consentedAt} locale={locale} /> },
+            { label: t('salary_advance_detail_agreed'), value: <SafeDate date={a.consentedAt} locale={locale} weekday /> },
             ...(over.length ? [{ label: t('salary_advance_detail_over'), value: over.join(locale === 'ar' ? '، ' : ', ') }] : []),
             ...(a.payMethod ? [{ label: t('salary_advance_detail_paid'), value: t(`salary_advance_pay_${a.payMethod}`) }] : []),
             ...(a.asked ? [{

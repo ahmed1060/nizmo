@@ -103,6 +103,13 @@ describe("the Requests page", () => {
         expect(client).toMatch(/<span className="ui-nowrap">\{r\.overtime \? permissionDay\(r\.overtime\.date, locale\)[\s\S]{0,200}: <SafeDate date=\{r\.asked\} locale=\{locale\} format="short" weekday \/>\}<\/span>/)
     })
 
+    it("shows every date on the page with its weekday, a salary advance's agreed day too (§7.55)", () => {
+        const client = readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8")
+        const dates = client.match(/<SafeDate [^>]*\/>/g) ?? []
+        expect(dates.length).toBeGreaterThan(0)
+        for (const date of dates) expect(date).toMatch(/\bweekday\b/)
+    })
+
     it("offers the next step to whoever may decide it: Start, then Mark as done", async () => {
         expect(await page()).not.toContain("requests_start")
         expect(await page({ rows: [row({ mayDecide: true })] })).toMatch(/<button[^>]*>.*requests_start/)

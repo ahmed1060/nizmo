@@ -66,6 +66,13 @@ describe("the task request screens follow the approved mockup", () => {
         expect(client).toContain('t("task_request_money")')
     })
 
+    it("shows the day it was sent, with its weekday, on the card and on the screen a reviewer decides on (§7.55)", () => {
+        expect(client).toContain("const day = dayWithWeekday(row.day, locale)")
+        expect(client).toContain('{request && <Details items={[{ label: t("requested_on"), value: dayWithWeekday(request.day, locale) }]} />}')
+        const screen = readFileSync("app/(dashboard)/dashboard/requests/task-requests/[id]/page.tsx", "utf8")
+        expect(screen).toContain("day: calendarDateStr(row.createdAt)")
+    })
+
     it("reviews with the requester named, a reason to reject, and what happens after approving", () => {
         expect(client).toContain('t("task_request_review_hint").replace("{name}"')
         expect(client).toContain('"task_request_reject_with_reason"')

@@ -28,6 +28,8 @@ type ClientOption = { id: string; name: string; nameAr: string | null }
 type Values = TaskRequestFields & { clientName: string | null; clientNameAr: string | null }
 type TaskRequest = Values & {
     id: string; state: TaskRequestState; taskId: string | null; mayCreate: boolean; mayDecide: boolean
+    /** The day it was sent, "2026-12-17", shown with its weekday to whoever reviews it (§7.55). */
+    day: string
     requester: PersonNames; original: Values | null; rejectionReason: string | null; closeReason: string | null
 }
 
@@ -291,6 +293,8 @@ export function TaskRequestScreen({ clients, request, mine = [] }: { clients: Cl
             subtitle={!request ? t("task_request_new_hint") : deciding ? t("task_request_review_hint").replace("{name}", personName(request.requester, locale)) : request.title}
             back={{ href: BASE, label: t("task_requests") }} action={request && <StateBadge state={request.state} />} />
         <Card>
+            {/* When it was sent, with its weekday, so a reviewer sees which day it was before deciding (§7.55). */}
+            {request && <Details items={[{ label: t("requested_on"), value: dayWithWeekday(request.day, locale) }]} />}
             {!request || request.mayDecide ? <TaskRequestForm key={request?.id ?? "new"} clients={clients} request={request} />
                 : <ValueDetails data={request} />}
             {request?.rejectionReason && <Details items={[{ label: t("task_request_rejection_reason"), value: request.rejectionReason }]} />}
