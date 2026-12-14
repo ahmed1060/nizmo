@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-14",
+        en: "Task requests are easier to follow: one list shows what waits for review, what's ready to create, and what was created, not created or rejected, with who asked, when, the client and the money. An approved request nobody will make a task for can be closed with a reason, and the person who asked is told.",
+        ar: "أصبحت متابعة طلبات المهام أسهل: قائمة واحدة تعرض ما ينتظر المراجعة، وما هو جاهز للإنشاء، وما أُنشئ أو لم يُنشأ أو رُفض، مع صاحب الطلب وتاريخه والعميل والمبالغ. ويمكن إغلاق طلب موافَق عليه لن تُنشأ له مهمة مع ذكر السبب، ويُبلَّغ صاحب الطلب.",
+    },
+    {
         on: "2026-12-12",
         en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
         ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",

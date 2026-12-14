@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest"
+import { readFileSync } from "fs"
+import { TASK_REQUEST_STATES, taskRequestClose, taskRequestState, taskRequestStateOf } from "./task-request-values"
+
+// Task requests as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf, §7.50):
+// one list filtered by where a request stands, cards with who asked, when, the
+// client and the money, a review page, and closing a request nobody will make.
+describe("where a task request stands", () => {
+    const at = new Date("2026-12-10T10:00:00Z")
+
+    it("reads each state from the row", () => {
+        expect(taskRequestState({ status: "PENDING", taskCreatedAt: null, closedAt: null })).toBe("waiting")
+        expect(taskRequestState({ status: "REJECTED", taskCreatedAt: null, closedAt: null })).toBe("rejected")
+        expect(taskRequestState({ status: "APPROVED", taskCreatedAt: null, closedAt: null })).toBe("ready")
+        expect(taskRequestState({ status: "APPROVED", taskCreatedAt: at, closedAt: null })).toBe("created")
+        expect(taskRequestState({ status: "APPROVED", taskCreatedAt: null, closedAt: at })).toBe("not_created")
+    })
+
+    it("takes only a known state from the address", () => {
+        for (const state of TASK_REQUEST_STATES) expect(taskRequestStateOf(state)).toBe(state)
+        expect(taskRequestStateOf("review")).toBeUndefined()
+        expect(taskRequestStateOf(undefined)).toBeUndefined()
+    })
+
+    it("asks for a reason to close one", () => {
+        expect(taskRequestClose.safeParse({ reason: " " }).success).toBe(false)
+        expect(taskRequestClose.safeParse({ reason: "x".repeat(501) }).success).toBe(false)
+        expect(taskRequestClose.parse({ reason: " Filed by the client " })).toEqual({ reason: "Filed by the client" })
+    })
+})
+
+describe("the task request screens follow the approved mockup", () => {
+    const client = readFileSync("app/(dashboard)/dashboard/requests/task-requests/TaskRequestsClient.tsx", "utf8")
+    const service = readFileSync("lib/services/task-request.service.ts", "utf8")
+    const migration = readFileSync("prisma/migrations/20270326000000_task_request_not_created/migration.sql", "utf8")
+
+    it("filters one list by state, counting what waits", () => {
+        expect(client).toContain("TASK_REQUEST_STATES.map(item =>")
+        expect(client).toContain('item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0')
+    })
+
+    it("shows who asked and when, the client or none yet, and the money on each card", () => {
+        expect(client).toContain('t("task_request_from")')
+        expect(client).toContain('t("task_request_no_client_yet")')
+        expect(client).toContain('t("task_request_money")')
+    })
+
+    it("reviews with the requester named, a reason to reject, and what happens after approving", () => {
+        expect(client).toContain('t("task_request_review_hint").replace("{name}"')
+        expect(client).toContain('"task_request_reject_with_reason"')
+        expect(client).toContain('t("task_request_after_body")')
+    })
+
+    it("closes an approved request with a reason only while no task is made, and tells whoever asked", () => {
+        expect(client).toContain("{request?.mayCreate && <CloseRequest")
+        expect(service).toContain("mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt")
+        expect(service).toContain('"notice_task_request_not_created"')
+        expect(migration).toContain('"closedAt" IS NULL OR ("status" = \'APPROVED\' AND "taskCreatedAt" IS NULL AND "closeReason" IS NOT NULL)')
+    })
+
+    it("lists the asker's own requests under the form", () => {
+        expect(client).toContain('<Section title={t("task_request_yours")}>')
+    })
+})

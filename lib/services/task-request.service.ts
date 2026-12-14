@@ -3,7 +3,8 @@ import { sessionHasModule } from "@/lib/features/require"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { teamMemberWhere } from "@/lib/team-scope"
-import { taskRequestFields, type TaskRequestDecision, type TaskRequestFields } from "@/lib/task-request-values"
+import { calendarDateStr } from "@/lib/time"
+import { taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
@@ -12,7 +13,6 @@ const include = { requester: { select: requester }, client: { select: clientName
 type RequestRow = Prisma.TaskRequestGetPayload<{ include: typeof include }>
 type Viewer = Actor & { featureAccess?: unknown }
 type Target = Pick<RequestRow, "companyId" | "requesterId" | "requester">
-type TaskRequestQueue = import("@/lib/task-request-values").TaskRequestQueue
 
 function scopeTarget(row: Target) {
     return { companyId: row.companyId, userId: row.requesterId, teamLeaderId: row.requester.teamLeaderId }
@@ -67,28 +67,81 @@ export async function lockTaskRequest(tx: Prisma.TransactionClient, id: string) 
     return tx.taskRequest.findUnique({ where: { id }, include })
 }
 
+/**
+ * What a viewer may see: their own requests, those they may review, and the
+ * approved ones they may make a task for, as read() lets them open each.
+ */
+function viewerWhere(viewer: Viewer): Prisma.TaskRequestWhereInput | null {
+    if (!sessionHasModule({ user: viewer }, "TASKS")) return null
+    const review = scopeWhere(viewer, "task_requests.approve")
+    const create = scopeWhere(viewer, "tasks.create")
+    const parts: Prisma.TaskRequestWhereInput[] = [
+        ...(viewer.companyId && viewer.id ? [{ companyId: viewer.companyId, requesterId: viewer.id }] : []),
+        ...(review ? [review] : []),
+        ...(create ? [{ AND: [create, { status: "APPROVED" as const }] }] : []),
+    ]
+    return parts.length ? { OR: parts } : null
+}
+
+const STATE_WHERE: Record<TaskRequestState, Prisma.TaskRequestWhereInput> = {
+    waiting: { status: "PENDING" },
+    rejected: { status: "REJECTED" },
+    ready: { status: "APPROVED", taskCreatedAt: null, closedAt: null },
+    created: { status: "APPROVED", taskCreatedAt: { not: null } },
+    not_created: { status: "APPROVED", closedAt: { not: null } },
+}
+
+const listed = {
+    id: true, title: true, status: true, taskCreatedAt: true, closedAt: true, createdAt: true, rejectionReason: true,
+    closeReason: true, clientName: true, clientNameAr: true, fees: true, expectedCost: true, requester: { select: requester },
+} as const
+type ListedRow = Prisma.TaskRequestGetPayload<{ select: typeof listed }>
+
+/** A listed request as its card shows it: where it stands, the day it was sent, its client and money, and any reason. */
+export function taskRequestRow(row: ListedRow) {
+    const state = taskRequestState(row)
+    return {
+        id: row.id, title: row.title, state, day: calendarDateStr(row.createdAt), requester: row.requester,
+        clientName: row.clientName, clientNameAr: row.clientNameAr, fees: Number(row.fees), expectedCost: Number(row.expectedCost),
+        reason: state === "rejected" ? row.rejectionReason : state === "not_created" ? row.closeReason : null,
+    }
+}
+export type TaskRequestRow = ReturnType<typeof taskRequestRow>
+
 export const TaskRequestService = {
-    queues(viewer: Viewer) {
-        return { mine: sessionHasModule({ user: viewer }, "TASKS") && !!viewer.companyId && !!viewer.id, review: !!scopeWhere(viewer, "task_requests.approve"), create: !!scopeWhere(viewer, "tasks.create") }
+    /** Whether the list has anything the viewer may see: their own requests, or those they review or make tasks for. */
+    mayOpen(viewer: Viewer) {
+        return viewerWhere(viewer) !== null
     },
 
-    async list(viewer: Viewer, queue: TaskRequestQueue, page: number, limit: number, done: boolean, companyId?: string) {
-        if (!sessionHasModule({ user: viewer }, "TASKS")) return { rows: [], total: 0 }
-        const scope = queue === "mine"
-            ? viewer.companyId && viewer.id ? { companyId: viewer.companyId, requesterId: viewer.id } : null
-            : scopeWhere(viewer, queue === "review" ? "task_requests.approve" : "tasks.create")
-        if (!scope) return { rows: [], total: 0 }
-        const stage: Prisma.TaskRequestWhereInput = queue === "create" ? { status: "APPROVED", taskCreatedAt: null }
-            : queue === "review" ? { status: done ? { not: "PENDING" } : "PENDING" } : {}
-        const where = { AND: [scope, stage, viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}] }
-        const [rows, total] = await Promise.all([
+    /** Which list opens first: what the viewer reviews, then what they make, then their own. */
+    firstState(viewer: Viewer): TaskRequestState {
+        return scopeWhere(viewer, "task_requests.approve") ? "waiting" : scopeWhere(viewer, "tasks.create") ? "ready" : "waiting"
+    },
+
+    async list(viewer: Viewer, state: TaskRequestState, page: number, limit: number, companyId?: string) {
+        const scope = viewerWhere(viewer)
+        if (!scope) return { rows: [], total: 0, counts: { waiting: 0, ready: 0 } }
+        const picked = viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}
+        const where = { AND: [scope, picked, STATE_WHERE[state]] }
+        const [rows, total, waiting, ready] = await Promise.all([
             prisma.taskRequest.findMany({
-                where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit,
-                select: { id: true, title: true, status: true, taskCreatedAt: true, requester: { select: requester } },
+                where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: listed,
             }),
             prisma.taskRequest.count({ where }),
+            prisma.taskRequest.count({ where: { AND: [scope, picked, STATE_WHERE.waiting] } }),
+            prisma.taskRequest.count({ where: { AND: [scope, picked, STATE_WHERE.ready] } }),
         ])
-        return { rows, total }
+        return { rows, total, counts: { waiting, ready } }
+    },
+
+    /** The viewer's own newest requests, under the form that sends a new one. */
+    mine(viewer: Viewer, take = 10) {
+        if (!sessionHasModule({ user: viewer }, "TASKS") || !viewer.companyId || !viewer.id) return Promise.resolve([])
+        return prisma.taskRequest.findMany({
+            where: { companyId: viewer.companyId, requesterId: viewer.id },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: listed,
+        })
     },
 
     async read(viewer: Viewer, id: string) {
@@ -97,7 +150,7 @@ export const TaskRequestService = {
         const mayDecide = mayReview(viewer, row)
         const canCreate = row.status === "APPROVED" && mayMakeRequestedTask(viewer, row)
         if (!(viewer.id === row.requesterId && viewer.companyId === row.companyId) && !mayDecide && !canCreate) return null
-        return { row, mayDecide: mayDecide && row.status === "PENDING", mayCreate: canCreate && !row.taskCreatedAt }
+        return { row, mayDecide: mayDecide && row.status === "PENDING", mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt }
     },
 
     clients(viewer: Viewer, companyId: string, forReview = false) {
@@ -134,6 +187,20 @@ export const TaskRequestService = {
             return { id }
         })
     },
+}
+
+/** Closing an approved request nobody will make a task for, with a reason; the person who asked is told. */
+export async function closeTaskRequest(viewer: Viewer, id: string, reason: string) {
+    return prisma.$transaction(async tx => {
+        const row = await lockTaskRequest(tx, id)
+        if (!row || !mayMakeRequestedTask(viewer, row) || row.status !== "APPROVED") throw new Error("TASK_REQUEST_NOT_FOUND")
+        if (row.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
+        if (row.closedAt) throw new Error("TASK_REQUEST_CLOSED")
+        await tx.taskRequest.update({ where: { id }, data: { closedAt: new Date(), closedById: viewer.id, closeReason: reason } })
+        await NotificationService.notify(row.requesterId, "TASK_REQUEST_UPDATED",
+            { key: "notice_task_request_not_created", params: { title: row.title, reason } }, id, tx)
+        return { id }
+    })
 }
 
 /** Only the requested fields enter the normal task form. */

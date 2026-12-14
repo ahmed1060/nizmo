@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [544],
+        en: "Task requests (§7.50) built to the approved mockup: the list is filtered by state, with counts for Waiting for review and Ready to create. A migration (20270326000000_task_request_not_created) adds closedAt, closedById and closeReason, so whoever holds Create tasks for a request can close an approved one as Not created with a reason; a check keeps a closed request without a task.",
+        ar: "طلبات المهام (§٧٫٥٠) بُنيت وفق التصميم المعتمد: القائمة تُصفّى حسب الحالة، مع عدد ما ينتظر المراجعة وما هو جاهز للإنشاء. ويضيف ترحيلٌ جديد حقولًا لتاريخ الإغلاق ومن أغلق وسببه، ليتمكن من يملك إنشاء المهام للطلب من إغلاق طلب موافَق عليه دون إنشاء مهمة مع ذكر السبب؛ ويمنع قيدٌ في قاعدة البيانات وجود مهمة لطلب مغلق.",
+    },
+    {
+        on: "2026-12-14",
         prs: [541],
         en: "Backups (§7.54) keep an encrypted mirror of uploaded files in Google Drive and download only what changed. Each run gets a dated folder under daily; Sundays, the 1st and Force backup also get a full copy, filed under weekly, monthly and the new Manual folder. Restore picks a date and rebuilds the files as they were then. The backup workflow stays off until 22 December.",
         ar: "النسخ الاحتياطي (§٧٫٥٤) يحتفظ بنسخة مشفّرة من الملفات المرفوعة في Google Drive ولا ينزّل إلا ما تغيّر. لكل تشغيل مجلد بتاريخه في daily، ويوم الأحد وأول الشهر وزر النسخ اليدوي يأخذون نسخة كاملة في weekly وmonthly ومجلد يدوي الجديد. والاستعادة تختار تاريخًا وتعيد الملفات كما كانت فيه. يبقى سير عمل النسخ متوقفًا حتى ٢٢ ديسمبر.",

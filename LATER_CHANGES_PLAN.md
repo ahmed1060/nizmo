@@ -4595,8 +4595,17 @@ a task takes their place. Existing General requests stay readable.
   as anyone could send a General request before. Approve task requests goes
   to the built-in Admin role only, for the whole company; the owner gives it
   to any other role in the role editor.
-- **Mockup:** the Task requests pages were built without one; they're on the
-  list for the mockup review once the plan is done.
+- **Mockup:** approved on canvas KwRyaaZ6ZfZ7yeWRRX5TAf and built to it
+  (14 December). One list filtered by where a request stands: Waiting for
+  review and Ready to create, each with its count, then Created, Not created
+  and Rejected. Each card shows who asked and when, the client or "No client
+  yet", and the fees and expected cost. Reviewing names the person who asked,
+  puts the client and the money side by side, rejects with a reason, and says
+  what happens after approving. Asking shows the person's own requests under
+  the form, with any reason.
+- **Not created:** whoever may make the task can close an approved request
+  that no task will come of, with a reason; the person who asked is told, and
+  no task can be made from it after.
 
 ### 7.51 Cash accounts and Hold custody (Decided)
 
@@ -6137,3 +6146,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
+- **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.

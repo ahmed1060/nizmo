@@ -727,6 +727,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": notHere("return <TaskRequestList"),
             "PATCH /api/requests/task-requests/[x]": notHere("return <TaskRequestList"),
+            "POST /api/requests/task-requests/[x]/close": notHere("return <TaskRequestList"),
         },
     },
     "requests/task-requests/new": {
@@ -734,7 +735,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": needs("task_requests.create"),
-            "PATCH /api/requests/task-requests/[x]": notHere('<TaskRequestScreen clients={await TaskRequestService.clients(viewer, viewer.companyId!)} />'),
+            "PATCH /api/requests/task-requests/[x]": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
+            "POST /api/requests/task-requests/[x]/close": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
         },
     },
     "requests/task-requests/[id]": {
@@ -746,6 +748,11 @@ const SCREENS: Record<string, Screen> = {
                 { in: "lib/services/task-request.service.ts", code: 'can(viewer, "task_requests.approve", scopeTarget(row))' },
                 { in: "lib/services/task-request.service.ts", code: 'mayDecide: mayDecide && row.status === "PENDING"' },
                 'request.mayDecide ? <TaskRequestForm'),
+            // Closing as Not created, for whoever may make the task, while none is made (§7.50 mockup).
+            "POST /api/requests/task-requests/[x]/close": when("tasks.create",
+                { in: "lib/services/task-request.service.ts", code: 'can(viewer, "tasks.create", scopeTarget(row))' },
+                { in: "lib/services/task-request.service.ts", code: "mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt" },
+                "{request?.mayCreate && <CloseRequest"),
         },
     },
     "tasks/new": {

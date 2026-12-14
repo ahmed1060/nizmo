@@ -2,55 +2,68 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { TrayIcon } from "@phosphor-icons/react/ssr"
-import { Button, ButtonLink, Card, Details, EmptyState, Field, Page, PageHeader, Row, Rows, Select, StatusBadge, TabLinks, TextArea, TextInput } from "@/components/ui"
+import { InfoIcon, TrayIcon } from "@phosphor-icons/react/ssr"
+import { Button, ButtonLink, Card, Details, EmptyState, Field, FormNote, Page, PageHeader, Row, Rows, Section, Select, StatusBadge, TabLinks, TextArea, TextInput } from "@/components/ui"
 import { useLive } from "@/components/LiveUpdates"
 import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
 import { useToast } from "@/context/ToastContext"
+import { dayText } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
-import { MAX_TASK_REFERENCE_AMOUNT, taskReferenceMoney, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestQueue } from "@/lib/task-request-values"
+import type { TaskRequestRow } from "@/lib/services/task-request.service"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
-const QUEUE_LABELS = { mine: "requests_tab_mine", review: "requests_tab_review", create: "task_requests_ready" } as const
-const REQUEST_STATUS = {
-    PENDING: { label: "status_pending", tone: "waiting" },
-    APPROVED: { label: "status_approved", tone: "good" },
-    REJECTED: { label: "status_rejected", tone: "problem" },
+/** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
+const STATE = {
+    waiting: { label: "task_request_state_waiting", tone: "waiting" },
+    ready: { label: "task_request_state_ready", tone: "progress" },
+    created: { label: "task_request_state_created", tone: "good" },
+    not_created: { label: "task_request_state_not_created", tone: "neutral" },
+    rejected: { label: "task_request_state_rejected", tone: "problem" },
 } as const
-type Status = keyof typeof REQUEST_STATUS
 type ClientOption = { id: string; name: string; nameAr: string | null }
 type Values = TaskRequestFields & { clientName: string | null; clientNameAr: string | null }
 type TaskRequest = Values & {
-    id: string; status: Status; taskCreated: boolean; taskId: string | null; mayCreate: boolean; mayDecide: boolean
-    original: Values | null; rejectionReason: string | null
+    id: string; state: TaskRequestState; taskId: string | null; mayCreate: boolean; mayDecide: boolean
+    requester: PersonNames; original: Values | null; rejectionReason: string | null; closeReason: string | null
 }
 
-function RequestStatus({ status }: { status: Status }) {
+function StateBadge({ state }: { state: TaskRequestState }) {
     const { t } = useLanguage()
-    return <StatusBadge tone={REQUEST_STATUS[status].tone}>{t(REQUEST_STATUS[status].label)}</StatusBadge>
+    return <StatusBadge tone={STATE[state].tone}>{t(STATE[state].label)}</StatusBadge>
 }
 
-function CreationStatus({ created }: { created: boolean }) {
-    const { t } = useLanguage()
-    return <StatusBadge tone={created ? "good" : "neutral"}>{t(created ? "task_request_created" : "task_request_not_created")}</StatusBadge>
+/** A request's client, or that it has none yet. */
+function ClientLine({ data }: { data: Pick<Values, "clientName" | "clientNameAr"> }) {
+    const { t, locale } = useLanguage()
+    return <>{data.clientName ? clientName({ name: data.clientName, nameAr: data.clientNameAr }, locale) : t("task_request_no_client_yet")}</>
 }
 
-export function TaskRequestList({ queues, queue, rows, page, pages, mayAsk, done, companyId, superAdmin = false }: {
-    queues: Record<TaskRequestQueue, boolean>; queue: TaskRequestQueue; mayAsk: boolean
-    rows: { id: string; title: string; status: Status; taskCreated: boolean; requester: PersonNames }[]
-    page: number; pages: number; done: boolean; companyId?: string
+function RequestRow({ row, own = false }: { row: TaskRequestRow; own?: boolean }) {
+    const { t, locale } = useLanguage()
+    const day = dayText(row.day, locale)
+    const money = t("task_request_money").replace("{fees}", taskReferenceMoney(row.fees, locale))
+        .replace("{cost}", taskReferenceMoney(row.expectedCost, locale))
+    return <Row href={taskRequestHref(row.id)} title={row.title}
+        detail={own ? day : t("task_request_from").replace("{name}", personName(row.requester, locale)).replace("{date}", day)}
+        note={[<ClientLine key="client" data={row} />, money, row.reason && t("task_request_reason_line").replace("{reason}", row.reason)]}
+        end={<StateBadge state={row.state} />} />
+}
+
+export function TaskRequestList({ state, counts, rows, page, pages, mayAsk, companyId, superAdmin = false }: {
+    state: TaskRequestState; counts: { waiting: number; ready: number }; mayAsk: boolean
+    rows: TaskRequestRow[]; page: number; pages: number; companyId?: string
     /** The Super Admin's list follows the company picked in the header, as Requests does. */
     superAdmin?: boolean
 }) {
     const { t, locale } = useLanguage()
     const router = useRouter()
     useLive("requests", () => router.refresh())
-    const tabs = (Object.keys(queues) as TaskRequestQueue[]).filter(item => queues[item])
-    const href = (next: TaskRequestQueue, nextPage = 1, history = false) => `${BASE}?${new URLSearchParams({
-        queue: next, ...(nextPage > 1 ? { page: String(nextPage) } : {}),
-        ...(history ? { done: "true" } : {}), ...(companyId ? { companyId } : {}),
+    const number = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG")
+    const href = (next: TaskRequestState, nextPage = 1) => `${BASE}?${new URLSearchParams({
+        state: next, ...(nextPage > 1 ? { page: String(nextPage) } : {}), ...(companyId ? { companyId } : {}),
     })}`
     // The Super Admin's picked company, which the server reads from the address
     // (found by Codex on PR 532): a company picked in the header narrows the list.
@@ -58,39 +71,34 @@ export function TaskRequestList({ queues, queue, rows, page, pages, mayAsk, done
     useEffect(() => {
         if (!superAdmin || (selectedCompanyId ?? "") === (companyId ?? "")) return
         router.replace(`${BASE}?${new URLSearchParams({
-            queue, ...(done ? { done: "true" } : {}), ...(selectedCompanyId ? { companyId: selectedCompanyId } : {}),
+            state, ...(selectedCompanyId ? { companyId: selectedCompanyId } : {}),
         })}`)
-    }, [superAdmin, selectedCompanyId, companyId, queue, done, router])
+    }, [superAdmin, selectedCompanyId, companyId, state, router])
 
     return <Page>
         <PageHeader title={t("task_requests")} back={{ href: "/dashboard/requests", label: t("requests_tabs_label") }}
             action={mayAsk && <ButtonLink variant="primary" href={`${BASE}/new`}>{t("task_request_new")}</ButtonLink>} />
-        {tabs.length > 1 && <TabLinks label={t("task_requests")} items={tabs.map(item => ({
-            href: href(item), label: t(QUEUE_LABELS[item]), current: queue === item,
-        }))} />}
-        {queue === "review" && <TabLinks label={t("requests_show_label")} items={[
-            { href: href(queue), label: t("requests_show_waiting"), current: !done },
-            { href: href(queue, 1, true), label: t("requests_show_done"), current: done },
-        ]} />}
-        {rows.length > 0 ? <Rows label={t(QUEUE_LABELS[queue])}>
-            {rows.map(row => <Row key={row.id} href={taskRequestHref(row.id)} title={row.title}
-                detail={queue === "mine" ? undefined : personName(row.requester, locale)}
-                end={<><RequestStatus status={row.status} />{row.status === "APPROVED" && <CreationStatus created={row.taskCreated} />}</>} />)}
+        <TabLinks label={t("task_requests")} items={TASK_REQUEST_STATES.map(item => {
+            // Only what waits on someone is counted, as the mockup shows it.
+            const count = item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0
+            const label = t(STATE[item].label)
+            return { href: href(item), label: count > 0 ? `${label} (${number.format(count)})` : label, current: state === item }
+        })} />
+        {rows.length > 0 ? <Rows label={t(STATE[state].label)}>
+            {rows.map(row => <RequestRow key={row.id} row={row} />)}
         </Rows> : <EmptyState icon={TrayIcon} title={t("task_requests_empty")} />}
         {pages > 1 && <div className="ui-form-actions">
-            {page > 1 && <ButtonLink href={href(queue, page - 1, done)}>{t("task_request_previous_page")}</ButtonLink>}
-            {page < pages && <ButtonLink href={href(queue, page + 1, done)}>{t("task_request_next_page")}</ButtonLink>}
+            {page > 1 && <ButtonLink href={href(state, page - 1)}>{t("task_request_previous_page")}</ButtonLink>}
+            {page < pages && <ButtonLink href={href(state, page + 1)}>{t("task_request_next_page")}</ButtonLink>}
         </div>}
     </Page>
 }
 
 function ValueDetails({ data }: { data: Values }) {
     const { t, locale } = useLanguage()
-    const name = data.clientName ? clientName({ name: data.clientName, nameAr: data.clientNameAr }, locale) : t("task_no_client")
-
     return <>
         <Details items={[
-            { label: t("location_client"), value: name },
+            { label: t("location_client"), value: <ClientLine data={data} /> },
             { label: t("task_reference_fees"), value: taskReferenceMoney(data.fees, locale) },
             { label: t("task_reference_expected"), value: taskReferenceMoney(data.expectedCost, locale) },
         ]} />
@@ -157,6 +165,11 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         }
     }
 
+    const client = <Field label={t("task_request_client_optional")}>{p =>
+        <Select {...p} value={clientId} onChange={e => setClientId(e.target.value)} disabled={busy}
+            options={[{ value: "", label: t("task_no_client") }, ...options.map(option => ({ value: option.id, label: clientName(option, locale) }))]} />
+    }</Field>
+
     return <form onSubmit={submit} noValidate className="ui-form">
         <Field label={t("title_label")} error={fields.title && t("task_title_validation")}>{p =>
             <TextInput {...p} dir="auto" value={title} maxLength={100} onChange={e => setTitle(e.target.value)} disabled={busy} />
@@ -164,59 +177,118 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         <Field label={t("description_label")} error={fields.description && t("task_description_validation")}>{p =>
             <TextArea {...p} dir="auto" value={description} rows={4} maxLength={1000} onChange={e => setDescription(e.target.value)} disabled={busy} />
         }</Field>
-        <Field label={t("task_request_client_optional")}>{p =>
-            <Select {...p} value={clientId} onChange={e => setClientId(e.target.value)} disabled={busy}
-                options={[{ value: "", label: t("task_no_client") }, ...options.map(client => ({ value: client.id, label: clientName(client, locale) }))]} />
-        }</Field>
-        <Field label={t("task_reference_fees_egp")} error={fields.fees && t("task_reference_amount_error")}>{p =>
-            <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
-        }</Field>
-        <Field label={t("task_reference_expected_egp")} error={fields.expectedCost && t("task_reference_amount_error")}>{p =>
-            <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
-        }</Field>
+        {/* The mockup puts the client beside the money when reviewing, and above it when asking. */}
+        {!request && client}
+        <div className="ui-field-row">
+            {request && client}
+            <Field label={t("task_reference_fees_egp")} error={fields.fees && t("task_reference_amount_error")}>{p =>
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
+            }</Field>
+            <Field label={t("task_reference_expected_egp")} error={fields.expectedCost && t("task_reference_amount_error")}>{p =>
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
+            }</Field>
+        </div>
         {rejecting && <Field label={t("task_request_rejection_reason")} error={fields.reason && t("task_request_reason_required")}>{p =>
             <TextArea {...p} value={reason} maxLength={500} rows={3} onChange={e => setReason(e.target.value)} disabled={busy} />
         }</Field>}
         {error && <p role="alert" className="ui-error">{error}</p>}
         <div className="ui-form-actions">
-            {request && <Button disabled={busy} onClick={() => setRejecting(!rejecting)}>{t(rejecting ? "cancel" : "reject_button")}</Button>}
+            {request && <Button disabled={busy} onClick={() => setRejecting(!rejecting)}>{t(rejecting ? "cancel" : "task_request_reject_with_reason")}</Button>}
             <Button type="submit" variant={rejecting ? "danger" : "primary"} busy={busy}>
                 {t(!request ? "requests_send" : rejecting ? "reject_button" : "approve_button")}
             </Button>
             {!request && <ButtonLink href={BASE}>{t("cancel")}</ButtonLink>}
         </div>
+        {request && !rejecting && <FormNote icon={InfoIcon}>
+            <strong>{t("task_request_after_title")}</strong> {t("task_request_after_body")}
+        </FormNote>}
     </form>
 }
 
-export function TaskRequestScreen({ clients, request }: { clients: ClientOption[]; request?: TaskRequest }) {
-    const { t } = useLanguage()
+/** Closing an approved request nobody will make a task for, with a reason the person who asked is told. */
+function CloseRequest({ request }: { request: TaskRequest }) {
+    const { t, locale } = useLanguage()
+    const { showToast } = useToast()
     const router = useRouter()
-    useLive("requests", () => { if (request) router.refresh() })
+    const [open, setOpen] = useState(false)
+    const [reason, setReason] = useState("")
+    const [invalid, setInvalid] = useState(false)
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState("")
+
+    const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        if (busy) return
+        const parsed = taskRequestClose.safeParse({ reason })
+        setInvalid(!parsed.success)
+        if (!parsed.success) return
+        setError("")
+        setBusy(true)
+        try {
+            const res = await fetch(`/api/requests/task-requests/${encodeURIComponent(request.id)}/close`, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data),
+            })
+            const body = await res.json()
+            if (!res.ok) {
+                setError(t(taskRequestErrorKey(body.code)))
+                router.refresh()
+                return
+            }
+            showToast(t("task_request_closed_success"), "success")
+            router.refresh()
+        } catch {
+            setError(t("error_generic"))
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    if (!open) return <div className="ui-form-actions"><Button onClick={() => setOpen(true)}>{t("task_request_close_action")}</Button></div>
+    return <Card>
+        <form onSubmit={submit} noValidate className="ui-form">
+            <Field label={t("task_request_close_reason")} hint={t("task_request_close_hint").replace("{name}", personName(request.requester, locale))}
+                error={invalid ? t("task_request_reason_required") : undefined}>{p =>
+                <TextArea {...p} value={reason} maxLength={500} rows={3} onChange={e => setReason(e.target.value)} disabled={busy} />
+            }</Field>
+            {error && <p role="alert" className="ui-error">{error}</p>}
+            <div className="ui-form-actions">
+                <Button disabled={busy} onClick={() => setOpen(false)}>{t("cancel")}</Button>
+                <Button type="submit" variant="danger" busy={busy}>{t("task_request_close_action")}</Button>
+            </div>
+        </form>
+    </Card>
+}
+
+export function TaskRequestScreen({ clients, request, mine = [] }: { clients: ClientOption[]; request?: TaskRequest; mine?: TaskRequestRow[] }) {
+    const { t, locale } = useLanguage()
+    const router = useRouter()
+    useLive("requests", () => router.refresh())
+    const deciding = !!request?.mayDecide
 
     return <Page>
-        <PageHeader title={t(!request ? "task_request_new" : request.mayDecide ? "task_request_review" : "task_request")}
-            subtitle={request?.title} back={{ href: BASE, label: t("task_requests") }} />
-        {request && <Card>
-            <Details items={[
-                { label: t("task_request_status"), value: <RequestStatus status={request.status} /> },
-                { label: t("task_request_creation_status"), value: <CreationStatus created={request.taskCreated} /> },
-            ]} />
-        </Card>}
+        <PageHeader title={t(!request ? "task_request_new" : deciding ? "task_request_review_title" : "task_request")}
+            subtitle={!request ? t("task_request_new_hint") : deciding ? t("task_request_review_hint").replace("{name}", personName(request.requester, locale)) : request.title}
+            back={{ href: BASE, label: t("task_requests") }} action={request && <StateBadge state={request.state} />} />
         <Card>
             {!request || request.mayDecide ? <TaskRequestForm key={request?.id ?? "new"} clients={clients} request={request} />
                 : <ValueDetails data={request} />}
             {request?.rejectionReason && <Details items={[{ label: t("task_request_rejection_reason"), value: request.rejectionReason }]} />}
+            {request?.closeReason && <Details items={[{ label: t("task_request_close_reason_shown"), value: request.closeReason }]} />}
         </Card>
-        {request?.original && request.status !== "PENDING" && <Card>
+        {request?.original && request.state !== "waiting" && <Card>
             <details>
                 <summary>{t("task_request_original")}</summary>
                 <Details items={[{ label: t("title_label"), value: request.original.title }]} />
                 <ValueDetails data={request.original} />
             </details>
         </Card>}
-        {request && <div className="ui-form-actions">
+        {request && (request.mayCreate || request.taskId) && <div className="ui-form-actions">
             {request.mayCreate && <ButtonLink variant="primary" href={`/dashboard/tasks/new?requestId=${encodeURIComponent(request.id)}`}>{t("create_task_button")}</ButtonLink>}
             {request.taskId && <ButtonLink href={`/dashboard/tasks/${encodeURIComponent(request.taskId)}`}>{t("task_request_view_task")}</ButtonLink>}
         </div>}
+        {request?.mayCreate && <CloseRequest key={request.id} request={request} />}
+        {!request && mine.length > 0 && <Section title={t("task_request_yours")}>
+            <Rows label={t("task_request_yours")}>{mine.map(row => <RequestRow key={row.id} row={row} own />)}</Rows>
+        </Section>}
     </Page>
 }
