@@ -28,7 +28,9 @@ export function useOnline() {
  * its end side, so it never covers a page's own buttons. Offline it's light
  * red with a crossed-out Wi-Fi icon and stays; when the connection returns
  * it turns green with a Wi-Fi icon for 3 seconds, then goes. The icon says
- * the state without the colour.
+ * the state without the colour. On a phone the top bar has no room for
+ * the words, so the badge is its icon alone and the words are for screen
+ * readers (Codex review on #545).
  *
  * `corner`: the copy for a page with no top bar (sign-in and the like),
  * fixed at the top end corner; hidden by CSS wherever a top bar is shown.
@@ -63,14 +65,13 @@ export default function ConnectionBadge({ corner = false }: { corner?: boolean }
             {!online && (
                 <span className="ui-connection-badge" data-tone="problem">
                     <Icon icon={WifiSlashIcon} size={18} />
-                    <span className="ui-connection-long">{t('connection_offline')}</span>
-                    <span className="ui-connection-short">{t('connection_offline_short')}</span>
+                    <span className="ui-connection-words">{t('connection_offline')}</span>
                 </span>
             )}
             {online && restored && (
                 <span className="ui-connection-badge" data-tone="good">
                     <Icon icon={WifiHighIcon} size={18} />
-                    {t('connection_restored')}
+                    <span className="ui-connection-words">{t('connection_restored')}</span>
                 </span>
             )}
         </span>

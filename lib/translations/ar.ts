@@ -2228,7 +2228,6 @@ export const ar = {
         credit_overview: "رصيد الإجازات",
         credit_load_failed: "تعذّر تحميل رصيد إجازاتك.",
         connection_offline: "لا يوجد اتصال بالإنترنت",
-        connection_offline_short: "لا يوجد اتصال",
         connection_restored: "عاد الاتصال",
         connection_needs_online: "يحتاج إلى اتصال بالإنترنت",
         connection_save_offline: "لم يتم الحفظ بسبب انقطاع الاتصال. يمكن إعادة المحاولة عند عودة الاتصال.",

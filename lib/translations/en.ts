@@ -2291,7 +2291,6 @@ export const en = {
         credit_overview: "Day off credit",
         credit_load_failed: "Your day off credit didn't load.",
         connection_offline: "No internet connection",
-        connection_offline_short: "Offline",
         connection_restored: "Connected again",
         connection_needs_online: "Needs an internet connection",
         connection_save_offline: "No connection, so this wasn't saved. Try again once you're back online.",

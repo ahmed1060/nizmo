@@ -50,6 +50,13 @@ describe("the connection badge", () => {
         expect(rule("body:has(.ui-topbar) .ui-connection-corner")).toContain("display: none;")
     })
 
+    it("is its icon alone on a phone, the words kept for screen readers", () => {
+        expect(badge.match(/<span className="ui-connection-words">/g)).toHaveLength(2)
+        const phone = css.slice(css.indexOf("@media (max-width: 599px) {\n  .ui-connection-badge {"))
+        expect(phone).toMatch(/\.ui-connection-badge \{\s*inline-size: 32px;/)
+        expect(phone).toMatch(/\.ui-connection-words \{[^}]*clip-path: inset\(50%\);/)
+    })
+
     it("starts the toasts below the corner badge, not under it", () => {
         const stack = rule("body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-toasts")
         expect(stack).toContain("inset-block-start: calc(2 * var(--space-4) + 32px);")

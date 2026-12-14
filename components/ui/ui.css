@@ -3813,11 +3813,22 @@ tbody + tbody .ui-doc-group-row th {
   background: var(--status-good-bg);
   color: var(--status-good-fg);
 }
-.ui-connection-short { display: none; }
+/* A phone's top bar has no room for the words: the icon alone, in a 32px
+   circle, and the words for screen readers. */
 @media (max-width: 599px) {
-  .ui-connection-long { display: none; }
-  .ui-connection-short { display: inline; }
-  .ui-connection-badge { padding-inline: var(--space-2); }
+  .ui-connection-badge {
+    inline-size: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ui-connection-words {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* A page with no top bar (sign-in and the like): the same badge in the top
    end corner, where toasts start. Hidden wherever a top bar shows it. */
