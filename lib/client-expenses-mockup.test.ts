@@ -47,7 +47,10 @@ describe("client expenses as the approved mockup draws them", () => {
         expect(tab).toContain("<ItemTitle title={<bdi>{row.purpose}</bdi>} />\n            {underPurpose(row)}")
         expect(tab).toContain("note={<>\n                                    {underPurpose(row)}")
         expect(en.client_expense_corrected_amount).toBe("Corrected: expense changed from {oldAmount} to {amount}.")
-        for (const key of ["client_expense_corrected_amount", "client_expense_corrected_fee", "client_expense_corrected_both"] as const) {
+        // A correction that changed no money only added the receipt (Codex on 6de8f97).
+        expect(tab).toContain(": amount ? 'client_expense_corrected_amount' : 'client_expense_corrected_receipt'")
+        expect(en.client_expense_corrected_receipt).toBe("Corrected: receipt added.")
+        for (const key of ["client_expense_corrected_amount", "client_expense_corrected_fee", "client_expense_corrected_both", "client_expense_corrected_receipt"] as const) {
             expect(ar[key]).toContain("صُحّح")
         }
     })

@@ -4943,6 +4943,7 @@ export const en = {
         client_expense_corrected_amount: "Corrected: expense changed from {oldAmount} to {amount}.",
         client_expense_corrected_fee: "Corrected: fee changed from {oldFee} to {fee}.",
         client_expense_corrected_both: "Corrected: expense changed from {oldAmount} to {amount}, fee from {oldFee} to {fee}.",
+        client_expense_corrected_receipt: "Corrected: receipt added.",
         client_expense_on_statement: "Statement {n}",
         client_expense_corrections_setting: "Allow corrections after approval",
         client_expense_corrections_hint: "Authorized reviewers can correct posted client expenses until the statement is issued.",

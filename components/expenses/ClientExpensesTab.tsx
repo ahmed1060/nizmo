@@ -36,7 +36,8 @@ const STATUS_WORDS = { pending: 'client_expense_pending', posted: 'client_expens
 function correctionLine(change: ClientExpenseCorrection['details'], t: (key: TranslationKey) => string, money: (n: number) => string) {
     const amount = change.previousAmount !== change.amount
     const fee = change.previousFee !== change.fee
-    const key = amount && fee ? 'client_expense_corrected_both' : fee ? 'client_expense_corrected_fee' : 'client_expense_corrected_amount'
+    // Neither changed: a correction that only added the receipt asked for.
+    const key = amount && fee ? 'client_expense_corrected_both' : fee ? 'client_expense_corrected_fee' : amount ? 'client_expense_corrected_amount' : 'client_expense_corrected_receipt'
     return t(key)
         .replace('{oldAmount}', money(Number(change.previousAmount))).replace('{amount}', money(Number(change.amount)))
         .replace('{oldFee}', money(Number(change.previousFee))).replace('{fee}', money(Number(change.fee)))

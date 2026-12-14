@@ -4920,6 +4920,7 @@ export const ar = {
         client_expense_corrected_amount: "صُحّح: تغيّر المصروف من {oldAmount} إلى {amount}.",
         client_expense_corrected_fee: "صُحّح: تغيّرت الرسوم من {oldFee} إلى {fee}.",
         client_expense_corrected_both: "صُحّح: تغيّر المصروف من {oldAmount} إلى {amount}، والرسوم من {oldFee} إلى {fee}.",
+        client_expense_corrected_receipt: "صُحّح: أُضيف الإيصال.",
         client_expense_on_statement: "كشف {n}",
         client_expense_corrections_setting: "السماح بالتصحيح بعد الموافقة",
         client_expense_corrections_hint: "يمكن للمراجعين المخولين تصحيح مصروفات العملاء المعتمدة حتى إصدار كشف الحساب.",
