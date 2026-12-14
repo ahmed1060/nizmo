@@ -3509,6 +3509,17 @@ in-flight request loses its response, its toast says to check whether it
 was saved. Reads keep their existing behavior, and no write is replayed
 when the connection returns.
 
+**Badge (14 December):** the owner saw the bar on the preview and asked for a
+badge instead; approved on canvas N9tvb9q6XEB2LELjQ19Cuc ("No connection
+badge (#545)"). It sits in the top bar's end side (right in English, left in
+Arabic), so it covers no page button: light red, "No internet connection",
+with a crossed-out Wi-Fi icon, staying while offline; green, "Connected
+again", with a Wi-Fi icon, for 3 seconds when the connection returns. A page
+with no top bar shows it in the top end corner. While offline, a page's own
+action buttons and form submit buttons are greyed out with the same icon, and
+the page's actions say they need an internet connection. The toasts stay as
+they were: one message per failure.
+
 ### 7.32 Editing an obligation (Decided)
 
 The owner, 2 December: "I want to be able to edit an obligation", with a
@@ -4679,6 +4690,13 @@ role may hold custody are given it.
   hand-ins, retries, returning one or all, adding someone to an open round,
   overdue returns, extending the deadline on its own, and reassignment.
   Deliver in a separate PR after #537.
+- **Handing a task over (14 December, the owner's call after reviewing
+  #538).** One of its people transferring it hands in their own part only:
+  the task stays In progress for the others and goes to Pending
+  confirmation with the last hand-in, as a submission does. Someone who
+  isn't one of its people hands the whole task in as it stands, as before.
+  Edit task stays in the header beside Request resubmission while a round
+  is open.
 
 ### 7.53 Nested tasks on one page (Approved, 12 December)
 
@@ -6143,7 +6161,11 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 - **2026-12-11:** §7.43 built: Pick a client's responsible accountant (`clients.pick_accountant`, code 120) apart from Edit clients; its migration gives it to every role and template holding Edit clients, at its scope. The picker shows on a card of its own to whoever picks without seeing the tax position. And §7.51: a task transfer that passes custody on doesn't check Hold custody, only giving custody does (the owner's call, 11 Dec).
 - 11 Dec 2026, PR 534 (§7.43), Codex's review: the Accountant card takes the client's archived state from the page, so restoring the client brings the picker back at once, and a card that doesn't load says so with Try again instead of disappearing.
 - 11 Dec 2026, the mockup review after the plan (§7.38): employee appraisal brought into line with the approved mockup (GoytEyJbshQM4v8nuXmvoy), which Codex hadn't seen. An employee's page shows Overall, Tasks and Obligations as tiles with bars, unrated work as a badge on its own tile, what the score means, and recent work out of ten with work not rated yet among it. Home's top 3 are numbered, link to Employees sorted by performance, and say only people with at least 3 rated this month are ranked. The owner also approved the Expenses statement (25c, #493) from screenshots on 11 Dec, so it's off the mockup list.
+- 12 Dec 2026, the mockup review after the plan: the owner approved the canvas KwRyaaZ6ZfZ7yeWRRX5TAf (Client expenses with issuing a statement, Task requests, paying back employee costs with the Cost reimbursement methods card, and the No connection bar with the lighter colours), and asked that Client expenses stay on the Costs page, with the mockup's cards and status filter added there. The built screens are brought into line one area per PR, paying back costs first: each person's line and each cost without " · ", a line under each way to pay saying what it does, custody after paying back in a note that says when it goes below zero, and the button naming how many costs and how much.
 
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
+- **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.
+- **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
+- **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.

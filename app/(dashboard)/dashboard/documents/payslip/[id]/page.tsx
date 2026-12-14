@@ -60,7 +60,7 @@ export default function PayslipDocumentPage() {
         <PageHeader
             title={t('doc_payslip')}
             subtitle={period}
-            action={doc && <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()}>{t('doc_print')}</Button>}
+            action={doc && <Button variant="primary" icon={PrinterIcon} onClick={() => window.print()} data-works-offline>{t('doc_print')}</Button>}
         />
     )
 

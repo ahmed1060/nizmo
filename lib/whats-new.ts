@@ -16,6 +16,26 @@ export const WHATS_NEW: WhatsNewItem[] = [
         ar: "أصبحت متابعة طلبات المهام أسهل: قائمة واحدة تعرض ما ينتظر المراجعة، وما هو جاهز للإنشاء، وما أُنشئ أو لم يُنشأ أو رُفض، مع صاحب الطلب وتاريخه والعميل والمبالغ. ويمكن إغلاق طلب موافَق عليه لن تُنشأ له مهمة مع ذكر السبب، ويُبلَّغ صاحب الطلب.",
     },
     {
+        on: "2026-12-14",
+        en: "Client expenses on the Costs page show what's pending approval, what's posted but not on a statement yet, and what went on statements this year, with a status filter. A corrected expense shows its newest correction and why, and an expense on an issued statement links to that statement.",
+        ar: "تعرض مصروفات العملاء في صفحة التكاليف ما ينتظر الموافقة، وما رُحّل ولم يدخل كشفًا بعد، وما دخل كشوف هذا العام، مع تصفية بالحالة. ويظهر تحت المصروف المصحّح آخر تصحيح وسببه، ويرتبط المصروف الذي على كشف صادر بذلك الكشف.",
+    },
+    {
+        on: "2026-12-14",
+        en: "When there's no internet connection, a light red badge now shows in the top bar instead of a bar across the page, and buttons that need the internet are greyed out. When the connection returns, the badge turns green for 3 seconds and then goes.",
+        ar: "عند انقطاع الاتصال بالإنترنت تظهر الآن شارة حمراء فاتحة في الشريط العلوي بدلًا من شريط يمتد على الصفحة، وتظهر الأزرار التي يلزمها الإنترنت باهتة. وعند عودة الاتصال تصبح الشارة خضراء لثلاث ثوانٍ ثم تختفي.",
+    },
+    {
+        on: "2026-12-14",
+        en: "Paying back task costs is clearer: each person shows on one line with their costs under it, each way to pay says what it does, paying from custody shows what's left for each person and warns when it goes below zero, and the button says how many costs and how much.",
+        ar: "أصبح رد تكاليف المهام أوضح: يظهر كل شخص في سطر وتحته تكاليفه، وتوضح كل طريقة للرد ما تفعله، ويعرض الرد من العهدة ما يتبقى لكل شخص وينبّه إذا نزلت عن الصفر، ويذكر الزر عدد التكاليف ومبلغها.",
+    },
+    {
+        on: "2026-12-14",
+        en: "Transferring a task you share with others now counts as your own submission: the task waits for the others to submit before it goes for review. Edit task stays at the top of the page while people are asked to resubmit.",
+        ar: "نقل مهمة مشتركة مع آخرين يُحسب الآن تسليمًا منك أنت فقط، وتنتظر المهمة تسليم الباقين قبل أن تذهب للمراجعة. ويبقى زر تعديل المهمة أعلى الصفحة أثناء طلب إعادة التسليم.",
+    },
+    {
         on: "2026-12-12",
         en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
         ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",

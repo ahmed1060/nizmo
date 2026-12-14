@@ -102,7 +102,7 @@ describe("a payslip", () => {
         const html = await payslip()
         expect(html).toContain(`<h1 class="ui-page-title">${en.doc_payslip}</h1>`)
         expect(html).toContain(`<p class="ui-page-subtitle">October 2026</p>`)
-        expect(html).toMatch(/<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary">.*Print<\/button><\/div>/)
+        expect(html).toMatch(/<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary" data-works-offline="true">.*Print<\/button><\/div>/)
         expect(html.indexOf("ui-page-actions")).toBeLessThan(html.indexOf("print-document"))
         expect(sheet(html)).not.toContain("<button")
     })
@@ -168,13 +168,13 @@ describe("a settlement statement", () => {
     it("has the page header with Send by email beside Print", async () => {
         const html = await settlement()
         expect(html).toContain(`<h1 class="ui-page-title">${en.doc_settlement}</h1>`)
-        expect(html).toMatch(new RegExp(`<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-secondary">${en.doc_send}</button><button type="button" class="ui-btn ui-btn-primary">.*Print</button></div>`))
+        expect(html).toMatch(new RegExp(`<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-secondary">${en.doc_send}</button><button type="button" class="ui-btn ui-btn-primary" data-works-offline="true">.*Print</button></div>`))
         expect(await settlement({ shown: { data: { data: { ...SETTLEMENT, emailedAt: "2026-10-16T09:00:00Z" } } } })).toContain(`>${en.doc_send_again}</button>`)
     })
 
     it("offers Print alone to whoever may only see it, as sending it is its own permission (PR 383)", async () => {
         const html = await settlement({ perms: ["settlements.view"] })
-        expect(html).toMatch(new RegExp(`<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary">.*Print</button></div>`))
+        expect(html).toMatch(new RegExp(`<div class="ui-page-actions"><button type="button" class="ui-btn ui-btn-primary" data-works-offline="true">.*Print</button></div>`))
         expect(html).not.toContain(`>${en.doc_send}</button>`)
     })
 

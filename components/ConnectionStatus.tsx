@@ -1,48 +1,37 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { OFFLINE_WRITE_EVENT, type OfflineWrite } from '@/lib/offline-request'
+import ConnectionBadge, { useOnline } from '@/components/ConnectionBadge'
 
-const isOnline = () => navigator.onLine !== false
-const serverOnline = () => true
-
-function subscribe(hear: () => void) {
-    window.addEventListener('online', hear)
-    window.addEventListener('offline', hear)
-    return () => {
-        window.removeEventListener('online', hear)
-        window.removeEventListener('offline', hear)
-    }
-}
-
+/**
+ * For every screen at once: while offline, the page is marked
+ * (html[data-offline]) so buttons that need the internet are greyed out and
+ * say why (ui.css), a save stopped offline gets its toast, and a page with no
+ * top bar gets the connection badge in its corner. The badge itself is in the
+ * top bar (components/ConnectionBadge.tsx).
+ */
 export default function ConnectionStatus() {
     const { t } = useLanguage()
     const { showToast } = useToast()
-    const online = useSyncExternalStore(subscribe, isOnline, serverOnline)
-    const [restored, setRestored] = useState(false)
-    const banner = useRef<HTMLDivElement>(null)
+    const online = useOnline()
 
     useEffect(() => {
-        let timer: ReturnType<typeof setTimeout> | undefined
-        const cancel = () => {
-            clearTimeout(timer)
-            setRestored(false)
+        const root = document.documentElement
+        if (online) {
+            delete root.dataset.offline
+            root.style.removeProperty('--needs-online')
+            return
         }
-        const back = () => {
-            clearTimeout(timer)
-            setRestored(true)
-            timer = setTimeout(() => setRestored(false), 3000)
-        }
-        window.addEventListener('online', back)
-        window.addEventListener('offline', cancel)
+        root.dataset.offline = 'true'
+        root.style.setProperty('--needs-online', JSON.stringify(t('connection_needs_online')))
         return () => {
-            clearTimeout(timer)
-            window.removeEventListener('online', back)
-            window.removeEventListener('offline', cancel)
+            delete root.dataset.offline
+            root.style.removeProperty('--needs-online')
         }
-    }, [])
+    }, [online, t])
 
     useEffect(() => {
         const warn = (event: Event) => {
@@ -53,24 +42,5 @@ export default function ConnectionStatus() {
         return () => window.removeEventListener(OFFLINE_WRITE_EVENT, warn)
     }, [showToast, t])
 
-    useEffect(() => {
-        const region = banner.current
-        if (!region) return
-        const style = document.documentElement.style
-        const measure = () => style.setProperty('--connection-banner-height', `${region.getBoundingClientRect().height}px`)
-        const observer = new ResizeObserver(measure)
-        measure()
-        observer.observe(region)
-        return () => {
-            observer.disconnect()
-            style.removeProperty('--connection-banner-height')
-        }
-    }, [])
-
-    return (
-        <div ref={banner} role="status" className="ui-connection-region">
-            {!online && <p className="ui-connection-banner" data-tone="waiting">{t('connection_offline')}</p>}
-            {online && restored && <p className="ui-connection-banner" data-tone="good">{t('connection_restored')}</p>}
-        </div>
-    )
+    return <ConnectionBadge corner />
 }

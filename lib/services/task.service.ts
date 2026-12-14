@@ -1,6 +1,6 @@
 import { mayAddNestedTask } from "@/lib/nested-task-access"
 import { assertNestedTaskOpen } from "./nested-task.service"
-import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds, transferHandIn } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
@@ -1023,14 +1023,18 @@ export class TaskService {
                 type: 'TASK_TRANSFERRED'
             }
 
+            // Handed over by one of its people, it's their own hand-in, and
+            // the task waits for the others as a submission would (§7.52):
+            // it goes to Pending confirmation only once everyone has handed
+            // in. Handed over by someone else, it's handed in as it stands (34a-3).
+            const now = new Date()
+            const handOver = transferHandIn(originalTask, userId, now, session.user.name)
             await (tx.task as any).update({
                 where: { id },
                 data: {
-                    status: 'PENDING_CONFIRMATION',
                     comments: [...existingComments, transferComment],
                     lastStatusUpdateBy: `${userRole} ${session.user.name}`,
-                    // Handed over, it's handed in as it stands (34a-3).
-                    handedInAt: new Date(),
+                    ...handOver,
                 }
             })
 

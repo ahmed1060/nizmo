@@ -28,6 +28,10 @@ export type ClientExpenseRow = {
     issuedAt: string | null
     collectedAt: string | null
     updatedAt: string
+    /** The newest correction, shown under the row to whoever may see its history (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
+    lastCorrection: ClientExpenseCorrection["details"] | null
+    /** The issued statement it's on, numbered among the client's, for whoever may open statements. */
+    statement: { id: string; number: number } | null
     mayEdit: boolean
     mayApprove: boolean
     mayCorrect: boolean
@@ -35,8 +39,21 @@ export type ClientExpenseRow = {
     maySeeHistory: boolean
 }
 
+/** The status filter on the Client expenses tab, as the approved mockup draws it. */
+export const CLIENT_EXPENSE_STATUSES = ["pending", "posted", "issued"] as const
+export type ClientExpenseStatus = typeof CLIENT_EXPENSE_STATUSES[number]
+
+export function clientExpenseStatusOf(value: string | null | undefined): ClientExpenseStatus | undefined {
+    return (CLIENT_EXPENSE_STATUSES as readonly string[]).includes(value ?? "") ? value as ClientExpenseStatus : undefined
+}
+
+/** A total above the list: what is charged to clients (expense and fee) and how many. */
+export type ClientExpenseTotal = { amount: string; count: number }
+
 export type ClientExpenseList = {
     rows: ClientExpenseRow[]
+    /** Pending approval, posted but not on a statement yet, and on statements issued this year. */
+    totals: { pending: ClientExpenseTotal; posted: ClientExpenseTotal; issuedThisYear: ClientExpenseTotal }
     clients: (ClientName & { id: string })[]
     pages: number
     records: boolean
