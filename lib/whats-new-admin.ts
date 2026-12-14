@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [545],
+        en: "The No connection bar (§7.31) built to the approved mockup: a Wi-Fi icon beside its words, crossed out while offline, and a hairline under it. No change to how offline saves are refused or told.",
+        ar: "شريط «لا يوجد اتصال» (§٧٫٣١) بُني وفق التصميم المعتمد: أيقونة Wi-Fi بجانب النص، مشطوبة أثناء انقطاع الاتصال، وخط رفيع أسفله. لم يتغيّر رفض الحفظ أثناء الانقطاع ولا رسالته.",
+    },
+    {
+        on: "2026-12-14",
         prs: [541],
         en: "Backups (§7.54) keep an encrypted mirror of uploaded files in Google Drive and download only what changed. Each run gets a dated folder under daily; Sundays, the 1st and Force backup also get a full copy, filed under weekly, monthly and the new Manual folder. Restore picks a date and rebuilds the files as they were then. The backup workflow stays off until 22 December.",
         ar: "النسخ الاحتياطي (§٧٫٥٤) يحتفظ بنسخة مشفّرة من الملفات المرفوعة في Google Drive ولا ينزّل إلا ما تغيّر. لكل تشغيل مجلد بتاريخه في daily، ويوم الأحد وأول الشهر وزر النسخ اليدوي يأخذون نسخة كاملة في weekly وmonthly ومجلد يدوي الجديد. والاستعادة تختار تاريخًا وتعيد الملفات كما كانت فيه. يبقى سير عمل النسخ متوقفًا حتى ٢٢ ديسمبر.",

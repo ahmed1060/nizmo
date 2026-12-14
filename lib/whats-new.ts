@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-14",
+        en: "The No connection bar at the top of the page now shows a Wi-Fi icon, crossed out while you're offline, so it's easier to notice.",
+        ar: "يعرض شريط «لا يوجد اتصال» أعلى الصفحة الآن أيقونة Wi-Fi، مشطوبة أثناء انقطاع الاتصال، ليسهل الانتباه إليه.",
+    },
+    {
         on: "2026-12-12",
         en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
         ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",

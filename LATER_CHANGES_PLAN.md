@@ -3509,6 +3509,11 @@ in-flight request loses its response, its toast says to check whether it
 was saved. Reads keep their existing behavior, and no write is replayed
 when the connection returns.
 
+**Mockup (14 December):** built to the approved canvas KwRyaaZ6ZfZ7yeWRRX5TAf.
+The bar carries a Wi-Fi icon beside its words (crossed out while offline),
+sits over a hairline in its own colour, and is at least 36 px tall with the
+words centred. The toasts stay as they were: one message per failure.
+
 ### 7.32 Editing an obligation (Decided)
 
 The owner, 2 December: "I want to be able to edit an obligation", with a
@@ -6137,3 +6142,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
+- **2026-12-14:** §7.31 No connection bar built to the approved mockup: a Wi-Fi icon beside its words, crossed out while offline, and a hairline under it.

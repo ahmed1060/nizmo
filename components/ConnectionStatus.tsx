@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { WifiHighIcon, WifiSlashIcon } from '@phosphor-icons/react/ssr'
+import { Icon } from '@/components/ui/Icon'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { OFFLINE_WRITE_EVENT, type OfflineWrite } from '@/lib/offline-request'
@@ -69,8 +71,9 @@ export default function ConnectionStatus() {
 
     return (
         <div ref={banner} role="status" className="ui-connection-region">
-            {!online && <p className="ui-connection-banner" data-tone="waiting">{t('connection_offline')}</p>}
-            {online && restored && <p className="ui-connection-banner" data-tone="good">{t('connection_restored')}</p>}
+            {/* The approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): an icon beside the words, over a hairline. */}
+            {!online && <p className="ui-connection-banner" data-tone="waiting"><Icon icon={WifiSlashIcon} size={16} />{t('connection_offline')}</p>}
+            {online && restored && <p className="ui-connection-banner" data-tone="good"><Icon icon={WifiHighIcon} size={16} />{t('connection_restored')}</p>}
         </div>
     )
 }
