@@ -50,6 +50,12 @@ describe("the connection badge", () => {
         expect(rule("body:has(.ui-topbar) .ui-connection-corner")).toContain("display: none;")
     })
 
+    it("starts the toasts below the corner badge, not under it", () => {
+        const stack = rule("body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-toasts")
+        expect(stack).toContain("inset-block-start: calc(2 * var(--space-4) + 32px);")
+        expect(rule(".ui-connection-badge")).toContain("block-size: 32px;")
+    })
+
     it("greys out buttons that need the internet while offline, and says why", () => {
         expect(status).toContain("root.dataset.offline = 'true'")
         expect(status).toContain("root.style.setProperty('--needs-online', JSON.stringify(t('connection_needs_online')))")

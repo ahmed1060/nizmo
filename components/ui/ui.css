@@ -3796,7 +3796,7 @@ tbody + tbody .ui-doc-group-row th {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-block-size: 32px;
+  block-size: 32px;
   padding-inline: var(--space-3);
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: var(--radius-pill);
@@ -3830,6 +3830,12 @@ tbody + tbody .ui-doc-group-row th {
 }
 body:has(.ui-topbar) .ui-connection-corner {
   display: none;
+}
+/* There, toasts start below the badge, not under it (Codex review on #545):
+   its 32px and the stack's gap. */
+body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-toasts {
+  inset-block-start: calc(2 * var(--space-4) + 32px);
+  max-block-size: calc(100dvh - 3 * var(--space-4) - 32px);
 }
 /* While offline, buttons that need the internet (a page's own actions and a
    form's submit) are greyed out with the same crossed-out Wi-Fi icon, and the
