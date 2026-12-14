@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [543],
+        en: "Client expenses (\u00a77.46) on the Costs page brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): totals for pending approval, posted but not on a statement, and on statements issued this year; a status filter; Approve client charge on each pending row; the newest correction and its reason under what it was for; a link to the issued statement by its number. No data or permission change.",
+        ar: "مطابقة مصروفات العملاء (§٧٫٤٦) في صفحة التكاليف للتصميم المعتمد: إجماليات لما ينتظر الموافقة، والمُرحّل الذي ليس على كشف بعد، وما على كشوف صدرت هذا العام، وتصفية بالحالة، وزر الموافقة على تحميل العميل في كل صف ينتظر، وآخر تصحيح وسببه تحت البند، ورابط للكشف الصادر برقمه. لا تغيير في البيانات أو الصلاحيات.",
+    },
+    {
+        on: "2026-12-14",
         prs: [545],
         en: "The No connection bar (§7.31) is now a badge in the top bar, as the approved mockup draws it: light red with a crossed-out Wi-Fi icon while offline, green with a Wi-Fi icon for 3 seconds when the connection returns. It covers no page button. While offline, a page's own action buttons and form submit buttons are greyed out and say they need an internet connection. No change to how offline saves are refused or told.",
         ar: "صار شريط «لا يوجد اتصال» (§٧٫٣١) شارة في الشريط العلوي وفق التصميم المعتمد: حمراء فاتحة مع أيقونة Wi-Fi مشطوبة أثناء الانقطاع، وخضراء مع أيقونة Wi-Fi لثلاث ثوانٍ عند عودة الاتصال. لا تغطي أي زر في الصفحة. وأثناء الانقطاع تظهر أزرار الصفحة وأزرار إرسال النماذج باهتة مع عبارة تفيد أنه يلزمها اتصال بالإنترنت. لم يتغيّر رفض الحفظ أثناء الانقطاع ولا رسالته.",

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "Client expenses on the Costs page show what's pending approval, what's posted but not on a statement yet, and what went on statements this year, with a status filter. A corrected expense shows its newest correction and why, and an expense on an issued statement links to that statement.",
+        ar: "تعرض مصروفات العملاء في صفحة التكاليف ما ينتظر الموافقة، وما رُحّل ولم يدخل كشفًا بعد، وما دخل كشوف هذا العام، مع تصفية بالحالة. ويظهر تحت المصروف المصحّح آخر تصحيح وسببه، ويرتبط المصروف الذي على كشف صادر بذلك الكشف.",
+    },
+    {
+        on: "2026-12-14",
         en: "When there's no internet connection, a light red badge now shows in the top bar instead of a bar across the page, and buttons that need the internet are greyed out. When the connection returns, the badge turns green for 3 seconds and then goes.",
         ar: "عند انقطاع الاتصال بالإنترنت تظهر الآن شارة حمراء فاتحة في الشريط العلوي بدلًا من شريط يمتد على الصفحة، وتظهر الأزرار التي يلزمها الإنترنت باهتة. وعند عودة الاتصال تصبح الشارة خضراء لثلاث ثوانٍ ثم تختفي.",
     },

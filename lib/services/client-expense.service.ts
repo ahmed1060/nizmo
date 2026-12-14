@@ -1,7 +1,10 @@
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
-import { mayApproveClientExpenses, mayRecordClientExpenses, type ClientExpenseCorrection, type ClientExpenseList } from "@/lib/client-expenses"
+import { mayApproveClientExpenses, mayRecordClientExpenses, type ClientExpenseCorrection, type ClientExpenseList, type ClientExpenseStatus, type ClientExpenseTotal } from "@/lib/client-expenses"
+import { dayRange } from "@/lib/day-range"
+import { calendarYear } from "@/lib/time"
+import { filterTimeZone } from "./filter-zone"
 import { amountOf, reasonOf, receiptNeeded } from "@/lib/expenses"
 import { assertStepUp } from "@/lib/step-up"
 import { AuditLogService } from "./audit-log.service"
@@ -117,7 +120,7 @@ export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
 
-export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string }): Promise<ClientExpenseList> {
+export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string; status?: ClientExpenseStatus }): Promise<ClientExpenseList> {
     const { companyId } = input
     if (!ownsCompany(actor, companyId)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const records = mayRecordClientExpenses(actor)
@@ -131,14 +134,30 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     })
     if (!company) throw new Error("CLIENT_NOT_FOUND")
     const own = { recordedById: actor.id }
-    const posted = { approvedAt: { not: null } }
+    const approved = { approvedAt: { not: null } }
     const scope: Prisma.ClientExpenseWhereInput = {
         companyId,
-        ...(reviews ? {} : seesPosted ? records ? { OR: [own, posted] } : posted : own),
+        ...(reviews ? {} : seesPosted ? records ? { OR: [own, approved] } : approved : own),
     }
-    const where = { ...scope, ...(input.expenseId ? { id: input.expenseId } : {}) }
+    const statusWhere: Record<ClientExpenseStatus, Prisma.ClientExpenseWhereInput> = {
+        pending: { approvedAt: null },
+        posted: { approvedAt: { not: null }, issuedAt: null },
+        issued: { issuedAt: { not: null } },
+    }
+    // Joined with AND, so a status never widens what the viewer's scope lets them see.
+    const where: Prisma.ClientExpenseWhereInput = {
+        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : [])],
+    }
+    const timeZone = await filterTimeZone(companyId)
+    const yearStart = dayRange(`${calendarYear(new Date(), timeZone)}-01-01`, null, timeZone)!.gte!
+    // The three totals above the list, over all the viewer may see, whatever the filter (canvas KwRyaaZ6ZfZ7yeWRRX5TAf).
+    const total = (extra: Prisma.ClientExpenseWhereInput) => prisma.clientExpense.aggregate({
+        where: { AND: [scope, extra] }, _sum: { amount: true, fee: true }, _count: { _all: true },
+    }).then((sum): ClientExpenseTotal => ({
+        amount: (sum._sum.amount ?? new Prisma.Decimal(0)).plus(sum._sum.fee ?? 0).toFixed(2), count: sum._count._all,
+    }))
     const take = 25
-    const [raw, count, clients] = await Promise.all([
+    const [raw, count, clients, pending, posted, issuedThisYear] = await Promise.all([
         prisma.clientExpense.findMany({
             where, skip: (input.page - 1) * take, take, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             include: {
@@ -151,13 +170,42 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
             where: { companyId, archivedAt: null }, orderBy: [{ name: "asc" }, { id: "asc" }],
             select: { id: true, name: true, nameAr: true },
         }) : [],
+        total(statusWhere.pending),
+        total(statusWhere.posted),
+        total({ issuedAt: { gte: yearStart } }),
     ])
+    // The newest correction of each posted row, for whoever may see the history.
+    const corrected = reviews ? raw.filter(row => row.approvedAt).map(row => row.id) : []
+    const corrections = corrected.length ? await prisma.auditLog.findMany({
+        where: { entityId: { in: corrected }, entityType: "CLIENT_EXPENSE", action: "CORRECT_CLIENT_EXPENSE" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { entityId: true, details: true },
+    }) : []
+    const lastCorrection = new Map<string, ClientExpenseCorrection["details"]>()
+    for (const log of corrections) {
+        // Written by changeClientExpense in the same transaction as the correction.
+        if (log.entityId && !lastCorrection.has(log.entityId)) lastCorrection.set(log.entityId, log.details as ClientExpenseCorrection["details"])
+    }
+    // The statement each issued row is on: issuing stamps the expenses with the copy's own time.
+    const statements = new Map<string, { id: string; number: number }>()
+    if (seesPosted) {
+        const issued = [...new Map(raw.filter(row => row.issuedAt).map(row => [`${row.clientId} ${row.issuedAt!.toISOString()}`, row])).values()]
+        await Promise.all(issued.map(async row => {
+            const copy = await prisma.issuedClientStatement.findFirst({
+                where: { clientId: row.clientId, issuedAt: row.issuedAt! }, select: { id: true }, orderBy: { id: "asc" },
+            })
+            if (!copy) return
+            const number = await prisma.issuedClientStatement.count({ where: { clientId: row.clientId, issuedAt: { lte: row.issuedAt! } } })
+            statements.set(`${row.clientId} ${row.issuedAt!.toISOString()}`, { id: copy.id, number })
+        }))
+    }
     const rows = raw.map(row => ({
         id: row.id, purpose: row.purpose, details: row.details, nameEntryId: row.nameEntryId,
         receiptUrl: row.receiptUrl, client: row.client, recordedBy: row.recordedBy,
         amount: row.amount.toFixed(2), fee: row.fee.toFixed(2), spentOn: row.spentOn.toISOString().slice(0, 10),
         approvedAt: row.approvedAt?.toISOString() ?? null, collectedAt: row.collectedAt?.toISOString() ?? null, issuedAt: row.issuedAt?.toISOString() ?? null,
         updatedAt: row.updatedAt.toISOString(),
+        lastCorrection: lastCorrection.get(row.id) ?? null,
+        statement: row.issuedAt ? statements.get(`${row.clientId} ${row.issuedAt.toISOString()}`) ?? null : null,
         mayEdit: !row.approvedAt && (reviews || row.recordedById === actor.id),
         mayApprove: !row.approvedAt && reviews,
         mayCorrect: !!row.approvedAt && !row.issuedAt && !row.collectedAt && reviews && company.clientExpenseCorrections,
@@ -165,7 +213,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         maySeeHistory: !!row.approvedAt && reviews,
     }))
     return {
-        rows, clients, pages: Math.ceil(count / take), records, namesFromList: company.costNamesFromListOnly,
+        rows, totals: { pending, posted, issuedThisYear }, clients, pages: Math.ceil(count / take), records, namesFromList: company.costNamesFromListOnly,
         rule: { receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) },
     }
 }
