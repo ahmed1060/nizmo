@@ -43,7 +43,9 @@ counts as reviewed only once Codex has reviewed it, or a later commit
 
 ## Waiting for Codex
 
-Nothing is waiting: every open and merged PR has been reviewed.
+- #547 (Requests folds open to Task requests, §7.55): open, not yet reviewed.
+  `@codex review` on 3120254 was refused for the usage limit on
+  2026-12-14. Post `@codex review` on it once the limit resets.
 
 ## Reviewed
 
