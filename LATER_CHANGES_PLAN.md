@@ -4606,8 +4606,17 @@ a task takes their place. Existing General requests stay readable.
   as anyone could send a General request before. Approve task requests goes
   to the built-in Admin role only, for the whole company; the owner gives it
   to any other role in the role editor.
-- **Mockup:** the Task requests pages were built without one; they're on the
-  list for the mockup review once the plan is done.
+- **Mockup:** approved on canvas KwRyaaZ6ZfZ7yeWRRX5TAf and built to it
+  (14 December). One list filtered by where a request stands: Waiting for
+  review and Ready to create, each with its count, then Created, Not created
+  and Rejected. Each card shows who asked and when, the client or "No client
+  yet", and the fees and expected cost. Reviewing names the person who asked,
+  puts the client and the money side by side, rejects with a reason, and says
+  what happens after approving. Asking shows the person's own requests under
+  the form, with any reason.
+- **Not created:** whoever may make the task can close an approved request
+  that no task will come of, with a reason; the person who asked is told, and
+  no task can be made from it after.
 
 ### 7.51 Cash accounts and Hold custody (Decided)
 
@@ -6159,3 +6168,4 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
 - **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.
 - **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
+- **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.

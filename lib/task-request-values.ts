@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { PersonNames } from "@/lib/names"
 
 export const MAX_TASK_REFERENCE_AMOUNT = 9_999_999_999.99
 
@@ -17,10 +18,40 @@ export const taskRequestDecision = z.discriminatedUnion("decision", [
     taskRequestFields.extend({ decision: z.literal("REJECTED"), reason: z.string().trim().min(1).max(500) }),
 ])
 
-export type TaskRequestQueue = "mine" | "review" | "create"
+export const taskRequestClose = z.object({ reason: z.string().trim().min(1).max(500) })
+
+/**
+ * Where a request stands, as the approved mockup words it (canvas
+ * KwRyaaZ6ZfZ7yeWRRX5TAf, §7.50): waiting for review, rejected, ready to
+ * create, created, or closed as not created.
+ */
+export const TASK_REQUEST_STATES = ["waiting", "ready", "created", "not_created", "rejected"] as const
+export type TaskRequestState = typeof TASK_REQUEST_STATES[number]
+
+/**
+ * A listed request as its card shows it: where it stands, the day it was sent,
+ * its client and money, and any reason. Kept here, not beside the service, so a
+ * screen can name it without its import reaching the database (client-bundle.test.ts).
+ */
+export type TaskRequestRow = {
+    id: string; title: string; state: TaskRequestState; day: string; requester: PersonNames
+    clientName: string | null; clientNameAr: string | null; fees: number; expectedCost: number; reason: string | null
+}
+
+export function taskRequestState(row: { status: string; taskCreatedAt: Date | string | null; closedAt: Date | string | null }): TaskRequestState {
+    if (row.status === "PENDING") return "waiting"
+    if (row.status === "REJECTED") return "rejected"
+    if (row.taskCreatedAt) return "created"
+    return row.closedAt ? "not_created" : "ready"
+}
+
+export function taskRequestStateOf(value: string | null | undefined): TaskRequestState | undefined {
+    return TASK_REQUEST_STATES.find(state => state === value)
+}
 
 export type TaskRequestFields = z.infer<typeof taskRequestFields>
 export type TaskRequestDecision = z.infer<typeof taskRequestDecision>
+export type TaskRequestClose = z.infer<typeof taskRequestClose>
 
 export function taskRequestHref(id: string) {
     return `/dashboard/requests/task-requests/${encodeURIComponent(id)}`
@@ -44,6 +75,7 @@ const ERROR_KEYS = {
     TASK_REQUEST_DECIDED: "task_request_already_decided",
     TASK_REQUEST_NOT_READY: "task_request_not_ready",
     TASK_REQUEST_ALREADY_CREATED: "task_request_already_created",
+    TASK_REQUEST_CLOSED: "task_request_already_closed",
 } as const
 
 export function taskRequestErrorKey(code?: string) {

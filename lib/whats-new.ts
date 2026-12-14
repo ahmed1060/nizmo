@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "Task requests are easier to follow: one list shows what waits for review, what's ready to create, and what was created, not created or rejected, with who asked, when, the client and the money. An approved request nobody will make a task for can be closed with a reason, and the person who asked is told.",
+        ar: "أصبحت متابعة طلبات المهام أسهل: قائمة واحدة تعرض ما ينتظر المراجعة، وما هو جاهز للإنشاء، وما أُنشئ أو لم يُنشأ أو رُفض، مع صاحب الطلب وتاريخه والعميل والمبالغ. ويمكن إغلاق طلب موافَق عليه لن تُنشأ له مهمة مع ذكر السبب، ويُبلَّغ صاحب الطلب.",
+    },
+    {
+        on: "2026-12-14",
         en: "Client expenses on the Costs page show what's pending approval, what's posted but not on a statement yet, and what went on statements this year, with a status filter. A corrected expense shows its newest correction and why, and an expense on an issued statement links to that statement.",
         ar: "تعرض مصروفات العملاء في صفحة التكاليف ما ينتظر الموافقة، وما رُحّل ولم يدخل كشفًا بعد، وما دخل كشوف هذا العام، مع تصفية بالحالة. ويظهر تحت المصروف المصحّح آخر تصحيح وسببه، ويرتبط المصروف الذي على كشف صادر بذلك الكشف.",
     },

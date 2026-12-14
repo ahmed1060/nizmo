@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [544],
+        en: "Task requests (§7.50) built to the approved mockup: the list is filtered by state, with counts for Waiting for review and Ready to create. A migration (20270326000000_task_request_not_created) adds closedAt, closedById and closeReason, so whoever holds Create tasks for a request can close an approved one as Not created with a reason; a check keeps a closed request without a task.",
+        ar: "طلبات المهام (§٧٫٥٠) بُنيت وفق التصميم المعتمد: القائمة تُصفّى حسب الحالة، مع عدد ما ينتظر المراجعة وما هو جاهز للإنشاء. ويضيف ترحيلٌ جديد حقولًا لتاريخ الإغلاق ومن أغلق وسببه، ليتمكن من يملك إنشاء المهام للطلب من إغلاق طلب موافَق عليه دون إنشاء مهمة مع ذكر السبب؛ ويمنع قيدٌ في قاعدة البيانات وجود مهمة لطلب مغلق.",
+    },
+    {
+        on: "2026-12-14",
         prs: [543],
         en: "Client expenses (\u00a77.46) on the Costs page brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): totals for pending approval, posted but not on a statement, and on statements issued this year; a status filter; Approve client charge on each pending row; the newest correction and its reason under what it was for; a link to the issued statement by its number. No data or permission change.",
         ar: "مطابقة مصروفات العملاء (§٧٫٤٦) في صفحة التكاليف للتصميم المعتمد: إجماليات لما ينتظر الموافقة، والمُرحّل الذي ليس على كشف بعد، وما على كشوف صدرت هذا العام، وتصفية بالحالة، وزر الموافقة على تحميل العميل في كل صف ينتظر، وآخر تصحيح وسببه تحت البند، ورابط للكشف الصادر برقمه. لا تغيير في البيانات أو الصلاحيات.",

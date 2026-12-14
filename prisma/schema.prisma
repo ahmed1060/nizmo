@@ -1461,6 +1461,10 @@ model TaskRequest {
   rejectionReason String?
   createdTaskId   String?           @unique
   taskCreatedAt   DateTime?
+  /// Closed as Not created, with a reason, by whoever may make its task (§7.50).
+  closedAt        DateTime?
+  closedById      String?
+  closeReason     String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)

@@ -241,6 +241,7 @@ export class TaskService {
                 }
                 if (request.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
                 if (request.status !== "APPROVED") throw new Error("TASK_REQUEST_NOT_READY")
+                if (request.closedAt) throw new Error("TASK_REQUEST_CLOSED")
                 if (resolvedClientId && resolvedClientId !== request.clientId && !can(session.user, "clients.view")) {
                     throw new Error("TASK_REQUEST_CLIENT")
                 }

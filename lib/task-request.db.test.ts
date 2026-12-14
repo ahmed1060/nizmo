@@ -38,6 +38,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
     let prisma: typeof import("./prisma").prisma
     let requests: typeof import("./services/task-request.service").TaskRequestService
     let TaskService: typeof import("./services/task.service").TaskService
+    let closeTaskRequest: typeof import("./services/task-request.service").closeTaskRequest
 
     beforeAll(async () => {
         const admin = new Client({ connectionString: maintenanceUrl })
@@ -75,6 +76,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         prisma = (await import("./prisma")).prisma
         requests = (await import("./services/task-request.service")).TaskRequestService
         TaskService = (await import("./services/task.service")).TaskService
+        closeTaskRequest = (await import("./services/task-request.service")).closeTaskRequest
     }, 120_000)
 
     afterAll(async () => {
@@ -91,13 +93,13 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         await expect(requests.submit(requester, { ...fields, clientId: "client-peer" })).rejects.toThrow("TASK_REQUEST_CLIENT")
         await expect(requests.submit({ ...requester, grants: null }, fields)).rejects.toThrow("ACCESS_DENIED")
         const { id } = await requests.submit(requester, fields)
-        expect((await requests.list(reviewer, "review", 1, 20, false)).rows.map(r => r.id)).toContain(id)
-        expect((await requests.list(outsider, "review", 1, 20, false)).rows).toEqual([])
+        expect((await requests.list(reviewer, "waiting", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(outsider, "waiting", 1, 20)).rows).toEqual([])
         expect(await requests.read(outsider, id)).toBeNull()
         expect(await requests.read(creator, id)).toBeNull()
         await requests.decide(reviewer, id, { ...fields, expectedCost: 400, decision: "APPROVED" })
         await expect(requests.decide(reviewer, id, { ...fields, expectedCost: 500, decision: "APPROVED" })).rejects.toThrow("TASK_REQUEST_DECIDED")
-        expect((await requests.list(creator, "create", 1, 20, false)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).toContain(id)
         expect((await requests.read(creator, id))?.mayCreate).toBe(true)
 
         const draft = {
@@ -122,7 +124,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(read?.row.status).toBe("APPROVED")
         expect(Number(read?.row.expectedCost)).toBe(400)
         expect(read?.row.original).toMatchObject({ expectedCost: 0 })
-        expect((await requests.list(creator, "create", 1, 20, false)).rows).toEqual([])
+        expect((await requests.list(creator, "ready", 1, 20)).rows).toEqual([])
         const previous = await prisma.task.findUniqueOrThrow({ where: { id: "old-task" } })
         expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
 
@@ -133,6 +135,29 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
 
         await prisma.task.delete({ where: { id: task.id } })
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
+    })
+
+    it("closes an approved request as not created, with a reason, and no task can be made from it after", async () => {
+        const { id } = await requests.submit(requester, { ...fields, title: "Annual return" })
+        await expect(closeTaskRequest(creator, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
+        await requests.decide(reviewer, id, { ...fields, title: "Annual return", decision: "APPROVED" })
+        expect((await requests.list(creator, "ready", 1, 20)).counts.ready).toBeGreaterThan(0)
+        await expect(closeTaskRequest(requester, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
+        await closeTaskRequest(creator, id, "The client filed it themselves")
+        await expect(closeTaskRequest(creator, id, "Again")).rejects.toThrow("TASK_REQUEST_CLOSED")
+        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).not.toContain(id)
+        expect((await requests.list(creator, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(requester, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
+        const read = await requests.read(creator, id)
+        expect(read?.mayCreate).toBe(false)
+        expect(read?.row.closeReason).toBe("The client filed it themselves")
+        await expect(TaskService.create({
+            sourceRequestId: id, title: "Annual return", description: fields.description, difficulty: 0,
+            assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            locationId: "shared", clientId: fields.clientId, fees: 0, expectedCost: 0,
+        }, { user: creator })).rejects.toThrow("TASK_REQUEST_CLOSED")
+        const notice = await prisma.notification.findFirst({ where: { userId: "report", relatedId: id }, orderBy: { createdAt: "desc" } })
+        expect(JSON.stringify(notice)).toContain("notice_task_request_not_created")
     })
 
     it("creates independent linked tasks under one original and protects the group boundary", async () => {
