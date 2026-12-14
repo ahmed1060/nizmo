@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [550],
+        en: "Excluding someone's work from rating (§7.57), built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no tags, no note and no reason, nothing added to their points, and left out of the appraisal, Home's month, the performance sort and the top 3. A migration (20270328000000_work_rating_excluded) adds WorkRating.excluded and lets the table's checks take 0 points only when excluded.",
+        ar: "استبعاد تقييم عمل شخص (§٧٫٥٧) وفق التصميم المعتمد: زر «استبعاد التقييم» لكل شخص في بطاقة التقييم، ويُحفظ ٠ من ٠ دون وسوم أو ملاحظة أو سبب، ولا يُضاف شيء إلى نقاطه، ولا يدخل في تقييم الأداء ولا في شهر الصفحة الرئيسية ولا في ترتيب الأداء ولا في أفضل ثلاثة. ويضيف ترحيلٌ جديد حقلًا للاستبعاد في تقييمات العمل، ويجعل قيود الجدول تقبل ٠ نقاط فقط عند الاستبعاد.",
+    },
+    {
+        on: "2026-12-14",
         prs: [544],
         en: "Task requests (§7.50) built to the approved mockup: the list is filtered by state, with counts for Waiting for review and Ready to create. A migration (20270326000000_task_request_not_created) adds closedAt, closedById and closeReason, so whoever holds Create tasks for a request can close an approved one as Not created with a reason; a check keeps a closed request without a task.",
         ar: "طلبات المهام (§٧٫٥٠) بُنيت وفق التصميم المعتمد: القائمة تُصفّى حسب الحالة، مع عدد ما ينتظر المراجعة وما هو جاهز للإنشاء. ويضيف ترحيلٌ جديد حقولًا لتاريخ الإغلاق ومن أغلق وسببه، ليتمكن من يملك إنشاء المهام للطلب من إغلاق طلب موافَق عليه دون إنشاء مهمة مع ذكر السبب؛ ويمنع قيدٌ في قاعدة البيانات وجود مهمة لطلب مغلق.",
