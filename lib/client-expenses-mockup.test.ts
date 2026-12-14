@@ -1,0 +1,60 @@
+import { describe, it, expect } from "vitest"
+import { readFileSync } from "node:fs"
+import { en } from "@/lib/translations/en"
+import { ar } from "@/lib/translations/ar"
+import { clientExpenseStatusOf, CLIENT_EXPENSE_STATUSES } from "@/lib/client-expenses"
+
+// Client expenses on the Costs page as the approved mockup draws them (canvas
+// KwRyaaZ6ZfZ7yeWRRX5TAf, 12 Dec 2026), kept on the Costs page as the owner asked.
+const tab = readFileSync("components/expenses/ClientExpensesTab.tsx", "utf8")
+const service = readFileSync("lib/services/client-expense.service.ts", "utf8")
+
+describe("client expenses as the approved mockup draws them", () => {
+    it("shows the three totals above the list", () => {
+        expect(tab).toContain("<TotalTiles items={[")
+        for (const key of ["client_expense_pending", "client_expenses_total_posted", "client_expenses_total_issued_year"] as const) {
+            expect(tab).toContain(`t('${key}')`)
+            expect(en[key]).toBeTruthy()
+            expect(ar[key]).toBeTruthy()
+        }
+        expect(en.client_expenses_total_posted).toBe("Posted, not on a statement yet")
+        expect(en.client_expenses_total_issued_year).toBe("On issued statements this year")
+        // Summed over all the viewer may see, whatever the filter.
+        expect(service).toContain("where: { AND: [scope, extra] }")
+    })
+
+    it("filters by status, and only by the statuses the mockup names", () => {
+        expect(CLIENT_EXPENSE_STATUSES).toEqual(["pending", "posted", "issued"])
+        expect(clientExpenseStatusOf("posted")).toBe("posted")
+        expect(clientExpenseStatusOf("collected")).toBeUndefined()
+        expect(clientExpenseStatusOf(null)).toBeUndefined()
+        expect(tab).toContain("params.set('status', status)")
+        // A status never widens the viewer's scope: a viewer who sees posted ones only
+        // asking for pending ones got them when the two were spread together.
+        expect(service).toContain("AND: [scope, ...(input.status ? [statusWhere[input.status]] : [])")
+    })
+
+    it("names the approve button for what it does", () => {
+        expect(tab).toContain("{t('client_expense_approve')}</Button>")
+        expect(tab).not.toContain("t('expenses_approve')")
+        expect(en.client_expense_approve).toBe("Approve client charge")
+    })
+
+    it("shows the newest correction under what it was for, with its reason", () => {
+        expect(tab).toContain("{row.lastCorrection && <div className=\"ui-item-detail\">")
+        expect(en.client_expense_corrected_amount).toBe("Corrected: expense changed from {oldAmount} to {amount}.")
+        for (const key of ["client_expense_corrected_amount", "client_expense_corrected_fee", "client_expense_corrected_both"] as const) {
+            expect(ar[key]).toContain("صُحّح")
+        }
+    })
+
+    it("links an issued expense to its statement, by its number", () => {
+        expect(tab).toContain("t('client_expense_on_statement')")
+        expect(en.client_expense_on_statement).toBe("Statement {n}")
+        expect(ar.client_expense_on_statement).toBe("كشف {n}")
+    })
+
+    it("joins nothing with a middle dot", () => {
+        expect(tab).not.toContain("·")
+    })
+})

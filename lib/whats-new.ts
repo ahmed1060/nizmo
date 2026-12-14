@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-14",
+        en: "Client expenses on the Costs page show what's pending approval, what's posted but not on a statement yet, and what went on statements this year, with a status filter. A corrected expense shows its newest correction and why, and an expense on an issued statement links to that statement.",
+        ar: "تعرض مصروفات العملاء في صفحة التكاليف ما ينتظر الموافقة، وما رُحّل ولم يدخل كشفًا بعد، وما دخل كشوف هذا العام، مع تصفية بالحالة. ويظهر تحت المصروف المصحّح آخر تصحيح وسببه، ويرتبط المصروف الذي على كشف صادر بذلك الكشف.",
+    },
+    {
         on: "2026-12-12",
         en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
         ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",

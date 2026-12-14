@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [543],
+        en: "Client expenses (\u00a77.46) on the Costs page brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): totals for pending approval, posted but not on a statement, and on statements issued this year; a status filter; Approve client charge on each pending row; the newest correction and its reason under what it was for; a link to the issued statement by its number. No data or permission change.",
+        ar: "مطابقة مصروفات العملاء (§٧٫٤٦) في صفحة التكاليف للتصميم المعتمد: إجماليات لما ينتظر الموافقة، والمُرحّل الذي ليس على كشف بعد، وما على كشوف صدرت هذا العام، وتصفية بالحالة، وزر الموافقة على تحميل العميل في كل صف ينتظر، وآخر تصحيح وسببه تحت البند، ورابط للكشف الصادر برقمه. لا تغيير في البيانات أو الصلاحيات.",
+    },
+    {
+        on: "2026-12-14",
         prs: [541],
         en: "Backups (§7.54) keep an encrypted mirror of uploaded files in Google Drive and download only what changed. Each run gets a dated folder under daily; Sundays, the 1st and Force backup also get a full copy, filed under weekly, monthly and the new Manual folder. Restore picks a date and rebuilds the files as they were then. The backup workflow stays off until 22 December.",
         ar: "النسخ الاحتياطي (§٧٫٥٤) يحتفظ بنسخة مشفّرة من الملفات المرفوعة في Google Drive ولا ينزّل إلا ما تغيّر. لكل تشغيل مجلد بتاريخه في daily، ويوم الأحد وأول الشهر وزر النسخ اليدوي يأخذون نسخة كاملة في weekly وmonthly ومجلد يدوي الجديد. والاستعادة تختار تاريخًا وتعيد الملفات كما كانت فيه. يبقى سير عمل النسخ متوقفًا حتى ٢٢ ديسمبر.",

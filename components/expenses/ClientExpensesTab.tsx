@@ -13,17 +13,34 @@ import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { clientName } from '@/lib/client-list'
 import { personName } from '@/lib/names'
+import { countOf } from '@/lib/plural'
+import type { TranslationKey } from '@/lib/translations'
 import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
-import type { ClientExpenseList, ClientExpenseRow, ClientExpenseCorrection } from '@/lib/client-expenses'
-import { Button, DataList, Dialog, EmptyState, Field, FilePicker, ItemTitle, ListCard, Page, Pager, StatusBadge, TextArea, TextInput, type Column } from '@/components/ui'
+import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
+import { Button, DataList, Dialog, EmptyState, Field, FilePicker, ItemTitle, ListCard, Page, Pager, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
 import { moneyIn, refusalWords } from './shared'
 
 type Decision = 'approve' | 'correct' | 'collect' | 'uncollect'
+
+const STATUS_WORDS = { pending: 'client_expense_pending', posted: 'client_expense_posted', issued: 'client_expense_issued' } as const
+
+/**
+ * The newest correction of a posted row, as a line under what it was for
+ * (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): what changed, then the reason given.
+ */
+function correctionLine(change: ClientExpenseCorrection['details'], t: (key: TranslationKey) => string, money: (n: number) => string) {
+    const amount = change.previousAmount !== change.amount
+    const fee = change.previousFee !== change.fee
+    const key = amount && fee ? 'client_expense_corrected_both' : fee ? 'client_expense_corrected_fee' : 'client_expense_corrected_amount'
+    return t(key)
+        .replace('{oldAmount}', money(Number(change.previousAmount))).replace('{amount}', money(Number(change.amount)))
+        .replace('{oldFee}', money(Number(change.previousFee))).replace('{fee}', money(Number(change.fee)))
+}
 
 export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedCompanyId }: {
     tabs: CostsTab[]; waiting: number; expenseId?: string; linkedCompanyId?: string
@@ -34,33 +51,43 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
     const companyId = linkedCompanyId || selectedCompanyId
     const [page, setPage] = useState(1)
+    const [status, setStatus] = useState<ClientExpenseStatus | 'all'>('all')
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
-    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setForm(null); setDecision(null); setHistory(null) })
+    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setForm(null); setDecision(null); setHistory(null) })
     const params = new URLSearchParams({ page: String(page) })
     if (companyId && superAdmin) params.set('companyId', companyId)
     if (expenseId) params.set('expense', expenseId)
+    if (status !== 'all') params.set('status', status)
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
     const money = moneyIn(locale, t('egp'))
     const refresh = () => { void mutate() }
     const columns: Column<ClientExpenseRow>[] = [
-        { key: 'purpose', header: t('expenses_purpose'), cell: row => <ItemTitle title={<bdi>{row.purpose}</bdi>} detail={row.details} /> },
-        { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
         { key: 'date', header: t('expenses_date'), cell: row => dayLabel(row.spentOn, locale) },
+        { key: 'purpose', header: t('expenses_purpose'), cell: row => <>
+            <ItemTitle title={<bdi>{row.purpose}</bdi>} detail={row.details} />
+            {row.lastCorrection && <div className="ui-item-detail">
+                {correctionLine(row.lastCorrection, t, money)} <bdi>{row.lastCorrection.reason}</bdi>
+            </div>}
+        </> },
+        { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
         { key: 'recorder', header: t('client_expense_recorded_by'), cell: row => row.recordedBy ? <bdi>{personName(row.recordedBy, locale)}</bdi> : '—' },
-        { key: 'amount', header: t('expenses_amount'), cell: row => money(Number(row.amount)) },
+        { key: 'amount', header: t('client_expense_col_expense'), cell: row => money(Number(row.amount)) },
         { key: 'fee', header: t('client_expense_fee'), cell: row => money(Number(row.fee)) },
-        { key: 'total', header: t('charges_col_total'), cell: row => money(Number(row.amount) + Number(row.fee)) },
-        { key: 'state', header: t('status'), cell: row => <StatusBadge tone={row.approvedAt ? 'good' : 'waiting'}>
+        { key: 'total', header: t('client_expense_charged'), cell: row => money(Number(row.amount) + Number(row.fee)) },
+        { key: 'state', header: t('status'), cell: row => <StatusBadge tone={row.collectedAt ? 'good' : row.issuedAt ? 'progress' : row.approvedAt ? 'good' : 'waiting'}>
             {t(row.collectedAt ? 'charges_status_collected' : row.issuedAt ? 'client_expense_issued' : row.approvedAt ? 'client_expense_posted' : 'client_expense_pending')}
         </StatusBadge> },
         { key: 'actions', header: t('audit_actions'), cell: row => <div className="ui-card-actions">
+            {row.statement && <Link href={`/dashboard/clients/${encodeURIComponent(row.client.id)}/statement?${new URLSearchParams({ issued: row.statement.id })}`}>
+                {t('client_expense_on_statement').replace('{n}', row.statement.number.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))}
+            </Link>}
             {row.receiptUrl && <a href={row.receiptUrl} target="_blank" rel="noreferrer">{t('expenses_receipt')}</a>}
             {row.mayEdit && <Button size="sm" onClick={() => setForm(row)}>{t('edit')}</Button>}
-            {row.mayApprove && <Button size="sm" onClick={() => setDecision({ row, command: 'approve' })}>{t('expenses_approve')}</Button>}
+            {row.mayApprove && <Button size="sm" variant="primary" onClick={() => setDecision({ row, command: 'approve' })}>{t('client_expense_approve')}</Button>}
             {row.mayCorrect && <Button size="sm" onClick={() => setDecision({ row, command: 'correct' })}>{t('client_expense_correct')}</Button>}
             {row.mayCollect && <Button size="sm" onClick={() => setDecision({ row, command: row.collectedAt ? 'uncollect' : 'collect' })}>
                 {t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected')}
@@ -73,6 +100,19 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         <CostsHeader action={list?.records && list.clients.length > 0 && <Button variant="primary" icon={PlusIcon} onClick={() => setForm('add')}>{t('client_expense_add')}</Button>} />
         <CostsTabs current="client-expenses" tabs={tabs} waiting={waiting} />
         {expenseId && <Link href="/dashboard/costs?tab=client-expenses">{t('client_expenses_title')}</Link>}
+        {list && <TotalTiles items={[
+            { label: t('client_expense_pending'), value: money(Number(list.totals.pending.amount)), note: countOf(t, locale, list.totals.pending.count, 'expenses') },
+            { label: t('client_expenses_total_posted'), value: money(Number(list.totals.posted.amount)), note: countOf(t, locale, list.totals.posted.count, 'expenses') },
+            { label: t('client_expenses_total_issued_year'), value: money(Number(list.totals.issuedThisYear.amount)), note: countOf(t, locale, list.totals.issuedThisYear.count, 'expenses') },
+        ]} />}
+        {!expenseId && (!superAdmin || !!companyId) && <div className="ui-panel">
+            <Field label={t('expenses_filter_status')}>{p => (
+                <Select {...p} value={status} onChange={e => { setStatus(e.target.value as ClientExpenseStatus | 'all'); setPage(1) }} options={[
+                    { value: 'all', label: t('expenses_status_all') },
+                    ...CLIENT_EXPENSE_STATUSES.map(s => ({ value: s, label: t(STATUS_WORDS[s]) })),
+                ]} />
+            )}</Field>
+        </div>}
         <div>
             {superAdmin && !companyId
                 ? <EmptyState icon={ReceiptIcon} title={t('client_expense_choose_company')} />
@@ -88,7 +128,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                                         <div key={column.key}><span className="ui-hint">{column.header} </span>{column.cell(row)}</div>
                                     ))}
                                 </>} foot={columns.at(-1)?.cell(row)} />} />
-                            : <EmptyState icon={ReceiptIcon} title={t('client_expenses_empty')} />}
+                            : <EmptyState icon={ReceiptIcon} title={t(status === 'all' ? 'client_expenses_empty' : 'client_expenses_empty_status')} />}
             {!!list && list.pages > 1 && <Pager page={page} pageCount={list.pages} onPage={setPage} />}
         </div>
         {form && list && <ExpenseDialog key={form === 'add' ? 'add' : form.id} open editing={form === 'add' ? null : form}
@@ -119,7 +159,7 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
     const valid = 'amount' in a && 'amount' in f
     const correct = command === 'correct'
     const needsReceipt = correct && !row.receiptUrl && 'amount' in a && receiptNeeded(rule, a.amount)
-    const label = t(({ approve: 'expenses_approve', correct: 'save', collect: 'charges_mark_collected', uncollect: 'charges_mark_uncollected' } as const)[command])
+    const label = t(({ approve: 'client_expense_approve', correct: 'save', collect: 'charges_mark_collected', uncollect: 'charges_mark_uncollected' } as const)[command])
     const title = command === 'approve' ? t('client_expense_approve') : correct ? t('client_expense_correct') : label
     const save = () => void action.run('decision', async () => {
         try {
@@ -157,7 +197,8 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
         <Button disabled={action.running} onClick={onClose}>{t('cancel')}</Button>
         <Button variant="primary" busy={action.running} disabled={!valid || (correct && !reasonOf(reason)) || (needsReceipt && !receipt)} onClick={save}>{label}</Button>
     </>}>
-        <p><bdi>{clientName(row.client, locale)}</bdi> · <bdi>{row.purpose}</bdi></p>
+        <p><bdi>{row.purpose}</bdi></p>
+        <p className="ui-hint"><bdi>{clientName(row.client, locale)}</bdi></p>
         {correct && <>
             <Field label={t('expenses_amount')}>{p => <TextInput {...p} value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} />}</Field>
             <Field label={t('client_expense_fee')}>{p => <TextInput {...p} value={fee} inputMode="decimal" onChange={e => setFee(e.target.value)} />}</Field>
