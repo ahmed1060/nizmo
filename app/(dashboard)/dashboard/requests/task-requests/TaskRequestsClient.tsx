@@ -11,8 +11,7 @@ import { useToast } from "@/context/ToastContext"
 import { dayText } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
-import type { TaskRequestRow } from "@/lib/services/task-request.service"
-import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestState } from "@/lib/task-request-values"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
 /** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */

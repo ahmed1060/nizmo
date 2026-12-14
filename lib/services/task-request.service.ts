@@ -4,7 +4,7 @@ import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { teamMemberWhere } from "@/lib/team-scope"
 import { calendarDateStr } from "@/lib/time"
-import { taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestState } from "@/lib/task-request-values"
+import { taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
@@ -97,8 +97,8 @@ const listed = {
 } as const
 type ListedRow = Prisma.TaskRequestGetPayload<{ select: typeof listed }>
 
-/** A listed request as its card shows it: where it stands, the day it was sent, its client and money, and any reason. */
-export function taskRequestRow(row: ListedRow) {
+/** A listed request as its card shows it (TaskRequestRow). */
+export function taskRequestRow(row: ListedRow): TaskRequestRow {
     const state = taskRequestState(row)
     return {
         id: row.id, title: row.title, state, day: calendarDateStr(row.createdAt), requester: row.requester,
@@ -106,7 +106,6 @@ export function taskRequestRow(row: ListedRow) {
         reason: state === "rejected" ? row.rejectionReason : state === "not_created" ? row.closeReason : null,
     }
 }
-export type TaskRequestRow = ReturnType<typeof taskRequestRow>
 
 export const TaskRequestService = {
     /** Whether the list has anything the viewer may see: their own requests, or those they review or make tasks for. */

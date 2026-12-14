@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { PersonNames } from "@/lib/names"
 
 export const MAX_TASK_REFERENCE_AMOUNT = 9_999_999_999.99
 
@@ -26,6 +27,16 @@ export const taskRequestClose = z.object({ reason: z.string().trim().min(1).max(
  */
 export const TASK_REQUEST_STATES = ["waiting", "ready", "created", "not_created", "rejected"] as const
 export type TaskRequestState = typeof TASK_REQUEST_STATES[number]
+
+/**
+ * A listed request as its card shows it: where it stands, the day it was sent,
+ * its client and money, and any reason. Kept here, not beside the service, so a
+ * screen can name it without its import reaching the database (client-bundle.test.ts).
+ */
+export type TaskRequestRow = {
+    id: string; title: string; state: TaskRequestState; day: string; requester: PersonNames
+    clientName: string | null; clientNameAr: string | null; fees: number; expectedCost: number; reason: string | null
+}
 
 export function taskRequestState(row: { status: string; taskCreatedAt: Date | string | null; closedAt: Date | string | null }): TaskRequestState {
     if (row.status === "PENDING") return "waiting"

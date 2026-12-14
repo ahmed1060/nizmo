@@ -2275,7 +2275,7 @@ export const ar = {
         task_request_money: "الأتعاب {fees}، والتكلفة المتوقعة {cost}",
         task_request_no_client_yet: "بدون عميل بعد",
         task_request_review_title: "مراجعة الطلب",
-        task_request_review_hint: "عدّل ما تريد قبل الموافقة، وسيرى {name} ما غيّرته.",
+        task_request_review_hint: "يمكن تعديل الطلب قبل الموافقة، وسيرى {name} ما تغيّر.",
         task_request_reject_with_reason: "رفض مع ذكر السبب",
         task_request_after_title: "بعد الموافقة",
         task_request_after_body: "ينتقل الطلب إلى «جاهز للإنشاء». يفتحه من ينشئ المهام من هناك، فتبدأ المهمة الجديدة بهذه التفاصيل، ويظهر الطلب «أُنشئت المهمة» مع رابط إليها. وإن لم ينشئها أحد، يمكن إغلاقه «لم تُنشأ» مع ذكر السبب.",
