@@ -60,10 +60,9 @@ describe("the submission progress card", () => {
     it("puts the count beside the title and draws a bar of it", async () => {
         const html = await progress(saved)
         expect(html).toMatch(/class="ui-card-head"><h2 class="ui-card-title">Submission progress<\/h2><span class="ui-hint" role="status">2 of 3 submitted<\/span>/)
-        expect(html).toContain('role="progressbar"')
-        expect(html).toContain('aria-valuemax="3"')
-        expect(html).toContain('aria-valuenow="2"')
-        expect(html).toContain('class="ui-progress-fill"')
+        expect(html).toMatch(/<progress class="ui-progress" max="3" value="2"/)
+        // No inline style on the page (lib/obligation-page.test.ts).
+        expect(html).not.toContain("style=")
     })
 
     it("shows each person's note and why someone was asked to resubmit", async () => {

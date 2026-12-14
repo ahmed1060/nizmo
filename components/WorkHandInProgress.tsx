@@ -1,6 +1,5 @@
 'use client'
 
-import type { CSSProperties } from 'react'
 import SafeDate from '@/components/SafeDate'
 import { Card, StatusBadge } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -44,10 +43,8 @@ export default function WorkHandInProgress({ people = [], saved, status }: {
     // The count beside the title, a bar under it, then each person (§7.52 follow-up, approved mockup).
     return <Card title={t('work_hand_in_progress_title')}
         actions={<span className="ui-hint" role="status">{countText}</span>}>
-        <div className="ui-progress" role="progressbar" aria-label={t('work_hand_in_progress_title')}
-            aria-valuemin={0} aria-valuemax={active.length} aria-valuenow={count} aria-valuetext={countText}>
-            <span className="ui-progress-fill" style={{ ['--part' as string]: `${active.length ? (count / active.length) * 100 : 0}%` } as CSSProperties} />
-        </div>
+        {/* A native bar, so the page carries no inline style (lib/obligation-page.test.ts). */}
+        <progress className="ui-progress" max={active.length} value={count} aria-label={t('work_hand_in_progress_title')} aria-valuetext={countText} />
         <ul className="ui-rows">
             {peopleInOrder(active, locale).map(person => {
                 const event = latest.get(person.id)

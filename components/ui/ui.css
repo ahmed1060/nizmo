@@ -8633,19 +8633,27 @@ a.ui-notice:focus-visible {
   box-shadow: none;
 }
 
-/* How many of a task's people have handed in (§7.52 follow-up): a thin
-   track with the brand fill from the start side. */
+/* How many of a task's people have handed in (§7.52 follow-up): a native
+   progress bar, a thin track with the brand fill from the start side. */
 .ui-progress {
   display: block;
+  inline-size: 100%;
   block-size: 6px;
+  border: 0;
   border-radius: 999px;
   background: var(--status-neutral-bg);
   overflow: hidden;
+  appearance: none;
 }
-.ui-progress-fill {
-  display: block;
-  block-size: 100%;
-  inline-size: var(--part);
+.ui-progress::-webkit-progress-bar {
+  background: var(--status-neutral-bg);
+  border-radius: 999px;
+}
+.ui-progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 999px;
+}
+.ui-progress::-moz-progress-bar {
   background: var(--brand);
   border-radius: 999px;
 }
