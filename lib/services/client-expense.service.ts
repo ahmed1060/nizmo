@@ -134,10 +134,10 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     })
     if (!company) throw new Error("CLIENT_NOT_FOUND")
     const own = { recordedById: actor.id }
-    const posted = { approvedAt: { not: null } }
+    const approved = { approvedAt: { not: null } }
     const scope: Prisma.ClientExpenseWhereInput = {
         companyId,
-        ...(reviews ? {} : seesPosted ? records ? { OR: [own, posted] } : posted : own),
+        ...(reviews ? {} : seesPosted ? records ? { OR: [own, approved] } : approved : own),
     }
     const statusWhere: Record<ClientExpenseStatus, Prisma.ClientExpenseWhereInput> = {
         pending: { approvedAt: null },
