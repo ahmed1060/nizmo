@@ -30,7 +30,9 @@ export const POST = withStandardHandler(async (req, session) => {
             },
             body: JSON.stringify({
                 event_type: 'manual-backup',
-                client_payload: { requestedBy: session.user.email },
+                // Filed under manual/, with a full copy of the assets
+                // (LATER_CHANGES_PLAN.md §7.54).
+                client_payload: { requestedBy: session.user.email, destination: 'manual' },
             }),
         }
     )

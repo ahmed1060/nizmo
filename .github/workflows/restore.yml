@@ -31,10 +31,10 @@ on:
         required: false
         default: 'latest'
       folder:
-        description: 'daily | weekly | monthly | prerestore (only used when mode=specific)'
+        description: 'daily | weekly | monthly | manual | prerestore (only used when mode=specific)'
         required: false
       baseName:
-        description: 'Backup base name, e.g. nizmo_2026-11-23_0807_auto (only used when mode=specific)'
+        description: 'A dated folder, e.g. 2026-12-23_0317, or an older flat backup''s base name, e.g. nizmo_2026-11-23_0807_auto (only used when mode=specific)'
         required: false
   repository_dispatch:            # fired from the dashboard's Disaster Recovery card
     types: [manual-restore]
@@ -74,6 +74,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The backup scripts live in the repository (scripts/backup).
+      - uses: actions/checkout@v5
       - name: Install tools
         run: |
           sudo apt-get update -qq
@@ -89,44 +91,26 @@ jobs:
 
       - name: Configure rclone remotes
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          S3_ACCESS_KEY_ID:     ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
-          S3_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
-        run: |
-          mkdir -p ~/.config/rclone
-          cat > ~/.config/rclone/rclone.conf <<EOF
-          [gdrive]
-          type = drive
-          scope = drive.file
-          client_id = ${{ secrets.GDRIVE_CLIENT_ID }}
-          client_secret = ${{ secrets.GDRIVE_CLIENT_SECRET }}
-          token = ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN }}
-          root_folder_id = ${{ secrets.GDRIVE_FOLDER_ID }}
+          GDRIVE_CLIENT_ID:           ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET:       ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN }}
+          GDRIVE_FOLDER_ID:           ${{ secrets.GDRIVE_FOLDER_ID }}
+          SUPABASE_URL:               ${{ secrets.SUPABASE_URL }}
+          S3_ACCESS_KEY_ID:           ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY:       ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+          MIRROR_SECRET:              ${{ secrets.AGE_PRIVATE_KEY }}
+        run: bash scripts/backup/configure-rclone.sh
 
-          [supa]
-          type = s3
-          provider = Other
-          access_key_id = ${S3_ACCESS_KEY_ID}
-          secret_access_key = ${S3_SECRET_ACCESS_KEY}
-          endpoint = ${SUPABASE_URL}/storage/v1/s3
-          region = eu-west-1
-          EOF
-
-      # Unconditional on every real restore: whatever is about to be overwritten
-      # gets one more snapshot first, in its own folder so it's obviously
-      # "the state right before a restore" rather than mixed into the
-      # normal daily/weekly/monthly rotation.
-      #
-      # Skipped for a drill, where there is nothing of value to protect and the
-      # only effect would be junk in gdrive:prerestore.
       - name: Pre-restore safety backup
         if: env.IS_DRILL != 'true'
         env:
           PGCONN: ${{ secrets.SUPABASE_DIRECT_URL }}
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
         run: |
           set -o pipefail
           STAMP=$(TZ=Africa/Cairo date +%Y-%m-%d_%H%M)
           echo "PRENAME=nizmo_${STAMP}_prerestore" >> $GITHUB_ENV
+          echo "PRESTAMP=${STAMP}" >> $GITHUB_ENV
           # Same flags as backup.yml's, and that matters more here than
           # anywhere: this is the snapshot somebody restores *after* a restore
           # went wrong, so a snapshot taken on different terms from the backups
@@ -139,67 +123,93 @@ jobs:
             | gzip -9 > pre_db.sql.gz
           test "$(stat -c%s pre_db.sql.gz)" -gt 10240 || { echo "Pre-restore dump suspiciously small"; exit 1; }
 
-          # Staged under a scratch directory whose *contents* are named assets/,
-          # so the tarball's root entry matches what every other snapshot uses
-          # and the restore path below can read it back. It used to tar a
-          # directory called pre_assets/, which meant the safety net's own
-          # output was the one thing in the system that the tool which made it
-          # could not restore.
-          #
-          # The scratch directory is removed immediately: the download step
-          # extracts assets/ into the workspace, and two trees of that name
-          # would merge into one sync.
-          mkdir -p prerestore-stage/assets
-          rclone copy supa:app-assets ./prerestore-stage/assets --transfers 8 --fast-list
-          rclone size supa:app-assets --json > prerestore-stage/manifest.json
-          tar -czf pre_assets.tar.gz -C prerestore-stage assets manifest.json
-          rm -rf prerestore-stage
+          printf '%s\n' "$AGE_PUBLIC_KEY" > key.pub
+          age -R key.pub -o "${PRENAME}_db.sql.gz.age" pre_db.sql.gz
+          rm -f pre_db.sql.gz key.pub
+          rclone copy "${PRENAME}_db.sql.gz.age" "gdrive:prerestore/${STAMP}/" -P
 
-          echo "${{ secrets.AGE_PUBLIC_KEY }}" > key.pub
-          age -R key.pub -o "${PRENAME}_db.sql.gz.age"     pre_db.sql.gz
-          age -R key.pub -o "${PRENAME}_assets.tar.gz.age" pre_assets.tar.gz
-          rm -f pre_db.sql.gz pre_assets.tar.gz key.pub
-          rclone copy "${PRENAME}_db.sql.gz.age"     gdrive:prerestore/ -P
-          rclone copy "${PRENAME}_assets.tar.gz.age" gdrive:prerestore/ -P
+          # The assets as they are now, through the mirror (LATER_CHANGES_PLAN.md
+          # §7.54): only what changed since the last backup comes down from
+          # Supabase, and prerestore/<stamp> gets a full copy made inside
+          # Drive. It used to download the whole bucket before every restore.
+          #
+          # This also writes daily/<stamp>, with what changed but no dump, so
+          # the chain a daily restore steps back through has no gap; with no
+          # dump it is never offered as a backup, nor taken as the latest.
+          bash scripts/backup/assets-snapshot.sh "$STAMP" prerestore
 
       - name: Determine which backup to restore
+        env:
+          # Read from the environment and checked below, never spliced into
+          # the script: a dispatch's payload is anybody's text.
+          MODE:     ${{ github.event.client_payload.mode || github.event.inputs.mode || 'latest' }}
+          FOLDER:   ${{ github.event.client_payload.folder || github.event.inputs.folder || '' }}
+          BASENAME: ${{ github.event.client_payload.baseName || github.event.inputs.baseName || '' }}
         run: |
-          # pipefail matters in the two jq reads at the foot of this step: a jq
+          # pipefail matters in the jq reads at the foot of this step: a jq
           # that fails inside $(...) otherwise yields an empty string, and an
           # empty TARGET_BASE turns into a download of "gdrive:/_db.sql.gz.age"
           # several steps later, where the cause is no longer visible.
           set -o pipefail
-          MODE="${{ github.event.client_payload.mode || github.event.inputs.mode || 'latest' }}"
-          FOLDER="${{ github.event.client_payload.folder || github.event.inputs.folder || '' }}"
-          BASENAME="${{ github.event.client_payload.baseName || github.event.inputs.baseName || '' }}"
 
           if [ "$MODE" = "specific" ] && [ -n "$FOLDER" ] && [ -n "$BASENAME" ]; then
-            echo "TARGET_FOLDER=$FOLDER" >> $GITHUB_ENV
-            echo "TARGET_BASE=$BASENAME" >> $GITHUB_ENV
+            case "$FOLDER" in daily|weekly|monthly|manual|prerestore) ;; *) echo "::error::Not a backup folder: $FOLDER"; exit 1 ;; esac
+            [[ "$BASENAME" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::Not a backup name: $BASENAME"; exit 1; }
+            TARGET_FOLDER=$FOLDER
+            TARGET_BASE=$BASENAME
           else
+            # The newest dump in any of the four, in a dated folder
+            # (LATER_CHANGES_PLAN.md §7.54) or flat, from before it. A dated
+            # folder with no dump, written by a pre-restore snapshot, is
+            # never the latest.
             : > /tmp/all.jsonl
-            for f in daily weekly monthly; do
-              rclone lsjson "gdrive:$f" --files-only 2>/dev/null \
-                | jq -c --arg f "$f" '.[] | select(.Name | endswith("_db.sql.gz.age")) | {folder:$f, name:.Name, modTime:.ModTime}' \
+            for f in daily weekly monthly manual; do
+              rclone lsjson -R --max-depth 2 --files-only "gdrive:$f" 2>/dev/null \
+                | jq -c --arg f "$f" '.[] | select(.Name | endswith("_db.sql.gz.age")) | {folder:$f, path:.Path, modTime:.ModTime}' \
                 >> /tmp/all.jsonl || true
             done
             if [ ! -s /tmp/all.jsonl ]; then
-              echo "No backups found in daily/weekly/monthly — nothing to restore."
+              echo "No backups found in daily/weekly/monthly/manual — nothing to restore."
               exit 1
             fi
             BEST=$(jq -s 'sort_by(.modTime) | last' /tmp/all.jsonl)
-            echo "TARGET_FOLDER=$(echo "$BEST" | jq -r '.folder')" >> $GITHUB_ENV
-            echo "TARGET_BASE=$(echo "$BEST" | jq -r '.name' | sed 's/_db\.sql\.gz\.age$//')" >> $GITHUB_ENV
+            TARGET_FOLDER=$(echo "$BEST" | jq -r '.folder')
+            BEST_PATH=$(echo "$BEST" | jq -r '.path')
+            case "$BEST_PATH" in
+              */*) TARGET_BASE=${BEST_PATH%%/*} ;;
+              *)   TARGET_BASE=${BEST_PATH%_db.sql.gz.age} ;;
+            esac
           fi
+
+          # A dated folder (§7.54), or a flat backup from before it.
+          if rclone lsf --dirs-only "gdrive:$TARGET_FOLDER" 2>/dev/null | grep -qx "$TARGET_BASE/"; then
+            LAYOUT=dated
+          else
+            LAYOUT=flat
+          fi
+          echo "TARGET_FOLDER=$TARGET_FOLDER" >> $GITHUB_ENV
+          echo "TARGET_BASE=$TARGET_BASE" >> $GITHUB_ENV
+          echo "LAYOUT=$LAYOUT" >> $GITHUB_ENV
+          echo "Restoring $TARGET_FOLDER/$TARGET_BASE ($LAYOUT)."
 
       - name: Download and decrypt the target backup
         run: |
           set -o pipefail
-          rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}_db.sql.gz.age"     . -P
-          rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}_assets.tar.gz.age" . -P
           echo "${{ secrets.AGE_PRIVATE_KEY }}" > key.age
-          age -d -i key.age -o db.sql.gz     "${TARGET_BASE}_db.sql.gz.age"
-          age -d -i key.age -o assets.tar.gz "${TARGET_BASE}_assets.tar.gz.age"
+          if [ "$LAYOUT" = dated ]; then
+            # The dump only: a dated folder's assets are rebuilt from Drive by
+            # the storage step (scripts/backup/assets-restore.sh).
+            mkdir -p target
+            rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}/" target/ --include '*_db.sql.gz.age' -P
+            DUMP=$(find target -name '*_db.sql.gz.age' | head -1)
+            test -n "$DUMP" || { echo "::error::${TARGET_FOLDER}/${TARGET_BASE} holds no dump"; exit 1; }
+            age -d -i key.age -o db.sql.gz "$DUMP"
+          else
+            rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}_db.sql.gz.age"     . -P
+            rclone copy "gdrive:${TARGET_FOLDER}/${TARGET_BASE}_assets.tar.gz.age" . -P
+            age -d -i key.age -o db.sql.gz     "${TARGET_BASE}_db.sql.gz.age"
+            age -d -i key.age -o assets.tar.gz "${TARGET_BASE}_assets.tar.gz.age"
+          fi
           rm -f key.age
 
           # Same three checks backup.yml runs on the way out. A backup is worth
@@ -373,7 +383,19 @@ jobs:
       # from.
       - name: Restore storage
         if: env.IS_DRILL != 'true'
+        env:
+          AGE_PRIVATE_KEY: ${{ secrets.AGE_PRIVATE_KEY }}
         run: |
+          # A dated folder (LATER_CHANGES_PLAN.md §7.54): the bucket as that
+          # backup had it, rebuilt from Drive. The script refuses, before the
+          # bucket is touched, when a file on the backup's list can't be
+          # rebuilt, so sync never runs on a partial tree.
+          if [ "$LAYOUT" = dated ]; then
+            bash scripts/backup/assets-restore.sh "$TARGET_FOLDER" "$TARGET_BASE" ./assets
+            rclone sync ./assets supa:app-assets -P
+            exit 0
+          fi
+
           tar -xzf assets.tar.gz
 
           # sync, not copy — a real restore should make the bucket match the
@@ -410,10 +432,11 @@ jobs:
 
           rclone sync ./assets supa:app-assets -P
 
-      - name: Prune old pre-restore snapshots
+      # The same ages as the nightly (scripts/backup/prune.sh): the newest 3
+      # pre-restore snapshots kept, and flat ones from before §7.54 for 30 days.
+      - name: Prune old backups
         if: env.IS_DRILL != 'true'
-        run: |
-          rclone delete gdrive:prerestore --min-age 30d || true
+        run: bash scripts/backup/prune.sh
 
       - name: Report
         if: always()
@@ -423,7 +446,7 @@ jobs:
             echo "Restored into the drill database. Production and the storage bucket were not touched." >> $GITHUB_STEP_SUMMARY
           else
             echo "### Restore ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
-            echo "Pre-restore safety snapshot: prerestore/${PRENAME:-not taken}" >> $GITHUB_STEP_SUMMARY
+            echo "Pre-restore safety snapshot: prerestore/${PRESTAMP:-not taken}" >> $GITHUB_STEP_SUMMARY
           fi
           echo "Restored: ${TARGET_FOLDER:-?}/${TARGET_BASE:-?}" >> $GITHUB_STEP_SUMMARY
           echo "Row check: ${RESTORE_ROWS:-did not run}" >> $GITHUB_STEP_SUMMARY

@@ -4000,6 +4000,7 @@ export const ar = {
         backup_folder_daily: "يومي",
         backup_folder_weekly: "أسبوعي",
         backup_folder_monthly: "شهري",
+        backup_folder_manual: "يدوي",
 
         maintenance_mode_header: "وضع الصيانة",
         maintenance_mode_description: "يُبقي الجميع عدا المشرفين العامين على صفحة انتظار ويرفض تغييراتهم، بعد حفظ تلقائي واحد لما كان مفتوحًا لديهم. يُستخدم أثناء عمل قد يعطّل المنصة، مثل استعادة نسخة احتياطية.",

@@ -1,11 +1,6 @@
-export type BackupFolder = 'daily' | 'weekly' | 'monthly'
+import { BACKUP_FOLDERS, backupsIn, isBackupStamp, type BackupEntry, type DriveItem } from '@/lib/backup-folders'
 
-export type BackupEntry = {
-    folder: BackupFolder
-    baseName: string
-    sizeBytes: number
-    modifiedTime: string
-}
+export type { BackupEntry, BackupFolder } from '@/lib/backup-folders'
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files'
@@ -72,43 +67,41 @@ export class GDriveService {
 
     private static async listFilesIn(accessToken: string, folderId: string) {
         const q = `'${folderId}' in parents and trashed = false`
-        const url = `${DRIVE_API}?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime,modifiedTime)&spaces=drive&pageSize=1000`
+        const url = `${DRIVE_API}?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,size,createdTime,modifiedTime)&spaces=drive&pageSize=1000`
         const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } })
         if (!res.ok) {
             console.error('[GDriveService] File listing failed', folderId, res.status, await res.text().catch(() => ''))
             throw new Error('GDRIVE_LIST_FAILED')
         }
         const data = await res.json()
-        return (data.files ?? []) as Array<{ id: string; name: string; size?: string; createdTime?: string; modifiedTime?: string }>
+        return (data.files ?? []) as Array<DriveItem & { id: string }>
     }
 
     /**
-     * Newest first. Each entry represents one backup run (from its
-     * _db.sql.gz.age file) — the matching _assets.tar.gz.age is assumed to
-     * sit alongside it, since backup.yml always uploads both together.
+     * Newest first. Each entry is one backup run, found by its dump: in a
+     * dated folder (LATER_CHANGES_PLAN.md §7.54), or as a flat file from
+     * before it. The assets go with it either way, through the mirror or in
+     * the _assets.tar.gz.age beside a flat dump.
      */
     static async listBackups(): Promise<BackupEntry[]> {
         const rootId = process.env.GDRIVE_FOLDER_ID
         if (!rootId) throw new Error('GDRIVE_NOT_CONFIGURED')
 
         const accessToken = await this.getAccessToken()
-        const folders: BackupFolder[] = ['daily', 'weekly', 'monthly']
 
         const entries: BackupEntry[] = []
-        for (const folder of folders) {
+        for (const folder of BACKUP_FOLDERS) {
             const folderId = await this.findSubfolderId(accessToken, rootId, folder)
-            if (!folderId) continue // e.g. weekly/monthly before they've ever been created
+            if (!folderId) continue // e.g. manual before the button is first pressed
 
-            const files = await this.listFilesIn(accessToken, folderId)
-            for (const file of files) {
-                if (!file.name.endsWith('_db.sql.gz.age')) continue
-                entries.push({
-                    folder,
-                    baseName: file.name.replace(/_db\.sql\.gz\.age$/, ''),
-                    sizeBytes: Number(file.size || 0),
-                    modifiedTime: file.modifiedTime || file.createdTime || '',
-                })
+            const items = await this.listFilesIn(accessToken, folderId)
+            const inside = new Map<string, DriveItem[]>()
+            for (const item of items) {
+                if (item.mimeType === 'application/vnd.google-apps.folder' && isBackupStamp(item.name)) {
+                    inside.set(item.name, await this.listFilesIn(accessToken, item.id))
+                }
             }
+            entries.push(...backupsIn(folder, items, (name) => inside.get(name)))
         }
 
         return entries.sort((a, b) => (a.modifiedTime < b.modifiedTime ? 1 : -1))

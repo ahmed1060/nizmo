@@ -205,7 +205,8 @@ describe("E3: the backup label is no longer decorative", () => {
     })
 
     it("still falls back when nothing usable is supplied", () => {
-        expect(BACKUP).toContain(`KIND="\${{ github.event_name == 'schedule' && 'auto' || 'manual' }}"`)
+        expect(BACKUP).toContain(`RUN_KIND: \${{ github.event_name == 'schedule' && 'auto' || 'manual' }}`)
+        expect(BACKUP).toContain('KIND="$RUN_KIND"')
     })
 })
 

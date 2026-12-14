@@ -134,12 +134,19 @@ export default function PrivacyPolicy() {
                 Drive folder that only this system writes to.
             </p>
             <ul>
-                <li>Nightly copies are kept for <strong>7 days</strong>.</li>
-                <li>A weekly copy is kept for <strong>28 days</strong>.</li>
-                <li>A monthly copy is kept for <strong>365 days</strong>.</li>
                 <li>
-                    A safety copy taken immediately before any restore is kept for{' '}
-                    <strong>30 days</strong>.
+                    Uploaded files are kept as one encrypted mirror of what the system holds now. A
+                    file changed or deleted in the system leaves the mirror the next night.
+                </li>
+                <li>Nightly copies, with the files changed or deleted that night, are kept for <strong>7 days</strong>.</li>
+                <li>The newest <strong>4 weekly</strong> copies are kept.</li>
+                <li>The newest <strong>3 monthly</strong> copies are kept.</li>
+                <li>The newest <strong>3 copies</strong> taken on request by an administrator are kept.</li>
+                <li>The newest <strong>3 safety copies</strong> taken immediately before a restore are kept.</li>
+                <li>
+                    Copies made before this layout keep the windows they were made under: nightly{' '}
+                    <strong>7 days</strong>, weekly <strong>28 days</strong>, monthly{' '}
+                    <strong>365 days</strong> and safety copies <strong>30 days</strong>.
                 </li>
             </ul>
             <p>
