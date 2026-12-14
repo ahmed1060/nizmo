@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-14",
+        en: "Transferring a task you share with others now counts as your own submission: the task waits for the others to submit before it goes for review. Edit task stays at the top of the page while people are asked to resubmit.",
+        ar: "نقل مهمة مشتركة مع آخرين يُحسب الآن تسليمًا منك أنت فقط، وتنتظر المهمة تسليم الباقين قبل أن تذهب للمراجعة. ويبقى زر تعديل المهمة أعلى الصفحة أثناء طلب إعادة التسليم.",
+    },
+    {
         on: "2026-12-12",
         en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
         ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",
