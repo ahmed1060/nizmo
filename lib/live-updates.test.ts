@@ -819,7 +819,9 @@ describe("the screens that are drawn again", () => {
 
     it("a task's page, keeping what's being edited or reviewed (DESIGN.md §8)", () => {
         const page = read("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
-        expect(page).toContain("useLive('tasks', () => router.refresh())")
+        const shell = read("app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage.tsx")
+        expect(shell).toContain('useLive(["tasks", "costs", "requests"], () => router.refresh())')
+        expect(shell).toContain('key={task.id}')
         expect(page).toContain("if (!isEditing) setEditForm(editFormFrom(initialTask))")
     })
 

@@ -120,7 +120,7 @@ describe("Create task's words and numbers", () => {
 
 describe("leaving Create task with something typed", () => {
     it("asks first, unless it's being sent (web interface audit)", () => {
-        const page = readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+        const page = readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
         expect(page).toContain("window.addEventListener('beforeunload', warn)")
         expect(page).toContain("if (!started || isSubmitting) return")
     })

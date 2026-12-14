@@ -292,6 +292,8 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         await clean()
         const o = await Obligations.create(made("Made-up return", ["e1", "e3"]), AMAL)
         await db.query(`DELETE FROM "Notification"`)
+        await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, as("e3", "EMPLOYEE"))
+        expect(await told(o.id)).toEqual([])
         await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, EHAB)
         expect(await told(o.id)).toEqual([
             "a1 OBLIGATION_HANDED_IN notice_obligation_handed_in",
@@ -303,7 +305,7 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
 
         // Moved along otherwise, or handed in again while it waits, nobody's told.
         await db.query(`DELETE FROM "Notification"`)
-        await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, EHAB)
+        await expect(Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, EHAB)).rejects.toThrow("WORK_HAND_IN_ALREADY_RECORDED")
         expect(await told(o.id)).toEqual([])
     })
 
@@ -312,7 +314,12 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         // Adel is on it, so can't decide it; Tarek hands it in, so isn't told.
         const o = await Obligations.create(made("Made-up audit", ["a2", "t1", "e1"]), AMAL)
         await db.query(`DELETE FROM "Notification"`)
-        await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, TAREK)
+        const first = await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, as("e1", "EMPLOYEE"))
+        expect(first.status).toBe("IN_PROGRESS")
+        expect(await told(o.id)).toEqual([])
+        await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, as("a2", "ADMIN"))
+        const final = await Obligations.update(o.id, { status: "PENDING_CONFIRMATION" }, TAREK)
+        expect(final.status).toBe("PENDING_CONFIRMATION")
         expect(await told(o.id)).toEqual(["a1 OBLIGATION_HANDED_IN notice_obligation_handed_in"])
     })
 

@@ -65,7 +65,7 @@ const GATES: Gate[] = [
     { what: "clients: add", file: D + "clients/page.tsx", uses: "const mayAdd = can('clients.create')", before: admins, now: p => p.can("clients.create") },
     { what: "clients: edit", file: D + "clients/page.tsx", uses: "const mayEdit = can('clients.edit')", before: admins, now: p => p.can("clients.edit") },
     { what: "clients: delete, archive, restore", file: D + "clients/page.tsx", uses: "const mayDelete = can('clients.delete')", before: admins, now: p => p.can("clients.delete") },
-    { what: "new task: pick a client", file: D + "tasks/new/page.tsx", uses: "useCan().can('clients.view')", before: managers, now: p => p.can("clients.view") },
+    { what: "new task: pick a client", file: "components/tasks/TaskCreationForm.tsx", uses: "useCan().can('clients.view')", before: managers, now: p => p.can("clients.view") },
     // The old Clients section's notes are a client's records now (CLIENTS_PLAN.md §0.2), with the same people allowed.
     { what: "records: add and edit", file: "components/records/RecordsList.tsx", uses: "const canEdit = can('records.contribute')", before: () => true, now: p => p.can("records.contribute") },
     { what: "records: delete", file: "components/records/RecordsList.tsx", uses: "const canDelete = can('records.delete')", before: admins, now: p => p.can("records.delete") },
@@ -202,7 +202,7 @@ const GATES: Gate[] = [
     // Was `r === "EMPLOYEE"`, then `!can('obligations.view')`: handing it in is
     // for whoever it's assigned to, whatever their role, as a task's is
     // (LATER_CHANGES_PLAN.md §7.14, PR 438).
-    { what: "obligation: acts as assignee (flag: on it)", file: OBL, uses: "{isOnIt && working && (", before: (_r, on) => on, now: (_p, on) => on },
+    { what: "obligation: acts as assignee (flag: on it)", file: OBL, uses: "{isOnIt && working && !ownHandInRecorded && (", before: (_r, on) => on, now: (_p, on) => on },
     { what: "obligation: edit", file: OBL, uses: "const canEdit = can('obligations.edit')", before: managers, now: p => p.can("obligations.edit") },
     ...(["obligations.approve", "obligations.delete"] as const).map((perm): Gate => ({
         what: `obligation: ${perm} (flag: on it)`, file: OBL, uses: "const ownRule = (permission: 'obligations.approve' | 'obligations.delete') => can(permission) && (scope(permission) === 'TEAM' || !isOnIt)",

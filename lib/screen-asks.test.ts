@@ -197,8 +197,8 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/tasks/[x]/acknowledge": ANYONE,
             "PUT /api/tasks/[x]/submit": ANYONE,
             // Who to transfer it to: from its menu, or when someone it was given to is gone.
-            "GET /api/assignees": { when: ["tasks.transfer"], routeChecks: ASSIGNEES,
-                gates: ["const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
+            "GET /api/assignees": { when: ["tasks.transfer", "tasks.create"], routeChecks: ASSIGNEES,
+                gates: ["assigneesUrl('tasks.create', selectedCompanyId)", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
                     "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("] },
             // Removing a note, file or cost: one's own, or anyone's with Edit tasks, decided item by item by the server.
             "DELETE /api/tasks/[x]/items": ANYONE,
@@ -209,9 +209,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/[x]/review": when("tasks.review", "const reviewing = !isRestricted && mayManage('tasks.review') && task.status === 'PENDING_CONFIRMATION'"),
             "PUT /api/tasks/[x]/locations": when("tasks.review", "const canVerify = can('tasks.review') && task.status === 'PENDING_CONFIRMATION'"),
             "PUT /api/tasks/[x]/details": when("tasks.edit", "const editable = !isRestricted && ['PENDING', 'IN_PROGRESS'].includes(task.status) && mayManage('tasks.edit')"),
-            "DELETE /api/tasks/[x]/delete": when("tasks.delete", "...(!isRestricted && mayManage('tasks.delete') && !hasPaidCosts"),
-            "GET /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)"),
-            "POST /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
+            "DELETE /api/tasks/[x]/delete": when("tasks.delete", "...(!isRestricted && !nested?.finished && !nested?.original && mayManage('tasks.delete') && !hasPaidCosts"),
+            "GET /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)"),
+            "POST /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
                 "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("),
             // Paid or not, the whole task's for the company's payer, each person's share for whoever pays.
             "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
@@ -238,6 +238,18 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/lists": ANYONE,
             "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
+            // The task form is shared. Only its nested branch is reachable here.
+            "GET /api/requests/task-requests/[x]": notHere("<TaskForm nested="),
+            "GET /api/templates/download": notHere("if (nested) return form", "<TaskForm nested="),
+            "GET /api/templates/raw": notHere("if (nested) return form", "<TaskForm nested="),
+            "GET /api/templates/status": notHere("if (nested) return form", "<TaskForm nested="),
+            "POST /api/tasks": notHere("fetch(nested ?", "<TaskForm nested="),
+            "POST /api/tasks/[x]/nested": whenIn("lib/nested-task-access.ts", "tasks.create",
+                "mayAddNestedTask(viewer, original)",
+                { in: "lib/nested-task-access.ts", code: 'can(actor, "tasks.create")' }),
+            "PATCH /api/tasks/[x]/nested": whenIn("lib/nested-task-access.ts", "tasks.review",
+                "all.every(item => mayFinishNestedTask(viewer, item))",
+                { in: "lib/nested-task-access.ts", code: 'can(actor, "tasks.review")' }),
             "GET /api/realtime/token": ANYONE,
         },
     },
@@ -740,6 +752,7 @@ const SCREENS: Record<string, Screen> = {
         opens: ["tasks.create"],
         asks: {
             "POST /api/tasks": needs("tasks.create"),
+            "POST /api/tasks/[x]/nested": notHere("fetch(nested ?", '<TaskForm key="new" />', "<TaskForm key={requestId} source={data.data} />"),
             "GET /api/requests/task-requests/[x]": needs("tasks.create"),
             // The spreadsheet to fill in, and its places, which an upload checks its rows against: See locations, which adding a task needs first (§5.3).
             "GET /api/templates/download": needs("tasks.create"),

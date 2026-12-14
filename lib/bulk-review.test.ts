@@ -30,7 +30,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const SRC = () => readFileSync("components/BulkTaskReviewModal.tsx", "utf8")
-const PAGE = () => readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+const PAGE = () => readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
 /** The words a mistake shows: what's wrong, then what the file had, kept apart from the sentence's direction. */
 const said = (key: string, detail?: string) => detail === undefined ? words()[key] : `${words()[key]}: \u2068${detail}\u2069`
 

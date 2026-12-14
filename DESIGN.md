@@ -2712,15 +2712,32 @@ These are built once, in the building-blocks PR, and every page uses them
     name, "46 points from 6", and the last few, each its title, ten small
     segments and "+8".
 - **Return to in progress** (`LATER_CHANGES_PLAN.md` §7.37): the task and
-  obligation detail menus ask for a reason before sending work back. If the
-  current deadline has passed, the same dialog can add days and previews
-  the new date on the company's clock. The reason goes to the assignees
-  and the audit log. Existing ratings and their points are removed.
+  obligation detail pages ask for a reason before sending work back. In
+  Pending confirmation, the action appears in the header beside the review
+  actions when available. Once the deadline arrives, Pending confirmation,
+  Completed and Awaiting rating require a future deadline. The dialog
+  previews the new date on the company's clock. Returning from Pending
+  confirmation records the previous hand-in time in the audit log and tells
+  the assignees the reason and their deadline. Existing ratings and their
+  points are removed.
   - The two permissions are available at team or company scope and start
     unticked for roles. Everyone assigned must be in scope. A person on an
     item cannot send it back. Paid task costs prevent the action, including
     when only one share is paid.
   - Existing repeat links and task attendance punches are retained.
+- **Individual hand-ins** (Later Changes Plan §7.52): the task and obligation
+  pages name each assignee and show who has submitted. The last required
+  hand-in sends the work for confirmation. Return to In progress lets the
+  reviewer choose individual assignees or Select all. During an open round,
+  Request resubmission adds people who have already handed in. The same
+  dialog asks for a future deadline if the effective deadline has passed.
+  Extend deadline on its own preserves submission progress.
+- **Nested tasks** (Later Changes Plan §7.53): the original task heads a
+  single page of expandable task cards. Approved cards start collapsed.
+  Add task uses the standard form inline, and task actions stay in their
+  own card. The group shows In progress until a reviewer with scope over
+  every member confirms finishing. One transaction rechecks every approval
+  and records the finish time and the reviewer.
 - **Optional ratings** (`LATER_CHANGES_PLAN.md` §7.36): the Tasks and
   Obligations tabs in Company Settings have separate switches, both off at
   first. With a switch on, approved work completes without a rating as soon

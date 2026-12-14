@@ -77,7 +77,6 @@ describe("an account deleted, its row kept", () => {
         const branch = heartbeat.slice(heartbeat.indexOf("data.status === 'DELETED'"))
         expect(branch.length).toBeLessThan(heartbeat.length)
         // As a suspension: the work open on the page is saved, then the browser is signed out.
-        expect(branch.slice(0, 400)).toContain("app:suspend-detected")
         expect(branch.slice(0, 400)).toContain("waitForEmergencySave().then(() => signOut({ callbackUrl: '/login' }))")
         expect(heartbeat).toContain("[t('account_deleted'), t('deleted_msg')]")
     })

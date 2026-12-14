@@ -44,6 +44,14 @@ export function orderByOf(sort: Exclude<ListSort, 'smart_asc'>) {
     return [{ [field]: direction }, { id: 'asc' as const }]
 }
 
+/** Rows ordered by their deadline or extension, with ties broken by id. */
+export function deadlineFirst<T extends { id: string; deadline: Date; extendedTo?: Date | null }>(rows: T[], direction: 'asc' | 'desc'): T[] {
+    const way = direction === 'asc' ? 1 : -1
+    return rows.map(row => ({ row, at: countingDeadline(row).getTime() }))
+        .sort((a, b) => (a.at - b.at) * way || (a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0))
+        .map(({ row }) => row)
+}
+
 /**
  * One page of a list in the order asked for. In progress first can't be said
  * in the query, so it reads each matching row's id, status and last change,
@@ -61,9 +69,7 @@ export async function pageInOrder<R extends { id: string }>(sort: ListSort, skip
     dueKeys?: () => Promise<{ id: string; deadline: Date; extendedTo?: Date | null }[]>
 }): Promise<R[]> {
     if ((sort === 'deadline_asc' || sort === 'deadline_desc') && read.dueKeys) {
-        const way = sort === 'deadline_asc' ? 1 : -1
-        const due = (await read.dueKeys()).map(k => ({ id: k.id, at: countingDeadline(k).getTime() }))
-        due.sort((a, b) => (a.at - b.at) * way || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        const due = deadlineFirst(await read.dueKeys(), sort === 'deadline_asc' ? 'asc' : 'desc')
         return inOrder(due.slice(skip, skip + take).map(k => k.id), read.byIds)
     }
     if (sort !== 'smart_asc') return read.ordered(orderByOf(sort))

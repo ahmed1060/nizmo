@@ -24,13 +24,17 @@ on:
         # every monthly older than that is unrestorable, but the earliest a
         # replacement could be filed was 1 October: a fortnight with no
         # restorable long-horizon copy and no way to shorten it.
+        #
+        # Every run is filed under daily/ now, with what it changed in the
+        # bucket (LATER_CHANGES_PLAN.md §7.54). weekly, monthly and manual
+        # add a full copy of the assets, made inside Drive.
         description: 'Which retention folder to file this under'
         required: false
         default: 'auto'
         type: choice
-        options: [auto, daily, weekly, monthly]
-  repository_dispatch:            # fired from the dashboard maintenance page
-    types: [manual-backup]
+        options: [auto, daily, weekly, monthly, manual]
+  repository_dispatch:            # fired from the dashboard maintenance page,
+    types: [manual-backup]        # with client_payload.destination 'manual'
 
 concurrency:
   group: nizmo-backup
@@ -65,6 +69,8 @@ jobs:
           --health-retries 5
 
     steps:
+      # The backup scripts live in the repository (scripts/backup).
+      - uses: actions/checkout@v5
       - name: Install tools
         run: |
           sudo apt-get update -qq
@@ -80,24 +86,23 @@ jobs:
           sudo apt-get install -y postgresql-client-17
           curl -fsSL https://rclone.org/install.sh | sudo bash
 
-      - name: Configure rclone remote
-        run: |
-          mkdir -p ~/.config/rclone
-          cat > ~/.config/rclone/rclone.conf <<EOF
-          [gdrive]
-          type = drive
-          scope = drive.file
-          client_id = ${{ secrets.GDRIVE_CLIENT_ID }}
-          client_secret = ${{ secrets.GDRIVE_CLIENT_SECRET }}
-          token = ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN }}
-          root_folder_id = ${{ secrets.GDRIVE_FOLDER_ID }}
-          EOF
+      - name: Configure rclone remotes
+        env:
+          GDRIVE_CLIENT_ID:           ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET:       ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_CONFIG_GDRIVE_TOKEN }}
+          GDRIVE_FOLDER_ID:           ${{ secrets.GDRIVE_FOLDER_ID }}
+          SUPABASE_URL:               ${{ secrets.SUPABASE_URL }}
+          # Supabase's S3-compatible endpoint needs its own dedicated
+          # access-key pair (Storage -> S3 Configuration -> Access keys in
+          # the dashboard); the service_role key isn't valid there.
+          S3_ACCESS_KEY_ID:           ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY:       ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+          # The encrypted mirror's password (§7.54): the key restore.yml
+          # already decrypts the dumps with, so no new secret to keep.
+          MIRROR_SECRET:              ${{ secrets.AGE_PRIVATE_KEY }}
+        run: bash scripts/backup/configure-rclone.sh
 
-      # Before spending thirty seconds on a dump that has nowhere to go. The
-      # credential is the single most likely thing to be wrong — it expires on
-      # its own, it lives in two places that can drift apart, and when it fails
-      # rclone reports it as a page of URL-encoded Drive query, a hundred
-      # seconds into the run, three times over.
       - name: Check the Drive credential first
         run: |
           if rclone lsd gdrive: >/dev/null 2>/tmp/gdrive-err; then
@@ -124,6 +129,8 @@ jobs:
       - name: Dump database
         env:
           PGCONN: ${{ secrets.SUPABASE_DIRECT_URL }}
+          RUN_LABEL: ${{ github.event.inputs.label }}
+          RUN_KIND: ${{ github.event_name == 'schedule' && 'auto' || 'manual' }}
         run: |
           # pipefail, because the default shell here is `bash -e` without it:
           # a pg_dump that dies mid-stream otherwise leaves a truncated .gz and
@@ -139,10 +146,15 @@ jobs:
           #
           # Sanitised rather than trusted: this becomes part of a path, so
           # anything that is not a letter, digit, dash or underscore is dropped.
-          LABEL=$(printf '%s' "${{ github.event.inputs.label }}" | tr -cd '[:alnum:]_-' | cut -c1-32)
-          KIND="${{ github.event_name == 'schedule' && 'auto' || 'manual' }}"
+          #
+          # Read from the environment, not spliced into the script: a workflow
+          # input written into `run:` is shell code.
+          LABEL=$(printf '%s' "$RUN_LABEL" | tr -cd '[:alnum:]_-' | cut -c1-32)
+          KIND="$RUN_KIND"
           [ -n "$LABEL" ] && KIND="$LABEL"
           echo "NAME=nizmo_${STAMP}_${KIND}" >> $GITHUB_ENV
+          # The run's folder in each place it's filed (§7.54).
+          echo "STAMP=${STAMP}" >> $GITHUB_ENV
           # Call the versioned binary directly rather than the unversioned
           # `pg_dump` on PATH — installing postgresql-client-17 alongside
           # the runner image's pre-existing postgresql-client-16 doesn't
@@ -187,82 +199,61 @@ jobs:
             | gzip -9 > db.sql.gz
           ls -lh db.sql.gz
 
-      - name: Mirror the storage bucket
+      # Where this run is filed (LATER_CHANGES_PLAN.md §7.54). Every run gets
+      # daily/<stamp>: its dump and what it changed in the bucket. A named
+      # destination adds a full copy under that folder; "auto" (and the
+      # nightly schedule, which sends nothing) adds weekly on Sundays and
+      # monthly on the 1st, by Cairo's calendar. The force backup button
+      # sends "manual".
+      #
+      # Read from the environment and matched against a fixed list, never
+      # spliced into the script: a dispatch's payload is anybody's text.
+      - name: Decide where this run is filed
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          # Supabase's S3-compatible endpoint needs its own dedicated
-          # access-key pair (Storage -> S3 Configuration -> Access keys in
-          # the dashboard) — the service_role key isn't valid here at all,
-          # even though it was previously (incorrectly) reused for both
-          # fields below and never actually exercised until this workflow
-          # ran for real.
-          S3_ACCESS_KEY_ID:     ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
-          S3_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+          CHOICE: ${{ github.event.inputs.destination || github.event.client_payload.destination || 'auto' }}
         run: |
-          set -o pipefail
-          cat >> ~/.config/rclone/rclone.conf <<EOF
-          [supa]
-          type = s3
-          provider = Other
-          access_key_id = ${S3_ACCESS_KEY_ID}
-          secret_access_key = ${S3_SECRET_ACCESS_KEY}
-          endpoint = ${SUPABASE_URL}/storage/v1/s3
-          region = eu-west-1
-          EOF
-
-          # This copy used to end in `|| true`, which made the asset half of
-          # every backup unfailable: broken S3 credentials produced an empty
-          # directory, a valid-looking tarball, and a green run. That mattered
-          # far more than it looked, because restore.yml *syncs* this directory
-          # over the bucket — so a backup that silently captured nothing became
-          # a restore that deliberately deleted everything.
-          mkdir -p ./assets
-          rclone copy supa:app-assets ./assets --transfers 8 --fast-list
-
-          # The manifest is what lets the other end tell "this snapshot is
-          # genuinely empty" from "this snapshot failed to copy". It travels
-          # inside the tarball beside the tree it describes, never inside
-          # ./assets itself — anything under there would be synced into the
-          # bucket on restore.
-          rclone size supa:app-assets --json > manifest.json
-          cat manifest.json
-
-          EXPECTED=$(jq -r '.count' manifest.json)
-          COPIED=$(find ./assets -type f | wc -l)
-          echo "bucket reports $EXPECTED objects; copied $COPIED files"
-          test "$COPIED" -ge "$EXPECTED" \
-            || { echo "Asset mirror incomplete: expected $EXPECTED, copied $COPIED"; exit 1; }
-
-          tar -czf assets.tar.gz assets manifest.json
-
-      - name: Encrypt
-        run: |
-          echo "${{ secrets.AGE_PUBLIC_KEY }}" > key.pub
-          age -R key.pub -o "${NAME}_db.sql.gz.age"     db.sql.gz
-          age -R key.pub -o "${NAME}_assets.tar.gz.age" assets.tar.gz
-          rm -f assets.tar.gz key.pub
-
-      - name: Upload to Google Drive
-        run: |
-          # A named destination wins; "auto" (and the nightly schedule, which
-          # sends nothing) falls through to the calendar. Deliberately not a
-          # boolean "force monthly": weekly is a real answer too, and a choice
-          # that can only say one thing gets used for the thing it cannot say.
-          CHOICE="${{ github.event.inputs.destination }}"
           case "$CHOICE" in
-            daily|weekly|monthly)
-              DEST="$CHOICE"
-              echo "Filing under $DEST because this run asked for it."
-              ;;
+            daily)                FULL="" ;;
+            weekly|monthly|manual) FULL="$CHOICE" ;;
             *)
-              DEST="daily"
-              [ "$(date +%u)" = "7" ] && DEST="weekly"
-              [ "$(date +%d)" = "01" ] && DEST="monthly"
-              echo "Filing under $DEST by the calendar."
+              FULL=""
+              [ "$(TZ=Africa/Cairo date +%u)" = "7" ]  && FULL="weekly"
+              [ "$(TZ=Africa/Cairo date +%d)" = "01" ] && FULL="$FULL monthly"
               ;;
           esac
-          rclone copy "${NAME}_db.sql.gz.age"     "gdrive:${DEST}/" -P
-          rclone copy "${NAME}_assets.tar.gz.age" "gdrive:${DEST}/" -P
+          FULL=$(echo $FULL)
+          echo "Filing under daily${FULL:+ and $FULL}."
+          echo "FULL_COPIES=$FULL" >> $GITHUB_ENV
+
+      # The dump goes up first, as it always has: a night whose assets fail
+      # still has its database stored.
+      - name: Encrypt and upload the dump
+        env:
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+        run: |
+          printf '%s\n' "$AGE_PUBLIC_KEY" > key.pub
+          age -R key.pub -o "${NAME}_db.sql.gz.age" db.sql.gz
+          rm -f key.pub
+          for dest in daily $FULL_COPIES; do
+            rclone copy "${NAME}_db.sql.gz.age" "gdrive:${dest}/${STAMP}/" -P
+          done
+
+      # The bucket's assets, from the encrypted mirror in Drive: only what's
+      # new or changed comes down from Supabase. This used to copy the whole
+      # bucket into an empty runner every night, about 570 MB of Supabase
+      # egress a run, which on its own came to three times the free plan's
+      # 5 GB a month. The first run after this change fills the mirror, so
+      # that one run still downloads the whole bucket.
+      #
+      # This copy used to end in `|| true`, which made the asset half of
+      # every backup unfailable. It still fails loudly: the script checks
+      # the mirror holds every object the bucket reports, and that each
+      # full copy holds them too.
+      - name: Mirror the storage bucket
+        env:
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+        run: bash scripts/backup/assets-snapshot.sh "$STAMP" $FULL_COPIES
+
 
       # After the upload, for the reason stated twice below: a dump that fails a
       # check is still better than no dump at all. This ran before the upload
@@ -423,16 +414,11 @@ jobs:
           test $((USERS + SUPER_ADMINS)) -gt 0 \
             || { echo "Dump restored but holds no users and no super admin: nobody could sign in"; exit 1; }
 
+      # Every folder judged by the date in its name (scripts/backup/prune.sh):
+      # daily for 7 days, and the newest 4 weekly, 3 monthly and 3 manual.
+      # The flat files of backups from before §7.54 keep the ages they had.
       - name: Prune old backups
-        run: |
-          # || true on each: a folder that has never received a backup yet
-          # (e.g. weekly/monthly, before this has run on a Sunday or the
-          # 1st of a month) makes rclone delete fail with "directory not
-          # found" rather than no-op — not a real error, just nothing to
-          # prune yet.
-          rclone delete gdrive:daily   --min-age 7d   || true
-          rclone delete gdrive:weekly  --min-age 28d  || true
-          rclone delete gdrive:monthly --min-age 365d || true
+        run: bash scripts/backup/prune.sh
 
       - name: Report
         if: always()

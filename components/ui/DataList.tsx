@@ -45,7 +45,7 @@ export type Column<T> = {
  */
 export type RowTone = 'overdue' | 'problem' | 'selected'
 
-export function DataList<T>({ caption, columns, rows, rowKey, card, tone, arrived, footer, empty }: {
+export function DataList<T>({ caption, columns, rows, rowKey, card, wideRow, tone, arrived, footer, empty }: {
     /** What the list is, for screen readers ("Tasks"). */
     caption: string
     columns: Column<T>[]
@@ -53,6 +53,8 @@ export function DataList<T>({ caption, columns, rows, rowKey, card, tone, arrive
     rowKey: (row: T) => string
     /** The item as a phone card, usually a ListCard. */
     card: (row: T) => ReactNode
+    /** An item with its own layout across the desktop table. */
+    wideRow?: (row: T) => ReactNode
     tone?: (row: T) => RowTone | undefined
     /** The marks of the rows someone else just added or changed, by key (components/useArrivals.ts). */
     arrived?: { get: (key: string) => Mark | undefined }
@@ -77,11 +79,14 @@ export function DataList<T>({ caption, columns, rows, rowKey, card, tone, arrive
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map(row => (
-                            <tr key={rowKey(row)} data-key={rowKey(row)} data-tone={tone?.(row)} data-arrived={arrivedAs(arrived, rowKey(row))}>
-                                {columns.map(c => <td key={c.key} className={c.align === 'end' ? 'ui-end' : undefined}>{c.cell(row)}</td>)}
+                        {rows.map(row => {
+                            const wide = wideRow?.(row)
+                            return <tr key={rowKey(row)} data-key={rowKey(row)} data-tone={tone?.(row)} data-arrived={arrivedAs(arrived, rowKey(row))}>
+                                {wide
+                                    ? <td colSpan={columns.length} className="ui-table-wide-row">{wide}</td>
+                                    : columns.map(c => <td key={c.key} className={c.align === 'end' ? 'ui-end' : undefined}>{c.cell(row)}</td>)}
                             </tr>
-                        ))}
+                        })}
                     </tbody>
                 </table>
             </div>

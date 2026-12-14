@@ -407,8 +407,10 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(saved).toMatchObject({ status: "IN_PROGRESS", deadline: before.deadline, extendedTo: before.extendedTo })
                 expect(await prisma.obligation.findUniqueOrThrow({ where: { id: "return-repeat" } })).toMatchObject({ repeatOfId: saved.id })
                 expect(await prisma.notification.findMany({ where: { relatedId: saved.id, type: "OBLIGATION_REVERTED" } })).toMatchObject([
-                    { userId: "e2", messageKey: "notice_work_sent_back", messageParams: { title: saved.title, reason } },
+                    { userId: "e2", messageKey: "notice_submission_sent_back", messageParams: { title: saved.title, reason } },
                 ])
+                expect(await refusal(Obligations.update(saved.id, { status: "APPROVED" }, ADMIN))).toBe("WORK_HAND_INS_PENDING")
+                await Obligations.update(saved.id, { status: "PENDING_CONFIRMATION" }, as("e2", "EMPLOYEE"))
                 await Obligations.update(saved.id, { status: "APPROVED" }, ADMIN)
                 expect(await stillToRecur(prisma, { id: saved.id })).toEqual([])
 
@@ -417,20 +419,51 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             }
         })
 
-        it("requires a future deadline for overdue Awaiting rating and Completed work and refuses other overdue returns", async () => {
+        it("adds a person to an overdue round and extends time without losing earlier hand-ins", async () => {
+            for (const { table, create, revert, submit, extend } of [
+                { table: "Task", create: task, revert: Tasks.revert, submit: (id: string, person: string) => Tasks.submit(id, person, as(person, "EMPLOYEE"), {}), extend: Tasks.extend },
+                { table: "Obligation", create: obligation, revert: Obligations.revert, submit: (id: string, person: string) =>
+                    Obligations.update(id, { status: "PENDING_CONFIRMATION", handInNote: "Revised" }, as(person, "EMPLOYEE")), extend: Obligations.extend },
+            ]) {
+                const id = `selected-${table}`
+                await create(id, ["e1", "e2", "e3"], { status: "PENDING_CONFIRMATION" })
+                const expire = () => db.query(`UPDATE "${table}" SET deadline = now() - interval '2 days', "extendedTo" = NULL WHERE id = $1`, [id])
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: [] }))).toBe("WORK_RESUBMISSION_SELECTION")
+                const first = await revert(id, manager, { reason, assigneeIds: ["e1"] })
+                expect(first.status).toBe("IN_PROGRESS")
+                await expire()
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: ["e2"] }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
+                const second = await revert(id, manager, { reason, assigneeIds: ["e2"], days: 2 })
+                expect(second.extendedTo!.getTime()).toBeGreaterThan(Date.now())
+                expect(await refusal(revert(id, manager, { reason, assigneeIds: ["e2"] }))).toBe("WORK_RESUBMISSION_SELECTION")
+                await expire()
+                const root = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }
+                await extend(id, { days: 3, reason }, root)
+                const afterExtension = await db.query(`SELECT "assigneeHandIns" FROM "${table}" WHERE id = $1`, [id])
+                expect(afterExtension.rows[0].assigneeHandIns).toEqual(second.assigneeHandIns)
+                expect((await submit(id, "e1")).status).toBe("IN_PROGRESS")
+                expect((await submit(id, "e2")).status).toBe("PENDING_CONFIRMATION")
+                const notified = await prisma.notification.findMany({
+                    where: { relatedId: id, type: `${table.toUpperCase()}_REVERTED` }, select: { userId: true }, orderBy: { userId: "asc" },
+                })
+                expect(notified).toEqual([{ userId: "e1" }, { userId: "e2" }])
+            }
+        })
+
+        it("requires a future deadline for overdue Pending confirmation, Awaiting rating and Completed work", async () => {
             for (const { table, create, revert } of [
                 { table: "Task", create: task, revert: Tasks.revert },
                 { table: "Obligation", create: obligation, revert: Obligations.revert },
             ]) {
                 const id = `return-overdue-${table}`
-                await create(id, ["e1"], { status: "PENDING_CONFIRMATION" })
+                await create(id, ["e1"], { status: "REJECTED" })
                 try {
                     // The extension is the date that counts, including when one has expired.
                     await db.query(`UPDATE "${table}" SET deadline = now() - interval '6 days',
-                        "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id])
+                        "extendedTo" = now() - interval '3 days', "handedInAt" = now() - interval '4 days' WHERE id = $1`, [id])
                     const root = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }
                     expect(await refusal(revert(id, root, { reason, days: 2 }))).toBe("WORK_REVERT_OVERDUE")
-                    for (const status of ["AWAITING_RATING", "COMPLETED"]) {
+                    for (const status of ["PENDING_CONFIRMATION", "AWAITING_RATING", "COMPLETED"]) {
                         // Reuse the same row, restoring its expired effective deadline for each status.
                         await db.query(`UPDATE "${table}" SET status = $2, "extendedTo" = now() - interval '3 days' WHERE id = $1`, [id, status])
                         expect(await refusal(revert(id, lead, { reason }))).toBe("WORK_REVERT_DEADLINE_NEEDED")
@@ -438,6 +471,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                         expect(saved).toMatchObject({ status: "IN_PROGRESS" })
                         expect(saved.extendedTo!.getTime()).toBeGreaterThan(Date.now())
                         expect(saved.deadline.getTime()).toBeLessThan(Date.now())
+                        if (status === "PENDING_CONFIRMATION") {
+                            expect(await prisma.auditLog.findMany({ where: { entityId: id, action: `REVERT_${table.toUpperCase()}` } })).toMatchObject([
+                                { details: { handedInAt: saved.handedInAt!.toISOString(), to: saved.extendedTo!.toISOString() } },
+                            ])
+                            expect(await prisma.notification.findMany({ where: { relatedId: id, messageKey: "notice_submission_sent_back" } })).toMatchObject([
+                                { userId: "e1", messageParams: { title: saved.title, reason, date: { date: expect.any(String) }, time: { time: expect.any(String) } } },
+                            ])
+                        }
                     }
                 } finally {
                     await db.query(`DELETE FROM "${table}" WHERE id = $1`, [id])
@@ -447,6 +488,44 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
     })
 
     describe("a task", () => {
+        it("waits for all task assignees and notifies the reviewer once", async () => {
+            const id = "individual-hand-in"
+            await task(id, ["e1", "e2"], { status: "IN_PROGRESS" })
+            await db.query(`UPDATE "Task" SET "createdBy" = 'a1' WHERE id = $1`, [id])
+            const first = await Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {})
+            expect(first.status).toBe("IN_PROGRESS")
+            expect(first.handedInAt).toBeNull()
+            const countNotices = () => prisma.notification.count({ where: { relatedId: id, type: "TASK_SUBMITTED" } })
+            expect(await countNotices()).toBe(0)
+            expect(await refusal(Tasks.review(id, ADMIN, { status: "APPROVED" }))).toBe("WORK_HAND_INS_PENDING")
+            expect(await refusal(Tasks.review(id, ADMIN, { status: "COMPLETED" }))).toBe("WORK_HAND_INS_PENDING")
+            expect(await refusal(Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {}))).toBe("WORK_HAND_IN_ALREADY_RECORDED")
+            const last = await Tasks.submit(id, "e2", as("e2", "EMPLOYEE"), {})
+            expect(last.status).toBe("PENDING_CONFIRMATION")
+            expect(last.handedInAt).toBeInstanceOf(Date)
+            expect(await countNotices()).toBe(1)
+        })
+
+        it("does not wait on a deleted assignee in either work type", async () => {
+            const id = "deleted-assignee-hand-in"
+            await task(id, ["e1", "e3"], { status: "IN_PROGRESS" })
+            await obligation(id, ["e1", "e3"], { status: "IN_PROGRESS" })
+            await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 'e3'`)
+            try {
+                const [taskFinal, obligationFinal] = await Promise.all([
+                    Tasks.submit(id, "e1", as("e1", "EMPLOYEE"), {}),
+                    Obligations.update(id, { status: "PENDING_CONFIRMATION", handInNote: "Reviewed and filed" }, as("e1", "EMPLOYEE")),
+                ])
+                expect(taskFinal.status).toBe("PENDING_CONFIRMATION")
+                expect(obligationFinal).toMatchObject({
+                    status: "PENDING_CONFIRMATION",
+                    assigneeHandIns: [{ assigneeId: "e1", note: "Reviewed and filed" }],
+                })
+            } finally {
+                await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e3'`)
+            }
+        })
+
         it("approved with nothing to pay waits for its rating, with no points given yet", async () => {
             await task("free", ["e1"], { difficulty: 5 })
             const before = await points("e1")

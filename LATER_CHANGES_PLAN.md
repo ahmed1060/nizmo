@@ -4132,7 +4132,7 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
-#### Deadline rules for Return to In progress (Approved, 7 December)
+#### Deadline rules for Return to In progress (Approved, updated 12 December)
 
 The owner approved this update to PR #496 on 7 December. Use its existing
 task and obligation permissions with team or company scope.
@@ -4140,24 +4140,25 @@ task and obligation permissions with team or company scope.
 | Effective deadline and current status | Action |
 | --- | --- |
 | Deadline is still ahead, and the status already supports Return to In progress | Return to In progress, keeping the deadline. |
-| Deadline has arrived or passed, and the item is Completed or Awaiting rating | Ask for a new future deadline and a reason. Save the deadline and return to In progress together. |
+| Deadline has arrived or passed, and the item is Pending confirmation, Completed or Awaiting rating | Ask for a new future deadline and a reason. Save the deadline and return to In progress together. |
 | Deadline has arrived or passed, and the item is in any other status | Block Return to In progress. Offer Extend deadline where the separate extension permission and existing status rules allow it. |
 
 - Use the effective deadline, including an existing extension. At the exact
   deadline the overdue rule applies. Check the latest status, effective
   deadline, permissions and payment state on the server when the action is
   saved, including for Super Admin.
-- **Confirmed by the owner:** **Completed** and **Awaiting rating** qualify
-  for overdue return with a new deadline. Pending confirmation, Approved
-  and Rejected follow the overdue unfinished rule. If those statuses should
-  also gain standalone deadline
-  extensions, review that separately. The existing rejection and redo flow
-  stays under §7.34.
+- **Approved by the owner on 12 December:** put Return to In progress on
+  the Pending confirmation page alongside the review actions for tasks and
+  obligations. Show it to whoever may return the item, independently of
+  the permission to approve or reject. Keep the earlier hand-in time in the
+  return's audit entry, and tell the assignees the reason and the deadline
+  that now applies. Keep Approved and Rejected under the overdue unfinished
+  rule. Use Extend deadline for overdue work already In progress.
 - The Return to In progress permission covers selection of the new deadline
-  when returning overdue Completed or Awaiting rating work. A standalone
-  extension requires its own permission. Use the existing 1–30 extra days
-  control on the company's clock and show the current deadline and the
-  resulting new one before confirming.
+  when returning overdue Pending confirmation, Completed or Awaiting rating
+  work. A standalone extension requires its own permission. Use the existing
+  1–30 extra days control on the company's clock and show the current
+  deadline and the resulting new one before confirming.
 - Keep §7.37's scope and own-work restrictions, required reason, assignee
   notification, audit history, and paid-task guard. Record both deadline
   values when the return sets a new one. Preserve existing attendance punches
@@ -4628,6 +4629,138 @@ role may hold custody are given it.
   nobody loses custody they could be given before. Use and Manage cash
   accounts go to the built-in Admin role only, for the whole company; the
   owner gives them to any other role in the role editor.
+
+### 7.52 Individual submissions and selected resubmissions (Approved, 12 December)
+
+- **First hand-in.** Every current task or obligation assignee submits their
+  own part. Files and notes are optional and stay attributed to the person
+  who supplied them. Each hand-in has its own timestamp. While anyone is
+  still due, the item remains In progress and shows who has and has not
+  submitted, for example 2 of 3. The last required hand-in sets Pending
+  confirmation and notifies the reviewer once.
+- **Sending back.** Extend Return to In progress from §7.37. The reviewer
+  selects at least one current assignee or uses Select all. Only selected
+  people must submit again. Everyone else's hand-in still counts, and
+  previous hand-ins and files remain in history. The reason is required,
+  and the people selected receive it with the deadline.
+- **Adding people while corrections are open.** A reviewer can ask other
+  assignees to resubmit from the same return flow while the item is In
+  progress. Their requests are added to the outstanding requests. The
+  people already redoing the work stay on that list and keep their work.
+  Once the item is back in Pending confirmation, start a new return if
+  needed.
+- **Deadline in the return dialog.** If the effective deadline has arrived
+  or passed, require a future deadline in the same dialog, including when
+  adding someone to an open round. Save the deadline and resubmission
+  requests together. When the date is still ahead, keep it. The deadline is
+  for the whole occurrence, including for people already redoing the work.
+- **Extending time alone.** For an overdue item still In progress, someone
+  with Extend deadline can use that action on its own. It changes the shared
+  deadline without changing who must submit again or which hand-ins count.
+  Work still missing after the deadline stays In progress and overdue.
+  Keep the actual hand-in time and mark a late hand-in accordingly.
+- **Assignment and existing work.** On a reassignment, the current
+  assignees determine whose hand-ins count. A new assignee must submit.
+  Keep the previous assignee's hand-in in history and log the assignment
+  change. Preserve items already in review or completed at rollout without
+  inventing individual historical hand-ins. Preserve the scope, self-return
+  and paid-task restrictions from §7.37 and the original schedule of
+  repeating obligations.
+- **Verification.** Check single and multiple assignees, simultaneous final
+  hand-ins, retries, returning one or all, adding someone to an open round,
+  overdue returns, extending the deadline on its own, and reassignment.
+  Deliver in a separate PR after #537.
+
+### 7.53 Nested tasks on one page (Approved, 12 December)
+
+- **Start with an existing task.** Add task opens the usual task creation
+  fields below the task cards. Saving the first additional task creates the
+  group around the original. Cancel or failed validation leaves the original
+  as it was. The group title and first creation date come from the original.
+- **One page.** The original appears first and the linked tasks follow as
+  cards on the same scrollable page. Approved task cards start collapsed and
+  show their title and status. Tapping their headers expands details in place.
+  Open tasks start expanded. Several cards can be open at once. Add task
+  opens the form on this page, and each task's existing actions and details
+  belong inside its own card, including hand-in, review, notes and files.
+- **Parallel work.** Several linked tasks can be In progress together. Each
+  has its own assignees, deadline, submissions, and approval. Adding a linked
+  task uses the existing Create task permission and rules. Viewing the group
+  does not grant permission to see or act on another task.
+- **Finish the group.** Finish nested task is available only when the
+  original and every linked task are approved. While an approval is missing,
+  show how many still need approval where the viewer can see all of them.
+  The current approval decision counts even when the task is awaiting its
+  rating. The group stays In progress after the last approval until someone
+  chooses Finish. Use the existing review scope for every task.
+- **Finish confirmation and timestamp.** Confirm on the group page. Check
+  the latest members and approvals when saving. If a task was added or
+  returned and still needs approval, keep the group In progress and show
+  what changed within the viewer's access. Otherwise, record who finished
+  it and when. Field 3 shows In progress while open and the finish date and
+  time after confirmation. A finished group remains readable, with
+  expandable task cards and their individual approval history.
+- **Verification.** Check the initial save and cancel, access to mixed-scope
+  groups, parallel work, collapsed cards, inline submission and approval,
+  a stale finish, and repeated finish requests. Deliver in a separate PR
+  following #538.
+
+#### Tasks list follow-up (Approved, 13 December)
+
+- Show one expandable list item for a nested group, including on mobile.
+  Use the actual preview's Tasks page as the visual reference. Mark the group
+  with a violet outline, link icon, and Nested task label.
+- Keep the original task name, creation date, and finish status at the top.
+  While work is open, show In progress. After someone finishes the group,
+  display the recorded finish time.
+- Expand the group to see its tasks, approval count, individual statuses,
+  and assignees. View nested task opens the existing group detail page.
+- Apply task filters within the viewer's scope, group matching tasks before
+  pagination, and only show details for members the viewer can see.
+
+### 7.54 Backups from an encrypted Drive mirror (Decided, 14 December)
+
+Supabase egress went past the free plan's 5 GB in the cycle from 22 November
+to 22 December because every backup run downloaded the whole app-assets
+bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
+14 December.
+
+- **Mirror.** `assets-mirror` in Drive is an encrypted (rclone crypt) copy of
+  the bucket as it is now. Each run syncs it from Supabase, downloading only
+  new and changed files. The key is the existing `AGE_PRIVATE_KEY` secret.
+  Names of files and folders inside are encrypted; the top-level folder
+  names and dates stay readable.
+- **daily.** One folder per run, named for its Cairo date and time, such as
+  `daily/2026-12-23_0317`. It holds the dump, the encrypted list of files the
+  bucket held, and `assets-changes`, the files that run changed or deleted.
+  Folders older than 7 days are removed at the end of each run.
+- **weekly and monthly.** On Sundays and on the 1st, the run also writes
+  `weekly/<stamp>` or `monthly/<stamp>`: the dump and a full copy of the
+  assets made inside Drive from the mirror, with no Supabase egress. The
+  newest 4 weekly and 3 monthly are kept.
+- **manual.** The force backup button sends `destination: manual`. The run
+  writes `manual/<stamp>` with the dump and a full copy from the mirror. The
+  newest 3 are kept.
+- **Restore.** The restore picker lists dated folders from daily, weekly,
+  monthly and manual, newest first, and flat backups from before this layout
+  until they age out. Restoring a date loads its dump and makes the bucket
+  match that date: a daily date is rebuilt from the mirror and the changes
+  kept since it; the others come from their full copy. Files added after
+  that date are removed. The restore stops before touching the bucket if any
+  file on the date's list can't be rebuilt. The safety snapshot before a
+  restore goes the same way, into `prerestore/<stamp>`; the newest 3 are kept.
+- **First run.** The first run downloads the whole bucket into the mirror,
+  so it runs after the quota resets on 22 December. The backup workflow was
+  disabled in GitHub's Actions tab on 14 December and is enabled again there
+  (Backup to Google Drive, Enable workflow) on or after 22 December. Until
+  then System Health shows the backup as late.
+- **Privacy page.** /privacy states the new windows, and the old ones for
+  copies made before this layout.
+- **Verification.** `lib/backup-workflow.test.ts` and
+  `lib/backup-folders.test.ts`; the scripts in `scripts/backup` were run end
+  to end against local stand-ins for Drive and the bucket (backups on three
+  days, a weekly and a manual copy, restores of each, a run that stopped
+  halfway, and the prune).
 
 ## Not here
 
@@ -6002,3 +6135,6 @@ role may hold custody are given it.
 - 11 Dec 2026, PR 534 (§7.43), Codex's review: the Accountant card takes the client's archived state from the page, so restoring the client brings the picker back at once, and a card that doesn't load says so with Try again instead of disappearing.
 - 11 Dec 2026, the mockup review after the plan (§7.38): employee appraisal brought into line with the approved mockup (GoytEyJbshQM4v8nuXmvoy), which Codex hadn't seen. An employee's page shows Overall, Tasks and Obligations as tiles with bars, unrated work as a badge on its own tile, what the score means, and recent work out of ten with work not rated yet among it. Home's top 3 are numbered, link to Employees sorted by performance, and say only people with at least 3 rated this month are ranked. The owner also approved the Expenses statement (25c, #493) from screenshots on 11 Dec, so it's off the mockup list.
 - 12 Dec 2026, the mockup review after the plan: the owner approved the canvas KwRyaaZ6ZfZ7yeWRRX5TAf (Client expenses with issuing a statement, Task requests, paying back employee costs with the Cost reimbursement methods card, and the No connection bar with the lighter colours), and asked that Client expenses stay on the Costs page, with the mockup's cards and status filter added there. The built screens are brought into line one area per PR, paying back costs first: each person's line and each cost without " · ", a line under each way to pay saying what it does, custody after paying back in a note that says when it goes below zero, and the button naming how many costs and how much.
+
+- **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
+- **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.

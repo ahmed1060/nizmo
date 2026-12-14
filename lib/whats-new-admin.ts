@@ -14,10 +14,34 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
-        on: "2026-12-12",
+        on: "2026-12-14",
         prs: [536],
         en: "Pay back for task costs (\u00a77.42) brought into line with the approved mockup (canvas KwRyaaZ6ZfZ7yeWRRX5TAf): one row per person with their costs as notes, a hint under each way to pay, custody after paying back in a note that turns to the waiting tone when a balance goes below zero, and a button naming the count and the total. No data or permission change.",
         ar: "مطابقة رد تكاليف المهام (§٧٫٤٢) للتصميم المعتمد: صف لكل شخص وتحته تكاليفه، وسطر تحت كل طريقة للرد، والعهدة بعد الرد في ملاحظة تتحول إلى لون الانتظار إذا نزل رصيد عن الصفر، وزر يذكر العدد والمجموع. لا تغيير في البيانات أو الصلاحيات.",
+    },
+    {
+        on: "2026-12-14",
+        prs: [541],
+        en: "Backups (§7.54) keep an encrypted mirror of uploaded files in Google Drive and download only what changed. Each run gets a dated folder under daily; Sundays, the 1st and Force backup also get a full copy, filed under weekly, monthly and the new Manual folder. Restore picks a date and rebuilds the files as they were then. The backup workflow stays off until 22 December.",
+        ar: "النسخ الاحتياطي (§٧٫٥٤) يحتفظ بنسخة مشفّرة من الملفات المرفوعة في Google Drive ولا ينزّل إلا ما تغيّر. لكل تشغيل مجلد بتاريخه في daily، ويوم الأحد وأول الشهر وزر النسخ اليدوي يأخذون نسخة كاملة في weekly وmonthly ومجلد يدوي الجديد. والاستعادة تختار تاريخًا وتعيد الملفات كما كانت فيه. يبقى سير عمل النسخ متوقفًا حتى ٢٢ ديسمبر.",
+    },
+    {
+        on: "2026-12-12",
+        prs: [539],
+        en: "Nested tasks (§7.53) use the original task as the group. Creation uses the existing task permissions, and finishing checks review scope and approvals for every task before saving the finish timestamp.",
+        ar: "تجمع المهام المرتبطة (§٧٫٥٣) تحت المهمة الأصلية. ويستخدم الإنشاء صلاحيات المهام الحالية، ويتحقق الإنهاء من نطاق المراجعة واعتماد كل مهمة قبل حفظ وقت الإنهاء.",
+    },
+    {
+        on: "2026-12-12",
+        prs: [538],
+        en: "Individual hand-ins (§7.52) are kept on the task or obligation occurrence. The existing Return to In progress permissions also allow selected resubmissions and new requests during a round. Existing reviewed items remain reviewed, and standalone deadline extensions leave submission progress intact.",
+        ar: "تُحفظ التسليمات الفردية (§٧٫٥٢) لكل مهمة أو نسخة من الالتزام. وتسمح صلاحيات الإعادة الحالية باختيار مَن يعيد التسليم وإضافة طلبات خلال الجولة. وتبقى الأعمال التي روجعت كما هي، ويمدّد إجراء التمديد المستقل الموعد دون تغيير حالة التسليم.",
+    },
+    {
+        on: "2026-12-12",
+        prs: [537],
+        en: "Return to In progress (§7.37) now appears in the task and obligation review header for Pending confirmation. It uses the existing return permissions, requires extra days after the effective deadline, and records the previous hand-in time in the audit log.",
+        ar: "تظهر إعادة العمل إلى قيد التنفيذ (§٧٫٣٧) أعلى صفحة مراجعة المهمة والالتزام في حالة انتظار التأكيد. وتستخدم صلاحيات الإعادة الحالية وتتطلب أيامًا إضافية بعد حلول الموعد النهائي الساري، وتحفظ وقت التسليم السابق في سجل التدقيق.",
     },
     {
         on: "2026-12-11",

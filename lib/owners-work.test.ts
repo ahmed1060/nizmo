@@ -78,9 +78,10 @@ describe("every path that hands out work", () => {
 
     it("holds the people it's for and refuses an owner, in the transaction it writes in", () => {
         // Creating and editing a task, transferring one, and the bulk upload.
-        expect(tasks).toContain("return await prisma.$transaction(async (tx) => {\n            if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")")
+        const create = tasks.slice(tasks.indexOf("static async create("), tasks.indexOf("static async extend("))
+        expect(create).toMatch(/prisma\.\$transaction\([\s\S]*?holdAssignees\(tx, assigneeIds\)[\s\S]*?ASSIGNEE_IS_OWNER[\s\S]*?tx\.task\.create\(/)
         // Who it has now, read under its hold, not as it was before: someone taken off meanwhile is new again.
-        expect(tasks).toContain("if (assigneeIds) {\n                await tx.$queryRaw`SELECT id FROM \"Task\" WHERE id = ${id} FOR UPDATE`\n                const has = ((await tx.task.findUnique({ where: { id }, select: { assignees: { select: { id: true } } } }))?.assignees ?? []).map(a => a.id)\n                if ((await holdAssignees(tx, assigneeIds.filter((uid: string) => !has.includes(uid)))).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")\n            }")
+        expect(tasks).toMatch(/if \(assigneeIds\) \{\s+await tx.\$queryRaw`SELECT id FROM "Task" WHERE id = \$\{id\} FOR UPDATE`[\s\S]*?const has = current.assignees.map\(person => person.id\)[\s\S]*?holdAssignees\(tx, assigneeIds.filter\(uid => !has.includes\(uid\)\)\)/)
         expect(tasks).toContain("await tx.$queryRaw`SELECT id FROM \"Task\" WHERE id = ${id} FOR UPDATE`\n            \n            const originalTask = await (tx.task as any).findUnique({")
         // A transfer's copy is made for everyone it goes to, those kept too.
         expect(tasks).toContain("if ((await holdAssignees(tx, newAssigneeIds)).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")\n            const verdict = await checkAssignees(addedIds, session, \"tasks.transfer\", { client: tx as any })")

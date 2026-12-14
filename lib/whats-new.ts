@@ -11,9 +11,24 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
-        on: "2026-12-12",
+        on: "2026-12-14",
         en: "Paying back task costs is clearer: each person shows on one line with their costs under it, each way to pay says what it does, paying from custody shows what's left for each person and warns when it goes below zero, and the button says how many costs and how much.",
         ar: "أصبح رد تكاليف المهام أوضح: يظهر كل شخص في سطر وتحته تكاليفه، وتوضح كل طريقة للرد ما تفعله، ويعرض الرد من العهدة ما يتبقى لكل شخص وينبّه إذا نزلت عن الصفر، ويذكر الزر عدد التكاليف ومبلغها.",
+    },
+    {
+        on: "2026-12-12",
+        en: "Nested tasks stay on one page. Add and review tasks in their own cards, expand approved tasks when needed, and finish the group once every task is approved.",
+        ar: "تظهر المهام المرتبطة في صفحة واحدة. يمكن إضافة المهام ومراجعتها في بطاقاتها، وتوسيع بطاقات المهام المعتمدة عند الحاجة، وإنهاء المجموعة بعد اعتماد جميع المهام.",
+    },
+    {
+        on: "2026-12-12",
+        en: "Tasks and obligations show who has submitted. The last required submission sends the work for review. When sending it back, you can choose who must resubmit and set a new deadline in the same dialog if it is overdue.",
+        ar: "تُظهر المهام والالتزامات مَن سلّم العمل. ويُرسل العمل للمراجعة بعد آخر تسليم مطلوب. وعند إعادته، يمكنك اختيار مَن عليه إعادة التسليم وتحديد موعد نهائي جديد في النافذة نفسها إذا انتهت المهلة.",
+    },
+    {
+        on: "2026-12-12",
+        en: "A task or obligation waiting for confirmation can be sent back to In progress from its page. If its deadline has passed, set a new one when sending it back.",
+        ar: "يمكن إعادة مهمة أو التزام بانتظار التأكيد إلى قيد التنفيذ من صفحته. وإذا انقضى الموعد النهائي، يُحدَّد موعد جديد عند الإعادة.",
     },
     {
         on: "2026-12-11",

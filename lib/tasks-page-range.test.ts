@@ -10,7 +10,7 @@ import { withGrants } from "@/lib/permissions/test-actors"
  * It sends each task's client and location for the line under its title.
  */
 
-const state = { count: 0, args: null as any, props: null as any }
+const state = { count: 0, keys: null as any, rows: null as any, props: null as any }
 
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: withGrants({ id: "admin", role: "ADMIN", companyId: "c1" }) }) }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -20,15 +20,22 @@ vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
         task: { findMany: async (args: any) => {
-            // In progress first reads each row's id, status and last change before the page's rows (§7.33, 33c-3).
-            if (!args.select?.title) return [{ id: "r1", status: "PENDING", updatedAt: new Date() }]
-            state.args = args; return []
-        }, count: async () => state.count },
+            if (!args.select?.title) {
+                state.keys = args
+                return Array.from({ length: state.count }, (_, i) => ({
+                    id: `r${i + 1}`, status: "PENDING", updatedAt: new Date("2026-12-13"),
+                    deadline: new Date("2026-12-14"), nestedUnderTaskId: null,
+                }))
+            }
+            if (args.select?.place) state.rows = args
+            return []
+        } },
     },
 }))
 
 async function open(query: Record<string, string>, count: number) {
     state.count = count
+    state.keys = state.rows = null
     const { default: TasksPage } = await import("@/app/(dashboard)/dashboard/tasks/page")
     return TasksPage({ searchParams: Promise.resolve(query) }).then((el: any) => { state.props = el?.props; return "shown" }, (e: Error) => e.message)
 }
@@ -55,8 +62,8 @@ describe("what the Tasks list is sent", () => {
     it("has each task's client and location, and the time it's judged overdue by", async () => {
         expect(await open({}, 1)).toBe("shown")
         // Each client's name in Arabic too, for the page's language (PR 413).
-        expect(state.args.select.client).toEqual({ select: { name: true, nameAr: true } })
-        expect(state.args.select.place).toEqual({ select: { name: true, client: { select: { name: true, nameAr: true } } } })
+        expect(state.rows.select.client).toEqual({ select: { name: true, nameAr: true } })
+        expect(state.rows.select.place).toEqual({ select: { name: true, client: { select: { name: true, nameAr: true } } } })
         expect(typeof state.props.now).toBe("number")
     })
 })
@@ -64,19 +71,19 @@ describe("what the Tasks list is sent", () => {
 describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
     it("is the query's for a sort it can say, the id after, on the page asked for", async () => {
         expect(await open({ sortBy: "createdAt", sortOrder: "desc", page: "2" }, 25)).toBe("shown")
-        expect(state.args.orderBy).toEqual([{ createdAt: "desc" }, { id: "asc" }])
-        expect([state.args.skip, state.args.take]).toEqual([10, 10])
+        expect(state.keys.orderBy).toEqual([{ createdAt: "desc" }, { id: "asc" }])
+        expect(state.rows.where.AND[1]).toEqual({ id: { in: Array.from({ length: 10 }, (_, i) => `r${i + 11}`) } })
     })
 
     it("by deadline, goes by the date that counts: the page's rows fetched by their ids (§7.34, 34a-2)", async () => {
         expect(await open({ sortBy: "deadline", sortOrder: "desc" }, 1)).toBe("shown")
-        expect(state.args.where).toEqual({ id: { in: ["r1"] } })
-        expect(state.args.orderBy).toBeUndefined()
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.orderBy).toBeUndefined()
     })
 
     it("In progress first, the page's rows fetched by their ids", async () => {
         expect(await open({}, 1)).toBe("shown")
-        expect(state.args.where).toEqual({ id: { in: ["r1"] } })
-        expect(state.args.orderBy).toBeUndefined()
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.orderBy).toBeUndefined()
     })
 })

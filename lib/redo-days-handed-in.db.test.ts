@@ -37,6 +37,7 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
 const as = (id: string, role: string) => ({ user: withGrants({ id, role, companyId: "c1", name: `${role} ${id}` }) })
 const AMAL = as("a1", "ADMIN")
 const EHAB = as("e1", "EMPLOYEE")
+const EMAN = as("e2", "EMPLOYEE")
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000)
 /** The calendar day in Cairo, `days` from today. */
 const cairoDay = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(inDays(days))
@@ -200,16 +201,19 @@ describe.skipIf(!ADMIN_URL)("days to redo a rejected obligation, and when work w
         await Obligations.update("hand-in", { status: "IN_PROGRESS", newAttachments: [] }, EHAB as never)
         expect((await obligationOf("hand-in")).handedInAt).toBeNull()
         await Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EHAB as never)
+        expect((await obligationOf("hand-in")).handedInAt).toBeNull()
+        await Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EMAN as never)
         const first = (await obligationOf("hand-in")).handedInAt
         expect(near(first)).toBe(true)
         // Sent back with days, and handed in again: the new time.
         await Obligations.update("hand-in", { status: "REJECTED", rejectionReason: "Again", redoDays: 2 }, AMAL as never)
         await db.query(`UPDATE "Obligation" SET "handedInAt" = '2026-01-01T00:00:00Z' WHERE id = 'hand-in'`)
         await Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EHAB as never)
+        await Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EMAN as never)
         expect(near((await obligationOf("hand-in")).handedInAt)).toBe(true)
         // Sent again while it's waiting, the time it was handed in stays.
         await db.query(`UPDATE "Obligation" SET "handedInAt" = '2026-01-02T00:00:00Z' WHERE id = 'hand-in'`)
-        await Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EHAB as never)
+        expect(await refusal(Obligations.update("hand-in", { status: "PENDING_CONFIRMATION" }, EHAB as never))).toBe("WORK_HAND_IN_ALREADY_RECORDED")
         expect(new Date((await obligationOf("hand-in")).handedInAt).toISOString()).toBe("2026-01-02T00:00:00.000Z")
         // Approving it keeps when it was handed in.
         const handed = (await obligationOf("hand-in")).handedInAt
@@ -222,6 +226,8 @@ describe.skipIf(!ADMIN_URL)("days to redo a rejected obligation, and when work w
         await Tasks.submit("task", "e1", EHAB as never, { isDraft: true, note: "Half done" })
         expect((await taskOf("task")).handedInAt).toBeNull()
         await Tasks.submit("task", "e1", EHAB as never, { note: "Done" })
+        expect((await taskOf("task")).handedInAt).toBeNull()
+        await Tasks.submit("task", "e2", EMAN as never, {})
         expect(near((await taskOf("task")).handedInAt)).toBe(true)
         await Tasks.review("task", AMAL as never, { status: "APPROVED" })
         const row = await taskOf("task")

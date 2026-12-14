@@ -101,7 +101,8 @@ describe("handing an obligation in", () => {
 
     it("saves what its assignee was handing in when they're signed out, whatever their role", () => {
         const source = stripComments(readFileSync("app/(dashboard)/dashboard/obligations/[id]/client.tsx", "utf8"))
-        expect(source).toContain("if (isOnIt && working) {")
+        expect(source).toContain("listenForEmergencySave(async () => {")
+        expect(source).toContain("if (isOnIt && working) await handleUpload(true, true)")
         expect(source).not.toMatch(/!seesOthers &&/)
     })
 })

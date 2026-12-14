@@ -1,3 +1,6 @@
+import { mayAddNestedTask } from "@/lib/nested-task-access"
+import { assertNestedTaskOpen } from "./nested-task.service"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
@@ -23,7 +26,7 @@ import { isTeamWork } from "@/lib/security"
 import { isReviewed } from "@/lib/task-reviewed"
 import { statusAfterApproval, holdsTypedPoints, isApproved } from "@/lib/rating"
 import { lockRatingApproval, paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
-import { canReopenStatus, hasPaidTaskCosts, mayReopen, readReopenDetails, type ReopenInput } from "@/lib/work-reopen"
+import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
@@ -161,7 +164,7 @@ export class TaskService {
     /**
      * Creates a new task with assignment and company validation.
      */
-    static async create(input: CreateTaskInput, session: any) {
+    static async create(input: CreateTaskInput, session: any, nestedUnderTaskId?: string) {
         const userRole = session.user.role
         const userId = session.user.id
         const userCompanyId = session.user.companyId
@@ -207,6 +210,29 @@ export class TaskService {
         // 3. Database Transaction: for no owner, the Super Admin's too,
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
         return await prisma.$transaction(async (tx) => {
+            if (nestedUnderTaskId) {
+                // Addition and finishing use the original task row as the group lock.
+                if (!can(session.user, "tasks.create")) throw new Error("ACCESS_DENIED")
+                if (sourceRequestId) throw new Error("NESTED_TASK_REQUEST_CONFLICT")
+                if (!targetCompanyId) throw new Error("NESTED_TASK_NOT_FOUND")
+                await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${nestedUnderTaskId} AND "companyId" = ${targetCompanyId} FOR UPDATE`
+                const original = await tx.task.findUnique({
+                    where: { id: nestedUnderTaskId },
+                    select: {
+                        companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true,
+                        assignees: { select: { id: true, teamLeaderId: true } },
+                    },
+                })
+                if (!original || original.companyId !== targetCompanyId || !mayAddNestedTask(session.user, original)) {
+                    throw new Error("NESTED_TASK_NOT_FOUND")
+                }
+                if (original.nestedUnderTaskId) throw new Error("NESTED_TASK_ORIGINAL_REQUIRED")
+                if (original.nestedFinishedAt) throw new Error("NESTED_TASK_GROUP_FINISHED")
+                const people = [...new Set(assigneeIds)]
+                if (await tx.user.count({ where: { id: { in: people }, companyId: targetCompanyId } }) !== people.length) {
+                    throw new Error("CROSS_COMPANY_ASSIGNMENT_FORBIDDEN")
+                }
+            }
             if ((await holdAssignees(tx, assigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const request = sourceRequestId ? await lockTaskRequest(tx, sourceRequestId) : null
             if (sourceRequestId) {
@@ -229,6 +255,7 @@ export class TaskService {
             const task = await tx.task.create({
                 data: {
                     ...rest,
+                    ...(nestedUnderTaskId && { nestedUnderTaskId }),
                     fees: fees ?? request?.fees ?? 0,
                     expectedCost: expectedCost ?? request?.expectedCost ?? 0,
                     titleEntryId: titleEntry,
@@ -450,10 +477,24 @@ export class TaskService {
             // Nobody new on it is an owner, held so none is marked one
             // meanwhile (PR 428). New against who it has now, read under its
             // hold: someone taken off it since it was read above is new again.
+            let readyForReview = false
             if (assigneeIds) {
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
-                const has = ((await tx.task.findUnique({ where: { id }, select: { assignees: { select: { id: true } } } }))?.assignees ?? []).map(a => a.id)
-                if ((await holdAssignees(tx, assigneeIds.filter((uid: string) => !has.includes(uid)))).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
+                const current = await tx.task.findUnique({
+                    where: { id },
+                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, assignees: { select: { id: true, status: true } } },
+                })
+                if (!current) throw new Error("TASK_NOT_FOUND")
+                await assertNestedTaskOpen(tx, current)
+                const has = current.assignees.map(person => person.id)
+                if ((await holdAssignees(tx, assigneeIds.filter(uid => !has.includes(uid)))).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
+                const stillAssigned = new Set(requiredAssigneeIds(current.assignees))
+                const required = assigneeIds.filter(uid => !has.includes(uid) || stillAssigned.has(uid))
+                const handIns = reassignedHandIns(current.assigneeHandIns, has, required, current.status, new Date())
+                if (handIns) {
+                    Object.assign(updateData, handIns)
+                    readyForReview = handIns.status === "PENDING_CONFIRMATION" && current.status !== handIns.status
+                }
             }
             if (clientChanges && newClientId) await holdClientInUse(tx, newClientId)
             // Its location is still there, held until it's saved: one deleted
@@ -486,6 +527,12 @@ export class TaskService {
                 details: { changes, deadline: updateData.deadline, difficulty: updateData.difficulty, assigneeIds }
             })
 
+            if (readyForReview && task.createdBy) {
+                await tx.notification.create({
+                    data: { userId: task.createdBy, type: 'TASK_SUBMITTED',
+                        ...noticeRow({ key: 'notice_task_all_handed_in', params: { title: task.title } }), relatedId: id },
+                })
+            }
             if (assigneeIds) {
                 await tx.notification.createMany({
                     data: assigneeIds.map((uid: string) => ({
@@ -559,6 +606,19 @@ export class TaskService {
             // added them a second time, and new costs changed what a paid
             // task owes. A rejected one is redone and submitted, as before.
             if (isApproved(currentTask.status)) throw new Error("TASK_ALREADY_DECIDED")
+            await assertNestedTaskOpen(tx, currentTask)
+
+            const submitting = !isDraft
+            const now = new Date()
+            if (currentTask.status === "PENDING_CONFIRMATION") throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            if (submitting && !isAssignee && currentTask.assignees.length) throw new Error("ACCESS_DENIED")
+            const handIn = submitting ? recordAssigneeHandIn(
+                currentTask.assigneeHandIns, requiredAssigneeIds(currentTask.assignees), userId, now, {
+                    late: now.getTime() > currentTask.deadline.getTime(), assigneeName: session.user.name,
+                },
+            ) : null
+            if (submitting && !handIn && isAssignee) throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            const readyForReview = submitting && (handIn?.complete ?? currentTask.assignees.length === 0)
 
             // Handle Attachments
             let finalAttachments: any[] = []
@@ -657,11 +717,12 @@ export class TaskService {
 
             // Update data
             const updateData: any = {
-                status: isDraft ? 'IN_PROGRESS' : 'PENDING_CONFIRMATION',
+                status: readyForReview ? 'PENDING_CONFIRMATION' : 'IN_PROGRESS',
+                ...(handIn && { assigneeHandIns: handIn.history }),
                 attachments: finalAttachments,
                 comments: comments,
                 // Handed in: when, each time, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
-                ...(!isDraft && { handedInAt: new Date() }),
+                ...(readyForReview && { handedInAt: now }),
             }
 
             if (owedAdded > 0) {
@@ -688,7 +749,7 @@ export class TaskService {
                 await CashAdvanceService.spent(tx, currentTask.companyId, id, rows.map((r, i) => ({ id: r.id, authorId: userId, part: fromAdvance[i], parts: spentParts[i] })), -1, { id: userId, name: session.user.name, role: session.user.role })
             }
 
-            if (!isDraft && task.createdBy) {
+            if (readyForReview && task.createdBy) {
                 await tx.notification.create({
                     data: { userId: task.createdBy, type: 'TASK_SUBMITTED', ...noticeRow({ key: 'notice_task_submitted', params: { title: task.title, name: session.user.name ?? '' } }), relatedId: id }
                 })
@@ -724,9 +785,12 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
+            if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
+                throw new Error("WORK_HAND_INS_PENDING")
+            }
             if (oldTask.companyId !== inCompany && oldTask.companyId !== null) throw new Error("PAYMENT_LIST_CHANGED")
             // Waiting for its rating, or rated, it's decided: what's left is the rating (LATER_CHANGES_PLAN.md §7.6).
             if (oldTask.status === 'AWAITING_RATING' || oldTask.completedUnratedAt || (oldTask.ratingDue && oldTask.status === 'COMPLETED')) throw new Error("TASK_ALREADY_DECIDED")
@@ -749,6 +813,8 @@ export class TaskService {
                 throw new Error("SELF_REVIEW_FORBIDDEN")
             }
 
+            await assertNestedTaskOpen(tx, oldTask)
+
             // Approved, it's rated work (LATER_CHANGES_PLAN.md §7.6): with nothing to
             // pay it waits for its rating, otherwise it's paid first. Its points
             // come from the ratings, so approving gives none; one approved before
@@ -761,7 +827,11 @@ export class TaskService {
 
             const task = await tx.task.update({
                 where: { id },
-                data: { status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt, lastStatusUpdateBy: `${userRole} ${session.user.name}` },
+                data: {
+                    status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt,
+                    ...(!approving && { assigneeHandIns: requestAssigneeHandIns(oldTask.assigneeHandIns, oldTask.assignees.map(person => person.id)) }),
+                    lastStatusUpdateBy: `${userRole} ${session.user.name}`,
+                },
                 // select, not `assignees: true` — the latter pulls every User
                 // column, password hash and mfaSecret included, straight into
                 // this function's return value, which the API route sends to
@@ -901,12 +971,16 @@ export class TaskService {
         const picked = typeof heldGoesTo === "string" ? heldGoesTo : null
 
         return await prisma.$transaction(async (tx) => {
+            const membership = await tx.task.findUnique({ where: { id }, select: { nestedUnderTaskId: true } })
+            if (membership?.nestedUnderTaskId) {
+                await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${membership.nestedUnderTaskId} FOR UPDATE`
+            }
             // Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             // 1. Fetch original task with assignees
             const originalTask = await (tx.task as any).findUnique({
                 where: { id },
-                include: { assignees: true }
+                include: { assignees: true, nestedTasks: { take: 1, select: { id: true } } }
             })
 
             if (!originalTask) throw new Error("TASK_NOT_FOUND")
@@ -933,6 +1007,10 @@ export class TaskService {
             if ((await holdAssignees(tx, newAssigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const verdict = await checkAssignees(addedIds, session, "tasks.transfer", { client: tx as any })
             if (!verdict.ok) throw new Error(TRANSFER_CODES[verdict.reason])
+
+            await assertNestedTaskOpen(tx, originalTask)
+            const groupId = originalTask.nestedUnderTaskId ??
+                (originalTask.nestedTasks?.length ? id : null)
 
             // 2. Prepare original task update
             const existingComments: any[] = Array.isArray(originalTask.comments) ? originalTask.comments : []
@@ -966,6 +1044,7 @@ export class TaskService {
                 newTask = await (tx.task as any).create({
                     data: {
                         title: baseTitle + " (Transfer Copy)",
+                        ...(groupId && { nestedUnderTaskId: groupId }),
                         // The same title, picked as the same name (CLIENTS_PLAN.md §5.5).
                         titleEntryId: originalTask.titleEntryId,
                         description: originalTask.description,
@@ -1086,7 +1165,9 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const task = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
+                select: { status: true, difficulty: true, ratingDue: true, nestedUnderTaskId: true, nestedFinishedAt: true,
+                    nestedTasks: { take: 1, select: { id: true } },
+                    assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1101,6 +1182,11 @@ export class TaskService {
             const isSelfAssigned = task.assignees.some((a: any) => a.id === userId)
             if (canCompanyWide(session.user, "tasks.delete") && isSelfAssigned) {
                 throw new Error("SELF_DELETION_FORBIDDEN")
+            }
+
+            await assertNestedTaskOpen(tx, task)
+            if (task.nestedTasks?.length) {
+                throw new Error("NESTED_TASK_ORIGINAL_HAS_MEMBERS")
             }
 
             // Its costs paid, it stays, and its payment record with it
@@ -1180,17 +1266,18 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const work = await tx.task.findUnique({
                 where: { id },
-                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true } } },
+                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true, status: true } } },
             })
             if (!work) throw new Error(superAdmin ? "TASK_NOT_FOUND" : "WORK_REVERT_NOT_ALLOWED")
             if (!mayReopen((permission, target) => can(actor, permission, target), "tasks.revert", work)) {
                 throw new Error("WORK_REVERT_NOT_ALLOWED")
             }
-            if (!canReopenStatus(work.status)) throw new Error("WORK_REVERT_STATUS")
+            await assertNestedTaskOpen(tx, work)
+            if (!canReturnWork(work)) throw new Error("WORK_REVERT_STATUS")
             if (hasPaidTaskCosts(work)) throw new Error("WORK_REVERT_TASK_PAID")
             // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).
             if (await tx.expense.findFirst({ where: { taskCost: { taskId: id } }, select: { id: true } })) throw new Error("WORK_REVERT_TASK_PAID")
-            const { reason, days } = readReopenDetails(input, work)
+            const { reason, days, selected } = readReopenDetails(input, work)
             const assignees = work.assignees.map(a => a.id)
             const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
             if (work.ratingDue) await RatingService.takeBack(tx, "TASK", id)
@@ -1205,6 +1292,7 @@ export class TaskService {
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
+                    assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS"),
                     ratingDue: false,
                     ratingOptional: false,
                     completedUnratedAt: null,
@@ -1212,12 +1300,12 @@ export class TaskService {
                 },
             })
             const extendedTo = days === null ? null : await extendTaskLocked(tx, { ...work, status: updated.status }, {
-                days, reason, actorId: actor.id, actorName: actor.name, superAdmin, quiet: assignees,
+                days, reason, actorId: actor.id, actorName: actor.name, superAdmin, quiet: selected,
             })
 
             const { NotificationService } = await import("./notification.service")
-            await NotificationService.notifyMany(assignees, 'TASK_REVERTED',
-                { key: 'notice_work_sent_back', params: { title: work.title, reason } }, id, tx)
+            await NotificationService.notifyMany(selected, 'TASK_REVERTED',
+                reopenedWorkNotice(work, reason, extendedTo, work.company?.timezone || DEFAULT_TIME_ZONE), id, tx)
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('REVERT_TASK', 'TASK', id, {
@@ -1225,7 +1313,8 @@ export class TaskService {
                 superAdminId: superAdmin ? actor.id : null,
                 userId: superAdmin ? null : actor.id,
                 details: {
-                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason,
+                    oldStatus: work.status, newStatus: updated.status, pointsDeducted, reason, assigneeIds: selected,
+                    ...(work.status === "PENDING_CONFIRMATION" && work.handedInAt && { handedInAt: work.handedInAt.toISOString() }),
                     ...(extendedTo && { from: countingDeadline(work).toISOString(), to: extendedTo.toISOString() }),
                 },
             })

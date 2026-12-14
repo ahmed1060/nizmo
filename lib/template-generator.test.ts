@@ -76,7 +76,7 @@ describe("the bulk-task template", () => {
 
     it("still uploads a template downloaded before, whose clients sheet is «الموردين»: the upload never reads that sheet by name", () => {
         // It reads the first sheet, and the locations sheet by its name in either language (PR 360).
-        const upload = readFileSync("app/(dashboard)/dashboard/tasks/new/page.tsx", "utf8")
+        const upload = readFileSync("components/tasks/TaskCreationForm.tsx", "utf8")
         expect(upload).toContain("const worksheet = workbook.worksheets[0]")
         expect(upload).toContain("workbook.worksheets.find(w => w.name === 'Locations' || w.name === 'المواقع')")
         for (const name of ["'Clients'", "'الموردين'", "'العملاء'"]) expect(upload, name).not.toContain(name)

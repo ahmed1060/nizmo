@@ -758,10 +758,17 @@ model Task {
   extendedTo          DateTime?
   /// When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
   handedInAt          DateTime?
+  // Individual hand-ins and resets for this occurrence (Later Changes Plan §7.52).
+  assigneeHandIns    Json?
   difficulty          Int               @default(0)
   /// Reference amounts only (LATER_CHANGES_PLAN.md §7.47).
   fees                Decimal           @default(0) @db.Decimal(12, 2)
   expectedCost        Decimal           @default(0) @db.Decimal(12, 2)
+  /// Linked work appears on the original task's page (Later Changes Plan §7.53).
+  nestedUnderTaskId   String?
+  nestedFinishedAt    DateTime?
+  nestedUnder         Task?             @relation("NestedTaskMembers", fields: [nestedUnderTaskId], references: [id], onDelete: NoAction)
+  nestedTasks         Task[]            @relation("NestedTaskMembers")
   sourceRequest       TaskRequest?
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?
@@ -824,6 +831,7 @@ model Task {
   /// Its check-ins counted as attendance (LATER_CHANGES_PLAN.md §7.24, 24a).
   checkInPunches      AttendancePunch[]
 
+  @@index([nestedUnderTaskId])
   @@index([createdBy])
   @@index([companyId])
   @@index([clientId])
@@ -1097,6 +1105,8 @@ model Obligation {
   extendedTo         DateTime?
   // When it was last handed in, for Handed in late (LATER_CHANGES_PLAN.md §7.34, 34a-3).
   handedInAt         DateTime?
+  // Individual hand-ins and resets for this occurrence (Later Changes Plan §7.52).
+  assigneeHandIns    Json?
   // When its people were told it's due within a day; once (LATER_CHANGES_PLAN.md §7.34, 34c).
   remindedAt         DateTime?
   difficulty         Int                  @default(0)
