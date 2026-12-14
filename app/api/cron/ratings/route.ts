@@ -8,7 +8,8 @@ import { JobHeartbeatService } from "@/lib/services/job-heartbeat.service"
 import { RatingService } from "@/lib/services/rating.service"
 
 // The morning's Rate later reminders (LATER_CHANGES_PLAN.md §7.6): each is
-// sent once, if the work is still waiting for its rating.
+// sent once, if the work is still waiting for its rating. Rate later is gone
+// (§7.56), so this only sends those asked for before then.
 //
 // GET, not POST: Vercel Cron always dispatches with GET. A Super Admin can
 // trigger it by hand at the same URL.

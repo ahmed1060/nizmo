@@ -8235,7 +8235,7 @@ a.ui-notice:focus-visible {
     min-block-size: 44px;
   }
 }
-/* How many are rated on the start side, Rate later and Send on the end. */
+/* How many are rated on the start side, Send on the end. */
 .ui-rating-actions {
   display: flex;
   flex-wrap: wrap;

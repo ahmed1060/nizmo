@@ -114,10 +114,6 @@ export interface ShownRating extends PersonRating {
 export interface RatingPage {
     /** They may rate it, and it's awaiting its rating. */
     mayRate: boolean
-    /** They may choose Rate later: whoever may rate it now, but not the Super Admin. */
-    mayDefer: boolean
-    /** They chose Rate later. */
-    later: boolean
     unrated?: boolean
     ownUnrated?: boolean
     ratings: ShownRating[]
