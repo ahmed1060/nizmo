@@ -28,6 +28,7 @@ import { statusAfterApproval, holdsTypedPoints, isApproved } from "@/lib/rating"
 import { lockRatingApproval, paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
 import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopenedWorkNotice, type ReopenInput } from "@/lib/work-reopen"
 import { RatingService } from "./rating.service"
+import { tellRatersWaiting, tellTaskReviewers } from "./work-notices"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
 import { assertStepUp } from "@/lib/step-up"
@@ -528,12 +529,8 @@ export class TaskService {
                 details: { changes, deadline: updateData.deadline, difficulty: updateData.difficulty, assigneeIds }
             })
 
-            if (readyForReview && task.createdBy) {
-                await tx.notification.create({
-                    data: { userId: task.createdBy, type: 'TASK_SUBMITTED',
-                        ...noticeRow({ key: 'notice_task_all_handed_in', params: { title: task.title } }), relatedId: id },
-                })
-            }
+            // Whoever may review it, not only who made it (work-notices.ts).
+            if (readyForReview) await tellTaskReviewers(tx, id, session.user.id, 'notice_task_all_handed_in', { title: task.title })
             if (assigneeIds) {
                 await tx.notification.createMany({
                     data: assigneeIds.map((uid: string) => ({
@@ -750,11 +747,8 @@ export class TaskService {
                 await CashAdvanceService.spent(tx, currentTask.companyId, id, rows.map((r, i) => ({ id: r.id, authorId: userId, part: fromAdvance[i], parts: spentParts[i] })), -1, { id: userId, name: session.user.name, role: session.user.role })
             }
 
-            if (readyForReview && task.createdBy) {
-                await tx.notification.create({
-                    data: { userId: task.createdBy, type: 'TASK_SUBMITTED', ...noticeRow({ key: 'notice_task_submitted', params: { title: task.title, name: session.user.name ?? '' } }), relatedId: id }
-                })
-            }
+            // Whoever may review it, not only who made it (work-notices.ts).
+            if (readyForReview) await tellTaskReviewers(tx, id, userId, 'notice_task_submitted', { title: task.title, name: session.user.name ?? '' })
 
             return task
         }, LOCK_WAIT)
@@ -786,7 +780,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -842,6 +836,17 @@ export class TaskService {
             })
 
             if (completedUnratedAt) await tellCompletedUnrated(tx, "TASK", [task])
+            // Told how it was decided, as an obligation's people are; "completed,
+            // yet to be rated" already says it was approved. Not the reviewer.
+            else {
+                const told = oldTask.assignees.map(a => a.id).filter(person => person !== userId)
+                const decided = noticeRow({ key: approving ? 'notice_task_approved' : 'notice_task_rejected', params: { title: task.title } })
+                if (told.length > 0) await tx.notification.createMany({ data: told.map(person => ({ userId: person, type: 'TASK_REVIEWED', ...decided, relatedId: id })) })
+            }
+            // Waiting for its rating: whoever may rate it is told (work-notices.ts).
+            if (newStatus === 'AWAITING_RATING') {
+                await tellRatersWaiting(tx, "TASK", { id, title: task.title, companyId: oldTask.companyId, assignees: oldTask.assignees }, userId)
+            }
 
             if (pointDelta !== 0) {
                 await tx.user.updateMany({
@@ -941,6 +946,11 @@ export class TaskService {
             await tx.task.update({
                 where: { id },
                 data: { comments }
+            })
+
+            // Told, as a deduction added by hand is; the notice opens the task, where its log shows it.
+            await tx.notification.create({
+                data: { userId: targetUserId, type: 'TASK_PENALTY', ...noticeRow({ key: 'notice_task_penalty', params: { amount, title: task.title } }), relatedId: id },
             })
 
             // Audit Log (Centralized)
@@ -1237,6 +1247,12 @@ export class TaskService {
             // Its check-ins withdrawn first, as attendance (LATER_CHANGES_PLAN.md §7.24).
             checkInDays = await syncTaskCheckIns(tx, { id, companyId: task.companyId, comments: null }, userId, { gone: true })
             await tx.task.delete({ where: { id } })
+            // Its people are told, as an obligation's are; there's nothing left to open.
+            const told = task.assignees.map((a: { id: string }) => a.id).filter((person: string) => person !== userId)
+            if (told.length > 0) {
+                const gone = noticeRow({ key: 'notice_task_deleted', params: { title: task.title } })
+                await tx.notification.createMany({ data: told.map((person: string) => ({ userId: person, type: 'TASK_DELETED', ...gone, relatedId: null })) })
+            }
 
             // Audit Log (Centralized)
             const { AuditLogService } = await import("./audit-log.service")

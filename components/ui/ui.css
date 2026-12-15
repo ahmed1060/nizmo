@@ -8088,6 +8088,19 @@ a.ui-notice:focus-visible {
 }
 /* end of status counts */
 
+/* The rating's cards, wrapped so a rating notice opens the page on them
+   (lib/notice-target.ts, RATING_CARD): stacked as the page stacks its own,
+   and no gap of its own when there's nothing to show. */
+.ui-rating-anchor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+.ui-rating-anchor:empty {
+  display: none;
+}
+
 /* ── Rating finished work (§5.5) ──
    Each person on it, one under the other: the scale's ten radio buttons in
    a row, those up to the points picked filled, the ends named under it; then

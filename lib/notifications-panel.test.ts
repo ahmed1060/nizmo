@@ -47,10 +47,15 @@ describe("where a notification leads", () => {
     const target = async (over: Record<string, unknown>) => (await import("@/lib/notice-target")).noticeTarget(notice(over) as never)
 
     it("is the page of what it's about, as the bell's rows led", async () => {
-        expect(await target({ type: "TASK_ASSIGNED", relatedId: "t1" })).toBe("/dashboard/tasks?highlight=t1")
+        // A task's own page too, not the list, which shows ten at a time with the open ones first.
+        expect(await target({ type: "TASK_ASSIGNED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_SUBMITTED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_REVIEWED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_PENALTY", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_REQUEST_NEW", relatedId: "q1" })).toBe("/dashboard/requests/task-requests/q1")
         // An obligation's own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
         expect(await target({ type: "OBLIGATION_APPROVED", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
-        expect(await target({ type: "OBLIGATION_RATING_REMINDER", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
+        expect(await target({ type: "OBLIGATION_ASSIGNED", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
         expect(await target({ type: "OBLIGATION_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/obligations/a%20b%26c")
         expect(await target({ type: "DAY_OFF_RESULT", relatedId: "d1" })).toBe("/dashboard/requests?kind=dayOff&highlight=d1")
         expect(await target({ type: "PROFILE_UPDATE_REJECTED", relatedId: "p1" })).toBe("/dashboard/requests?kind=nameChange&highlight=p1")
@@ -58,6 +63,19 @@ describe("where a notification leads", () => {
         expect(await target({ type: "REQUEST_STATUS_UPDATED", relatedId: "q2" })).toBe("/dashboard/requests?highlight=q2")
         expect(await target({ type: "BONUS_ADDED", relatedId: "b1", userId: "u9" })).toBe("/dashboard/employees/u9/history?highlight=b1")
         expect(await target({ type: "DEDUCTION_ADDED", relatedId: "b2", userId: "u9" })).toBe("/dashboard/employees/u9/history?highlight=b2")
+    })
+
+    it("is the work's rating card, for one about its rating", async () => {
+        for (const type of ["TASK_RATED", "TASK_RATING_WAITING", "TASK_RATING_REMINDER", "TASK_COMPLETED_UNRATED"]) {
+            expect(await target({ type, relatedId: "t1" }), type).toBe("/dashboard/tasks/t1#rating")
+        }
+        for (const type of ["OBLIGATION_RATED", "OBLIGATION_RATING_WAITING", "OBLIGATION_RATING_REMINDER", "OBLIGATION_COMPLETED_UNRATED"]) {
+            expect(await target({ type, relatedId: "o1" }), type).toBe("/dashboard/obligations/o1#rating")
+        }
+        const { RATING_CARD } = await import("@/lib/notice-target")
+        for (const page of ["tasks", "obligations"]) {
+            expect(readFileSync(`app/(dashboard)/dashboard/${page}/[id]/client.tsx`, "utf8"), page).toContain(`id="${RATING_CARD.slice(1)}"`)
+        }
     })
 
     it("is the page an attendance notice names, before the other requests'", async () => {
@@ -82,6 +100,7 @@ describe("where a notification leads", () => {
         expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "r1" })).toBeNull()
         // Taken off an obligation, or told it's deleted, there's nothing of theirs to open (§7.33, 33a).
         expect(await target({ type: "OBLIGATION_REMOVED", relatedId: "o1" })).toBeNull()
+        expect(await target({ type: "TASK_DELETED", relatedId: "t1" })).toBeNull()
         expect(await target({ type: "OBLIGATION_DELETED", relatedId: null })).toBeNull()
         expect(await target({ type: "OBLIGATION_HANDED_IN", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
         // An address on another site, written as one of the app's: never followed.
@@ -93,7 +112,7 @@ describe("where a notification leads", () => {
     })
 
     it("keeps an id with odd characters inside the address", async () => {
-        expect(await target({ type: "TASK_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/tasks?highlight=a%20b%26c")
+        expect(await target({ type: "TASK_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/tasks/a%20b%26c")
     })
 })
 
@@ -174,12 +193,12 @@ describe("the panel", () => {
 
     it("has each notification as a link to what it's about, with its icon, what it says and when", async () => {
         const html = await panel({ notices: [notice({ read: true })] })
-        expect(html).toMatch(/<li><a class="ui-notice" href="\/dashboard\/tasks\?highlight=t1"><span class="ui-notice-icon" aria-hidden="true"><svg[^>]*class="ui-icon"[^>]*>[\s\S]*?<\/svg><\/span><span class="ui-notice-main"><span class="ui-notice-text">A task for you<\/span><time class="ui-notice-time" dateTime="[^"]+" title="[^"]+">10 minutes ago<\/time><\/span><\/a><\/li>/)
+        expect(html).toMatch(/<li><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true"><svg[^>]*class="ui-icon"[^>]*>[\s\S]*?<\/svg><\/span><span class="ui-notice-main"><span class="ui-notice-text">A task for you<\/span><time class="ui-notice-time" dateTime="[^"]+" title="[^"]+">10 minutes ago<\/time><\/span><\/a><\/li>/)
     })
 
     it("tints an unread one, with a dot, and a screen reader hears Unread before it", async () => {
         const html = await panel({ notices: [notice()] })
-        expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\?highlight=t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)
+        expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)
         expect(await panel({ notices: [notice()] }, "ar")).toContain(`<span class="ui-visually-hidden">${ar.notification_unread} </span>`)
     })
 

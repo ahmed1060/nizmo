@@ -10,6 +10,16 @@ export type NoticeForTarget = {
     userId: string | null
 }
 
+/** Where a task's or an obligation's page has its rating card: the anchor the page puts round it. */
+export const RATING_CARD = "#rating"
+
+/**
+ * A notice about a rating: given, excluded, completed without one, waiting
+ * for one, or a reminder of one waiting. TASK_RATED, OBLIGATION_RATING_WAITING,
+ * TASK_COMPLETED_UNRATED and the like.
+ */
+const aboutRating = (type: string) => /_(RATED|RATING_|COMPLETED_UNRATED)/.test(type)
+
 /** One of the app's own addresses: "//host" and "/\host" are another site's, to a browser. */
 const inApp = (path: string) => path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\")
 
@@ -35,11 +45,17 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     // Its relatedId is a dashboard path, not an entity id.
     if (type.startsWith("ROLE_") || type.includes("SUBSCRIPTION")) return page(related)
     if (type.startsWith("TASK_REQUEST_")) return `/dashboard/requests/task-requests/${id}`
-    if (type.includes("TASK")) return `/dashboard/tasks?highlight=${id}`
+    // Deleted, there's nothing of theirs to open.
+    if (type === "TASK_DELETED") return null
+    // Its own page, not the list: the list shows ten at a time, active ones
+    // first, so a finished task was rarely on the page shown and nothing was
+    // picked out. A rating notice lands on the rating card (#rating), as an
+    // obligation's does.
+    if (type.includes("TASK")) return `/dashboard/tasks/${id}${aboutRating(type) ? RATING_CARD : ""}`
     // Taken off one, it's no longer theirs to open (LATER_CHANGES_PLAN.md §7.33, 33a).
     if (type === "OBLIGATION_REMOVED") return null
     // Its own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
-    if (type.includes("OBLIGATION")) return `/dashboard/obligations/${id}`
+    if (type.includes("OBLIGATION")) return `/dashboard/obligations/${id}${aboutRating(type) ? RATING_CARD : ""}`
     // A request for more time, asked for or decided: on the Requests page (LATER_CHANGES_PLAN.md §7.34, 34b-1).
     if (type.startsWith("MORE_TIME")) return `/dashboard/requests?kind=moreTime&highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).

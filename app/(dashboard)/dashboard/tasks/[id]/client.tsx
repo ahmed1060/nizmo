@@ -919,7 +919,10 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             <WorkHandInProgress people={task.assignees} saved={task.assigneeHandIns} status={task.status} />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
-            <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+            {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, RATING_CARD). */}
+            <div id="rating" className="ui-rating-anchor">
+                <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+            </div>
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
             {deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && (

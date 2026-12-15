@@ -503,7 +503,9 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             const last = await Tasks.submit(id, "e2", as("e2", "EMPLOYEE"), {})
             expect(last.status).toBe("PENDING_CONFIRMATION")
             expect(last.handedInAt).toBeInstanceOf(Date)
-            expect(await countNotices()).toBe(1)
+            // Who made it, and Tarek, who leads both and reviews his team's; each once.
+            const told = await prisma.notification.findMany({ where: { relatedId: id, type: "TASK_SUBMITTED" }, select: { userId: true }, orderBy: { userId: "asc" } })
+            expect(told.map(n => n.userId)).toEqual(["a1", "t1"])
         })
 
         it("does not wait on a deleted assignee in either work type", async () => {
@@ -824,6 +826,103 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await Obligations.revert("vat", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await obligationOf("vat")).toEqual({ status: "IN_PROGRESS", due: false })
             expect(Number((await points("e1"))[0].split(" ")[1])).toBe(Number(before[0].split(" ")[1]) - 8)
+        })
+    })
+
+    describe("who hears about it", () => {
+        const notices = (relatedId: string | null, type: string) => prisma.notification.findMany({
+            where: { ...(relatedId ? { relatedId } : {}), type }, select: { userId: true, messageKey: true, messageParams: true }, orderBy: { userId: "asc" },
+        })
+
+        it("a task handed in made by the Super Admin, its reviewers in the company hear of it", async () => {
+            const id = "sa-made"
+            await task(id, ["e3"], { status: "IN_PROGRESS" })
+            await db.query(`UPDATE "Task" SET "createdBy" = NULL WHERE id = $1`, [id])
+            await Tasks.submit(id, "e3", as("e3", "EMPLOYEE"), {})
+            // Amal reviews company-wide; Essam has no leader, and the Super Admin isn't one of the company's people.
+            expect((await notices(id, "TASK_SUBMITTED")).map(n => n.userId)).toEqual(["a1"])
+        })
+
+        it("approved or rejected, the people on it are told, by name, but not the reviewer", async () => {
+            await task("told-yes", ["e1", "e2"], { cost: 50 })
+            await Tasks.review("told-yes", ADMIN, { status: "APPROVED" })
+            expect(await notices("told-yes", "TASK_REVIEWED")).toEqual([
+                { userId: "e1", messageKey: "notice_task_approved", messageParams: { title: "told-yes" } },
+                { userId: "e2", messageKey: "notice_task_approved", messageParams: { title: "told-yes" } },
+            ])
+            await task("told-no", ["e1"])
+            await Tasks.review("told-no", LEADER, { status: "REJECTED" })
+            expect(await notices("told-no", "TASK_REVIEWED")).toEqual([{ userId: "e1", messageKey: "notice_task_rejected", messageParams: { title: "told-no" } }])
+        })
+
+        it("waiting for its rating, whoever may rate it is told, but not who approved it or anyone on it", async () => {
+            await task("to-rate", ["e1", "e2"])
+            await Tasks.review("to-rate", LEADER, { status: "APPROVED" })
+            const waiting = await notices("to-rate", "TASK_RATING_WAITING")
+            expect(waiting.map(n => n.userId)).toEqual(["a1"])
+            expect(waiting[0]).toMatchObject({ messageKey: "notice_task_rating_waiting", messageParams: { title: "to-rate" } })
+            // Ehab's obligation, approved by Amal: Tarek leads him and rates his team's.
+            await obligation("ob-to-rate", ["e1"])
+            await Obligations.update("ob-to-rate", { status: "APPROVED" }, ADMIN)
+            expect(await obligationOf("ob-to-rate")).toMatchObject({ status: "AWAITING_RATING" })
+            expect((await notices("ob-to-rate", "OBLIGATION_RATING_WAITING")).map(n => n.userId)).toEqual(["t1"])
+            // Rated, so it doesn't stay waiting for the tests after this one.
+            await Rating.rate("OBLIGATION", "ob-to-rate", ADMIN, [good("e1")])
+            await Rating.rate("TASK", "to-rate", ADMIN, [good("e1"), good("e2")])
+        })
+
+        it("the morning's sweep tells whoever wasn't told, and reminds each once two days on", async () => {
+            const { sweepRatingsWaiting, REMIND_AFTER_MS } = await import("@/lib/services/work-notices")
+            // Paid after it was approved: it starts waiting without anyone being told.
+            await task("swept", ["e1"], { status: "AWAITING_RATING", ratingDue: true })
+            await sweepRatingsWaiting()
+            expect((await notices("swept", "TASK_RATING_WAITING")).map(n => n.userId)).toEqual(["a1", "t1"])
+            await sweepRatingsWaiting()
+            expect(await notices("swept", "TASK_RATING_WAITING")).toHaveLength(2)
+            expect(await notices("swept", "TASK_RATING_REMINDER")).toEqual([])
+            const later = new Date(Date.now() + REMIND_AFTER_MS + 60_000)
+            await sweepRatingsWaiting(later)
+            await sweepRatingsWaiting(later)
+            expect(await notices("swept", "TASK_RATING_REMINDER")).toEqual([
+                { userId: "a1", messageKey: "notice_task_rating_reminder", messageParams: { title: "swept" } },
+                { userId: "t1", messageKey: "notice_task_rating_reminder", messageParams: { title: "swept" } },
+            ])
+            // Rated, it isn't waiting any more, and nobody hears of it again.
+            await Rating.rate("TASK", "swept", ADMIN, [good("e1")])
+            expect(await sweepRatingsWaiting(new Date(Date.now() + 10 * REMIND_AFTER_MS))).toBe(0)
+        })
+
+        it("an account removed isn't told", async () => {
+            await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 't1'`)
+            try {
+                await task("not-t1", ["e2"], { status: "AWAITING_RATING", ratingDue: true })
+                const { sweepRatingsWaiting } = await import("@/lib/services/work-notices")
+                await sweepRatingsWaiting()
+                expect((await notices("not-t1", "TASK_RATING_WAITING")).map(n => n.userId)).toEqual(["a1"])
+            } finally {
+                await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 't1'`)
+            }
+        })
+
+        it("rated, each is told which work it was", async () => {
+            await task("named", ["e3"])
+            await Tasks.review("named", ADMIN, { status: "APPROVED" })
+            await Rating.rate("TASK", "named", ADMIN, [good("e3", 9)])
+            const [rated] = await notices("named", "TASK_RATED")
+            expect(rated).toMatchObject({ userId: "e3", messageKey: "notice_task_rated_titled", messageParams: { title: "named", points: { key: "rating_points_9" } } })
+        })
+
+        it("a lateness deduction, the person it falls on is told, with the task's name", async () => {
+            await task("late", ["e1", "e2"], { status: "IN_PROGRESS" })
+            await Tasks.applyPenalty("late", "e1", 1, ADMIN)
+            expect(await notices("late", "TASK_PENALTY")).toEqual([{ userId: "e1", messageKey: "notice_task_penalty", messageParams: { amount: 1, title: "late" } }])
+        })
+
+        it("deleted, the people on it are told, by name", async () => {
+            await task("bye", ["e1", "e3"])
+            await Tasks.delete("bye", ADMIN)
+            const gone = (await notices(null, "TASK_DELETED")).filter(n => (n.messageParams as { title?: string })?.title === "bye")
+            expect(gone.map(n => [n.userId, n.messageKey])).toEqual([["e1", "notice_task_deleted"], ["e3", "notice_task_deleted"]])
         })
     })
 

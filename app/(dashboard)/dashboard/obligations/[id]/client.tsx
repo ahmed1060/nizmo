@@ -458,7 +458,10 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {editNote && <p className="ui-hint" role="status">{t(editNote === 'closed' ? 'obligation_edit_closed' : 'obligation_edit_changed')}</p>}
-            <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
+            {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, RATING_CARD). */}
+            <div id="rating" className="ui-rating-anchor">
+                <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
+            </div>
 
             {/* Someone it's for was deleted: a manager settles it. */}
             {deleted.length > 0 && (canEdit || canMove) && !DECIDED.includes(obligation.status) && (
