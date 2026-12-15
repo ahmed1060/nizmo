@@ -201,7 +201,7 @@ describe("a new password with the code", () => {
 })
 
 describe("the save itself", () => {
-    const found = { id: "acct-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example", activatedAt: new Date("2026-11-01") }
+    const found = { id: "acct-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example", activatedAt: new Date("2026-11-01"), password: null }
 
     it("holds to an account still active, in case it changed after it was found: nothing set, nothing written", async () => {
         const { resetClientPassword } = await import("./client-password-reset")
