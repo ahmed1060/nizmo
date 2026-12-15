@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs"
+import { PasswordRulesError } from "@/lib/password-rules"
 import { prisma } from "@/lib/prisma"
 import { invitationHash, portalOpen, sentInvitation, sentPassword, type InvitationView } from "@/lib/client-invitation"
 
@@ -46,7 +47,7 @@ export async function readInvitation(body: unknown, now: Date = new Date()): Pro
     return { office: account.company.name, client: account.client.name, email: account.email, expiresAt: account.inviteExpiresAt!.toISOString(), language: account.language === "en" ? "en" : "ar" }
 }
 
-const PASSWORD_REFUSALS = { token: "INVITATION_TOKEN_REQUIRED", short: "INVITATION_PASSWORD_SHORT", long: "INVITATION_PASSWORD_LONG", mismatch: "INVITATION_PASSWORD_MISMATCH" } as const
+const PASSWORD_REFUSALS = { token: "INVITATION_TOKEN_REQUIRED", long: "INVITATION_PASSWORD_LONG", mismatch: "INVITATION_PASSWORD_MISMATCH" } as const
 
 /**
  * Sets the password from a link (§5.2): the account is active, the link stops
@@ -61,7 +62,8 @@ const PASSWORD_REFUSALS = { token: "INVITATION_TOKEN_REQUIRED", short: "INVITATI
  */
 export async function setInvitationPassword(body: unknown, now: Date = new Date()): Promise<{ email: string }> {
     const sent = sentPassword(body)
-    if ("problem" in sent) throw new Error(PASSWORD_REFUSALS[sent.problem])
+    // A rule broken is named, for the page to mark in its list (lib/password-rules.ts).
+    if ("problem" in sent) throw sent.problem === "rules" ? new PasswordRulesError(sent.rules) : new Error(PASSWORD_REFUSALS[sent.problem])
     const tokenHash = invitationHash(sent.token)!
     const account = await linkedAccount(tokenHash, now)
     // Hashed before the account is held, as it takes a moment: at the cost

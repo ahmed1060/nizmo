@@ -1128,6 +1128,44 @@
   margin-block-start: 2px;
   color: var(--status-good-fg);
 }
+/* The list under a new password someone chooses for themselves
+   (PasswordRules, LATER_CHANGES_PLAN.md §7.60): open lines muted, met ones
+   in the good colour, ones still missing after a save is tried in the
+   error's. The icon says it too, for anyone who can't tell the colours. */
+.ui-password-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--muted);
+}
+.ui-password-rules-title {
+  margin: 0;
+}
+.ui-password-rules ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-password-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.ui-password-rules li > svg {
+  flex: none;
+  margin-block-start: 2px;
+}
+.ui-password-rules li.is-met {
+  color: var(--status-good-fg);
+}
+.ui-password-rules li.is-missing {
+  color: var(--problem-text);
+}
 /* The room of the largest of what can show in one place (Reserve): each
    sits in the same cell, and only what shows is seen. */
 .ui-reserve {

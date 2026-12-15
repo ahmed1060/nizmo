@@ -19,7 +19,7 @@ import { unlockSignIn } from "@/lib/sign-in-lock"
 export async function clientAccountToReset(email: string) {
     const account = await prisma.clientAccount.findUnique({
         where: { email: accountEmail(email) },
-        select: { id: true, clientId: true, name: true, email: true, activatedAt: true },
+        select: { id: true, clientId: true, name: true, email: true, activatedAt: true, password: true },
     })
     return account?.activatedAt ? account : null
 }

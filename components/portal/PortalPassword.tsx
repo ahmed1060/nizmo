@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, Card, Field, Page, PageHeader, PasswordInput } from '@/components/ui'
+import { Button, Card, Field, Page, PageHeader, PasswordInput, PasswordRules } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { firstError } from '@/lib/form-errors'
 import { PASSWORD_MAX } from '@/lib/new-password-form'
 import { PORTAL_PASSWORD_FIELDS, portalPasswordErrors, portalPasswordRefusal, type PortalPasswordField } from '@/lib/portal-password-form'
+import type { PasswordRuleOrCurrent } from '@/lib/password-rules'
 
 /**
  * Change password in the client's area (CLIENT_PORTAL_PLAN.md §5.3, §12 step
@@ -29,6 +30,10 @@ export function PortalPassword() {
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
     const [focusOn, setFocusOn] = useState<{ field: PortalPasswordField; n: number } | null>(null)
+    // The list under the new password (LATER_CHANGES_PLAN.md §7.60): what the
+    // server said it broke, and whether a save was tried, for missing rules to show.
+    const [refusedRules, setRefusedRules] = useState<PasswordRuleOrCurrent[]>([])
+    const [tried, setTried] = useState(false)
 
     // Once the fields can take it again: a disabled field can't be focused.
     useEffect(() => {
@@ -40,11 +45,13 @@ export function PortalPassword() {
     const type = (field: PortalPasswordField) => (e: ChangeEvent<HTMLInputElement>) => {
         setTyped({ ...typed, [field]: e.target.value })
         if (fieldErrors[field]) setFieldErrors({ ...fieldErrors, [field]: undefined })
+        if (field !== 'confirmPassword') setRefusedRules([])
     }
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
         setError('')
+        setTried(true)
         const wrong = portalPasswordErrors(typed)
         if (Object.keys(wrong).length > 0) {
             const errors = Object.fromEntries(Object.entries(wrong).map(([field, key]) => [field, t(key)]))
@@ -66,6 +73,7 @@ export function PortalPassword() {
                 const refused = portalPasswordRefusal(await res.json().catch(() => null))
                 if (refused.field) {
                     setFieldErrors({ [refused.field]: t(refused.key) })
+                    setRefusedRules(refused.rules ?? [])
                     focus(refused.field)
                 } else {
                     setError(t(refused.key))
@@ -93,10 +101,11 @@ export function PortalPassword() {
                         <PasswordInput {...p} name="currentPassword" autoComplete="current-password" value={typed.currentPassword} disabled={saving}
                             onChange={type('currentPassword')} />
                     )}</Field>
-                    <Field label={t('change_password_new')} hint={t('change_password_new_hint')} error={fieldErrors.newPassword}>{p => (
+                    <Field label={t('change_password_new')} error={fieldErrors.newPassword}>{p => (
                         <PasswordInput {...p} name="newPassword" autoComplete="new-password" maxLength={PASSWORD_MAX} value={typed.newPassword} disabled={saving}
                             onChange={type('newPassword')} />
                     )}</Field>
+                    <PasswordRules password={typed.newPassword} current={typed.currentPassword} refused={refusedRules} tried={tried} />
                     <Field label={t('change_password_confirm')} error={fieldErrors.confirmPassword}>{p => (
                         <PasswordInput {...p} name="confirmPassword" autoComplete="new-password" maxLength={PASSWORD_MAX} value={typed.confirmPassword} disabled={saving}
                             onChange={type('confirmPassword')} />

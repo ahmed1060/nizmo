@@ -28,8 +28,8 @@ INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locati
  ('noor', 'c1', 'Al Noor Trading', 'Omar', '0100', 'Cairo', now());
 `
 const CURRENT = "their-current-password"
-const NEW = "a-new-password-123"
-const OTHER = "another-new-password-1"
+const NEW = "A-new-password-123"
+const OTHER = "Another-new-password-1"
 
 describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres", () => {
     const dbName = `client_password_change_test_${Date.now()}`
@@ -157,8 +157,8 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
     it("what was sent is checked before anything is read", async () => {
         const p = await person()
         expect(await why(change(p.id, null, { newPassword: NEW, confirmPassword: NEW }))).toBe("CURRENT_PASSWORD_MISSING")
-        expect(await why(change(p.id, null, sent(CURRENT, "short")))).toBe("NEW_PASSWORD_SHORT")
-        expect(await why(change(p.id, null, sent(CURRENT, "x".repeat(73))))).toBe("NEW_PASSWORD_LONG")
+        expect(await why(change(p.id, null, sent(CURRENT, "short")))).toBe("PASSWORD_RULES")
+        expect(await why(change(p.id, null, sent(CURRENT, `Aa1!${"a".repeat(69)}`)))).toBe("NEW_PASSWORD_LONG")
         expect(await why(change(p.id, null, { currentPassword: CURRENT, newPassword: NEW, confirmPassword: OTHER }))).toBe("NEW_PASSWORD_MISMATCH")
         expect(bcrypt.compareSync(CURRENT, (await row(p.id)).password)).toBe(true)
     })

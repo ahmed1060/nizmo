@@ -7,6 +7,7 @@ export { Button, ButtonBookmark, ButtonDownload, ButtonLink, ButtonLook, GuideLi
 export { ButtonExternal } from './ButtonExternal'
 export { Field, TextInput, PasswordInput, TextArea, SearchInput, Select, Choice, type FieldControlProps, type SelectOption } from './Field'
 export { FieldText, type FieldTextField } from './FieldText'
+export { PasswordRules } from './PasswordRules'
 export { CodeBoxes, CODE_BOXES, VERIFIED_PAUSE_MS, codeCells, codeComplete, digitsOf, pastedInto, sendsItself, typedInto } from './CodeBoxes'
 export { ColourChoice } from './ColourChoice'
 export { Dialog, DialogActions, ConfirmDialog } from './Dialog'

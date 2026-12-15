@@ -625,7 +625,11 @@ These are built once, in the building-blocks PR, and every page uses them
 - **A password** is a field with a button at its end that shows what's
   typed, and hides it again. The button shows only an eye, so it's named
   for which it will do ("Show password") and says so on hover (§5.2).
-  Creating one, its hint says how long it must be.
+  Creating one for someone else, its hint says how long it must be.
+  Choosing one's own, the list of its rules is under it (PasswordRules,
+  LATER_CHANGES_PLAN.md §7.60), each ticked in the good colour as it's
+  met; one still missing after Save is in the error's colour, with its
+  icon too, and one line under the field says the list isn't all met.
 - **A text area** is a field for more than one line, at least 88px tall,
   with how many characters are left as its hint when there's a limit.
 - **A choice between a few options,** such as where a deduction comes

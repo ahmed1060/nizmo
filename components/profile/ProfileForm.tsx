@@ -1,7 +1,7 @@
 'use client'
 import type { FormEvent, ReactNode } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, ButtonLink, Choice, Field, FormNote, NameFields, PasswordInput, Select, TextInput } from '@/components/ui'
+import { Button, ButtonLink, Choice, Field, FormNote, NameFields, PasswordInput, PasswordRules, Select, TextInput } from '@/components/ui'
 import { NAME_MAX, PASSWORD_MAX } from '@/lib/new-employee-form'
 import { STATUS_WORD } from '@/lib/person-status'
 import type { ProfileAccess } from '@/lib/profile-access'
@@ -156,10 +156,14 @@ export function ProfileForm({ values, set, errors, error, access, company, ownTe
             )}
 
             {access.changePassword && (
-                <Field label={t('new_password_optional_label')} hint={t('profile_new_password_hint')} error={errors.password}>{p => (
+                <Field label={t('new_password_optional_label')} hint={access.own ? t('profile_new_password_hint') : t('profile_temporary_password_hint')} error={errors.password}>{p => (
                     <PasswordInput {...p} name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={values.password} disabled={busy}
                         onChange={e => set('password', e.target.value)} />
                 )}</Field>
+            )}
+            {/* One's own follows the rules, listed as they're met (LATER_CHANGES_PLAN.md §7.60). */}
+            {access.changePassword && access.own && values.password && (
+                <PasswordRules password={values.password} tried={!!errors.password} />
             )}
 
             {role}

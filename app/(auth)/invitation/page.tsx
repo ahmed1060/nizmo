@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Button, ButtonLink, Field, PasswordInput, TextInput } from '@/components/ui'
+import { Button, ButtonLink, Field, PasswordInput, PasswordRules, TextInput } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { SignInScreen } from '@/components/sign-in/SignInScreen'
 import { SignInMessage, type Hold } from '@/components/sign-in/SignInMessage'
@@ -10,6 +10,7 @@ import { apiErrorText } from '@/lib/api-error-text'
 import { reportClientError } from '@/lib/client-error-report'
 import type { InvitationView } from '@/lib/client-invitation'
 import { newPasswordErrors, PASSWORD_MAX, type NewPasswordField } from '@/lib/new-password-form'
+import { passwordRulesMistake, refusedPasswordRules, type PasswordRuleOrCurrent } from '@/lib/password-rules'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -38,9 +39,12 @@ const UNUSABLE_WORDS: Record<Unusable, { title: TranslationKey; detail: Translat
     unknown: { title: 'invitation_unknown_title', detail: 'invitation_unknown_detail' },
     closed: { title: 'invitation_closed_title', detail: 'invitation_closed_detail' },
 }
-/** What's wrong with a password the server refused, said under its field. */
+/**
+ * What's wrong with a password the server refused, said under its field. One
+ * that breaks a rule comes with the rules it broke (lib/password-rules.ts),
+ * for the list under it to mark.
+ */
 const PASSWORD_WORDS: Record<string, [NewPasswordField, TranslationKey]> = {
-    INVITATION_PASSWORD_SHORT: ['newPassword', 'change_password_short'],
     INVITATION_PASSWORD_LONG: ['newPassword', 'invitation_password_long'],
     INVITATION_PASSWORD_MISMATCH: ['confirmPassword', 'change_password_mismatch'],
 }
@@ -52,7 +56,7 @@ type Stage =
     | { at: 'unusable'; why: Unusable }
     | { at: 'failed' }
 
-type Answer = { ok: true; body: { data?: unknown } } | { ok: false; status: number; code?: string; wait?: number; text: string }
+type Answer = { ok: true; body: { data?: unknown } } | { ok: false; status: number; code?: string; wait?: number; rules?: unknown; text: string }
 
 /** Sends the secret, and whatever goes with it, in a request's body. */
 async function send(path: '/api/invitation' | '/api/invitation/password', body: Record<string, string>): Promise<Answer> {
@@ -61,9 +65,9 @@ async function send(path: '/api/invitation' | '/api/invitation/password', body: 
         : await fetch('/api/invitation/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const text = await res.text()
     if (res.ok) return { ok: true, body: JSON.parse(text) }
-    let answer: { code?: string; wait?: number } = {}
+    let answer: { code?: string; wait?: number; rules?: unknown } = {}
     try { answer = JSON.parse(text) } catch { /* not the app's own answer */ }
-    return { ok: false, status: res.status, code: answer.code, wait: answer.wait, text }
+    return { ok: false, status: res.status, code: answer.code, wait: answer.wait, rules: answer.rules, text }
 }
 
 export default function InvitationPage() {
@@ -79,6 +83,9 @@ export default function InvitationPage() {
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [errors, setErrors] = useState<Partial<Record<NewPasswordField, TranslationKey>>>({})
+    // The list under the password (LATER_CHANGES_PLAN.md §7.60): what the server said it broke, and whether a save was tried.
+    const [refusedRules, setRefusedRules] = useState<PasswordRuleOrCurrent[]>([])
+    const [tried, setTried] = useState(false)
     const [error, setError] = useState('')
     const [hold, setHold] = useState<Hold | null>(null)
     const [busy, setBusy] = useState(false)
@@ -154,6 +161,7 @@ export default function InvitationPage() {
         if (stage.at !== 'form') return
         const mine = generation.current
         setError('')
+        setTried(true)
         const wrong = newPasswordErrors({ newPassword: password, confirmPassword })
         setErrors(wrong)
         if (Object.keys(wrong).length) return focusFirstWrong(form.current)
@@ -163,6 +171,12 @@ export default function InvitationPage() {
             // Another link opened meanwhile: the page is that one's now.
             if (mine !== generation.current) return
             if (answer.ok) return setStage({ at: 'done', email: (answer.body.data as { email: string }).email })
+            const rules = refusedPasswordRules(answer)
+            if (rules) {
+                setRefusedRules(rules)
+                setErrors({ newPassword: passwordRulesMistake(rules) })
+                return focusFirstWrong(form.current)
+            }
             const field = answer.code && PASSWORD_WORDS[answer.code]
             if (field) {
                 setErrors({ [field[0]]: field[1] })
@@ -219,10 +233,11 @@ export default function InvitationPage() {
                     // Theirs alone, and what they'll sign in with: shown, never changed here.
                     <TextInput {...p} name="email" type="email" dir="ltr" autoComplete="username" spellCheck={false} autoCapitalize="none" readOnly value={view.email} />
                 )}</Field>
-                <Field label={t('invitation_password')} hint={t('change_password_new_hint')} error={errors.newPassword && t(errors.newPassword)}>{p => (
+                <Field label={t('invitation_password')} error={errors.newPassword && t(errors.newPassword)}>{p => (
                     <PasswordInput {...p} name="newPassword" autoComplete="new-password" maxLength={PASSWORD_MAX} autoFocus
-                        value={password} onChange={e => { setPassword(e.target.value); setErrors(was => ({ ...was, newPassword: undefined })) }} />
+                        value={password} onChange={e => { setPassword(e.target.value); setErrors(was => ({ ...was, newPassword: undefined })); setRefusedRules([]) }} />
                 )}</Field>
+                <PasswordRules password={password} refused={refusedRules} tried={tried} first />
                 <Field label={t('invitation_confirm')} error={errors.confirmPassword && t(errors.confirmPassword)}>{p => (
                     <PasswordInput {...p} name="confirmPassword" autoComplete="new-password" maxLength={PASSWORD_MAX}
                         value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); setErrors(was => ({ ...was, confirmPassword: undefined })) }} />

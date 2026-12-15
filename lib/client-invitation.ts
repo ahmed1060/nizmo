@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto"
 import { hasModule, resolveBundles, type PackageFacts } from "./features/bundles"
 import { summarizeSubscription } from "./billing/summary"
-import { PASSWORD_MAX, PASSWORD_MIN } from "./new-employee-form"
+import { PASSWORD_MAX } from "./new-employee-form"
+import { brokenPasswordRules, type PasswordRule } from "./password-rules"
 import type { ClientLanguage } from "./client-accounts"
 
 /**
@@ -66,14 +67,17 @@ export function sentInvitation(body: unknown): { token: string } | { problem: "t
 
 /**
  * What the page sends to set the password: the secret, and the password
- * twice, as Change password asks it. As long as every password in Nizmo is,
- * 8 to 72 characters, and kept as typed: spaces are part of it.
+ * twice, as Change password asks it. With the rules of a password someone
+ * chooses for themselves (lib/password-rules.ts, LATER_CHANGES_PLAN.md
+ * §7.60), up to 72 characters, and kept as typed: spaces are part of it.
+ * There's no password yet, so none for it to differ from.
  */
-export function sentPassword(body: unknown): { token: string; password: string } | { problem: "token" | "short" | "long" | "mismatch" } {
+export function sentPassword(body: unknown): { token: string; password: string } | { problem: "token" | "long" | "mismatch" } | { problem: "rules"; rules: PasswordRule[] } {
     const sent = (body && typeof body === "object" ? body : {}) as { token?: unknown; password?: unknown; confirmPassword?: unknown }
     if (!invitationHash(sent.token)) return { problem: "token" }
     const password = typeof sent.password === "string" ? sent.password : ""
-    if (password.length < PASSWORD_MIN) return { problem: "short" }
+    const rules = brokenPasswordRules(password)
+    if (rules.length) return { problem: "rules", rules }
     if (password.length > PASSWORD_MAX) return { problem: "long" }
     if (sent.confirmPassword !== password) return { problem: "mismatch" }
     return { token: sent.token as string, password }

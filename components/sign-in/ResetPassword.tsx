@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Button, CodeBoxes, Field, PasswordInput, TextInput } from '@/components/ui'
+import { Button, CodeBoxes, Field, PasswordInput, PasswordRules, TextInput } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { SignInScreen } from '@/components/sign-in/SignInScreen'
 import { SignInMessage, type Hold } from '@/components/sign-in/SignInMessage'
@@ -10,6 +10,7 @@ import { apiErrorText } from '@/lib/api-error-text'
 import { reportClientError } from '@/lib/client-error-report'
 import { PASSWORD_MAX } from '@/lib/new-password-form'
 import { EMAIL_MAX, emailError } from '@/lib/security-forms'
+import type { PasswordRuleOrCurrent } from '@/lib/password-rules'
 import { resetErrors, resetRefusal, type ResetField } from '@/lib/sign-in-form'
 import type { TranslationKey } from '@/lib/translations'
 
@@ -52,10 +53,14 @@ export function ResetEmailStep({ email, error, message, busy, onEmail, onSubmit,
  * long it must be. Save new password is the step's one primary button; a new
  * code, a different email and going back are quiet under it.
  */
-export function ResetCodeStep({ code, newPassword, confirmPassword, errors, message, busy, sending, onCode, onNewPassword, onConfirmPassword, onSubmit, onSendAgain, onOtherEmail, onBack }: {
+export function ResetCodeStep({ code, newPassword, confirmPassword, errors, refusedRules = [], tried = false, message, busy, sending, onCode, onNewPassword, onConfirmPassword, onSubmit, onSendAgain, onOtherEmail, onBack }: {
     code: string
     newPassword: string
     confirmPassword: string
+    /** The rules the server said the new password broke, for the list under it (lib/password-rules.ts). */
+    refusedRules?: readonly PasswordRuleOrCurrent[]
+    /** Whether a save was tried, for the rules still missing to show. */
+    tried?: boolean
     /** What's wrong with each field, said under it. */
     errors: Partial<Record<ResetField, string>>
     /** What the server answered (SignInMessage), or nothing. */
@@ -80,10 +85,11 @@ export function ResetCodeStep({ code, newPassword, confirmPassword, errors, mess
                 <CodeBoxes field={p} name="code" autoFocus autoSend={false} value={code} onChange={onCode}
                     checking={busy} error={errors.code ?? null} />
             )}</Field>
-            <Field label={t('change_password_new')} hint={t('change_password_new_hint')} error={errors.newPassword}>{p => (
+            <Field label={t('change_password_new')} error={errors.newPassword}>{p => (
                 <PasswordInput {...p} name="newPassword" autoComplete="new-password" maxLength={PASSWORD_MAX}
                     value={newPassword} onChange={e => onNewPassword(e.target.value)} />
             )}</Field>
+            <PasswordRules password={newPassword} refused={refusedRules} tried={tried} />
             <Field label={t('change_password_confirm')} error={errors.confirmPassword}>{p => (
                 <PasswordInput {...p} name="confirmPassword" autoComplete="new-password" maxLength={PASSWORD_MAX}
                     value={confirmPassword} onChange={e => onConfirmPassword(e.target.value)} />
@@ -139,6 +145,9 @@ export function ResetPassword({ email: typedAtSignIn, onBack, onDone }: {
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [errors, setErrors] = useState<Partial<Record<ResetField, string>>>({})
+    // The list under the new password (LATER_CHANGES_PLAN.md §7.60).
+    const [refusedRules, setRefusedRules] = useState<PasswordRuleOrCurrent[]>([])
+    const [tried, setTried] = useState(false)
     const [busy, setBusy] = useState(false)
     const [sending, setSending] = useState(false)
     const [error, setError] = useState('')
@@ -175,7 +184,10 @@ export function ResetPassword({ email: typedAtSignIn, onBack, onDone }: {
             setHold({ kind: 'reset', until: Date.now() + refusal.wait * 1000 })
         } else {
             if (refusal.field === 'email') setEmailErr(t(refusal.key))
-            else setErrors(was => ({ ...was, code: t(refusal.key) }))
+            else if (refusal.field === 'newPassword') {
+                setErrors(was => ({ ...was, newPassword: t(refusal.key) }))
+                setRefusedRules(refusal.rules)
+            } else setErrors(was => ({ ...was, code: t(refusal.key) }))
             if (form) focusFirstWrong(form)
         }
         return false
@@ -217,6 +229,7 @@ export function ResetPassword({ email: typedAtSignIn, onBack, onDone }: {
         e.preventDefault()
         const form = e.currentTarget
         clearMessages()
+        setTried(true)
         const wrong = resetErrors({ code, newPassword, confirmPassword })
         if (Object.keys(wrong).length > 0) {
             setErrors(Object.fromEntries(Object.entries(wrong).map(([field, key]) => [field, t(key)])))
@@ -288,11 +301,13 @@ export function ResetPassword({ email: typedAtSignIn, onBack, onDone }: {
                 newPassword={newPassword}
                 confirmPassword={confirmPassword}
                 errors={errors}
+                refusedRules={refusedRules}
+                tried={tried}
                 message={message}
                 busy={busy}
                 sending={sending}
                 onCode={value => { setCode(value); setErrors(was => ({ ...was, code: undefined })) }}
-                onNewPassword={value => { setNewPassword(value); setErrors(was => ({ ...was, newPassword: undefined })) }}
+                onNewPassword={value => { setNewPassword(value); setErrors(was => ({ ...was, newPassword: undefined })); setRefusedRules([]) }}
                 onConfirmPassword={value => { setConfirmPassword(value); setErrors(was => ({ ...was, confirmPassword: undefined })) }}
                 onSubmit={handleCode}
                 onSendAgain={() => { void sendAgain() }}

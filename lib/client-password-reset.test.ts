@@ -67,7 +67,8 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/services/verification-code.service", () => ({
     VerificationCodeService: {
         issue: async (email: string, purpose: string, owner: unknown) => { db.issued.push({ email, purpose, owner }); db.codes[email.toLowerCase().trim()] = "123456" },
-        verify: async (email: string, _purpose: string, code: string) => db.codes[email.toLowerCase().trim()] === code,
+        check: async (email: string, _purpose: string, code: string) => db.codes[email.toLowerCase().trim()] === code ? `code:${email.toLowerCase().trim()}` : null,
+        consume: async () => true,
     },
 }))
 vi.mock("@/lib/services/audit-log.service", () => ({
@@ -151,6 +152,23 @@ describe("a new password with the code", () => {
         expect(db.accounts["acct-1"].password).toBe(before)
         expect(db.accounts["acct-1"].sessionVersion).toBe(3)
         expect(db.audits).toEqual([])
+    })
+
+    it("the password they have now is refused, saying which rule, and changes nothing", async () => {
+        await call(request, { email: "maha@client.example" })
+        const before = db.accounts["acct-1"].password
+        const res = await call(confirm, { email: "maha@client.example", code: "123456", newPassword: "Old-password-1x" })
+        expect(res.status).toBe(400)
+        expect(await res.json()).toMatchObject({ code: "PASSWORD_RULES", rules: ["notCurrent"] })
+        expect(db.accounts["acct-1"].password).toBe(before)
+        expect(db.audits).toEqual([])
+    })
+
+    it("a password that breaks the rules is refused before the code is looked at", async () => {
+        await call(request, { email: "maha@client.example" })
+        const res = await call(confirm, { email: "maha@client.example", code: "000000", newPassword: "lowercase1!" })
+        expect(res.status).toBe(400)
+        expect(await res.json()).toMatchObject({ code: "PASSWORD_RULES", rules: ["upper"] })
     })
 
     it("an account removed after its code was sent is not found, and nothing is written", async () => {

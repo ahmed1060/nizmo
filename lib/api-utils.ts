@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "./api-response"
 import { knownRefusal, sentenceIn } from "./api-errors"
+import { PasswordRulesError } from "@/lib/password-rules"
 import { BUNDLE_NAMES, moduleForApiPath, requireFeature } from "@/lib/features"
 import { accountRefusal } from "@/lib/account-refusal"
 import { AuditLogService } from "./services/audit-log.service"
@@ -420,7 +421,9 @@ export function withStandardHandler(
                 // number, or a signature) cost a check-in its face check unexplained in production.
                 const code = (error as Error).message
                 console.info(`API refusal ${refusal.status} ${code} ${req.method} ${new URL(req.url).pathname}`)
-                return NextResponse.json({ success: false, error: refusal.message, code }, { status: refusal.status })
+                // A password's, with the rules it broke for the screen to mark (lib/password-rules.ts).
+                const more = error instanceof PasswordRulesError ? { rules: error.rules } : {}
+                return NextResponse.json({ ...more, success: false, error: refusal.message, code }, { status: refusal.status })
             }
             console.error("API Standard Handler Error:", error)
             // Never echo the raw exception to the client — it can be a

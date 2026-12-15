@@ -108,12 +108,15 @@ describe("its second step", () => {
         expect(RESET()).toContain("<CodeBoxes field={p} name=\"code\" autoFocus autoSend={false}")
     })
 
-    it("asks for the new password twice, as Change password does, its hint saying how long it must be", async () => {
+    it("asks for the new password twice, as Change password does, its rules listed under it", async () => {
         const html = await codeStep()
         const first = field(html, en.change_password_new)
         for (const attr of ['type="password"', 'name="newPassword"', 'autoComplete="new-password"', 'maxLength="72"']) expect(input(first), attr).toContain(attr)
         expect(first).toContain(`aria-label="${esc(en.show_password)}"`)
-        expect(first).toMatch(new RegExp(`<span id="[^"]+-hint" class="ui-hint">${re(en.change_password_new_hint)}</span></div>$`))
+        expect(first).not.toContain("ui-hint")
+        // Its rules under it, ticked as they're met (LATER_CHANGES_PLAN.md §7.60).
+        expect(html).toContain(`<p class="ui-password-rules-title">${esc(en.password_rules_title)}</p>`)
+        expect(html).toContain(esc(en.password_rule_symbol))
         const again = field(html, en.change_password_confirm)
         for (const attr of ['type="password"', 'name="confirmPassword"', 'autoComplete="new-password"', 'maxLength="72"']) expect(input(again), attr).toContain(attr)
         expect(again).not.toContain("ui-hint")
@@ -128,8 +131,8 @@ describe("its second step", () => {
     })
 
     it("says what's wrong under each field", async () => {
-        const html = await codeStep({ errors: { code: en.sign_in_email_code_wrong, newPassword: en.change_password_short, confirmPassword: en.change_password_mismatch } })
-        for (const [label, error] of [[en.sign_in_code, en.sign_in_email_code_wrong], [en.change_password_new, en.change_password_short], [en.change_password_confirm, en.change_password_mismatch]]) {
+        const html = await codeStep({ errors: { code: en.sign_in_email_code_wrong, newPassword: en.password_rules_unmet, confirmPassword: en.change_password_mismatch } })
+        for (const [label, error] of [[en.sign_in_code, en.sign_in_email_code_wrong], [en.change_password_new, en.password_rules_unmet], [en.change_password_confirm, en.change_password_mismatch]]) {
             const chunk = field(html, label)
             expect(input(chunk), label).toContain('aria-invalid="true"')
             expect(chunk, label).toMatch(new RegExp(`<span id="[^"]+-error" class="ui-error">${re(error)}</span></div>$`))
@@ -184,12 +187,12 @@ describe("what's checked before anything is sent", () => {
     it("is a code of six digits and the new password, as Change password checks it, at the second", async () => {
         const { resetErrors } = await import("@/lib/sign-in-form")
         expect(resetErrors({ code: "12345", newPassword: "short", confirmPassword: "other" })).toEqual({
-            code: "security_email_code_invalid", newPassword: "change_password_short", confirmPassword: "change_password_mismatch",
+            code: "security_email_code_invalid", newPassword: "password_rules_unmet", confirmPassword: "change_password_mismatch",
         })
-        const twelve = "a".repeat(12)
+        const twelve = "Aa1!".repeat(3)
         expect(resetErrors({ code: " 123456 ", newPassword: twelve, confirmPassword: twelve })).toEqual({})
         // A password is never trimmed: spaces may be part of it.
-        expect(resetErrors({ code: "123456", newPassword: " ".repeat(12), confirmPassword: " ".repeat(12) })).toEqual({})
+        expect(resetErrors({ code: "123456", newPassword: " Aa1! pass ", confirmPassword: " Aa1! pass " })).toEqual({})
         expect(RESET()).toMatch(/const wrong = resetErrors\(\{ code, newPassword, confirmPassword \}\)[^]{0,300}focusFirstWrong\(form\)/)
     })
 

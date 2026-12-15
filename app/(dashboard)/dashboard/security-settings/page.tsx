@@ -4,7 +4,9 @@ import { Columns, Page, PageHeader } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useViewer } from '@/lib/useCan'
 import EmailSection from '@/components/security/EmailSection'
+import { FirstSignInHeader } from '@/components/security/FirstSignInHeader'
 import { TrustedDevices, TwoFactorCard } from '@/components/security/MfaSection'
+import { PasswordCard } from '@/components/security/PasswordCard'
 
 /**
  * Email and two-factor authentication on one screen — both answers to "how do
@@ -18,8 +20,13 @@ import { TrustedDevices, TwoFactorCard } from '@/components/security/MfaSection'
  * set up an authenticator app to somebody who cannot yet reach the dashboard
  * is two jobs at the worst possible moment.
  *
+ * It's the first sign-in's first step where a new password follows
+ * (LATER_CHANGES_PLAN.md §7.60): its header says so, and has a way to sign
+ * out, as the second step's has.
+ *
  * Verified: this is a settings screen, with the email and two-factor cards
- * side by side, and the trusted devices under them while two-factor is on.
+ * side by side, Change password under them, and the trusted devices under
+ * that while two-factor is on.
  *
  * On the building blocks (UI_PLAN.md §5 step 5, the pages left). Which state
  * it's in comes from the layout on the first paint: read from the session
@@ -35,7 +42,9 @@ export default function SecuritySettingsPage() {
     if (!isVerified) {
         return (
             <Page>
-                <PageHeader title={t('verify_email_required_title')} subtitle={t('verify_email_required_message')} />
+                {viewer?.mustChangePassword
+                    ? <FirstSignInHeader step={1} title={t('verify_email_required_title')} subtitle={t('verify_email_required_message')} />
+                    : <PageHeader title={t('verify_email_required_title')} subtitle={t('verify_email_required_message')} />}
                 <EmailSection gate />
             </Page>
         )
@@ -48,6 +57,7 @@ export default function SecuritySettingsPage() {
                 <EmailSection gate={false} />
                 <TwoFactorCard />
             </Columns>
+            <PasswordCard />
             {mfaEnabled && <TrustedDevices />}
         </Page>
     )

@@ -10,6 +10,13 @@ import { VerificationCodeService } from "@/lib/services/verification-code.servic
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
 import { clientAccountToReset, resetClientPassword } from "@/lib/client-password-reset"
+import { brokenPasswordRules, PASSWORD_RULES_CODE, PASSWORD_RULES_REFUSAL, type PasswordRuleOrCurrent } from "@/lib/password-rules"
+
+/** A new password that breaks a rule, with the rules it broke for the screen to mark. */
+const passwordRefused = (rules: PasswordRuleOrCurrent[]) => ApiResponse.refused(400, PASSWORD_RULES_REFUSAL, PASSWORD_RULES_CODE, { rules })
+
+/** Whether the new password is the one the account has now. */
+const sameAsCurrent = async (password: string, hash: string | null | undefined) => !!hash && await bcrypt.compare(password, hash)
 
 // F-27, Phase 3.5. Applies to any account, including the protected
 // SuperAdmin — resetting a forgotten password doesn't touch the
@@ -34,9 +41,18 @@ export const POST = withPageLanguage(async (req: NextRequest) => {
         const { limited, resetAt } = await RateLimiter.getLimitData(`password-reset:${ip}`, 5, 15 * 60 * 1000)
         if (limited) return resetHeldBack(resetAt)
 
-        const ok = await VerificationCodeService.verify(email, 'PASSWORD_RESET', code)
+        // The rules that need nothing else, before the code is looked at, so
+        // a right code isn't tried on a password that couldn't be set
+        // (lib/password-rules.ts, LATER_CHANGES_PLAN.md §7.60).
+        const broken = brokenPasswordRules(newPassword)
+        if (broken.length) return passwordRefused(broken)
+
+        // Checked, not yet used up: a new password that is the current one is
+        // refused with the code still good, so the person types another
+        // rather than asking for a new code.
+        const codeId = await VerificationCodeService.check(email, 'PASSWORD_RESET', code)
         // Said under the code, in the page's language (lib/sign-in-form.ts, resetRefusal).
-        if (!ok) return ApiResponse.refused(400, "Invalid or expired code", "CODE_WRONG")
+        if (!codeId) return ApiResponse.refused(400, "Invalid or expired code", "CODE_WRONG")
 
         const superAdmin = await prisma.superAdmin.findUnique({ where: { email } })
         const user = superAdmin ? null : await prisma.user.findUnique({ where: { email } })
@@ -45,14 +61,16 @@ export const POST = withPageLanguage(async (req: NextRequest) => {
         // new password, as a person's is set below.
         if (!account) {
             const clientAccount = await clientAccountToReset(email)
+            if (clientAccount && await sameAsCurrent(newPassword, clientAccount.password)) return passwordRefused(["notCurrent"])
+            if (!(await VerificationCodeService.consume(codeId))) return ApiResponse.refused(400, "Invalid or expired code", "CODE_WRONG")
             if (!clientAccount || !(await resetClientPassword(clientAccount, newPassword))) return ApiResponse.notFound("Account not found")
             return ApiResponse.success({ reset: true })
         }
-        // Not reachable in practice: verify() above can only return true for
-        // an email that actually had a code issued, which request/route.ts
-        // only ever does for an email that matched an account. Kept as a
-        // defensive check, not a real branch.
-        if (!account) return ApiResponse.notFound("Account not found")
+        // Not the password the account has now, its code proving it's theirs
+        // (lib/new-password-check.ts): said so with the code still good.
+        if (await sameAsCurrent(newPassword, account.password)) return passwordRefused(["notCurrent"])
+        // Used up now, once: of two at once, the second is told it's wrong.
+        if (!(await VerificationCodeService.consume(codeId))) return ApiResponse.refused(400, "Invalid or expired code", "CODE_WRONG")
 
         // F-16/F-02: SuperAdmin and User hash at different bcrypt cost
         // factors elsewhere in this app (12 vs 10) — matched here rather than

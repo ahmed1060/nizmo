@@ -78,13 +78,13 @@ beforeEach(() => {
 
 describe("a new password of one's own, on PUT /api/users", () => {
     it("is saved with the current one", async () => {
-        expect((await put({ id: "sara", password: "a-new-password-123", currentPassword: CURRENT })).status).toBe(200)
+        expect((await put({ id: "sara", password: "A-new-password-123", currentPassword: CURRENT })).status).toBe(200)
         expect(written).toHaveLength(1)
         expect(tries.count).toBe(0)
     })
 
     it("is refused without it, or with a wrong one, by its code, and nothing is written", async () => {
-        for (const body of [{ id: "sara", password: "a-new-password-123" }, { id: "sara", password: "a-new-password-123", currentPassword: "not-it-at-all" }]) {
+        for (const body of [{ id: "sara", password: "A-new-password-123" }, { id: "sara", password: "A-new-password-123", currentPassword: "not-it-at-all" }]) {
             const res = await put(body)
             expect(res.status).toBe(403)
             expect(await res.json()).toMatchObject({ success: false, code: "CURRENT_PASSWORD_WRONG", error: "Your current password is needed to set a new one, and that isn't it" })
@@ -96,35 +96,47 @@ describe("a new password of one's own, on PUT /api/users", () => {
 
     it("is refused after five wrong tries, even with the right one, by its code", async () => {
         tries.count = 5
-        const res = await put({ id: "sara", password: "a-new-password-123", currentPassword: CURRENT })
+        const res = await put({ id: "sara", password: "A-new-password-123", currentPassword: CURRENT })
         expect(res.status).toBe(429)
         expect(await res.json()).toMatchObject({ success: false, code: "OWN_PASSWORD_TRIES", error: "Too many wrong tries for this account. You can try again within 15 minutes, or your company's Admin can unlock it now." })
         expect(written).toEqual([])
     })
 
+    it("keeps the password rules, and isn't the one it has now, saying which rules it broke", async () => {
+        const weak = await put({ id: "sara", password: "a-new-password", currentPassword: CURRENT })
+        expect(weak.status).toBe(400)
+        expect(await weak.json()).toMatchObject({ success: false, code: "PASSWORD_RULES", rules: ["upper", "number"] })
+        const strong = "The-current-password-1"
+        ACCOUNTS.sara.password = bcrypt.hashSync(strong, 4)
+        const same = await put({ id: "sara", password: strong, currentPassword: strong })
+        expect(same.status).toBe(400)
+        expect(await same.json()).toMatchObject({ success: false, code: "PASSWORD_RULES", rules: ["notCurrent"] })
+        expect(written).toEqual([])
+    })
+
     it("isn't asked again on the forced change, from a session at the account's version", async () => {
         ACCOUNTS.sara.mustChangePassword = true
-        expect((await put({ id: "sara", password: "a-new-password-123" })).status).toBe(200)
+        expect((await put({ id: "sara", password: "A-new-password-123" })).status).toBe(200)
         expect(written[0]).toMatchObject({ mustChangePassword: false })
     })
 
     it("is asked on the forced change from a session the temporary password ended", async () => {
         ACCOUNTS.sara.mustChangePassword = true
-        const res = await put({ id: "sara", password: "a-new-password-123" }, { ...mine, sessionVersion: 3 })
+        const res = await put({ id: "sara", password: "A-new-password-123" }, { ...mine, sessionVersion: 3 })
         expect(res.status).toBe(403)
         expect(written).toEqual([])
     })
 
     // Theirs isn't asked: the saver's own is (PR 231).
     it("asks someone setting somebody else's for their own instead, by its code", async () => {
-        for (const body of [{ id: "sami", password: "a-new-password-123" }, { id: "sami", password: "a-new-password-123", confirmPassword: "not-it-at-all" }]) {
+        for (const body of [{ id: "sami", password: "A-new-password-123" }, { id: "sami", password: "A-new-password-123", confirmPassword: "not-it-at-all" }]) {
             const res = await put(body)
             expect(res.status).toBe(403)
             expect(await res.json()).toMatchObject({ success: false, code: "OWN_PASSWORD_WRONG", error: "Your own password is needed to change someone else's password or email, and that isn't it" })
         }
         expect(written).toEqual([])
         expect(tries.count).toBe(1)
-        expect((await put({ id: "sami", password: "a-new-password-123", confirmPassword: CURRENT })).status).toBe(200)
+        expect((await put({ id: "sami", password: "A-new-password-123", confirmPassword: CURRENT })).status).toBe(200)
         expect(written).toHaveLength(1)
         expect(tries.count).toBe(1)
     })
@@ -139,7 +151,7 @@ describe("a new password of one's own, on PUT /api/users", () => {
 
     it("refuses somebody else's after five wrong tries, even with the right one, by its code", async () => {
         tries.count = 5
-        const res = await put({ id: "sami", password: "a-new-password-123", confirmPassword: CURRENT })
+        const res = await put({ id: "sami", password: "A-new-password-123", confirmPassword: CURRENT })
         expect(res.status).toBe(429)
         expect(await res.json()).toMatchObject({ success: false, code: "OWN_PASSWORD_TRIES" })
         expect(written).toEqual([])

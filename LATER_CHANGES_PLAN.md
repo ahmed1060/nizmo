@@ -4817,6 +4817,38 @@ BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
   Remember this device, Email me a code instead and the other ways on stay
   where they were.
 
+### 7.60 Password rules and the first sign-in (Approved, 15 December)
+
+The owner approved the plan and its mockup on 15 December (canvas
+JS3QuNtiHwaKyjMwCpGTzd).
+
+- **The rules.** A password someone chooses for themselves has at least 8
+  characters, an English capital, an English small letter, a number and a
+  symbol, and isn't the password the account has now. No rule about the
+  email. Written once, `lib/password-rules.ts`, for the server and the
+  screens alike.
+- **Where.** The first sign-in's change, Security settings' new Change
+  password card, one's own password on the profile, Forgot your password,
+  and the client's area: its invitation, Change password and Forgot your
+  password. A password someone else sets (Add employee, a profile, a
+  temporary one, a new Super Admin) stays 8 to 72 characters only: it's
+  temporary, and they choose their own at their next sign-in.
+- **The list.** Under the new password, each rule is ticked as it's met
+  while they type, with the password asked twice. A rule still not met
+  after Save is in the error's colour, and one line under the field says
+  the list isn't all met. Save stays on, as on every form (§5.3). "Not the
+  current password" is ticked where the form asks for the current one;
+  elsewhere the server says it, keeping a Forgot your password code good.
+- **The first sign-in.** The email is verified first, then the password is
+  chosen (proxy.ts: the email's gate before the password's). Each page
+  says "Step 1 of 2" or "Step 2 of 2" above its title, with Sign out.
+- **Everyone once.** Every one of the company's people, Admins and Super
+  Admins included, chooses a new password at their next sign-in: the
+  migration `20270331000000_everyone_sets_own_password` asks it and signs
+  everyone out, so it's done from a fresh sign-in. A new employee, Admin or
+  Super Admin is asked too. A client's people aren't asked: their next
+  password follows the rules.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6198,3 +6230,4 @@ BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
 - **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.
+- **2026-12-15:** §7.60, password rules and the first sign-in, built on the owner's approval: the rules wherever a person chooses their own password, the list under it, the email before the password at the first sign-in, Change password in Security settings, and everyone asked once.

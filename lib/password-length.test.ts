@@ -17,11 +17,16 @@ import { KNOWN_REFUSALS } from "@/lib/api-errors"
  * How long a password must be, wherever one is set in Nizmo: 8 to 72
  * characters (the owner's answer of 2026-11-20, PR 341; it was 12). One
  * rule, on every screen before anything is sent and on the server, and
- * every hint and mistake says it, in both languages.
+ * every hint and mistake says it, in both languages. A password someone
+ * chooses for themselves has more rules besides (lib/password-rules.test.ts,
+ * LATER_CHANGES_PLAN.md §7.60): 8 is the first of them.
  */
 
 const seven = "a".repeat(7)
 const eight = "a".repeat(8)
+// Eight that meet every rule of one's own: a capital, a small letter, a number and a symbol.
+const sevenOwn = "Aa1!aaa"
+const eightOwn = "Aa1!aaaa"
 const TOKEN = "t".repeat(43)
 
 describe("a password, 8 to 72 characters", () => {
@@ -34,10 +39,10 @@ describe("a password, 8 to 72 characters", () => {
         const employee = (password: string) => newEmployeeErrors({ firstName: "Mona", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.com", password, company: { needed: false, id: "" } }).password
         expect(employee(seven)).toBe("emp_new_password_short")
         expect(employee(eight)).toBeUndefined()
-        expect(newPasswordErrors({ newPassword: seven, confirmPassword: seven }).newPassword).toBe("change_password_short")
-        expect(newPasswordErrors({ newPassword: eight, confirmPassword: eight })).toEqual({})
-        expect(resetErrors({ code: "123456", newPassword: seven, confirmPassword: seven }).newPassword).toBe("change_password_short")
-        expect(resetErrors({ code: "123456", newPassword: eight, confirmPassword: eight })).toEqual({})
+        expect(newPasswordErrors({ newPassword: sevenOwn, confirmPassword: sevenOwn }).newPassword).toBe("password_rules_unmet")
+        expect(newPasswordErrors({ newPassword: eightOwn, confirmPassword: eightOwn })).toEqual({})
+        expect(resetErrors({ code: "123456", newPassword: sevenOwn, confirmPassword: sevenOwn }).newPassword).toBe("password_rules_unmet")
+        expect(resetErrors({ code: "123456", newPassword: eightOwn, confirmPassword: eightOwn })).toEqual({})
         const profile = (password: string) => profileErrors({ firstName: "Mona", lastName: "Adel", email: "mona@example.com", username: "", salary: "", dayOffCredit: "", password } as any).password
         expect(profile(seven)).toBe("emp_new_password_short")
         expect(profile(eight)).toBeUndefined()
@@ -58,26 +63,23 @@ describe("a password, 8 to 72 characters", () => {
         expect(forgotPasswordConfirmSchema.safeParse({ ...reset, newPassword: seven }).success).toBe(false)
         expect(forgotPasswordConfirmSchema.safeParse({ ...reset, newPassword: eight }).success).toBe(true)
         // The client area's: setting one from the invitation, and changing it.
-        expect(sentPassword({ token: TOKEN, password: seven, confirmPassword: seven })).toEqual({ problem: "short" })
-        expect(sentPassword({ token: TOKEN, password: eight, confirmPassword: eight })).toEqual({ token: TOKEN, password: eight })
-        expect(sentPasswordChange({ currentPassword: "old", newPassword: seven, confirmPassword: seven })).toEqual({ problem: "short" })
-        expect(sentPasswordChange({ currentPassword: "old", newPassword: eight, confirmPassword: eight })).toEqual({ current: "old", password: eight })
+        expect(sentPassword({ token: TOKEN, password: sevenOwn, confirmPassword: sevenOwn })).toEqual({ problem: "rules", rules: ["length"] })
+        expect(sentPassword({ token: TOKEN, password: eightOwn, confirmPassword: eightOwn })).toEqual({ token: TOKEN, password: eightOwn })
+        expect(sentPasswordChange({ currentPassword: "old", newPassword: sevenOwn, confirmPassword: sevenOwn })).toEqual({ problem: "rules", rules: ["length"] })
+        expect(sentPasswordChange({ currentPassword: "old", newPassword: eightOwn, confirmPassword: eightOwn })).toEqual({ current: "old", password: eightOwn })
     })
 
     it("says so, in both languages, wherever it's said", () => {
-        const KEYS = ["emp_new_password_short", "emp_new_password_hint", "profile_new_password_hint", "change_password_new_hint", "change_password_short", "super_admins_password_hint", "super_admins_password_short"] as const
+        const KEYS = ["emp_new_password_short", "emp_new_password_hint", "profile_temporary_password_hint", "password_rule_length", "super_admins_password_hint", "super_admins_password_short"] as const
         for (const key of KEYS) {
             expect(en[key], key).toMatch(/\b8\b/)
             expect(en[key], key).not.toMatch(/\b12\b/)
             expect(ar[key], key).toContain("٨")
             expect(ar[key], key).not.toContain("١٢")
         }
-        expect(en.change_password_new_hint).toBe("8 to 72 characters.")
-        expect(ar.change_password_new_hint).toBe("من ٨ إلى ٧٢ حرفاً.")
-        expect(en.change_password_short).toBe("The password needs at least 8 characters.")
-        expect(ar.change_password_short).toBe("تحتاج كلمة المرور إلى ٨ أحرف على الأقل.")
-        // The server's refusals, as the screens fall back on them.
-        expect(KNOWN_REFUSALS.INVITATION_PASSWORD_SHORT.message).toBe("The password needs at least 8 characters.")
-        expect(KNOWN_REFUSALS.NEW_PASSWORD_SHORT.message).toBe("The password needs at least 8 characters.")
+        expect(en.password_rule_length).toBe("At least 8 characters")
+        expect(ar.password_rule_length).toBe("٨ أحرف على الأقل")
+        // The server's refusal, as the screens fall back on it.
+        expect(KNOWN_REFUSALS.PASSWORD_RULES.message).toMatch(/at least 8 characters/)
     })
 })

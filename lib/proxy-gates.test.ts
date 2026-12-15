@@ -97,3 +97,24 @@ describe("the routes that moved still answer", () => {
         expect(source).toContain("redirect('/dashboard/security-settings')")
     })
 })
+
+// The first sign-in: the email first, then the password (LATER_CHANGES_PLAN.md §7.60).
+describe("the first sign-in's two gates", () => {
+    const gates = gatesInSource(SOURCE)
+    const email = gates.find(g => g.target === "/dashboard/security-settings")!
+    const password = gates.find(g => g.target === "/dashboard/change-password")!
+
+    it("asks for the email before the new password", () => {
+        expect(SOURCE.indexOf("new URL('/dashboard/security-settings'")).toBeLessThan(SOURCE.indexOf("new URL('/dashboard/change-password'"))
+    })
+
+    it("holds anyone unverified on Security settings, a forced change or not", () => {
+        expect(email.condition).toContain("!token.emailVerified")
+        expect(email.condition).not.toContain("mustChangePassword")
+    })
+
+    it("sends to Change password only once the email is verified, so the two never send to each other", () => {
+        expect(password.condition).toContain("token?.mustChangePassword && token.emailVerified")
+        expect(email.condition).not.toContain("pathname !== '/dashboard/change-password'")
+    })
+})

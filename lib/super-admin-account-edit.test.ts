@@ -40,7 +40,7 @@ describe("a Super Admin's account", () => {
     it("is refused to a company Admin, password or otherwise", async () => {
         const { PUT } = await import("@/app/api/users/route")
         session.value = { user: { id: "admin-1", role: "ADMIN", companyId: "co-1" } }
-        expect((await PUT(put({ id: SUPER_ADMIN.id, password: "a-new-password-123" }))).status).toBe(403)
+        expect((await PUT(put({ id: SUPER_ADMIN.id, password: "A-new-password-123" }))).status).toBe(403)
         expect((await PUT(put({ id: SUPER_ADMIN.id, firstName: "Mallory" }))).status).toBe(403)
         expect(written).toEqual([])
     })
