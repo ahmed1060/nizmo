@@ -15,7 +15,7 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-17",
-        prs: [0],
+        prs: [557],
         en: "Recurring client fees (§7.61), built to the approved mockup: a schedule per client with an amount, cost name, frequency, day 1 to 28 and a start month, approved once by the new permission Approve recurring fees (code 121), then added nightly as a posted client expense row with no expense and the fee charged. A migration (20270401000000_client_fee_schedules) adds ClientFeeSchedule, links each added row to its schedule, lets such a row's expense be 0, and gives the new permission to the built-in Admin and every role holding Approve client expenses company-wide. A new nightly job, Recurring fees, adds what came due. Archiving a client stops its schedules and tells whoever made them.",
         ar: "الأتعاب المتكررة للعملاء (§٧٫٦١) وفق التصميم المعتمد: جدول لكل عميل بالمبلغ واسم التكلفة والتكرار ويوم من ١ إلى ٢٨ وشهر البداية، يُعتمد مرة واحدة بالصلاحية الجديدة «اعتماد الأتعاب المتكررة» (الرمز ١٢١)، ثم يُضاف ليلًا صفًا مرحّلًا في مصروفات العميل بلا مصروف وبالأتعاب. ويضيف ترحيلٌ جديد جدول الأتعاب المتكررة، ويربط كل صف مضاف بجدوله، ويسمح بأن يكون مصروف هذا الصف صفرًا، ويمنح الصلاحية الجديدة للمدير المدمج ولكل دور يملك «اعتماد مصروفات العملاء» على مستوى الشركة. ومهمة ليلية جديدة «الأتعاب المتكررة» تضيف ما حلّ موعده. وأرشفة العميل توقف جداوله وتُبلغ من أنشأها.",
     },
