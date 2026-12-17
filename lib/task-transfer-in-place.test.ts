@@ -129,6 +129,21 @@ describe("someone taken off, still on its record", () => {
         expect(costs).toContain("isReviewed(task.status) && people.length > 1 &&")
         expect(costs).toContain("const assignee = people.find((a: any) => a.id === uid)")
     })
+
+    // Codex on PR 561: a leader could not pay their share once the task left the team.
+    it("has their share paid by their own team's leader, though the task moved on", () => {
+        const gate = source("lib/security.ts")
+        expect(gate).toContain("formerAssignees: { select: { id: true, teamLeaderId: true } }")
+        expect(gate).toContain('const people = acting === "tasks.pay" ? [...task.assignees, ...task.formerAssignees] : task.assignees;')
+        expect(gate).toContain("return isTeamWork(people, session.user.id);")
+    })
+
+    // Codex on PR 561: their costs left their own costs history.
+    it("keeps the task in their costs history", () => {
+        const users = source("lib/services/user.service.ts")
+        const history = users.slice(users.indexOf("static async getCostsHistory("))
+        expect(history).toContain("OR: [{ assignees: { some: { id: userId } } }, { formerAssignees: { some: { id: userId } } }],")
+    })
 })
 
 describe("the picker", () => {
