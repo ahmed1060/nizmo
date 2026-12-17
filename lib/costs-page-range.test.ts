@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", () => ({
                 id: `task-${index}`, title: "Task", companyId: "c1", status: "APPROVED", updatedAt: new Date(),
                 totalCost: 10, memberCosts: { u1: 10 }, memberPaymentStatus: {},
                 assignees: [{ id: "u1", companyId: "c1", teamLeaderId: null }],
+                formerAssignees: [],
                 costs: [{ id: `cost-${index}`, authorId: "u1", amount: 10, fromAdvance: 0, reimbursement: null }],
             }))
         } },

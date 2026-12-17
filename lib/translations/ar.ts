@@ -6102,6 +6102,7 @@ export const ar = {
         audit_field_reminderDays: "التذكير (قبل بأيام)",
         audit_field_remindersSent: "التذكيرات المرسلة",
         audit_field_removedCount: "المحذوف",
+        audit_field_removedIds: "معرّفات المكلّفين المُزالين",
         audit_field_requestDate: "تاريخ الطلب",
         audit_field_requestId: "معرّف الطلب",
         audit_field_response: "الرد",
