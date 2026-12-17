@@ -36,6 +36,7 @@ const record = {
     id: "r1", content: "Trade licence", files: [], expiryDate: null, expiry: null, reminderDays: null,
     createdAt: "2026-10-01T09:00:00Z", lastEditedAt: null, createdBy: null, lastEditedBy: null,
     createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
+    earlierFiles: [], renewal: null,
     section: { id: "s1", title: "Licences" }, client: { id: "v1", name: "Acme" },
 }
 

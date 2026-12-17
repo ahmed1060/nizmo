@@ -20,7 +20,8 @@ const include = {
 } as const
 type RequestRow = Prisma.TaskRequestGetPayload<{ include: typeof include }>
 type Viewer = Actor & { featureAccess?: unknown }
-type Target = Pick<RequestRow, "companyId" | "requesterId" | "requester">
+/** What scoping a request reads: its company, and who asked with their team leader. */
+type Target = Pick<RequestRow, "companyId" | "requesterId"> & { requester: Pick<RequestRow["requester"], "teamLeaderId"> }
 
 function scopeTarget(row: Target) {
     return { companyId: row.companyId, userId: row.requesterId, teamLeaderId: row.requester.teamLeaderId }
