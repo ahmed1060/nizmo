@@ -64,7 +64,7 @@ const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } 
 /**
  * A renewal's task handed in otherwise than through its hand-in, as taking
  * its last outstanding person off it or a transfer does (§7.62; Codex on
- * #558): its record waits for its new document, as it does when whoever hands
+ * PR 558): its record waits for its new document, as it does when whoever hands
  * it in doesn't add and edit records, and Complete renewal is offered on it.
  */
 async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {

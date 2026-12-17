@@ -28,7 +28,7 @@ export function useRenewalDocument(busy: boolean) {
     const [errors, setErrors] = useState<{ date?: string; files?: string }>({})
     const unsaved = useRef<string[]>([])
     // A save on its way, and whether it has closed since it began, as a
-    // record's form keeps them (Codex on #558).
+    // record's form keeps them (Codex on PR 558).
     const inFlight = useRef(false)
     const closed = useRef(false)
     useEffect(() => {

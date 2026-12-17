@@ -90,7 +90,7 @@ async function renewedRecord(tx: Prisma.TransactionClient, viewer: Viewer, id: s
     if (!record || !client || client.companyId !== viewer.companyId || !can(viewer, "records.view", { companyId: client.companyId })) {
         throw new Error("RECORD_NOT_FOUND")
     }
-    // An archived client takes no new requests, as an ordinary one's choice doesn't offer it (Codex on #558).
+    // An archived client takes no new requests, as an ordinary one's choice doesn't offer it (Codex on PR 558).
     if (client.archivedAt) throw new Error("TASK_REQUEST_CLIENT")
     if (record.awaitingIssueAt || record.renewalRequests.length || record.renewalTasks.length) throw new Error("RECORD_RENEWAL_OPEN")
     return { id: record.id, client: { id: client.id, name: client.name, nameAr: client.nameAr } }

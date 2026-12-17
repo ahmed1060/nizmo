@@ -76,7 +76,7 @@ export const OPEN_RENEWAL: Prisma.TaskRequestWhereInput = {
 
 /**
  * A renewal's task not yet handed in, counted on its own: its request can be
- * gone with its requester while the task goes on (Codex on #558).
+ * gone with its requester while the task goes on (Codex on PR 558).
  */
 export const OPEN_RENEWAL_TASK: Prisma.TaskWhereInput = { renewalSettledAt: null }
 
@@ -618,7 +618,7 @@ export class RecordService {
             await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
             return records
         })
-        // With the files renewals replaced (§7.62; Codex on #558).
+        // With the files renewals replaced (§7.62; Codex on PR 558).
         await removeFiles(records.flatMap(r => [...parseRecordFiles(r.attachment), ...parseEarlierFiles(r.earlierFiles)]), section.companyId)
         return { id }
     }
