@@ -77,6 +77,17 @@ export function pastedInto(cells: string[], at: number, pasted: string): { cells
     return spread(cells, at, digits)
 }
 
+/**
+ * A key that types again the digit its box already shows, as a code typed
+ * again from the start after a wrong one: the box's text doesn't change, so
+ * the browser sends no change, and the key has to move the focus on (and
+ * send a full code) itself. Any other key is left to the box.
+ */
+export function retypedDigit(cells: string[], at: number, key: string): string | null {
+    const digit = key.length === 1 ? digitsOf(key) : ''
+    return digit && cells[at] === digit ? digit : null
+}
+
 /** The first box to the page's own ref, as either kind of ref. */
 function assignRef(ref: Ref<HTMLInputElement> | undefined, el: HTMLInputElement | null) {
     if (typeof ref === 'function') ref(el)
@@ -148,8 +159,11 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
     const { t } = useLanguage()
     const row = useRef<HTMLDivElement>(null)
     const boxes = useRef<(HTMLInputElement | null)[]>([])
-    // Sent once the page has the new code: its form reads its own copy.
+    // Sent once the page has the new code: its form reads its own copy. Each
+    // edit that sends asks again, so the same whole code pasted after a wrong
+    // try is sent too; an edit that doesn't send drops what was asked.
     const sendNext = useRef(false)
+    const [sendAsks, setSendAsks] = useState(0)
 
     // The boxes as shown, with a gap where a digit was deleted; the page's
     // code is their digits. A code the page changes itself, as emptied for a
@@ -175,7 +189,7 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
         if (!form) return
         if (typeof form.requestSubmit === 'function') form.requestSubmit()
         else form.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-    }, [value, locked])
+    }, [value, locked, sendAsks])
 
     const focusBox = (i: number) => {
         const box = boxes.current[Math.max(0, Math.min(CODE_BOXES - 1, i))]
@@ -184,7 +198,8 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
     }
 
     const apply = (next: { cells: string[]; next: number | null }, at: number, whole: boolean) => {
-        if (autoSend && sendsItself(cells, next.cells, at, whole)) sendNext.current = true
+        sendNext.current = autoSend && sendsItself(cells, next.cells, at, whole)
+        if (sendNext.current) setSendAsks(n => n + 1)
         setCells(next.cells)
         onChange(next.cells.join(''))
         if (next.next !== null) focusBox(next.next)
@@ -192,8 +207,13 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
 
     const onKey = (i: number, e: KeyboardEvent<HTMLInputElement>) => {
         if (locked) return
-        if (e.key === 'Backspace' && !cells[i] && i > 0) {
+        const again = e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing ? null : retypedDigit(cells, i, e.key)
+        if (again) {
             e.preventDefault()
+            apply(typedInto(cells, i, again), i, false)
+        } else if (e.key === 'Backspace' && !cells[i] && i > 0) {
+            e.preventDefault()
+            sendNext.current = false
             const out = cells.slice()
             out[i - 1] = ''
             setCells(out)

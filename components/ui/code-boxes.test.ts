@@ -15,7 +15,7 @@ vi.mock("@/context/LanguageContext", () => ({
 }))
 
 const ui = await import("@/components/ui")
-const { codeCells, codeComplete, digitsOf, typedInto, pastedInto, sendsItself } = ui
+const { codeCells, codeComplete, digitsOf, typedInto, pastedInto, sendsItself, retypedDigit } = ui
 const empty = codeCells("")
 const field = { id: "code-id", "aria-describedby": "code-id-hint" }
 const boxes = (props: Record<string, unknown> = {}) => renderToStaticMarkup(h(ui.CodeBoxes, { value: "", onChange: () => {}, field, ...props } as never))
@@ -94,7 +94,24 @@ describe("sending the code by itself", () => {
     it("sends through the form, as Verify does, once the page has the new code", () => {
         const src = readFileSync("components/ui/CodeBoxes.tsx", "utf8")
         expect(src).toMatch(/useEffect\(\(\) => \{\s*if \(!sendNext\.current\) return[^]*form\.requestSubmit\(\)/)
-        expect(src).toContain("if (autoSend && sendsItself(cells, next.cells, at, whole)) sendNext.current = true")
+        expect(src).toContain("sendNext.current = autoSend && sendsItself(cells, next.cells, at, whole)")
+        // The same whole code pasted again after a wrong try is sent again,
+        // and an edit that doesn't send leaves nothing waiting to send.
+        expect(src).toContain("if (sendNext.current) setSendAsks(n => n + 1)")
+        expect(src).toContain("}, [value, locked, sendAsks])")
+        expect(src).toMatch(/e\.key === 'Backspace'[^]*?sendNext\.current = false/)
+    })
+
+    it("moves on, and sends a full code, when a key types again the digit a box already shows", () => {
+        // The box's text doesn't change, so no change comes from the browser.
+        expect(retypedDigit(full, 0, "1")).toBe("1")
+        expect(retypedDigit(full, 5, "٦")).toBe("6")
+        expect(retypedDigit(full, 0, "2")).toBeNull()
+        expect(retypedDigit(empty, 0, "1")).toBeNull()
+        expect(retypedDigit(full, 0, "Enter")).toBeNull()
+        expect(sendsItself(full, typedInto(full, 5, "6").cells, 5, false)).toBe(true)
+        const src = readFileSync("components/ui/CodeBoxes.tsx", "utf8")
+        expect(src).toMatch(/retypedDigit\(cells, i, e\.key\)\s*if \(again\) \{\s*e\.preventDefault\(\)\s*apply\(typedInto\(cells, i, again\), i, false\)/)
     })
 })
 
