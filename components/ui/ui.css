@@ -8623,6 +8623,39 @@ a.ui-notice:focus-visible {
   gap: var(--space-3);
   padding: var(--card-pad-block) var(--card-pad-inline);
   border-block-start: 1px solid var(--rule);
+  /* An opened task sits on the page's own colour, its cards flat on it, so
+     it reads as inside the section (approved mockup, PR for §7.53). */
+  background: var(--page);
+  border-end-start-radius: var(--radius-panel);
+  border-end-end-radius: var(--radius-panel);
+}
+.ui-nested-task-body .ui-panel {
+  box-shadow: none;
+}
+
+/* How many of a task's people have handed in (§7.52 follow-up): a native
+   progress bar, a thin track with the brand fill from the start side. */
+.ui-progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--status-neutral-bg);
+  overflow: hidden;
+  appearance: none;
+}
+.ui-progress::-webkit-progress-bar {
+  background: var(--status-neutral-bg);
+  border-radius: 999px;
+}
+.ui-progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 999px;
+}
+.ui-progress::-moz-progress-bar {
+  background: var(--brand);
+  border-radius: 999px;
 }
 
 /* A nested task group is one list item on phones and in the table. */
