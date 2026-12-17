@@ -10,6 +10,7 @@ export async function updateReimbursedTaskShares(
     tx: Prisma.TransactionClient,
     receipts: readonly { taskId: string; userId: string }[],
     payer: Mover,
+    options?: { sharesOnly?: boolean },
 ) {
     if (!receipts.length) return
     const recipients = new Map<string, Set<string>>()
@@ -54,7 +55,9 @@ export async function updateReimbursedTaskShares(
             }
         }
         if (!changed) continue
-        const allPaid = allSharesPaid(shares, paid, task.totalCost)
+        // A part paid before the task's own review (task transfer in place)
+        // marks that person's share only: the task is paid after its review.
+        const allPaid = !options?.sharesOnly && allSharesPaid(shares, paid, task.totalCost)
         // Paid in full the way the task's own payment is: an optional rating
         // not given completes it unrated, and its people are told (Codex on PR 524).
         const after = paidRatingState(task, task.ratingDue && task._count.ratings > 0, new Date())

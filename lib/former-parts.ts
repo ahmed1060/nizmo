@@ -1,0 +1,63 @@
+/**
+ * The part each person taken off a task in a transfer hands in (task transfer
+ * in place, PR 2): their costs and check-ins on it, as they left them. They
+ * hand it in, a reviewer approves it, and their costs are paid then, not at
+ * the task's own review. A reviewer may send it back with a reason, and the
+ * transfer stands; or close one not handed in, for them. Kept on the task as
+ * Task.formerParts, by person, beside its other per-person JSON. A person
+ * taken off with no entry yet has a part open. No imports: pages read it.
+ */
+export type PartStatus = "OPEN" | "SUBMITTED" | "APPROVED" | "REJECTED"
+
+export type FormerPart = {
+    status: PartStatus
+    /** When they were taken off, which opened it. */
+    openedAt?: string
+    note?: string
+    submittedAt?: string
+    decidedAt?: string
+    decidedById?: string
+    decidedByName?: string
+    /** Why it was sent back. */
+    reason?: string
+    /** Closed by a reviewer, not handed in. */
+    closed?: boolean
+    /** Closed with the task's approval: nothing of theirs was left to pay. */
+    withTask?: boolean
+}
+
+const STATUSES: readonly string[] = ["OPEN", "SUBMITTED", "APPROVED", "REJECTED"]
+
+/** Every part on the task, by person; anything unreadable is left out. */
+export function partsOf(value: unknown): Record<string, FormerPart> {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+    const parts: Record<string, FormerPart> = {}
+    for (const [person, part] of Object.entries(value as Record<string, unknown>)) {
+        if (person !== "__proto__" && part && typeof part === "object" && STATUSES.includes((part as any).status)) parts[person] = part as FormerPart
+    }
+    return parts
+}
+
+/** Someone's part: open until they hand it in. */
+export function partOf(value: unknown, person: string): FormerPart {
+    const parts = partsOf(value)
+    return Object.prototype.hasOwnProperty.call(parts, person) ? parts[person] : { status: "OPEN" }
+}
+
+/** Approved, or closed for them: their costs are payable. */
+export function partSettled(value: unknown, person: string): boolean {
+    return partOf(value, person).status === "APPROVED"
+}
+
+/**
+ * Whether someone's share of the task waits on their part: taken off it, and
+ * their part not approved yet. Until it is, their share isn't paid.
+ */
+export function shareWaitsOnPart(value: unknown, formerIds: readonly string[], person: string): boolean {
+    return formerIds.includes(person) && !partSettled(value, person)
+}
+
+/** A cost still to be made payable, as a task's review makes them: not paid from an advance in full. */
+export function costStillToPay(cost: { payableAt: Date | null; reimbursement?: unknown; amount: { gt(other: unknown): boolean }; fromAdvance: unknown }): boolean {
+    return !cost.payableAt && !cost.reimbursement && cost.amount.gt(cost.fromAdvance)
+}

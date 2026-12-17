@@ -7,6 +7,7 @@ import { CashAdvanceService, type Mover } from "./cash-advance.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
 import { ExpenseService } from "./expense.service"
 import { updateReimbursedTaskShares } from "./task-cost-payment-state"
+import { costStillToPay } from "@/lib/former-parts"
 
 export async function taskReimbursementMethod(tx: Prisma.TransactionClient, companyId: string) {
     await ExpensePayslipService.lock(tx, companyId)
@@ -17,7 +18,13 @@ export async function taskReimbursementMethod(tx: Prisma.TransactionClient, comp
 
 type AutomaticWay = "CUSTODY" | "PAYSLIP"
 
-export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover) {
+/**
+ * Makes the task's costs not yet payable payable, and pays them where the
+ * company pays automatically. At the task's review, everyone's; at the review
+ * of a part someone taken off it handed in (task transfer in place), only
+ * theirs, and, before the task's own review, only their share is marked paid.
+ */
+export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover, part?: { authorId: string; sharesOnly: boolean }) {
     const task = await tx.task.findUnique({
         where: { id },
         select: {
@@ -38,7 +45,7 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
         },
     })
     if (!task) return
-    const pending = task.costs.filter(cost => !cost.payableAt && !cost.reimbursement && cost.amount.gt(cost.fromAdvance))
+    const pending = task.costs.filter(cost => costStillToPay(cost) && (!part || cost.authorId === part.authorId))
     if (!pending.length) return
     const now = new Date()
     await tx.taskCost.updateMany({ where: { id: { in: pending.map(cost => cost.id) } }, data: { payableAt: now } })
@@ -96,5 +103,5 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
             },
         })
     }
-    await updateReimbursedTaskShares(tx, receipts, reviewedBy)
+    await updateReimbursedTaskShares(tx, receipts, reviewedBy, { sharesOnly: !!part?.sharesOnly })
 }
