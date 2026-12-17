@@ -3,6 +3,7 @@ import { allSharesPaid } from "@/lib/cost-shares"
 import { asRecord } from "@/lib/costs-total"
 import { toMinor } from "@/lib/payroll"
 import { isApproved } from "@/lib/rating"
+import { isReviewed } from "@/lib/task-reviewed"
 import { paidRatingState, tellCompletedUnrated } from "./optional-rating.service"
 import { CashAdvanceService, type Mover } from "./cash-advance.service"
 
@@ -10,7 +11,6 @@ export async function updateReimbursedTaskShares(
     tx: Prisma.TransactionClient,
     receipts: readonly { taskId: string; userId: string }[],
     payer: Mover,
-    options?: { sharesOnly?: boolean },
 ) {
     if (!receipts.length) return
     const recipients = new Map<string, Set<string>>()
@@ -55,9 +55,11 @@ export async function updateReimbursedTaskShares(
             }
         }
         if (!changed) continue
-        // A part paid before the task's own review (task transfer in place)
-        // marks that person's share only: the task is paid after its review.
-        const allPaid = !options?.sharesOnly && allSharesPaid(shares, paid, task.totalCost)
+        // A removed person's part can be paid before the task's own review
+        // (task transfer in place), by any way of paying. That marks the
+        // person's share only: the task itself is paid after its review,
+        // read here from the task, not from the caller (Codex on PR 562).
+        const allPaid = isReviewed(task.status) && allSharesPaid(shares, paid, task.totalCost)
         // Paid in full the way the task's own payment is: an optional rating
         // not given completes it unrated, and its people are told (Codex on PR 524).
         const after = paidRatingState(task, task.ratingDue && task._count.ratings > 0, new Date())

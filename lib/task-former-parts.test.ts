@@ -104,7 +104,32 @@ describe("paying", () => {
         expect(pay).toContain("if (!isReviewed(task.status) && !partOnly) throw new Error(\"TASK_NOT_REVIEWED\")")
         expect(pay).toContain("if (partOnly) {")
         const state = source("lib/services/task-cost-payment-state.ts")
-        expect(state).toContain("const allPaid = !options?.sharesOnly && allSharesPaid(shares, paid, task.totalCost)")
+        expect(state).toContain("const allPaid = isReviewed(task.status) && allSharesPaid(shares, paid, task.totalCost)")
+    })
+
+    it("marks only the share when a part is paid before the review, by whichever way pays it", async () => {
+        const { updateReimbursedTaskShares } = await import("./services/task-cost-payment-state")
+        const paidOn = async (status: string) => {
+            const updates: any[] = []
+            const tx: any = {
+                $queryRaw: async () => [],
+                task: {
+                    findMany: async () => [{
+                        id: "t", title: "Fix the gate", status, companyId: "c1", ratingDue: false, ratingOptional: false, completedUnratedAt: null,
+                        totalCost: "100", memberCosts: { gone: 100 }, memberPaymentStatus: {}, assignees: [{ id: "new" }], _count: { ratings: 0 },
+                        costs: [{ authorId: "gone", amount: "100", fromAdvance: "0", reimbursement: { status: "PAID", amount: "100", userId: "gone" } }],
+                    }],
+                    update: async (args: any) => { updates.push(args.data) },
+                },
+            }
+            await updateReimbursedTaskShares(tx, [{ taskId: "t", userId: "gone" }], { id: "a1", name: "Admin", role: "ADMIN" } as any)
+            return updates
+        }
+        // A payslip, a settlement or the Costs page pays the part while the work goes on: the task stays open.
+        expect(await paidOn("IN_PROGRESS")).toEqual([{ memberPaymentStatus: { gone: "PAID" } }])
+        expect(await paidOn("PENDING_CONFIRMATION")).toEqual([{ memberPaymentStatus: { gone: "PAID" } }])
+        // Once the task is reviewed, the last share pays the task itself, as before.
+        expect(await paidOn("APPROVED")).toEqual([expect.objectContaining({ memberPaymentStatus: { gone: "PAID" }, paymentStatus: "PAID" })])
     })
 
     it("passes the refusal on from each payment route", () => {
@@ -180,7 +205,12 @@ vi.mock("./services/task-cost-automatic-payment", () => ({
     taskReimbursementMethod: async () => db.method,
     autoReimburseNewTaskCosts: async (...args: any[]) => { db.paid.push(args) },
 }))
-vi.mock("./services/cash-advance.service", () => ({ CashAdvanceService: { lockPerson: async (_tx: unknown, id: string) => { db.locked.push(id) } } }))
+vi.mock("./services/cash-advance.service", () => ({
+    CashAdvanceService: {
+        lockPerson: async (_tx: unknown, id: string) => { db.locked.push(id) },
+        moveParts: async () => {},
+    },
+}))
 vi.mock("./services/work-notices", () => ({ taskReviewersOf: async () => ["tl", "admin", "gone"] }))
 vi.mock("./services/audit-log.service", () => ({ AuditLogService: { log: async (...args: any[]) => { db.audits.push(args) } } }))
 
@@ -223,7 +253,7 @@ describe("handing in and deciding a part", () => {
         await expect(act("t", gone, { action: "SUBMIT" })).rejects.toThrow("PART_STATUS_CHANGED")
     })
 
-    it("approved, pays that person's costs only, and before the task's review marks only their share", async () => {
+    it("approved, pays that person's costs only", async () => {
         taskWith({ status: "SUBMITTED", openedAt: "2026-12-01T00:00:00.000Z" })
         db.method = "CUSTODY"
         await act("t", leader, { action: "APPROVE", userId: "gone" })
@@ -231,14 +261,14 @@ describe("handing in and deciding a part", () => {
         expect(db.locked).toEqual(["gone"])
         expect(db.paid).toHaveLength(1)
         expect(db.paid[0][2]).toBe("CUSTODY")
-        expect(db.paid[0][4]).toEqual({ authorId: "gone", sharesOnly: true })
+        expect(db.paid[0][4]).toEqual({ authorId: "gone" })
         expect(db.notices).toEqual([expect.objectContaining({ userId: "gone", type: "TASK_REVIEWED" })])
     })
 
-    it("on a reviewed task, pays it in full once no share is left", async () => {
+    it("on a reviewed task, pays that person's costs the same way", async () => {
         taskWith({ status: "SUBMITTED" }, "REJECTED")
         await act("t", admin, { action: "APPROVE", userId: "gone" })
-        expect(db.paid[0][4]).toEqual({ authorId: "gone", sharesOnly: false })
+        expect(db.paid[0][4]).toEqual({ authorId: "gone" })
     })
 
     it("returned, needs a reason, pays nothing, and can be handed in again", async () => {
@@ -256,7 +286,7 @@ describe("handing in and deciding a part", () => {
         taskWith(null)
         await act("t", leader, { action: "CLOSE", userId: "gone" })
         expect(db.task.formerParts.gone).toMatchObject({ status: "APPROVED", closed: true })
-        expect(db.paid[0][4]).toEqual({ authorId: "gone", sharesOnly: true })
+        expect(db.paid[0][4]).toEqual({ authorId: "gone" })
         // One handed in is approved or returned, not closed.
         taskWith({ status: "SUBMITTED" })
         await expect(act("t", leader, { action: "CLOSE", userId: "gone" })).rejects.toThrow("PART_STATUS_CHANGED")

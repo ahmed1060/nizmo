@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { noticeRow } from "@/lib/notice-row"
-import { isReviewed } from "@/lib/task-reviewed"
 import { EXTEND_REASON_MAX } from "@/lib/deadline-extension"
 import { TASK_NOTE_MAX } from "@/lib/new-task"
 import { partOf, partsOf, type FormerPart, type PartStatus } from "@/lib/former-parts"
@@ -118,7 +117,7 @@ export class TaskPartService {
             // reviewed, it's paid once no share is left, as at its payment.
             if (paying) {
                 if (way === "CUSTODY") await CashAdvanceService.lockPerson(tx, person)
-                await autoReimburseNewTaskCosts(tx, id, way, { id: actorId, name: session.user.name, role }, { authorId: person, sharesOnly: !isReviewed(task.status) })
+                await autoReimburseNewTaskCosts(tx, id, way, { id: actorId, name: session.user.name, role }, { authorId: person })
             }
 
             if (action === "SUBMIT") {

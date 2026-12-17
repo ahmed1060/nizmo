@@ -24,7 +24,7 @@ type AutomaticWay = "CUSTODY" | "PAYSLIP"
  * of a part someone taken off it handed in (task transfer in place), only
  * theirs, and, before the task's own review, only their share is marked paid.
  */
-export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover, part?: { authorId: string; sharesOnly: boolean }) {
+export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover, part?: { authorId: string }) {
     const task = await tx.task.findUnique({
         where: { id },
         select: {
@@ -103,5 +103,5 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
             },
         })
     }
-    await updateReimbursedTaskShares(tx, receipts, reviewedBy, { sharesOnly: !!part?.sharesOnly })
+    await updateReimbursedTaskShares(tx, receipts, reviewedBy)
 }
