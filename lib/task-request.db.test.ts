@@ -169,7 +169,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         const { id } = await requests.submit(requester, taskRequestFields.parse(empty))
         const waiting = await requests.read(reviewer, id)
         expect([waiting?.row.fees, waiting?.row.expectedCost]).toEqual([null, null])
-        expect((await requests.list(reviewer, "waiting", 1, 20)).rows.find(r => r.id === id)).toMatchObject({ fees: null, expectedCost: null })
+        expect((await requests.list(reviewer, { state: "waiting" }, 1, 20)).rows.find(r => r.id === id)).toMatchObject({ fees: null, expectedCost: null })
         await requests.decide(reviewer, id, { ...taskRequestFields.parse({ ...empty, expectedCost: 300 }), decision: "APPROVED" })
         const approved = await requests.read(creator, id)
         expect([Number(approved?.row.fees), Number(approved?.row.expectedCost)]).toEqual([0, 300])
