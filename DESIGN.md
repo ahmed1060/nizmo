@@ -376,11 +376,20 @@ These are built once, in the building-blocks PR, and every page uses them
     count of name changes alone, whose button is gone;
   - a company that chose its own icon for a module (§6) sees it in place
     of the module's, drawn as the others are, and filled on its page;
-  - Company settings, Roles and access and Saved lists sit at the bottom,
-    under a hairline, and stay there while the groups above them scroll,
-    as the Super Admin's do;
-  - under them, the privacy policy and the terms of service, as `--muted`
-    links at `--text-xs`, side by side;
+  - at the bottom, under a hairline, and staying there while the groups
+    above them scroll: **Settings** (`Sliders`), a button drawn as an item
+    with a caret at its end, which folds open on Company settings and Saved
+    lists, indented under a hairline at their start. Open until it's folded;
+    this browser keeps which. Nobody with neither has it (the side bar
+    mock-up's E, picked on 2026-12-14; `LATER_CHANGES_PLAN.md` §7.59).
+    Roles and access was beside them until it left the app on 2026-12-14;
+  - under it, **About Nizmo** (`Info`), quiet in `--muted` at `--text-sm`,
+    with the version at its end ("v1.65", «١٫٦٥» in Arabic). It opens a small
+    menu beside the side bar, over the page (over the button, inside the
+    drawer, on a phone): What's new in 1.65 (`Sparkle`), which opens the
+    version label's dialog, then, after a hairline, the privacy policy
+    (`ShieldCheck`) and the terms of service (`Scroll`). Arrow keys move
+    through it; Escape closes it and gives focus back to the button;
   - it doesn't fold down to its icons. The old side bar folded to 80px
     when its name was clicked, which nothing on the screen said and a
     keyboard couldn't do.
@@ -3051,10 +3060,12 @@ These are built once, in the building-blocks PR, and every page uses them
     reminded again. Each repeat is its own obligation, and reminded too.
   - **Where it leads:** the bell's row opens the obligation's page, as its
     other notices do. Tasks have no reminder (the owner).
-- **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15): a
-  permission of its own, Answer access reviews, beside Assign roles in the
-  role editor's Employees.
-  - Roles and access, in the side bar, is for whoever holds either. Its
+- **Answering access reviews** (`LATER_CHANGES_PLAN.md` §7.15), removed:
+  access reviews, role change requests, asking for a role and both their
+  permissions left the app on 2026-12-14 with their tables
+  (`LATER_CHANGES_PLAN.md` §7.59). What follows is how they were.
+  - A permission of its own, Answer access reviews, beside Assign roles in
+    the role editor's Employees. What follows was the Roles and access page. Roles and access, in the side bar, was for whoever held either. Its
     tabs are each for whoever holds theirs: Changes to roles for Assign
     roles, Access reviews for Answer access reviews. Holding only one, the page
     opens on that one and the other tab isn't there, and the line under the
@@ -3922,10 +3933,11 @@ These are built once, in the building-blocks PR, and every page uses them
 - **The version label** (`LATER_CHANGES_PLAN.md` §7.27; the mock-up the
   owner approved on 30 November, places A and C): which release of Nizmo
   is running, for anyone to read out when something's wrong.
-  - **Where:** at the bottom of the side bar, under the privacy policy and
-    the terms of service, for everyone signed in, on every page and in the
-    phone's drawer (A); and on the sign-in page, under the sign-in box,
-    before anyone has signed in (C).
+  - **Where:** at the bottom of the side bar, on About Nizmo, whose menu's
+    What's new opens its dialog (§5.1; since 2026-12-14, `LATER_CHANGES_PLAN.md`
+    §7.59), for everyone signed in, on every page and in the phone's drawer
+    (A); and on the sign-in page, under the sign-in box, before anyone has
+    signed in (C).
   - **What it says:** "Version 1.56", in `--muted` at `--text-xs`, like the
     legal links beside it. In Arabic «الإصدار ١٫٥٦», in Arabic digits. The
     first release of a version is just "Version 1".
@@ -3985,7 +3997,7 @@ These are built once, in the building-blocks PR, and every page uses them
     `MapTrifold`, Records `Folders`, Employees `Users`, Owners `Crown`,
     Attendance and My attendance `Clock`, Requests `Tray`, Task requests `ListPlus`, Costs `Coins`,
     Payroll `Receipt`, My payslips `FileText`, My custody `Wallet`,
-    Roles and access `IdentificationBadge`, Saved lists `ListChecks`,
+    Saved lists `ListChecks`,
     Company settings `GearSix`;
   - the Super Admin's: Companies `Buildings`, Packages `Package`, All users
     `UsersThree`, Role templates `Stack`, Policy templates `Clock`, Public

@@ -119,7 +119,6 @@ const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'ma
 const EXPENSE_PAYS: Gate = { in: "lib/services/expense.service.ts", code: 'mayPay: r.status === "APPROVED" && (!r.payWay || leftPayroll(r.user, r)) && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // What a profile offers, each for whoever may (lib/profile-access.ts, PR 390).
 const profile = (code: string): Gate => ({ in: "lib/profile-access.ts", code })
-const ASKS_ROLE = profile(": can('employees.request_role') ? 'ask'")
 // A saved name added from where it's typed (components/lists/useListNames.ts).
 const LIST_ADD = "return { suggest, onAdd: can('lists.add') && (!superAdmin || !!company) ? add : undefined }"
 
@@ -152,9 +151,6 @@ const ATTENDANCE_TAB: Gate[] = [SHOWS_TABS, "{tab === 'attendance' && ("]
 const PAYROLL_TAB: Gate[] = [SHOWS_TABS, "{tab === 'payroll' && ("]
 const TERMINALS = "lib/attendance/terminals-access.ts"
 const MANAGES_TERMINALS: Gate[] = [{ in: TERMINALS, code: 'return company.terminalsSetupByCompany && can(actor, "attendance.manage_terminals", { companyId: company.id })' }, "{data.sections.terminals && <AttendanceTerminalsPanel"]
-// Roles and access's two tabs, each for whoever holds its permission (LATER_CHANGES_PLAN.md §7.15, PR 439).
-const CHANGES_TAB: Gate = { in: "lib/roles-and-access.ts", code: "if (can('employees.assign_role')) tabs.push('changes')" }
-const REVIEWS_TAB: Gate = { in: "lib/roles-and-access.ts", code: "if (can('employees.review_access')) tabs.push('reviews')" }
 const CLIENT_PORTAL_TAB: Gate[] = [{ in: "lib/company-settings-tabs.ts", code: 'module: "TAX_POSITION", permission: "client_messages.manage",' }, "{tab === 'client_portal' && <>"]
 const SUPER_ADMINS_TAB = notHere("if (superAdmin || refused) return <AccessDenied />", "superAdmin={false}",
     { in: SETTINGS_ACCESS, code: "export const ELIGIBLE_SETTINGS_TABS = COMPANY_SETTINGS_TABS.filter(t => t.adminEligible)" })
@@ -378,9 +374,6 @@ const SCREENS: Record<string, Screen> = {
             // never their own, which the service decides.
             "PATCH /api/deadline-requests/[x]": ANYONE,
             "POST /api/day-off-requests": when("dayoff.request", "const mayAskDayOff = !owner && sessionHasModule({ user: viewer }, 'DAY_OFF') && can(viewer, 'dayoff.request')"),
-            // A role asked for, withdrawn by whoever asked, decided by whoever gives roles.
-            "PUT /api/role-requests/[x]": { when: ["employees.assign_role", "employees.request_role"], routeChecks: "lib/services/role-request.service.ts",
-                gates: [feed('mayDecide: waits && r.requestedById !== v.id && can(v, "employees.assign_role", target),'), feed('if (v.role === "SUPER_ADMIN" || !can(v, "employees.request_role")) return null')] },
             // Deciding, each kind for whoever decides it.
             "PATCH /api/requests/[x]": { when: ["requests.review"], routeChecks: "lib/services/request.service.ts",
                 gates: [feed('const reaches = can(v, "requests.view", target) && can(v, "requests.review", target)')] },
@@ -430,11 +423,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/users/[x]/contract-start": when("employees.edit_contract_start", profile("changeContractStart: can('employees.edit_contract_start') && !own && actsOnThem && person.role !== 'SUPER_ADMIN' && person.role !== '',")),
             // Adding them to the owners, or removing them (PR 426).
             "POST /api/users/[x]/owner": when("employees.set_owner", profile("setOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role !== 'SUPER_ADMIN' && person.role !== '',")),
-            // Their role: given by whoever gives roles, asked for by whoever may only ask.
-            "GET /api/roles/assignable": when(["employees.assign_role", "employees.request_role"], "const picksRole = !!access.changeRole && (!seeing || access.changeRole === 'ask')",
-                profile(": can('employees.assign_role') ? 'assign'"), ASKS_ROLE),
-            "GET /api/role-requests": when("employees.request_role", "useSWR(access.changeRole === 'ask' ? `/api/role-requests?userId=", ASKS_ROLE),
-            "POST /api/role-requests": when("employees.request_role", ASKS_ROLE),
+            // Their role: given by whoever gives roles (asking for one is gone, LATER_CHANGES_PLAN.md §7.59).
+            "GET /api/roles/assignable": when(["employees.assign_role"], "const picksRole = !!access.changeRole && !seeing",
+                profile(": can('employees.assign_role') ? 'assign'")),
             "GET /api/companies": superAdmin("if (userRole === 'SUPER_ADMIN') {", "fetchCompanies()"),
             // What's taken from their pay (LATER_CHANGES_PLAN.md §7.12, step 9b, PR 442): read wherever their salary is
             // shown, one's own too, as the route checks; saved by whoever may change their salary.
@@ -472,20 +463,6 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/cash-advances/entries/[x]/confirm": notHere("const confirmButton = (e: AdvanceEntry) => mine && awaitingOf(e) && (", "return <CashAdvanceHistory userId={userId} />"),
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
-        },
-    },
-    "roles-and-access": {
-        // A company's own: its role change requests, for whoever gives roles, and its access reviews, for whoever
-        // answers them, each on its own tab (LATER_CHANGES_PLAN.md §7.15, PR 439). The Super Admin answers both
-        // from their own pages.
-        opens: ["employees.assign_role", "employees.review_access"],
-        asks: {
-            "GET /api/role-change-requests": { when: ["employees.assign_role"], gates: [CHANGES_TAB], routeChecks: "lib/services/role-change-request.service.ts" },
-            "POST /api/role-change-requests": { when: ["employees.assign_role"], gates: [CHANGES_TAB], routeChecks: "lib/services/role-change-request.service.ts" },
-            "GET /api/roles/assignable": when("employees.assign_role", CHANGES_TAB),
-            "PUT /api/role-change-requests/[x]": { superAdmin: ["end={side === 'superAdmin' && r.status === 'OPEN' && ("], routeChecks: "lib/services/role-change-request.service.ts" },
-            "GET /api/access-reviews": { when: ["employees.review_access"], gates: [REVIEWS_TAB], routeChecks: "lib/services/access-review.service.ts" },
-            "PUT /api/access-reviews/lines/[x]": { when: ["employees.review_access"], gates: [REVIEWS_TAB], routeChecks: "lib/services/access-review.service.ts" },
         },
     },
     "": {
@@ -575,7 +552,6 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/role-templates": SUPER_ADMINS_TAB,
             "POST /api/roles/copy": SUPER_ADMINS_TAB,
             "GET /api/companies": SUPER_ADMINS_TAB,
-            "PUT /api/access-reviews/settings": SUPER_ADMINS_TAB,
             "PUT /api/companies": SUPER_ADMINS_TAB,
         },
     },
@@ -641,7 +617,6 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/attendance/phones/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/phones/[x]/revoke": ASKING_DIALOGS,
             "POST /api/profile-requests/[x]/[x]": ASKING_DIALOGS,
-            "PUT /api/role-requests/[x]": ASKING_DIALOGS,
         },
     },
     "attendance": {
@@ -712,7 +687,6 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/attendance/phones/[x]/decide": ASKING_DIALOGS,
             "POST /api/attendance/phones/[x]/revoke": ASKING_DIALOGS,
             "POST /api/profile-requests/[x]/[x]": ASKING_DIALOGS,
-            "PUT /api/role-requests/[x]": ASKING_DIALOGS,
         },
     },
     "requests/task-requests": {
@@ -955,8 +929,7 @@ const SCREENS: Record<string, Screen> = {
             // The team leaders to put the person under.
             "GET /api/users": { when: ["employees.assign_team"], answers: ["employees.view"],
                 gates: ["const canAssignTeam = can('employees.assign_team')", "mayCreate && canAssignTeam ? '/api/users?role=TEAM_LEADER"] },
-            "GET /api/roles/assignable": when(["employees.assign_role", "employees.request_role"], "const canAssignRole = can('employees.assign_role')",
-                "const canRequestRole = !canAssignRole && can('employees.request_role')", "{(canAssignRole || canRequestRole) && ("),
+            "GET /api/roles/assignable": when(["employees.assign_role"], "const canAssignRole = can('employees.assign_role')", "{canAssignRole && ("),
             "GET /api/companies": superAdmin("mayCreate && isSuperAdmin ? '/api/companies"),
             // The name's other language, suggested as it's typed (PR 402): anyone's, as one's own profile takes a name.
             "GET /api/names/suggest": ANYONE,
@@ -1005,19 +978,19 @@ const SENDS_ON = "sends you on"
 
 /** Not a permission's screen: the Super Admin's own, one's own, or a notice. */
 const OUTSIDE: Record<string, string> = {
-    "access-reviews": "the Super Admin's", "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
+    "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
     "check-ins": "the Super Admin's", "client-messages": "the Super Admin's", "companies": "the Super Admin's",
     "companies/[id]/payments": "the Super Admin's", "companies/[id]/settings": "the Super Admin's",
     "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's",
     "health": "the Super Admin's", "packages": "the Super Admin's", "policy-templates": "the Super Admin's",
-    "public-holidays": "the Super Admin's", "role-change-requests": "the Super Admin's", "role-templates": "the Super Admin's",
+    "public-holidays": "the Super Admin's", "role-templates": "the Super Admin's",
     "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's",
     "usernames": "the Super Admin's", "who-can": "the Super Admin's", "ui-kit": "the Super Admin's",
     "cash-advances/mine": "one's own", "change-password": "one's own", "email-settings": "one's own", "mfa-settings": "one's own",
     "security-settings": "one's own",
     "maintenance": "a notice", "subscription-expired": "a notice",
     "day-off-requests": `${SENDS_ON} to Requests`, "profile-requests": `${SENDS_ON} to Requests`, "requests/history": `${SENDS_ON} to Requests`,
-    "role-requests": `${SENDS_ON} to Roles and access, or Requests`, "records/[id]": `${SENDS_ON} to the record on its client's page`,
+    "records/[id]": `${SENDS_ON} to the record on its client's page`,
     "vendors": `${SENDS_ON} to Clients`, "vendors/[id]": `${SENDS_ON} to the client`,
     // Each part against its route, for every kind of viewer (lib/history-parts.test.ts, PR 370).
     "employees/[id]/history": "tested part by part in lib/history-parts.test.ts",

@@ -32,7 +32,10 @@ export function noticeTarget(n: NoticeForTarget): string | null {
 
     const attendance = attendanceNoticeTarget(type, related, n.messageKey)
     if (attendance) return page(attendance)
-    // Its relatedId is a dashboard path, not an entity id.
+    // Its relatedId is a dashboard path, not an entity id. Roles and access left
+    // the app on 2026-12-14 (LATER_CHANGES_PLAN.md §7.59): a notice that names
+    // it has nowhere to go, rather than a page that isn't there.
+    if (type.startsWith("ROLE_") && /^\/dashboard\/roles-and-access(?:[/?#]|$)/.test(related)) return null
     if (type.startsWith("ROLE_") || type.includes("SUBSCRIPTION")) return page(related)
     if (type.startsWith("TASK_REQUEST_")) return `/dashboard/requests/task-requests/${id}`
     if (type.includes("TASK")) return `/dashboard/tasks?highlight=${id}`

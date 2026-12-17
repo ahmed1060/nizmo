@@ -49,7 +49,6 @@
 .ui-notice,
 .ui-toast-close,
 .ui-camera-close,
-.ui-side-legal a,
 .ui-legal-brand,
 .ui-legal-foot a {
   touch-action: manipulation;
@@ -6130,6 +6129,8 @@ a.ui-donut-row:focus-visible {
   border-inline-end: 1px solid var(--rule);
   color: var(--ink);
   font-family: var(--font-ui);
+  /* Over the page, for About Nizmo's menu, which opens beside it (§7.59). */
+  z-index: 45;
 }
 .ui-side-scrim {
   display: none;
@@ -6297,26 +6298,79 @@ a.ui-donut-row:focus-visible {
   white-space: nowrap;
 }
 
-/* The privacy policy and the terms, side by side, each 24px tall. */
-.ui-side-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  margin: 0;
-  padding: var(--space-2) var(--space-3) 0;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+/* Settings, at the foot: folds open on Company settings and Saved lists
+   (the side bar mock-up's E; LATER_CHANGES_PLAN.md §7.59). A button drawn as
+   an item, with a caret that turns as it opens. */
+.ui-side-fold {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-.ui-side-legal a {
-  padding-block: var(--space-1);
+.ui-side-fold[aria-expanded="true"] .ui-side-caret {
+  transform: rotate(180deg);
+}
+.ui-side-fold-items {
+  margin-inline-start: 21px;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--rule);
+}
+.ui-side-fold-items[hidden] {
+  display: none;
+}
+.ui-side-fold-items .ui-side-item {
+  min-block-size: 34px;
+}
+
+/* About Nizmo, at the very bottom (§7.59): quiet, with the version at its
+   end; its menu opens beside the side bar, over the page. */
+.ui-side-about {
+  position: relative;
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+.ui-side-about-ruled {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-side-about-button {
+  inline-size: 100%;
+  border: 0;
+  background: none;
   color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
 }
-.ui-side-legal a:hover {
+.ui-side-about-button:hover,
+.ui-side-about-button[aria-expanded="true"] {
+  background: var(--brand-tint);
   color: var(--ink-2);
 }
-.ui-side-legal a:focus-visible {
-  outline: 2px solid var(--brand-text);
-  outline-offset: 2px;
+.ui-side-about-version {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ui-side-about-menu {
+  position: absolute;
+  inset-block-end: 0;
+  /* Past the side bar's padding and its edge, with a gap. */
+  inset-inline-start: calc(100% + var(--space-3) + 9px);
+  z-index: 60;
+  box-sizing: border-box;
+  min-inline-size: 220px;
+  padding: var(--space-1);
+  background: var(--panel-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+  box-shadow: var(--elev-2);
 }
 
 @media (max-width: 1023px) {
@@ -6393,12 +6447,20 @@ a.ui-donut-row:focus-visible {
     inline-size: 20px;
     block-size: 20px;
   }
-  .ui-side-legal {
-    font-size: var(--text-sm);
-    line-height: var(--leading-md);
+  .ui-side-fold-items .ui-side-item {
+    min-block-size: 44px;
   }
-  .ui-side-legal a {
-    padding-block: var(--space-3);
+  .ui-side-about-button {
+    font-size: var(--text-md);
+  }
+  /* Inside the drawer, over the button: there's no room beside it. */
+  .ui-side-about-menu {
+    inset-block-end: calc(100% + var(--space-1));
+    inset-inline: 0;
+    min-inline-size: 0;
+  }
+  .ui-side-about-menu .ui-menu-item {
+    min-height: 44px;
   }
 }
 
@@ -6407,7 +6469,7 @@ a.ui-donut-row:focus-visible {
   .ui-side-bar[data-open="true"] {
     transition: none;
   }
-  /* Requests' caret turns at once (§7.55). */
+  /* The carets of Requests and Settings turn at once (§7.55, §7.59). */
   .ui-side-caret {
     transition: none;
   }
@@ -8631,9 +8693,6 @@ a.ui-notice:focus-visible {
 .ui-version {
   position: relative;
   display: inline-flex;
-}
-.ui-side-version {
-  padding: 0 var(--space-3) var(--space-2);
 }
 .ui-signin-version {
   flex-basis: 100%;

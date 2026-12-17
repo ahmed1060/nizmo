@@ -654,27 +654,9 @@ model RoleGrant {
 
 enum PermissionScope { OWN TEAM COMPANY }
 
-model RoleRequest {                // §6.12
-  id            String   @id @default(uuid())
-  companyId     String
-  userId        String            // who would receive the role
-  roleId        String            // the role asked for
-  requestedById String
-  note          String?
-  actingUntil   DateTime?         // asked for as an acting role (§6.13)
-  status        RoleRequestStatus @default(PENDING)  // PENDING | APPROVED | REJECTED | CANCELLED
-  decidedById   String?
-  decisionNote  String?
-  decidedAt     DateTime?
-  remindedAt    DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  @@index([companyId, status])
-  @@index([userId])
-}
-
-// Also built: RoleChangeRequest (§6.9), and AccessReview with its
-// AccessReviewLine rows (§6.14).
+// Built, then removed with their screens (LATER_CHANGES_PLAN.md §7.59):
+// RoleRequest (§6.12), RoleChangeRequest (§6.9), and AccessReview with its
+// AccessReviewLine rows (§6.14). Roles are given directly (§6.4).
 
 // On Company:
   defaultRoleId  String?   // the role every new account starts on (§6.4)
@@ -766,7 +748,9 @@ copied from it, shows each one's difference, and lets the Super Admin apply the
 change to the ones chosen. Nothing changes unless the Super Admin picks it; every
 application is audited and bumps the role's version (§4.4).
 
-### 6.9 Role change requests from the company — adopted
+### 6.9 Role change requests from the company — removed
+
+> **Removed** (LATER_CHANGES_PLAN.md §7.59): built, then taken out of the app with its table, its routes and its notices. What follows is how it worked.
 
 Only the Super Admin edits roles, so today a company asks by phone or WhatsApp and
 the request lives in nobody's system. A company Admin gets **"Request a role
@@ -793,7 +777,9 @@ ask about exactly this.
 
 ---
 
-### 6.12 Role assignment requests (HR) — adopted
+### 6.12 Role assignment requests (HR) — removed
+
+> **Removed** (LATER_CHANGES_PLAN.md §7.59): built, then taken out of the app with its table, its routes and its notices. What follows is how it worked.
 
 HR assigns roles to new hires in practice, but assigning a role is granting access,
 so an Admin confirms it.
@@ -825,7 +811,9 @@ on that date they return automatically to their previous role, and both changes 
 audited. It keeps one role per user — the acting role *replaces* theirs for the
 period rather than adding to it. Assigned through the same direct or request path.
 
-### 6.14 Periodic access review — adopted, per-company setting
+### 6.14 Periodic access review — removed
+
+> **Removed** (LATER_CHANGES_PLAN.md §7.59): built, then taken out of the app with its table, its routes and its notices. What follows is how it worked.
 
 Access that was right a year ago often is not now.
 

@@ -84,9 +84,6 @@ export default function NewEmployeePage() {
     const mayCreate = can('employees.create')
     const canAssignTeam = can('employees.assign_team')
     const canAssignRole = can('employees.assign_role')
-    // Somebody who may only ask for a role — HR — picks one too; the account
-    // starts on the default and the pick goes to an Admin (ROLES_PLAN.md §6.12).
-    const canRequestRole = !canAssignRole && can('employees.request_role')
 
     // Asked for by role rather than fetched wholesale and filtered here, and
     // said when they didn't come, where a failure left the list empty.
@@ -255,8 +252,8 @@ export default function NewEmployeePage() {
                         </div>
                     )}
 
-                    {(canAssignRole || canRequestRole) && (
-                        <RoleField companyId={companyId} value={roleId} disabled={loading} requestOnly={canRequestRole}
+                    {canAssignRole && (
+                        <RoleField companyId={companyId} value={roleId} disabled={loading}
                             onChange={(id, chosen) => { setRoleId(id); setRole(chosen?.baseRole ?? 'EMPLOYEE') }} />
                     )}
 
@@ -309,12 +306,10 @@ export default function NewEmployeePage() {
  * company's default first. Its own part, so the roles are asked for only
  * where there's a role to pick.
  */
-function RoleField({ companyId, value, disabled, requestOnly, onChange }: {
+function RoleField({ companyId, value, disabled, onChange }: {
     companyId: string
     value: string
     disabled: boolean
-    /** Somebody who may only ask: the pick goes to an Admin for approval. */
-    requestOnly: boolean
     onChange: (roleId: string, role: AssignableRole | null) => void
 }) {
     const { t } = useLanguage()
@@ -325,7 +320,7 @@ function RoleField({ companyId, value, disabled, requestOnly, onChange }: {
         ...roles.map(r => ({ value: r.id, label: roleLabel(r, t) })),
     ]
     return (
-        <Field label={t('role_label')} hint={requestOnly && value ? t('role_requests_will_ask') : undefined}>{p => (
+        <Field label={t('role_label')}>{p => (
             <Select {...p} name="roleId" value={value} disabled={disabled} options={options}
                 onChange={e => onChange(e.target.value, roles.find(r => r.id === e.target.value) ?? null)} />
         )}</Field>

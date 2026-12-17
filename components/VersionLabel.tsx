@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, Choice, Dialog, StatusBadge } from '@/components/ui'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -55,7 +55,14 @@ function askWhatsNew(): Promise<{ on: boolean; adminNews: NewsEntry[] | null } |
  * code; clicked, a dialog with both and What's new under them. Where the
  * release can't be read, nothing is drawn rather than a wrong number.
  */
-export default function VersionLabel({ className }: { className?: string }) {
+/**
+ * What `render` is given, to draw its own way into the dialog: the side bar's
+ * About Nizmo menu (LATER_CHANGES_PLAN.md §7.59). `release` is null where it
+ * can't be read, and the dialog isn't there to open.
+ */
+export type VersionRender = (v: { release: ReleaseInfo | null; whatsNew: boolean; openDialog: () => void }) => ReactNode
+
+export default function VersionLabel({ className, render }: { className?: string; render?: VersionRender }) {
     const { t, locale } = useLanguage()
     const [release, setRelease] = useState<ReleaseInfo | null>(null)
     // What's new, unless System settings switches it off (§7.27).
@@ -87,6 +94,8 @@ export default function VersionLabel({ className }: { className?: string }) {
         })
     }
 
+    // The side bar's About Nizmo is drawn without a release too: the legal links are in it.
+    if (!release && render) return <>{render({ release: null, whatsNew, openDialog })}</>
     if (!release) return null
 
     const title = versionTitle(release, t, locale)
@@ -95,6 +104,56 @@ export default function VersionLabel({ className }: { className?: string }) {
     const tip = day && release.code
         ? t(isRelease ? 'version_tip' : 'version_preview_tip').replace('{day}', day).replace('{code}', release.code)
         : null
+
+    const dialog = (
+        <Dialog
+            open={open}
+            onClose={() => setOpen(false)}
+            title={title}
+            closable
+            // Over the phone's drawer, which is itself a dialog the label sits in.
+            overModal
+            actions={<Button onClick={() => setOpen(false)}>{t('close')}</Button>}
+        >
+            <div className="ui-dialog-body">
+                {(day || release.code) && (
+                    <p className="ui-version-facts">
+                        {day && <span>{t(isRelease ? 'version_released' : 'version_built').replace('{day}', day)}</span>}
+                        {release.code && <span>{t('version_code').replace('{code}', '')}<code dir="ltr" translate="no">{release.code}</code></span>}
+                    </p>
+                )}
+                {whatsNew && (
+                    <>
+                        <h3 className="ui-section-title">{t('version_whats_new')}</h3>
+                        {adminNews && (
+                            <Choice legend={t('version_news_show')} name="version-news" value={view} onChange={setView}
+                                options={[
+                                    { value: 'all', label: t('version_news_all') },
+                                    { value: 'everyone', label: t('version_news_everyone') },
+                                    { value: 'superAdmin', label: t('version_news_super_admin') },
+                                ]} />
+                        )}
+                        <ul className="ui-version-news">
+                            {newsFor(WHATS_NEW, adminNews, view).map(item => (
+                                <li key={`${item.superAdmin ? 'sa' : 'all'}-${item.on}-${item.en}`}>
+                                    <span className="ui-version-day">
+                                        {releaseDay(item.on, locale)}
+                                        {item.superAdmin && <> <StatusBadge tone="neutral">{t('version_news_super_admin_badge')}</StatusBadge></>}
+                                    </span>
+                                    <span>{locale === 'ar' ? item.ar : item.en}</span>
+                                    {item.superAdmin && prsText(item.prs) && (
+                                        <span className="ui-hint"><bdi dir="ltr" translate="no">{prsText(item.prs)}</bdi></span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+            </div>
+        </Dialog>
+    )
+
+    if (render) return <>{render({ release, whatsNew, openDialog })}{dialog}</>
 
     return (
         <span className={['ui-version', className].filter(Boolean).join(' ')}>
@@ -108,51 +167,7 @@ export default function VersionLabel({ className }: { className?: string }) {
                 {title}
             </button>
             {tip && <span id={tipId} role="tooltip" className="ui-version-tip"><bdi>{tip}</bdi></span>}
-            <Dialog
-                open={open}
-                onClose={() => setOpen(false)}
-                title={title}
-                closable
-                // Over the phone's drawer, which is itself a dialog the label sits in.
-                overModal
-                actions={<Button onClick={() => setOpen(false)}>{t('close')}</Button>}
-            >
-                <div className="ui-dialog-body">
-                    {(day || release.code) && (
-                        <p className="ui-version-facts">
-                            {day && <span>{t(isRelease ? 'version_released' : 'version_built').replace('{day}', day)}</span>}
-                            {release.code && <span>{t('version_code').replace('{code}', '')}<code dir="ltr" translate="no">{release.code}</code></span>}
-                        </p>
-                    )}
-                    {whatsNew && (
-                        <>
-                            <h3 className="ui-section-title">{t('version_whats_new')}</h3>
-                            {adminNews && (
-                                <Choice legend={t('version_news_show')} name="version-news" value={view} onChange={setView}
-                                    options={[
-                                        { value: 'all', label: t('version_news_all') },
-                                        { value: 'everyone', label: t('version_news_everyone') },
-                                        { value: 'superAdmin', label: t('version_news_super_admin') },
-                                    ]} />
-                            )}
-                            <ul className="ui-version-news">
-                                {newsFor(WHATS_NEW, adminNews, view).map(item => (
-                                    <li key={`${item.superAdmin ? 'sa' : 'all'}-${item.on}-${item.en}`}>
-                                        <span className="ui-version-day">
-                                            {releaseDay(item.on, locale)}
-                                            {item.superAdmin && <> <StatusBadge tone="neutral">{t('version_news_super_admin_badge')}</StatusBadge></>}
-                                        </span>
-                                        <span>{locale === 'ar' ? item.ar : item.en}</span>
-                                        {item.superAdmin && prsText(item.prs) && (
-                                            <span className="ui-hint"><bdi dir="ltr" translate="no">{prsText(item.prs)}</bdi></span>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        </>
-                    )}
-                </div>
-            </Dialog>
+            {dialog}
         </span>
     )
 }

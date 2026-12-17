@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
-import { CaretDownIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { useId, useState, useSyncExternalStore } from 'react'
+import { CaretDownIcon, SlidersIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { CompanyMark, Icon } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useDialog } from '@/lib/useDialog'
@@ -11,15 +11,17 @@ import { isModuleKey, type ResolvedModules } from '@/lib/modules'
 import { MODULE_ICONS } from '@/lib/module-icons'
 import { PAGES, type SideBarGroup, type SideBarItemKey } from '@/lib/side-bar'
 import { ITEM_ICONS } from '@/lib/side-bar-icons'
-import VersionLabel from '@/components/VersionLabel'
+import SideBarAbout from '@/components/SideBarAbout'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 
 /**
  * The side bar (DESIGN.md §5.1), as the mock-up of the app's frame the
  * product owner approved on 2026-11-05 draws it: the company's mark and
- * name, the groups lib/side-bar.ts gives this person, which scroll, and
- * Company settings and the rest pinned at its foot, over the privacy policy
- * and the terms.
+ * name, the groups lib/side-bar.ts gives this person, which scroll, and at
+ * its foot Settings, which folds open on Company settings and Saved lists,
+ * over About Nizmo, the menu with What's new, the privacy policy and the
+ * terms (the side bar mock-up's E, picked on 2026-12-14; LATER_CHANGES_PLAN.md
+ * §7.59).
  *
  * On a phone it's a drawer from the start side: a dialog while it's open
  * (useDialog keeps focus in it, closes it on Escape and gives focus back to
@@ -27,6 +29,26 @@ import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
  * (.ui-side-bar, components/ui/ui.css), not `drawer`, which is known only
  * once the page has run, so the first paint is already right on both.
  */
+/** Where this browser keeps whether Settings is folded. */
+const SETTINGS_FOLD_KEY = 'nizmo.sideBar.settings'
+// Kept here too, for when storage is refused: the fold still works for this page.
+let settingsFoldFallback: 'open' | 'closed' = 'open'
+const settingsFoldListeners = new Set<() => void>()
+function settingsFoldOpen(): boolean {
+    try { return (localStorage.getItem(SETTINGS_FOLD_KEY) ?? settingsFoldFallback) !== 'closed' } catch { return settingsFoldFallback !== 'closed' }
+}
+function setSettingsFold(open: boolean) {
+    settingsFoldFallback = open ? 'open' : 'closed'
+    try { localStorage.setItem(SETTINGS_FOLD_KEY, settingsFoldFallback) } catch { /* kept for this page only */ }
+    settingsFoldListeners.forEach(l => l())
+}
+function subscribeSettingsFold(listener: () => void) {
+    settingsFoldListeners.add(listener)
+    const onStorage = (e: StorageEvent) => { if (e.key === SETTINGS_FOLD_KEY) listener() }
+    window.addEventListener('storage', onStorage)
+    return () => { settingsFoldListeners.delete(listener); window.removeEventListener('storage', onStorage) }
+}
+
 export default function SideBar({ groups, modules, company, pathname, drawer, open, onClose, waiting, waitingTaskRequests }: {
     groups: SideBarGroup[]
     modules: ResolvedModules
@@ -45,6 +67,10 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
     const { t, locale } = useLanguage()
     const asDialog = drawer && open
     const dialog = useDialog(asDialog, onClose, { label: t('nav_main_menu') })
+    // Settings at the foot: open unless this person folded it, which this browser keeps.
+    const settingsOpen = useSyncExternalStore(subscribeSettingsFold, settingsFoldOpen, () => true)
+    const foldId = useId()
+    const toggleSettings = () => setSettingsFold(!settingsOpen)
 
     // The link for the page you're on says so (aria-current), and is drawn as
     // chosen. The dashboard itself only on its own page, not on every page under /dashboard.
@@ -123,7 +149,7 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
             </div>
         )
     }
-    const pinned = groups.filter(g => g.key === 'bottom')
+    const pinned = groups.filter(g => g.key === 'bottom').flatMap(g => g.items)
 
     return (
         <>
@@ -139,17 +165,24 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
                 </div>
                 <nav className="ui-side-nav" aria-label={t('nav_main_menu')}>
                     <div className="ui-side-groups">{groups.filter(g => g.key !== 'bottom').map(group)}</div>
-                    {pinned.length > 0 && <div className="ui-side-pinned">{pinned.map(group)}</div>}
+                    {pinned.length > 0 && (
+                        <div className="ui-side-pinned">
+                            {/* How the company is set up, folded under one name (§7.59). */}
+                            <button type="button" className="ui-side-item ui-side-fold" aria-expanded={settingsOpen} aria-controls={foldId} onClick={toggleSettings}>
+                                <Icon icon={SlidersIcon} />
+                                <span className="ui-side-label">{t('side_settings')}</span>
+                                <Icon icon={CaretDownIcon} size={16} className="ui-side-caret" />
+                            </button>
+                            <div id={foldId} className="ui-side-fold-items" role="group" aria-label={t('side_settings')} hidden={!settingsOpen}>
+                                {pinned.map(item)}
+                            </div>
+                        </div>
+                    )}
                 </nav>
-                {/* The legal documents live here because the app has no footer,
-                    and a policy reachable only from Google's consent screen is a
-                    link in a console rather than something a person can find. */}
-                <p className="ui-side-legal">
-                    <a href="/privacy">{t('privacy_policy')}</a>
-                    <a href="/terms">{t('terms_of_service')}</a>
-                </p>
-                {/* Which release this is, to read out when something's wrong (LATER_CHANGES_PLAN.md §7.27). */}
-                <VersionLabel className="ui-side-version" />
+                {/* What's new, the privacy policy and the terms, behind one button;
+                    which release this is at its end, to read out when something's
+                    wrong (§7.27). */}
+                <SideBarAbout ruled={pinned.length === 0} />
             </div>
         </>
     )

@@ -4894,6 +4894,56 @@ BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
   Remember this device, Email me a code instead and the other ways on stay
   where they were.
 
+### 7.59 Roles and access out of the app, and the side bar's foot (Decided, 14 December)
+
+The owner sets each client company's roles with it when the contract
+starts, and anything after that comes to the owner by mail or phone, so
+nobody used Roles and access. On 14 December the owner chose to take it out
+of the app altogether, and picked the side bar mock-up's E for the foot.
+The same day, on a call, the owner widened it: every way of asking for a
+role, or reviewing who holds what, goes too, with its tables. Whoever
+holds Assign roles sets a role directly, so the asking was a step nobody
+needed.
+
+- **What went.**
+  - The company's Roles and access page (`/dashboard/roles-and-access`)
+    and its side bar item, with `lib/roles-and-access.ts`.
+  - Access reviews (§6.14 of `ROLES_PLAN.md`): the Super Admin's page and
+    side bar item, the company's switch on the roles card, its routes,
+    its daily job, its service and the notice to the company.
+  - Role change requests (§6.9): the Super Admin's page and side bar item,
+    its routes, its service and its notices.
+  - Asking for a role from an employee's profile, or when adding an
+    employee (§6.12): the button and its dialog, the "role" kind on the
+    Requests page, its routes, its daily reminder, its service and its
+    notices. Adding an employee no longer offers a role to whoever can't
+    give one.
+  - The permissions Ask for a role (`employees.request_role`) and Answer
+    access reviews (`employees.review_access`), retired in
+    `lib/permissions/catalogue.ts` with their codes (10 and 95) never
+    reused.
+  - Their words in both languages.
+- **The database.** `20270330000000_access_reviews_removed` takes both
+  permissions off every role (each role that lost one reloads) and every
+  template, deletes the eight kinds of notice these features sent and
+  their two jobs' heartbeats, then drops `AccessReview`,
+  `AccessReviewLine`, `RoleChangeRequest` and `RoleRequest`, the company's
+  three access review fields, and their four types. What they held is
+  gone, as the owner chose. Run again, it changes nothing. A preview runs
+  it on "nizmo dev", which every preview shares, so after this preview the
+  others there lose these tables too; production gets it on merge.
+- **What stayed.** Who may do what is decided as before: the permissions
+  engine, the checks on every route and page, setting a role directly
+  with Assign roles (acting roles included), role templates, the Super
+  Admins and Who can pages, and the Requests page with its other kinds.
+- **Old links.** The Role requests page's old address and its Changes and
+  Reviews tabs open the home page. A notice that named Roles and access
+  is a row with nowhere to go on the bell's panel, rather than a page
+  that isn't there.
+- **The foot (E).** Settings folds open on Company settings and Saved
+  lists; About Nizmo, under it, holds What's new, the privacy policy and
+  the terms, with the version at its end (`DESIGN.md` §5.1).
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.

@@ -37,13 +37,7 @@ describe("text contrast, light theme", () => {
     // with the brand colour (lib/brand-colour.ts).
 
     it("a selected status pill is white on a colour dark enough for it", () => {
-        // The Role requests page's own list is on the Requests page's building blocks now (UI_PLAN.md §2.3, part 5b),
-        // and role change requests and access reviews pick their status with a select (the Super Admin's pages part 2a).
-        for (const f of ["components/AccessReviews.tsx", "components/RoleChangeRequests.tsx"]) {
-            const src = readFileSync(f, "utf8")
-            expect(src, f).not.toContain("'var(--button-from)'")
-            expect(src, f).toContain("<Field label={t('status')} hideLabel>")
-        }
+        // The pages that drew one (role requests, role change requests, access reviews) are gone (LATER_CHANGES_PLAN.md §7.59).
         expect(ratio("#ffffff", token("button-from"))).toBeGreaterThanOrEqual(4.5)
     })
 

@@ -10,8 +10,7 @@ import { ar } from "./translations/ar"
 /**
  * The Requests page with whose each request is in the page's language
  * (LATER_CHANGES_PLAN.md §3.1, step 8l; PR 424): every kind's, in its table,
- * its cards and the buttons that decide it; the person a role request is for;
- * and the questions and dialogs that name them. Each name is in the page's
+ * its cards and the buttons that decide it; and the questions and dialogs that name them. Each name is in the page's
  * language, or in the one it has while it has only one.
  */
 
@@ -62,27 +61,16 @@ describe("the feed", () => {
         expect(flaggedRow(admin, punch(null) as never).who).toEqual({ id: "", name: "", nameAr: null })
     })
 
-    it("gives who asked for a role, and whose it would be, in Arabic too", async () => {
-        const { roleRow } = await import("@/lib/requests/feed")
-        const row = roleRow(admin, {
-            id: "r1", companyId: "c1", userId: "e2", requestedById: "h1", status: "PENDING", note: null, decisionNote: null,
-            actingUntil: null, createdAt: asked, decidedAt: null, company: { timezone: "Africa/Cairo" },
-            user: { ...MONA, teamLeaderId: null, assignedRole: null }, role: { name: "Accountant", builtIn: null },
-            requestedBy: BOB, decidedBy: null,
-        } as never)
-        expect(row.who).toEqual({ id: "h1", name: "Bob Brown", nameAr: null })
-        expect(row.role?.person).toEqual({ id: "e2", name: "Mona Adel", nameAr: "منى عادل" })
-    })
-
     it("reads each person's Arabic name for every kind, and builds each person the same way", () => {
         // Each kind's query and row; the three above are read through.
         const source = readFileSync("lib/requests/feed.ts", "utf8")
         const selects = source.match(/firstName: true, lastName: true[^}]*/g) ?? []
-        expect(selects.length).toBeGreaterThanOrEqual(11)
+        expect(selects.length).toBeGreaterThanOrEqual(10)
         for (const select of selects) expect(select).toContain("firstNameAr: true, lastNameAr: true")
         expect(source).not.toMatch(/who: \{ id: [^,]+, name: /)
-        // Salary advances are the twelfth (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449), requests for more time the thirteenth (§7.34, 34b-1).
-        expect(source.match(/who: personOf\(/g)?.length).toBe(13)
+        // Salary advances are the twelfth (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449), requests for more time the thirteenth (§7.34, 34b-1),
+        // twelve again once role requests left (§7.59).
+        expect(source.match(/who: personOf\(/g)?.length).toBe(12)
     })
 })
 
@@ -96,7 +84,7 @@ describe("the Requests page", () => {
         ui.locale = locale
         const { default: RequestsClient } = await import("@/app/(dashboard)/dashboard/requests/RequestsClient")
         return renderToStaticMarkup(h(RequestsClient, {
-            rows, total: rows.length, page: 1, totalPages: 1, kinds: ["internal", "role"],
+            rows, total: rows.length, page: 1, totalPages: 1, kinds: ["internal", "dayOff"],
             tabs: { mine: true, review: true }, tab: "review", show: "waiting", superAdmin: false,
         } as never))
     }
@@ -115,16 +103,6 @@ describe("the Requests page", () => {
     it("names someone with no Arabic name in English on an Arabic page", async () => {
         const html = await page("ar", [row({ who: { id: "e3", name: "Bob Brown", nameAr: null } })])
         expect(html).toContain("Bob Brown")
-    })
-
-    it("names the person a role request is for in the page's language", async () => {
-        const role = row({
-            kind: "role", id: "r2", who: { id: "h1", name: "Bob Brown", nameAr: null }, what: "Accountant",
-            role: { to: { name: "Accountant", builtIn: null }, now: null, actingUntil: null, person: { id: "e2", name: "Mona Adel", nameAr: "منى عادل" }, decidedBy: null, note: null },
-        } as Partial<FeedRow>)
-        const html = await page("ar", [role])
-        expect(html).toContain("منى عادل")
-        expect(html).not.toContain("Mona Adel")
     })
 
     it("names them in the page's language in its questions and dialogs", () => {

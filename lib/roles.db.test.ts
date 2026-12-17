@@ -10,9 +10,6 @@ import { RoleAssignmentService } from "@/lib/services/role-assignment.service"
 import { holdersOf } from "@/lib/permissions/holders"
 import { grantsFromRows } from "@/lib/permissions/grant-rules"
 import { AccessReportService } from "@/lib/services/access-report.service"
-import { RoleRequestService } from "@/lib/services/role-request.service"
-import { RoleChangeRequestService } from "@/lib/services/role-change-request.service"
-import { AccessReviewService } from "@/lib/services/access-review.service"
 import { RoleTemplateService } from "@/lib/services/role-template.service"
 
 /**
@@ -835,40 +832,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             await expect(RoleService.getById(role.id)).rejects.toThrow("ROLE_NOT_FOUND")
         })
 
-        it("refuses deleting a role somebody has asked for, until the request is settled", async () => {
-            const role = await RoleService.create({ companyId: "c2", name: "Asked for", baseRole: "EMPLOYEE", grants: [] }, sa)
-            const request = await prisma.roleRequest.create({ data: { companyId: "c2", userId: "e2", roleId: role.id, requestedById: "e2" } })
-            await expect(RoleService.delete(role.id, sa)).rejects.toThrow("ROLE_REQUESTED")
-            expect(await prisma.roleRequest.count({ where: { id: request.id } })).toBe(1)
-            await prisma.roleRequest.update({ where: { id: request.id }, data: { status: "CANCELLED" } })
-            await RoleService.delete(role.id, sa)
-            await expect(RoleService.getById(role.id)).rejects.toThrow("ROLE_NOT_FOUND")
-        })
-
-        it("refuses deleting a role somebody is asking for at that moment, rather than taking the request with it (review on #3)", async () => {
-            const role = await RoleService.create({ companyId: "c2", name: "Asked for meanwhile", baseRole: "EMPLOYEE", grants: [] }, sa)
-            // The request is written and not yet committed. Counted before it
-            // committed, the delete found none and its cascade took the request.
-            await db.query("BEGIN")
-            let deleting: Promise<unknown>
-            try {
-                await db.query(`INSERT INTO "RoleRequest" (id, "companyId", "userId", "roleId", "requestedById", "updatedAt")
-                    VALUES ('asked-meanwhile', 'c2', 'e2', $1, 'e2', now())`, [role.id])
-                deleting = RoleService.delete(role.id, sa).catch((error: Error) => error.message)
-                for (let i = 0; i < 40; i++) {
-                    if ((await db.query(`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE NOT l.granted AND a.datname = current_database()`)).rows[0].n > 0) break
-                    await new Promise(r => setTimeout(r, 50))
-                }
-            } finally {
-                await db.query("COMMIT")
-            }
-            expect(await deleting).toBe("ROLE_REQUESTED")
-            expect(await prisma.roleRequest.count({ where: { id: "asked-meanwhile" } })).toBe(1)
-            expect(await prisma.role.count({ where: { id: role.id } })).toBe(1)
-            await prisma.roleRequest.delete({ where: { id: "asked-meanwhile" } })
-            await RoleService.delete(role.id, sa)
-        })
-
         it("keeps a company's default role its own, and not Admin-based", async () => {
             const role = await RoleService.create({ companyId: "c2", name: "Trainee", baseRole: "EMPLOYEE", grants: [] }, sa)
             await db.query(`UPDATE "Company" SET "defaultRoleId" = $1 WHERE id = 'c2'`, [role.id])
@@ -976,143 +939,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             expect((await auditOf("c1")).filter(a => a.action === "SET_DEFAULT_ROLE").map(a => a.details.after)).toEqual([hr, null])
         })
     })
-    describe("asking for a role (B4, §6.12)", () => {
-        const sa = { user: { id: "sa", role: "SUPER_ADMIN" } }
-        const admin = { user: { id: "a1", role: "ADMIN", companyId: "c1", grants: builtInGrantsToken("ADMIN") } }
-        // HR: may ask for a role, may not give one, and holds leave approval.
-        const hrGrants = { "employees.view": "COMPANY", "employees.request_role": "COMPANY", "dayoff.view": "COMPANY", "dayoff.approve": "COMPANY" } as const
-        const hr = { user: { id: "hr1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants(hrGrants) } }
-        let hrRole: string, leave: string, payroll: string
-        const roleOf1 = async (id: string) => (await db.query(`SELECT "roleId" FROM "User" WHERE id = $1`, [id])).rows[0].roleId
-        const notes = async (userId: string) => (await db.query(`SELECT type FROM "Notification" WHERE "userId" = $1 ORDER BY "createdAt"`, [userId])).rows.map(r => r.type)
-
-        beforeAll(async () => {
-            await db.query(`INSERT INTO "SuperAdmin" (id, email, password, "firstName", "lastName", username, "updatedAt")
-                VALUES ('sa', 'sa@test', 'x', 'Super', 'Admin', 'sa', now()) ON CONFLICT DO NOTHING`)
-            hrRole = (await RoleService.create({ companyId: "c1", name: "HR Desk", baseRole: "EMPLOYEE", grants: Object.entries(hrGrants).map(([permission, scope]) => ({ permission, scope })) }, sa)).id
-            leave = (await RoleService.create({ companyId: "c1", name: "Leave desk", baseRole: "EMPLOYEE", grants: [{ permission: "dayoff.approve", scope: "COMPANY" }] }, sa)).id
-            payroll = (await RoleService.create({ companyId: "c1", name: "Payroll desk", baseRole: "EMPLOYEE", grants: [{ permission: "payroll.approve", scope: "COMPANY" }] }, sa)).id
-            await db.query(`INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "roleId", "lastDayOffResetYear", username, "companyId")
-                VALUES ('hr1', 'hr1@x', 'p', 'H', 'R', 'EMPLOYEE', $1, 2026, 'hr1', 'c1'),
-                       ('new1', 'new1@x', 'p', 'N', 'Ew', 'EMPLOYEE', (SELECT id FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'), 2026, 'new1', 'c1'),
-                       ('new2', 'new2@x', 'p', 'N', 'Two', 'EMPLOYEE', (SELECT id FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'), 2026, 'new2', 'c1')`, [hrRole])
-        })
-
-        it("refuses asking for a role while it is being deleted, as it would a moment later (review on #3)", async () => {
-            const going = (await RoleService.create({ companyId: "c1", name: "Going", baseRole: "EMPLOYEE", grants: [] }, sa)).id
-            await db.query(`INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "roleId", "lastDayOffResetYear", username, "companyId")
-                VALUES ('new3', 'new3@x', 'p', 'N', 'Three', 'EMPLOYEE', (SELECT id FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'), 2026, 'new3', 'c1')`)
-            // The delete holds the role's row until it commits; the request
-            // waits for it, then finds the role gone.
-            await db.query("BEGIN")
-            let asking: Promise<unknown>
-            try {
-                await db.query(`DELETE FROM "Role" WHERE id = $1`, [going])
-                asking = RoleRequestService.create({ userId: "new3", roleId: going }, hr).catch((error: Error) => error)
-                for (let i = 0; i < 40; i++) {
-                    if ((await db.query(`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE NOT l.granted AND a.datname = current_database()`)).rows[0].n > 0) break
-                    await new Promise(r => setTimeout(r, 50))
-                }
-            } finally {
-                await db.query("COMMIT")
-            }
-            expect(((await asking) as Error).message).toBe("ROLE_NOT_IN_COMPANY")
-            await expect(RoleRequestService.create({ userId: "new3", roleId: going }, hr)).rejects.toThrow("ROLE_NOT_IN_COMPANY")
-            expect(await prisma.roleRequest.count({ where: { userId: "new3" } })).toBe(0)
-        })
-
-        it("asks, and the person keeps their role until it is decided", async () => {
-            const before = await roleOf1("new1")
-            const request = await RoleRequestService.create({ userId: "new1", roleId: leave, note: "New hire" }, hr)
-            expect(request).toMatchObject({ status: "PENDING", role: { name: "Leave desk" }, requestedBy: { id: "hr1" } })
-            expect(await roleOf1("new1")).toBe(before)
-            // Whoever may assign is told; the one who asked is not.
-            expect(await notes("a1")).toContain("ROLE_CHANGE_ASKED")
-            expect(await notes("hr1")).not.toContain("ROLE_CHANGE_ASKED")
-            // One waiting per person — the database says so too.
-            await expect(RoleRequestService.create({ userId: "new1", roleId: leave }, hr)).rejects.toThrow("ALREADY_PENDING")
-
-            // Somebody who only asks cannot decide, not even another's request.
-            await expect(RoleRequestService.decide(request.id, { approve: true }, hr)).rejects.toThrow("FORBIDDEN")
-            await expect(RoleRequestService.decide(request.id, { approve: false }, admin)).rejects.toThrow("REASON_REQUIRED")
-            const approved = await RoleRequestService.decide(request.id, { approve: true }, admin)
-            expect(approved).toMatchObject({ status: "APPROVED", decidedBy: { id: "a1" } })
-            expect(await roleOf1("new1")).toBe(leave)
-            expect(await notes("hr1")).toContain("ROLE_CHANGE_APPROVED")
-            await expect(RoleRequestService.decide(request.id, { approve: false, note: "no" }, admin)).rejects.toThrow("ALREADY_DECIDED")
-        })
-
-        it("asks only for what the asker could give (rules 1-4)", async () => {
-            await expect(RoleRequestService.create({ userId: "hr1", roleId: leave }, hr)).rejects.toThrow("OWN_ROLE")
-            await expect(RoleRequestService.create({ userId: "new1", roleId: payroll }, hr)).rejects.toThrow("ROLE_EXCEEDS_YOURS")
-            const deputy = (await db.query(`SELECT id FROM "Role" WHERE "companyId" = 'c1' AND name = 'Deputy Admin'`)).rows[0]?.id
-            if (deputy) await expect(RoleRequestService.create({ userId: "new1", roleId: deputy }, hr)).rejects.toThrow("FORBIDDEN_ROLE_ASSIGNMENT")
-            await expect(RoleRequestService.create({ userId: "new1", roleId: leave }, hr)).rejects.toThrow("SAME_ROLE")
-            // Changing an Admin is the Super Admin's (rule 7), asked or not.
-            await expect(RoleRequestService.create({ userId: "a1", roleId: leave }, hr)).rejects.toThrow("ADMIN_IS_SUPER_ADMINS")
-        })
-
-        it("is checked again for the asker when decided, with what they hold now", async () => {
-            const request = await RoleRequestService.create({ userId: "new2", roleId: leave }, hr)
-            // Meanwhile the asker's role loses leave approval.
-            await RoleService.update({ id: hrRole, grants: [{ permission: "employees.request_role", scope: "COMPANY" }] }, sa)
-            await expect(RoleRequestService.decide(request.id, { approve: true }, admin)).rejects.toThrow("ROLE_EXCEEDS_YOURS")
-            // Not applied, so still waiting, and they keep their role.
-            expect((await RoleRequestService.get(request.id)).status).toBe("PENDING")
-            expect(await roleOf1("new2")).not.toBe(leave)
-            await RoleRequestService.cancel(request.id, hr)
-            await RoleService.update({ id: hrRole, grants: Object.entries(hrGrants).map(([permission, scope]) => ({ permission, scope })) }, sa)
-        })
-
-        it("is settled by a direct change, so a later approval cannot undo it", async () => {
-            const request = await RoleRequestService.create({ userId: "new2", roleId: leave }, hr)
-            const { UserService } = await import("@/lib/services/user.service")
-            await UserService.update({ id: "new2", roleId: payroll } as any, admin)
-            expect((await RoleRequestService.get(request.id)).status).toBe("CANCELLED")
-            await expect(RoleRequestService.decide(request.id, { approve: true }, admin)).rejects.toThrow("ALREADY_DECIDED")
-            expect(await roleOf1("new2")).toBe(payroll)
-        })
-
-        it("nobody decides what they asked for, whatever else they hold", async () => {
-            const lead = { user: { ...hr.user, grants: encodeGrants({ ...hrGrants, "employees.assign_role": "COMPANY" }) } }
-            const request = await RoleRequestService.create({ userId: "new2", roleId: leave }, lead)
-            await expect(RoleRequestService.decide(request.id, { approve: true }, lead)).rejects.toThrow("OWN_REQUEST")
-            await RoleRequestService.decide(request.id, { approve: false, note: "Not now" }, admin)
-            expect(await RoleRequestService.get(request.id)).toMatchObject({ status: "REJECTED", decisionNote: "Not now" })
-            expect(await notes("hr1")).toContain("ROLE_CHANGE_REJECTED")
-        })
-
-        it("reminds the deciders after three working days, once per interval", async () => {
-            const request = await RoleRequestService.create({ userId: "new2", roleId: leave }, hr)
-            await db.query(`UPDATE "RoleRequest" SET "createdAt" = '2026-09-27T09:00:00Z' WHERE id = $1`, [request.id]) // a Sunday
-            // Wednesday morning: three working days have not passed yet.
-            expect((await RoleRequestService.remindStale(new Date("2026-09-30T08:00:00Z"))).reminded).toBe(0)
-            expect((await RoleRequestService.remindStale(new Date("2026-09-30T10:00:00Z"))).reminded).toBe(1)
-            // Not again until another three have.
-            expect((await RoleRequestService.remindStale(new Date("2026-10-01T10:00:00Z"))).reminded).toBe(0)
-            expect(await notes("a1")).toContain("ROLE_CHANGE_WAITING")
-            await RoleRequestService.cancel(request.id, hr)
-        })
-
-        it("hires on the default role, with a request for the one HR picked", async () => {
-            const hiring = { user: { ...hr.user, grants: encodeGrants({ ...hrGrants, "employees.create": "COMPANY" }) } }
-            const { UserService } = await import("@/lib/services/user.service")
-            // A role HR could not give is refused before any account exists.
-            await expect(UserService.create({ firstName: "No", lastName: "Body", email: "nobody@x.co", password: "a-long-password-123", role: "EMPLOYEE", roleId: payroll } as any, hiring))
-                .rejects.toThrow("ROLE_EXCEEDS_YOURS")
-            expect((await db.query(`SELECT count(*)::int AS n FROM "User" WHERE email = 'nobody@x.co'`)).rows[0].n).toBe(0)
-
-            const created: any = await UserService.create({ firstName: "Nour", lastName: "Hired", email: "nour@x.co", password: "a-long-password-123", role: "EMPLOYEE", roleId: leave } as any, hiring)
-            const employee = (await db.query(`SELECT id FROM "Role" WHERE "companyId" = 'c1' AND "builtIn" = 'EMPLOYEE'`)).rows[0].id
-            expect(await roleOf1(created.id)).toBe(employee)
-            expect(await RoleRequestService.get(created.roleRequestId)).toMatchObject({ status: "PENDING", role: { id: leave } })
-            await RoleRequestService.cancel(created.roleRequestId, hiring)
-        })
-
-        it("refuses in the database a request across companies", () =>
-            refused(`INSERT INTO "RoleRequest"(id, "companyId", "userId", "roleId", "requestedById", "updatedAt")
-                VALUES ('rr-x', 'c2', 'new1', (SELECT id FROM "Role" WHERE "companyId" = 'c2' AND "builtIn" = 'EMPLOYEE'), 'hr1', now())`))
-    })
     describe("acting roles (B4, §6.13)", () => {
         const sa = { user: { id: "sa", role: "SUPER_ADMIN" } }
         const admin = { user: { id: "a1", role: "ADMIN", companyId: "c1", grants: builtInGrantsToken("ADMIN") } }
@@ -1211,15 +1037,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             await UserService.update({ id: "act1", roleId: employee } as any, admin)
         })
 
-        it("carries the end date through a request", async () => {
-            const hr = { user: { id: "hr1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "employees.view": "COMPANY", "employees.request_role": "COMPANY", "dayoff.view": "COMPANY", "dayoff.approve": "COMPANY" }) } }
-            const until = inAWeek()
-            const request = await RoleRequestService.create({ userId: "act1", roleId: cover, actingUntil: until }, hr)
-            await RoleRequestService.decide(request.id, { approve: true }, admin)
-            expect(await row("act1")).toMatchObject({ roleId: cover, returnRoleId: employee })
-            expect((await row("act1")).actingUntil.getTime()).toBe(until.getTime())
-        })
-
         it("refuses in the database an end date with nowhere to return to", () =>
             refused(`UPDATE "User" SET "actingUntil" = now() WHERE id = 'rep1'`))
     })
@@ -1276,42 +1093,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // Only its own copies.
             const other = await RoleService.create({ companyId: "c8", name: "Other", baseRole: "EMPLOYEE", grants: [] }, sa)
             await expect(RoleTemplateService.applyTo(template.id, [other.id], {}, sa)).rejects.toThrow("NOT_FROM_TEMPLATE")
-        })
-    })
-    describe("asking the Super Admin for a role change (B4, §6.9)", () => {
-        const sa = { user: { id: "sa", role: "SUPER_ADMIN" } }
-        const admin = { user: { id: "a1", role: "ADMIN", companyId: "c1", grants: builtInGrantsToken("ADMIN") } }
-        const employee = { user: { id: "e1", role: "EMPLOYEE", companyId: "c1", grants: builtInGrantsToken("EMPLOYEE") } }
-
-        beforeAll(async () => {
-            await db.query(`INSERT INTO "SuperAdmin" (id, email, password, "firstName", "lastName", username, "updatedAt")
-                VALUES ('sa', 'sa@test', 'x', 'Super', 'Admin', 'sa', now()) ON CONFLICT DO NOTHING`)
-        })
-
-        it("is asked by the company's Admins, about their own roles, and the Super Admin is told", async () => {
-            const leader = (await RoleService.listForCompany("c1")).find(r => r.builtIn === "TEAM_LEADER")!
-            const request = await RoleChangeRequestService.create({ roleId: leader.id, description: "Team Leaders should approve leave" }, admin)
-            expect(request).toMatchObject({ status: "OPEN", role: { name: "Team Leader" }, company: { name: "One" } })
-            const told = (await db.query(`SELECT type FROM "Notification" WHERE "superAdminId" = 'sa'`)).rows.map(r => r.type)
-            expect(told).toContain("ROLE_CHANGE_FOR_SUPER_ADMIN")
-
-            await expect(RoleChangeRequestService.create({ description: "Please" }, employee)).rejects.toThrow("FORBIDDEN")
-            const other = (await RoleService.listForCompany("c2")).find(r => r.builtIn === "EMPLOYEE")!
-            await expect(RoleChangeRequestService.create({ roleId: other.id, description: "Not ours" }, admin)).rejects.toThrow("ROLE_NOT_IN_COMPANY")
-            // A company sees its own; the Super Admin sees everyone's.
-            expect((await RoleChangeRequestService.list(admin, {})).every(r => r.companyId === "c1")).toBe(true)
-            expect((await RoleChangeRequestService.list(sa, { status: "OPEN" })).map(r => r.id)).toContain(request.id)
-        })
-
-        it("is answered by the Super Admin alone, once, and the Admin is told", async () => {
-            const request = await RoleChangeRequestService.create({ description: "A role for our auditors" }, admin)
-            await expect(RoleChangeRequestService.respond(request.id, { status: "DONE" }, admin)).rejects.toThrow("FORBIDDEN")
-            await expect(RoleChangeRequestService.respond(request.id, { status: "DECLINED" }, sa)).rejects.toThrow("REASON_REQUIRED")
-            const answered = await RoleChangeRequestService.respond(request.id, { status: "DONE", response: "Added an Auditor role" }, sa)
-            expect(answered).toMatchObject({ status: "DONE", response: "Added an Auditor role", respondedBy: { firstName: "Super" } })
-            await expect(RoleChangeRequestService.respond(request.id, { status: "DECLINED", response: "no" }, sa)).rejects.toThrow("ALREADY_DECIDED")
-            const told = (await db.query(`SELECT type FROM "Notification" WHERE "userId" = 'a1'`)).rows.map(r => r.type)
-            expect(told).toContain("ROLE_CHANGE_DONE")
         })
     })
     describe("separation of duties (B4, §6.11)", () => {
@@ -1377,173 +1158,8 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             expect((await RoleService.getById(role.id)).grants.map(g => g.permission)).toContain("tasks.create")
         })
     })
-    describe("periodic access review (B5, §6.14)", () => {
-        const sa = { user: { id: "sa", role: "SUPER_ADMIN" } }
-        const admin = { user: { id: "a1", role: "ADMIN", companyId: "c1", grants: builtInGrantsToken("ADMIN") } }
-        const otherAdmin = { user: { id: "a1b", role: "ADMIN", companyId: "c1", grants: builtInGrantsToken("ADMIN") } }
 
-        beforeAll(async () => {
-            await db.query(`INSERT INTO "SuperAdmin" (id, email, password, "firstName", "lastName", username, "updatedAt")
-                VALUES ('sa', 'sa@test', 'x', 'Super', 'Admin', 'sa', now()) ON CONFLICT DO NOTHING`)
-            // Two Admins at work, so each can review the other (the last-Admin
-            // test left the second suspended).
-            await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'a1b'`)
-        })
-
-        it("is off until the Super Admin switches it on, and then opens when due", async () => {
-            expect((await AccessReviewService.runDue()).opened).toBe(0)
-            await expect(AccessReviewService.configure("c1", { enabled: true, months: 3 }, admin)).rejects.toThrow("FORBIDDEN")
-            await AccessReviewService.configure("c1", { enabled: true, months: 3 }, sa)
-            expect((await AccessReviewService.runDue()).opened).toBe(1)
-            // Scheduled three months on, not again today.
-            expect((await AccessReviewService.runDue()).opened).toBe(0)
-            const next = (await db.query(`SELECT "accessReviewNextAt" AS at FROM "Company" WHERE id = 'c1'`)).rows[0].at
-            expect(next.getTime() - Date.now()).toBeGreaterThan(80 * 86400000)
-        })
-
-        it("lists who holds each reviewed permission, through which role, and tells the Admins", async () => {
-            const [review] = await AccessReviewService.list(admin, { status: "OPEN" })
-            const lines = review.lines.map(l => `${l.userId}:${l.permission}`)
-            expect(lines).toContain("a1:payroll.approve")
-            expect(lines).toContain("a1:employees.assign_role")
-            // Which built-in role a line names, so screens can translate it;
-            // the line keeps only the name.
-            const kinds = (await db.query(`SELECT name, "builtIn" FROM "Role" WHERE "companyId" = 'c1'`)).rows
-            for (const l of review.lines) expect(l.roleBuiltIn).toBe(kinds.find(k => k.name === l.roleName)?.builtIn ?? null)
-            expect(review.lines.find(l => l.userId === "a1")!.roleBuiltIn).toBe("ADMIN")
-            // Only people in this company.
-            expect(review.lines.every(l => !["e2"].includes(l.userId ?? ""))).toBe(true)
-            expect((await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "userId" = 'a1b' AND type = 'ROLE_ACCESS_REVIEW'`)).rows[0].n).toBe(1)
-            // Stored as a key and its details, for the reader's language, with its English.
-            const [row] = (await db.query(`SELECT message, "messageKey", "messageParams" FROM "Notification" WHERE "userId" = 'a1b' AND type = 'ROLE_ACCESS_REVIEW'`)).rows
-            expect(row).toEqual({
-                message: `An access review is ready: ${review.lines.length} lines to confirm.`,
-                messageKey: "notice_access_review_ready",
-                messageParams: { count: review.lines.length },
-            })
-        })
-
-        it("is answered line by line, never for one's own access, and a change goes to the Super Admin", async () => {
-            const [review] = await AccessReviewService.list(admin, { status: "OPEN" })
-            const own = review.lines.find(l => l.userId === "a1")!
-            await expect(AccessReviewService.answer(own.id, { decision: "CONFIRMED" }, admin)).rejects.toThrow("OWN_LINE")
-            await AccessReviewService.answer(own.id, { decision: "CONFIRMED" }, otherAdmin)
-            await expect(AccessReviewService.answer(own.id, { decision: "CONFIRMED" }, otherAdmin)).rejects.toThrow("ALREADY_ANSWERED")
-
-            const another = review.lines.find(l => l.userId !== "a1" && l.userId !== "a1b")!
-            await expect(AccessReviewService.answer(another.id, { decision: "CHANGE_REQUESTED" }, admin)).rejects.toThrow("REASON_REQUIRED")
-            // The person has moved to another role since the review opened: the
-            // request is about the role that was reviewed, not their new one.
-            const { userId: who, roleId: reviewed } = (await db.query(`SELECT "userId", "roleId" FROM "AccessReviewLine" WHERE id = $1`, [another.id])).rows[0]
-            expect(reviewed).toBeTruthy()
-            const { baseRole } = (await db.query(`SELECT "baseRole" FROM "Role" WHERE id = $1`, [reviewed])).rows[0]
-            await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-moved', 'c1', 'Moved since', $1, now())`, [baseRole])
-            await db.query(`UPDATE "User" SET "roleId" = 'r-moved' WHERE id = $1`, [who])
-            await AccessReviewService.answer(another.id, { decision: "CHANGE_REQUESTED", note: "No longer needs payroll" }, admin)
-            const asked = (await db.query(`SELECT description, "roleId" FROM "RoleChangeRequest" WHERE description LIKE 'Access review:%' ORDER BY "createdAt"`)).rows
-            expect(asked.at(-1).description).toContain("No longer needs payroll")
-            expect(asked.at(-1).roleId).toBe(reviewed)
-            await db.query(`UPDATE "User" SET "roleId" = $1 WHERE id = $2`, [reviewed, who])
-            await db.query(`DELETE FROM "Role" WHERE id = 'r-moved'`)
-        })
-
-        it("keeps its lines as evidence when the person or the role is deleted", async () => {
-            // Deleting clears the link and keeps the line, with the name it had.
-            const rules = (await db.query(`SELECT conname, confdeltype FROM pg_constraint WHERE conname IN ('AccessReviewLine_userId_fkey', 'AccessReviewLine_roleId_fkey') ORDER BY conname`)).rows
-            expect(rules).toEqual([
-                { conname: "AccessReviewLine_roleId_fkey", confdeltype: "n" },
-                { conname: "AccessReviewLine_userId_fkey", confdeltype: "n" },
-            ])
-            const [review] = await AccessReviewService.list(sa, { companyId: "c1" })
-            expect(review.lines.every(l => l.userName.length > 0)).toBe(true)
-        })
-
-        it("is done when every line is answered, and the Super Admin sees which are not", async () => {
-            const [review] = await AccessReviewService.list(sa, { status: "OPEN", companyId: "c1" })
-            for (const line of review.lines.filter(l => !l.decision)) await AccessReviewService.answer(line.id, { decision: "CONFIRMED" }, sa)
-            expect((await AccessReviewService.list(sa, { status: "OPEN", companyId: "c1" }))).toEqual([])
-            const [done] = await AccessReviewService.list(sa, { companyId: "c1" })
-            expect(done).toMatchObject({ status: "COMPLETED" })
-            expect(done.completedAt).not.toBeNull()
-        })
-
-        it("stops when switched off, and keeps what was reviewed", async () => {
-            await AccessReviewService.configure("c1", { enabled: false, months: 3 }, sa)
-            await db.query(`UPDATE "Company" SET "accessReviewNextAt" = NULL WHERE id = 'c1'`)
-            expect((await AccessReviewService.runDue(new Date(Date.now() + 400 * 86400000))).opened).toBe(0)
-            expect((await AccessReviewService.list(sa, { companyId: "c1" })).length).toBe(1)
-        })
-
-        it("is answered by whoever holds Answer access reviews, not Assign roles (LATER_CHANGES_PLAN.md §7.15)", async () => {
-            const before = (await db.query(`SELECT id, "roleId" FROM "User" WHERE id IN ('e1', 't1')`)).rows
-            const reviewer = { user: { id: "e1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "employees.view": "COMPANY", "employees.review_access": "COMPANY" }) } }
-            const assigner = { user: { id: "t1", role: "TEAM_LEADER", companyId: "c1", grants: encodeGrants({ "employees.view": "COMPANY", "employees.assign_role": "COMPANY" }) } }
-            const since = (await db.query(`SELECT now() AS at`)).rows[0].at
-            let opened: { id: string } | null = null
-            try {
-                // Two roles of the company's own: one that answers reviews, one that only gives roles.
-                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-reviews', 'c1', 'Auditor', 'EMPLOYEE', now()), ('r-assigns', 'c1', 'People officer', 'TEAM_LEADER', now())`)
-                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-reviews', 'employees.view', 'COMPANY'), ('r-reviews', 'employees.review_access', 'COMPANY'), ('r-assigns', 'employees.view', 'COMPANY'), ('r-assigns', 'employees.assign_role', 'COMPANY')`)
-                await db.query(`UPDATE "User" SET "roleId" = 'r-reviews' WHERE id = 'e1'`)
-                await db.query(`UPDATE "User" SET "roleId" = 'r-assigns' WHERE id = 't1'`)
-                // Told when one opens: whoever answers, not whoever only gives roles.
-                opened = await AccessReviewService.open("c1")
-                const told = async (who: string) => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "userId" = $1 AND type = 'ROLE_ACCESS_REVIEW' AND "createdAt" >= $2`, [who, since])).rows[0].n
-                expect(await told("e1")).toBe(1)
-                expect(await told("t1")).toBe(0)
-                // The company's reviews, for whoever answers them.
-                const review = (await AccessReviewService.list(reviewer, { status: "OPEN" })).find(r => r.id === opened!.id)!
-                expect(review).toBeTruthy()
-                await expect(AccessReviewService.list(assigner, {})).rejects.toThrow("FORBIDDEN")
-                const [first, second] = review.lines.filter(l => l.userId !== "e1")
-                await expect(AccessReviewService.answer(first.id, { decision: "CONFIRMED" }, assigner)).rejects.toThrow("FORBIDDEN")
-                await AccessReviewService.answer(first.id, { decision: "CONFIRMED" }, reviewer)
-                // A change asked for goes to the Super Admin, though they don't give roles.
-                await AccessReviewService.answer(second.id, { decision: "CHANGE_REQUESTED", note: "Left payroll in October" }, reviewer)
-                const asked = (await db.query(`SELECT "requestedById" FROM "RoleChangeRequest" WHERE description LIKE '%Left payroll in October'`)).rows
-                expect(asked).toEqual([{ requestedById: "e1" }])
-                // Asking the Super Admin directly is still for whoever gives roles,
-                // and a review's change for whoever answers reviews.
-                await expect(RoleChangeRequestService.create({ description: "A new role for drivers" }, reviewer)).rejects.toThrow("FORBIDDEN")
-                await expect(RoleChangeRequestService.create({ description: "Left payroll in October" }, assigner, "ACCESS_REVIEW")).rejects.toThrow("FORBIDDEN")
-            } finally {
-                for (const { id, roleId } of before) await db.query(`UPDATE "User" SET "roleId" = $1 WHERE id = $2`, [roleId, id])
-                await db.query(`DELETE FROM "RoleChangeRequest" WHERE description LIKE '%Left payroll in October'`)
-                if (opened) await db.query(`DELETE FROM "AccessReview" WHERE id = $1`, [opened.id])
-                await db.query(`DELETE FROM "Notification" WHERE type = 'ROLE_ACCESS_REVIEW' AND "createdAt" >= $1`, [since])
-                await db.query(`DELETE FROM "Role" WHERE id IN ('r-reviews', 'r-assigns')`)
-            }
-        })
-
-        it("is given to every role and template with Assign roles, once, by its migration (PR 439)", async () => {
-            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role" WHERE "companyId" = 'c1'`)).rows.map(r => [r.id, r.version]))
-            try {
-                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-gives', 'c1', 'Gives roles', 'EMPLOYEE', now()), ('r-other', 'c1', 'Does not', 'EMPLOYEE', now())`)
-                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-gives', 'employees.view', 'COMPANY'), ('r-gives', 'employees.assign_role', 'COMPANY'), ('r-other', 'employees.view', 'COMPANY')`)
-                await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES
-                    ('t-gives', 'Gives roles (test)', 'EMPLOYEE', '[{"permission":"employees.view","scope":"COMPANY"},{"permission":"employees.assign_role","scope":"COMPANY"}]', now()),
-                    ('t-other', 'Does not (test)', 'EMPLOYEE', '[{"permission":"employees.view","scope":"COMPANY"}]', now())`)
-                const was = await versions()
-                await db.query(sql(REVIEW_ACCESS_GRANTED))
-                const grants = async (role: string) => (await db.query(`SELECT permission, scope FROM "RoleGrant" WHERE "roleId" = $1 ORDER BY permission`, [role])).rows
-                expect(await grants("r-gives")).toContainEqual({ permission: "employees.review_access", scope: "COMPANY" })
-                expect(await grants("r-other")).not.toContainEqual(expect.objectContaining({ permission: "employees.review_access" }))
-                const template = async (id: string) => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = $1`, [id])).rows[0].grants
-                expect(await template("t-gives")).toContainEqual({ permission: "employees.review_access", scope: "COMPANY" })
-                expect(await template("t-other")).not.toContainEqual(expect.objectContaining({ permission: "employees.review_access" }))
-                // Only the role it changed reloads: the Admin role had it already.
-                const now = await versions()
-                expect(Object.keys(now).filter(id => now[id] !== was[id])).toEqual(["r-gives"])
-                // Run again, it changes nothing.
-                await db.query(sql(REVIEW_ACCESS_GRANTED))
-                expect(await versions()).toEqual(now)
-                expect((await template("t-gives")).filter((g: { permission: string }) => g.permission === "employees.review_access")).toHaveLength(1)
-            } finally {
-                await db.query(`DELETE FROM "Role" WHERE id IN ('r-gives', 'r-other')`)
-                await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-gives', 't-other')`)
-            }
-        })
-
+    describe("permissions given by their migrations", () => {
         it("Delete locations is given to every role and template with Archive and restore locations, once, by its migration (PR 450)", async () => {
             const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role" WHERE "companyId" = 'c1'`)).rows.map(r => [r.id, r.version]))
             const admins = async (permission: string) => (await db.query(`SELECT count(*)::int AS n FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."builtIn" = 'ADMIN' AND g.permission = $1 AND g.scope = 'COMPANY'`, [permission])).rows[0].n
@@ -1711,18 +1327,4 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         })
     })
 
-    describe("a status filter the lists don't know", () => {
-        // ?status=NOPE reached the database as an enum value it can't read,
-        // and came back as a 500. It matches nothing, as on the other lists.
-        const sa = { user: { id: "sa", role: "SUPER_ADMIN" } }
-        it("matches nothing, on each of the three lists", async () => {
-            expect(await AccessReviewService.list(sa as any, { status: "NOPE" })).toEqual([])
-            expect(await RoleRequestService.list(sa as any, { status: "NOPE" })).toEqual([])
-            expect(await RoleChangeRequestService.list(sa as any, { status: "NOPE" })).toEqual([])
-        })
-
-        it("and a real status still filters", async () => {
-            expect((await AccessReviewService.list(sa as any, { status: "COMPLETED", companyId: "c1" })).length).toBe(1)
-        })
-    })
 })
