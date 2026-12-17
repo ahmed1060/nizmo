@@ -15,11 +15,3 @@ export function rateRoute(kind: WorkKind) {
         return ApiResponse.success(result)
     })
 }
-
-/** POST: Rate later, a reminder the next morning. */
-export function laterRoute(kind: WorkKind) {
-    return withStandardHandler(async (_req, session, _json, { params }) => {
-        await RatingService.later(kind, params.id, session)
-        return ApiResponse.success({ later: true })
-    })
-}

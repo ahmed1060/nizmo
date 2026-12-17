@@ -1200,7 +1200,7 @@ model WorkRating {
   @@index([userId, createdAt])
 }
 
-/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6).
+/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6). No new rows since Rate later went (§7.56); the morning run sends and removes those left.
 model RatingLater {
   id           String      @id @default(uuid())
   userId       String
@@ -1453,8 +1453,9 @@ model TaskRequest {
   title           String
   description     String
   clientId        String?
-  fees            Decimal           @default(0) @db.Decimal(12, 2)
-  expectedCost    Decimal           @default(0) @db.Decimal(12, 2)
+  /// Empty (null) while waiting if the person asking left it blank; 0 once approved.
+  fees            Decimal?          @db.Decimal(12, 2)
+  expectedCost    Decimal?          @db.Decimal(12, 2)
   original        Json
   clientName      String?
   clientNameAr    String?

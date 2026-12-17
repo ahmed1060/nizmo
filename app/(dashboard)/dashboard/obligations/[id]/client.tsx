@@ -15,7 +15,7 @@ import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
 import { TASK_NOTE_MAX } from '@/lib/new-task'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
-import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
+import { countsAsHandIn, latestHandIns, requiredAssigneeIds } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
 import { mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
@@ -146,6 +146,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
     const [handInNote, setHandInNote] = useState('')
     const uploadedFiles = useRef(new Map<File, { name: string; url: string; type: string; uploadedBy: string; uploadedById: string; uploadedAt: string }>())
     const ownHandInRecorded = countsAsHandIn(latestHandIns(obligation.assigneeHandIns).get(userId))
+    // More than one person on it: each hands in their own part (§7.52 follow-up).
+    const sharedWork = requiredAssigneeIds(obligation.assignees ?? []).length > 1
     const returnLabel = t(obligation.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')
     const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation) && reopenDeadlineMode(obligation, clock) !== 'blocked'
     const mayExtendThis = can('obligations.extend')
@@ -523,8 +525,9 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
 
             {/* What its assignee hands in, while they're working on it. */}
             {isOnIt && working && !ownHandInRecorded && (
-                <Card title={t('obligation_your_submission')}>
+                <Card title={t(sharedWork ? 'work_hand_in_your_part' : 'obligation_your_submission')}>
                     <div className="ui-form">
+                        {sharedWork && <p className="ui-hint">{t('obligation_hand_in_your_part_body')}</p>}
                         {rejection && <p className="ui-error" role="status">{t('obligation_sent_back_msg')}</p>}
                         {locked && <p className="ui-error" role="status">{t('overdue_obligation_alert_msg')}</p>}
                         <FilePicker label={t('ui_attach_files')} hint={t('obligation_files_hint')} accept={FILE_TYPES.join(',')} onFiles={handleFiles} disabled={locked || sending !== null} />
@@ -535,13 +538,13 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                                 ))}
                             </FileChips>
                         )}
-                        <Field label={t('work_hand_in_note')}>
+                        <Field label={t('work_hand_in_note')} hint={sharedWork ? t('work_hand_in_note_hint') : undefined}>
                             {props => <TextArea {...props} value={handInNote} rows={3} maxLength={TASK_NOTE_MAX} disabled={sending !== null}
                                 onChange={event => setHandInNote(event.target.value)} />}
                         </Field>
                         <div className="ui-form-actions">
                             <Button variant="primary" onClick={() => handleUpload(false)} disabled={sending !== null} busy={sending === 'SUBMIT'}>
-                                {sending === 'SUBMIT' ? t('submitting_obligation') : t('submit_obligation')}
+                                {sending === 'SUBMIT' ? t('submitting_obligation') : t(sharedWork ? 'work_hand_in_my_part' : 'submit_obligation')}
                             </Button>
                             <Button onClick={() => handleUpload(true)} disabled={locked || sending !== null} busy={sending === 'DRAFT'}>
                                 {sending === 'DRAFT' ? t('saving') : t('save_draft_obligation_button')}

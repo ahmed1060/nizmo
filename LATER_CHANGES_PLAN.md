@@ -1940,7 +1940,8 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
   before it's sent.
 - **Rate later:** the card stays at the top of the task, a reminder comes
   the next morning, and Home shows a "Waiting for your rating" count, with
-  a filter on Tasks.
+  a filter on Tasks. (Rate later itself was removed in §7.56; the count
+  and the filter stay.)
 - **What employees see,** a company setting: their points only, or their
   points with the tags and the note.
 - **Work already approved or paid** when this ships finishes the old way,
@@ -4789,6 +4790,27 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.56 No Rate later on the rating card (Decided, 14 December)
+
+The owner asked, on 14 December, for the «التقييم لاحقًا» (Rate later)
+button to go from the rating card at the top of a task's or an
+obligation's page.
+
+- **The card** has Send ratings only, for whoever may rate it, the Super
+  Admin as before. Work left unrated stays Awaiting rating, with the card
+  at the top of its page and in the Waiting for your rating count, until
+  it's rated.
+- **Gone with it:** the Rate later note with Rate now, the two
+  `rating/later` routes, `RatingService.later`, the page's `mayDefer` and
+  `later`, the `RATING_LATER_NOT_OFFERED` refusal, and the four
+  translations used only there.
+- **Kept:** the `RatingLater` table and the morning cron. Rows asked for
+  before this shipped still get their one reminder the next morning and are
+  then removed; rating, reverting or deleting the work removes them too.
+  Once none are left, the table and the cron can be dropped in their own
+  change with a migration.
+- **Not touched:** the company's Rating optional settings (§7.36).
+
 ### 7.57 Excluding someone's work from rating (Approved, 14 December)
 
 The owner approved the mockup "Nizmo: استبعاد التقييم" on 14 December, after
@@ -6195,7 +6217,10 @@ to be built.
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
 - **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.
+- **2026-12-14:** §7.52 and §7.53 screens built to the owner's approved mockup (the owner said go on the timeline): Submission progress gets its count beside the title, a bar, each person's note and the reason and day a resubmission was asked (kept on the resubmission event as askedAt and reason); Request resubmission says when each person submitted, lists those already asked, ticked and fixed, names who is asked on its button and under the reason, and says when the deadline has passed; a task or obligation shared by several people asks each for Hand in your part; an opened nested task sits on the page colour with its cards flat. The nested tasks page and the Tasks list keep today's outline, as the owner asked.
 - **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
+- **2026-12-14:** §7.50 follow-up (the owner asked, on a call): Fees and Expected cost start empty in Create task and in the task request form, the asker's and the reviewer's, with 0 only as a grey placeholder, so a number is typed without clearing a 0. A request keeps an empty amount empty while it waits and if it's rejected; a real 0 is written when it's approved, and when a task is created with the box left empty. Editing a task still doesn't change either amount.
+- **2026-12-14:** §7.56 decided (the owner asked on the timeline): Rate later goes from the rating card, so work left unrated stays Awaiting rating until it's rated. Reminders already asked for are still sent once; the Rating optional setting is unchanged.
 - **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.
