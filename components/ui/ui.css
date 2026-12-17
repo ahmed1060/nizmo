@@ -31,6 +31,7 @@
 .ui-btn,
 .ui-tab,
 .ui-pager-page,
+.ui-pager-where,
 .ui-select,
 .ui-row,
 .ui-menu-item,
@@ -5205,11 +5206,22 @@ a.ui-row:focus-visible {
   align-items: center;
   gap: var(--space-1);
 }
+/* On a phone, "Page 2 of 9" is a button that opens the page-number box. */
 .ui-pager-where {
   display: none;
-  padding-inline: var(--space-2);
+  height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+  background: var(--panel);
   white-space: nowrap;
   color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.ui-pager-where:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
 }
 .ui-pager-page {
   display: inline-grid;
@@ -5241,9 +5253,31 @@ a.ui-row:focus-visible {
   outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
+/* The dots where pages are skipped: a button that opens the page-number box. */
 .ui-pager-gap {
-  min-width: 20px;
+  color: var(--muted);
+}
+.ui-pager-jump-slot,
+.ui-pager-where-slot {
+  display: inline-flex;
+}
+.ui-pager-where-slot {
+  display: none;
+}
+.ui-pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-pager-jump-input {
+  width: 72px;
+  height: 32px;
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
   text-align: center;
+}
+.ui-pager-jump-go {
+  padding-inline: var(--space-3);
 }
 
 /* ── Tabs (§5.5) ── */
@@ -5777,7 +5811,15 @@ a.ui-donut-row:focus-visible {
     display: none;
   }
   .ui-pager-where {
-    display: inline;
+    display: inline-block;
+  }
+  .ui-pager-where-slot {
+    display: inline-flex;
+  }
+  /* 16px, or a phone zooms in on the box when it takes the focus. */
+  .ui-pager-jump-input {
+    height: 44px;
+    font-size: var(--text-lg);
   }
   .ui-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));

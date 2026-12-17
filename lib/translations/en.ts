@@ -6345,6 +6345,11 @@ export const en = {
         ui_overdue: "Overdue",
         ui_reset_filters: "Reset filters",
         ui_page_of: "Page {page} of {pages}",
+        ui_page_jump: "Go to a page",
+        ui_page_jump_where: "{where}, go to a page",
+        ui_page_jump_number: "Page number",
+        ui_page_jump_go: "Go",
+        ui_page_jump_invalid: "Type a page number from {first} to {last}.",
         // Counts (lib/plural.ts): one entry per plural form. English picks only
         // one and other; zero, two, few and many are there for the shape.
         count_days_zero: "{n} days",

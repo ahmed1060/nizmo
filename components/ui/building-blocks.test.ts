@@ -59,8 +59,30 @@ describe("the pager", () => {
         expect(html).toMatch(/aria-label="Previous page" disabled=""/)
         expect(html).toContain('aria-label="Page 2 of 3"')
         expect(html).toContain("18 tasks")
-        // The phone's "Page 1 of 3", shown in place of the numbers.
-        expect(html).toContain('<span class="ui-pager-where" aria-hidden="true">Page 1 of 3</span>')
+        // The phone's "Page 1 of 3", shown in place of the numbers, opens the page-number box.
+        expect(html).toContain('<button type="button" class="ui-pager-where" aria-label="Page 1 of 3, go to a page">Page 1 of 3</button>')
+    })
+
+    it("makes the dots where pages are skipped a button that opens the page-number box", () => {
+        const html = render(h(ui.Pager, { page: 10, pageCount: 20, onPage: () => {} }))
+        const dots = html.match(/<button[^>]*class="ui-pager-page ui-pager-gap"[^>]*>…<\/button>/g) ?? []
+        expect(dots).toHaveLength(2)
+        for (const d of dots) expect(d).toContain('aria-label="Go to a page"')
+        // No box until the dots are pressed.
+        expect(html).not.toContain("ui-pager-jump")
+    })
+
+    it("takes a typed page only from 1 to the last, in Arabic-Indic digits too", () => {
+        expect(ui.typedPage("7", 20)).toBe(7)
+        expect(ui.typedPage(" 20 ", 20)).toBe(20)
+        expect(ui.typedPage("١٢", 20)).toBe(12)
+        expect(ui.typedPage("۱۵", 20)).toBe(15)
+        expect(ui.typedPage("0", 20)).toBeNull()
+        expect(ui.typedPage("21", 20)).toBeNull()
+        expect(ui.typedPage("", 20)).toBeNull()
+        expect(ui.typedPage("3.5", 20)).toBeNull()
+        expect(ui.typedPage("-2", 20)).toBeNull()
+        expect(ui.typedPage("abc", 20)).toBeNull()
     })
 
     it("counts in Arabic-Indic digits in Arabic, and its arrows mirror", () => {
