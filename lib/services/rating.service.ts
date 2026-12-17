@@ -79,11 +79,12 @@ export class RatingService {
             else await tx.obligation.update({ where: { id }, data: { status: work.status === "ARCHIVED" ? "ARCHIVED" : "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
             await tx.ratingLater.deleteMany({ where })
 
-            const key: NoticeKey = kind === "TASK" ? "notice_task_rated" : "notice_obligation_rated"
+            // With its title, so they know which (the older notice, without one, still reads for rows already sent).
+            const key: NoticeKey = kind === "TASK" ? "notice_task_rated_titled" : "notice_obligation_rated_titled"
             // Excluded (§7.57): told it doesn't count, not that it was rated 0.
             const excludedKey: NoticeKey = kind === "TASK" ? "notice_task_rating_excluded" : "notice_obligation_rating_excluded"
             await tx.notification.createMany({
-                data: checked.ratings.map(r => ({ userId: r.userId, type: `${kind}_RATED`, ...noticeRow(r.excluded ? { key: excludedKey } : { key, params: { points: pointsParam(r.points) } }), relatedId: id })),
+                data: checked.ratings.map(r => ({ userId: r.userId, type: `${kind}_RATED`, ...noticeRow(r.excluded ? { key: excludedKey } : { key, params: { title: work.title, points: pointsParam(r.points) } }), relatedId: id })),
             })
 
             const { AuditLogService } = await import("./audit-log.service")

@@ -639,6 +639,11 @@ export class ObligationService {
                     tx
                 )
             }
+            // Waiting for its rating: whoever may rate it is told (work-notices.ts).
+            if (newStatus === 'AWAITING_RATING' && current.status !== 'AWAITING_RATING') {
+                const { tellRatersWaiting } = await import("./work-notices")
+                await tellRatersWaiting(tx, 'OBLIGATION', { id, title: updated.title, companyId: updated.companyId, assignees: updated.assignees }, userId)
+            }
             // Reassigned: whoever's added is told it's theirs, whoever's taken
             // off that it isn't; handed in, whoever may approve it (§7.33, 33a).
             if (updateData.assignees) {

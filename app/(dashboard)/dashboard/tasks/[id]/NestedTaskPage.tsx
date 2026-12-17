@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { CaretDownIcon, CaretUpIcon, PlusIcon } from "@phosphor-icons/react/ssr"
 import { useLanguage } from "@/context/LanguageContext"
@@ -10,12 +10,23 @@ import { Button, Card, Dialog, Page, PageHeader, StatusBadge, taskStatusTone } f
 import SafeDate from "@/components/SafeDate"
 import { TaskForm } from "@/components/tasks/TaskCreationForm"
 import { isApproved } from "@/lib/rating"
+import { RATING_ANCHOR } from "@/lib/notice-target"
 import { apiErrorText } from "@/lib/api-error-text"
 import { useBusyAction } from "@/lib/useBusyAction"
 import type { TranslationKey } from "@/lib/translations"
 
 type TaskCard = { id: string; title: string; status: string; original: boolean; content: ReactNode }
 type VisibleOriginal = { id: string; title: string; createdAt: string; finishedAt: string | null }
+
+// The address's #, as a rating notice sets it (lib/notice-target.ts,
+// ratingCard): nothing on the server, so the page is drawn the same there
+// and in the browser before it's read.
+const onHashChange = (changed: () => void) => {
+    window.addEventListener("hashchange", changed)
+    return () => window.removeEventListener("hashchange", changed)
+}
+const hashNow = () => window.location.hash
+const noHash = () => ""
 
 export default function NestedTaskPage({ standalone = false, original, tasks, addTo, mayFinish, approvalsNeeded }: {
     standalone?: boolean
@@ -34,6 +45,12 @@ export default function NestedTaskPage({ standalone = false, original, tasks, ad
     const [confirming, setConfirming] = useState(false)
     const [error, setError] = useState("")
     useLive(["tasks", "costs", "requests"], () => router.refresh())
+    // A rating notice opens the task it's about, folded or not, on its rating.
+    const hash = useSyncExternalStore(onHashChange, hashNow, noHash)
+    const rated = hash.startsWith(`#${RATING_ANCHOR}`) ? hash.slice(RATING_ANCHOR.length + 1) : null
+    useEffect(() => {
+        if (rated) document.getElementById(`${RATING_ANCHOR}${rated}`)?.scrollIntoView({ block: "start" })
+    }, [rated])
 
     async function finish() {
         if (!original) return
@@ -77,7 +94,7 @@ export default function NestedTaskPage({ standalone = false, original, tasks, ad
 
         {tasks.map(task => {
             const choice = expanded[task.id]
-            const open = standalone || (choice?.status === task.status ? choice.open : !isApproved(task.status))
+            const open = standalone || (choice?.status === task.status ? choice.open : task.id === rated || !isApproved(task.status))
             const contentId = `nested-task-${task.id}`
             const Arrow = open ? CaretUpIcon : CaretDownIcon
             // Keep the keyed card and its content in place when the first linked task arrives.
