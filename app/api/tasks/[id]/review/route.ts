@@ -27,6 +27,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         if (error.message === 'TASK_NOT_FOUND') return ApiResponse.notFound("Task not found")
         if (error.message === 'SELF_REVIEW_FORBIDDEN') return ApiResponse.forbidden("Admins cannot review their own tasks")
         if (error.message === 'INVALID_REVIEW_STATUS') return ApiResponse.badRequest("A review is APPROVED, REJECTED or COMPLETED")
+        // Someone taken off it with costs still to settle: their part first (task transfer in place).
+        if (error.message === 'FORMER_PARTS_PENDING') throw error
         if (error.message === 'TASK_ALREADY_DECIDED') return ApiResponse.refused(409, "This task is decided already: what's left is its rating.", "TASK_ALREADY_DECIDED")
         console.error("Task review error:", error)
         return ApiResponse.error("Failed to process task review")

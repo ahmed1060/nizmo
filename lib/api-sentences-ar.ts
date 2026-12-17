@@ -371,6 +371,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "You already have a pending name change request": "لديك طلب تغيير اسم قيد الانتظار بالفعل.",
     "You can't unlock your own sign-in": "لا يمكن فك قفل تسجيل دخولك أنت.",
     "You cannot adjust your own pay": "لا يمكن تعديل راتبك أنت.",
+    "You cannot decide on a task you work on or worked on": "لا يمكن البتّ في مهمة تعمل عليها أو عملت عليها.",
     "You cannot decide your own name change": "لا يمكن البتّ في طلب تغيير اسمك أنت.",
     "You cannot end your own contract": "لا يمكن إنهاء عقدك أنت.",
     "You don't have access to this obligation": "لا صلاحية لديك للوصول إلى هذا الالتزام.",

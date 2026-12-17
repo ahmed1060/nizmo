@@ -30,7 +30,9 @@ import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopened
 import { RatingService } from "./rating.service"
 import { tellRatersWaiting, tellTaskReviewers } from "./work-notices"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
+import { costStillToPay, paidOnlyForParts, partPending, partSettled, partsOf, rejoinedOf, shareWaitsOnPart } from "@/lib/former-parts"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
+import { payPartCosts } from "./task-part-payment"
 import { assertStepUp } from "@/lib/step-up"
 import { LocationService } from "./location.service"
 import { ListService } from "./list.service"
@@ -846,7 +848,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, memberCosts: true, memberPaymentStatus: true, formerParts: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -878,13 +880,41 @@ export class TaskService {
 
             await assertNestedTaskOpen(tx, oldTask)
 
+            // Approved, everyone taken off it is settled first (task transfer
+            // in place): a part with their costs still to pay waits for its
+            // own review, which pays them; one with nothing to pay is closed
+            // with the task, by whoever approves it.
+            const now = new Date()
+            let formerParts: ReturnType<typeof partsOf> | null = null
+            const unsettled = status !== 'REJECTED' ? oldTask.formerAssignees.filter(person => partPending(oldTask.formerParts, person.id)) : []
+            if (unsettled.length > 0) {
+                const theirs = await tx.taskCost.findMany({
+                    where: { taskId: id, authorId: { in: unsettled.map(person => person.id) } },
+                    select: { payableAt: true, amount: true, fromAdvance: true, reimbursement: { select: { id: true } } },
+                })
+                if (theirs.some(costStillToPay)) throw new Error("FORMER_PARTS_PENDING")
+                formerParts = partsOf(oldTask.formerParts)
+                for (const person of unsettled) {
+                    formerParts[person.id] = { ...formerParts[person.id], status: "APPROVED", withTask: true, decidedAt: now.toISOString(), decidedById: userId, decidedByName: session.user.name ?? undefined }
+                }
+            }
+            // Paid already: those taken off it were paid as their parts were
+            // approved, and nobody else has a share left. Shares there must
+            // be: a cost not split by person is paid with the task.
+            const shares = asRecord(oldTask.memberCosts)
+            // Read from the shares, whoever is on it now: someone paid for their
+            // part may be back on it (Codex on PR 562). Before its review, no
+            // other share is ever paid.
+            const paidAlready = Number(oldTask.totalCost) > 0 && Object.keys(shares).length > 0
+                && allSharesPaid(shares, asRecord(oldTask.memberPaymentStatus), oldTask.totalCost)
+
             // Approved, it's rated work (LATER_CHANGES_PLAN.md §7.6): with nothing to
             // pay it waits for its rating, otherwise it's paid first. Its points
             // come from the ratings, so approving gives none; one approved before
             // ratings came in gives back the points it was given, as rejecting it does.
             const approving = status !== 'REJECTED'
             const ratingOptional = approving && !!oldTask.company?.taskRatingOptional
-            const newStatus = approving ? statusAfterApproval(Number(oldTask.totalCost) === 0, ratingOptional) : 'REJECTED'
+            const newStatus = approving ? statusAfterApproval(Number(oldTask.totalCost) === 0 || paidAlready, ratingOptional) : 'REJECTED'
             const completedUnratedAt = newStatus === 'COMPLETED' ? new Date() : null
             const pointDelta = holdsTypedPoints(oldTask.status, oldTask.ratingDue) ? -oldTask.difficulty : 0
 
@@ -892,6 +922,8 @@ export class TaskService {
                 where: { id },
                 data: {
                     status: newStatus, ratingDue: approving, ratingOptional, completedUnratedAt,
+                    ...(approving && paidAlready && { paymentStatus: 'PAID' as const }),
+                    ...(formerParts && { formerParts: formerParts as any }),
                     ...(!approving && { assigneeHandIns: requestAssigneeHandIns(oldTask.assigneeHandIns, oldTask.assignees.map(person => person.id)) }),
                     lastStatusUpdateBy: `${userRole} ${session.user.name}`,
                 },
@@ -1093,6 +1125,7 @@ export class TaskService {
                     company: { select: { timezone: true } },
                     assignees: { select: { id: true, status: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
                     formerAssignees: { select: { id: true } },
+                    formerParts: true,
                 },
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
@@ -1157,6 +1190,18 @@ export class TaskService {
             const readyForReview = !!handIns && handIns.status === "PENDING_CONFIRMATION" && task.status !== handIns.status
             const settled = readyForReview ? await leaveRenewalAwaiting(tx, task, now) : {}
             const formerIds = task.formerAssignees.map(person => person.id)
+            // Each person taken off hands in their part (lib/former-parts.ts),
+            // opened now, and is paid for it once it's approved. Someone put
+            // back on has none open; one whose part was approved keeps it,
+            // marked with when they came back: what they spent before stays
+            // paid, or payable, for that part, and only what they spend from
+            // then on is the work's (Codex on PR 562).
+            const parts = partsOf(task.formerParts)
+            for (const person of removedIds) parts[person] = { status: "OPEN", openedAt: now.toISOString() }
+            for (const person of addedIds) {
+                if (parts[person]?.status === "APPROVED" && formerIds.includes(person)) parts[person] = { ...parts[person], rejoinedAt: now.toISOString() }
+                else delete parts[person]
+            }
 
             await (tx.task as any).update({
                 where: { id },
@@ -1167,6 +1212,7 @@ export class TaskService {
                         connect: removedIds.filter(person => !formerIds.includes(person)).map(person => ({ id: person })),
                         disconnect: addedIds.filter(person => formerIds.includes(person)).map(person => ({ id: person })),
                     },
+                    formerParts: parts,
                     comments,
                     lastStatusUpdateBy: `${userRole} ${session.user.name}`,
                     ...(handIns ?? {}),
@@ -1393,7 +1439,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const work = await tx.task.findUnique({
                 where: { id },
-                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true, status: true } } },
+                include: { company: { select: { timezone: true } }, assignees: { select: { id: true, teamLeaderId: true, status: true } }, formerAssignees: { select: { id: true } } },
             })
             if (!work) throw new Error(superAdmin ? "TASK_NOT_FOUND" : "WORK_REVERT_NOT_ALLOWED")
             if (!mayReopen((permission, target) => can(actor, permission, target), "tasks.revert", work)) {
@@ -1401,9 +1447,32 @@ export class TaskService {
             }
             await assertNestedTaskOpen(tx, work)
             if (!canReturnWork(work)) throw new Error("WORK_REVERT_STATUS")
-            if (hasPaidTaskCosts(work)) throw new Error("WORK_REVERT_TASK_PAID")
+            // What those taken off it were paid for their parts (task transfer
+            // in place) was paid for their part, not for this work: it doesn't
+            // hold the work, nor is it undone by returning it.
+            const formerIds = work.formerAssignees.map(person => person.id)
+            // Nor what someone put back on it, their part approved, was paid
+            // for what they spent before; their share is the work's again
+            // once they spend more on it (Codex on PR 562).
+            const rejoined = rejoinedOf(work.formerParts, work.assignees.map(person => person.id))
+            const spentSince = rejoined.length > 0
+                ? await tx.taskCost.findMany({ where: { taskId: id, OR: rejoined.map(back => ({ authorId: back.person, createdAt: { gt: back.at } })) }, select: { authorId: true } })
+                : []
+            const partOnlyIds = [...formerIds, ...rejoined.filter(back => !spentSince.some(cost => cost.authorId === back.person)).map(back => back.person)]
+            const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !partOnlyIds.includes(person)))
+            // Marked paid as it was approved for their parts alone, nothing of
+            // the work's own was paid: returned, it's not paid (Codex on PR 562).
+            const paidForParts = paidOnlyForParts(work, partOnlyIds)
+            if (hasPaidTaskCosts({ paymentStatus: paidForParts ? "PENDING_PAYMENT" : work.paymentStatus, memberPaymentStatus: workShares })) throw new Error("WORK_REVERT_TASK_PAID")
             // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).
-            if (await tx.expense.findFirst({ where: { taskCost: { taskId: id } }, select: { id: true } })) throw new Error("WORK_REVERT_TASK_PAID")
+            const workCosts = {
+                taskId: id,
+                AND: [
+                    ...(formerIds.length > 0 ? [{ OR: [{ authorId: null }, { authorId: { notIn: formerIds } }] }] : []),
+                    ...rejoined.map(back => ({ OR: [{ authorId: null }, { authorId: { not: back.person } }, { createdAt: { gt: back.at } }] })),
+                ],
+            }
+            if (await tx.expense.findFirst({ where: { taskCost: workCosts }, select: { id: true } })) throw new Error("WORK_REVERT_TASK_PAID")
             const { reason, days, selected } = readReopenDetails(input, work)
             const assignees = work.assignees.map(a => a.id)
             const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
@@ -1415,6 +1484,13 @@ export class TaskService {
                 })
             }
 
+            // A part closed with the approval being undone is open again with
+            // it; one approved on its own stays approved.
+            const parts = partsOf(work.formerParts)
+            const closedWithIt = Object.keys(parts).filter(person => parts[person].withTask && formerIds.includes(person))
+            for (const person of closedWithIt) parts[person] = { status: "OPEN", ...(parts[person].openedAt ? { openedAt: parts[person].openedAt } : {}) }
+            const reopenedParts = closedWithIt.length > 0 ? parts : null
+
             const updated = await tx.task.update({
                 where: { id },
                 data: {
@@ -1423,6 +1499,8 @@ export class TaskService {
                     ratingDue: false,
                     ratingOptional: false,
                     completedUnratedAt: null,
+                    ...(reopenedParts && { formerParts: reopenedParts as any }),
+                    ...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),
                     lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
                 },
             })
@@ -1493,7 +1571,18 @@ export class TaskService {
             // Only reviewed work is paid for, as the bulk route already holds:
             // paying a task still in progress marked it Completed, skipping
             // its review. And a per-person payment is for one of its people.
-            if (!isReviewed(task.status)) throw new Error("TASK_NOT_REVIEWED")
+            // Someone taken off it is paid for their part once it's approved
+            // (task transfer in place), before the task's own review too: then
+            // only their share is marked. Not approved, their share waits.
+            const formerIds = task.formerAssignees.map(person => person.id)
+            const partOnly = !!targetUserId && !isReviewed(task.status) && formerIds.includes(targetUserId) && partSettled(task.formerParts, targetUserId)
+            if (!isReviewed(task.status) && !partOnly) throw new Error("TASK_NOT_REVIEWED")
+            if (paymentStatus === "PAID") {
+                const shares = asRecord(task.memberCosts)
+                const statuses = asRecord(task.memberPaymentStatus)
+                const paying = targetUserId ? [targetUserId] : Object.keys(shares).filter(person => shareOwed(shares[person], statuses[person]))
+                if (paying.some(person => shareWaitsOnPart(task.formerParts, formerIds, person))) throw new Error("PART_NOT_APPROVED")
+            }
             if (targetUserId) {
                 const member = [...task.assignees, ...task.formerAssignees].find(a => a.id === targetUserId)
                 if (!member) throw new Error("NOT_AN_ASSIGNEE")
@@ -1513,21 +1602,30 @@ export class TaskService {
                 select: { userId: true },
             })
             const paidMembers = asRecord(task.memberPaymentStatus)
-            if (reimbursements.some(receipt => paymentStatus !== "PAID" || targetUserId || paidMembers[receipt.userId] !== "PAID")) {
+            // A part paid before the task's review is paid cost by cost, as the
+            // Costs page pays: what was paid stays paid if they're put back on
+            // the task and spend more, and is never paid again (Codex on PR 562).
+            const partPayment = partOnly && paymentStatus === "PAID"
+            if (!partPayment && reimbursements.some(receipt => paymentStatus !== "PAID" || targetUserId || paidMembers[receipt.userId] !== "PAID")) {
                 throw new Error("TASK_COST_PAYMENT_RECORDED")
             }
+            if (partPayment) await payPartCosts(tx, id, targetUserId, { id: userId, name: session.user.name, role: userRole })
 
             const updateData: any = {}
             const memberPayments: Record<string, string> = (task.memberPaymentStatus as any) || {}
 
             // Paid, rated work waits for its rating, unless it's rated already (§7.6).
             const paid = paidRatingState(task, task.ratingDue && (await tx.workRating.count({ where: { taskId: id } })) > 0, new Date())
-            if (targetUserId) {
+            if (partPayment) {
+                // Their share is marked from what was paid, above: the task is paid after its own review.
+            } else if (targetUserId) {
                 memberPayments[targetUserId] = paymentStatus
                 updateData.memberPaymentStatus = memberPayments
                 // Paid once no share is left, as the Costs page and Mark all as paid count it.
                 const allPaid = allSharesPaid((task.memberCosts as any) || {}, memberPayments, task.totalCost)
-                if (allPaid) {
+                if (partOnly) {
+                    // Their share only: the task is paid after its own review.
+                } else if (allPaid) {
                     updateData.paymentStatus = 'PAID'
                     Object.assign(updateData, paid.data)
                 } else {
@@ -1933,7 +2031,7 @@ export class TaskService {
 
             const tasks = await tx.task.findMany({
                 where: whereClause,
-                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } } as any
+                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, formerParts: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
             if ((tasks as unknown as { id: string; companyId: string | null }[]).some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
@@ -1956,6 +2054,8 @@ export class TaskService {
             for (const task of tasks as any[]) {
                 const mCosts: Record<string, number> = task.memberCosts || {}
                 const paid = paidRatingState(task, task.ratingDue && task._count?.ratings > 0, new Date())
+                // A share of someone taken off it waits until their part is approved (task transfer in place).
+                const formerIds: string[] = task.formerAssignees.map((a: any) => a.id)
 
                 if (memberId) {
                     const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)
@@ -1964,6 +2064,7 @@ export class TaskService {
                     // Within the payer's scope, as paying one person's share
                     // from the task's page is.
                     if (!can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId })) throw new Error("OUTSIDE_TEAM")
+                    if (shareWaitsOnPart(task.formerParts, formerIds, memberId)) throw new Error("PART_NOT_APPROVED")
 
                     payments[memberId] = 'PAID'
                     const allPaid = allSharesPaid(mCosts, payments, task.totalCost)
@@ -1990,6 +2091,7 @@ export class TaskService {
                 const owing = asRecord(task.memberPaymentStatus)
                 const owed = Object.keys(mCosts).filter(uid => shareOwed(mCosts[uid], owing[uid]))
                 if (!owed.every(uid => can(session.user, "tasks.pay", { companyId: task.companyId, userId: uid, teamLeaderId: people.find((a: any) => a.id === uid)?.teamLeaderId ?? null }))) throw new Error("OUTSIDE_TEAM")
+                if (owed.some(uid => shareWaitsOnPart(task.formerParts, formerIds, uid))) throw new Error("PART_NOT_APPROVED")
 
                 // Mark all members as PAID
                 const newMemberPaymentStatus: Record<string, string> = {}

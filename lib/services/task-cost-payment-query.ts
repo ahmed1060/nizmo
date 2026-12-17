@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma"
 import { costNamed } from "@/lib/saved-lists"
 import { namedParts } from "@/lib/costs-total"
 import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
+import { shareWaitsOnPart } from "@/lib/former-parts"
 
 const taskSelect = {
     id: true,
@@ -17,6 +18,8 @@ const taskSelect = {
     totalCost: true,
     memberCosts: true,
     memberPaymentStatus: true,
+    // A removed person's share waits here until their part is approved (task transfer in place).
+    formerParts: true,
     assignees: {
         select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
     },
@@ -69,6 +72,7 @@ export async function taskCostPaymentQuote(
     }[] = []
     const rows = tasks.flatMap(listed => {
         const task = { ...listed, assignees: [...listed.assignees, ...listed.formerAssignees] }
+        const formerIds = listed.formerAssignees.map(person => person.id)
         const displayPeople = peopleForDisplay(task.assignees)
         const assignees = new Map(displayPeople.map(person => [person.id, person]))
         const costs = new Map(task.costs.map(cost => [cost.id, cost]))
@@ -80,6 +84,7 @@ export async function taskCostPaymentQuote(
             const recipient = part.userId ? assignees.get(part.userId) : undefined
             const target = { companyId: task.companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId }
             if (!can(actor, "tasks.pay", target) || (recipient && recipient.companyId !== task.companyId)) return []
+            if (part.userId && shareWaitsOnPart(task.formerParts, formerIds, part.userId)) return []
             if (part.kind === "legacy") {
                 if ("costId" in scope) return []
                 const amount = namedLegacy ? namedLegacy.get(part.userId) ?? 0 : part.amount

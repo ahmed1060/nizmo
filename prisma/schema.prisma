@@ -814,6 +814,10 @@ model Task {
   // stay on it under their names, they're paid for them, and they're rated
   // with everyone else at the end. Someone put back on it leaves this list.
   formerAssignees     User[]            @relation("FormerAssignees")
+  // The part each of them hands in, by person (lib/former-parts.ts): open
+  // when they're taken off, handed in, then approved, which pays their costs,
+  // or sent back. Their share waits on it.
+  formerParts         Json?
   costs               TaskCost[]
   missions            MissionRequest[]
   /// More time asked for on it (LATER_CHANGES_PLAN.md §7.34, 34b-2).

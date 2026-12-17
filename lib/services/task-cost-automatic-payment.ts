@@ -7,6 +7,7 @@ import { CashAdvanceService, type Mover } from "./cash-advance.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
 import { ExpenseService } from "./expense.service"
 import { updateReimbursedTaskShares } from "./task-cost-payment-state"
+import { costStillToPay, partPending } from "@/lib/former-parts"
 
 export async function taskReimbursementMethod(tx: Prisma.TransactionClient, companyId: string) {
     await ExpensePayslipService.lock(tx, companyId)
@@ -17,11 +18,17 @@ export async function taskReimbursementMethod(tx: Prisma.TransactionClient, comp
 
 type AutomaticWay = "CUSTODY" | "PAYSLIP"
 
-export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover) {
+/**
+ * Makes the task's costs not yet payable payable, and pays them where the
+ * company pays automatically. At the task's review, everyone's; at the review
+ * of a part someone taken off it handed in (task transfer in place), only
+ * theirs, and, before the task's own review, only their share is marked paid.
+ */
+export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id: string, way: AutomaticWay | null, reviewedBy: Mover, part?: { authorId: string }) {
     const task = await tx.task.findUnique({
         where: { id },
         select: {
-            id: true, companyId: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true,
+            id: true, companyId: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, formerParts: true,
             company: { select: { timezone: true } },
             assignees: {
                 select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
@@ -38,7 +45,11 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
         },
     })
     if (!task) return
-    const pending = task.costs.filter(cost => !cost.payableAt && !cost.reimbursement && cost.amount.gt(cost.fromAdvance))
+    // At the task's review, not the costs of anyone taken off it whose part
+    // isn't approved yet (a rejected task skips that wait, Codex on PR 562):
+    // they're paid at their part's own review.
+    const waiting = new Set(task.formerAssignees.filter(person => partPending(task.formerParts, person.id)).map(person => person.id))
+    const pending = task.costs.filter(cost => costStillToPay(cost) && (part ? cost.authorId === part.authorId : !(cost.authorId && waiting.has(cost.authorId))))
     if (!pending.length) return
     const now = new Date()
     await tx.taskCost.updateMany({ where: { id: { in: pending.map(cost => cost.id) } }, data: { payableAt: now } })

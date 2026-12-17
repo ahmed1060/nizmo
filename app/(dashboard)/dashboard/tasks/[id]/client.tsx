@@ -1228,6 +1228,7 @@ function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
                             ? <p className="ui-note-text" dir="auto">{log.text}</p>
                             : log.type === 'TASK_EDITED' ? <p className="ui-note-text ui-hint">{t('task_log_edited')}</p>
                             : log.type === 'TASK_TRANSFERRED' ? <TransferLogLine log={log} />
+                            : Object.prototype.hasOwnProperty.call(PART_LOG_KEYS, log.type) ? <PartLogLine log={log} />
                             : log.type === 'TASK_EXTENDED' && <>
                                 <p className="ui-note-text">{t('task_log_extended').split('{date}')[0]}<SafeDate date={log.to} locale={locale} />{t('task_log_extended').split('{date}')[1]}</p>
                                 {log.reason && <p className="ui-note-text" dir="auto">{t('obligation_history_reason').split('{reason}')[0]}<bdi>{log.reason}</bdi>{t('obligation_history_reason').split('{reason}')[1]}</p>}
@@ -1253,6 +1254,30 @@ function TransferLogLine({ log }: { log: { from?: PersonNames[]; to?: PersonName
     return <>
         <p className="ui-note-text">{fillNodes(t(key), { from: <bdi>{from}</bdi>, to: <bdi>{to}</bdi> })}</p>
         {log.reason && <p className="ui-note-text" dir="auto">{fillNodes(t('obligation_history_reason'), { reason: <bdi>{log.reason}</bdi> })}</p>}
+    </>
+}
+
+/** The part someone taken off the task hands in, and what was decided about it (task transfer in place, PR 2). */
+const PART_LOG_KEYS: Record<string, TranslationKey> = {
+    PART_SUBMITTED: 'task_log_part_submitted',
+    PART_APPROVED: 'task_log_part_approved',
+    PART_REJECTED: 'task_log_part_rejected',
+    PART_CLOSED: 'task_log_part_closed',
+}
+
+/**
+ * A part in a task's log: whose it was, by their name in the page's language
+ * as it was then, with the note handed in or the reason it was returned.
+ */
+function PartLogLine({ log }: { log: { type: string; person?: PersonNames; note?: string; reason?: string } }) {
+    const { t, locale } = useLanguage()
+    const name = log.person ? personName(log.person, locale) : ''
+    const words = log.note || log.reason
+    return <>
+        <p className="ui-note-text">{fillNodes(t(PART_LOG_KEYS[log.type]), { name: <bdi>{name}</bdi> })}</p>
+        {log.reason
+            ? <p className="ui-note-text" dir="auto">{fillNodes(t('obligation_history_reason'), { reason: <bdi>{log.reason}</bdi> })}</p>
+            : words && <p className="ui-note-text" dir="auto">{words}</p>}
     </>
 }
 
