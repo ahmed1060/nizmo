@@ -1,7 +1,7 @@
 import type { ClientFeeSchedule, Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import type { Actor } from "@/lib/permissions/can"
-import { calendarDateStr } from "@/lib/time"
+import { calendarDateStr, offsetMsIn } from "@/lib/time"
 import { amountOf, purposeOf } from "@/lib/expenses"
 import {
     clientFeeStatus, dueAfter, dueFrom, feeDayOf, feeFrequencyOf, mayApproveClientFees, mayKeepClientFees, onDay, startMonthOf,
@@ -35,6 +35,13 @@ const asDay = (day: string) => new Date(`${day}T00:00:00Z`)
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 /** A schedule never adds more than two years at once, whatever was missed. */
 const MOST_AT_ONCE = 24
+
+/** Noon of a day in the company's zone, so an addition made late still sits on its own day in statements. */
+function onItsDay(day: string, zone: string) {
+    const [year, month, date] = day.split("-").map(Number)
+    const guess = Date.UTC(year, month - 1, date, 12)
+    return new Date(guess - offsetMsIn(new Date(guess), zone))
+}
 
 async function todayFor(companyId: string, db: Tx | typeof prisma = prisma) {
     return calendarDateStr(new Date(), await filterTimeZone(companyId, db))
@@ -78,15 +85,19 @@ export async function postDue(tx: Tx, schedule: Schedule, today: string, actor?:
     if (!schedule.approvedAt || schedule.rejectedAt || schedule.pausedAt || schedule.stoppedAt) return 0
     let next = schedule.nextDueOn ? dayOf(schedule.nextDueOn) : null
     let added = 0
+    let zone: string | null = null
     for (let i = 0; next && next <= today && i < MOST_AT_ONCE; i++) {
         const day = next
         const taken = await tx.clientExpense.findUnique({ where: { feeScheduleId_spentOn: { feeScheduleId: schedule.id, spentOn: asDay(day) } }, select: { id: true } })
         if (!taken) {
+            // Statements go by the approval time, so one added late is approved as of its own day.
+            if (day < today && !zone) zone = await filterTimeZone(schedule.companyId, tx)
+            const approvedAt = day < today ? onItsDay(day, zone!) : new Date()
             const row = await tx.clientExpense.create({ data: {
                 companyId: schedule.companyId, clientId: schedule.clientId, recordedById: null,
                 amount: "0.00", fee: schedule.amount.toFixed(2), spentOn: asDay(day),
                 purpose: schedule.purpose, nameEntryId: schedule.nameEntryId,
-                approvedAt: new Date(), feeScheduleId: schedule.id,
+                approvedAt, feeScheduleId: schedule.id,
             }, select: { id: true } })
             await AuditLogService.log("POST_CLIENT_FEE", "CLIENT_FEE", schedule.id, {
                 tx, ...(actor ? auditIds(actor) : {}),
@@ -179,6 +190,12 @@ export async function changeClientFee(actor: Viewer, id: string, command: FeeCom
             return { id }
         }
         if (status === "stopped" || status === "done" || client.archivedAt) throw new Error("CLIENT_FEE_LOCKED")
+        // What fell due before it's paused or changed goes in first, on the terms it fell due under.
+        let current = schedule
+        if (status === "active") {
+            await postDue(tx, schedule, today, actor)
+            current = await tx.clientFeeSchedule.findUniqueOrThrow({ where: { id } })
+        }
 
         if (command === "pause") {
             if (status === "paused") return { id }
@@ -197,7 +214,7 @@ export async function changeClientFee(actor: Viewer, id: string, command: FeeCom
         }
 
         // Edited: for the additions to come only; those added are corrected as any posted row is.
-        const next = schedule.nextDueOn ? onDay(dayOf(schedule.nextDueOn), dayOfMonth!) : null
+        const next = current.nextDueOn ? onDay(dayOf(current.nextDueOn), dayOfMonth!) : null
         const changed = await tx.clientFeeSchedule.update({ where: { id }, data: {
             amount: amount!, ...name!, dayOfMonth: dayOfMonth!, nextDueOn: next ? asDay(next) : null, ...backToApproval,
         } })
