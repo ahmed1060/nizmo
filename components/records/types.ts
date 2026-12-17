@@ -13,6 +13,8 @@ export type RecordItem = {
     earlierFiles: EarlierRecordFile[]
     /** Where its renewal stands, if one is under way or awaits its document. */
     renewal: 'waiting' | 'in_progress' | 'awaiting_issue' | null
+    /** Its client is archived, so no renewal can be asked for it. */
+    clientArchived: boolean
     /** The day it expires, "YYYY-MM-DD", or null. */
     expiryDate: string | null
     /** Worked out by the server, against the same day its filter uses. */

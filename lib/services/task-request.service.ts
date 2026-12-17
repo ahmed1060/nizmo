@@ -8,7 +8,7 @@ import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
 import { dayIso } from "@/lib/calendar-text"
 import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestSubmit, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
-import { OPEN_RENEWAL, recordsToday } from "./record.service"
+import { OPEN_RENEWAL, OPEN_RENEWAL_TASK, recordsToday } from "./record.service"
 import { expiryDay, expiryState } from "@/lib/record-expiry"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
@@ -81,15 +81,18 @@ async function renewedRecord(tx: Prisma.TransactionClient, viewer: Viewer, id: s
         where: { id },
         select: {
             id: true, awaitingIssueAt: true,
-            section: { select: { client: { select: { ...clientNames, companyId: true } } } },
+            section: { select: { client: { select: { ...clientNames, companyId: true, archivedAt: true } } } },
             renewalRequests: { where: OPEN_RENEWAL, select: { id: true }, take: 1 },
+            renewalTasks: { where: OPEN_RENEWAL_TASK, select: { id: true }, take: 1 },
         },
     })
     const client = record?.section.client
     if (!record || !client || client.companyId !== viewer.companyId || !can(viewer, "records.view", { companyId: client.companyId })) {
         throw new Error("RECORD_NOT_FOUND")
     }
-    if (record.awaitingIssueAt || record.renewalRequests.length) throw new Error("RECORD_RENEWAL_OPEN")
+    // An archived client takes no new requests, as an ordinary one's choice doesn't offer it (Codex on #558).
+    if (client.archivedAt) throw new Error("TASK_REQUEST_CLIENT")
+    if (record.awaitingIssueAt || record.renewalRequests.length || record.renewalTasks.length) throw new Error("RECORD_RENEWAL_OPEN")
     return { id: record.id, client: { id: client.id, name: client.name, nameAr: client.nameAr } }
 }
 
@@ -250,7 +253,10 @@ export const TaskRequestService = {
     async renewing(viewer: Viewer, recordId: string) {
         if (!viewer.companyId || !can(viewer, "records.view", { companyId: viewer.companyId })) return null
         const record = await prisma.clientRecord.findFirst({
-            where: { id: recordId, awaitingIssueAt: null, section: { client: { companyId: viewer.companyId } }, renewalRequests: { none: OPEN_RENEWAL } },
+            where: {
+                id: recordId, awaitingIssueAt: null, section: { client: { companyId: viewer.companyId, archivedAt: null } },
+                renewalRequests: { none: OPEN_RENEWAL }, renewalTasks: { none: OPEN_RENEWAL_TASK },
+            },
             select: { id: true, content: true, expiryDate: true, section: { select: { client: { select: { ...clientNames, company: { select: { timezone: true } } } } } } },
         })
         const client = record?.section.client

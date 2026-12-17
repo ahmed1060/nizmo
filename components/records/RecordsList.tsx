@@ -189,7 +189,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
             : r.renewal === 'in_progress' ? <StatusBadge tone="progress">{t('records_renewal_in_progress')}</StatusBadge> : null
     const renewalAction = (r: RecordItem) => r.renewal === 'awaiting_issue'
         ? canComplete ? <Button size="sm" onClick={() => setCompleting(r)}>{t('records_complete_renewal')}</Button> : null
-        : !r.renewal && r.expiry && canRenew
+        : !r.renewal && r.expiry && canRenew && !r.clientArchived
             ? <ButtonLink size="sm" prefetch={false} href={`/dashboard/requests/task-requests/new?record=${encodeURIComponent(r.id)}`}>{t('records_renew')}</ButtonLink>
             : null
     const expires = (r: RecordItem) => r.expiryDate

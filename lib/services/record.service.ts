@@ -74,6 +74,12 @@ export const OPEN_RENEWAL: Prisma.TaskRequestWhereInput = {
     ],
 }
 
+/**
+ * A renewal's task not yet handed in, counted on its own: its request can be
+ * gone with its requester while the task goes on (Codex on #558).
+ */
+export const OPEN_RENEWAL_TASK: Prisma.TaskWhereInput = { renewalSettledAt: null }
+
 /** Where a record's renewal stands, as its list shows it beside the date. */
 export type RenewalState = "waiting" | "in_progress" | "awaiting_issue"
 
@@ -81,11 +87,12 @@ const ROW = (withCompany: boolean) => ({
     id: true, content: true, attachment: true, expiryDate: true, reminderDays: true,
     createdAt: true, lastEditedAt: true, awaitingIssueAt: true, earlierFiles: true,
     renewalRequests: { where: OPEN_RENEWAL, select: { status: true }, orderBy: [{ createdAt: "desc" as const }, { id: "asc" as const }], take: 1 },
+    renewalTasks: { where: OPEN_RENEWAL_TASK, select: { id: true }, take: 1 },
     createdBy: PERSON, lastEditedBy: PERSON, createdBySuperAdmin: true, lastEditedBySuperAdmin: true,
     section: {
         select: {
             id: true, title: true,
-            client: { select: { id: true, name: true, nameAr: true, ...(withCompany ? { company: { select: { name: true, nameAr: true, timezone: true } } } : {}) } },
+            client: { select: { id: true, name: true, nameAr: true, archivedAt: true, ...(withCompany ? { company: { select: { name: true, nameAr: true, timezone: true } } } : {}) } },
         },
     },
 }) satisfies Prisma.ClientRecordSelect
@@ -99,6 +106,8 @@ export type RecordRow = {
     /** Those a renewal replaced, newest first (§7.62). */
     earlierFiles: EarlierRecordFile[]
     renewal: RenewalState | null
+    /** Its client is archived, so no renewal can be asked for it. */
+    clientArchived: boolean
     expiryDate: string | null
     expiry: ExpiryState | null
     daysToExpiry?: number
@@ -122,7 +131,9 @@ function shape(r: Row, today: string): RecordRow {
         files: parseRecordFiles(r.attachment),
         earlierFiles: parseEarlierFiles(r.earlierFiles),
         renewal: r.awaitingIssueAt ? "awaiting_issue"
-            : r.renewalRequests[0] ? (r.renewalRequests[0].status === "PENDING" ? "waiting" : "in_progress") : null,
+            : r.renewalRequests[0] ? (r.renewalRequests[0].status === "PENDING" ? "waiting" : "in_progress")
+                : r.renewalTasks.length ? "in_progress" : null,
+        clientArchived: client.archivedAt != null,
         expiryDate: r.expiryDate ? expiryDay(r.expiryDate) : null,
         expiry: expiryState(r.expiryDate, today),
         reminderDays: r.reminderDays,

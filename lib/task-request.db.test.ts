@@ -325,5 +325,12 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(handedOver.status).toBe("PENDING_CONFIRMATION")
         expect(handedOver.renewalSettledAt).not.toBeNull()
         expect((await prisma.clientRecord.findUniqueOrThrow({ where: { id: "tax-card" } })).awaitingIssueAt).not.toBeNull()
+
+        // An archived client's record takes no renewal request (Codex on #558).
+        await db.query(`INSERT INTO "ClientNote" (id, content, "sectionId", "updatedAt", "expiryDate") VALUES ('permit', 'Permit', 'licences', now(), now() - interval '1 day')`)
+        await prisma.client.update({ where: { id: "client-own" }, data: { archivedAt: new Date() } })
+        await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "permit" })).rejects.toThrow("TASK_REQUEST_CLIENT")
+        expect(await requests.renewing(asker, "permit")).toBeNull()
+        await prisma.client.update({ where: { id: "client-own" }, data: { archivedAt: null } })
     })
 })
