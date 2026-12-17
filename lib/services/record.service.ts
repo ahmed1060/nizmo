@@ -601,13 +601,14 @@ export class RecordService {
             // Its records too, so an edit of one's files (update) is listed
             // here as it's saved, rather than read from before it.
             await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE "sectionId" = ${id} ORDER BY id FOR UPDATE`
-            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true } })
+            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true, earlierFiles: true } })
             await tx.recordSection.delete({ where: { id } })
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
             return records
         })
-        await removeFiles(records.flatMap(r => parseRecordFiles(r.attachment)), section.companyId)
+        // With the files renewals replaced (§7.62; Codex on #558).
+        await removeFiles(records.flatMap(r => [...parseRecordFiles(r.attachment), ...parseEarlierFiles(r.earlierFiles)]), section.companyId)
         return { id }
     }
 
