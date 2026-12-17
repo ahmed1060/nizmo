@@ -919,10 +919,10 @@ export class CashAdvanceService {
     }
 
     /**
-     * What's held for a task follows it to its copy as it's transferred
-     * (§7.9, 7h), as transferPlan says: whoever's still on the copy keeps
-     * theirs, now for the copy; whoever's left off passes theirs to the
-     * receiver, who confirms receiving it, with two-factor sign-in
+     * What's held for a task as it's transferred in place (§7.9, 7h; task
+     * transfer in place), as transferPlan says: whoever stays on it keeps
+     * theirs, untouched; whoever's taken off passes theirs to the receiver,
+     * for the same task, who confirms receiving it, with two-factor sign-in
      * (assertCode, asked once, and only if anything passes), or it joins
      * their own running balance.
      *
@@ -932,20 +932,19 @@ export class CashAdvanceService {
      */
     static async followTransfer(tx: Prisma.TransactionClient, move: {
         companyId: string
-        fromTaskId: string
-        toTaskId: string
-        /** Who's on the task, and who the transfer puts on the copy. */
+        taskId: string
+        /** Who's on the task, and who the transfer leaves on it. */
         current: readonly string[]
         next: readonly string[]
-        /** Who takes what the left-off hold, as picked: one of `next`, or null. */
+        /** Who takes what those taken off hold, as picked: one of `next`, or null. */
         picked: string | null
         /** Whether whoever transfers it may give and settle this person's advance. */
         mayPass: (person: { id: string; teamLeaderId: string | null }) => boolean
         assertCode: () => Promise<void>
         by: Mover
     }) {
-        const { companyId, fromTaskId, toTaskId, by } = move
-        const from = { taskId: fromTaskId, clientId: null }
+        const { companyId, taskId, by } = move
+        const from = { taskId, clientId: null }
         const people = [...new Set([...move.current, ...move.next])].sort()
         for (const id of people) await CashAdvanceService.lockPerson(tx, id)
         // The task's company's people only, read under their holds: money passes
@@ -969,28 +968,19 @@ export class CashAdvanceService {
             data: {
                 action: "TRANSFER_CASH_ADVANCE", entityType: "USER", entityId: toUserId,
                 userId: superAdmin ? null : by.id, superAdminId: superAdmin ? by.id : null,
-                details: { amount, fromTaskId, toTaskId, fromUserId, toUserId },
+                details: { amount, taskId, fromUserId, toUserId },
             },
         })
         for (const m of plan.moves) {
             if (m.what === "RUNNING") {
                 await movedToRunning(tx, companyId, m.userId, from, "TAKEN_OFF", by)
-            } else if (m.what === "KEPT") {
-                await tx.cashAdvanceEntry.createMany({
-                    data: [
-                        { ...entry, userId: m.userId, amount: -m.amount, forTaskId: fromTaskId },
-                        // Theirs already: nothing to confirm.
-                        { ...entry, userId: m.userId, amount: m.amount, forTaskId: toTaskId, confirmedAt: new Date() },
-                    ],
-                })
-                await log(m.userId, m.userId, m.amount)
             } else {
                 const to = m.to!
                 await tx.cashAdvanceEntry.createMany({
                     data: [
-                        { ...entry, userId: m.userId, amount: -m.amount, forTaskId: fromTaskId, counterpartName: nameOfId(to) },
-                        // Theirs to spend now, and to confirm receiving, as an advance given.
-                        { ...entry, userId: to, amount: m.amount, forTaskId: toTaskId, counterpartName: nameOfId(m.userId) },
+                        { ...entry, userId: m.userId, amount: -m.amount, forTaskId: taskId, counterpartName: nameOfId(to) },
+                        // Theirs to spend now, for the same task, and to confirm receiving, as an advance given.
+                        { ...entry, userId: to, amount: m.amount, forTaskId: taskId, counterpartName: nameOfId(m.userId) },
                     ],
                 })
                 await log(m.userId, to, m.amount)
@@ -1002,10 +992,9 @@ export class CashAdvanceService {
      * What Transfer task's dialog says will happen to what's held for the
      * task (§7.9, 7h), before it's sent: the same plan the transfer follows,
      * with each person's name, and the amount only where whoever transfers
-     * it may see that person's cash advance, or it's their own; whether
-     * anyone holds any, said where no copy is made, as it stays. Whether a
-     * receiver is to be picked: where the copy has more than one person and
-     * someone left off would pass theirs on.
+     * it may see that person's cash advance, or it's their own. Whether a
+     * receiver is to be picked: where it's left with more than one person and
+     * someone taken off would pass theirs on.
      */
     static async transferPreview(user: Actor & { id: string }, task: { companyId: string; taskId: string; current: readonly string[]; next: readonly string[]; picked: string | null }) {
         const { companyId, current, next } = task
@@ -1013,7 +1002,7 @@ export class CashAdvanceService {
             by: ["userId"], where: { companyId, forTaskId: task.taskId, forClientId: null, userId: { in: [...current] } }, _sum: { amount: true },
         })
         const held = sums.map(s => ({ userId: s.userId, amount: cents(Number(s._sum.amount ?? 0)) })).filter(h => h.amount > 0)
-        if (!held.length) return { copy: next.some(id => !current.includes(id)), held: false, moves: [], pickReceiver: false }
+        if (!held.length) return { moves: [], pickReceiver: false }
         const people = new Map((await prisma.user.findMany({
             // The task's company's only: anyone else named in the query is no one here.
             where: { id: { in: [...new Set([...held.map(h => h.userId), ...next])] }, companyId }, select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true, status: true },
@@ -1027,9 +1016,6 @@ export class CashAdvanceService {
         const named = (id: string) => ({ id, ...namesOf(people.get(id)) })
         const seen = (id: string) => id === user.id || can(user, "cash_advances.view", target(id))
         return {
-            copy: plan.copy,
-            // Someone holds money for it: with no copy, it stays with the task.
-            held: true,
             moves: plan.moves.map(m => ({
                 person: named(m.userId), what: m.what,
                 to: m.what === "PASSED" && m.to ? named(m.to) : null,

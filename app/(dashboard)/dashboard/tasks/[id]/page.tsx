@@ -23,6 +23,11 @@ const taskDetails = {
     assignees: {
         select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
     },
+    // Those taken off it in a transfer (task transfer in place): their
+    // shares are still settled one by one on it.
+    formerAssignees: {
+        select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
+    },
     // In Arabic too, for Edit details' client picker (PR 412).
     client: { select: { name: true, nameAr: true } },
     // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they

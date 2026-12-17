@@ -644,6 +644,8 @@ model User {
   createdTasks               Task[]                  @relation("CreatedTasks")
   company                    Company?                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   tasks                      Task[]                  @relation("MultipleAssignees")
+  // Tasks transferred away from them, kept so their part stays theirs (task transfer in place).
+  formerTasks                Task[]                  @relation("FormerAssignees")
   obligations                Obligation[]            @relation("ObligationAssignees")
   createdObligations         Obligation[]            @relation("ObligationCreatedBy")
   rejectedObligations        Obligation[]            @relation("ObligationRejectedBy")
@@ -807,6 +809,11 @@ model Task {
   titleEntry          ListEntry?        @relation(fields: [titleEntryId], references: [id], onDelete: SetNull)
   creator             User?             @relation("CreatedTasks", fields: [createdBy], references: [id], onDelete: SetNull)
   assignees           User[]            @relation("MultipleAssignees")
+  // Whoever a transfer took off it (task transfer in place): the task moves
+  // to its new people and keeps its history, so their costs and check-ins
+  // stay on it under their names, they're paid for them, and they're rated
+  // with everyone else at the end. Someone put back on it leaves this list.
+  formerAssignees     User[]            @relation("FormerAssignees")
   costs               TaskCost[]
   missions            MissionRequest[]
   /// More time asked for on it (LATER_CHANGES_PLAN.md §7.34, 34b-2).

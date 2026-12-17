@@ -63,7 +63,9 @@ const ON_TASK: [string, string, (t: string) => Promise<Response>][] = [
     ["review",             "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/review/route")).POST(withBody("POST", `/api/tasks/${t}/review`, { status: "COMPLETED", difficulty: 3 }), P(t))],
     ["submit",             "IN_PROGRESS",   async t => (await import("@/app/api/tasks/[id]/submit/route")).PUT(withBody("PUT", `/api/tasks/${t}/submit`, { note: "done" }), P(t))],
     ["save draft",             "IN_PROGRESS",   async t => (await import("@/app/api/tasks/[id]/submit/route")).PUT(withBody("PUT", `/api/tasks/${t}/submit`, { note: "draft", isDraft: true }), P(t))],
-    ["transfer",           "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/transfer/route")).POST(withBody("POST", `/api/tasks/${t}/transfer`, { newAssigneeIds: ["loner"] }), P(t))],
+    // Work still being done, given to 'loner' too: one handed in isn't transferred,
+    // and one that changes no one is refused, whoever asks (task transfer in place).
+    ["transfer",           "IN_PROGRESS", async t => (await import("@/app/api/tasks/[id]/transfer/route")).POST(withBody("POST", `/api/tasks/${t}/transfer`, { newAssigneeIds: ["loner", "emp"] }), P(t))],
     ["acknowledge",        "SUBMITTED",   async t => (await import("@/app/api/tasks/[id]/acknowledge/route")).PUT(withBody("PUT", `/api/tasks/${t}/acknowledge`, {}), P(t))],
     // On reviewed work, with a real status: the route refuses anything else
     // (400) whoever asks, which would hide who may pay.

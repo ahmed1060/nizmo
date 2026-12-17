@@ -31,7 +31,16 @@ import { notOwnerNow } from "@/lib/owners"
 
 export type AssigneeVerdict =
     | { ok: true }
-    | { ok: false; reason: "NOT_FOUND" | "CROSS_COMPANY" | "ADMIN_TARGET" | "OUTSIDE_TEAM" | "OWNER" }
+    | { ok: false; reason: "NOT_FOUND" | "CROSS_COMPANY" | "ADMIN_TARGET" | "OUTSIDE_TEAM" | "OWNER" | "NOT_AT_WORK" }
+
+/**
+ * Who a task can be transferred to: someone at work, as cash advances say
+ * it. A task moved to someone archived, suspended or not active sits with
+ * nobody to do it (task transfer in place).
+ */
+const AT_WORK = ["ACTIVE", "OFFLINE"] as const
+/** Whether this work goes only to people at work: a task being transferred. */
+const atWorkOnly = (permission: AssignPermission) => permission === "tasks.transfer"
 
 /**
  * What is being handed out: its permission's scope decides whether the
@@ -69,6 +78,8 @@ export async function checkAssignees(
     if (assignees.some(a => a.status === "DELETED" && !kept.includes(a.id))) return { ok: false, reason: "NOT_FOUND" }
     // An owner is given no work, by anyone (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
     if (assignees.some(a => a.ownerPeriods.length > 0 && !kept.includes(a.id))) return { ok: false, reason: "OWNER" }
+    // A task is transferred only to someone at work, by anyone (task transfer in place).
+    if (atWorkOnly(permission) && assignees.some(a => !(AT_WORK as readonly string[]).includes(a.status) && !kept.includes(a.id))) return { ok: false, reason: "NOT_AT_WORK" }
 
     // A Super Admin belongs to no company and may assign anywhere.
     if (userRole === "SUPER_ADMIN") return { ok: true }
@@ -99,7 +110,8 @@ export async function checkAssignees(
  * company picked: everyone's.
  */
 export function assignableWhere(session: any, permission: AssignPermission, companyId: string | null) {
-    const where: Record<string, any> = { ...(companyId ? { companyId } : {}), status: { not: "DELETED" } }
+    // A task is transferred only to someone at work; other work, to anyone not deleted.
+    const where: Record<string, any> = { ...(companyId ? { companyId } : {}), status: atWorkOnly(permission) ? { in: [...AT_WORK] } : { not: "DELETED" } }
     and(where, notOwnerNow())
     if (session?.user?.role !== "SUPER_ADMIN" && scopesToTeam(session.user, permission)) {
         where.role = { notIn: ["ADMIN", "SUPER_ADMIN"] }
