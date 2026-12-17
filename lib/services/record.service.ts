@@ -5,6 +5,7 @@ import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
+import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
 import { ownFilePath, parseEarlierFiles, parseRecordFiles, storeEarlierFiles, storeRecordFiles, type EarlierRecordFile, type RecordFile } from "@/lib/record-files"
@@ -86,7 +87,7 @@ export type RenewalState = "waiting" | "in_progress" | "awaiting_issue"
 const ROW = (withCompany: boolean) => ({
     id: true, content: true, attachment: true, expiryDate: true, reminderDays: true,
     createdAt: true, lastEditedAt: true, awaitingIssueAt: true, earlierFiles: true,
-    renewalRequests: { where: OPEN_RENEWAL, select: { status: true }, orderBy: [{ createdAt: "desc" as const }, { id: "asc" as const }], take: 1 },
+    renewalRequests: { where: OPEN_RENEWAL, select: { id: true, status: true, companyId: true, requesterId: true, requester: { select: { teamLeaderId: true } } }, orderBy: [{ createdAt: "desc" as const }, { id: "asc" as const }], take: 1 },
     renewalTasks: { where: OPEN_RENEWAL_TASK, select: { id: true }, take: 1 },
     createdBy: PERSON, lastEditedBy: PERSON, createdBySuperAdmin: true, lastEditedBySuperAdmin: true,
     section: {
@@ -106,6 +107,8 @@ export type RecordRow = {
     /** Those a renewal replaced, newest first (§7.62). */
     earlierFiles: EarlierRecordFile[]
     renewal: RenewalState | null
+    /** Its renewal request waiting for review, for one who may open it; null otherwise. */
+    renewalRequestId: string | null
     /** Its client is archived, so no renewal can be asked for it. */
     clientArchived: boolean
     expiryDate: string | null
@@ -123,8 +126,9 @@ export type RecordRow = {
     client: { id: string; name: string; nameAr: string | null; company?: string }
 }
 
-function shape(r: Row, today: string): RecordRow {
+function shape(r: Row, today: string, viewer: TaskRequestViewer): RecordRow {
     const client = r.section.client!
+    const request = r.renewalRequests[0]
     return {
         id: r.id,
         content: r.content,
@@ -133,6 +137,8 @@ function shape(r: Row, today: string): RecordRow {
         renewal: r.awaitingIssueAt ? "awaiting_issue"
             : r.renewalRequests[0] ? (r.renewalRequests[0].status === "PENDING" ? "waiting" : "in_progress")
                 : r.renewalTasks.length ? "in_progress" : null,
+        // The badge opens the request for whoever its page lets in (the user's word, PR 558).
+        renewalRequestId: !r.awaitingIssueAt && request?.status === "PENDING" && mayOpenWaitingTaskRequest(viewer, request) ? request.id : null,
         clientArchived: client.archivedAt != null,
         expiryDate: r.expiryDate ? expiryDay(r.expiryDate) : null,
         expiry: expiryState(r.expiryDate, today),
@@ -423,7 +429,7 @@ export class RecordService {
                 const data = summary.page.flatMap(({ id, daysLeft }) => {
                     const row = byId.get(id)
                     return row ? [{
-                        ...shape(row, today),
+                        ...shape(row, today, session.user as TaskRequestViewer),
                         expiry: expired ? "expired" as const : "soon" as const,
                         daysToExpiry: daysLeft,
                     }] : []
@@ -468,7 +474,7 @@ export class RecordService {
             const zone = (r.section.client as { company?: { timezone: string } } | null)?.company?.timezone
             return days?.find(d => d.timezone === zone)?.today ?? today
         }
-        return { data: rows.map(r => shape(r, dayOf(r))), total, today, dayEndsAt: dayEndsAt(days ? days.map(d => d.timezone) : [zone]) }
+        return { data: rows.map(r => shape(r, dayOf(r), session.user as TaskRequestViewer)), total, today, dayEndsAt: dayEndsAt(days ? days.map(d => d.timezone) : [zone]) }
     }
 
     /** One record, for the link in its reminder. */
@@ -480,7 +486,7 @@ export class RecordService {
         const row = await prisma.clientRecord.findUnique({ where: { id }, select: ROW(isSuperAdmin(session)) })
         // Deleted since its company was looked up.
         if (!row) throw new Error("RECORD_NOT_FOUND")
-        return shape(row, await companyToday(found.companyId))
+        return shape(row, await companyToday(found.companyId), session.user as TaskRequestViewer)
     }
 
     /**

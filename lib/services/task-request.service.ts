@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import { sessionHasModule } from "@/lib/features/require"
-import { can, grantFor, type Actor } from "@/lib/permissions/can"
+import { can, grantFor } from "@/lib/permissions/can"
+import { mayReviewTaskRequest, taskRequestScope, type TaskRequestTarget, type TaskRequestViewer } from "@/lib/task-request-access"
 import { prisma } from "@/lib/prisma"
 import { teamMemberWhere } from "@/lib/team-scope"
 import { holdersOf } from "@/lib/permissions/holders"
@@ -19,13 +20,9 @@ const include = {
     record: { select: { id: true, content: true, expiryDate: true } },
 } as const
 type RequestRow = Prisma.TaskRequestGetPayload<{ include: typeof include }>
-type Viewer = Actor & { featureAccess?: unknown }
-/** What scoping a request reads: its company, and who asked with their team leader. */
-type Target = Pick<RequestRow, "companyId" | "requesterId"> & { requester: Pick<RequestRow["requester"], "teamLeaderId"> }
-
-function scopeTarget(row: Target) {
-    return { companyId: row.companyId, userId: row.requesterId, teamLeaderId: row.requester.teamLeaderId }
-}
+type Viewer = TaskRequestViewer
+type Target = TaskRequestTarget
+const scopeTarget = taskRequestScope
 
 export function mayAskForTask(viewer: Viewer) {
     return !!viewer.id && !!viewer.companyId && sessionHasModule({ user: viewer }, "TASKS") && can(viewer, "task_requests.create")
@@ -35,9 +32,7 @@ export function mayMakeRequestedTask(viewer: Viewer, row: Target) {
     return sessionHasModule({ user: viewer }, "TASKS") && can(viewer, "tasks.create", scopeTarget(row))
 }
 
-function mayReview(viewer: Viewer, row: Target) {
-    return sessionHasModule({ user: viewer }, "TASKS") && can(viewer, "task_requests.approve", scopeTarget(row))
-}
+const mayReview = mayReviewTaskRequest
 
 function scopeWhere(viewer: Viewer, permission: "task_requests.approve" | "tasks.create"): Prisma.TaskRequestWhereInput | null {
     if (!sessionHasModule({ user: viewer }, "TASKS")) return null

@@ -291,6 +291,12 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(await prisma.taskRequest.findUniqueOrThrow({ where: { id: renewal.id } })).toMatchObject({ status: "PENDING", recordId: "trade-licence", clientId: "client-own" })
         await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })).rejects.toThrow("RECORD_RENEWAL_OPEN")
         expect((await requests.read(asker, renewal.id))?.record).toMatchObject({ id: "trade-licence", content: "Trade licence", expired: false, canOpen: true })
+        // Its badge opens the request for whoever may open it: the one who sent it, or one who may review it; plain for anyone else.
+        const { RecordService } = await import("./services/record.service")
+        const badge = async (user: ReturnType<typeof employee>) => (await RecordService.get({ user } as never, "trade-licence")).renewalRequestId
+        expect(await badge(asker)).toBe(renewal.id)
+        expect(await badge(employee("leader", { "task_requests.approve": "TEAM", "records.view": "COMPANY" }))).toBe(renewal.id)
+        expect(await badge(employee("peer", { "records.view": "COMPANY" }))).toBeNull()
 
         await requests.decide(reviewer, renewal.id, { ...fields, decision: "APPROVED" })
         const task = await TaskService.create({

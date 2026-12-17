@@ -185,7 +185,11 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     /** Where its renewal stands, in place of its expiry badge, as the approved mockup shows it (§7.62). */
     const renewalBadge = (r: RecordItem) => r.renewal === 'awaiting_issue'
         ? <StatusBadge tone="waiting">{t('records_awaiting_issue')}</StatusBadge>
-        : r.renewal === 'waiting' ? <StatusBadge tone="waiting">{t('records_renewal_waiting')}</StatusBadge>
+        : r.renewal === 'waiting'
+            // A link to the request for whoever may open it (PR 558), plain text otherwise.
+            ? r.renewalRequestId
+                ? <Link href={`/dashboard/requests/task-requests/${encodeURIComponent(r.renewalRequestId)}`} prefetch={false} className="ui-badge-link"><StatusBadge tone="waiting">{t('records_renewal_waiting')}</StatusBadge></Link>
+                : <StatusBadge tone="waiting">{t('records_renewal_waiting')}</StatusBadge>
             : r.renewal === 'in_progress' ? <StatusBadge tone="progress">{t('records_renewal_in_progress')}</StatusBadge> : null
     const renewalAction = (r: RecordItem) => r.renewal === 'awaiting_issue'
         ? canComplete ? <Button size="sm" onClick={() => setCompleting(r)}>{t('records_complete_renewal')}</Button> : null
