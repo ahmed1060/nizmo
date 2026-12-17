@@ -1,24 +1,25 @@
 'use client'
 
 import type { FormEvent, ReactNode } from 'react'
-import { Button, Field, TextInput } from '@/components/ui'
+import { Button, CodeBoxes, Field } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
-import { CODE_LENGTH } from '@/lib/security-forms'
 import type { CodeKind } from '@/lib/sign-in-form'
 
 /**
  * Signing in's second step, for an account with two-factor authentication on
  * a device it doesn't trust yet (DESIGN.md §5.5, Sign-in): the code from the
  * authenticator app, or one emailed instead. The code takes the focus, its
- * six digits written left to right, and what's wrong with it is said under
- * it. Verify is the step's one primary button; the other ways on are quiet
+ * six digits in six boxes left to right, sent by itself once the sixth is in
+ * (§7.58), and what's wrong with it is said under it; a right one shows its
+ * check while the app opens. Verify stays the step's one primary button, for
+ * anybody who'd rather press it; the other ways on are quiet
  * under it. A code can be emailed again from the emailed code's own step,
  * where its being wrong or expired says so.
  *
  * Remember this device is offered with either code: ticked before choosing
  * an emailed one, it was hidden there and still remembered the device.
  */
-export function CodeStep({ kind, code, rememberDevice, error, message, busy, sending, onCode, onRememberDevice, onSubmit, onEmailCode, onUseApp, onBack }: {
+export function CodeStep({ kind, code, rememberDevice, error, message, busy, verified = false, sending, onCode, onRememberDevice, onSubmit, onEmailCode, onUseApp, onBack }: {
     kind: CodeKind
     code: string
     rememberDevice: boolean
@@ -27,6 +28,8 @@ export function CodeStep({ kind, code, rememberDevice, error, message, busy, sen
     /** What the server answered (SignInMessage), or nothing. */
     message: ReactNode
     busy: boolean
+    /** The code was right, and the app is opening. */
+    verified?: boolean
     /** A code is being emailed. */
     sending: boolean
     onCode: (value: string) => void
@@ -41,8 +44,8 @@ export function CodeStep({ kind, code, rememberDevice, error, message, busy, sen
         <form className="ui-form ui-signin-form" noValidate onSubmit={onSubmit}>
             <Field label={t('sign_in_code')} hint={kind === 'email' ? t('sign_in_code_spam') : undefined} error={error}>{p => (
                 // Focused: it's the one thing this step asks for.
-                <TextInput {...p} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LENGTH} spellCheck={false} dir="ltr" autoFocus
-                    value={code} onChange={e => onCode(e.target.value)} />
+                <CodeBoxes field={p} name="code" autoFocus value={code} onChange={onCode}
+                    checking={busy && !verified} verified={verified} error={error} />
             )}</Field>
             <label className="ui-choice">
                 <input type="checkbox" className="ui-check" name="rememberDevice" checked={rememberDevice} onChange={e => onRememberDevice(e.target.checked)} />

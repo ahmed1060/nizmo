@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Button, Field, PasswordInput, TextInput } from '@/components/ui'
+import { Button, CodeBoxes, Field, PasswordInput, TextInput } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { SignInScreen } from '@/components/sign-in/SignInScreen'
 import { SignInMessage, type Hold } from '@/components/sign-in/SignInMessage'
@@ -9,7 +9,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { apiErrorText } from '@/lib/api-error-text'
 import { reportClientError } from '@/lib/client-error-report'
 import { PASSWORD_MAX } from '@/lib/new-password-form'
-import { CODE_LENGTH, EMAIL_MAX, emailError } from '@/lib/security-forms'
+import { EMAIL_MAX, emailError } from '@/lib/security-forms'
 import { resetErrors, resetRefusal, type ResetField } from '@/lib/sign-in-form'
 import type { TranslationKey } from '@/lib/translations'
 
@@ -76,8 +76,9 @@ export function ResetCodeStep({ code, newPassword, confirmPassword, errors, mess
         <form className="ui-form ui-signin-form" noValidate onSubmit={onSubmit}>
             <Field label={t('sign_in_code')} hint={t('sign_in_code_spam')} error={errors.code}>{p => (
                 // Focused: it's what came by email.
-                <TextInput {...p} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LENGTH} spellCheck={false} dir="ltr" autoFocus
-                    value={code} onChange={e => onCode(e.target.value)} />
+                // Not sent by itself: the new password comes after it (§7.58).
+                <CodeBoxes field={p} name="code" autoFocus autoSend={false} value={code} onChange={onCode}
+                    checking={busy} error={errors.code ?? null} />
             )}</Field>
             <Field label={t('change_password_new')} hint={t('change_password_new_hint')} error={errors.newPassword}>{p => (
                 <PasswordInput {...p} name="newPassword" autoComplete="new-password" maxLength={PASSWORD_MAX}

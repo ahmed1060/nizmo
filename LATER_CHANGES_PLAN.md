@@ -4866,6 +4866,34 @@ to be built.
 - **Not changed.** The company's "Rating is optional" setting, and the Tasks
   list, which shows no scores.
 
+### 7.58 A code in six boxes (Approved, 14 December)
+
+The owner approved the mockup on 14 December (canvas
+BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
+
+- **Where.** Signing in, with a code from the authenticator app or one
+  emailed; the step-up dialog before a high-risk action; setting up two
+  factor; verifying an email; and a new password's code. One building
+  block, `components/ui/CodeBoxes.tsx`, in place of each one-line field.
+- **Typing.** Six boxes, one digit each, left to right in either language.
+  A digit moves the focus to the next box; Backspace in an empty box goes
+  back and empties it; the arrow keys, Home and End move between boxes.
+  A code pasted into any box, or filled in by the phone from its message,
+  fills them all, "123 456" and Arabic digits too.
+- **Sent by itself.** Once the sixth digit is in, the form is submitted as
+  its button would, with no press. The button stays, as does Enter. After a
+  wrong code, typing it again from the first box sends it at the sixth; a
+  single digit put right in the middle of a full code waits for the button.
+  A new password's code doesn't send itself: the passwords come after it.
+- **Motion.** A box settles in as it's filled, the box being typed in
+  glows, the boxes rise in turn while the code is checked, a wrong code
+  shakes the row with what's wrong under it, and a right one turns the
+  boxes green with a check and "Verified" for half a second before what it
+  opens goes on. With "reduce motion" the colours stay and nothing moves.
+- **Not changed.** What's checked, what's sent and what the server answers.
+  Remember this device, Email me a code instead and the other ways on stay
+  where they were.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6250,3 +6278,4 @@ to be built.
 - **2026-12-14:** §7.50 follow-up (the owner asked, on a call): Fees and Expected cost start empty in Create task and in the task request form, the asker's and the reviewer's, with 0 only as a grey placeholder, so a number is typed without clearing a 0. A request keeps an empty amount empty while it waits and if it's rejected; a real 0 is written when it's approved, and when a task is created with the box left empty. Editing a task still doesn't change either amount.
 - **2026-12-14:** §7.56 decided (the owner asked on the timeline): Rate later goes from the rating card, so work left unrated stays Awaiting rating until it's rated. Reminders already asked for are still sent once; the Rating optional setting is unchanged.
 - **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.
+- **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.

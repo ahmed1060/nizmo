@@ -65,6 +65,8 @@ export default function LoginPage() {
     const [stage, setStage] = useState<'credentials' | CodeKind>('credentials')
     const [code, setCode] = useState('')
     const [codeErr, setCodeErr] = useState<string>()
+    // A right code, shown with its check while the app opens.
+    const [verified, setVerified] = useState(false)
     const [rememberDevice, setRememberDevice] = useState(false)
     const [sending, setSending] = useState(false)
 
@@ -202,6 +204,7 @@ export default function LoginPage() {
             })
 
             if (res?.ok) {
+                setVerified(true)
                 await finishLogin(rememberDevice)
                 return
             }
@@ -314,6 +317,7 @@ export default function LoginPage() {
                 error={codeErr}
                 message={message}
                 busy={loading}
+                verified={verified}
                 sending={sending}
                 onCode={value => { setCode(value); setCodeErr(undefined) }}
                 onRememberDevice={setRememberDevice}
