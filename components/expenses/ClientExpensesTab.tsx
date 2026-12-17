@@ -86,8 +86,8 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         { key: 'date', header: t('expenses_date'), cell: row => dayLabel(row.spentOn, locale) },
         { key: 'purpose', header: t('expenses_purpose'), cell: row => <>
             <ItemTitle title={<bdi>{row.purpose}</bdi>} />
-            {row.fromSchedule && <StatusBadge tone="neutral">{t('client_fee_badge')}</StatusBadge>}
             {underPurpose(row)}
+            {row.fromSchedule && <StatusBadge tone="neutral">{t('client_fee_badge')}</StatusBadge>}
         </> },
         { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
         { key: 'recorder', header: t('client_expense_recorded_by'), cell: row => row.recordedBy ? <bdi>{personName(row.recordedBy, locale)}</bdi> : row.fromSchedule ? t('client_fee_system') : '—' },

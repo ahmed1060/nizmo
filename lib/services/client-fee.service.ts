@@ -215,7 +215,9 @@ export async function listClientFees(actor: Viewer, companyId: string): Promise<
     const approves = mayApproveClientFees(actor)
     const [raw, today, clients] = await Promise.all([
         prisma.clientFeeSchedule.findMany({
-            where: { companyId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200,
+            // Only those that can still add: rejected, stopped and those already added in full stay out, and none is cut off.
+            where: { companyId, stoppedAt: null, rejectedAt: null, OR: [{ approvedAt: null }, { nextDueOn: { not: null } }] },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             include: { client: { select: { id: true, name: true, nameAr: true, archivedAt: true } } },
         }),
         todayFor(companyId),
@@ -224,7 +226,6 @@ export async function listClientFees(actor: Viewer, companyId: string): Promise<
             select: { id: true, name: true, nameAr: true },
         }),
     ])
-    // Those that can't add any more stay out: rejected, stopped, or added once already.
     const shown = raw.filter(row => ["active", "pending", "paused"].includes(clientFeeStatus(row)))
     return {
         approves, today, clients,
