@@ -192,7 +192,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         : !r.renewal && r.expiry && canRenew && !r.clientArchived
             ? <ButtonLink size="sm" prefetch={false} href={`/dashboard/requests/task-requests/new?record=${encodeURIComponent(r.id)}`}>{t('records_renew')}</ButtonLink>
             : null
-    const expires = (r: RecordItem) => r.expiryDate
+    // A renewal under way shows, with its action, even once its expiry date was cleared (Codex on PR 558).
+    const expires = (r: RecordItem) => r.expiryDate || r.renewal
         ? <span className="ui-renewal-cell">
             {r.renewal
                 ? <span className="ui-expiry"><span className="ui-expiry-date">{expiryText(r)}</span>{renewalBadge(r)}</span>
