@@ -72,6 +72,19 @@ export function taskRequestStateOf(value: string | null | undefined): TaskReques
     return TASK_REQUEST_STATES.find(state => state === value)
 }
 
+/**
+ * The Task requests page's filter bar (§7.55): one list, narrowed by where a
+ * request stands (none is every one), the days it was sent between, and words
+ * in its title, client or who asked.
+ */
+export type TaskRequestFilters = { state?: TaskRequestState; from?: string; to?: string; search?: string }
+
+export function taskRequestFiltersOf(params: Record<string, string | undefined>): TaskRequestFilters {
+    const day = (value: string | undefined) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
+    const search = params.search?.trim().slice(0, 100)
+    return { state: taskRequestStateOf(params.state), from: day(params.from), to: day(params.to), search: search || undefined }
+}
+
 export type TaskRequestFields = z.infer<typeof taskRequestFields>
 export type TaskRequestDecision = z.infer<typeof taskRequestDecision>
 export type TaskRequestClose = z.infer<typeof taskRequestClose>

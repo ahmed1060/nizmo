@@ -9,6 +9,8 @@ interface SafeDateProps {
     format?: 'short' | 'long' | 'dateOnly' | 'timeOnly'
     className?: string
     locale?: string
+    /** With the day of the week, as the Requests page shows its days (LATER_CHANGES_PLAN.md §7.55). */
+    weekday?: boolean
 }
 
 export default function SafeDate({
@@ -17,7 +19,8 @@ export default function SafeDate({
     hour12 = true,
     format = 'long',
     className = '',
-    locale = 'en-US'
+    locale = 'en-US',
+    weekday = false,
 }: SafeDateProps) {
     // Dates are formatted in the viewer's locale, which the server cannot know,
     // so nothing renders until hydration.
@@ -29,11 +32,12 @@ export default function SafeDate({
     if (isNaN(d.getTime())) return null
 
     const l = locale === 'ar' ? 'ar-EG' : 'en-GB'
+    const named = weekday ? { weekday: locale === 'ar' ? 'long' as const : 'short' as const } : {}
 
     if (format === 'dateOnly') {
         return (
             <span className={className}>
-                {d.toLocaleDateString(l, { day: 'numeric', month: 'short', year: 'numeric' })}
+                {d.toLocaleDateString(l, { ...named, day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
         )
     }
@@ -49,7 +53,7 @@ export default function SafeDate({
     if (format === 'short') {
         return (
             <span className={className}>
-                {d.toLocaleDateString(l, { day: 'numeric', month: 'short' })}
+                {d.toLocaleDateString(l, { ...named, day: 'numeric', month: 'short' })}
                 {showTime && `, ${d.toLocaleTimeString(l, { hour: 'numeric', minute: '2-digit', hour12 })}`}
             </span>
         )
@@ -58,7 +62,7 @@ export default function SafeDate({
     // Default 'long'
     return (
         <span className={className}>
-            {d.toLocaleDateString(l, { day: 'numeric', month: 'short', year: 'numeric' })}
+            {d.toLocaleDateString(l, { ...named, day: 'numeric', month: 'short', year: 'numeric' })}
             {showTime && ', '}
             {showTime && d.toLocaleTimeString(l, { hour: 'numeric', minute: '2-digit', hour12 })}
         </span>

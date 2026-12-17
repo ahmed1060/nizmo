@@ -29,11 +29,14 @@ vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }))
 const asked: { v: any; companyId: string | null }[] = []
 vi.mock("@/lib/requests/feed", () => ({ waitingForReview: async (v: unknown, companyId: string | null) => { asked.push({ v, companyId }); return 3 } }))
+// Task requests' own count beside it (LATER_CHANGES_PLAN.md §7.55).
+const askedTasks: (string | null)[] = []
+vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { waitingCount: async (_v: unknown, companyId: string | null) => { askedTasks.push(companyId); return 2 } } }))
 // The company the Super Admin is looking at, as picking one writes it (context/CompanyContext.tsx).
 const jar: { scope?: string } = {}
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "scopedCompanyId" && jar.scope !== undefined ? { value: jar.scope } : undefined) }) }))
 
-beforeEach(() => { asked.length = 0; delete jar.scope })
+beforeEach(() => { asked.length = 0; askedTasks.length = 0; delete jar.scope })
 
 describe("the count's own address", () => {
     const get = async () => (await import("@/app/api/requests/waiting/route")).GET(new Request(url(WAITING_FOR_REVIEW_KEY)))
@@ -46,7 +49,7 @@ describe("the count's own address", () => {
         as("admin")
         const res = await get()
         expect(res.status).toBe(200)
-        expect((await res.json()).data).toEqual({ count: 3 })
+        expect((await res.json()).data).toEqual({ count: 3, taskRequests: 2 })
         expect(asked).toHaveLength(1)
         expect(asked[0].v.id).toBe(harness.session.user.id)
         expect(asked[0].companyId).toBeNull()
@@ -61,6 +64,7 @@ describe("the count's own address", () => {
         delete jar.scope
         await get()
         expect(asked.map(a => a.companyId)).toEqual(["c2", null, null])
+        expect(askedTasks).toEqual(["c2", null, null])
     })
 
     it("counts no other company for anyone else, whatever the cookie says", async () => {
@@ -128,10 +132,32 @@ describe("the count on Requests", () => {
         }
     })
 
-    it("is on Requests alone", async () => {
+    it("is on Requests alone, and on Requests folded, which adds Task requests' to it (§7.55)", async () => {
         const html = await sideBar(5)
-        expect(html.match(/ui-side-count/g)).toHaveLength(1)
+        // Folded on another page: the two added up on the folder, and Requests' own on its item under it.
+        expect(html.match(/ui-side-count/g)).toHaveLength(2)
         expect(link(html, "/dashboard/tasks")).not.toContain("ui-side-count")
+        expect(link(html, "/dashboard/requests/task-requests")).not.toContain("ui-side-count")
+    })
+
+    it("folds Requests and Task requests into one, open on their pages, with each one's count under it (§7.55)", async () => {
+        ui.locale = "en"
+        const { default: SideBar } = await import("@/components/SideBar")
+        const draw = (pathname: string, waiting: number, waitingTaskRequests: number) => renderToStaticMarkup(h(SideBar, {
+            groups: sideBarFor(viewer()), modules: modulesFrom(undefined, t as never), company: { name: "Nile Works", logoUrl: null },
+            pathname, drawer: false, open: false, onClose: () => {}, waiting, waitingTaskRequests,
+        }))
+        const folded = draw("/dashboard", 3, 4)
+        expect(folded).toContain('aria-expanded="false" aria-controls="side-bar-requests"')
+        expect(folded).toContain('<span class="ui-visually-hidden">, 7 waiting on you in all</span></span><span class="ui-side-count" aria-hidden="true">7</span>')
+        expect(folded).toMatch(/<div id="side-bar-requests" class="ui-side-sub" hidden="">/)
+        const open = draw("/dashboard/requests/task-requests", 3, 4)
+        expect(open).toContain('aria-expanded="true"')
+        expect(open).not.toContain("in all")
+        // Task requests is the page you're on, not Requests, whose address it's under.
+        expect(link(open, "/dashboard/requests/task-requests")).toContain('aria-current="page"')
+        expect(link(open, "/dashboard/requests")).not.toContain('aria-current')
+        expect(link(open, "/dashboard/requests/task-requests")).toContain('<span class="ui-visually-hidden">, 4 waiting on you</span></span><span class="ui-side-count" aria-hidden="true">4</span>')
     })
 
     it("is drawn in the brand colour, its digits even and kept to one line (components/ui/ui.css)", () => {
@@ -150,13 +176,13 @@ describe("asking for it again", () => {
     const requests = stripComments(readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8"))
 
     it("on every page, on coming back to the window, and on looking at another company, for whoever has Requests in the side bar", () => {
-        expect(shell).toContain("const waitingKey = groups.some(g => g.items.includes('requests')) ? WAITING_FOR_REVIEW_KEY : null")
+        expect(shell).toContain("const waitingKey = groups.some(g => g.items.includes('requests') || g.items.includes('taskRequests')) ? WAITING_FOR_REVIEW_KEY : null")
         // Asked by the effect alone on the first paint, and once Requests is
         // there, rather than by SWR as well: one request, not two.
         expect(shell).toMatch(/useSWR<[^>]*>\(\s*waitingKey,\s*fetcher,\s*\{ revalidateOnMount: false, revalidateOnFocus: true \}/)
         expect(shell).toContain("const { selectedCompanyId } = useCompany()")
         expect(shell).toContain("useEffect(() => { void recheckWaiting() }, [pathname, waitingKey, selectedCompanyId, recheckWaiting])")
-        expect(shell).toContain("waiting={waiting?.data?.count}")
+        expect(shell).toContain("waiting={waiting?.data?.count} waitingTaskRequests={waiting?.data?.taskRequests}")
     })
 
     it("once something is decided, deleted, withdrawn, revoked, cancelled or asked for on the Requests page", () => {

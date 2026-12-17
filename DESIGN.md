@@ -3983,7 +3983,7 @@ These are built once, in the building-blocks PR, and every page uses them
   - a company's: Dashboard `SquaresFour`, Check in `MapPin`, Tasks
     `CheckSquare`, Obligations `PushPin`, Clients `Handshake`, Locations
     `MapTrifold`, Records `Folders`, Employees `Users`, Owners `Crown`,
-    Attendance and My attendance `Clock`, Requests `Tray`, Costs `Coins`,
+    Attendance and My attendance `Clock`, Requests `Tray`, Task requests `ListPlus`, Costs `Coins`,
     Payroll `Receipt`, My payslips `FileText`, My custody `Wallet`,
     Roles and access `IdentificationBadge`, Saved lists `ListChecks`,
     Company settings `GearSix`;

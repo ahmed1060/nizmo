@@ -4790,6 +4790,32 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.55 Requests and Task requests in the side bar (Approved, 14 December)
+
+The owner asked on 14 December for Task requests to sit under Requests in
+the side bar, as one list with the filters the other pages have, with the
+weekday beside each date, and for whoever may review a task request to be
+told it's waiting. The mockup is page 7LNsohnhmyYtoRLwpaTMjz.
+
+- **Side bar.** Requests folds open. Folded, it shows the two counts added
+  up. Open, it shows Requests, with its own count (what waits under To
+  review), and Task requests, with its own (what waits for a review the
+  person may give, and approved requests ready for a task they may make).
+  It's open on either page, and Task requests is the page chosen on its own
+  address, not Requests. Task requests shows for whoever may ask, review or
+  make tasks, in a company with Tasks. `/api/requests/waiting` answers both
+  counts.
+- **Task requests page.** One list, newest first, with a badge for where
+  each stands. A filter bar like the other pages': search by title, client
+  or who asked, status (all by default, with the waiting and ready counts),
+  and the days it was sent between, as the company's calendar has them.
+- **Weekday.** Each task request's date, and the dates on the Requests page
+  and in a request's details, show their weekday ("Mon, 7 Dec 2026",
+  «الاثنين، ٧ ديسمبر ٢٠٢٦»). Other pages keep theirs as they are for now.
+- **Notice.** Sending a task request tells the company's reviewers and the
+  asker's team leader, where their role reviews a team's, as an ordinary
+  request does (`TASK_REQUEST_NEW`, opening the request). Not the asker.
+
 ### 7.56 No Rate later on the rating card (Decided, 14 December)
 
 The owner asked, on 14 December, for the «التقييم لاحقًا» (Rate later)
