@@ -25,10 +25,8 @@ const shown = (fields: Partial<ShownRating> = {}): ShownRating => ({
     ratedBy: { firstName: "Hala", lastName: "Mostafa", firstNameAr: null, lastNameAr: null }, ...fields,
 })
 
-// Rate later is offered with the card unless a test says otherwise.
-async function render(given: (Omit<RatingPage, "mayDefer"> & { mayDefer?: boolean }) | null, kind: "TASK" | "OBLIGATION" = "TASK") {
+async function render(page: RatingPage | null, kind: "TASK" | "OBLIGATION" = "TASK") {
     const { default: WorkRating } = await import("@/components/rating/WorkRating")
-    const page: RatingPage | null = given && { mayDefer: given.mayRate, ...given }
     // Apostrophes and quotes as they're read, not as the markup escapes them.
     return renderToStaticMarkup(h(WorkRating, { kind, workId: "w1", people, page })).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
 }
@@ -36,7 +34,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "
 
 describe("the rating card", () => {
     it("is for whoever may rate it: each person by name, a scale of ten, not rated yet", async () => {
-        const html = await render({ mayRate: true, later: false, ratings: [] })
+        const html = await render({ mayRate: true, ratings: [] })
         expect(html).toContain(en.rating_card_title)
         expect(html).toContain(en.rating_card_intro_task)
         for (const name of ["Mona Adel", "Karim Fouad"]) expect(html).toContain(name)
@@ -50,21 +48,23 @@ describe("the rating card", () => {
     })
 
     it("says the obligation's own words for one", async () => {
-        expect(await render({ mayRate: true, later: false, ratings: [] }, "OBLIGATION")).toContain(en.rating_card_intro_obligation)
+        expect(await render({ mayRate: true, ratings: [] }, "OBLIGATION")).toContain(en.rating_card_intro_obligation)
     })
 
-    it("waits to be sent until everyone is rated, and offers Rate later", async () => {
-        const html = text(await render({ mayRate: true, later: false, ratings: [] }))
+    it("waits to be sent until everyone is rated", async () => {
+        const html = text(await render({ mayRate: true, ratings: [] }))
         expect(html).toContain(en.rating_progress.replace("{n}", "0").replace("{total}", "2"))
-        expect(await render({ mayRate: true, later: false, ratings: [] })).toMatch(/aria-disabled="true"[^>]*>[^<]*(<[^>]+>)*\s*Send ratings/)
-        expect(html).toContain(en.rating_later)
+        expect(await render({ mayRate: true, ratings: [] })).toMatch(/aria-disabled="true"[^>]*>[^<]*(<[^>]+>)*\s*Send ratings/)
     })
 
-    it("doesn't offer Rate later to someone it isn't for, the Super Admin (review on PR 457)", async () => {
-        const html = text(await render({ mayRate: true, mayDefer: false, later: false, ratings: [] }))
-        expect(html).toContain(en.rating_card_title)
+    it("has Send ratings and no Rate later, in either language (§7.56)", async () => {
+        const html = text(await render({ mayRate: true, ratings: [] }))
         expect(html).toContain("Send ratings")
-        expect(html).not.toContain(en.rating_later)
+        expect(html).not.toContain("Rate later")
+        expect(html).not.toContain("Rate now")
+        const ar = readFileSync("lib/translations/ar.ts", "utf8")
+        expect(ar).not.toContain("التقييم لاحقًا")
+        expect(ar).not.toContain("rating_rate_now")
     })
 
     it("takes in someone added to the work while the card is open, not yet rated (review on PR 457)", async () => {
@@ -79,17 +79,10 @@ describe("the rating card", () => {
         expect(source).not.toMatch(/drafts\[p\.id\]/)
     })
 
-    it("folds into Rate later's note, with Rate now, once it's chosen", async () => {
-        const html = await render({ mayRate: true, later: true, ratings: [] })
-        expect(html).toContain(en.rating_later_note_task)
-        expect(html).toContain(en.rating_rate_now)
-        expect(html).not.toContain(en.rating_card_title)
-    })
-
     it("isn't there for someone who may not rate it, nor once it's rated", async () => {
-        expect(await render({ mayRate: false, later: false, ratings: [] })).toBe("")
+        expect(await render({ mayRate: false, ratings: [] })).toBe("")
         expect(await render(null)).toBe("")
-        expect(await render({ mayRate: false, later: false, ratings: [shown()] })).not.toContain(en.rating_card_title)
+        expect(await render({ mayRate: false, ratings: [shown()] })).not.toContain(en.rating_card_title)
     })
 })
 
@@ -134,7 +127,7 @@ describe("one person on the card", () => {
 
 describe("the ratings, once given", () => {
     it("show each person's points, word, pill, tags and note, and who rated when", async () => {
-        const html = text(await render({ mayRate: false, later: false, ratings: [shown()] }))
+        const html = text(await render({ mayRate: false, ratings: [shown()] }))
         expect(html).toContain(en.ratings_title)
         expect(html).toContain("Mona Adel")
         expect(html).toContain(en.rating_word_very_good)
@@ -145,13 +138,13 @@ describe("the ratings, once given", () => {
     })
 
     it("say only when, for the Super Admin's, or someone deleted since", async () => {
-        const html = text(await render({ mayRate: false, later: false, ratings: [shown({ ratedBy: null })] }))
+        const html = text(await render({ mayRate: false, ratings: [shown({ ratedBy: null })] }))
         expect(html).toContain(en.rating_rated_on.split("{date}")[0].trim())
         expect(html).not.toContain("Rated by")
     })
 
     it("show no tags or note the company keeps from them", async () => {
-        const html = await render({ mayRate: false, later: false, ratings: [shown({ tags: [], note: null })] })
+        const html = await render({ mayRate: false, ratings: [shown({ tags: [], note: null })] })
         expect(html).not.toContain(en.rating_tag_ON_TIME)
         // No empty list of tags, nor an empty note.
         expect(html).not.toContain("ui-rating-tag-list")
@@ -164,7 +157,7 @@ describe("the card's wiring", () => {
     it("sends everyone's at once, to the work's own rating", () => {
         expect(source).toContain("fetch(`${BASE[kind]}/${workId}/rating`")
         expect(source).toContain("ratings: people.map((p, i) => ({ userId: p.id, points: current[i].points, tags: current[i].tags, note: current[i].note }))")
-        expect(source).toContain("fetch(`${BASE[kind]}/${workId}/rating/later`")
+        expect(source).not.toContain("/rating/later")
     })
 
     it("asks in place before sending, and only once it's ready", () => {
@@ -176,13 +169,14 @@ describe("the card's wiring", () => {
         expect(source).toContain("autoFocus={backFromAsking}")
     })
 
-    it("folds again on Rate later after Rate now: what Rate now opened is let go once it's saved (review on PR 457)", () => {
-        expect(source).toContain("<RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />")
-        expect(source).toMatch(/if \(!res\.ok\) \{ await refused\(res\); return \}\s*onLater\?\.\(\)\s*router\.refresh\(\)/)
+    it("shows the card whenever they may rate it: nothing folds it away (§7.56)", () => {
+        expect(source).toContain("{page.mayRate && <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} />}")
+        expect(source).not.toContain("LaterNote")
+        expect(source).not.toContain("onLater")
     })
 
     it("draws the page again once sent, or refused as changed", () => {
         expect(source).toContain("if (reload) router.refresh()")
-        expect(source.match(/router\.refresh\(\)/g)?.length).toBeGreaterThanOrEqual(3)
+        expect(source.match(/router\.refresh\(\)/g)?.length).toBeGreaterThanOrEqual(2)
     })
 })
