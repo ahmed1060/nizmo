@@ -889,6 +889,10 @@ These are built once, in the building-blocks PR, and every page uses them
   - a table wider than its panel scrolls sideways inside it, and the
     panel keeps its rounded corners, so the end columns are never cut off;
   - the pager is in the panel's footer, with the count on the start side.
+  - the pager's dots where pages are skipped, and on a phone its "Page 2
+    of 9", open a small box to type a page's number: Enter or Go goes
+    there, Escape or leaving the box puts the dots back, and a number
+    outside the pages marks the box and says the range.
 - **Cards on phones:**
   - the title and status badge on the first line;
   - one line for each piece of detail, each with its icon;
