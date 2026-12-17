@@ -49,6 +49,22 @@ export interface RatingDraft {
     points: number | null
     tags: string[]
     note: string
+    /** Excluded from rating (§7.57): sent as 0 of 0, whatever was picked before. */
+    excluded?: boolean
+}
+
+/**
+ * The draft once Exclude rating, or Undo exclusion, is pressed: excluded, the
+ * points, tags and note picked are let go, so undoing starts the person
+ * afresh, not yet rated.
+ */
+export function toggleExcluded(draft: RatingDraft): RatingDraft {
+    return draft.excluded ? { points: null, tags: [], note: "" } : { points: null, tags: [], note: "", excluded: true }
+}
+
+/** Whether this person is done on the card: rated, or excluded from rating. */
+export function draftDone(draft: RatingDraft): boolean {
+    return !!draft.excluded || draft.points !== null
 }
 
 /**
@@ -73,6 +89,7 @@ export function draftsFor(people: { id: string }[], drafts: Record<string, Ratin
 
 export function ratingsReady(drafts: RatingDraft[]): boolean {
     return drafts.length > 0 && drafts.every(d => {
+        if (d.excluded) return true
         const note = d.note.trim()
         return d.points !== null && (!noteNeeded(d.points) || note.length > 0) && note.length <= NOTE_MAX
     })
@@ -101,6 +118,8 @@ export interface PersonRating {
     points: number
     tags: string[]
     note: string | null
+    /** Excluded from rating (§7.57): 0 of 0, no tags, no note, not in their performance. */
+    excluded?: boolean
 }
 
 /** One rating as its work's page shows it. */
@@ -128,7 +147,9 @@ export type RatingRefusal = "RATINGS_NOT_EVERYONE" | "RATING_POINTS_INVALID" | "
  * The ratings sent for the people on a piece of work, checked: one for each
  * of them, no one else and nobody twice; whole points from 1 to 10; tags that
  * go with the points, each once; and a note where the points need one. The
- * note comes back trimmed, none where nothing's written.
+ * note comes back trimmed, none where nothing's written. One sent with
+ * `excluded: true` is excluded from rating (§7.57): kept as 0 of 0, with no
+ * tags and no note, whatever else was sent with it.
  */
 export function checkRatings(on: string[], sent: unknown): { ok: true; ratings: PersonRating[] } | { ok: false; code: RatingRefusal } {
     if (!Array.isArray(sent) || sent.length !== on.length) return { ok: false, code: "RATINGS_NOT_EVERYONE" }
@@ -136,6 +157,10 @@ export function checkRatings(on: string[], sent: unknown): { ok: true; ratings: 
     if (new Set(ids).size !== on.length || !ids.every(id => typeof id === "string" && on.includes(id))) return { ok: false, code: "RATINGS_NOT_EVERYONE" }
     const ratings: PersonRating[] = []
     for (const r of sent as Record<string, unknown>[]) {
+        if (r.excluded === true) {
+            ratings.push({ userId: r.userId as string, points: 0, tags: [], note: null, excluded: true })
+            continue
+        }
         const points = r.points
         if (typeof points !== "number" || !Number.isInteger(points) || points < 1 || points > 10) return { ok: false, code: "RATING_POINTS_INVALID" }
         const tags = r.tags

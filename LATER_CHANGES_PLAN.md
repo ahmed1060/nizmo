@@ -4811,6 +4811,35 @@ obligation's page.
   change with a migration.
 - **Not touched:** the company's Rating optional settings (§7.36).
 
+### 7.57 Excluding someone's work from rating (Approved, 14 December)
+
+The owner approved the mockup "Nizmo: استبعاد التقييم" on 14 December, after
+its reason field and its Rate later button were taken out, and asked for it
+to be built.
+
+- **On the rating card.** Under each person's scale there's an Exclude rating
+  button, with a line saying it's for work that shouldn't count for them.
+  Pressed, their score reads 0 / 0 with an Excluded badge, the 1 to 10 scale
+  is greyed out and can't be used, tags and the note are hidden, and the line
+  says it's recorded as 0 of 0 and doesn't count in their performance. The
+  same button then reads Undo exclusion and puts the scale back, empty. There
+  is no reason field. An excluded person counts as rated for Save ratings.
+- **Kept.** `WorkRating.excluded` (migration
+  `20270328000000_work_rating_excluded`). An excluded rating is kept as 0
+  points with no tags and no note; the table's checks allow 0 only when
+  excluded, and nothing else with it. Nothing is added to the person's
+  points.
+- **Shown after.** The work's page shows the person at 0 / 0 with a hatched
+  bar, the Excluded badge, "Doesn't count in [name]'s performance." and who
+  excluded it and when. The person is told their work was excluded from
+  rating and doesn't count in their performance.
+- **Performance.** Excluded ratings are left out of the appraisal score, the
+  month on Home, the employees list sorted by performance and Home's top 3,
+  both from the points and from the count. The appraisal card says how many
+  were excluded, and the latest work lists one as "Rating excluded · 0 / 0".
+- **Not changed.** The company's "Rating is optional" setting, and the Tasks
+  list, which shows no scores.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6194,3 +6223,4 @@ obligation's page.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
 - **2026-12-14:** §7.50 follow-up (the owner asked, on a call): Fees and Expected cost start empty in Create task and in the task request form, the asker's and the reviewer's, with 0 only as a grey placeholder, so a number is typed without clearing a 0. A request keeps an empty amount empty while it waits and if it's rejected; a real 0 is written when it's approved, and when a task is created with the box left empty. Editing a task still doesn't change either amount.
 - **2026-12-14:** §7.56 decided (the owner asked on the timeline): Rate later goes from the rating card, so work left unrated stays Awaiting rating until it's rated. Reminders already asked for are still sent once; the Rating optional setting is unchanged.
+- **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.

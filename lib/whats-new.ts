@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-14",
+        en: "When rating finished work, someone's part can now be excluded from rating. It's recorded as 0 of 0, doesn't count in their performance, and they're told. Undo exclusion puts the scale back before the ratings are saved.",
+        ar: "عند تقييم عمل منتهٍ يمكن الآن استبعاد تقييم أي شخص عليه. يُسجَّل ٠ من ٠ ولا يدخل في حساب الأداء، ويُرسل إشعار بذلك. وزر «التراجع عن الاستبعاد» يعيد سلّم التقييم قبل حفظ التقييمات.",
+    },
+    {
+        on: "2026-12-14",
         en: "Submission progress on a task or obligation shared by several people now shows a bar with how many have submitted, each person's note, and why someone was asked to resubmit. Request resubmission shows when each person submitted and who is already asked, and its button names who will be asked. When several people share the work, each one sees Hand in your part.",
         ar: "تعرض حالة التسليم في المهمة أو الالتزام المشترك بين أكثر من شخص شريطًا بعدد من سلّموا، وملاحظة كل شخص، وسبب طلب إعادة التسليم. ويعرض طلب إعادة التسليم وقت تسليم كل شخص ومن سبق أن طُلبت منهم الإعادة، ويذكر الزر الأشخاص الذين سيُطلب منهم. وعند اشتراك أكثر من شخص في العمل يظهر لكل منهم «تسليم الجزء الخاص بك».",
     },

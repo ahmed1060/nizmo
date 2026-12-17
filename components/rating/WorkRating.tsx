@@ -2,15 +2,16 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ProhibitIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, Field, PageNote, TextArea } from '@/components/ui'
+import { Button, Card, Field, PageNote, StatusBadge, TextArea } from '@/components/ui'
 import SafeDate from '@/components/SafeDate'
 import { fill } from '@/components/attendance-calendar/fill'
 import { apiErrorText } from '@/lib/api-error-text'
 import { nameIn, personName, type PersonNames } from '@/lib/names'
 import { countOf } from '@/lib/plural'
-import { NOTE_MAX, draftsFor, noteNeeded, pickPoints, ratingRefused, ratingsReady, ratingWord, tagsFor, GOOD_FROM, type RatingDraft, type RatingPage, type ShownRating } from '@/lib/rating'
+import { NOTE_MAX, draftDone, draftsFor, noteNeeded, pickPoints, ratingRefused, ratingsReady, ratingWord, tagsFor, toggleExcluded, GOOD_FROM, type RatingDraft, type RatingPage, type ShownRating } from '@/lib/rating'
 import type { TranslationKey } from '@/lib/translations'
 import { handedInLate } from '@/lib/deadline-extension'
 import { RatingSegments } from './RatingSegments'
@@ -77,9 +78,12 @@ function RatingCard({ kind, workId, people, handedIn, completed }: {
     const current = draftsFor(people, drafts)
     const draftOf = (id: string) => current[people.findIndex(p => p.id === id)]
     const set = (id: string, next: Partial<RatingDraft>) => setDrafts(d => ({ ...d, [id]: { ...draftOf(id), ...next } }))
+    // Exclude rating, or Undo exclusion (§7.57): the draft replaced whole, so undoing starts afresh.
+    const exclude = (id: string) => setDrafts(d => ({ ...d, [id]: toggleExcluded(draftOf(id)) }))
     // Its words around when it was handed in, and its deadline.
     const late = t('rating_handed_in_late').split(/\{date\}|\{deadline\}/)
-    const rated = current.filter(d => d.points !== null).length
+    // Excluded counts as done, as the mockup's "2 of 2 rated" does (§7.57).
+    const rated = current.filter(draftDone).length
     const ready = ratingsReady(current)
 
     const refused = async (res: Response) => {
@@ -97,7 +101,9 @@ function RatingCard({ kind, workId, people, handedIn, completed }: {
             const res = await fetch(`${BASE[kind]}/${workId}/rating`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ratings: people.map((p, i) => ({ userId: p.id, points: current[i].points, tags: current[i].tags, note: current[i].note })) }),
+                body: JSON.stringify({ ratings: people.map((p, i) => current[i].excluded
+                    ? { userId: p.id, excluded: true }
+                    : { userId: p.id, points: current[i].points, tags: current[i].tags, note: current[i].note }) }),
             })
             if (!res.ok) { setConfirming(false); await refused(res); return }
             showToast(t(kind === 'TASK' ? 'rating_sent_task' : 'rating_sent_obligation'), 'success')
@@ -128,6 +134,7 @@ function RatingCard({ kind, workId, people, handedIn, completed }: {
                         }}
                         onTags={tags => set(p.id, { tags })}
                         onNote={note => { set(p.id, { note }); setConfirming(false) }}
+                        onExclude={() => { exclude(p.id); setConfirming(false) }}
                     />
                 ))}
             </ul>
@@ -154,30 +161,38 @@ function RatingCard({ kind, workId, people, handedIn, completed }: {
     )
 }
 
-/** One person: the scale, then the tags for the points picked, then the note. Exported for its test. */
-export function PersonRating({ person, draft, disabled, onPoints, onTags, onNote }: {
+/**
+ * One person: the scale, then the tags for the points picked, then the note,
+ * then Exclude rating (§7.57). Excluded, they're 0 of 0 with its badge, the
+ * scale is locked, and there are no tags or note to give. Exported for its test.
+ */
+export function PersonRating({ person, draft, disabled, onPoints, onTags, onNote, onExclude }: {
     person: Person
     draft: RatingDraft
     disabled: boolean
     onPoints: (points: number) => void
     onTags: (tags: string[]) => void
     onNote: (note: string) => void
+    onExclude: () => void
 }) {
     const { t, locale } = useLanguage()
     const name = personName(person, locale)
     const first = nameIn(locale, { en: person.firstName, ar: person.firstNameAr }) || name
-    const points = draft.points
+    const excluded = !!draft.excluded
+    const points = excluded ? null : draft.points
     const needed = points !== null && noteNeeded(points)
     const group = `rating-${person.id}`
     return (
         <li className="ui-rating-person">
             <div className="ui-rating-head">
                 <strong><bdi>{name}</bdi></strong>
-                {points !== null
-                    ? <Score points={points} />
-                    : <span className="ui-hint">{t('rating_not_rated_yet')}</span>}
+                {excluded
+                    ? <Excluded />
+                    : points !== null
+                        ? <Score points={points} />
+                        : <span className="ui-hint">{t('rating_not_rated_yet')}</span>}
             </div>
-            <fieldset className="ui-rating-scale" disabled={disabled}>
+            <fieldset className="ui-rating-scale" disabled={disabled || excluded} data-excluded={excluded ? '' : undefined}>
                 <legend className="ui-visually-hidden">{fill(t('rating_scale_legend'), { name: <bdi>{name}</bdi> })}</legend>
                 <div className="ui-rating-steps">
                     {SCALE.map(n => (
@@ -209,11 +224,32 @@ export function PersonRating({ person, draft, disabled, onPoints, onTags, onNote
                     </div>
                 </fieldset>
             )}
-            <Field label={fill(t('rating_note_label'), { name: <bdi>{first}</bdi> })} hint={t(needed ? 'rating_note_needed' : 'rating_note_optional')}>{p => (
-                <TextArea {...p} name={`${group}-note`} rows={2} maxLength={NOTE_MAX} disabled={disabled} required={needed}
-                    placeholder={t('rating_note_placeholder')} value={draft.note} onChange={e => onNote(e.target.value)} />
-            )}</Field>
+            {!excluded && (
+                <Field label={fill(t('rating_note_label'), { name: <bdi>{first}</bdi> })} hint={t(needed ? 'rating_note_needed' : 'rating_note_optional')}>{p => (
+                    <TextArea {...p} name={`${group}-note`} rows={2} maxLength={NOTE_MAX} disabled={disabled} required={needed}
+                        placeholder={t('rating_note_placeholder')} value={draft.note} onChange={e => onNote(e.target.value)} />
+                )}</Field>
+            )}
+            {/* Exclude rating (§7.57): 0 of 0, out of their performance; no reason asked. */}
+            <div className="ui-rating-exclude">
+                <Button icon={ProhibitIcon} aria-pressed={excluded} disabled={disabled} onClick={onExclude}>
+                    {t(excluded ? 'rating_exclude_undo' : 'rating_exclude')}
+                </Button>
+                <span className="ui-hint">{fill(t(excluded ? 'rating_excluded_hint' : 'rating_exclude_hint'), { name: <bdi>{first}</bdi> })}</span>
+            </div>
         </li>
+    )
+}
+
+/** Excluded from rating (§7.57): "0 / 0", muted, with its badge. */
+function Excluded() {
+    const { t, locale } = useLanguage()
+    return (
+        <span className="ui-rating-score" data-excluded="">
+            <span className="ui-rating-points">{num(0, locale)}</span>
+            <span className="ui-rating-of">{t('rating_excluded_of')}</span>
+            <StatusBadge tone="neutral">{t('rating_excluded_badge')}</StatusBadge>
+        </span>
     )
 }
 
@@ -239,6 +275,31 @@ function RatingsCard({ people, ratings }: { people: Person[]; ratings: ShownRati
                 {ratings.map(r => {
                     const person = byId.get(r.userId)
                     const date = <SafeDate date={r.createdAt} format="short" showTime={false} locale={locale} />
+                    // Excluded from rating (§7.57): 0 of 0, a hatched bar and its badge, and that it doesn't count.
+                    if (r.excluded) {
+                        const first = person ? nameIn(locale, { en: person.firstName, ar: person.firstNameAr }) || personName(person, locale) : ''
+                        return (
+                            <li key={r.userId} className="ui-rating-person">
+                                <div className="ui-rating-head">
+                                    {person && <strong><bdi>{personName(person, locale)}</bdi></strong>}
+                                    <span className="ui-rating-score" data-excluded="">
+                                        <span className="ui-rating-points">{num(0, locale)}</span>
+                                        <span className="ui-rating-of">{t('rating_excluded_of')}</span>
+                                    </span>
+                                </div>
+                                <div className="ui-rating-shown">
+                                    <span className="ui-rating-segments-excluded" aria-hidden="true" />
+                                    <StatusBadge tone="neutral">{t('rating_excluded_badge')}</StatusBadge>
+                                </div>
+                                {first && <p className="ui-prose">{fill(t('rating_excluded_not_counted'), { name: <bdi>{first}</bdi> })}</p>}
+                                <p className="ui-hint">
+                                    {r.ratedBy
+                                        ? fill(t('rating_excluded_by'), { name: <bdi>{personName(r.ratedBy, locale)}</bdi>, date })
+                                        : fill(t('rating_excluded_on'), { date })}
+                                </p>
+                            </li>
+                        )
+                    }
                     return (
                         <li key={r.userId} className="ui-rating-person">
                             <div className="ui-rating-head">

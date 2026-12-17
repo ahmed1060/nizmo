@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [550],
+        en: "Excluding someone's work from rating (§7.57), built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no tags, no note and no reason, nothing added to their points, and left out of the appraisal, Home's month, the performance sort and the top 3. A migration (20270328000000_work_rating_excluded) adds WorkRating.excluded and lets the table's checks take 0 points only when excluded.",
+        ar: "استبعاد تقييم عمل شخص (§٧٫٥٧) وفق التصميم المعتمد: زر «استبعاد التقييم» لكل شخص في بطاقة التقييم، ويُحفظ ٠ من ٠ دون وسوم أو ملاحظة أو سبب، ولا يُضاف شيء إلى نقاطه، ولا يدخل في تقييم الأداء ولا في شهر الصفحة الرئيسية ولا في ترتيب الأداء ولا في أفضل ثلاثة. ويضيف ترحيلٌ جديد حقلًا للاستبعاد في تقييمات العمل، ويجعل قيود الجدول تقبل ٠ نقاط فقط عند الاستبعاد.",
+    },
+    {
+        on: "2026-12-14",
         prs: [546],
         en: "Individual hand-ins (\u00a77.52) and nested tasks (\u00a77.53) built to the approved mockup (canvas N9tvb9q6XEB2LELjQ19Cuc): the progress card's count, bar and notes; a resubmission round now keeps askedAt and its reason in assigneeHandIns (no migration, JSON only); the resubmission dialog lists already-asked people and names who is asked; Hand in your part where several people share the work; an opened nested task sits on the page colour. No permission change.",
         ar: "التسليم الفردي (§٧٫٥٢) والمهام المرتبطة (§٧٫٥٣) بُنيت وفق التصميم المعتمد: عدد التسليمات وشريطها والملاحظات في بطاقة حالة التسليم؛ وتحفظ جولة إعادة التسليم الآن وقت الطلب وسببه داخل بيانات التسليم دون ترحيل؛ ويعرض مربع طلب إعادة التسليم من سبق أن طُلبت منهم الإعادة ويذكر الأشخاص الذين سيُطلب منهم؛ وتظهر «تسليم الجزء الخاص بك» عند اشتراك أكثر من شخص؛ وتظهر المهمة المفتوحة في صفحة المهام المرتبطة على لون الصفحة. لا تغيير في الصلاحيات.",

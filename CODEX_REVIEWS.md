@@ -43,7 +43,7 @@ counts as reviewed only once Codex has reviewed it, or a later commit
 
 ## Waiting for Codex
 
-Nothing is waiting: every open and merged PR has been reviewed.
+- #550 (§7.57, excluding someone's work from rating): opened on 14 December while Codex's quota was used up; not reviewed yet.
 
 ## Reviewed
 
