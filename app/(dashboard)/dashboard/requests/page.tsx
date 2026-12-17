@@ -15,7 +15,7 @@ import { DayOffService } from "@/lib/services/day-off.service"
 import AccessDenied from "@/components/AccessDenied"
 import { REQUEST_KINDS, requestFeed, tabsFor, type RequestKind, type RequestsShow, type RequestsTab, type Viewer } from "@/lib/requests/feed"
 import RequestsClient from "./RequestsClient"
-import { TaskRequestService, mayAskForTask } from "@/lib/services/task-request.service"
+import { mayAskForTask } from "@/lib/services/task-request.service"
 import { permissionAllowance } from "@/lib/attendance/permission-left"
 
 /**
@@ -126,7 +126,7 @@ export default async function RequestsPage(props: { searchParams: Promise<Record
 
     return (
         <RequestsClient
-            mayAskTask={mayAskForTask(viewer)} showTaskRequests={TaskRequestService.mayOpen(viewer)}
+            mayAskTask={mayAskForTask(viewer)}
             rows={feed.rows} total={feed.total} page={page} totalPages={feed.totalPages} kinds={feed.kinds}
             tabs={tabs} tab={tab} show={show} superAdmin={superAdmin} dayOffAsk={dayOffAsk} credit={credit}
             mayAskAttendance={mayAskAttendance} attendanceToday={attendanceToday} allowance={allowance} mayAskMission={mayAskMission} missionDays={missionDays} mayAskAdvance={mayAskAdvance}
