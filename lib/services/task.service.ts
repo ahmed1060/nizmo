@@ -1501,6 +1501,11 @@ export class TaskService {
                 // task shared with someone outside a team payer's team, that
                 // person's payment is not theirs to record.
                 if (!can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId })) throw new Error("OUTSIDE_TEAM")
+            } else if (![...task.assignees, ...task.formerAssignees].every(member => can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId }))) {
+                // The whole task pays everyone on it, and those moved off it:
+                // each must be within the payer's scope too, or a team payer
+                // would settle shares that aren't theirs to record.
+                throw new Error("OUTSIDE_TEAM")
             }
 
             const reimbursements = await tx.expense.findMany({

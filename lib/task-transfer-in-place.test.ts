@@ -155,6 +155,11 @@ describe("someone taken off, still on its record", () => {
         expect(edit).toContain("if (back.length > 0) updateData.formerAssignees = { disconnect: back.map(person => ({ id: person.id })) }")
     })
 
+    // Codex on PR 561: a former team's payer could pay the whole task, the new team's shares too.
+    it("lets a team payer pay the whole task only when everyone on it is theirs", () => {
+        expect(tasks).toContain('} else if (![...task.assignees, ...task.formerAssignees].every(member => can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId }))) {')
+    })
+
     // Codex on PR 561: their costs left their own costs history.
     it("keeps the task in their costs history", () => {
         const users = source("lib/services/user.service.ts")
