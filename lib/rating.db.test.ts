@@ -892,6 +892,16 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect(await sweepRatingsWaiting(new Date(Date.now() + 10 * REMIND_AFTER_MS))).toBe(0)
         })
 
+        it("whoever was already reminded, as by Rate later, isn't told again", async () => {
+            const { sweepRatingsWaiting, REMIND_AFTER_MS } = await import("@/lib/services/work-notices")
+            await task("asked-later", ["e2"], { status: "AWAITING_RATING", ratingDue: true })
+            await prisma.notification.create({ data: { userId: "a1", type: "TASK_RATING_REMINDER", relatedId: "asked-later", message: "reminder" } })
+            await sweepRatingsWaiting()
+            await sweepRatingsWaiting(new Date(Date.now() + 3 * REMIND_AFTER_MS))
+            expect((await notices("asked-later", "TASK_RATING_WAITING")).map(n => n.userId)).toEqual(["t1"])
+            expect((await notices("asked-later", "TASK_RATING_REMINDER")).map(n => n.userId)).toEqual(["a1", "t1"])
+        })
+
         it("an account removed isn't told", async () => {
             await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 't1'`)
             try {

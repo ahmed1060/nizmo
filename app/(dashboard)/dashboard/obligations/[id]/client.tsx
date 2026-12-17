@@ -36,6 +36,7 @@ import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend, redoDaysO
 import RedoDays from '@/components/obligations/RedoDays'
 import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
+import { RATING_ANCHOR } from '@/lib/notice-target'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 const FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -458,8 +459,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {editNote && <p className="ui-hint" role="status">{t(editNote === 'closed' ? 'obligation_edit_closed' : 'obligation_edit_changed')}</p>}
-            {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, RATING_CARD). */}
-            <div id="rating" className="ui-rating-anchor">
+            {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, ratingCard). */}
+            <div id={`${RATING_ANCHOR}${obligation.id}`} className="ui-rating-anchor">
                 <WorkRating kind="OBLIGATION" workId={obligation.id} people={obligation.assignees ?? []} page={rating} handedIn={{ at: obligation.handedInAt ?? null, deadline: obligation.deadline }} />
             </div>
 

@@ -163,8 +163,10 @@ export async function sweepRatingsWaiting(now = new Date(), db: PrismaClient = p
         for (const work of works) {
             for (const userId of await ratersOf(db, kind, work, cache)) {
                 const h = history.get(`${userId}|${work.id}`)
-                if (!h?.waiting) rows.push(waitingRow(kind, work, userId, false))
-                else if (now.getTime() - h.waiting.getTime() >= REMIND_AFTER_MS && !(h.reminded && h.reminded > h.waiting)) {
+                // A reminder already sent, as Rate later's, means they've been
+                // told: no waiting notice after it, and no second reminder.
+                if (!h) rows.push(waitingRow(kind, work, userId, false))
+                else if (h.waiting && now.getTime() - h.waiting.getTime() >= REMIND_AFTER_MS && !(h.reminded && h.reminded > h.waiting)) {
                     rows.push(waitingRow(kind, work, userId, true))
                 }
             }

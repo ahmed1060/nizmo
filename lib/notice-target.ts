@@ -10,8 +10,13 @@ export type NoticeForTarget = {
     userId: string | null
 }
 
-/** Where a task's or an obligation's page has its rating card: the anchor the page puts round it. */
-export const RATING_CARD = "#rating"
+/**
+ * Where a task's or an obligation's page has its rating card: the anchor the
+ * page puts round it, named by the work, as a nested task's page shows every
+ * task of its group, each with its own card.
+ */
+export const RATING_ANCHOR = "rating-"
+export const ratingCard = (id: string) => `#${RATING_ANCHOR}${id}`
 
 /**
  * A notice about a rating: given, excluded, completed without one, waiting
@@ -49,13 +54,13 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type === "TASK_DELETED") return null
     // Its own page, not the list: the list shows ten at a time, active ones
     // first, so a finished task was rarely on the page shown and nothing was
-    // picked out. A rating notice lands on the rating card (#rating), as an
+    // picked out. A rating notice lands on that task's rating card, as an
     // obligation's does.
-    if (type.includes("TASK")) return `/dashboard/tasks/${id}${aboutRating(type) ? RATING_CARD : ""}`
+    if (type.includes("TASK")) return `/dashboard/tasks/${id}${aboutRating(type) ? ratingCard(id) : ""}`
     // Taken off one, it's no longer theirs to open (LATER_CHANGES_PLAN.md §7.33, 33a).
     if (type === "OBLIGATION_REMOVED") return null
     // Its own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
-    if (type.includes("OBLIGATION")) return `/dashboard/obligations/${id}${aboutRating(type) ? RATING_CARD : ""}`
+    if (type.includes("OBLIGATION")) return `/dashboard/obligations/${id}${aboutRating(type) ? ratingCard(id) : ""}`
     // A request for more time, asked for or decided: on the Requests page (LATER_CHANGES_PLAN.md §7.34, 34b-1).
     if (type.startsWith("MORE_TIME")) return `/dashboard/requests?kind=moreTime&highlight=${id}`
     // On the one Requests page (UI_PLAN.md §2.3, part 2d).

@@ -67,15 +67,20 @@ describe("where a notification leads", () => {
 
     it("is the work's rating card, for one about its rating", async () => {
         for (const type of ["TASK_RATED", "TASK_RATING_WAITING", "TASK_RATING_REMINDER", "TASK_COMPLETED_UNRATED"]) {
-            expect(await target({ type, relatedId: "t1" }), type).toBe("/dashboard/tasks/t1#rating")
+            expect(await target({ type, relatedId: "t1" }), type).toBe("/dashboard/tasks/t1#rating-t1")
         }
         for (const type of ["OBLIGATION_RATED", "OBLIGATION_RATING_WAITING", "OBLIGATION_RATING_REMINDER", "OBLIGATION_COMPLETED_UNRATED"]) {
-            expect(await target({ type, relatedId: "o1" }), type).toBe("/dashboard/obligations/o1#rating")
+            expect(await target({ type, relatedId: "o1" }), type).toBe("/dashboard/obligations/o1#rating-o1")
         }
-        const { RATING_CARD } = await import("@/lib/notice-target")
-        for (const page of ["tasks", "obligations"]) {
-            expect(readFileSync(`app/(dashboard)/dashboard/${page}/[id]/client.tsx`, "utf8"), page).toContain(`id="${RATING_CARD.slice(1)}"`)
+        // Each card's anchor is named by its work, as a nested task's page
+        // shows every task of the group; and the task a notice names opens,
+        // though approved or waiting for its rating keeps it folded.
+        for (const [page, work] of [["tasks", "task"], ["obligations", "obligation"]]) {
+            expect(readFileSync(`app/(dashboard)/dashboard/${page}/[id]/client.tsx`, "utf8"), page).toContain("id={`${RATING_ANCHOR}${" + work + ".id}`}")
         }
+        const group = readFileSync("app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage.tsx", "utf8")
+        expect(group).toContain("choice.open : task.id === rated || !isApproved(task.status)")
+        expect(group).toContain("scrollIntoView")
     })
 
     it("is the page an attendance notice names, before the other requests'", async () => {
