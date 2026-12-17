@@ -80,6 +80,8 @@ describe("employee appraisal", () => {
             ])
             const many = Array.from({ length: 8 }, (_, i) => ({ id: `r${i}`, title: "x", points: 5, at: day(i + 1) }))
             expect(latestWork(many, [])).toHaveLength(5)
+            // Excluded from rating (§7.57) shows as such, not as 0 out of 10.
+            expect(latestWork([{ id: "r9", title: "Audit", points: 0, at: day(4), excluded: true }], [])).toEqual([{ id: "r9", title: "Audit", points: 0, excluded: true }])
         })
 
         it("numbers Home's top performers, links to everyone's scores, and says who is ranked", () => {

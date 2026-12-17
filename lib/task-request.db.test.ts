@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { encodeGrants, type Grants } from "./permissions/grants"
 import { resolveBundles, serializeAccess } from "./features/bundles"
-import { taskRequestDecision, taskRequestFields } from "./task-request-values"
+import { taskReferenceAmountText, taskReferenceAmountValue, taskRequestDecision, taskRequestFields } from "./task-request-values"
 
 const maintenanceUrl = process.env.ROLES_TEST_DATABASE_URL
 const employee = (id: string, grants: Grants, companyId = "c1") => ({
@@ -21,14 +21,22 @@ const fields = {
 }
 
 describe("task request values", () => {
-    it("defaults both amounts and accepts only nonnegative EGP amounts with at most two decimal places", () => {
+    it("leaves both amounts empty by default and accepts only nonnegative EGP amounts with at most two decimal places", () => {
         const task = { title: fields.title, description: fields.description }
-        expect(taskRequestFields.parse(task)).toMatchObject({ fees: 0, expectedCost: 0 })
+        expect(taskRequestFields.parse(task)).toMatchObject({ fees: null, expectedCost: null })
+        expect(taskRequestFields.parse({ ...task, fees: null, expectedCost: 0 })).toMatchObject({ fees: null, expectedCost: 0 })
         expect(taskRequestFields.safeParse({ ...task, fees: 15.29 }).success).toBe(true)
         for (const fees of [-1, 15.291, 10_000_000_000]) {
             expect(taskRequestFields.safeParse({ ...task, fees }).success).toBe(false)
         }
         expect(taskRequestDecision.safeParse({ ...task, decision: "REJECTED", reason: " " }).success).toBe(false)
+    })
+
+    it("shows an empty box, with 0 only as the placeholder, for no amount or 0, and reads an empty box as no amount", () => {
+        expect([taskReferenceAmountText(null), taskReferenceAmountText(undefined), taskReferenceAmountText(0)]).toEqual(["", "", ""])
+        expect(taskReferenceAmountText(1500.5)).toBe("1500.5")
+        expect([taskReferenceAmountValue(""), taskReferenceAmountValue("  ")]).toEqual([null, null])
+        expect([taskReferenceAmountValue("0"), taskReferenceAmountValue("250.75")]).toEqual([0, 250.75])
     })
 })
 
@@ -92,14 +100,33 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(await requests.clients(requester, "c1")).toEqual([{ id: "client-own", name: "Atlas", nameAr: null }])
         await expect(requests.submit(requester, { ...fields, clientId: "client-peer" })).rejects.toThrow("TASK_REQUEST_CLIENT")
         await expect(requests.submit({ ...requester, grants: null }, fields)).rejects.toThrow("ACCESS_DENIED")
+        // The team leader's role reviews their team's requests, as the reviewer's session says (§7.55).
+        await prisma.roleGrant.create({ data: {
+            permission: "task_requests.approve", scope: "TEAM",
+            role: { connect: { id: (await prisma.user.findUniqueOrThrow({ where: { id: "leader" }, select: { roleId: true } })).roleId! } },
+        } })
         const { id } = await requests.submit(requester, fields)
-        expect((await requests.list(reviewer, "waiting", 1, 20)).rows.map(r => r.id)).toContain(id)
-        expect((await requests.list(outsider, "waiting", 1, 20)).rows).toEqual([])
+        expect((await requests.list(reviewer, { state: "waiting" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(outsider, { state: "waiting" }, 1, 20)).rows).toEqual([])
+        // Whoever may review it is told it's waiting: the company's Admin, and
+        // the asker's team leader. Not the asker, nor another company (§7.55).
+        const told = await prisma.notification.findMany({ where: { relatedId: id, type: "TASK_REQUEST_NEW" } })
+        expect(told.map(n => n.userId).sort()).toEqual(["creator", "leader"])
+        expect(JSON.stringify(told)).toContain("notice_task_request_new")
+        expect(await requests.waitingCount(reviewer)).toBeGreaterThan(0)
+        expect(await requests.waitingCount(outsider)).toBe(0)
+        // One list, narrowed by words and the days it was sent between.
+        expect((await requests.list(reviewer, { search: fields.title.slice(0, 5).toLowerCase() }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(reviewer, { search: "no such words" }, 1, 20)).rows).toEqual([])
+        // The asker's full name as the card shows it, first and last name together.
+        expect((await requests.list(reviewer, { search: "report one" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(reviewer, { search: "report nobody" }, 1, 20)).rows).toEqual([])
+        expect((await requests.list(reviewer, { to: "2020-01-01" }, 1, 20)).rows).toEqual([])
         expect(await requests.read(outsider, id)).toBeNull()
         expect(await requests.read(creator, id)).toBeNull()
         await requests.decide(reviewer, id, { ...fields, expectedCost: 400, decision: "APPROVED" })
         await expect(requests.decide(reviewer, id, { ...fields, expectedCost: 500, decision: "APPROVED" })).rejects.toThrow("TASK_REQUEST_DECIDED")
-        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows.map(r => r.id)).toContain(id)
         expect((await requests.read(creator, id))?.mayCreate).toBe(true)
 
         const draft = {
@@ -124,7 +151,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(read?.row.status).toBe("APPROVED")
         expect(Number(read?.row.expectedCost)).toBe(400)
         expect(read?.row.original).toMatchObject({ expectedCost: 0 })
-        expect((await requests.list(creator, "ready", 1, 20)).rows).toEqual([])
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows).toEqual([])
         const previous = await prisma.task.findUniqueOrThrow({ where: { id: "old-task" } })
         expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
 
@@ -137,17 +164,35 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
     })
 
+    it("keeps amounts left empty as empty while waiting and on rejection, and writes a real 0 only on approval", async () => {
+        const empty = { title: "Audit pack", description: fields.description, clientId: fields.clientId }
+        const { id } = await requests.submit(requester, taskRequestFields.parse(empty))
+        const waiting = await requests.read(reviewer, id)
+        expect([waiting?.row.fees, waiting?.row.expectedCost]).toEqual([null, null])
+        expect((await requests.list(reviewer, { state: "waiting" }, 1, 20)).rows.find(r => r.id === id)).toMatchObject({ fees: null, expectedCost: null })
+        await requests.decide(reviewer, id, { ...taskRequestFields.parse({ ...empty, expectedCost: 300 }), decision: "APPROVED" })
+        const approved = await requests.read(creator, id)
+        expect([Number(approved?.row.fees), Number(approved?.row.expectedCost)]).toEqual([0, 300])
+        expect(approved?.row.fees).not.toBeNull()
+        expect(approved?.row.original).toMatchObject({ fees: null, expectedCost: null })
+
+        const rejected = await requests.submit(requester, taskRequestFields.parse({ ...empty, title: "Audit pack two" }))
+        await requests.decide(reviewer, rejected.id, { ...taskRequestFields.parse({ ...empty, title: "Audit pack two" }), decision: "REJECTED", reason: "Not ours" })
+        const read = await requests.read(requester, rejected.id)
+        expect([read?.row.fees, read?.row.expectedCost]).toEqual([null, null])
+    })
+
     it("closes an approved request as not created, with a reason, and no task can be made from it after", async () => {
         const { id } = await requests.submit(requester, { ...fields, title: "Annual return" })
         await expect(closeTaskRequest(creator, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
         await requests.decide(reviewer, id, { ...fields, title: "Annual return", decision: "APPROVED" })
-        expect((await requests.list(creator, "ready", 1, 20)).counts.ready).toBeGreaterThan(0)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).counts.ready).toBeGreaterThan(0)
         await expect(closeTaskRequest(requester, id, "Not needed")).rejects.toThrow("TASK_REQUEST_NOT_FOUND")
         await closeTaskRequest(creator, id, "The client filed it themselves")
         await expect(closeTaskRequest(creator, id, "Again")).rejects.toThrow("TASK_REQUEST_CLOSED")
-        expect((await requests.list(creator, "ready", 1, 20)).rows.map(r => r.id)).not.toContain(id)
-        expect((await requests.list(creator, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
-        expect((await requests.list(requester, "not_created", 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(creator, { state: "ready" }, 1, 20)).rows.map(r => r.id)).not.toContain(id)
+        expect((await requests.list(creator, { state: "not_created" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(requester, { state: "not_created" }, 1, 20)).rows.map(r => r.id)).toContain(id)
         const read = await requests.read(creator, id)
         expect(read?.mayCreate).toBe(false)
         expect(read?.row.closeReason).toBe("The client filed it themselves")

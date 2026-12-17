@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { InfoIcon, TrayIcon } from "@phosphor-icons/react/ssr"
-import { Button, ButtonLink, Card, Details, EmptyState, Field, FormNote, Page, PageHeader, Row, Rows, Section, Select, StatusBadge, TabLinks, TextArea, TextInput } from "@/components/ui"
+import { CircleHalfIcon, InfoIcon, TrayIcon } from "@phosphor-icons/react/ssr"
+import { Button, ButtonLink, Card, Details, EmptyState, Field, FilterBar, FormNote, Page, PageHeader, Pager, Row, Rows, SearchInput, Section, Select, StatusBadge, TextArea, TextInput } from "@/components/ui"
+import DateRangePicker from "@/components/DateRangePicker"
+import { useListAddress, useSearchField } from "@/components/filters/useListAddress"
 import { useLive } from "@/components/LiveUpdates"
 import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
 import { useToast } from "@/context/ToastContext"
-import { dayText } from "@/lib/calendar-text"
+import { dayWithWeekday } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
-import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
 /** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
@@ -26,6 +28,8 @@ type ClientOption = { id: string; name: string; nameAr: string | null }
 type Values = TaskRequestFields & { clientName: string | null; clientNameAr: string | null }
 type TaskRequest = Values & {
     id: string; state: TaskRequestState; taskId: string | null; mayCreate: boolean; mayDecide: boolean
+    /** The day it was sent, "2026-12-17", shown with its weekday to whoever reviews it (§7.55). */
+    day: string
     requester: PersonNames; original: Values | null; rejectionReason: string | null; closeReason: string | null
 }
 
@@ -42,7 +46,8 @@ function ClientLine({ data }: { data: Pick<Values, "clientName" | "clientNameAr"
 
 function RequestRow({ row, own = false }: { row: TaskRequestRow; own?: boolean }) {
     const { t, locale } = useLanguage()
-    const day = dayText(row.day, locale)
+    // With its weekday, so a reviewer sees which day it was without counting (§7.55).
+    const day = dayWithWeekday(row.day, locale)
     const money = t("task_request_money").replace("{fees}", taskReferenceMoney(row.fees, locale))
         .replace("{cost}", taskReferenceMoney(row.expectedCost, locale))
     return <Row href={taskRequestHref(row.id)} title={row.title}
@@ -51,9 +56,9 @@ function RequestRow({ row, own = false }: { row: TaskRequestRow; own?: boolean }
         end={<StateBadge state={row.state} />} />
 }
 
-export function TaskRequestList({ state, counts, rows, page, pages, mayAsk, companyId, superAdmin = false }: {
-    state: TaskRequestState; counts: { waiting: number; ready: number }; mayAsk: boolean
-    rows: TaskRequestRow[]; page: number; pages: number; companyId?: string
+export function TaskRequestList({ filters, counts, rows, total, page, pages, mayAsk, superAdmin = false }: {
+    filters: TaskRequestFilters; counts: { waiting: number; ready: number }; mayAsk: boolean
+    rows: TaskRequestRow[]; total: number; page: number; pages: number
     /** The Super Admin's list follows the company picked in the header, as Requests does. */
     superAdmin?: boolean
 }) {
@@ -61,35 +66,54 @@ export function TaskRequestList({ state, counts, rows, page, pages, mayAsk, comp
     const router = useRouter()
     useLive("requests", () => router.refresh())
     const number = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG")
-    const href = (next: TaskRequestState, nextPage = 1) => `${BASE}?${new URLSearchParams({
-        state: next, ...(nextPage > 1 ? { page: String(nextPage) } : {}), ...(companyId ? { companyId } : {}),
-    })}`
+    // One list with a filter bar, like the other pages (§7.55, mockup
+    // 7LNsohnhmyYtoRLwpaTMjz): where it stands, the days it was sent
+    // between, and words in its title, client or who asked.
+    const { picked, listed, go } = useListAddress(BASE)
+    const { query, setQuery, clear } = useSearchField(picked.get("search") || "", go)
+    const state = picked.get("state") || ""
+    const from = picked.get("from") || ""
+    const to = picked.get("to") || ""
+    const filtersOn = (state ? 1 : 0) + (from || to ? 1 : 0)
+    const resetFilters = () => {
+        clear()
+        go({ state: "", from: "", to: "", search: "" })
+    }
     // The Super Admin's picked company, which the server reads from the address
     // (found by Codex on PR 532): a company picked in the header narrows the list.
     const { selectedCompanyId } = useCompany()
     useEffect(() => {
-        if (!superAdmin || (selectedCompanyId ?? "") === (companyId ?? "")) return
-        router.replace(`${BASE}?${new URLSearchParams({
-            state, ...(selectedCompanyId ? { companyId: selectedCompanyId } : {}),
-        })}`)
-    }, [superAdmin, selectedCompanyId, companyId, state, router])
+        if (superAdmin && (selectedCompanyId ?? "") !== (listed.get("companyId") ?? "")) go({ companyId: selectedCompanyId ?? "" })
+    }, [superAdmin, selectedCompanyId, listed, go])
+    // Only what waits on someone is counted, as the mockup shows it.
+    const stateOption = (item: TaskRequestState) => {
+        const count = item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0
+        const label = t(STATE[item].label)
+        return { value: item, label: count > 0 ? `${label} (${number.format(count)})` : label }
+    }
+    const searchLabel = t("task_requests_search")
+    const narrowed = filtersOn > 0 || !!filters.search
 
     return <Page>
         <PageHeader title={t("task_requests")} back={{ href: "/dashboard/requests", label: t("requests_tabs_label") }}
             action={mayAsk && <ButtonLink variant="primary" href={`${BASE}/new`}>{t("task_request_new")}</ButtonLink>} />
-        <TabLinks label={t("task_requests")} items={TASK_REQUEST_STATES.map(item => {
-            // Only what waits on someone is counted, as the mockup shows it.
-            const count = item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0
-            const label = t(STATE[item].label)
-            return { href: href(item), label: count > 0 ? `${label} (${number.format(count)})` : label, current: state === item }
-        })} />
-        {rows.length > 0 ? <Rows label={t(STATE[state].label)}>
+        <FilterBar
+            search={<Field label={searchLabel} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={searchLabel} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+            activeCount={filtersOn}
+            onReset={filtersOn > 0 || query ? resetFilters : undefined}
+        >
+            <Field label={t("task_requests_state_label")} hideLabel>{p => (
+                <Select {...p} icon={CircleHalfIcon} value={state} onChange={e => go({ state: e.target.value })}
+                    options={[{ value: "", label: t("task_requests_state_all") }, ...TASK_REQUEST_STATES.map(stateOption)]} />
+            )}</Field>
+            <DateRangePicker hideLabel label={t("task_requests_sent_between")} dateFrom={from} dateTo={to}
+                onChange={(nextFrom, nextTo) => go({ from: nextFrom, to: nextTo })} />
+        </FilterBar>
+        {rows.length > 0 ? <Rows label={t("task_requests")}>
             {rows.map(row => <RequestRow key={row.id} row={row} />)}
-        </Rows> : <EmptyState icon={TrayIcon} title={t("task_requests_empty")} />}
-        {pages > 1 && <div className="ui-form-actions">
-            {page > 1 && <ButtonLink href={href(state, page - 1)}>{t("task_request_previous_page")}</ButtonLink>}
-            {page < pages && <ButtonLink href={href(state, page + 1)}>{t("task_request_next_page")}</ButtonLink>}
-        </div>}
+        </Rows> : <EmptyState icon={TrayIcon} title={t(narrowed ? "task_requests_none_match" : "task_requests_empty")} />}
+        {total > 0 && <Pager page={page} pageCount={pages} onPage={p => go({ page: String(p) })}
+            summary={t("task_requests_count").replace("{count}", number.format(total))} />}
     </Page>
 }
 
@@ -112,8 +136,9 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
     const [title, setTitle] = useState(request?.title ?? "")
     const [description, setDescription] = useState(request?.description ?? "")
     const [clientId, setClientId] = useState(request?.clientId ?? "")
-    const [fees, setFees] = useState(String(request?.fees ?? 0))
-    const [expectedCost, setExpectedCost] = useState(String(request?.expectedCost ?? 0))
+    // Empty, with 0 as the placeholder, for the person asking and the reviewer.
+    const [fees, setFees] = useState(taskReferenceAmountText(request?.fees))
+    const [expectedCost, setExpectedCost] = useState(taskReferenceAmountText(request?.expectedCost))
     const [rejecting, setRejecting] = useState(false)
     const [reason, setReason] = useState("")
     const [busy, setBusy] = useState(false)
@@ -127,7 +152,7 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (busy) return
-        const data = { title, description, clientId: clientId || null, fees: Number(fees), expectedCost: Number(expectedCost) }
+        const data = { title, description, clientId: clientId || null, fees: taskReferenceAmountValue(fees), expectedCost: taskReferenceAmountValue(expectedCost) }
         const parsed = request ? taskRequestDecision.safeParse({ ...data, decision: rejecting ? "REJECTED" : "APPROVED", reason })
             : taskRequestFields.safeParse(data)
         if (!parsed.success) {
@@ -181,10 +206,10 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         <div className="ui-field-row">
             {request && client}
             <Field label={t("task_reference_fees_egp")} error={fields.fees && t("task_reference_amount_error")}>{p =>
-                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" placeholder="0" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
             }</Field>
             <Field label={t("task_reference_expected_egp")} error={fields.expectedCost && t("task_reference_amount_error")}>{p =>
-                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" placeholder="0" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
             }</Field>
         </div>
         {rejecting && <Field label={t("task_request_rejection_reason")} error={fields.reason && t("task_request_reason_required")}>{p =>
@@ -269,6 +294,8 @@ export function TaskRequestScreen({ clients, request, mine = [] }: { clients: Cl
             subtitle={!request ? t("task_request_new_hint") : deciding ? t("task_request_review_hint").replace("{name}", personName(request.requester, locale)) : request.title}
             back={{ href: BASE, label: t("task_requests") }} action={request && <StateBadge state={request.state} />} />
         <Card>
+            {/* When it was sent, with its weekday, so a reviewer sees which day it was before deciding (§7.55). */}
+            {request && <Details items={[{ label: t("requested_on"), value: dayWithWeekday(request.day, locale) }]} />}
             {!request || request.mayDecide ? <TaskRequestForm key={request?.id ?? "new"} clients={clients} request={request} />
                 : <ValueDetails data={request} />}
             {request?.rejectionReason && <Details items={[{ label: t("task_request_rejection_reason"), value: request.rejectionReason }]} />}

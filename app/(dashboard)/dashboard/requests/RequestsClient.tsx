@@ -36,7 +36,7 @@ import { advanceLine, payrollMonthName } from '@/lib/salary-advance-words'
 import { largestInstallment, moneyText } from '@/lib/salary-advance'
 import type { DayOffDays } from '@/lib/day-off-window'
 import {
-    AskMission, AskPermission, CancelMission, MISSION_KIND_LABEL, PERMISSION_TYPE_LABEL, RejectRequest, ReportMissingPunch, RevokePhone, WithdrawAttendance, clockText, decideRequest, permissionDay, punchDay, punchTime,
+    AskMission, AskPermission, CancelMission, MISSION_KIND_LABEL, PERMISSION_TYPE_LABEL, RejectRequest, ReportMissingPunch, RevokePhone, WithdrawAttendance, clockText, decideRequest, permissionDay as calendarDayText, punchDay as punchDayText, punchTime,
 } from './AttendanceDialogs'
 
 /**
@@ -59,6 +59,11 @@ const STATUS: Record<string, { tone: StatusTone; label: TranslationKey }> = {
     FLAGGED: { tone: 'waiting', label: 'status_pending' },
     ACCEPTED: { tone: 'good', label: 'requests_flagged_accepted' },
 }
+
+// Every day on the page with its weekday, so a reviewer sees which day it
+// was without counting (LATER_CHANGES_PLAN.md §7.55).
+const permissionDay = (date: string, locale: string) => calendarDayText(date, locale, true)
+const punchDay = (at: string, locale: string) => punchDayText(at, locale, true)
 
 /**
  * An approved mission cancelled by whoever decides it: not the asker's own
@@ -278,7 +283,7 @@ export default function RequestsClient({
     }
     // A day off's days are calendar days, kept at midnight UTC: read as such wherever the screen is.
     const dateLocale = locale === 'ar' ? 'ar-EG' : 'en-GB'
-    const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale, { weekday: locale === 'ar' ? 'long' : 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
     const leaveDates = (r: FeedRow) => {
         const d = r.dayOff!
         return spansDays(d.from, d.to) ? `${day(d.from)} – ${day(d.to!)}` : day(d.from)
@@ -350,7 +355,7 @@ export default function RequestsClient({
             { label: t('salary_advance_first_label'), value: t('salary_advance_month_payroll').replace('{month}', payrollMonthName(locale, a.first)) },
             { label: t('salary_advance_detail_each'), value: egp(each) },
             ...(last !== each ? [{ label: t('salary_advance_detail_last'), value: egp(last) }] : []),
-            { label: t('salary_advance_detail_agreed'), value: <SafeDate date={a.consentedAt} locale={locale} /> },
+            { label: t('salary_advance_detail_agreed'), value: <SafeDate date={a.consentedAt} locale={locale} weekday /> },
             ...(over.length ? [{ label: t('salary_advance_detail_over'), value: over.join(locale === 'ar' ? '، ' : ', ') }] : []),
             ...(a.payMethod ? [{ label: t('salary_advance_detail_paid'), value: t(`salary_advance_pay_${a.payMethod}`) }] : []),
             ...(a.asked ? [{
@@ -394,7 +399,7 @@ export default function RequestsClient({
     // A flagged check-in's is when it was made, as the clock on the wall read.
     const asked = (r: FeedRow) => <span className="ui-nowrap">{r.overtime ? permissionDay(r.overtime.date, locale)
         : r.flagged ? `${punchDay(r.flagged.at, locale)}${sep}${punchTime(r.flagged.at, locale)}`
-            : <SafeDate date={r.asked} locale={locale} format="short" />}</span>
+            : <SafeDate date={r.asked} locale={locale} format="short" weekday />}</span>
     const next = (r: FeedRow) => {
         if (r.kind === 'dayOff') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setDeciding({ row: r, decision: 'APPROVED' }) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
@@ -621,8 +626,8 @@ export default function RequestsClient({
                             ...(viewing.moreTime ? [
                                 { label: t(viewing.moreTime.item === 'TASK' ? 'requests_more_time_task' : 'requests_more_time_obligation'), value: <Link className="ui-text-link" href={viewing.moreTime.item === 'TASK' ? `/dashboard/tasks/${viewing.moreTime.itemId}` : `/dashboard/obligations/${viewing.moreTime.itemId}`} prefetch={false}><bdi>{viewing.what}</bdi></Link> },
                                 { label: t('requests_more_time_days'), value: countOf(t, locale, viewing.moreTime.days, 'days') },
-                                { label: t('requests_more_time_deadline'), value: <SafeDate date={viewing.moreTime.deadline} locale={locale} showTime /> },
-                                ...(viewing.moreTime.extendedTo ? [{ label: t('requests_more_time_extended_to'), value: <SafeDate date={viewing.moreTime.extendedTo} locale={locale} showTime /> }] : []),
+                                { label: t('requests_more_time_deadline'), value: <SafeDate date={viewing.moreTime.deadline} locale={locale} showTime weekday /> },
+                                ...(viewing.moreTime.extendedTo ? [{ label: t('requests_more_time_extended_to'), value: <SafeDate date={viewing.moreTime.extendedTo} locale={locale} showTime weekday /> }] : []),
                             ] : []),
                             ...(viewing.flagged ? [
                                 { label: t('date_label'), value: punchDay(viewing.flagged.at, locale) },
@@ -635,9 +640,9 @@ export default function RequestsClient({
                                 ...(viewing.flagged.mayViewFace ? [{ label: t('requests_flagged_face'), value: <Button size="sm" icon={UserFocusIcon} onClick={() => setFaceOf(viewing)}>{t('face_flag_see')}</Button> }] : []),
                             ] : []),
                             // A day's overtime has no time it was asked at: its day is above; a flagged check-in's time is above.
-                            ...(viewing.overtime || viewing.flagged ? [] : [{ label: t('requested_on'), value: <SafeDate date={viewing.asked} locale={locale} /> }]),
-                            ...(viewing.started ? [{ label: t('started_at'), value: <SafeDate date={viewing.started} locale={locale} /> }] : []),
-                            ...(viewing.finished ? [{ label: t(finishedLabel(viewing)), value: <SafeDate date={viewing.finished} locale={locale} /> }] : []),
+                            ...(viewing.overtime || viewing.flagged ? [] : [{ label: t('requested_on'), value: <SafeDate date={viewing.asked} locale={locale} weekday /> }]),
+                            ...(viewing.started ? [{ label: t('started_at'), value: <SafeDate date={viewing.started} locale={locale} weekday /> }] : []),
+                            ...(viewing.finished ? [{ label: t(finishedLabel(viewing)), value: <SafeDate date={viewing.finished} locale={locale} weekday /> }] : []),
                             { label: t('status_label'), value: badge(viewing) },
                             ...(outcome(viewing) ? [{ label: t('requests_day_off_outcome'), value: <bdi>{outcome(viewing)}</bdi> }] : []),
                         ]} />

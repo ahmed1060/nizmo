@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useSyncExternalStore } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import { CaretDownIcon, SlidersIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { CompanyMark, Icon } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -12,6 +12,7 @@ import { MODULE_ICONS } from '@/lib/module-icons'
 import { PAGES, type SideBarGroup, type SideBarItemKey } from '@/lib/side-bar'
 import { ITEM_ICONS } from '@/lib/side-bar-icons'
 import SideBarAbout from '@/components/SideBarAbout'
+import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 
 /**
  * The side bar (DESIGN.md §5.1), as the mock-up of the app's frame the
@@ -48,7 +49,7 @@ function subscribeSettingsFold(listener: () => void) {
     return () => { settingsFoldListeners.delete(listener); window.removeEventListener('storage', onStorage) }
 }
 
-export default function SideBar({ groups, modules, company, pathname, drawer, open, onClose, waiting }: {
+export default function SideBar({ groups, modules, company, pathname, drawer, open, onClose, waiting, waitingTaskRequests }: {
     groups: SideBarGroup[]
     modules: ResolvedModules
     /** The company's name and logo; Nizmo's, for the Super Admin looking at no one company. */
@@ -60,6 +61,8 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
     onClose: () => void
     /** How many wait on this person under the Requests page's To review tab; not known yet while undefined. */
     waiting?: number
+    /** How many task requests wait on this person, to review or to make a task of (§7.55); not known yet while undefined. */
+    waitingTaskRequests?: number
 }) {
     const { t, locale } = useLanguage()
     const asDialog = drawer && open
@@ -71,11 +74,29 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
 
     // The link for the page you're on says so (aria-current), and is drawn as
     // chosen. The dashboard itself only on its own page, not on every page under /dashboard.
-    const here = (href: string) => pathname === href || (href !== '/dashboard' && !!pathname?.startsWith(href + '/'))
+    // A page under another item's is that item's, unless it has its own:
+    // Task requests is under Requests' address, and only it is chosen there (§7.55).
+    const under = (href: string) => pathname === href || (href !== '/dashboard' && !!pathname?.startsWith(href + '/'))
+    const hrefs = groups.flatMap(g => g.items.map(key => isModuleKey(key) ? modules.entry(key).href : PAGES[key].href))
+    const here = (href: string) => under(href) && !hrefs.some(other => other.length > href.length && other.startsWith(href + '/') && under(other))
     const currentFor = (href: string) => (here(href) ? { 'aria-current': 'page' as const } : {})
 
-    // What waits on this person under To review, on Requests (DESIGN.md §5.1); nothing when none does.
-    const counted = (key: SideBarItemKey) => key === 'requests' && !!waiting && waiting > 0
+    // What waits on this person: under To review, on Requests (DESIGN.md
+    // §5.1), and to review or to make a task of, on Task requests (§7.55);
+    // nothing when none does.
+    const countFor = (key: SideBarItemKey) => key === 'requests' ? waiting ?? 0 : key === 'taskRequests' ? waitingTaskRequests ?? 0 : 0
+    const counted = (key: SideBarItemKey) => countFor(key) > 0
+    const digits = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
+    const heard = (key: SideBarItemKey) => key === 'taskRequests'
+        ? t('side_bar_task_requests_waiting').replace('{count}', digits(countFor(key)))
+        : t('side_bar_to_review').replace('{count}', countOf(t, locale, countFor(key), 'requests'))
+
+    // Requests folds open to show Requests and Task requests, each with its
+    // own count, and shows both counts added up while it's folded (§7.55).
+    // Open on their pages, folded elsewhere until it's opened.
+    const inRequests = under('/dashboard/requests')
+    const [requestsOpen, setRequestsOpen] = useState(inRequests)
+    useAdjustOnChange([inRequests], () => { if (inRequests) setRequestsOpen(true) })
 
     const item = (key: SideBarItemKey) => {
         // A module's name and icon are the company's where it chose its own
@@ -90,19 +111,44 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
                 onClick={asDialog ? onClose : undefined}>
                 <Icon icon={entry.glyph} weight={here(entry.href) ? 'fill' : 'regular'} />
                 {/* The count, heard with the name: the pill beside it is hidden from screen readers. */}
-                <span className="ui-side-label"><bdi>{entry.label}</bdi>{counted(key) && <span className="ui-visually-hidden">{t('side_bar_to_review').replace('{count}', countOf(t, locale, waiting!, 'requests'))}</span>}</span>
-                {counted(key) && <span className="ui-side-count" aria-hidden="true">{waiting!.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')}</span>}
+                <span className="ui-side-label"><bdi>{entry.label}</bdi>{counted(key) && <span className="ui-visually-hidden">{heard(key)}</span>}</span>
+                {counted(key) && <span className="ui-side-count" aria-hidden="true">{digits(countFor(key))}</span>}
             </Link>
         )
     }
 
+    const requestsFolder = () => {
+        const label = modules.entry('requests').label
+        const total = countFor('requests') + countFor('taskRequests')
+        const folded = !requestsOpen
+        return (
+            <div key="requestsFolder" className="ui-side-folder">
+                <button type="button" className="ui-side-item ui-side-folder-head" aria-expanded={requestsOpen} aria-controls="side-bar-requests"
+                    data-here={folded && inRequests ? 'true' : undefined} onClick={() => setRequestsOpen(o => !o)}>
+                    <Icon icon={MODULE_ICONS[modules.icon('requests')].glyph} weight={folded && inRequests ? 'fill' : 'regular'} />
+                    <span className="ui-side-label"><bdi>{label}</bdi>{folded && total > 0 && <span className="ui-visually-hidden">{t('side_bar_waiting_total').replace('{count}', digits(total))}</span>}</span>
+                    {folded && total > 0 && <span className="ui-side-count" aria-hidden="true">{digits(total)}</span>}
+                    <Icon icon={CaretDownIcon} size={16} className="ui-side-caret" />
+                </button>
+                <div id="side-bar-requests" className="ui-side-sub" hidden={folded}>
+                    {item('requests')}
+                    {item('taskRequests')}
+                </div>
+            </div>
+        )
+    }
+
     // Named for screen readers once: by the group, its name on screen hidden from them.
-    const group = (g: SideBarGroup) => (
-        <div key={g.key} role={g.labelKey ? 'group' : undefined} aria-label={g.labelKey ? t(g.labelKey) : undefined}>
-            {g.labelKey && <p className="ui-side-group-name" aria-hidden="true">{t(g.labelKey)}</p>}
-            {g.items.map(item)}
-        </div>
-    )
+    // Requests and Task requests together fold into one (§7.55); either alone is an item.
+    const group = (g: SideBarGroup) => {
+        const folder = g.items.includes('requests') && g.items.includes('taskRequests')
+        return (
+            <div key={g.key} role={g.labelKey ? 'group' : undefined} aria-label={g.labelKey ? t(g.labelKey) : undefined}>
+                {g.labelKey && <p className="ui-side-group-name" aria-hidden="true">{t(g.labelKey)}</p>}
+                {g.items.map(key => !folder ? item(key) : key === 'requests' ? requestsFolder() : key === 'taskRequests' ? null : item(key))}
+            </div>
+        )
+    }
     const pinned = groups.filter(g => g.key === 'bottom').flatMap(g => g.items)
 
     return (

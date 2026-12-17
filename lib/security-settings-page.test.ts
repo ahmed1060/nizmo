@@ -121,8 +121,11 @@ describe("the email gate", () => {
         expect(src).toContain('<bdi dir="ltr" translate="no">{sentTo}</bdi>')
         expect(en.security_code_sent).toContain("{email}")
         expect(ar.security_code_sent).toContain("{email}")
-        // The code: digits, filled in from the message where the phone offers it.
-        expect(src).toMatch(/name="code"[^>]*inputMode="numeric"[^>]*autoComplete="one-time-code"/)
+        // The code: six boxes of digits, filled in from the message where the phone offers it (§7.58).
+        expect(src).toContain('<CodeBoxes field={p} name="code" autoFocus')
+        const boxes = readFileSync("components/ui/CodeBoxes.tsx", "utf8")
+        expect(boxes).toContain('type="text" inputMode="numeric"')
+        expect(boxes).toContain("autoComplete={i === 0 ? 'one-time-code' : 'off'}")
     })
 
     it("breaks a long address to fit, where one with no hyphen ran past the card and pushed a phone sideways (web interface audit, PR 188)", () => {

@@ -4,11 +4,11 @@ import { useRef, useState, type FormEvent } from 'react'
 import useSWR from 'swr'
 import { useSession } from 'next-auth/react'
 import { DevicesIcon, HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
-import { Button, Card, Dialog, DialogActions, EmptyState, Field, PasswordInput, Row, Rows, Section, StatusBadge, TextInput } from '@/components/ui'
+import { Button, Card, CodeBoxes, Dialog, DialogActions, EmptyState, Field, PasswordInput, Row, Rows, Section, StatusBadge, VERIFIED_PAUSE_MS } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
-import { CODE_LENGTH, isCode, refusalText } from '@/lib/security-forms'
+import { isCode, refusalText } from '@/lib/security-forms'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useViewer } from '@/lib/useCan'
 
@@ -53,6 +53,8 @@ export function TwoFactorCard() {
     const [code, setCode] = useState('')
     const [codeErr, setCodeErr] = useState<string>()
     const [confirming, setConfirming] = useState(false)
+    // The first code right: its check shown for a moment before the card says it's on (§7.58).
+    const [verified, setVerified] = useState(false)
     const [turningOff, setTurningOff] = useState(false)
     const form = useRef<HTMLFormElement>(null)
     const focusWrong = () => requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
@@ -80,7 +82,7 @@ export function TwoFactorCard() {
 
     const confirmEnroll = async (e: FormEvent) => {
         e.preventDefault()
-        if (!enrolment) return
+        if (!enrolment || confirming || verified) return
         if (!isCode(code)) {
             setCodeErr(t('security_mfa_code_invalid'))
             focusWrong()
@@ -99,11 +101,16 @@ export function TwoFactorCard() {
                 focusWrong()
                 return
             }
+            // Seen first: the card says it's on once the session does.
+            setVerified(true)
+            await new Promise(done => setTimeout(done, VERIFIED_PAUSE_MS))
             await update({ mfaEnabled: true })
             showToast(t('security_mfa_on_done'), 'success')
             setEnrolment(null)
+            setVerified(false)
             setCode('')
         } catch {
+            setVerified(false)
             setCodeErr(t('error_generic'))
         } finally {
             setConfirming(false)
@@ -142,11 +149,11 @@ export function TwoFactorCard() {
                         <p className="ui-note-text"><code dir="ltr" translate="no">{enrolment.secret}</code></p>
                     </details>
                     <Field label={t('verification_code_label')} error={codeErr}>{p => (
-                        <TextInput {...p} name="mfaCode" inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LENGTH} spellCheck={false} dir="ltr"
-                            value={code} disabled={confirming} onChange={e => { setCode(e.target.value); setCodeErr(undefined) }} />
+                        <CodeBoxes field={p} name="mfaCode" value={code} checking={confirming && !verified} verified={verified} error={codeErr}
+                            onChange={value => { setCode(value); setCodeErr(undefined) }} />
                     )}</Field>
                     <div className="ui-card-actions">
-                        <Button disabled={confirming} onClick={cancelEnroll}>{t('cancel')}</Button>
+                        <Button disabled={confirming || verified} onClick={cancelEnroll}>{t('cancel')}</Button>
                         <Button type="submit" variant="primary" busy={confirming}>{t('security_mfa_turn_on')}</Button>
                     </div>
                 </form>

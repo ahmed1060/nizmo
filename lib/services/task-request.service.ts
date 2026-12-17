@@ -3,8 +3,10 @@ import { sessionHasModule } from "@/lib/features/require"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { teamMemberWhere } from "@/lib/team-scope"
-import { calendarDateStr } from "@/lib/time"
-import { taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { holdersOf } from "@/lib/permissions/holders"
+import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
+import { dayIso } from "@/lib/calendar-text"
+import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
@@ -94,6 +96,29 @@ const STATE_WHERE: Record<TaskRequestState, Prisma.TaskRequestWhereInput> = {
     not_created: { status: "APPROVED", closedAt: { not: null } },
 }
 
+/** The filter bar's choices as conditions; a day that names none is left out. */
+function filterWhere(filters: TaskRequestFilters): Prisma.TaskRequestWhereInput[] {
+    const parts: Prisma.TaskRequestWhereInput[] = []
+    if (filters.state) parts.push(STATE_WHERE[filters.state])
+    // The days are the company's calendar days, as each card shows its day (calendarDateStr).
+    const from = filters.from ? dayIso(filters.from) : null
+    const to = filters.to ? dayIso(filters.to) : null
+    if (from) parts.push({ createdAt: { gte: startOfDayIn(new Date(`${from}T12:00:00Z`)) } })
+    if (to) parts.push({ createdAt: { lte: endOfDayIn(new Date(`${to}T12:00:00Z`)) } })
+    // Each word must be somewhere in the title, the client or the asker's
+    // name, so a full name as the card shows it ("Ahmed Hassan") finds them
+    // though the first and last names are stored apart.
+    const words = (filters.search ?? "").split(/\s+/).filter(Boolean).slice(0, 5)
+    for (const word of words) {
+        const has = { contains: word, mode: "insensitive" as const }
+        parts.push({ OR: [
+            { title: has }, { clientName: has }, { clientNameAr: has },
+            { requester: { OR: [{ firstName: has }, { lastName: has }, { firstNameAr: has }, { lastNameAr: has }] } },
+        ] })
+    }
+    return parts
+}
+
 const listed = {
     id: true, title: true, status: true, taskCreatedAt: true, closedAt: true, createdAt: true, rejectionReason: true,
     closeReason: true, clientName: true, clientNameAr: true, fees: true, expectedCost: true, requester: { select: requester },
@@ -105,7 +130,8 @@ export function taskRequestRow(row: ListedRow): TaskRequestRow {
     const state = taskRequestState(row)
     return {
         id: row.id, title: row.title, state, day: calendarDateStr(row.createdAt), requester: row.requester,
-        clientName: row.clientName, clientNameAr: row.clientNameAr, fees: Number(row.fees), expectedCost: Number(row.expectedCost),
+        clientName: row.clientName, clientNameAr: row.clientNameAr,
+        fees: storedTaskReferenceAmount(row.fees), expectedCost: storedTaskReferenceAmount(row.expectedCost),
         reason: state === "rejected" ? row.rejectionReason : state === "not_created" ? row.closeReason : null,
     }
 }
@@ -116,16 +142,17 @@ export const TaskRequestService = {
         return viewerWhere(viewer) !== null
     },
 
-    /** Which list opens first: what the viewer reviews, then what they make, then their own. */
-    firstState(viewer: Viewer): TaskRequestState {
-        return scopeWhere(viewer, "task_requests.approve") ? "waiting" : scopeWhere(viewer, "tasks.create") ? "ready" : "waiting"
-    },
-
-    async list(viewer: Viewer, state: TaskRequestState, page: number, limit: number, companyId?: string) {
+    /**
+     * One list of every request the viewer may see, newest first, narrowed by
+     * the filter bar (§7.55): where it stands, the days it was sent between,
+     * and words in its title, client or the name of who asked. With the
+     * counts of what waits for review and to be created, for the status filter.
+     */
+    async list(viewer: Viewer, filters: TaskRequestFilters, page: number, limit: number, companyId?: string) {
         const scope = viewerWhere(viewer)
         if (!scope) return { rows: [], total: 0, counts: { waiting: 0, ready: 0 } }
         const picked = viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}
-        const where = { AND: [scope, picked, STATE_WHERE[state]] }
+        const where = { AND: [scope, picked, ...filterWhere(filters)] }
         const [rows, total, waiting, ready] = await Promise.all([
             prisma.taskRequest.findMany({
                 where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: listed,
@@ -135,6 +162,24 @@ export const TaskRequestService = {
             prisma.taskRequest.count({ where: { AND: [scope, picked, STATE_WHERE.ready] } }),
         ])
         return { rows, total, counts: { waiting, ready } }
+    },
+
+    /**
+     * How many wait on the viewer, for Task requests' count in the side bar
+     * (§7.55): those waiting for a review they may give, and the approved
+     * ones ready for a task they may create. The Super Admin's is the company
+     * they're looking at, or every company's.
+     */
+    async waitingCount(viewer: Viewer, companyId: string | null = null): Promise<number> {
+        const review = scopeWhere(viewer, "task_requests.approve")
+        const create = scopeWhere(viewer, "tasks.create")
+        const parts: Prisma.TaskRequestWhereInput[] = [
+            ...(review ? [{ AND: [review, STATE_WHERE.waiting] }] : []),
+            ...(create ? [{ AND: [create, STATE_WHERE.ready] }] : []),
+        ]
+        if (parts.length === 0) return 0
+        const picked = viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}
+        return prisma.taskRequest.count({ where: { AND: [picked, { OR: parts }] } })
     },
 
     /** The viewer's own newest requests, under the form that sends a new one. */
@@ -165,7 +210,24 @@ export const TaskRequestService = {
         return prisma.$transaction(async tx => {
             const client = await pickedClient(tx, input.clientId, clientWhere(viewer, companyId, false))
             const original = values(input, client)
-            return tx.taskRequest.create({ data: { ...original, original, requesterId: viewer.id!, companyId }, select: { id: true } })
+            const created = await tx.taskRequest.create({ data: { ...original, original, requesterId: viewer.id!, companyId }, select: { id: true } })
+            // Whoever may review it is told it's waiting (§7.55): the company's
+            // reviewers, and the asker's team leader where their role reviews a
+            // team's. Not the asker themselves, who knows.
+            const asker = await tx.user.findUnique({ where: { id: viewer.id! }, select: { teamLeaderId: true, firstName: true } })
+            const reviewers = await tx.user.findMany({
+                where: {
+                    companyId, id: { not: viewer.id! },
+                    OR: [
+                        holdersOf("task_requests.approve", "COMPANY"),
+                        { id: asker?.teamLeaderId ?? "", ...holdersOf("task_requests.approve", "TEAM") },
+                    ],
+                },
+                select: { id: true },
+            })
+            await NotificationService.notifyMany(reviewers.map(r => r.id), "TASK_REQUEST_NEW",
+                { key: "notice_task_request_new", params: { name: asker?.firstName ?? "", title: original.title } }, created.id, tx)
+            return created
         })
     },
 
@@ -177,6 +239,12 @@ export const TaskRequestService = {
             const client = input.clientId === row.clientId ? row.client
                 : await pickedClient(tx, input.clientId, clientWhere(viewer, row.companyId, true))
             const changed = values(input, client)
+            // An amount still empty when the request is approved is a real 0
+            // from here on; a waiting or rejected request keeps it empty.
+            if (input.decision === "APPROVED") {
+                changed.fees ??= 0
+                changed.expectedCost ??= 0
+            }
             const rejectionReason = input.decision === "REJECTED" ? input.reason : null
             await tx.taskRequest.update({ where: { id }, data: {
                 ...changed, status: input.decision, rejectionReason, decidedAt: new Date(), decidedById: viewer.id,
@@ -211,6 +279,6 @@ export function taskRequestPrefill(row: RequestRow) {
     return {
         id: row.id, companyId: row.companyId, client,
         ...taskRequestFields.parse({ title: row.title, description: row.description, clientId: client?.id ?? null,
-            fees: Number(row.fees), expectedCost: Number(row.expectedCost) }),
+            fees: storedTaskReferenceAmount(row.fees), expectedCost: storedTaskReferenceAmount(row.expectedCost) }),
     }
 }

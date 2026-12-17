@@ -46,12 +46,20 @@ const rule = (selector: string) => {
     return all.slice(at, all.indexOf("}", at))
 }
 
-/** A field by its label, up to its end: its control, and its hint or its error. */
+/** A field by its label, up to its own end: its control, and its hint or its error. */
 function field(html: string, label: string): string {
     const at = html.indexOf(`>${esc(label)}</label>`)
     expect(at, `no field labelled ${label}`).toBeGreaterThan(-1)
     const start = html.lastIndexOf('<div class="ui-field">', at)
-    return html.slice(start, html.indexOf("</div>", at) + 6)
+    // To the field's own closing tag: a code's boxes are in a div of their own.
+    const tags = /<div\b|<\/div>/g
+    tags.lastIndex = start
+    let depth = 0
+    for (let m = tags.exec(html); m; m = tags.exec(html)) {
+        depth += m[0] === "</div>" ? -1 : 1
+        if (depth === 0) return html.slice(start, m.index + 6)
+    }
+    return html.slice(start)
 }
 const input = (chunk: string) => chunk.match(/<input[^>]*>/)?.[0] ?? ""
 const buttons = (html: string) => [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(m => ({ attrs: m[1], text: m[2].replace(/<[^>]+>/g, "") }))
@@ -207,7 +215,17 @@ describe("the two-factor code", () => {
     it("asks for the code from the authenticator app, focused, its six digits left to right", async () => {
         const html = await codeStep()
         const code = input(field(html, en.sign_in_code))
-        for (const attr of ['name="code"', 'inputMode="numeric"', 'autoComplete="one-time-code"', 'maxLength="6"', 'spellCheck="false"', 'dir="ltr"', 'autofocus=""']) expect(code, attr).toContain(attr)
+        for (const attr of ['name="code"', 'inputMode="numeric"', 'autoComplete="one-time-code"', 'spellCheck="false"', 'dir="ltr"', 'autofocus=""']) expect(code, attr).toContain(attr)
+        // Six boxes, one digit each, in a row left to right (§7.58).
+        const chunk = field(html, en.sign_in_code)
+        expect(chunk.match(/class="ui-code-box/g)).toHaveLength(6)
+        expect(chunk).toContain('<div dir="ltr" class="ui-code-row">')
+    })
+
+    it("shows a right code's check while the app opens, and the boxes rising while it's checked", async () => {
+        expect(await codeStep({ verified: true, busy: true })).toContain(`<p class="ui-code-verified" role="status">`)
+        expect(await codeStep({ busy: true })).toContain('class="ui-code-row is-checking"')
+        expect(await codeStep()).not.toContain("ui-code-verified")
     })
 
     it("offers to remember the device, as a checkbox with its label", async () => {
@@ -342,7 +360,7 @@ describe("the page", () => {
     it("trusts the device only at the end of a sign-in that took a code", () => {
         expect(PAGE()).toMatch(/const finishLogin = async \(trustDevice: boolean\) => \{\s*if \(trustDevice\) \{/)
         expect(PAGE()).toMatch(/\} else if \(res\?\.ok\) \{\s*await finishLogin\(false\)/)
-        expect(PAGE()).toMatch(/if \(res\?\.ok\) \{\s*await finishLogin\(rememberDevice\)/)
+        expect(PAGE()).toMatch(/if \(res\?\.ok\) \{\s*setVerified\(true\)\s*await finishLogin\(rememberDevice\)/)
         expect(PAGE().match(/finishLogin\(/g)).toHaveLength(2)
     })
 

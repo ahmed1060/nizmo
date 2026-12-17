@@ -102,13 +102,19 @@ const REFUSED: Record<string, TranslationKey> = {
 const dateLocale = (locale: string) => locale === 'ar' ? 'ar-EG' : 'en-GB'
 const digits = (locale: string) => (n: number) => n.toLocaleString(dateLocale(locale))
 
-/** A permission's day, a calendar day: read as such wherever the screen is. */
-export function permissionDay(date: string, locale: string) {
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString(dateLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/**
+ * A permission's day, a calendar day: read as such wherever the screen is.
+ * With its weekday where a reviewer reads it, on the Requests page (§7.55).
+ */
+export function permissionDay(date: string, locale: string, weekday = false) {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString(dateLocale(locale), {
+        ...(weekday ? { weekday: locale === 'ar' ? 'long' as const : 'short' as const } : {}),
+        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    })
 }
 
 /** A wall-clock time, "2026-10-28T17:05": its day, as permissionDay, and its time, as clockText. */
-export const punchDay = (at: string, locale: string) => permissionDay(at.slice(0, 10), locale)
+export const punchDay = (at: string, locale: string, weekday = false) => permissionDay(at.slice(0, 10), locale, weekday)
 export const punchTime = (at: string, locale: string) => clockText(at.slice(11, 16), locale)
 
 /** A time of day, "16:00", as the language writes it. */

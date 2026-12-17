@@ -148,7 +148,9 @@ describe("the side bar's foot", () => {
 
     it("has nothing to fold for someone with no settings and no saved lists, and About Nizmo is ruled off instead", async () => {
         const html = await sideBar({ role: "EMPLOYEE", flags: { companySettings: false } })
-        expect(html).not.toContain("ui-side-fold")
+        // Requests' own fold (§7.55) is another class, ui-side-folder-head.
+        expect(html).not.toContain('class="ui-side-item ui-side-fold"')
+        expect(html).not.toContain("ui-side-fold-items")
         expect(html).toContain('<div class="ui-side-about ui-side-about-ruled">')
     })
 

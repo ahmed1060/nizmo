@@ -2669,8 +2669,7 @@ These are built once, in the building-blocks PR, and every page uses them
     beside Review submitted tasks and Approve or reject obligations; held
     for the team, their team's work. Nobody rates work they're on.
     - The Super Admin may rate any work. Their ratings read "Rated on 25
-      Nov", with no name, and Rate later isn't offered them, as a
-      reminder doesn't reach them.
+      Nov", with no name.
     - Whoever an obligation is assigned to hands it in; they don't mark it
       completed. Only its rating completes it.
   - **The card** is at the top of the page, for whoever may rate it, while
@@ -2693,18 +2692,17 @@ These are built once, in the building-blocks PR, and every page uses them
     - **The note:** "Note to {first name}", "What should they keep doing,
       or do differently?" in it, and under it "Needed for 4 points or
       fewer, so they know what to improve." or "Optional.".
-    - Under everyone, how many are rated ("1 of 2 rated"), Rate later, and
-      Send ratings, which waits until everyone has points and each note
+    - Under everyone, how many are rated ("1 of 2 rated"), and Send
+      ratings, which waits until everyone has points and each note
       needed is written. Pressed, it asks in place: "Send these ratings?",
       "2 people will be told their points. A rating can't be changed once
       it's sent.", with Go back and Send ratings.
     - Sent, the toast says "Rated. The task is completed." and the page
       shows the ratings.
-  - **Rate later** folds the card into a note in waiting's colours at the
-    top of the page, "This task is waiting for your rating. It stays at
-    the top here, and a reminder comes tomorrow morning.", with Rate now.
-    The next morning, a notification: "A task is waiting for your rating:
-    {title}." (an obligation the same), opening it.
+  - **No Rate later** (LATER_CHANGES_PLAN.md §7.56): the card has Send
+    ratings only. Work left unrated stays "Awaiting rating", with the card
+    at the top of its page, until it's rated. The company's Rating optional
+    setting is separate and unchanged.
   - **Waiting for your rating:** Home tells whoever may rate how many are
     waiting for them, "3 waiting for your rating", opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
@@ -3997,7 +3995,7 @@ These are built once, in the building-blocks PR, and every page uses them
   - a company's: Dashboard `SquaresFour`, Check in `MapPin`, Tasks
     `CheckSquare`, Obligations `PushPin`, Clients `Handshake`, Locations
     `MapTrifold`, Records `Folders`, Employees `Users`, Owners `Crown`,
-    Attendance and My attendance `Clock`, Requests `Tray`, Costs `Coins`,
+    Attendance and My attendance `Clock`, Requests `Tray`, Task requests `ListPlus`, Costs `Coins`,
     Payroll `Receipt`, My payslips `FileText`, My custody `Wallet`,
     Saved lists `ListChecks`,
     Company settings `GearSix`;
@@ -5169,3 +5167,4 @@ changed:
 - **2026-12-04:** An obligation's reminder (§5.1, `LATER_CHANGES_PLAN.md` §7.34, 34c): its people told once, up to a day before it's due, by the overnight run; the bell's row opens it.
 - **2026-12-05:** A date in a notification's words, in the bell (§5.1), written as the phone's notice writes it: day, month, year, in Arabic digits in Arabic.
 - **2026-12-05:** A task's check-in as attendance (§5.5, `LATER_CHANGES_PLAN.md` §7.24, 24a): the Attendance tab's Task check-ins switch; a task's location marked Correct counts as a fingerprint at the time it was taken, withdrawn or not counted with its mark; Task check-in and the task in the punch list.
+- **2026-12-14:** A code in six boxes (§5.3, `LATER_CHANGES_PLAN.md` §7.58): every code Nizmo asks for, one digit to a box, left to right, sent by itself once the sixth is in, its button kept; a box settles as it's filled, glows while typed in, the row shakes at a wrong code and turns green at a right one, still with "reduce motion".

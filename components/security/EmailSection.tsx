@@ -2,10 +2,10 @@
 
 import { useRef, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
-import { Button, Card, Field, StatusBadge, TextInput } from '@/components/ui'
+import { Button, Card, CodeBoxes, Field, StatusBadge, TextInput, VERIFIED_PAUSE_MS } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { CODE_LENGTH, EMAIL_MAX, emailError, isCode, refusalText } from '@/lib/security-forms'
+import { EMAIL_MAX, emailError, isCode, refusalText } from '@/lib/security-forms'
 import { useViewer } from '@/lib/useCan'
 
 // F-27: one component, two doors in. Reached two ways —
@@ -44,6 +44,8 @@ export default function EmailSection({ gate }: { gate: boolean }) {
     const [code, setCode] = useState('')
     const [sending, setSending] = useState(false)
     const [verifying, setVerifying] = useState(false)
+    // A right code: its check shown for a moment before the page goes on (§7.58).
+    const [verified, setVerified] = useState(false)
     const [emailErr, setEmailErr] = useState<string>()
     const [codeErr, setCodeErr] = useState<string>()
     const form = useRef<HTMLFormElement>(null)
@@ -91,7 +93,7 @@ export default function EmailSection({ gate }: { gate: boolean }) {
 
     const handleVerifyCode = async (e: FormEvent) => {
         e.preventDefault()
-        if (!sentTo) return
+        if (!sentTo || verifying) return
         if (!isCode(code)) {
             setCodeErr(t('security_email_code_invalid'))
             focusWrong()
@@ -114,6 +116,8 @@ export default function EmailSection({ gate }: { gate: boolean }) {
             }
             const confirmed = (JSON.parse(text) as { data?: { email?: string } }).data?.email ?? sentTo
             const changedAddress = sentTo !== currentEmail
+            setVerified(true)
+            await new Promise(done => setTimeout(done, VERIFIED_PAUSE_MS))
             await update({ emailVerified: true, email: confirmed })
             if (gate) {
                 // Loaded afresh rather than moved to within the app, as Change
@@ -130,8 +134,10 @@ export default function EmailSection({ gate }: { gate: boolean }) {
             setSentTo(null)
             setCode('')
             setTouched(false)
+            setVerified(false)
             setVerifying(false)
         } catch {
+            setVerified(false)
             setCodeErr(t('error_generic'))
             setVerifying(false)
         }
@@ -176,8 +182,8 @@ export default function EmailSection({ gate }: { gate: boolean }) {
                     <p className="ui-card-note" role="status">{before}<bdi dir="ltr" translate="no">{sentTo}</bdi>{after}</p>
                     <Field label={t('verification_code_label')} hint={t('check_spam_note')} error={codeErr}>{p => (
                         // Focused: the step it opens asks only for this.
-                        <TextInput {...p} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LENGTH} spellCheck={false} dir="ltr" autoFocus
-                            value={code} disabled={verifying} onChange={e => { setCode(e.target.value); setCodeErr(undefined) }} />
+                        <CodeBoxes field={p} name="code" autoFocus value={code} checking={verifying && !verified} verified={verified} error={codeErr}
+                            onChange={value => { setCode(value); setCodeErr(undefined) }} />
                     )}</Field>
                     <div className={actionsClass}>
                         {gate ? <>{verifyButton}{backButton}</> : <>{backButton}{verifyButton}</>}
