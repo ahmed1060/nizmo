@@ -310,5 +310,20 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(settled.renewalSettledAt).not.toBeNull()
         expect((await prisma.clientRecord.findUniqueOrThrow({ where: { id: "trade-licence" } })).awaitingIssueAt).not.toBeNull()
         await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })).rejects.toThrow("RECORD_RENEWAL_OPEN")
+
+        // Handed in by a transfer, it settles the same way (Codex on #558): its record waits for its document.
+        await db.query(`INSERT INTO "ClientNote" (id, content, "sectionId", "updatedAt", "expiryDate") VALUES ('tax-card', 'Tax card', 'licences', now(), now() + interval '10 days')`)
+        const second = await requests.submit(asker, { ...fields, clientId: null, recordId: "tax-card" })
+        await requests.decide(reviewer, second.id, { ...fields, decision: "APPROVED" })
+        const moved = await TaskService.create({
+            sourceRequestId: second.id, title: "Renew tax card", description: fields.description, difficulty: 0,
+            assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            locationId: "shared", clientId: "client-own", fees: 0, expectedCost: 0,
+        }, { user: creator })
+        await TaskService.transfer(moved.id, { user: { ...creator, name: "Creator One" } }, { newAssigneeIds: ["peer"] })
+        const handedOver = await prisma.task.findUniqueOrThrow({ where: { id: moved.id } })
+        expect(handedOver.status).toBe("PENDING_CONFIRMATION")
+        expect(handedOver.renewalSettledAt).not.toBeNull()
+        expect((await prisma.clientRecord.findUniqueOrThrow({ where: { id: "tax-card" } })).awaitingIssueAt).not.toBeNull()
     })
 })

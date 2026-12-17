@@ -70,6 +70,7 @@ const { HANA, OMAR, NOOR, asked, db } = vi.hoisted(() => {
         createdAt: new Date("2026-11-01T09:00:00Z"), lastEditedAt: new Date("2026-11-20T09:00:00Z"),
         createdBy: HANA, lastEditedBy: OMAR, createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
         section: { id: "s1", title: "Licences", client: NOOR },
+        earlierFiles: null, awaitingIssueAt: null, renewalRequests: [],
     }
     const asked: Record<string, any> = {}
     const db = {
@@ -95,7 +96,7 @@ const render = (el: ReturnType<typeof h>, locale: "en" | "ar") => { state.locale
 const times = (html: string, text: string) => html.split(text).length - 1
 
 const RECORD = {
-    id: "r1", content: "Trade licence", files: [], expiryDate: null, expiry: null, reminderDays: null,
+    id: "r1", content: "Trade licence", files: [], earlierFiles: [], renewal: null, expiryDate: null, expiry: null, reminderDays: null,
     createdAt: "2026-11-01T09:00:00Z", lastEditedAt: "2026-11-20T09:00:00Z",
     createdBy: HANA, lastEditedBy: OMAR, createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
     section: { id: "s1", title: "Licences" }, client: NOOR,

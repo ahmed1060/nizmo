@@ -20,6 +20,8 @@ export const SENTENCES_AR: Record<string, string> = {
     "A task has already been created for this request": "تم إنشاء مهمة لهذا الطلب بالفعل.",
     "This request is not ready for task creation": "هذا الطلب غير جاهز لإنشاء مهمة.",
     "This request was closed as not created": "أُغلق هذا الطلب دون إنشاء مهمة.",
+    "Record not found": "السجل غير موجود.",
+    "This record already has a renewal under way": "يوجد طلب تجديد قائم لهذا السجل بالفعل.",
     "Choose a client available to you": "يُرجى اختيار عميل متاح.",
     "This task request has already been decided": "تم اتخاذ قرار بشأن طلب المهمة بالفعل.",
     "This request was already decided or withdrawn": "بُتّ في هذا الطلب أو سُحب بالفعل.",

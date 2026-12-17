@@ -61,6 +61,18 @@ async function checkTarget(task: { location: string | null; place: { latitude: n
 const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } } as const
 
 /** A task's location text by its name, for its history: JSON from the form, or plain text from before it. */
+/**
+ * A renewal's task handed in otherwise than through its hand-in, as taking
+ * its last outstanding person off it or a transfer does (§7.62; Codex on
+ * #558): its record waits for its new document, as it does when whoever hands
+ * it in doesn't add and edit records, and Complete renewal is offered on it.
+ */
+async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
+    if (!task.recordId || task.renewalSettledAt) return {}
+    await tx.clientRecord.updateMany({ where: { id: task.recordId }, data: { awaitingIssueAt: now } })
+    return { renewalSettledAt: now }
+}
+
 function nameOf(text: string | null): string | null {
     if (!text) return null
     try {
@@ -488,7 +500,7 @@ export class TaskService {
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
                 const current = await tx.task.findUnique({
                     where: { id },
-                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, assignees: { select: { id: true, status: true } } },
+                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, recordId: true, renewalSettledAt: true, assignees: { select: { id: true, status: true } } },
                 })
                 if (!current) throw new Error("TASK_NOT_FOUND")
                 await assertNestedTaskOpen(tx, current)
@@ -500,6 +512,7 @@ export class TaskService {
                 if (handIns) {
                     Object.assign(updateData, handIns)
                     readyForReview = handIns.status === "PENDING_CONFIRMATION" && current.status !== handIns.status
+                    if (readyForReview) Object.assign(updateData, await leaveRenewalAwaiting(tx, current, new Date()))
                 }
             }
             if (clientChanges && newClientId) await holdClientInUse(tx, newClientId)
@@ -1074,12 +1087,14 @@ export class TaskService {
             // in. Handed over by someone else, it's handed in as it stands (34a-3).
             const now = new Date()
             const handOver = transferHandIn(originalTask, userId, now, session.user.name)
+            const settled = handOver.status === "PENDING_CONFIRMATION" ? await leaveRenewalAwaiting(tx, originalTask, now) : {}
             await (tx.task as any).update({
                 where: { id },
                 data: {
                     comments: [...existingComments, transferComment],
                     lastStatusUpdateBy: `${userRole} ${session.user.name}`,
                     ...handOver,
+                    ...settled,
                 }
             })
 

@@ -27,9 +27,18 @@ export function useRenewalDocument(busy: boolean) {
     const [picked, setPicked] = useState<File[]>([])
     const [errors, setErrors] = useState<{ date?: string; files?: string }>({})
     const unsaved = useRef<string[]>([])
+    // A save on its way, and whether it has closed since it began, as a
+    // record's form keeps them (Codex on #558).
+    const inFlight = useRef(false)
+    const closed = useRef(false)
     useEffect(() => {
         const list = unsaved.current
-        return () => discard(list.splice(0))
+        closed.current = false
+        return () => {
+            closed.current = true
+            // A save still on its way may yet keep them: it decides once it hears back.
+            if (!inFlight.current) discard(list.splice(0))
+        }
     }, [])
 
     const addFiles = (files: File[]) => {
@@ -77,8 +86,22 @@ export function useRenewalDocument(busy: boolean) {
         return { expiryDate, files }
     }
 
-    /** Once saved, its files are the record's and stay. */
-    const saved = () => { unsaved.current.splice(0) }
+    /** Once saved, its files are the record's and stay; any taken off again before it go. */
+    const saved = (kept: RecordFile[]) => {
+        const keep = new Set(kept.map(f => f.url))
+        discard(unsaved.current.splice(0).filter(url => !keep.has(url)))
+    }
+
+    /** A save, from its uploads to the server's answer: closed meanwhile, what it uploaded and didn't save goes once it ends. */
+    const run = async (save: () => Promise<void>) => {
+        inFlight.current = true
+        try {
+            await save()
+        } finally {
+            inFlight.current = false
+            if (closed.current) discard(unsaved.current.splice(0))
+        }
+    }
 
     const fields = <>
         <DatePickerSingle label={t('records_new_expiry_date')} value={expiryDate} onChange={setExpiryDate} disabled={busy} error={errors.date} />
@@ -95,7 +118,7 @@ export function useRenewalDocument(busy: boolean) {
         </div>
     </>
 
-    return { fields, collect, saved }
+    return { fields, collect, saved, run }
 }
 
 /**
@@ -121,23 +144,25 @@ function Complete({ record, onClose, onSaved }: { record: RecordItem; onClose: (
         if (saving) return
         setSaving(true)
         try {
-            const sent = await doc.collect()
-            if (!sent) return
-            const res = await fetch('/api/records/renewal', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: record.id, ...sent }),
+            await doc.run(async () => {
+                const sent = await doc.collect()
+                if (!sent) return
+                const res = await fetch('/api/records/renewal', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: record.id, ...sent }),
+                })
+                const body = await res.json().catch(() => null)
+                if (!res.ok) {
+                    showToast(body?.error || t('error_generic'), 'error')
+                    if (res.status === 409 || res.status === 404) onSaved()
+                    return
+                }
+                doc.saved(sent.files)
+                showToast(t('records_renewal_completed'), 'success')
+                onSaved()
+                onClose()
             })
-            const body = await res.json().catch(() => null)
-            if (!res.ok) {
-                showToast(body?.error || t('error_generic'), 'error')
-                if (res.status === 409 || res.status === 404) onSaved()
-                return
-            }
-            doc.saved()
-            showToast(t('records_renewal_completed'), 'success')
-            onSaved()
-            onClose()
         } catch (error) {
             showToast(error instanceof Error && error.message ? error.message : t('error_generic'), 'error')
         } finally {
@@ -196,16 +221,19 @@ function Finish({ onClose, onFinish }: { onClose: () => void; onFinish: (renewal
         if (saving) return
         setSaving(true)
         try {
-            let renewal: RenewalChoiceSent = { issued: false }
-            if (issued === 'yes') {
-                const sent = await doc.collect()
-                if (!sent) return
-                renewal = { issued: true, ...sent }
-            }
-            if (await onFinish(renewal)) {
-                if (renewal.issued) doc.saved()
-                onClose()
-            }
+            await doc.run(async () => {
+                let renewal: RenewalChoiceSent = { issued: false }
+                if (issued === 'yes') {
+                    const sent = await doc.collect()
+                    if (!sent) return
+                    renewal = { issued: true, ...sent }
+                }
+                if (await onFinish(renewal)) {
+                    // Handed in without the document, what it uploaded goes.
+                    doc.saved(renewal.issued ? renewal.files : [])
+                    onClose()
+                }
+            })
         } catch (error) {
             showToast(error instanceof Error && error.message ? error.message : t('error_generic'), 'error')
         } finally {
