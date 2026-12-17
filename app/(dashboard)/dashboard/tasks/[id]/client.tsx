@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
@@ -1245,7 +1245,15 @@ function TransferLogLine({ log }: { log: { from?: PersonNames[]; to?: PersonName
     const to = list(log.to)
     const key = from && to ? 'task_log_transferred' : to ? 'task_log_transferred_to' : 'task_log_transferred_from'
     return <>
-        <p className="ui-note-text">{fill(t(key), { from: <bdi>{from}</bdi>, to: <bdi>{to}</bdi> })}</p>
-        {log.reason && <p className="ui-note-text" dir="auto">{fill(t('obligation_history_reason'), { reason: <bdi>{log.reason}</bdi> })}</p>}
+        <p className="ui-note-text">{fillNodes(t(key), { from: <bdi>{from}</bdi>, to: <bdi>{to}</bdi> })}</p>
+        {log.reason && <p className="ui-note-text" dir="auto">{fillNodes(t('obligation_history_reason'), { reason: <bdi>{log.reason}</bdi> })}</p>}
     </>
+}
+
+/** A sentence with its {blanks} filled by nodes, in the blanks' own order. */
+function fillNodes(sentence: string, values: Record<string, ReactNode>) {
+    return sentence.split(/(\{[a-z]+\})/).map((part, i) => {
+        const name = /^\{([a-z]+)\}$/.exec(part)?.[1]
+        return <Fragment key={i}>{name !== undefined && name in values ? values[name] : part}</Fragment>
+    })
 }
