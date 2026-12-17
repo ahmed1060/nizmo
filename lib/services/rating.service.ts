@@ -36,8 +36,18 @@ async function heldWork(tx: Prisma.TransactionClient, kind: WorkKind, id: string
     else await tx.$executeRaw`SELECT 1 FROM "Obligation" WHERE id = ${id} FOR UPDATE`
     const select = { companyId: true, status: true, title: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
     return kind === "TASK"
-        ? await tx.task.findUnique({ where: { id }, select })
+        ? withTakenOff(await tx.task.findUnique({ where: { id }, select: { ...select, formerAssignees: select.assignees } }))
         : await tx.obligation.findUnique({ where: { id }, select })
+}
+
+/**
+ * Everyone rated for a task: those on it, and those it was moved off on the
+ * way, rated at its end with the rest. An obligation has only the first.
+ */
+function withTakenOff<W extends { assignees: { id: string; teamLeaderId: string | null }[]; formerAssignees: { id: string; teamLeaderId: string | null }[] }>(work: W | null) {
+    if (!work) return null
+    const { formerAssignees, ...rest } = work
+    return { ...rest, assignees: [...work.assignees, ...formerAssignees] }
 }
 
 /** Legacy ratings completed the work at the moment the rating was given. */
@@ -154,8 +164,9 @@ export class RatingService {
                 assignees: { none: { id: user.id } },
             }
             const select = { companyId: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
+            // Nor a task they were moved off: they're rated on it too.
             const rows = kind === "TASK"
-                ? await prisma.task.findMany({ where: where as Prisma.TaskWhereInput, select })
+                ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
                 : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
             // Each person on it within their reach, the team's or the company's.
             return rows.filter(w => mayRate(user, permission, w)).length
@@ -172,7 +183,7 @@ export class RatingService {
     static async pageFor(kind: WorkKind, id: string, viewer: Actor & { id: string }): Promise<RatingPage | null> {
         const select = { companyId: true, status: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true } } } as const
         const work = kind === "TASK"
-            ? await prisma.task.findUnique({ where: { id }, select })
+            ? withTakenOff(await prisma.task.findUnique({ where: { id }, select: { ...select, formerAssignees: select.assignees } }))
             : await prisma.obligation.findUnique({ where: { id }, select })
         if (!work) return null
         const where = kind === "TASK" ? { taskId: id } : { obligationId: id }

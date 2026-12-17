@@ -842,7 +842,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -909,7 +909,8 @@ export class TaskService {
             }
             // Waiting for its rating: whoever may rate it is told (work-notices.ts).
             if (newStatus === 'AWAITING_RATING') {
-                await tellRatersWaiting(tx, "TASK", { id, title: task.title, companyId: oldTask.companyId, assignees: oldTask.assignees }, userId)
+                // Those moved off it are rated with the rest, so whoever is told may rate them too.
+                await tellRatersWaiting(tx, "TASK", { id, title: task.title, companyId: oldTask.companyId, assignees: [...oldTask.assignees, ...oldTask.formerAssignees] }, userId)
             }
 
             if (pointDelta !== 0) {

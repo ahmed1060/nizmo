@@ -20,9 +20,10 @@ describe("waiting for someone's rating", () => {
     it("reads only their company's work awaiting its rating, and not work they're on", async () => {
         await RatingService.waitingFor(withGrants({ id: "a1", role: "ADMIN", companyId: "c1" }))
         expect(asked.map(a => a.table)).toEqual(["task", "obligation"])
-        for (const { where } of asked) {
-            expect(where).toEqual({ status: "AWAITING_RATING", companyId: "c1", assignees: { none: { id: "a1" } } })
-        }
+        const [task, obligation] = asked.map(a => a.where)
+        // Nor a task they were moved off, as they're rated on it with the rest.
+        expect(task).toEqual({ status: "AWAITING_RATING", companyId: "c1", assignees: { none: { id: "a1" } }, formerAssignees: { none: { id: "a1" } } })
+        expect(obligation).toEqual({ status: "AWAITING_RATING", companyId: "c1", assignees: { none: { id: "a1" } } })
     })
 
     it("reads nothing for someone who may not rate", async () => {

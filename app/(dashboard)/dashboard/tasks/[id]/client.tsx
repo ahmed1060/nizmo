@@ -946,7 +946,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, ratingCard). */}
             <div id={`${RATING_ANCHOR}${task.id}`} className="ui-rating-anchor">
-                <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+                <WorkRating kind="TASK" workId={task.id} people={[...(task.assignees ?? []), ...(task.formerAssignees ?? [])]} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
             </div>
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
