@@ -3742,6 +3742,25 @@ tbody + tbody .ui-doc-group-row th {
   gap: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
+/* A record's expiry with where its renewal stands, and the one thing to do
+   about it (§7.62): a line that wraps on a narrow column. */
+.ui-renewal-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Its renewal request waiting for review, opened from the badge by whoever
+   may open it. */
+.ui-badge-link {
+  display: inline-flex;
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+}
+.ui-badge-link:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
 
 /* ── A note above the page (§5.5) ── */
 /* Something true on every page for now, such as a company's free trial, 24px

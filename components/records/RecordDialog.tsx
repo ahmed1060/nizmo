@@ -36,6 +36,18 @@ export default function RecordDialog({ record, onClose, showClient, onEdit, onDe
             label: t('records_reminder_label'),
             value: record.reminderDays ? t('records_reminder_before').replace('{days}', countOf(t, locale, record.reminderDays, 'days')) : t('records_reminder_none'),
         }] : []),
+        // What a renewal replaced, kept with the record (LATER_CHANGES_PLAN.md §7.62).
+        ...(record.earlierFiles.length ? [{
+            label: t('records_earlier_files'),
+            value: <FileChips label={t('records_earlier_files')}>
+                {record.earlierFiles.map(f => (
+                    <span key={`${f.url}-${f.replacedAt}`}>
+                        <FileChip name={f.name} size={f.size} href={f.url} />
+                        <span className="ui-item-detail">{t('records_replaced_on').replace('{date}', formatMoment(f.replacedAt, locale))}</span>
+                    </span>
+                ))}
+            </FileChips>,
+        }] : []),
         { label: t('records_col_added'), value: <>{authorName(record.createdBy, record.createdBySuperAdmin, t, locale)}<div className="ui-item-detail">{formatMoment(record.createdAt, locale)}</div></> },
         ...(record.lastEditedAt ? [{
             label: t('records_edited_by'),

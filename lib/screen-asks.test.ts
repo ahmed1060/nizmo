@@ -236,6 +236,9 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/lists": ANYONE,
             "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
+            // Finishing a record's renewal task with its new document (§7.62): the files it uploaded and didn't save are removed again.
+            "DELETE /api/records/uploads": when("records.contribute", "&& can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1"),
+            "POST /api/records/renewal": notHere("<FinishRenewalDialog open={finishingRenewal}"),
             // The task form is shared. Only its nested branch is reachable here.
             "GET /api/requests/task-requests/[x]": notHere("<TaskForm nested="),
             "GET /api/templates/download": notHere("if (nested) return form", "<TaskForm nested="),
@@ -327,6 +330,8 @@ const SCREENS: Record<string, Screen> = {
             // The client a new record is for, and the files of one not saved.
             "GET /api/records/clients": when("records.contribute", "adding={adding && can('records.contribute')}", "const clients = useClients(choosing)"),
             "DELETE /api/records/uploads": when("records.contribute", "adding={adding && can('records.contribute')}"),
+            // Completing a renewal whose document came after its task (§7.62), for whoever adds and edits records.
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
             "POST /api/upload": ANYONE,
         },
     },
@@ -709,8 +714,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": needs("task_requests.create"),
-            "PATCH /api/requests/task-requests/[x]": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
-            "POST /api/requests/task-requests/[x]/close": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
+            "PATCH /api/requests/task-requests/[x]": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} renewing={renewing ?? undefined} />"),
+            "POST /api/requests/task-requests/[x]/close": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} renewing={renewing ?? undefined} />"),
         },
     },
     "requests/task-requests/[id]": {
@@ -719,7 +724,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": notHere('request={{'),
             "PATCH /api/requests/task-requests/[x]": when("task_requests.approve",
-                { in: "lib/services/task-request.service.ts", code: 'can(viewer, "task_requests.approve", scopeTarget(row))' },
+                { in: "lib/task-request-access.ts", code: 'can(viewer, "task_requests.approve", taskRequestScope(row))' },
                 { in: "lib/services/task-request.service.ts", code: 'mayDecide: mayDecide && row.status === "PENDING"' },
                 'request.mayDecide ? <TaskRequestForm'),
             // Closing as Not created, for whoever may make the task, while none is made (§7.50 mockup).
@@ -877,6 +882,7 @@ const SCREENS: Record<string, Screen> = {
             // A record's form, open only to add or change one; its client is this one, not chosen.
             "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),
             "DELETE /api/records/uploads": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
             "GET /api/locations": when("locations.view", "const seesLocations = can('locations.view')", "{seesLocations && ("),
             "POST /api/locations": when("locations.create", "adding={!archived && addingLocation && can('locations.create')}"),
             "PUT /api/locations": when(["locations.edit", "locations.archive"], ...LOCATION_CHANGE),

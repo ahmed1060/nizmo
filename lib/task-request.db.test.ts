@@ -269,4 +269,74 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         const notification = await prisma.notification.findFirst({ where: { userId: requester.id, relatedId: id } })
         expect(notification?.messageKey).toBe("notice_task_request_rejected")
     })
+    it("approves a request as it's sent by whoever may review it, and settles a record's renewal as its task is handed in", async () => {
+        await db.query(`
+            INSERT INTO "ClientSection" (id, title, "clientId", "updatedAt") VALUES ('licences', 'Licences', 'client-own', now());
+            INSERT INTO "ClientNote" (id, content, "sectionId", "updatedAt", "expiryDate") VALUES
+                ('trade-licence', 'Trade licence', 'licences', now(), now() + interval '10 days');
+        `)
+        // The team leader may review their own request (§7.62): approved at once, its empty amounts a real 0, nobody told it waits.
+        const leader = employee("leader", { "task_requests.create": "OWN", "task_requests.approve": "TEAM", "records.view": "COMPANY" })
+        const own = await requests.submit(leader, taskRequestFields.parse({ title: "Office supplies", description: "Order paper." }))
+        const ownRow = await prisma.taskRequest.findUniqueOrThrow({ where: { id: own.id } })
+        expect(ownRow.status).toBe("APPROVED")
+        expect(ownRow.decidedById).toBe("leader")
+        expect([Number(ownRow.fees), Number(ownRow.expectedCost)]).toEqual([0, 0])
+        expect(await prisma.notification.count({ where: { relatedId: own.id, type: "TASK_REQUEST_NEW" } })).toBe(0)
+
+        // A renewal names its record, whose client it takes; one renewal at a time.
+        const asker = employee("report", { "task_requests.create": "OWN", "records.view": "COMPANY" })
+        await expect(requests.submit(requester, { ...fields, recordId: "trade-licence" })).rejects.toThrow("RECORD_NOT_FOUND")
+        const renewal = await requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })
+        expect(await prisma.taskRequest.findUniqueOrThrow({ where: { id: renewal.id } })).toMatchObject({ status: "PENDING", recordId: "trade-licence", clientId: "client-own" })
+        await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })).rejects.toThrow("RECORD_RENEWAL_OPEN")
+        expect((await requests.read(asker, renewal.id))?.record).toMatchObject({ id: "trade-licence", content: "Trade licence", expired: false, canOpen: true })
+        // Its badge opens the request for whoever may open it: the one who sent it, or one who may review it; plain for anyone else.
+        const { RecordService } = await import("./services/record.service")
+        const badge = async (user: ReturnType<typeof employee>) => (await RecordService.get({ user } as never, "trade-licence")).renewalRequestId
+        expect(await badge(asker)).toBe(renewal.id)
+        expect(await badge(employee("leader", { "task_requests.approve": "TEAM", "records.view": "COMPANY" }))).toBe(renewal.id)
+        expect(await badge(employee("peer", { "records.view": "COMPANY" }))).toBeNull()
+
+        await requests.decide(reviewer, renewal.id, { ...fields, decision: "APPROVED" })
+        const task = await TaskService.create({
+            sourceRequestId: renewal.id, title: "Renew trade licence", description: fields.description, difficulty: 0,
+            assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            locationId: "shared", clientId: "client-own", fees: 1500, expectedCost: 0,
+        }, { user: creator })
+        expect(task.recordId).toBe("trade-licence")
+        await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })).rejects.toThrow("RECORD_RENEWAL_OPEN")
+
+        // Handed in by someone who doesn't add and edit records: the record waits for its document.
+        await expect(TaskService.submit(task.id, "report", { user: asker }, {
+            renewal: { issued: true, expiryDate: "2030-01-01", files: [] },
+        })).rejects.toThrow("RECORD_RENEWAL_INVALID")
+        await TaskService.submit(task.id, "report", { user: asker }, { renewal: { issued: false } })
+        const settled = await prisma.task.findUniqueOrThrow({ where: { id: task.id } })
+        expect(settled.renewalSettledAt).not.toBeNull()
+        expect((await prisma.clientRecord.findUniqueOrThrow({ where: { id: "trade-licence" } })).awaitingIssueAt).not.toBeNull()
+        await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "trade-licence" })).rejects.toThrow("RECORD_RENEWAL_OPEN")
+
+        // Handed in by a transfer, it settles the same way (Codex on PR 558): its record waits for its document.
+        await db.query(`INSERT INTO "ClientNote" (id, content, "sectionId", "updatedAt", "expiryDate") VALUES ('tax-card', 'Tax card', 'licences', now(), now() + interval '10 days')`)
+        const second = await requests.submit(asker, { ...fields, clientId: null, recordId: "tax-card" })
+        await requests.decide(reviewer, second.id, { ...fields, decision: "APPROVED" })
+        const moved = await TaskService.create({
+            sourceRequestId: second.id, title: "Renew tax card", description: fields.description, difficulty: 0,
+            assigneeIds: ["report"], deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            locationId: "shared", clientId: "client-own", fees: 0, expectedCost: 0,
+        }, { user: creator })
+        await TaskService.transfer(moved.id, { user: { ...creator, name: "Creator One" } }, { newAssigneeIds: ["peer"] })
+        const handedOver = await prisma.task.findUniqueOrThrow({ where: { id: moved.id } })
+        expect(handedOver.status).toBe("PENDING_CONFIRMATION")
+        expect(handedOver.renewalSettledAt).not.toBeNull()
+        expect((await prisma.clientRecord.findUniqueOrThrow({ where: { id: "tax-card" } })).awaitingIssueAt).not.toBeNull()
+
+        // An archived client's record takes no renewal request (Codex on PR 558).
+        await db.query(`INSERT INTO "ClientNote" (id, content, "sectionId", "updatedAt", "expiryDate") VALUES ('permit', 'Permit', 'licences', now(), now() - interval '1 day')`)
+        await prisma.client.update({ where: { id: "client-own" }, data: { archivedAt: new Date() } })
+        await expect(requests.submit(asker, { ...fields, clientId: null, recordId: "permit" })).rejects.toThrow("TASK_REQUEST_CLIENT")
+        expect(await requests.renewing(asker, "permit")).toBeNull()
+        await prisma.client.update({ where: { id: "client-own" }, data: { archivedAt: null } })
+    })
 })

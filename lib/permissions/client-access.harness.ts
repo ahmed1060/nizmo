@@ -24,6 +24,7 @@ const recordRow = (id: string) => {
     return {
         id, content: "A record", sectionId, attachment: null, expiryDate: null, reminderDays: null,
         createdAt: new Date(0), lastEditedAt: null, createdBy: null, lastEditedBy: null,
+        earlierFiles: null, awaitingIssueAt: null, renewalRequests: [], renewalTasks: [],
         section: { ...section, client: { ...section.client, id: section.clientId, name: clientRow(section.clientId).name } },
     }
 }
