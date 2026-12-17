@@ -25,6 +25,7 @@ import { sessionHasModule } from "@/lib/features/require"
 import { whatsappNumber as whatsappNumberOf } from "@/lib/whatsapp-number"
 import { keepAfterChange } from "@/lib/session-kept"
 import { confirmOwnPassword, ownPasswordMatches } from "@/lib/own-password"
+import { assertOwnNewPassword } from "@/lib/new-password-check"
 import { ONLINE_WINDOW_MS } from "@/lib/presence"
 import { SEQ_MAX, type TabReport, type TabState } from "@/lib/tab-presence"
 import { keepsOwnerAnAdmin } from "./owner.service"
@@ -229,6 +230,10 @@ export class UserService {
             const created = await tx.user.create({
                 data: {
                     firstName, lastName, email, username: name, password: hashedPassword,
+                    // The password Add employee sets is temporary, as a reset's
+                    // is: they confirm their email, then choose their own, at
+                    // their first sign-in (LATER_CHANGES_PLAN.md §7.60).
+                    mustChangePassword: true,
                     // Their names in Arabic (LATER_CHANGES_PLAN.md §3, PR 398), or
                     // the names themselves where they're written in Arabic.
                     firstNameAr: arabicBeside(firstName, firstNameAr) ?? null,
@@ -454,12 +459,19 @@ export class UserService {
                 if (!forced && !(currentPassword && await ownPasswordMatches(id, account.password, currentPassword))) {
                     throw new Error("CURRENT_PASSWORD_WRONG")
                 }
+                // One's own follows the rules (lib/password-rules.ts), and
+                // isn't the one the account has, the temporary one included
+                // (LATER_CHANGES_PLAN.md §7.60). Checked once it's shown the
+                // account is theirs, so it never says whether a guess is right.
+                await assertOwnNewPassword(password, account.password)
             }
 
             updateData.password = await bcrypt.hash(password, 10)
-            // Any password change — self-service or admin-forced — satisfies
-            // a pending forced reset.
-            updateData.mustChangePassword = false
+            // One's own satisfies a pending forced change. Somebody else's is
+            // temporary, as a reset's is: they choose their own at their next
+            // sign-in (LATER_CHANGES_PLAN.md §7.60), so it's only 8 to 72
+            // characters, and nobody keeps a password someone else chose.
+            updateData.mustChangePassword = !isSelf
             // And ends the account's sessions, each at its next check, but
             // for the one a person sets their own from (PR 228), worked out
             // as it's written (keepAsWritten). Signed in elsewhere with the

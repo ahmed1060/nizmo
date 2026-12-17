@@ -453,6 +453,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             // One's own asked for and left as it is isn't sent, so nothing is asked of it (PR 404).
             names: !access.bothNames ? undefined : !access.nameByRequest || nameChanged ? { first: { en: firstName, ar: firstNameAr }, last: { en: lastName, ar: lastNameAr } } : null,
             password: access.changePassword ? password : '',
+            ownPassword: access.own,
             email: access.changeEmail ? email : undefined,
             username: access.changeUsername ? changedUsername(username, savedUsername) : undefined,
             salary: access.changeSalary ? salary : undefined,

@@ -7,6 +7,7 @@ import { RateLimiter, getClientIp, withPageLanguage } from "@/lib/api-utils"
 import { setInvitationPassword } from "@/lib/services/client-invitation.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
+import { PasswordRulesError } from "@/lib/password-rules"
 
 /**
  * Setting a password from an invitation (CLIENT_PORTAL_PLAN.md §5.2, step
@@ -24,7 +25,8 @@ export const POST = withPageLanguage(async (req: NextRequest) => {
     } catch (error) {
         if (isNextInternalError(error)) throw error
         const refusal = knownRefusal(error, requestLocale(req))
-        if (refusal) return ApiResponse.refused(refusal.status, refusal.message, (error as Error).message)
+        // A rule broken goes back by name, for the page to mark it in its list.
+        if (refusal) return ApiResponse.refused(refusal.status, refusal.message, (error as Error).message, error instanceof PasswordRulesError ? { rules: error.rules } : undefined)
         console.error("Invitation password error:", error)
         const ref = await AuditLogService.logSystemError({ error, route: "/api/invitation/password", method: "POST" })
         return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))

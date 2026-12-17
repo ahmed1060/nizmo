@@ -91,8 +91,8 @@ describe("setting somebody else's password", () => {
 
     it("of one's own account needs neither, only the current one", async () => {
         onRole({}, { id: "emp", role: "EMPLOYEE", companyId: "c1" })
-        expect((await put({ id: "emp", password: "a-new-password-123" })).status).toBe(403)
-        expect((await put({ id: "emp", password: "a-new-password-123", currentPassword: "their-current-one" })).status).toBe(200)
+        expect((await put({ id: "emp", password: "A-new-password-123" })).status).toBe(403)
+        expect((await put({ id: "emp", password: "A-new-password-123", currentPassword: "their-current-one" })).status).toBe(200)
         // Sent with no session cookie, so no session of theirs is kept.
         expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion"])
     })

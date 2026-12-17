@@ -65,6 +65,9 @@ export class SuperAdminService {
                 email: input.email,
                 username,
                 password: hashedPassword,
+                // Temporary, as every password someone else chooses is: they
+                // choose their own at their first sign-in (LATER_CHANGES_PLAN.md §7.60).
+                mustChangePassword: true,
                 gender: input.gender || 'MALE'
             }
         })

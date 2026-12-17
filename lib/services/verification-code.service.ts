@@ -69,6 +69,18 @@ export class VerificationCodeService {
      * it — either way, that code row can never succeed twice.
      */
     static async verify(email: string, purpose: VerificationEmailPurpose, code: string): Promise<boolean> {
+        const id = await VerificationCodeService.check(email, purpose, code)
+        return id !== null && await VerificationCodeService.consume(id)
+    }
+
+    /**
+     * verify()'s first half: whether a code is right, counting a wrong guess
+     * as verify() does, without using it up. Its row's id where it's right,
+     * for consume(), else null. For a step that may still refuse what's sent
+     * with a right code, such as a new password that is the current one
+     * (LATER_CHANGES_PLAN.md §7.60), so a right code isn't spent on a refusal.
+     */
+    static async check(email: string, purpose: VerificationEmailPurpose, code: string): Promise<string | null> {
         const normalizedEmail = email.toLowerCase().trim()
 
         const record = await prisma.verificationCode.findFirst({
@@ -81,7 +93,7 @@ export class VerificationCodeService {
             orderBy: { createdAt: 'desc' },
         })
 
-        if (!record || record.attempts >= MAX_ATTEMPTS) return false
+        if (!record || record.attempts >= MAX_ATTEMPTS) return null
 
         const isValid = record.codeHash === hashCode(code.trim())
 
@@ -90,14 +102,20 @@ export class VerificationCodeService {
                 where: { id: record.id },
                 data: { attempts: { increment: 1 } },
             })
-            return false
+            return null
         }
+        return record.id
+    }
 
-        await prisma.verificationCode.update({
-            where: { id: record.id },
+    /**
+     * Uses up a code check() found right. Once only: of two at once, only one
+     * uses it, and the other is told it's wrong.
+     */
+    static async consume(id: string): Promise<boolean> {
+        const { count } = await prisma.verificationCode.updateMany({
+            where: { id, consumedAt: null },
             data: { consumedAt: new Date() },
         })
-
-        return true
+        return count === 1
     }
 }

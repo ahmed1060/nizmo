@@ -62,20 +62,20 @@ describe("what's sent", () => {
         for (const body of [{}, { token: "" }, { token: 7 }, null, "x", { token: "nope" }]) expect(sentInvitation(body), JSON.stringify(body)).toEqual({ problem: "token" })
     })
 
-    it("to set the password: the secret and the password twice, 8 to 72 characters, the same both times", () => {
-        const password = "a-long-password-1"
+    it("to set the password: the secret and the password twice, up to 72 characters with the password rules, the same both times", () => {
+        const password = "A-long-password-1"
         expect(sentPassword({ token, password, confirmPassword: password })).toEqual({ token, password })
         expect(sentPassword({ token: "nope", password, confirmPassword: password })).toEqual({ problem: "token" })
-        expect(sentPassword({ token, password: "short-7", confirmPassword: "short-7" })).toEqual({ problem: "short" })
-        expect(sentPassword({ token, password: "x".repeat(8), confirmPassword: "x".repeat(8) })).toEqual({ token, password: "x".repeat(8) })
-        expect(sentPassword({ token, password: "x".repeat(72), confirmPassword: "x".repeat(72) })).toEqual({ token, password: "x".repeat(72) })
-        expect(sentPassword({ token, password: "x".repeat(73), confirmPassword: "x".repeat(73) })).toEqual({ problem: "long" })
+        expect(sentPassword({ token, password: "Aa1!aaa", confirmPassword: "Aa1!aaa" })).toEqual({ problem: "rules", rules: ["length"] })
+        expect(sentPassword({ token, password: "Aa1!aaaa", confirmPassword: "Aa1!aaaa" })).toEqual({ token, password: "Aa1!aaaa" })
+        expect(sentPassword({ token, password: `Aa1!${"a".repeat(68)}`, confirmPassword: `Aa1!${"a".repeat(68)}` })).toEqual({ token, password: `Aa1!${"a".repeat(68)}` })
+        expect(sentPassword({ token, password: `Aa1!${"a".repeat(69)}`, confirmPassword: `Aa1!${"a".repeat(69)}` })).toEqual({ problem: "long" })
         expect(sentPassword({ token, password, confirmPassword: `${password}!` })).toEqual({ problem: "mismatch" })
-        expect(sentPassword({ token, password: 123456789012, confirmPassword: 123456789012 })).toEqual({ problem: "short" })
+        expect(sentPassword({ token, password: 123456789012, confirmPassword: 123456789012 })).toEqual({ problem: "rules", rules: ["length", "upper", "lower", "number", "symbol"] })
     })
 
     it("keeps a password as it's typed: spaces are part of it", () => {
-        expect(sentPassword({ token, password: "  twelve chars  ", confirmPassword: "  twelve chars  " })).toEqual({ token, password: "  twelve chars  " })
+        expect(sentPassword({ token, password: "  Twelve chars 1!  ", confirmPassword: "  Twelve chars 1!  " })).toEqual({ token, password: "  Twelve chars 1!  " })
     })
 })
 
@@ -110,7 +110,7 @@ describe("what setting a password is refused with", () => {
             INVITATION_UNKNOWN: 404,
             INVITATION_EXPIRED: 409,
             INVITATION_CLOSED: 403,
-            INVITATION_PASSWORD_SHORT: 400,
+            PASSWORD_RULES: 400,
             INVITATION_PASSWORD_LONG: 400,
             INVITATION_PASSWORD_MISMATCH: 400,
         }

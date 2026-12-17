@@ -16,7 +16,7 @@ import { en } from "./translations/en"
 
 const state = { locale: "en" as "en" | "ar", viewer: { id: "u1", role: "EMPLOYEE", mustChangePassword: true } as Record<string, unknown> }
 
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: state.viewer }, status: "authenticated", update: async () => null }) }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: state.viewer }, status: "authenticated", update: async () => null }), signOut: async () => {} }))
 vi.mock("@/lib/useCan", () => ({ useViewer: () => state.viewer }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }) }))
 vi.mock("@/context/LanguageContext", () => ({
@@ -76,21 +76,27 @@ describe("Change password on the building blocks", () => {
         // doesn't come up over it, and a screen reader starts at its top
         // (the owner's answer of 2026-11-20, PR 341).
         expect(html).not.toMatch(/autofocus/i)
-        // How long it must be, as the new one's hint (DESIGN.md §5.3).
-        expect(html).toMatch(new RegExp(`<span id="[^"]+-hint" class="ui-hint">${literal(en.change_password_new_hint)}</span>`))
+        // Its rules, listed under it as they're met (LATER_CHANGES_PLAN.md §7.60).
+        expect(html).toContain(`<p class="ui-password-rules-title">${esc(en.password_rules_title)}</p>`)
+        for (const rule of ["password_rule_length", "password_rule_upper", "password_rule_lower", "password_rule_number", "password_rule_symbol", "password_rule_not_current"] as const) {
+            expect(html, rule).toContain(esc(en[rule]))
+        }
+        // The first sign-in's second step, with a way out.
+        expect(html).toContain(esc(en.first_login_step_password))
+        expect(html).toContain(esc(en.sign_out))
         expect(html).toMatch(new RegExp(`<button type="submit" class="ui-btn ui-btn-primary">${literal(en.change_password_save)}</button>`))
     })
 
     it("says what's wrong under the field it's about, in the reader's language, where it was a toast", async () => {
         const { NEW_PASSWORD_FIELDS, newPasswordErrors } = await import("@/lib/new-password-form")
-        expect(newPasswordErrors({ newPassword: "short", confirmPassword: "short" })).toEqual({ newPassword: "change_password_short" })
-        expect(newPasswordErrors({ newPassword: "a-long-password-1", confirmPassword: "a-long-password-2" })).toEqual({ confirmPassword: "change_password_mismatch" })
-        expect(newPasswordErrors({ newPassword: "a-long-password-1", confirmPassword: "" })).toEqual({ confirmPassword: "change_password_mismatch" })
-        expect(newPasswordErrors({ newPassword: "short", confirmPassword: "" })).toEqual({ newPassword: "change_password_short", confirmPassword: "change_password_mismatch" })
-        expect(newPasswordErrors({ newPassword: "a-long-password-1", confirmPassword: "a-long-password-1" })).toEqual({})
+        expect(newPasswordErrors({ newPassword: "short", confirmPassword: "short" })).toEqual({ newPassword: "password_rules_unmet" })
+        expect(newPasswordErrors({ newPassword: "A-long-password-1", confirmPassword: "A-long-password-2" })).toEqual({ confirmPassword: "change_password_mismatch" })
+        expect(newPasswordErrors({ newPassword: "A-long-password-1", confirmPassword: "" })).toEqual({ confirmPassword: "change_password_mismatch" })
+        expect(newPasswordErrors({ newPassword: "short", confirmPassword: "" })).toEqual({ newPassword: "password_rules_unmet", confirmPassword: "change_password_mismatch" })
+        expect(newPasswordErrors({ newPassword: "A-long-password-1", confirmPassword: "A-long-password-1" })).toEqual({})
         // The first wrong one, as the form reads, takes the focus.
         expect(NEW_PASSWORD_FIELDS).toEqual(["newPassword", "confirmPassword"])
-        for (const key of ["change_password_short", "change_password_mismatch", "change_password_failed", "change_password_done"] as const) {
+        for (const key of ["password_rules_unmet", "change_password_mismatch", "change_password_failed", "change_password_done"] as const) {
             expect(en[key], key).toBeTruthy()
             expect(ar[key], key).toBeTruthy()
         }

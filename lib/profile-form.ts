@@ -4,6 +4,7 @@ import { NAME_MAX, PASSWORD_MIN } from '@/lib/new-employee-form'
 import { mistakeKey, newNameErrors, type NameLanguage, type TwoNames } from '@/lib/names/name-fields'
 import { usernameError } from '@/lib/username-rules'
 import { sentenceOf } from '@/lib/server-sentence'
+import { meetsPasswordRules, passwordRulesMistake, refusedPasswordRules } from '@/lib/password-rules'
 
 /**
  * A person's profile form's checks (a person's profile, part 3, PR 193),
@@ -45,6 +46,12 @@ export function profileErrors(typed: {
     username?: string
     /** Empty keeps the password as it is. */
     password: string
+    /**
+     * The password is one's own: it follows the rules of a password someone
+     * chooses for themselves (lib/password-rules.ts, LATER_CHANGES_PLAN.md
+     * §7.60). Somebody else's is temporary, 8 to 72 characters.
+     */
+    ownPassword?: boolean
     salary?: string
     /**
      * Which payroll a changed salary is for, THIS_MONTH or NEXT_MONTH
@@ -90,7 +97,8 @@ export function profileErrors(typed: {
     }
     if (typed.salaryEffective !== undefined && typed.salaryEffective !== 'THIS_MONTH' && typed.salaryEffective !== 'NEXT_MONTH') errors.salaryEffective = 'salary_effective_required'
     if (typed.dayOffCredit !== undefined && (typed.unreadable?.includes('dayOffCredit') || !zeroOrMore(typed.dayOffCredit))) errors.dayOffCredit = 'emp_new_day_off_invalid'
-    if (typed.password && typed.password.length < PASSWORD_MIN) errors.password = 'emp_new_password_short'
+    if (typed.password && typed.ownPassword && !meetsPasswordRules(typed.password)) errors.password = 'password_rules_unmet'
+    else if (typed.password && typed.password.length < PASSWORD_MIN) errors.password = 'emp_new_password_short'
     if (typed.actingUntil !== undefined) {
         const wrong = actingError(typed.actingUntil, typed.actingFrom)
         if (wrong) errors.actingUntil = wrong
@@ -175,6 +183,10 @@ const ROLE_REFUSED: Record<string, { field: ProfileField; key: TranslationKey }>
 export function refusedField(body: { error?: string; code?: string; details?: Record<string, unknown> } | null): { field: ProfileField; key: TranslationKey } | null {
     if (!body) return null
     if (body.code && Object.hasOwn(ROLE_REFUSED, body.code)) return ROLE_REFUSED[body.code]
+    // One's own new password, refused for a rule (lib/password-rules.ts): the
+    // one it has now again, or another rule, said under it.
+    const rules = refusedPasswordRules(body)
+    if (rules) return { field: 'password', key: passwordRulesMistake(rules) }
     // This month's payroll approved, the new salary can only be next month's
     // (LATER_CHANGES_PLAN.md §7.13, PR 437): the only one a save refuses so.
     if (body.code === 'PAYROLL_MONTH_LOCKED') return { field: 'salaryEffective', key: 'salary_effective_locked' }

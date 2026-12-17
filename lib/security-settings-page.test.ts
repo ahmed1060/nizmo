@@ -22,7 +22,7 @@ const state = {
     keys: [] as (string | null)[],
 }
 
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: state.viewer }, status: "authenticated", update: async () => null }) }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: state.viewer }, status: "authenticated", update: async () => null }), signOut: async () => {} }))
 vi.mock("@/lib/useCan", () => ({ useViewer: () => state.viewer }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }) }))
 vi.mock("@/context/LanguageContext", () => ({
@@ -43,6 +43,7 @@ const MFA = "components/security/MfaSection.tsx"
 const DEVICES = "/api/account/mfa/trusted-devices"
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const literal = (text: string) => esc(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const label = (text: string) => new RegExp(`<label for="[^"]+" class="ui-label">${literal(text)}</label>`)
 const input = (attrs: Record<string, string>) =>
     new RegExp(`<input${Object.entries(attrs).map(([k, v]) => `(?=[^>]*${k}="${v}")`).join("")}[^>]*>`)
 const button = (text: string, cls: string, extra = "") => new RegExp(`<button type="(button|submit)" class="${cls}"${extra}>${literal(text)}</button>`)
@@ -304,5 +305,27 @@ describe("what the server refuses", () => {
         const mfa = readFileSync(MFA, "utf8")
         expect(mfa).toContain("refusalText('mfaCode', res.status, await res.text(), t)")
         expect(mfa).toContain("refusalText('password', res.status, await res.text(), t)")
+    })
+})
+
+// LATER_CHANGES_PLAN.md §7.60: the first sign-in's first step, and Change password.
+describe("the password rules on Security settings", () => {
+    it("is the first sign-in's first step where a new password follows, with Sign out", () => {
+        const html = render({ emailVerified: false, mustChangePassword: true })
+        expect(html).toContain(`<p class="ui-page-overline">${esc(en.first_login_step_email)}</p>`)
+        expect(html).toContain(esc(en.sign_out))
+        expect(render({ emailVerified: false })).not.toContain(esc(en.first_login_step_email))
+    })
+
+    it("asks for the current password and the new one twice, with the rules listed under it", () => {
+        const html = render()
+        expect(html).toContain(esc(en.security_password_title))
+        expect(html).toMatch(label(en.security_password_current))
+        expect(html).toMatch(label(en.change_password_new))
+        expect(html).toMatch(label(en.change_password_confirm))
+        expect(html).toContain(esc(en.password_rules_title))
+        expect(html).toContain(esc(en.password_rule_not_current))
+        // Not on the email gate: the address first.
+        expect(render({ emailVerified: false })).not.toContain(esc(en.security_password_title))
     })
 })

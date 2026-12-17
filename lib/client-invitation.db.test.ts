@@ -45,7 +45,7 @@ INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locati
 `
 const NOW = new Date("2026-11-19T09:00:00Z")
 const HOUR = 3600_000
-const PASSWORD = "a-long-password-1"
+const PASSWORD = "A-long-password-1"
 const admin = withGrants({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal One" }) as any
 
 describe.skipIf(!ADMIN_URL)("setting a password from an invitation, in Postgres", () => {
@@ -186,8 +186,8 @@ describe.skipIf(!ADMIN_URL)("setting a password from an invitation, in Postgres"
 
         it("is refused, setting nothing, for a password too short, too long or not the same twice", async () => {
             const { id, token } = await invited("noor")
-            expect(await why(set(token, "short-7"))).toBe("INVITATION_PASSWORD_SHORT")
-            expect(await why(set(token, "x".repeat(73)))).toBe("INVITATION_PASSWORD_LONG")
+            expect(await why(set(token, "Aa1!aaa"))).toBe("PASSWORD_RULES")
+            expect(await why(set(token, `Aa1!${"a".repeat(69)}`))).toBe("INVITATION_PASSWORD_LONG")
             expect(await why(set(token, PASSWORD, `${PASSWORD}!`))).toBe("INVITATION_PASSWORD_MISMATCH")
             expect((await row(id)).password).toBeNull()
             expect((await row(id)).inviteTokenHash).not.toBeNull()
@@ -267,10 +267,10 @@ describe.skipIf(!ADMIN_URL)("setting a password from an invitation, in Postgres"
 
         it("set twice at the same moment, sets it once: the other is told the link doesn't work", async () => {
             const { id, token } = await invited("noor")
-            const both = await Promise.all([why(set(token, "first-password-1")), why(set(token, "second-password-2"))])
+            const both = await Promise.all([why(set(token, "First-password-1")), why(set(token, "Second-password-2"))])
             expect(both.sort()).toEqual(["INVITATION_UNKNOWN", "set"])
             const kept = await row(id)
-            const which = await bcrypt.compare("first-password-1", kept.password) ? 1 : await bcrypt.compare("second-password-2", kept.password) ? 2 : 0
+            const which = await bcrypt.compare("First-password-1", kept.password) ? 1 : await bcrypt.compare("Second-password-2", kept.password) ? 2 : 0
             expect(which).toBeGreaterThan(0)
             expect(kept.sessionVersion).toBe(1)
         })

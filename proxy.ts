@@ -50,19 +50,12 @@ export default withAuth(
         // 2. Unauthenticated users trying to access /dashboard are handled by withAuth automatically
         // but the matcher below ensures it only runs for protected routes.
 
-        // 2b. A user with a pending forced password reset (F-02: replaces the
-        // old password-reveal feature) can't use the rest of the dashboard
-        // until they set a new password.
-        if (token?.mustChangePassword && pathname.startsWith('/dashboard') && pathname !== '/dashboard/change-password') {
-            return NextResponse.redirect(new URL('/dashboard/change-password', req.url))
-        }
-
-        // 2c. F-27: an unverified email blocks the rest of the dashboard the
-        // same way. Checked after mustChangePassword (not instead of it) —
-        // a temp-password takeover is the more urgent thing to resolve
-        // first if somehow both are true at once. Excludes change-password
-        // too, not just the security screen, so the redirect above still wins
-        // when both conditions hold.
+        // 2b. F-27: an unverified email blocks the rest of the dashboard
+        // until it's confirmed. First, before a forced password change: the
+        // first sign-in verifies the email, then chooses a password
+        // (LATER_CHANGES_PLAN.md §7.60, the owner's answer of 15 December),
+        // so a code to the inbox proves the account is theirs before the
+        // password that's theirs from then on is set.
         //
         // The excluded path and the redirect target must be the same page, and
         // must be the *new* one. /dashboard/email-settings is now a redirect
@@ -70,12 +63,21 @@ export default withAuth(
         // between the gate letting that path through and the page sending them
         // on, forever.
         if (
-            token && !token.mustChangePassword && !token.emailVerified &&
+            token && !token.emailVerified &&
             pathname.startsWith('/dashboard') &&
-            pathname !== '/dashboard/security-settings' &&
-            pathname !== '/dashboard/change-password'
+            pathname !== '/dashboard/security-settings'
         ) {
             return NextResponse.redirect(new URL('/dashboard/security-settings', req.url))
+        }
+
+        // 2c. A user with a pending forced password change (F-02: replaces the
+        // old password-reveal feature; and everyone once, when the password
+        // rules came in) can't use the rest of the dashboard until they set a
+        // new password. Only once the email is verified, as the gate above
+        // holds them on Security settings until then: never sent from one
+        // page to the other and back.
+        if (token?.mustChangePassword && token.emailVerified && pathname.startsWith('/dashboard') && pathname !== '/dashboard/change-password') {
+            return NextResponse.redirect(new URL('/dashboard/change-password', req.url))
         }
 
         // 2d. System-wide maintenance mode: non-super-admins get held on a

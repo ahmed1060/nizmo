@@ -1,5 +1,6 @@
 import type { TranslationKey } from '@/lib/translations'
 import { newPasswordErrors } from '@/lib/new-password-form'
+import { passwordRulesMistake, refusedPasswordRules, type PasswordRuleOrCurrent } from '@/lib/password-rules'
 
 /**
  * Change password in the client's area's checks (CLIENT_PORTAL_PLAN.md §5.3,
@@ -20,11 +21,14 @@ export function portalPasswordErrors(typed: Record<PortalPasswordField, string>)
 
 /**
  * What a refused save says, by the server's code: a wrong current password
- * under its field; too many wrong tries, which no one at the office can lift
- * for a client's person, and anything else, above Save.
+ * under its field; a new one that breaks a rule under its own, with the rules
+ * it broke for the list to mark; too many wrong tries, which no one at the
+ * office can lift for a client's person, and anything else, above Save.
  */
-export function portalPasswordRefusal(answer: { code?: unknown } | null): { field?: PortalPasswordField; key: TranslationKey } {
+export function portalPasswordRefusal(answer: { code?: unknown } | null): { field?: PortalPasswordField; key: TranslationKey; rules?: PasswordRuleOrCurrent[] } {
     if (answer?.code === 'CURRENT_PASSWORD_WRONG') return { field: 'currentPassword', key: 'incorrect_password' }
+    const rules = refusedPasswordRules(answer)
+    if (rules) return { field: 'newPassword', key: passwordRulesMistake(rules), rules }
     if (answer?.code === 'OWN_PASSWORD_TRIES') return { key: 'portal_password_tries' }
     return { key: 'change_password_failed' }
 }

@@ -1,6 +1,7 @@
 import type { TranslationKey } from '@/lib/translations'
 import { isCode } from '@/lib/security-forms'
 import { newPasswordErrors } from '@/lib/new-password-form'
+import { passwordRulesMistake, refusedPasswordRules, type PasswordRuleOrCurrent } from '@/lib/password-rules'
 
 /**
  * The sign-in page's checks (DESIGN.md §5.5, Sign-in), before anything is
@@ -64,8 +65,12 @@ export function resetErrors(typed: { code: string; newPassword: string; confirmP
     return { ...wrong, ...newPasswordErrors(typed) }
 }
 
-/** How a refusal of Forgot your password is said: under its field, or counted down above the primary button. */
-export type ResetRefusal = { field: 'email' | 'code'; key: TranslationKey } | { wait: number }
+/**
+ * How a refusal of Forgot your password is said: under its field, or counted
+ * down above the primary button. A new password that breaks a rule comes with
+ * the rules it broke, for the list under it to mark (lib/password-rules.ts).
+ */
+export type ResetRefusal = { field: 'email' | 'code'; key: TranslationKey } | { field: 'newPassword'; key: TranslationKey; rules: PasswordRuleOrCurrent[] } | { wait: number }
 
 /**
  * Forgot your password turned down, by the code the server answers with
@@ -74,6 +79,8 @@ export type ResetRefusal = { field: 'email' | 'code'; key: TranslationKey } | { 
  * put it.
  */
 export function resetRefusal(body: { code?: unknown; wait?: unknown } | null): ResetRefusal | null {
+    const rules = refusedPasswordRules(body)
+    if (rules) return { field: 'newPassword', key: passwordRulesMistake(rules), rules }
     switch (body?.code) {
         case 'NOT_AN_EMAIL': return { field: 'email', key: 'security_email_invalid' }
         case 'CODE_WRONG': return { field: 'code', key: 'sign_in_email_code_wrong' }

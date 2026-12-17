@@ -4944,6 +4944,38 @@ needed.
   lists; About Nizmo, under it, holds What's new, the privacy policy and
   the terms, with the version at its end (`DESIGN.md` §5.1).
 
+### 7.60 Password rules and the first sign-in (Approved, 15 December)
+
+The owner approved the plan and its mockup on 15 December (canvas
+JS3QuNtiHwaKyjMwCpGTzd).
+
+- **The rules.** A password someone chooses for themselves has at least 8
+  characters, an English capital, an English small letter, a number and a
+  symbol, and isn't the password the account has now. No rule about the
+  email. Written once, `lib/password-rules.ts`, for the server and the
+  screens alike.
+- **Where.** The first sign-in's change, Security settings' new Change
+  password card, one's own password on the profile, Forgot your password,
+  and the client's area: its invitation, Change password and Forgot your
+  password. A password someone else sets (Add employee, a profile, a
+  temporary one, a new Super Admin) stays 8 to 72 characters only: it's
+  temporary, and they choose their own at their next sign-in.
+- **The list.** Under the new password, each rule is ticked as it's met
+  while they type, with the password asked twice. A rule still not met
+  after Save is in the error's colour, and one line under the field says
+  the list isn't all met. Save stays on, as on every form (§5.3). "Not the
+  current password" is ticked where the form asks for the current one;
+  elsewhere the server says it, keeping a Forgot your password code good.
+- **The first sign-in.** The email is verified first, then the password is
+  chosen (proxy.ts: the email's gate before the password's). Each page
+  says "Step 1 of 2" or "Step 2 of 2" above its title, with Sign out.
+- **Everyone once.** Every one of the company's people, Admins and Super
+  Admins included, chooses a new password at their next sign-in: the
+  migration `20270331000000_everyone_sets_own_password` asks it and signs
+  everyone out, so it's done from a fresh sign-in. A new employee, Admin or
+  Super Admin is asked too. A client's people aren't asked: their next
+  password follows the rules.
+
 ### 7.61 Recurring client fees (Decided, 17 December)
 
 The owner decided every part on 17 December, on a call, with the plan and
@@ -6409,4 +6441,5 @@ its mockup (canvas SpZauxfW2XyZffptoMaFYN).
 - **2026-12-14:** §7.56 decided (the owner asked on the timeline): Rate later goes from the rating card, so work left unrated stays Awaiting rating until it's rated. Reminders already asked for are still sent once; the Rating optional setting is unchanged.
 - **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.
 - **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.
+- **2026-12-15:** §7.60, password rules and the first sign-in, built on the owner's approval: the rules wherever a person chooses their own password, the list under it, the email before the password at the first sign-in, Change password in Security settings, and everyone asked once.
 - **2026-12-17:** §7.61 and §7.62 added (the owner decided both on a call, with their plans and mockups): recurring client fees, with Approve recurring fees (`client_fees.approve`, code 121), and renewing an expired record through a task request linked to it, with any task request approved at once when its sender may approve it.

@@ -262,11 +262,14 @@ describe("the form, on the building blocks", () => {
         for (const a of ['type="number"', 'name="dayOffCredit"', 'inputMode="decimal"', 'min="0"', 'step="0.5"']) expect(credit.toLowerCase(), a).toContain(a.toLowerCase())
     })
 
-    it("takes a new password in the building blocks' password field, saying how long and that empty keeps it", async () => {
+    it("takes a new password in the building blocks' password field: someone else's is temporary, saying how long and that empty keeps it", async () => {
         const password = field(await form(), en.new_password_optional_label)
         expect(password).toContain('class="ui-control has-end-button"')
         for (const a of ['type="password"', 'name="password"', 'autoComplete="new-password"', 'maxLength="72"']) expect(tag(password).toLowerCase(), a).toContain(a.toLowerCase())
-        expect(hint(password)).toBe(esc(en.profile_new_password_hint))
+        expect(hint(password)).toBe(esc(en.profile_temporary_password_hint))
+        // Their own: the password rules come with it once they type (LATER_CHANGES_PLAN.md §7.60).
+        const own = field(await form({ access: { ...ACCESS, own: true } }), en.new_password_optional_label)
+        expect(hint(own)).toBe(esc(en.profile_new_password_hint))
     })
 
     it("offers a new password only to whoever may set it", async () => {
@@ -510,7 +513,7 @@ describe("the profile, wired to its form", () => {
 
 describe("its words", () => {
     const KEYS = ["profile_first_name_invalid", "profile_last_name_invalid", "profile_name_by_request", "profile_email_own", "profile_username_locked",
-        "profile_set_by_company", "profile_view_only", "profile_company_stays", "profile_new_password_hint", "profile_status_archived"] as const
+        "profile_set_by_company", "profile_view_only", "profile_company_stays", "profile_new_password_hint", "profile_temporary_password_hint", "profile_status_archived"] as const
 
     it("are in both languages, and the Arabic asks nothing in the masculine", () => {
         for (const key of KEYS) {

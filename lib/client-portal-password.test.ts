@@ -60,7 +60,7 @@ vi.mock("next/navigation", () => ({
 const CLIENT = { id: "acct-1", role: "CLIENT_ACCOUNT", name: "Maha Adel", clientId: "client-1", clientName: "Nile Trading", companyId: "co-1" }
 const PERSON = { id: "u1", role: "ADMIN", companyId: "co-1", grants: "" }
 const SUPER = { id: "sa1", role: "SUPER_ADMIN" }
-const NEW = "a-new-password-1"
+const NEW = "A-new-password-1"
 const render = (el: ReturnType<typeof h>, locale: "en" | "ar" = "en") => { state.locale = locale; return renderToStaticMarkup(el) }
 /** As React writes text into the page. */
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
@@ -91,14 +91,14 @@ describe("what the page sends", () => {
         expect(await sent(null)).toEqual({ problem: "current" })
     })
 
-    it("a new one of 8 to 72 characters, the same twice, as every password in Nizmo is", async () => {
+    it("a new one up to 72 characters with the password rules, the same twice", async () => {
         const base = { currentPassword: "old" }
-        expect(await sent({ ...base, newPassword: "x".repeat(7), confirmPassword: "x".repeat(7) })).toEqual({ problem: "short" })
-        expect(await sent({ ...base, newPassword: "x".repeat(8), confirmPassword: "x".repeat(8) })).toEqual({ current: "old", password: "x".repeat(8) })
-        expect(await sent({ ...base, newPassword: "x".repeat(72), confirmPassword: "x".repeat(72) })).toEqual({ current: "old", password: "x".repeat(72) })
-        expect(await sent({ ...base, newPassword: "x".repeat(73), confirmPassword: "x".repeat(73) })).toEqual({ problem: "long" })
+        expect(await sent({ ...base, newPassword: "Aa1!aaa", confirmPassword: "Aa1!aaa" })).toEqual({ problem: "rules", rules: ["length"] })
+        expect(await sent({ ...base, newPassword: "Aa1!aaaa", confirmPassword: "Aa1!aaaa" })).toEqual({ current: "old", password: "Aa1!aaaa" })
+        expect(await sent({ ...base, newPassword: `Aa1!${"a".repeat(68)}`, confirmPassword: `Aa1!${"a".repeat(68)}` })).toEqual({ current: "old", password: `Aa1!${"a".repeat(68)}` })
+        expect(await sent({ ...base, newPassword: `Aa1!${"a".repeat(69)}`, confirmPassword: `Aa1!${"a".repeat(69)}` })).toEqual({ problem: "long" })
         expect(await sent({ ...base, newPassword: NEW, confirmPassword: `${NEW}x` })).toEqual({ problem: "mismatch" })
-        expect(await sent({ ...base, newPassword: 5, confirmPassword: 5 })).toEqual({ problem: "short" })
+        expect(await sent({ ...base, newPassword: 5, confirmPassword: 5 })).toEqual({ problem: "rules", rules: ["length", "upper", "lower", "number", "symbol"] })
     })
 })
 
@@ -145,7 +145,7 @@ describe("the area's route", () => {
         state.session = { user: CLIENT }
         const answers: Record<string, [number, string]> = {
             CURRENT_PASSWORD_MISSING: [400, "Your current password is needed to set a new one."],
-            NEW_PASSWORD_SHORT: [400, "The password needs at least 8 characters."],
+            PASSWORD_RULES: [400, "The new password must have at least 8 characters, an English capital letter, an English small letter, a number and a symbol, and be different from the current password."],
             NEW_PASSWORD_LONG: [400, "A password can have up to 72 characters."],
             NEW_PASSWORD_MISMATCH: [400, "The two passwords aren't the same."],
             CLIENT_ACCOUNT_GONE: [404, "This account isn't there any more."],
@@ -210,7 +210,7 @@ describe("the page's rules, before anything is sent", () => {
         expect(PORTAL_PASSWORD_FIELDS).toEqual(["currentPassword", "newPassword", "confirmPassword"])
         expect(portalPasswordErrors({ currentPassword: "", newPassword: "short", confirmPassword: "other" })).toEqual({
             currentPassword: "portal_password_current_needed",
-            newPassword: "change_password_short",
+            newPassword: "password_rules_unmet",
             confirmPassword: "change_password_mismatch",
         })
         expect(portalPasswordErrors({ currentPassword: "old", newPassword: NEW, confirmPassword: NEW })).toEqual({})
@@ -251,7 +251,7 @@ describe("the page", () => {
         }
     })
 
-    it("asks for the current password first, then the new one twice with its hint, nothing focused as it opens", async () => {
+    it("asks for the current password first, then the new one twice with the rules under it, nothing focused as it opens", async () => {
         const html = await page()
         expect(html).toMatch(input({ name: "currentPassword", type: "password", autocomplete: "current-password" }))
         // Nothing takes the focus as the page opens: a phone's keyboard
@@ -264,7 +264,8 @@ describe("the page", () => {
         expect(at(en.portal_password_current)).toBeGreaterThan(-1)
         expect(at(en.portal_password_current)).toBeLessThan(at(en.change_password_new))
         expect(at(en.change_password_new)).toBeLessThan(at(en.change_password_confirm))
-        expect(html).toContain(esc(en.change_password_new_hint))
+        expect(html).toContain(esc(en.password_rules_title))
+        expect(html).toContain(esc(en.password_rule_not_current))
         expect(html).toMatch(new RegExp(`<button type="submit"[^>]*>[\\s\\S]*?${esc(en.change_password_save)}[\\s\\S]*?</button>`))
     })
 
