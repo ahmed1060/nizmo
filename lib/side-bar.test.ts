@@ -25,7 +25,8 @@ describe("the side bar", () => {
             "work: tasks, obligations",
             "clients: clients, locations, records",
             // One Requests item: day off, name changes and role requests are on its page (UI_PLAN.md §2.3, part 5c).
-            "people: employees, attendance, requests",
+            // Task requests under it, which folds open to show both (LATER_CHANGES_PLAN.md §7.55).
+            "people: employees, attendance, requests, taskRequests",
             "money: costs, payroll",
             "me: myPayslips",
             // The saved lists, for whoever manages them (CLIENTS_PLAN.md §5.6), and Roles and
@@ -107,6 +108,15 @@ describe("the side bar", () => {
     // Decided by the product owner on 2026-11-05 (DESIGN.md §5.1): it was
     // there, faded and with a padlock, as the way to find out what else the
     // product does, and Attendance was there for whoever would run it.
+    it("shows Task requests to whoever asks, reviews or makes tasks, in a company with Tasks (§7.55)", () => {
+        for (const role of ["ADMIN", "TEAM_LEADER", "EMPLOYEE", "SUPER_ADMIN"]) {
+            expect(shape(viewer(role)).join(" "), role).toContain("taskRequests")
+            expect(shape(viewer(role, { has: (m: string) => m !== "TASKS" })).join(" "), role).not.toContain("taskRequests")
+        }
+        const none = viewer("EMPLOYEE", { can: () => false })
+        expect(shape(none).join(" ")).not.toContain("taskRequests")
+    })
+
     it("leaves out what the company's package doesn't include, for everyone in it", () => {
         const without = (...modules: string[]) => ({ has: (m: string) => !modules.includes(m) })
         // Company Management alone: no pay, day off or attendance, the Admin's own payslips included.
@@ -115,7 +125,7 @@ describe("the side bar", () => {
             "top: dashboard",
             "work: tasks, obligations",
             "clients: clients, locations, records",
-            "people: employees, requests",
+            "people: employees, requests, taskRequests",
             "money: costs",
             "me: myCashAdvance",
             "bottom: companySettings, rolesAndAccess, savedLists",
