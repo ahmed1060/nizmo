@@ -82,7 +82,7 @@ describe("every path that hands out work", () => {
         expect(create).toMatch(/prisma\.\$transaction\([\s\S]*?holdAssignees\(tx, assigneeIds\)[\s\S]*?ASSIGNEE_IS_OWNER[\s\S]*?tx\.task\.create\(/)
         // Who it has now, read under its hold, not as it was before: someone taken off meanwhile is new again.
         expect(tasks).toMatch(/if \(assigneeIds\) \{\s+await tx.\$queryRaw`SELECT id FROM "Task" WHERE id = \$\{id\} FOR UPDATE`[\s\S]*?const has = current.assignees.map\(person => person.id\)[\s\S]*?holdAssignees\(tx, assigneeIds.filter\(uid => !has.includes\(uid\)\)\)/)
-        expect(tasks).toContain("// Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).\n            await tx.$queryRaw`SELECT id FROM \"Task\" WHERE id = ${id} FOR UPDATE`\n            const task = await tx.task.findUnique({")
+        expect(tasks).toMatch(/await tx\.\$queryRaw`SELECT id FROM "Task" WHERE id = \$\{id\} FOR UPDATE`\s+const task = await tx\.task\.findUnique\(\{\s+where: \{ id \},\s+select: \{\s+id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true, comments: true,\s+assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, recordId: true, renewalSettledAt: true,/)
         // A transfer keeps the same task (task transfer in place): only those it adds are checked.
         expect(tasks).toContain("if ((await holdAssignees(tx, addedIds)).size > 0) throw new Error(\"ASSIGNEE_IS_OWNER\")\n            const verdict = await checkAssignees(addedIds, session, \"tasks.transfer\", { client: tx as any })")
         expect(tasks).toContain("const owners = await holdAssignees(tx, tasks.flatMap(t => t.assigneeIds || []))")
