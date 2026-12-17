@@ -39,10 +39,12 @@ export default function WorkHandInProgress({ people = [], saved, status }: {
     )
     if (!showProgress) return <Card title={t('work_hand_in_history')}>{historyList}</Card>
 
-    return <Card title={t('work_hand_in_progress_title')}>
-        <p className="ui-hint" role="status">
-            {t('work_hand_in_progress_count').replace('{done}', number.format(count)).replace('{total}', number.format(active.length))}
-        </p>
+    const countText = t('work_hand_in_progress_count').replace('{done}', number.format(count)).replace('{total}', number.format(active.length))
+    // The count beside the title, a bar under it, then each person (§7.52 follow-up, approved mockup).
+    return <Card title={t('work_hand_in_progress_title')}
+        actions={<span className="ui-hint" role="status">{countText}</span>}>
+        {/* A native bar, so the page carries no inline style (lib/obligation-page.test.ts). */}
+        <progress className="ui-progress" max={active.length} value={count} aria-label={t('work_hand_in_progress_title')} aria-valuetext={countText} />
         <ul className="ui-rows">
             {peopleInOrder(active, locale).map(person => {
                 const event = latest.get(person.id)
@@ -54,6 +56,12 @@ export default function WorkHandInProgress({ people = [], saved, status }: {
                         <div>
                             <bdi>{personName(person, locale)}</bdi>
                             {submitted && event?.submittedAt && <p className="ui-hint"><SafeDate date={event.submittedAt} locale={locale} showTime /></p>}
+                            {submitted && event?.note && <p className="ui-hint"><bdi>{t('work_hand_in_note_line').replace('{note}', event.note)}</bdi></p>}
+                            {!submitted && event?.resubmission && event.askedAt && event.reason && <p className="ui-hint">
+                                {t('work_hand_in_redo_asked').split(/(\{date\}|\{reason\})/).map((part, at) => part === '{date}'
+                                    ? <SafeDate key={at} date={event.askedAt!} locale={locale} showTime={false} />
+                                    : part === '{reason}' ? <bdi key={at}>{event.reason}</bdi> : part)}
+                            </p>}
                         </div>
                         <StatusBadge tone={submitted && !event?.late ? 'good' : 'waiting'}>{t(label)}</StatusBadge>
                     </div>
@@ -61,7 +69,7 @@ export default function WorkHandInProgress({ people = [], saved, status }: {
             })}
         </ul>
         {historyList && <details>
-            <summary>{t('work_hand_in_history')}</summary>
+            <summary>{t('work_hand_in_history_count').replace('{count}', number.format(history.length))}</summary>
             {historyList}
         </details>}
     </Card>
