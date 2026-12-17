@@ -91,9 +91,11 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
             const [company] = await tx.$queryRaw<{ clientExpenseCorrections: boolean; receiptsAsked: boolean; receiptFrom: Prisma.Decimal }[]>
                 `SELECT "clientExpenseCorrections", "receiptsAsked", "receiptFrom" FROM "Company" WHERE id = ${before.companyId} FOR SHARE`
             if (!before.approvedAt || before.issuedAt || before.collectedAt || !company?.clientExpenseCorrections) throw new Error("CLIENT_EXPENSE_LOCKED")
-            const next = amountOf(draft.amount)
+            // A recurring fee's row has no expense: only its fee is corrected, and stays above 0 (§7.61).
+            const next = before.feeScheduleId ? { amount: 0 } : amountOf(draft.amount)
             if ("error" in next) throw new Error(next.error)
-            if (!before.receiptUrl && !newReceipt && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, next.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
+            if (before.feeScheduleId && Number(fee) <= 0) throw new Error("CLIENT_EXPENSE_FEE_INVALID")
+            if (!before.feeScheduleId && !before.receiptUrl && !newReceipt && receiptNeeded({ receiptsAsked: company.receiptsAsked, receiptFrom: Number(company.receiptFrom) }, next.amount)) throw new Error("EXPENSE_RECEIPT_NEEDED")
             const reason = reasonOf(draft.reason)
             if (!reason) throw new Error("CLIENT_EXPENSE_REASON_REQUIRED")
             const amount = next.amount.toFixed(2)
@@ -200,7 +202,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     }
     const rows = raw.map(row => ({
         id: row.id, purpose: row.purpose, details: row.details, nameEntryId: row.nameEntryId,
-        receiptUrl: row.receiptUrl, client: row.client, recordedBy: row.recordedBy,
+        receiptUrl: row.receiptUrl, client: row.client, recordedBy: row.recordedBy, fromSchedule: !!row.feeScheduleId,
         amount: row.amount.toFixed(2), fee: row.fee.toFixed(2), spentOn: row.spentOn.toISOString().slice(0, 10),
         approvedAt: row.approvedAt?.toISOString() ?? null, collectedAt: row.collectedAt?.toISOString() ?? null, issuedAt: row.issuedAt?.toISOString() ?? null,
         updatedAt: row.updatedAt.toISOString(),

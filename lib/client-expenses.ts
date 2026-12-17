@@ -21,6 +21,8 @@ export type ClientExpenseRow = {
     receiptUrl: string | null
     client: ClientName & { id: string }
     recordedBy: PersonNames | null
+    /** Added by a recurring fee (LATER_CHANGES_PLAN.md §7.61): no expense, the fee charged, added by the system. */
+    fromSchedule: boolean
     amount: string
     fee: string
     spentOn: string

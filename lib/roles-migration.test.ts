@@ -163,6 +163,15 @@ const ACCOUNTANT_PERMISSION = (() => {
     return true
 })()
 
+// And Approve recurring fees (LATER_CHANGES_PLAN.md §7.61), to every role
+// holding Approve client expenses for the whole company. Its SQL is checked to say so.
+const CLIENT_FEE_PERMISSION = (() => {
+    const sql = readFileSync("prisma/migrations/20270401000000_client_fee_schedules/migration.sql", "utf8")
+    for (const piece of ["'client_fees.approve', g.\"scope\"", `WHERE g."permission" = 'client_expenses.approve' AND g."scope" = 'COMPANY'`])
+        if (!sql.includes(piece)) throw new Error(`the recurring fees grant doesn't name ${piece}`)
+    return true
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -212,6 +221,7 @@ function seeded(): Record<string, Record<string, string>> {
         // clients.manage, as seeded, became clients.edit's holders (PR 385).
         const edits = grants["clients.edit"] ?? grants["clients.manage"]
         if (ACCOUNTANT_PERMISSION && edits) grants["clients.pick_accountant"] = edits
+        if (CLIENT_FEE_PERMISSION && grants["client_expenses.approve"] === "COMPANY") grants["client_fees.approve"] = "COMPANY"
     }
     return out
 }

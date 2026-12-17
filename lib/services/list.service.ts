@@ -202,8 +202,10 @@ export class ListService {
             // Its expenses follow it too (LATER_CHANGES_PLAN.md §7.25, PR 460).
             const expenses = await tx.expense.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             const clientExpenses = await tx.clientExpense.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
+            // Recurring fees keep following the name, so the additions still to come group with those already added.
+            const clientFees = await tx.clientFeeSchedule.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             await tx.listEntry.delete({ where: { id: from.id } })
-            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count + clientExpenses.count } } })
+            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count + clientExpenses.count + clientFees.count } } })
             return { id: into.id, name: into.name }
         })
     }

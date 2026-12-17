@@ -213,6 +213,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // Bill a client for a company expense, and approve it (§7.46).
         "client_expenses.record": "COMPANY",
         "client_expenses.approve": "COMPANY",
+        // Approve a recurring fee's schedule once (§7.61).
+        "client_fees.approve": "COMPANY",
         // Ask for a task, and approve what's asked (§7.50).
         "task_requests.create": "OWN",
         "task_requests.approve": "COMPANY",

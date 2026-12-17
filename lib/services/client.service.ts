@@ -146,7 +146,9 @@ export class ClientService {
             const obligations = await tx.obligation.count({ where: { clientId: id } })
             const expenses = await tx.clientExpense.count({ where: { clientId: id } })
             const issuedStatements = await tx.issuedClientStatement.count({ where: { clientId: id } })
-            const held = records > 0 || tasks > 0 || obligations > 0 || expenses > 0 || issuedStatements > 0
+            // Its recurring fees still adding, which stop with it and tell whoever made them (LATER_CHANGES_PLAN.md §7.61).
+            const fees = await tx.clientFeeSchedule.count({ where: { clientId: id, stoppedAt: null } })
+            const held = records > 0 || tasks > 0 || obligations > 0 || expenses > 0 || issuedStatements > 0 || fees > 0
             // Its tax position is as much its history as its records are: a
             // file uploaded for it, with claims open or none
             // (CLIENT_PORTAL_PLAN.md §3.6).
@@ -182,6 +184,8 @@ export class ClientService {
             if (held || hasTax || people > 0 || options.archive) {
                 const archived = await tx.client.update({ where: { id }, data: { archivedAt: locked[0].archivedAt ?? new Date() } })
                 await CashAdvanceService.movePart(tx, client.companyId, { taskId: null, clientId: id }, "CLIENT_ARCHIVED", mover)
+                const { stopClientFees } = await import("./client-fee.service")
+                await stopClientFees(tx, id, client.name)
                 await AuditLogService.log('ARCHIVE_VENDOR', 'VENDOR', id, {
                     tx,
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
