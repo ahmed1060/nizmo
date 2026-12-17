@@ -94,7 +94,12 @@ describe("sending the code by itself", () => {
     it("sends through the form, as Verify does, once the page has the new code", () => {
         const src = readFileSync("components/ui/CodeBoxes.tsx", "utf8")
         expect(src).toMatch(/useEffect\(\(\) => \{\s*if \(!sendNext\.current\) return[^]*form\.requestSubmit\(\)/)
-        expect(src).toContain("if (autoSend && sendsItself(cells, next.cells, at, whole)) sendNext.current = true")
+        expect(src).toContain("sendNext.current = autoSend && sendsItself(cells, next.cells, at, whole)")
+        // The same whole code pasted again after a wrong try is sent again,
+        // and an edit that doesn't send leaves nothing waiting to send.
+        expect(src).toContain("if (sendNext.current) setSendAsks(n => n + 1)")
+        expect(src).toContain("}, [value, locked, sendAsks])")
+        expect(src).toMatch(/e\.key === 'Backspace'[^]*?sendNext\.current = false/)
     })
 })
 

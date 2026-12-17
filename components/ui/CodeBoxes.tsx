@@ -148,8 +148,11 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
     const { t } = useLanguage()
     const row = useRef<HTMLDivElement>(null)
     const boxes = useRef<(HTMLInputElement | null)[]>([])
-    // Sent once the page has the new code: its form reads its own copy.
+    // Sent once the page has the new code: its form reads its own copy. Each
+    // edit that sends asks again, so the same whole code pasted after a wrong
+    // try is sent too; an edit that doesn't send drops what was asked.
     const sendNext = useRef(false)
+    const [sendAsks, setSendAsks] = useState(0)
 
     // The boxes as shown, with a gap where a digit was deleted; the page's
     // code is their digits. A code the page changes itself, as emptied for a
@@ -175,7 +178,7 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
         if (!form) return
         if (typeof form.requestSubmit === 'function') form.requestSubmit()
         else form.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-    }, [value, locked])
+    }, [value, locked, sendAsks])
 
     const focusBox = (i: number) => {
         const box = boxes.current[Math.max(0, Math.min(CODE_BOXES - 1, i))]
@@ -184,7 +187,8 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
     }
 
     const apply = (next: { cells: string[]; next: number | null }, at: number, whole: boolean) => {
-        if (autoSend && sendsItself(cells, next.cells, at, whole)) sendNext.current = true
+        sendNext.current = autoSend && sendsItself(cells, next.cells, at, whole)
+        if (sendNext.current) setSendAsks(n => n + 1)
         setCells(next.cells)
         onChange(next.cells.join(''))
         if (next.next !== null) focusBox(next.next)
@@ -194,6 +198,7 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
         if (locked) return
         if (e.key === 'Backspace' && !cells[i] && i > 0) {
             e.preventDefault()
+            sendNext.current = false
             const out = cells.slice()
             out[i - 1] = ''
             setCells(out)
