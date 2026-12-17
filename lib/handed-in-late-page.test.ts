@@ -104,7 +104,7 @@ describe("Handed in, on an obligation's and a task's details", () => {
 })
 
 describe("the rating card", () => {
-    const ratingPage = { mayRate: true, mayDefer: true, later: false, ratings: [] }
+    const ratingPage = { mayRate: true, ratings: [] }
     const card = async (handedIn?: { at: string | null; deadline: string }) => {
         const { default: WorkRating } = await import("@/components/rating/WorkRating")
         return renderToStaticMarkup(h(WorkRating, { kind: "TASK", workId: "t1", people: [mona], page: ratingPage, handedIn } as never))

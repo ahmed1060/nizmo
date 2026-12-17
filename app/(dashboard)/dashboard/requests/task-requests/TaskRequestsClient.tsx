@@ -13,7 +13,7 @@ import { useToast } from "@/context/ToastContext"
 import { dayWithWeekday } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
-import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
 /** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
@@ -136,8 +136,9 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
     const [title, setTitle] = useState(request?.title ?? "")
     const [description, setDescription] = useState(request?.description ?? "")
     const [clientId, setClientId] = useState(request?.clientId ?? "")
-    const [fees, setFees] = useState(String(request?.fees ?? 0))
-    const [expectedCost, setExpectedCost] = useState(String(request?.expectedCost ?? 0))
+    // Empty, with 0 as the placeholder, for the person asking and the reviewer.
+    const [fees, setFees] = useState(taskReferenceAmountText(request?.fees))
+    const [expectedCost, setExpectedCost] = useState(taskReferenceAmountText(request?.expectedCost))
     const [rejecting, setRejecting] = useState(false)
     const [reason, setReason] = useState("")
     const [busy, setBusy] = useState(false)
@@ -151,7 +152,7 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (busy) return
-        const data = { title, description, clientId: clientId || null, fees: Number(fees), expectedCost: Number(expectedCost) }
+        const data = { title, description, clientId: clientId || null, fees: taskReferenceAmountValue(fees), expectedCost: taskReferenceAmountValue(expectedCost) }
         const parsed = request ? taskRequestDecision.safeParse({ ...data, decision: rejecting ? "REJECTED" : "APPROVED", reason })
             : taskRequestFields.safeParse(data)
         if (!parsed.success) {
@@ -205,10 +206,10 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         <div className="ui-field-row">
             {request && client}
             <Field label={t("task_reference_fees_egp")} error={fields.fees && t("task_reference_amount_error")}>{p =>
-                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" placeholder="0" value={fees} onChange={e => setFees(e.target.value)} disabled={busy} />
             }</Field>
             <Field label={t("task_reference_expected_egp")} error={fields.expectedCost && t("task_reference_amount_error")}>{p =>
-                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
+                <TextInput {...p} type="number" min={0} max={MAX_TASK_REFERENCE_AMOUNT} step="0.01" inputMode="decimal" placeholder="0" value={expectedCost} onChange={e => setExpectedCost(e.target.value)} disabled={busy} />
             }</Field>
         </div>
         {rejecting && <Field label={t("task_request_rejection_reason")} error={fields.reason && t("task_request_reason_required")}>{p =>

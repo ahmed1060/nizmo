@@ -46,6 +46,7 @@ counts as reviewed only once Codex has reviewed it, or a later commit
 - #547 (Requests folds open to Task requests, §7.55): open, not yet reviewed.
   `@codex review` on 3120254 was refused for the usage limit on
   2026-12-14. Post `@codex review` on it once the limit resets.
+- #550 (§7.57, excluding someone's work from rating): opened on 14 December while Codex's quota was used up; not reviewed yet.
 
 ## Reviewed
 

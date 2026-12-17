@@ -13,8 +13,9 @@ import { grantFor } from "@/lib/permissions/can"
  * Rating finished work (LATER_CHANGES_PLAN.md §7.6; DESIGN.md §5.5): once a
  * task or an obligation is awaiting its rating, whoever may rate it gives
  * each person on it 1 to 10 points for their part, all at once. Their points
- * are added then, once, and it's completed. Rate later asks for a reminder
- * the next morning.
+ * are added then, once, and it's completed. There's no Rate later any more
+ * (§7.56): it stays awaiting its rating until it's rated. The reminders
+ * already asked for before that are still sent, the next morning.
  */
 
 export type WorkKind = "TASK" | "OBLIGATION"
@@ -68,9 +69,10 @@ export class RatingService {
             const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
             await tx.workRating.createMany({
                 // A Super Admin isn't one of the company's people: theirs says when, not who.
-                data: checked.ratings.map(r => ({ ...where, userId: r.userId, points: r.points, tags: r.tags, note: r.note, workCompletedAt: work.completedUnratedAt, ratedById: session.user.role === "SUPER_ADMIN" ? null : session.user.id })),
+                data: checked.ratings.map(r => ({ ...where, userId: r.userId, points: r.points, tags: r.tags, note: r.note, excluded: !!r.excluded, workCompletedAt: work.completedUnratedAt, ratedById: session.user.role === "SUPER_ADMIN" ? null : session.user.id })),
             })
-            for (const r of checked.ratings) {
+            // Excluded (§7.57): 0 of 0, so nothing is added to theirs.
+            for (const r of checked.ratings.filter(r => !r.excluded)) {
                 await tx.user.update({ where: { id: r.userId }, data: { totalDifficultyPoints: { increment: r.points } } })
             }
             if (kind === "TASK") await tx.task.update({ where: { id }, data: { status: "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
@@ -78,8 +80,10 @@ export class RatingService {
             await tx.ratingLater.deleteMany({ where })
 
             const key: NoticeKey = kind === "TASK" ? "notice_task_rated" : "notice_obligation_rated"
+            // Excluded (§7.57): told it doesn't count, not that it was rated 0.
+            const excludedKey: NoticeKey = kind === "TASK" ? "notice_task_rating_excluded" : "notice_obligation_rating_excluded"
             await tx.notification.createMany({
-                data: checked.ratings.map(r => ({ userId: r.userId, type: `${kind}_RATED`, ...noticeRow({ key, params: { points: pointsParam(r.points) } }), relatedId: id })),
+                data: checked.ratings.map(r => ({ userId: r.userId, type: `${kind}_RATED`, ...noticeRow(r.excluded ? { key: excludedKey } : { key, params: { points: pointsParam(r.points) } }), relatedId: id })),
             })
 
             const { AuditLogService } = await import("./audit-log.service")
@@ -87,26 +91,9 @@ export class RatingService {
                 tx,
                 userId: session.user.role !== "SUPER_ADMIN" ? session.user.id : null,
                 superAdminId: session.user.role === "SUPER_ADMIN" ? session.user.id : null,
-                details: { title: work.title, ratings: checked.ratings.map(r => ({ userId: r.userId, points: r.points })) },
+                details: { title: work.title, ratings: checked.ratings.map(r => ({ userId: r.userId, points: r.points, ...(r.excluded && { excluded: true }) })) },
             })
             return { ratings: checked.ratings }
-        })
-    }
-
-    /**
-     * Rate later: a reminder for them the next morning, once, while it's still
-     * waiting. Not the Super Admin's: the reminder goes to the company's people.
-     */
-    static async later(kind: WorkKind, id: string, session: Session): Promise<void> {
-        if (session.user.role === "SUPER_ADMIN") throw new Error("RATING_LATER_NOT_OFFERED")
-        await prisma.$transaction(async tx => {
-            const work = await heldWork(tx, kind, id)
-            if (!work) throw new Error(kind === "TASK" ? "TASK_NOT_FOUND" : "OBLIGATION_NOT_FOUND")
-            if (!mayRate(session.user, PERMISSION[kind], work)) throw new Error("RATING_NOT_ALLOWED")
-            if (work.status !== "AWAITING_RATING") throw new Error("RATING_NOT_AWAITING")
-            const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
-            const already = await tx.ratingLater.findFirst({ where: { ...where, userId: session.user.id }, select: { id: true } })
-            if (!already) await tx.ratingLater.create({ data: { ...where, userId: session.user.id } })
         })
     }
 
@@ -115,7 +102,9 @@ export class RatingService {
      * the company's day, is sent once, "A task is waiting for your rating:
      * …", if it's still waiting; otherwise it's dropped. How many were sent.
      * One asked for today, even just before the run, waits for the next
-     * morning's, as the card says (review on PR 457).
+     * morning's, as the card said (review on PR 457). Rate later is gone
+     * (§7.56), so this only sends those asked for before then, and then
+     * finds none.
      */
     static async remind(now = new Date()): Promise<number> {
         const settings = await prisma.systemSettings.findUnique({ where: { id: "default" }, select: { defaultTimezone: true } })
@@ -175,10 +164,9 @@ export class RatingService {
 
     /**
      * A piece of work's ratings as this person may see them, for its page:
-     * whether they may rate it now, it awaiting its rating; whether they chose
-     * Rate later; and the ratings, all of them if they may rate it, their own
-     * otherwise, with the tags and the note as the company shows them, and
-     * who rated and when.
+     * whether they may rate it now, it awaiting its rating; and the ratings,
+     * all of them if they may rate it, their own otherwise, with the tags
+     * and the note as the company shows them, and who rated and when.
      */
     static async pageFor(kind: WorkKind, id: string, viewer: Actor & { id: string }): Promise<RatingPage | null> {
         const select = { companyId: true, status: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true } } } as const
@@ -192,21 +180,18 @@ export class RatingService {
         const unrated = completedUnrated(work)
         const waiting = may && work.status === "AWAITING_RATING"
         const rateNow = waiting || (may && unrated)
-        // The Super Admin never has one: Rate later isn't theirs.
-        const later = waiting && (await prisma.ratingLater.count({ where: { ...where, userId: viewer.id } })) > 0
         const rows = await prisma.workRating.findMany({
             where,
-            select: { userId: true, points: true, tags: true, note: true, createdAt: true, ratedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
+            select: { userId: true, points: true, tags: true, note: true, excluded: true, createdAt: true, ratedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },
             orderBy: [{ createdAt: "asc" }, { userId: "asc" }],
         })
         const detailsShown = work.company?.ratingDetailsShown ?? true
         const ratings = rows.flatMap(r => {
             const shown = ratingShown(r, { viewerId: viewer.id, mayRate: may, detailsShown })
-            return shown ? [{ userId: shown.userId, points: shown.points, tags: shown.tags, note: shown.note, createdAt: shown.createdAt.toISOString(), ratedBy: shown.ratedBy }] : []
+            return shown ? [{ userId: shown.userId, points: shown.points, tags: shown.tags, note: shown.note, ...(shown.excluded && { excluded: true }), createdAt: shown.createdAt.toISOString(), ratedBy: shown.ratedBy }] : []
         })
-        // Rate later reminds someone in the company, so it isn't the Super Admin's (review on PR 457).
         return {
-            mayRate: rateNow, mayDefer: waiting && viewer.role !== "SUPER_ADMIN", later, ratings,
+            mayRate: rateNow, ratings,
             ...(unrated && { unrated: true, ownUnrated: work.assignees.some(a => a.id === viewer.id) }),
         }
     }
@@ -221,7 +206,8 @@ export class RatingService {
         const from = new Date(Date.UTC(year, month - 1, 1) - 86_400_000)
         const to = new Date(Date.UTC(year, month, 1) + 86_400_000)
         const rows = await prisma.workRating.findMany({
-            where: { userId, ...workCompletedIn({ gte: from, lt: to }) },
+            // Excluded from rating (§7.57) isn't in their month: neither its 0 nor its count.
+            where: { userId, excluded: false, ...workCompletedIn({ gte: from, lt: to }) },
             select: { points: true, createdAt: true, workCompletedAt: true, taskId: true, obligationId: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
         })
         const month0 = monthOfRatings(rows.map(r => ({ points: r.points, createdAt: r.workCompletedAt ?? r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "", taskId: r.taskId, obligationId: r.obligationId })), year, month, timeZone)

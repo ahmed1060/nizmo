@@ -6,7 +6,7 @@ import { teamMemberWhere } from "@/lib/team-scope"
 import { holdersOf } from "@/lib/permissions/holders"
 import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
 import { dayIso } from "@/lib/calendar-text"
-import { taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
@@ -130,7 +130,8 @@ export function taskRequestRow(row: ListedRow): TaskRequestRow {
     const state = taskRequestState(row)
     return {
         id: row.id, title: row.title, state, day: calendarDateStr(row.createdAt), requester: row.requester,
-        clientName: row.clientName, clientNameAr: row.clientNameAr, fees: Number(row.fees), expectedCost: Number(row.expectedCost),
+        clientName: row.clientName, clientNameAr: row.clientNameAr,
+        fees: storedTaskReferenceAmount(row.fees), expectedCost: storedTaskReferenceAmount(row.expectedCost),
         reason: state === "rejected" ? row.rejectionReason : state === "not_created" ? row.closeReason : null,
     }
 }
@@ -238,6 +239,12 @@ export const TaskRequestService = {
             const client = input.clientId === row.clientId ? row.client
                 : await pickedClient(tx, input.clientId, clientWhere(viewer, row.companyId, true))
             const changed = values(input, client)
+            // An amount still empty when the request is approved is a real 0
+            // from here on; a waiting or rejected request keeps it empty.
+            if (input.decision === "APPROVED") {
+                changed.fees ??= 0
+                changed.expectedCost ??= 0
+            }
             const rejectionReason = input.decision === "REJECTED" ? input.reason : null
             await tx.taskRequest.update({ where: { id }, data: {
                 ...changed, status: input.decision, rejectionReason, decidedAt: new Date(), decidedById: viewer.id,
@@ -272,6 +279,6 @@ export function taskRequestPrefill(row: RequestRow) {
     return {
         id: row.id, companyId: row.companyId, client,
         ...taskRequestFields.parse({ title: row.title, description: row.description, clientId: client?.id ?? null,
-            fees: Number(row.fees), expectedCost: Number(row.expectedCost) }),
+            fees: storedTaskReferenceAmount(row.fees), expectedCost: storedTaskReferenceAmount(row.expectedCost) }),
     }
 }
