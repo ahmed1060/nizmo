@@ -256,6 +256,8 @@ export const PERMISSIONS = {
     // Client expenses, billed on a client's statement (LATER_CHANGES_PLAN.md §7.46).
     "client_expenses.record":   { code: 113, module: "COSTS", scopes: COMPANY },
     "client_expenses.approve":  { code: 114, module: "COSTS", scopes: COMPANY, implies: ["charges.view"] },
+    // Approve a recurring fee's schedule once, as it's made (LATER_CHANGES_PLAN.md §7.61).
+    "client_fees.approve":      { code: 121, module: "COSTS", scopes: COMPANY, implies: ["charges.view"] },
 
     // --- Client portal (CLIENT_PORTAL_PLAN.md §9) ----------------------------
     // A client's tax position: what it owes on the Tax Authority's portal,
@@ -499,7 +501,9 @@ export type Permission = keyof typeof PERMISSIONS
 // role, the two cash account ones to the built-in Admin.
 // 31: clients.pick_accountant (code 120, §7.43), which its own migration gives
 // every role holding clients.edit, at its scope.
-export const CATALOGUE_VERSION = 31
+// 32: client_fees.approve (code 121, §7.61), which its own migration gives the
+// built-in Admin and every role holding client_expenses.approve company-wide.
+export const CATALOGUE_VERSION = 32
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

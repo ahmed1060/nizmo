@@ -74,6 +74,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
     // Sent, added for them, or decided (LATER_CHANGES_PLAN.md §7.25): the Costs page's Expenses, or My costs' for whose it is.
     if (type.startsWith("EXPENSE")) return `/dashboard/costs?tab=expenses&highlight=${id}`
+    // A recurring fee stopped with its client (LATER_CHANGES_PLAN.md §7.61): the Client expenses tab, where the fees are.
+    if (type === "CLIENT_FEE_STOPPED") return "/dashboard/costs?tab=client-expenses"
     // Their own pay history; a Super Admin has none.
     if (type.includes("BONUS") || type.includes("DEDUCTION")) return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}/history?highlight=${id}` : null
     // A decision on one's name change, on the one Requests page (part 5a).
