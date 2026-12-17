@@ -44,6 +44,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         if (error.message === 'TRANSFER_TO_ADMIN_FORBIDDEN') return ApiResponse.forbidden("Transferring for your team, you can't transfer a task to an Admin")
         if (error.message === 'TRANSFER_OUTSIDE_TEAM_FORBIDDEN') return ApiResponse.forbidden("Transferring for your team, you can only transfer a task to your team")
         if (error.message === 'TRANSFER_ASSIGNEE_NOT_FOUND') return ApiResponse.badRequest("Someone picked isn't there any more")
+        // Days to extend one past its date by, as Extend deadline takes them.
+        if (error.message === 'EXTEND_DAYS_INVALID') return ApiResponse.refused(400, "Days run from 1 to 30", error.message)
         console.error("Transfer error:", error)
         throw error
     }
@@ -51,6 +53,6 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
     audit: {
         action: 'TRANSFER_TASK',
         entityType: 'TASK',
-        getEntityId: (res: any) => res.originalId
+        getEntityId: (res: any) => res.taskId
     }
 })

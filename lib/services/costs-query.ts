@@ -3,7 +3,7 @@ export type { CostFilters } from "@/lib/task-cost-payment"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
-import { assignedToTeamWhere } from "@/lib/team-scope"
+import { teamMemberWhere } from "@/lib/team-scope"
 import { dayRangeIn } from "@/lib/services/filter-zone"
 import { placeFilters } from "@/lib/place-filters"
 import { createHash } from "node:crypto"
@@ -63,6 +63,14 @@ export async function costNameOf(user: Actor & { id: string }, filters: CostFilt
  * matches no company is nothing, not every company. Null means there's
  * nothing to list or pay.
  */
+/**
+ * Someone on the task, or someone taken off it in a transfer, whose costs stay
+ * on it under their name and are still theirs to be paid (task transfer in place).
+ */
+export function onTaskOrTakenOff(person: Prisma.UserWhereInput): Prisma.TaskWhereInput {
+    return { OR: [{ assignees: { some: person } }, { formerAssignees: { some: person } }] }
+}
+
 export async function pendingCostsWhere(
     user: Actor & { id: string },
     filters: CostFilters,
@@ -81,16 +89,16 @@ export async function pendingCostsWhere(
     if (options?.requireTaskCompany) {
         where.AND.push({ companyId: companyId ?? { not: null } })
     } else if (companyId) {
-        where.AND.push({ assignees: { some: { companyId } } })
+        where.AND.push(onTaskOrTakenOff({ companyId }))
     }
 
     // A Team Leader pays their team's tasks — tasks.pay at TEAM scope, the rule
     // every single-task payment route applies through verifyResourceAccess.
-    if (grantFor(user, "tasks.pay") === "TEAM") where.AND.push(assignedToTeamWhere(user.id))
+    if (grantFor(user, "tasks.pay") === "TEAM") where.AND.push(onTaskOrTakenOff(teamMemberWhere(user.id)))
 
     // One employee's costs are their shares still to pay, as their cards
     // show, and Mark all as paid pays those, not the rest of each task.
-    if (filters.employeeId) where.AND.push({ assignees: { some: { id: filters.employeeId } } }, unpaidShareOf(filters.employeeId))
+    if (filters.employeeId) where.AND.push(onTaskOrTakenOff({ id: filters.employeeId }), unpaidShareOf(filters.employeeId))
     if (filters.search) where.AND.push({ title: { contains: filters.search, mode: "insensitive" } })
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(filters.dateFrom, filters.dateTo, companyId)

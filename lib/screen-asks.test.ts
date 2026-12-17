@@ -112,6 +112,12 @@ const CLIENT_EXPENSE_ACCESS = "lib/client-expenses.ts"
 // Record and Approve client expenses, permissions of their own (LATER_CHANGES_PLAN.md §7.46).
 const RECORD_CLIENT_EXPENSE: Gate[] = [{ in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.record")' }]
 const APPROVE_CLIENT_EXPENSE: Gate = { in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.approve")' }
+// Recurring client fees (LATER_CHANGES_PLAN.md §7.61): kept by whoever records client expenses or approves fees.
+const CLIENT_FEES = "lib/services/client-fee.service.ts"
+const CLIENT_FEE_ACCESS = "lib/client-fees.ts"
+const KEEP_CLIENT_FEES: Gate[] = [...RECORD_CLIENT_EXPENSE, { in: CLIENT_FEE_ACCESS, code: 'canCompanyWide(actor, "client_fees.approve")' },
+    "const keepsFees = !!viewer && mayKeepClientFees(viewer as Actor)"]
+const FEE_ROUTE_CHECKS = [CLIENT_FEES, CLIENT_FEE_ACCESS, CLIENT_EXPENSE_ACCESS]
 const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
@@ -209,7 +215,7 @@ const SCREENS: Record<string, Screen> = {
                 "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("),
             // Paid or not, the whole task's for the company's payer, each person's share for whoever pays.
             "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
-                "const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0"),
+                "const settlements = can('tasks.pay') && isReviewed(task.status) && people.length > 1 && Object.keys(getMemberCosts(task)).length > 0"),
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
             "POST /api/tasks/[x]/revert": whenIn("lib/services/task.service.ts", "tasks.revert", "const mayReturnToProgress = mayReopen(can, 'tasks.revert', task)"),
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
@@ -230,6 +236,9 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/lists": ANYONE,
             "POST /api/lists": when("lists.add", LIST_ADD),
             "POST /api/upload": ANYONE,
+            // Finishing a record's renewal task with its new document (§7.62): the files it uploaded and didn't save are removed again.
+            "DELETE /api/records/uploads": when("records.contribute", "&& can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1"),
+            "POST /api/records/renewal": notHere("<FinishRenewalDialog open={finishingRenewal}"),
             // The task form is shared. Only its nested branch is reachable here.
             "GET /api/requests/task-requests/[x]": notHere("<TaskForm nested="),
             "GET /api/templates/download": notHere("if (nested) return form", "<TaskForm nested="),
@@ -321,6 +330,8 @@ const SCREENS: Record<string, Screen> = {
             // The client a new record is for, and the files of one not saved.
             "GET /api/records/clients": when("records.contribute", "adding={adding && can('records.contribute')}", "const clients = useClients(choosing)"),
             "DELETE /api/records/uploads": when("records.contribute", "adding={adding && can('records.contribute')}"),
+            // Completing a renewal whose document came after its task (§7.62), for whoever adds and edits records.
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
             "POST /api/upload": ANYONE,
         },
     },
@@ -703,8 +714,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": needs("task_requests.create"),
-            "PATCH /api/requests/task-requests/[x]": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
-            "POST /api/requests/task-requests/[x]/close": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />"),
+            "PATCH /api/requests/task-requests/[x]": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} renewing={renewing ?? undefined} />"),
+            "POST /api/requests/task-requests/[x]/close": notHere("<TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} renewing={renewing ?? undefined} />"),
         },
     },
     "requests/task-requests/[id]": {
@@ -713,7 +724,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": notHere('request={{'),
             "PATCH /api/requests/task-requests/[x]": when("task_requests.approve",
-                { in: "lib/services/task-request.service.ts", code: 'can(viewer, "task_requests.approve", scopeTarget(row))' },
+                { in: "lib/task-request-access.ts", code: 'can(viewer, "task_requests.approve", taskRequestScope(row))' },
                 { in: "lib/services/task-request.service.ts", code: 'mayDecide: mayDecide && row.status === "PENDING"' },
                 'request.mayDecide ? <TaskRequestForm'),
             // Closing as Not created, for whoever may make the task, while none is made (§7.50 mockup).
@@ -811,6 +822,9 @@ const SCREENS: Record<string, Screen> = {
                     { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }],
                 routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
             },
+            "GET /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: KEEP_CLIENT_FEES, routeChecks: FEE_ROUTE_CHECKS },
+            "POST /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{fees && fees.clients.length > 0 && <AddFeeButton"], routeChecks: FEE_ROUTE_CHECKS },
+            "PATCH /api/client-fees/[x]": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{row.mayEdit && <Button"], routeChecks: FEE_ROUTE_CHECKS },
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
             "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
                 "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
@@ -868,6 +882,7 @@ const SCREENS: Record<string, Screen> = {
             // A record's form, open only to add or change one; its client is this one, not chosen.
             "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),
             "DELETE /api/records/uploads": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
             "GET /api/locations": when("locations.view", "const seesLocations = can('locations.view')", "{seesLocations && ("),
             "POST /api/locations": when("locations.create", "adding={!archived && addingLocation && can('locations.create')}"),
             "PUT /api/locations": when(["locations.edit", "locations.archive"], ...LOCATION_CHANGE),

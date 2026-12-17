@@ -63,9 +63,11 @@ function TaskCostsSectionBody({
     const tiles: Tile[] = shared && isAssignee
         ? [{ label: advanced(userId) > 0 ? t('advances_to_pay_back') : t('my_total_cost'), value: money(getMemberCosts(task)[userId] || 0), note: note((getMemberPaymentStatus(task)[userId] || 'PENDING_PAYMENT') === 'PAID', userId) }, total]
         : [total]
-    // Each person's share, paid one by one, once the task is reviewed, as the server pays only then.
+    // Each person's share, paid one by one, once the task is reviewed, as the server pays only then:
+    // those taken off it in a transfer too, whose costs stay on it (task transfer in place).
+    const people: any[] = [...(task.assignees || []), ...(task.formerAssignees || [])]
     const cashAllowed = !task.company?.reimbursementMethods?.length || task.company.reimbursementMethods.includes("CASH")
-    const settlements = can('tasks.pay') && isReviewed(task.status) && shared && Object.keys(getMemberCosts(task)).length > 0
+    const settlements = can('tasks.pay') && isReviewed(task.status) && people.length > 1 && Object.keys(getMemberCosts(task)).length > 0
 
     return (
         <Card title={modules.label('costs')}>
@@ -109,7 +111,7 @@ function TaskCostsSectionBody({
                     <h3 className="ui-subsection-title">{t('individual_settlements')}</h3>
                     <ul className="ui-rows" aria-label={t('individual_settlements')}>
                         {Object.entries(getMemberCosts(task)).map(([uid, amount]) => {
-                            const assignee = task.assignees.find((a: any) => a.id === uid)
+                            const assignee = people.find((a: any) => a.id === uid)
                             if (!assignee) return null
                             const isPaid = getMemberPaymentStatus(task)[uid] === 'PAID'
                             const hasReimbursement = costRows.some(cost => cost.authorId === uid && cost.reimbursement)

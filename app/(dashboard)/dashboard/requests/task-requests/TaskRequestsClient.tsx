@@ -13,7 +13,8 @@ import { useToast } from "@/context/ToastContext"
 import { dayWithWeekday } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
-import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestFields, taskRequestHref, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { formatDay } from "@/components/records/types"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestHref, taskRequestSubmit, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
 /** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
@@ -31,7 +32,11 @@ type TaskRequest = Values & {
     /** The day it was sent, "2026-12-17", shown with its weekday to whoever reviews it (§7.55). */
     day: string
     requester: PersonNames; original: Values | null; rejectionReason: string | null; closeReason: string | null
+    /** The record it asks to renew (§7.62). */
+    record: LinkedRecord | null
 }
+/** A new request for renewing a record, and that record's client (§7.62). */
+type Renewing = { record: LinkedRecord; client: ClientOption }
 
 function StateBadge({ state }: { state: TaskRequestState }) {
     const { t } = useLanguage()
@@ -42,6 +47,16 @@ function StateBadge({ state }: { state: TaskRequestState }) {
 function ClientLine({ data }: { data: Pick<Values, "clientName" | "clientNameAr"> }) {
     const { t, locale } = useLanguage()
     return <>{data.clientName ? clientName({ name: data.clientName, nameAr: data.clientNameAr }, locale) : t("task_request_no_client_yet")}</>
+}
+
+/** "Commercial register, expired on 2 Dec 2026", with a link to open it where the viewer may (§7.62). */
+function RecordLine({ record }: { record: LinkedRecord }) {
+    const { t, locale } = useLanguage()
+    const when = record.day ? t(record.expired ? "records_expired_on" : "records_expires_on").replace("{date}", formatDay(record.day, locale)) : null
+    return <>
+        <bdi>{record.content}</bdi>{when && <>{locale === "ar" ? "، " : ", "}{when}</>}
+        {record.canOpen && <>{" "}<a href={`/dashboard/records/${encodeURIComponent(record.id)}`}>{t("records_view")}</a></>}
+    </>
 }
 
 function RequestRow({ row, own = false }: { row: TaskRequestRow; own?: boolean }) {
@@ -117,11 +132,12 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
     </Page>
 }
 
-function ValueDetails({ data }: { data: Values }) {
+function ValueDetails({ data, record }: { data: Values; record?: LinkedRecord | null }) {
     const { t, locale } = useLanguage()
     return <>
         <Details items={[
             { label: t("location_client"), value: <ClientLine data={data} /> },
+            ...(record ? [{ label: t("task_request_linked_record"), value: <RecordLine record={record} /> }] : []),
             { label: t("task_reference_fees"), value: taskReferenceMoney(data.fees, locale) },
             { label: t("task_reference_expected"), value: taskReferenceMoney(data.expectedCost, locale) },
         ]} />
@@ -129,13 +145,24 @@ function ValueDetails({ data }: { data: Values }) {
     </>
 }
 
-function TaskRequestForm({ clients, request }: { clients: ClientOption[]; request?: TaskRequest }) {
+function TaskRequestForm({ clients, request, renewing }: { clients: ClientOption[]; request?: TaskRequest; renewing?: Renewing }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const router = useRouter()
-    const [title, setTitle] = useState(request?.title ?? "")
-    const [description, setDescription] = useState(request?.description ?? "")
-    const [clientId, setClientId] = useState(request?.clientId ?? "")
+    // A renewal starts from its record (§7.62): its title and a description
+    // naming the record, its client and when it expired, to change as needed.
+    const renewal = renewing && (() => {
+        const { record, client: owner } = renewing
+        const day = record.day ? formatDay(record.day, locale) : ""
+        return {
+            title: t("records_renewal_title").replace("{content}", record.content).slice(0, 100),
+            description: t(record.expired ? "records_renewal_description_expired" : "records_renewal_description_soon")
+                .replace("{content}", record.content).replace("{client}", clientName(owner, locale)).replace("{date}", day).slice(0, 1000),
+        }
+    })()
+    const [title, setTitle] = useState(request?.title ?? renewal?.title ?? "")
+    const [description, setDescription] = useState(request?.description ?? renewal?.description ?? "")
+    const [clientId, setClientId] = useState(request?.clientId ?? renewing?.client.id ?? "")
     // Empty, with 0 as the placeholder, for the person asking and the reviewer.
     const [fees, setFees] = useState(taskReferenceAmountText(request?.fees))
     const [expectedCost, setExpectedCost] = useState(taskReferenceAmountText(request?.expectedCost))
@@ -148,13 +175,15 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
     if (request?.clientId && request.clientName && !options.some(client => client.id === request.clientId)) {
         options.unshift({ id: request.clientId, name: request.clientName, nameAr: request.clientNameAr })
     }
+    // The record's client, whoever's accountant they are: a renewal takes it.
+    if (renewing && !options.some(client => client.id === renewing.client.id)) options.unshift(renewing.client)
 
     const submit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         if (busy) return
-        const data = { title, description, clientId: clientId || null, fees: taskReferenceAmountValue(fees), expectedCost: taskReferenceAmountValue(expectedCost) }
+        const data = { title, description, clientId: clientId || null, fees: taskReferenceAmountValue(fees), expectedCost: taskReferenceAmountValue(expectedCost), ...(renewing && !request ? { recordId: renewing.record.id } : {}) }
         const parsed = request ? taskRequestDecision.safeParse({ ...data, decision: rejecting ? "REJECTED" : "APPROVED", reason })
-            : taskRequestFields.safeParse(data)
+            : taskRequestSubmit.safeParse(data)
         if (!parsed.success) {
             setFields(parsed.error.flatten().fieldErrors)
             const form = event.currentTarget
@@ -189,12 +218,20 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
         }
     }
 
-    const client = <Field label={t("task_request_client_optional")}>{p =>
+    // A renewal's client is its record's, shown and not chosen.
+    const client = renewing && !request ? <Field label={t("location_client")}>{p =>
+        <TextInput {...p} value={clientName(renewing.client, locale)} readOnly />
+    }</Field> : <Field label={t("task_request_client_optional")}>{p =>
         <Select {...p} value={clientId} onChange={e => setClientId(e.target.value)} disabled={busy}
             options={[{ value: "", label: t("task_no_client") }, ...options.map(option => ({ value: option.id, label: clientName(option, locale) }))]} />
     }</Field>
 
     return <form onSubmit={submit} noValidate className="ui-form">
+        {/* The record it renews, and its client, first, as the approved mockup has them (§7.62). */}
+        {renewing && !request && <>
+            <Details items={[{ label: t("task_request_linked_record"), value: <RecordLine record={renewing.record} /> }]} />
+            {client}
+        </>}
         <Field label={t("title_label")} error={fields.title && t("task_title_validation")}>{p =>
             <TextInput {...p} dir="auto" value={title} maxLength={100} onChange={e => setTitle(e.target.value)} disabled={busy} />
         }</Field>
@@ -202,7 +239,7 @@ function TaskRequestForm({ clients, request }: { clients: ClientOption[]; reques
             <TextArea {...p} dir="auto" value={description} rows={4} maxLength={1000} onChange={e => setDescription(e.target.value)} disabled={busy} />
         }</Field>
         {/* The mockup puts the client beside the money when reviewing, and above it when asking. */}
-        {!request && client}
+        {!request && !renewing && client}
         <div className="ui-field-row">
             {request && client}
             <Field label={t("task_reference_fees_egp")} error={fields.fees && t("task_reference_amount_error")}>{p =>
@@ -283,7 +320,7 @@ function CloseRequest({ request }: { request: TaskRequest }) {
     </Card>
 }
 
-export function TaskRequestScreen({ clients, request, mine = [] }: { clients: ClientOption[]; request?: TaskRequest; mine?: TaskRequestRow[] }) {
+export function TaskRequestScreen({ clients, request, mine = [], renewing }: { clients: ClientOption[]; request?: TaskRequest; mine?: TaskRequestRow[]; renewing?: Renewing }) {
     const { t, locale } = useLanguage()
     const router = useRouter()
     useLive("requests", () => router.refresh())
@@ -296,8 +333,10 @@ export function TaskRequestScreen({ clients, request, mine = [] }: { clients: Cl
         <Card>
             {/* When it was sent, with its weekday, so a reviewer sees which day it was before deciding (§7.55). */}
             {request && <Details items={[{ label: t("requested_on"), value: dayWithWeekday(request.day, locale) }]} />}
-            {!request || request.mayDecide ? <TaskRequestForm key={request?.id ?? "new"} clients={clients} request={request} />
-                : <ValueDetails data={request} />}
+            {/* The record it renews, above the reviewer's form (§7.62). */}
+            {request?.mayDecide && request.record && <Details items={[{ label: t("task_request_linked_record"), value: <RecordLine record={request.record} /> }]} />}
+            {!request || request.mayDecide ? <TaskRequestForm key={request?.id ?? "new"} clients={clients} request={request} renewing={renewing} />
+                : <ValueDetails data={request} record={request.record} />}
             {request?.rejectionReason && <Details items={[{ label: t("task_request_rejection_reason"), value: request.rejectionReason }]} />}
             {request?.closeReason && <Details items={[{ label: t("task_request_close_reason_shown"), value: request.closeReason }]} />}
         </Card>

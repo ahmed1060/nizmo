@@ -8,35 +8,36 @@ import { transferPlan } from "./cash-advance-transfer"
 
 /**
  * What's held for a task follows it when it's transferred (CLIENTS_PLAN.md
- * §7.9, step 7h): who keeps theirs, whose passes to whom, and whose joins
- * their running balance; Transfer task saying so before it's sent; and the
- * money passed on, confirmed on My cash advance. Against a real Postgres, in
- * cash-advance-transfer.db.test.ts.
+ * §7.9, step 7h): the task stays one task (task transfer in place), so whoever
+ * stays on it keeps theirs, and what someone taken off holds passes to whom,
+ * or joins their running balance; Transfer task saying so before it's sent;
+ * and the money passed on, confirmed on My cash advance. Against a real
+ * Postgres, in cash-advance-transfer.db.test.ts.
  */
 
 const read = (path: string) => readFileSync(path, "utf8")
 const everyone = () => true
 
 describe("what happens to what's held for the task", () => {
-    it("moves nothing where no one's added, as no copy is made", () => {
+    it("passes what someone taken off holds to the one left on it, though no one's added", () => {
         expect(transferPlan({ current: ["a", "b"], next: ["b"], held: [{ userId: "a", amount: 100 }], picked: null, mayPass: everyone }))
-            .toEqual({ copy: false, moves: [], needsReceiver: false })
+            .toEqual({ moves: [{ userId: "a", amount: 100, what: "PASSED", to: "b" }], needsReceiver: false })
     })
 
-    it("keeps the money of whoever's still on it, now for the copy, rights or not", () => {
-        expect(transferPlan({ current: ["a"], next: ["a", "b"], held: [{ userId: "a", amount: 100 }], picked: null, mayPass: () => false }).moves)
-            .toEqual([{ userId: "a", amount: 100, what: "KEPT" }])
+    it("leaves the money of whoever's still on it where it is, rights or not", () => {
+        expect(transferPlan({ current: ["a"], next: ["a", "b"], held: [{ userId: "a", amount: 100 }], picked: null, mayPass: () => false }))
+            .toEqual({ moves: [], needsReceiver: false })
     })
 
-    it("passes what someone left off holds to the copy's only person", () => {
+    it("passes what someone taken off holds to the task's only person", () => {
         expect(transferPlan({ current: ["a"], next: ["b"], held: [{ userId: "a", amount: 100 }], picked: null, mayPass: everyone }))
-            .toEqual({ copy: true, moves: [{ userId: "a", amount: 100, what: "PASSED", to: "b" }], needsReceiver: false })
+            .toEqual({ moves: [{ userId: "a", amount: 100, what: "PASSED", to: "b" }], needsReceiver: false })
     })
 
-    it("needs a pick where the copy has more than one, and takes the one picked", () => {
+    it("needs a pick where the task is left with more than one, and takes the one picked", () => {
         const held = [{ userId: "a", amount: 100 }]
         expect(transferPlan({ current: ["a"], next: ["b", "c"], held, picked: null, mayPass: everyone }))
-            .toEqual({ copy: true, moves: [{ userId: "a", amount: 100, what: "PASSED", to: null }], needsReceiver: true })
+            .toEqual({ moves: [{ userId: "a", amount: 100, what: "PASSED", to: null }], needsReceiver: true })
         expect(transferPlan({ current: ["a"], next: ["b", "c"], held, picked: "c", mayPass: everyone }).moves)
             .toEqual([{ userId: "a", amount: 100, what: "PASSED", to: "c" }])
     })
@@ -58,7 +59,7 @@ describe("what happens to what's held for the task", () => {
             .toEqual([{ userId: "a", amount: 100, what: "RUNNING" }])
         // Still on it, a person keeps their own, whoever they are.
         expect(transferPlan({ current: ["a"], next: ["a", "b"], held, picked: null, mayPass: everyone, mayReceive: () => false }).moves)
-            .toEqual([{ userId: "a", amount: 100, what: "KEPT" }])
+            .toEqual([])
     })
 
     it("leaves out whoever holds nothing, and anyone not on the task", () => {
@@ -68,7 +69,7 @@ describe("what happens to what's held for the task", () => {
 })
 
 describe("the transfer", () => {
-    it("follows the plan as it makes the copy, asking for the code once and only if anything passes", () => {
+    it("follows the plan on the same task, asking for the code once and only if anything passes", () => {
         const service = read("lib/services/cash-advance.service.ts")
         expect(service).toContain("if (plan.needsReceiver) throw new Error(\"TRANSFER_HELD_RECEIVER_REQUIRED\")")
         expect(service).toContain("mayReceive: id => atWork(found.get(id)),")
@@ -80,14 +81,14 @@ describe("the transfer", () => {
         expect(tasks).toContain("throw new Error(\"TRANSFER_HELD_RECEIVER_INVALID\")")
     })
 
-    it("says, in the person's language, where who takes it is missing or not someone on the copy", () => {
+    it("says, in the person's language, where who takes it is missing or not someone left on the task", () => {
         for (const code of ["TRANSFER_HELD_RECEIVER_REQUIRED", "TRANSFER_HELD_RECEIVER_INVALID"]) expect(KNOWN_REFUSALS[code]).toMatchObject({ status: 400 })
         const page = read("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
         expect(page).toContain("TRANSFER_HELD_RECEIVER_REQUIRED: 'transfer_held_receiver_required',")
         expect(page).toContain("TRANSFER_HELD_RECEIVER_INVALID: 'transfer_held_receiver_invalid',")
         // The code prompt turned down: it said what it needed.
         expect(page).toContain("if (data.code === 'STEP_UP_REQUIRED' || data.code === 'MFA_ENROL_REQUIRED') return")
-        expect(page).toContain("body: JSON.stringify({ newAssigneeIds: transferAssigneeIds, ...(heldGoesTo ? { heldGoesTo } : {}) }),")
+        expect(page).toContain("body: JSON.stringify({ newAssigneeIds: transferAssigneeIds, ...(heldGoesTo ? { heldGoesTo } : {}), ...(reason ? { reason } : {}), ...(extendDays !== null ? { extendDays } : {}) }),")
     })
 
     it("is in the audit log, with its words in both languages", () => {
@@ -110,12 +111,12 @@ describe("Transfer task's dialog", () => {
     it("says it under a heading of its own, a line for each person, the amount only where it's theirs to see", () => {
         expect(dialog).toContain("<h3 id={`${id}-held`} className=\"ui-settlement-title\">{t('transfer_held_title')}</h3>")
         expect(dialog).toContain("fill(t(m.amount === null ? without : withAmount), {")
-        expect(dialog).toContain(": <p>{t('transfer_held_stays')}</p>}")
+        expect(dialog).toContain("<ul className=\"ui-dialog-list\">{preview.moves.map(m => <li key={m.person.id}>{line(m)}</li>)}</ul>")
     })
 
     it("keeps the last lines while the next are worked out, and waits for them, and for a pick where one's needed", () => {
         expect(dialog).toContain("const preview = current ?? shown")
-        expect(dialog).toContain("const ready = !!current && !(current.pickReceiver && !picked)")
+        expect(dialog).toContain("const ready = !!current && changed && !(current.pickReceiver && !picked)")
         expect(dialog).toMatch(/disabled=\{transferAssigneeIds\.length === 0 \|\| !ready\}/)
         expect(dialog).toContain("aria-live=\"polite\" aria-busy={!current || undefined}")
     })
@@ -123,7 +124,7 @@ describe("Transfer task's dialog", () => {
     it("picks who takes it from the people it goes to, and only them", () => {
         expect(dialog).toContain("const picked = transferAssigneeIds.includes(goesTo) ? goesTo : ''")
         expect(dialog).toContain("...transferAssigneeIds.map(person => ({ value: person, label: nameOf(person) })),")
-        expect(dialog).toContain("onClick={() => onTransfer(picked || null)}")
+        expect(dialog).toContain("onClick={() => onTransfer({ heldGoesTo: picked || null, reason: reason.trim(), extendDays: current?.overdue ? counted : null })}")
     })
 
     it("says so where it couldn't be worked out, with Try again", () => {
@@ -148,8 +149,8 @@ describe("the money passed on, on My cash advance", () => {
 })
 
 describe("its words", () => {
-    const keys = ["transfer_held_title", "transfer_held_kept", "transfer_held_kept_hidden", "transfer_held_passed", "transfer_held_passed_hidden",
-        "transfer_held_passed_pick", "transfer_held_passed_pick_hidden", "transfer_held_running", "transfer_held_running_hidden", "transfer_held_stays",
+    const keys = ["transfer_held_title", "transfer_held_passed", "transfer_held_passed_hidden",
+        "transfer_held_passed_pick", "transfer_held_passed_pick_hidden", "transfer_held_running", "transfer_held_running_hidden",
         "transfer_held_to_label", "transfer_held_to_hint", "transfer_held_to_none", "transfer_held_failed", "transfer_held_receiver_required",
         "transfer_held_receiver_invalid", "advances_kind_transferred", "advances_from_name", "advances_to_name", "advances_confirm_passed_question"] as const
 
@@ -159,7 +160,7 @@ describe("its words", () => {
             expect(ar[key], key).toBeTruthy()
             for (const blank of en[key].match(/\{\w+\}/g) ?? []) expect(ar[key], `${key} ${blank}`).toContain(blank)
         }
-        for (const key of ["transfer_held_kept", "transfer_held_passed", "transfer_held_passed_pick", "transfer_held_running"] as const) {
+        for (const key of ["transfer_held_passed", "transfer_held_passed_pick", "transfer_held_running"] as const) {
             expect(en[key]).toContain("{amount}")
             expect(en[`${key}_hidden`]).not.toContain("{amount}")
         }

@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
@@ -11,7 +11,7 @@ import TaskCostsSection from '@/components/TaskCostsSection'
 import TaskLocationHistorySection from '@/components/TaskLocationHistorySection'
 import TaskSubmissionForm from '@/components/TaskSubmissionForm'
 import TaskEditDetailsModal from '@/components/TaskEditDetailsModal'
-import TaskTransferModal from '@/components/TaskTransferModal'
+import TaskTransferModal, { type TransferChoices } from '@/components/TaskTransferModal'
 import TaskConfirmModals from '@/components/TaskConfirmModals'
 import type { Assignable } from '@/components/forms/AssigneeChecklist'
 import { peopleInOrder, personName, type PersonNames } from '@/lib/names'
@@ -46,6 +46,7 @@ import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/
 import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
+import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -75,7 +76,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -184,6 +185,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
     const [diffField, setDiffField] = useState<'title' | 'description' | null>(null)
     const [isEditedPersistent, setIsEditedPersistent] = useState(initialTask.isEdited)
     const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
+    // Finishing a record's renewal task: whether its new document came (§7.62).
+    const [finishingRenewal, setFinishingRenewal] = useState(false)
     const [itemToDelete, setItemToDelete] = useState<{ type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string } | null>(null)
     const [locationToDelete, setLocationToDelete] = useState<{ index?: number, date?: string } | null>(null)
     const action = useBusyAction()
@@ -248,10 +251,16 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 if (!r.ok) throw new Error(`Couldn't load the people (${r.status})`)
                 return r.json()
             })
-            .then(result => setTransferPeople(Array.isArray(result?.data) ? result.data : []))
+            .then(result => {
+                const offered: Assignable[] = Array.isArray(result?.data) ? result.data : []
+                // Whoever's on it now, at work or not, can be taken off it: only
+                // the people added must be at work (task transfer in place).
+                const onIt: Assignable[] = (task.assignees || []).filter((a: Assignable) => !offered.some(person => person.id === a.id))
+                setTransferPeople([...offered, ...onIt])
+            })
             .catch(() => setTransferPeople(null))
             .finally(() => setRetryingPeople(false))
-    }, [isTransferModalOpen, peopleTries, task.companyId])
+    }, [isTransferModalOpen, peopleTries, task.companyId, task.assignees])
     const openTransfer = () => {
         setTransferAssigneeIds(task.assignees?.map((a: any) => a.id) || [])
         setIsTransferModalOpen(true)
@@ -276,8 +285,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
         }
     }
 
-    const handleUpload = useCallback(async (isDraft: boolean, isEmergency?: boolean) => {
-        if (uploading) return
+    const handleUpload = useCallback(async (isDraft: boolean, isEmergency?: boolean, renewal?: RenewalChoiceSent): Promise<boolean> => {
+        if (uploading) return false
         setUploading(true)
         setLoadingType(isDraft ? 'DRAFT' : 'SUBMIT')
         console.log('handleUpload started, isDraft:', isDraft)
@@ -343,7 +352,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
                 if (!isEmergency && uploadedUrls.length !== pendingFiles.length) {
                     showToast(t('failed_upload_files'), 'error')
-                    return
+                    return false
                 }
             }
 
@@ -359,7 +368,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                     note,
                     costs,
                     location,
-                    isDraft
+                    isDraft,
+                    ...(renewal ? { renewal } : {}),
                 }),
                 headers
             })
@@ -368,7 +378,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 if (res.status === 401) {
                     showToast(SESSION_EXPIRED_MESSAGE, 'error')
                     redirectAfterSessionExpiry(router)
-                    return
+                    return false
                 }
                 const data = await res.json().catch(() => ({}))
                 throw new Error(data.error || 'Submission failed')
@@ -390,9 +400,11 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             showToast(t(isDraft ? 'draft_saved_success'
                 : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'task_submitted_success'), 'success')
             router.refresh()
+            return true
         } catch (error: any) {
             console.error('handleUpload error:', error)
             showToast(error.message || t('failed_save_generic') as any, 'error')
+            return false
         } finally {
             setUploading(false)
             setLoadingType(null)
@@ -458,8 +470,16 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
         setCostEntries(prev => prev.filter((_, i) => i !== index))
     }
 
+    // A record's renewal task, handed in by its one assignee who can renew
+    // the record: they say whether the new document came (§7.62). Anyone
+    // else hands it in as any task, and the record waits for its document.
+    const asksRenewal = !!task.recordId && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
+        && can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1
+
     const handleUploadRequest = () => {
-        if (pendingFiles.length === 0 && costEntries.length === 0 && !note.trim()) {
+        if (asksRenewal) {
+            setFinishingRenewal(true)
+        } else if (pendingFiles.length === 0 && costEntries.length === 0 && !note.trim()) {
             setShowSubmitConfirm(true)
         } else {
             handleUpload(false)
@@ -674,14 +694,15 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
         }
     }
 
-    const handleTransfer = async (heldGoesTo: string | null) => {
+    const handleTransfer = async ({ heldGoesTo, reason, extendDays }: TransferChoices) => {
         if (transferAssigneeIds.length === 0 || transferring) return
         setTransferring(true)
         try {
             const res = await fetch(`/api/tasks/${task.id}/transfer`, {
                 method: 'POST',
-                // With who takes the cash advance money someone left off holds (CLIENTS_PLAN.md §7.9, 7h).
-                body: JSON.stringify({ newAssigneeIds: transferAssigneeIds, ...(heldGoesTo ? { heldGoesTo } : {}) }),
+                // With who takes the cash advance money someone taken off holds (CLIENTS_PLAN.md §7.9, 7h),
+                // the reason, and the days past its date (task transfer in place).
+                body: JSON.stringify({ newAssigneeIds: transferAssigneeIds, ...(heldGoesTo ? { heldGoesTo } : {}), ...(reason ? { reason } : {}), ...(extendDays !== null ? { extendDays } : {}) }),
                 headers: { 'Content-Type': 'application/json' }
             })
             if (!res.ok) {
@@ -698,7 +719,10 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             }
             showToast(t('task_transfer_success'), 'success')
             setIsTransferModalOpen(false)
-            router.refresh()
+            // Someone who handed their own task on is off it now: back to the list,
+            // the task no longer theirs to open here (task transfer in place).
+            if (isOnTask && !transferAssigneeIds.includes(userId)) router.push('/dashboard/tasks')
+            else router.refresh()
         } catch (e: any) {
             console.error(e)
             showToast(e.message || t('failed_transfer_task'), 'error')
@@ -922,7 +946,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, ratingCard). */}
             <div id={`${RATING_ANCHOR}${task.id}`} className="ui-rating-anchor">
-                <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+                <WorkRating kind="TASK" workId={task.id} people={[...(task.assignees ?? []), ...(task.formerAssignees ?? [])]} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
             </div>
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
@@ -1112,6 +1136,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
             <TaskTransferModal
                 taskId={task.id}
+                task={task}
+                timeZone={task.company?.timezone || DEFAULT_TIME_ZONE}
                 isOpen={isTransferModalOpen}
                 onClose={() => setIsTransferModalOpen(false)}
                 people={transferPeople && peopleInOrder(transferPeople, locale)}
@@ -1123,6 +1149,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 onTransfer={handleTransfer}
             />
 
+            <FinishRenewalDialog open={finishingRenewal} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />
             <TaskConfirmModals
                 showDeleteConfirm={showDeleteConfirm}
                 setShowDeleteConfirm={setShowDeleteConfirm}
@@ -1136,7 +1163,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
                 showSubmitConfirm={showSubmitConfirm}
                 setShowSubmitConfirm={setShowSubmitConfirm}
-                onConfirmSubmit={() => handleUpload(false)}
+                onConfirmSubmit={() => { void handleUpload(false) }}
 
                 itemToDelete={itemToDelete}
                 setItemToDelete={setItemToDelete}
@@ -1194,11 +1221,13 @@ function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
                                 <Button size="sm" variant="quiet" icon={TrashIcon} onClick={() => onDeleteNote(log.date)}>{t('delete')}</Button>
                             )}
                         </div>
-                        {/* An edit and an extension have no words of their own: each is said as one;
-                            an extension with its new date and the reason given (§7.34, 34a-2). */}
+                        {/* An edit, an extension and a transfer have no words of their own: each is said as one;
+                            an extension with its new date and the reason given (§7.34, 34a-2); a transfer with
+                            who left it and who joined it, and the reason given (task transfer in place). */}
                         {log.text
                             ? <p className="ui-note-text" dir="auto">{log.text}</p>
                             : log.type === 'TASK_EDITED' ? <p className="ui-note-text ui-hint">{t('task_log_edited')}</p>
+                            : log.type === 'TASK_TRANSFERRED' ? <TransferLogLine log={log} />
                             : log.type === 'TASK_EXTENDED' && <>
                                 <p className="ui-note-text">{t('task_log_extended').split('{date}')[0]}<SafeDate date={log.to} locale={locale} />{t('task_log_extended').split('{date}')[1]}</p>
                                 {log.reason && <p className="ui-note-text" dir="auto">{t('obligation_history_reason').split('{reason}')[0]}<bdi>{log.reason}</bdi>{t('obligation_history_reason').split('{reason}')[1]}</p>}
@@ -1208,4 +1237,29 @@ function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
             </ol>
         </Card>
     )
+}
+
+/**
+ * A transfer in a task's log (task transfer in place): who left it and who
+ * joined it, by their names in the page's language as they were then, and
+ * the reason given.
+ */
+function TransferLogLine({ log }: { log: { from?: PersonNames[]; to?: PersonNames[]; reason?: string } }) {
+    const { t, locale } = useLanguage()
+    const list = (people: PersonNames[] | undefined) => (Array.isArray(people) ? people : []).map(person => personName(person, locale)).join(locale === 'ar' ? '، ' : ', ')
+    const from = list(log.from)
+    const to = list(log.to)
+    const key = from && to ? 'task_log_transferred' : to ? 'task_log_transferred_to' : 'task_log_transferred_from'
+    return <>
+        <p className="ui-note-text">{fillNodes(t(key), { from: <bdi>{from}</bdi>, to: <bdi>{to}</bdi> })}</p>
+        {log.reason && <p className="ui-note-text" dir="auto">{fillNodes(t('obligation_history_reason'), { reason: <bdi>{log.reason}</bdi> })}</p>}
+    </>
+}
+
+/** A sentence with its {blanks} filled by nodes, in the blanks' own order. */
+function fillNodes(sentence: string, values: Record<string, ReactNode>) {
+    return sentence.split(/(\{[a-z]+\})/).map((part, i) => {
+        const name = /^\{([a-z]+)\}$/.exec(part)?.[1]
+        return <Fragment key={i}>{name !== undefined && name in values ? values[name] : part}</Fragment>
+    })
 }

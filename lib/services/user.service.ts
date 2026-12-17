@@ -1086,10 +1086,11 @@ export class UserService {
     }
 
     static async getCostsHistory(userId: string) {
-        // Fetch all tasks where this user is an assignee and has a paid cost
+        // Every task this person had costs on: one they are on, or one they
+        // were taken off and whose share still stays theirs.
         const tasks = await prisma.task.findMany({
             where: {
-                assignees: { some: { id: userId } },
+                OR: [{ assignees: { some: { id: userId } } }, { formerAssignees: { some: { id: userId } } }],
                 paymentStatus: { in: ['PAID', 'PENDING_PAYMENT'] }
             },
             orderBy: { updatedAt: 'desc' },

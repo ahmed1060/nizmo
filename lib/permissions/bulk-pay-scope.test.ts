@@ -31,7 +31,7 @@ const P: Record<string, Person> = {
     other:  { id: "other",  companyId: "c2", teamLeaderId: null },
 }
 type Task = {
-    id: string; companyId: string; assignees: Person[]; status: string; totalCost: number; paymentStatus: string
+    id: string; companyId: string; assignees: Person[]; formerAssignees: Person[]; status: string; totalCost: number; paymentStatus: string
     memberCosts: Record<string, number>; memberPaymentStatus: Record<string, string>
     clientId: string | null; locationId: string | null
 }
@@ -41,9 +41,9 @@ const TASKS: Task[] = ([
     { id: "t-own",   companyId: "c1", assignees: [P.tl],    memberCosts: { tl: 10 },    clientId: null,   locationId: "port" },      // the leader's own
     { id: "t-loner", companyId: "c1", assignees: [P.loner], memberCosts: { loner: 10 }, clientId: "acme", locationId: "acme-site" }, // someone outside the team
     { id: "t-c2",    companyId: "c2", assignees: [P.other], memberCosts: { other: 10 }, clientId: "far",  locationId: "far-hq" },    // another company
-] as Pick<Task, "id" | "companyId" | "assignees" | "memberCosts" | "clientId" | "locationId">[]).map(t => ({ ...t, status: "APPROVED", totalCost: 10, paymentStatus: "PENDING_PAYMENT", memberPaymentStatus: {} }))
+] as Pick<Task, "id" | "companyId" | "assignees" | "memberCosts" | "clientId" | "locationId">[]).map(t => ({ ...t, formerAssignees: [], status: "APPROVED", totalCost: 10, paymentStatus: "PENDING_PAYMENT", memberPaymentStatus: {} }))
 // Shared by the leader's team and someone outside it, each with a share.
-const SHARED: Task = { id: "t-shared", companyId: "c1", assignees: [P.emp, P.loner], memberCosts: { emp: 100, loner: 50 }, status: "APPROVED", totalCost: 150, paymentStatus: "PENDING_PAYMENT", memberPaymentStatus: {}, clientId: "acme", locationId: "acme-hq" }
+const SHARED: Task = { id: "t-shared", companyId: "c1", assignees: [P.emp, P.loner], formerAssignees: [], memberCosts: { emp: 100, loner: 50 }, status: "APPROVED", totalCost: 150, paymentStatus: "PENDING_PAYMENT", memberPaymentStatus: {}, clientId: "acme", locationId: "acme-hq" }
 const fixture = { tasks: TASKS }
 
 /** Enough of Prisma's where on Task and User for these queries; throws on anything else. */
@@ -52,6 +52,8 @@ function matches(row: any, where: any): boolean {
         if (key === "AND") { if (!value.every((w: any) => matches(row, w))) return false; continue }
         if (key === "OR") { if (!value.some((w: any) => matches(row, w))) return false; continue }
         if (key === "assignees") { if (!row.assignees.some((a: any) => matches(a, value.some))) return false; continue }
+        // Those taken off a task it was moved from (task transfer in place).
+        if (key === "formerAssignees") { if (!row.formerAssignees.some((a: any) => matches(a, value.some))) return false; continue }
         if (key === "NOT") { if (matches(row, value)) return false; continue }
         // A Json field's key, as Postgres reads it: a missing key is no value
         // at all, which "not" leaves out and DbNull finds.
@@ -211,6 +213,27 @@ describe("with one employee picked, Mark all as paid pays that employee's shares
 
     it("a Team Leader: nothing for someone outside the team, on a task the team shares", async () => {
         expect(await pay("leader", { filters: { employeeId: "loner" } })).toEqual([])
+    })
+
+    it("a Team Leader: the share of someone on the team who was taken off a task, and the task waits for the rest", async () => {
+        // Moved from emp to loner in place: emp's cost stays on it, to be paid (task transfer in place).
+        fixture.tasks = [{ ...SHARED, id: "t-moved", assignees: [P.loner], formerAssignees: [P.emp], memberCosts: { emp: 20, loner: 30 }, totalCost: 50 }]
+        expect(await pay("leader", { filters: { employeeId: "emp" } })).toEqual(["t-moved"])
+        expect(seen.writes["t-moved"].memberPaymentStatus).toEqual({ emp: "PAID" })
+        expect(seen.writes["t-moved"].paymentStatus).toBeUndefined()
+        // Paid whole, both shares are paid, the one taken off too.
+        expect(await pay("admin", { filters: {} })).toEqual(["t-moved"])
+        expect(seen.writes["t-moved"]).toMatchObject({ memberPaymentStatus: { emp: "PAID", loner: "PAID" }, paymentStatus: "PAID" })
+    })
+
+    // Codex on PR 561: whole, it pays the new team's share too.
+    it("a Team Leader can't pay whole a task moved off their team, only their person's share", async () => {
+        fixture.tasks = [{ ...SHARED, id: "t-moved", assignees: [P.loner], formerAssignees: [P.emp], memberCosts: { emp: 20, loner: 30 }, totalCost: 50 }]
+        expect(await send("leader", { taskIds: ["t-moved"] })).toEqual({ status: 403, paid: [] })
+        // With the other share paid already, nothing outside the team is left to pay.
+        fixture.tasks = [{ ...fixture.tasks[0], memberPaymentStatus: { loner: "PAID" } }]
+        expect(await pay("leader", { taskIds: ["t-moved"] })).toEqual(["t-moved"])
+        expect(seen.writes["t-moved"]).toMatchObject({ memberPaymentStatus: { emp: "PAID", loner: "PAID" }, paymentStatus: "PAID" })
     })
 
     it("with no one picked, every share of every task, as before", async () => {

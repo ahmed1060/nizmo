@@ -5,10 +5,11 @@ import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
+import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
-import { ownFilePath, parseRecordFiles, storeRecordFiles, type RecordFile } from "@/lib/record-files"
-import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, UpdateRecordInput } from "@/lib/validations/record.schema"
+import { ownFilePath, parseEarlierFiles, parseRecordFiles, storeEarlierFiles, storeRecordFiles, type EarlierRecordFile, type RecordFile } from "@/lib/record-files"
+import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, RenewalInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
 import { lockNotAvailable } from "@/lib/postgres-lock"
 
@@ -61,14 +62,38 @@ export const CLIENTS_SHOWN = 50
 // Each name in Arabic too, shown in the page's language (PR 416).
 const PERSON = { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } as const
 
+/**
+ * A renewal under way (LATER_CHANGES_PLAN.md §7.62): its request waiting for
+ * review, or approved and its task not made yet, or made and not yet handed
+ * in. One rejected, closed as Not created, or whose task was deleted is over.
+ */
+export const OPEN_RENEWAL: Prisma.TaskRequestWhereInput = {
+    OR: [
+        { status: "PENDING" },
+        { status: "APPROVED", closedAt: null, taskCreatedAt: null },
+        { status: "APPROVED", closedAt: null, task: { is: { renewalSettledAt: null } } },
+    ],
+}
+
+/**
+ * A renewal's task not yet handed in, counted on its own: its request can be
+ * gone with its requester while the task goes on (Codex on PR 558).
+ */
+export const OPEN_RENEWAL_TASK: Prisma.TaskWhereInput = { renewalSettledAt: null }
+
+/** Where a record's renewal stands, as its list shows it beside the date. */
+export type RenewalState = "waiting" | "in_progress" | "awaiting_issue"
+
 const ROW = (withCompany: boolean) => ({
     id: true, content: true, attachment: true, expiryDate: true, reminderDays: true,
-    createdAt: true, lastEditedAt: true,
+    createdAt: true, lastEditedAt: true, awaitingIssueAt: true, earlierFiles: true,
+    renewalRequests: { where: OPEN_RENEWAL, select: { id: true, status: true, companyId: true, requesterId: true, requester: { select: { teamLeaderId: true } } }, orderBy: [{ createdAt: "desc" as const }, { id: "asc" as const }], take: 1 },
+    renewalTasks: { where: OPEN_RENEWAL_TASK, select: { id: true }, take: 1 },
     createdBy: PERSON, lastEditedBy: PERSON, createdBySuperAdmin: true, lastEditedBySuperAdmin: true,
     section: {
         select: {
             id: true, title: true,
-            client: { select: { id: true, name: true, nameAr: true, ...(withCompany ? { company: { select: { name: true, nameAr: true, timezone: true } } } : {}) } },
+            client: { select: { id: true, name: true, nameAr: true, archivedAt: true, ...(withCompany ? { company: { select: { name: true, nameAr: true, timezone: true } } } : {}) } },
         },
     },
 }) satisfies Prisma.ClientRecordSelect
@@ -79,6 +104,13 @@ export type RecordRow = {
     id: string
     content: string
     files: RecordFile[]
+    /** Those a renewal replaced, newest first (§7.62). */
+    earlierFiles: EarlierRecordFile[]
+    renewal: RenewalState | null
+    /** Its renewal request waiting for review, for one who may open it; null otherwise. */
+    renewalRequestId: string | null
+    /** Its client is archived, so no renewal can be asked for it. */
+    clientArchived: boolean
     expiryDate: string | null
     expiry: ExpiryState | null
     daysToExpiry?: number
@@ -94,12 +126,20 @@ export type RecordRow = {
     client: { id: string; name: string; nameAr: string | null; company?: string }
 }
 
-function shape(r: Row, today: string): RecordRow {
+function shape(r: Row, today: string, viewer: TaskRequestViewer): RecordRow {
     const client = r.section.client!
+    const request = r.renewalRequests[0]
     return {
         id: r.id,
         content: r.content,
         files: parseRecordFiles(r.attachment),
+        earlierFiles: parseEarlierFiles(r.earlierFiles),
+        renewal: r.awaitingIssueAt ? "awaiting_issue"
+            : r.renewalRequests[0] ? (r.renewalRequests[0].status === "PENDING" ? "waiting" : "in_progress")
+                : r.renewalTasks.length ? "in_progress" : null,
+        // The badge opens the request for whoever its page lets in (the user's word, PR 558).
+        renewalRequestId: !r.awaitingIssueAt && request?.status === "PENDING" && mayOpenWaitingTaskRequest(viewer, request) ? request.id : null,
+        clientArchived: client.archivedAt != null,
         expiryDate: r.expiryDate ? expiryDay(r.expiryDate) : null,
         expiry: expiryState(r.expiryDate, today),
         reminderDays: r.reminderDays,
@@ -203,8 +243,12 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
             const paths = await prisma.$transaction(async tx => {
                 for (const path of chunk) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${fileLock(path)}, 0))::text`
                 const names = chunk.map(p => p.slice(p.lastIndexOf("/") + 1))
-                const others = await tx.clientRecord.findMany({ where: { OR: names.map(name => ({ attachment: { contains: name } })) }, select: { attachment: true } })
-                const stillUsed = new Set(others.flatMap(r => parseRecordFiles(r.attachment).map(f => ownFilePath(f.url, companyId))))
+                // A file a renewal replaced is still the record's (§7.62).
+                const others = await tx.clientRecord.findMany({
+                    where: { OR: names.flatMap(name => [{ attachment: { contains: name } }, { earlierFiles: { contains: name } }]) },
+                    select: { attachment: true, earlierFiles: true },
+                })
+                const stillUsed = new Set(others.flatMap(r => [...parseRecordFiles(r.attachment), ...parseEarlierFiles(r.earlierFiles)].map(f => ownFilePath(f.url, companyId))))
                 const paths = chunk.filter(p => !stillUsed.has(p))
                 if (paths.length) await tx.removedRecordFile.createMany({ data: paths.map(path => ({ path })), skipDuplicates: true })
                 return paths
@@ -385,7 +429,7 @@ export class RecordService {
                 const data = summary.page.flatMap(({ id, daysLeft }) => {
                     const row = byId.get(id)
                     return row ? [{
-                        ...shape(row, today),
+                        ...shape(row, today, session.user as TaskRequestViewer),
                         expiry: expired ? "expired" as const : "soon" as const,
                         daysToExpiry: daysLeft,
                     }] : []
@@ -430,7 +474,7 @@ export class RecordService {
             const zone = (r.section.client as { company?: { timezone: string } } | null)?.company?.timezone
             return days?.find(d => d.timezone === zone)?.today ?? today
         }
-        return { data: rows.map(r => shape(r, dayOf(r))), total, today, dayEndsAt: dayEndsAt(days ? days.map(d => d.timezone) : [zone]) }
+        return { data: rows.map(r => shape(r, dayOf(r), session.user as TaskRequestViewer)), total, today, dayEndsAt: dayEndsAt(days ? days.map(d => d.timezone) : [zone]) }
     }
 
     /** One record, for the link in its reminder. */
@@ -442,7 +486,7 @@ export class RecordService {
         const row = await prisma.clientRecord.findUnique({ where: { id }, select: ROW(isSuperAdmin(session)) })
         // Deleted since its company was looked up.
         if (!row) throw new Error("RECORD_NOT_FOUND")
-        return shape(row, await companyToday(found.companyId))
+        return shape(row, await companyToday(found.companyId), session.user as TaskRequestViewer)
     }
 
     /**
@@ -574,13 +618,14 @@ export class RecordService {
             // Its records too, so an edit of one's files (update) is listed
             // here as it's saved, rather than read from before it.
             await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE "sectionId" = ${id} ORDER BY id FOR UPDATE`
-            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true } })
+            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true, earlierFiles: true } })
             await tx.recordSection.delete({ where: { id } })
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
             return records
         })
-        await removeFiles(records.flatMap(r => parseRecordFiles(r.attachment)), section.companyId)
+        // With the files renewals replaced (§7.62; Codex on PR 558).
+        await removeFiles(records.flatMap(r => [...parseRecordFiles(r.attachment), ...parseEarlierFiles(r.earlierFiles)]), section.companyId)
         return { id }
     }
 
@@ -722,6 +767,70 @@ export class RecordService {
         return updated
     }
 
+    /**
+     * Whether someone may record a renewed document (LATER_CHANGES_PLAN.md
+     * §7.62): they add and edit their company's records. Never a Super Admin,
+     * who sends no renewal.
+     */
+    static mayRenew(session: Session, companyId: string | null | undefined) {
+        return !isSuperAdmin(session) && !!companyId && session.user.companyId === companyId
+            && can(session.user as any, "records.contribute", { companyId })
+    }
+
+    /** A renewed document's files, checked before the transaction that saves them. */
+    static async checkRenewal(session: Session, companyId: string, input: RenewalInput) {
+        checkFiles(session, input.files, companyId)
+        await checkStored(input.files, companyId)
+    }
+
+    /**
+     * Saves a renewed document in the caller's transaction (§7.62): its new
+     * date and file, the file it replaces kept as an earlier one and never
+     * removed, its reminders owed again, and nothing awaiting issue. False
+     * when the record is gone.
+     */
+    static async renewIn(tx: Prisma.TransactionClient, session: Session, recordId: string, companyId: string, input: RenewalInput, opts: { awaiting?: boolean; taskId?: string } = {}) {
+        const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${recordId} FOR UPDATE`
+        if (!locked.length) return false
+        const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: recordId }, select: { attachment: true, earlierFiles: true, awaitingIssueAt: true } })
+        if (opts.awaiting && !current.awaitingIssueAt) throw new Error("RECORD_NOT_AWAITING_ISSUE")
+        await claimFiles(tx, input.files, companyId)
+        const at = new Date()
+        const who = actor(session)
+        await tx.clientRecord.update({
+            where: { id: recordId },
+            data: {
+                attachment: storeRecordFiles(input.files),
+                earlierFiles: storeEarlierFiles(parseRecordFiles(current.attachment), parseEarlierFiles(current.earlierFiles), at),
+                expiryDate: parseExpiryDay(input.expiryDate),
+                notifiedOnExpiry: false, notifiedDaysBefore: false,
+                awaitingIssueAt: null,
+                lastEditedById: who.byUser, lastEditedBySuperAdmin: false, lastEditedAt: at,
+            },
+        })
+        const { AuditLogService } = await import("./audit-log.service")
+        await AuditLogService.log("RENEW_NOTE", "NOTE", recordId, {
+            tx, ...who.audit,
+            details: { files: input.files.length, expiryDate: input.expiryDate, ...(opts.taskId ? { taskId: opts.taskId } : {}) },
+        })
+        return true
+    }
+
+    /**
+     * Completing a renewal whose document came after its task closed (§7.62):
+     * someone who adds and edits records gives its new date and file.
+     */
+    static async completeRenewal(session: Session, input: RenewalInput & { id: string }) {
+        const record = await recordWithCompany(input.id)
+        allow(session, "records.contribute", record.companyId, "RECORD_NOT_FOUND")
+        if (!RecordService.mayRenew(session, record.companyId)) throw new Error("RECORD_FORBIDDEN")
+        await RecordService.checkRenewal(session, record.companyId, input)
+        await prisma.$transaction(async tx => {
+            if (!await RecordService.renewIn(tx, session, input.id, record.companyId, input, { awaiting: true })) throw new Error("RECORD_NOT_FOUND")
+        })
+        return { id: input.id }
+    }
+
     static async delete(session: Session, id: string) {
         const record = await recordWithCompany(id)
         allow(session, "records.delete", record.companyId, "RECORD_NOT_FOUND")
@@ -730,15 +839,17 @@ export class RecordService {
             // The record as it's deleted: an edit just before may have added files.
             const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${id} FOR UPDATE`
             if (!locked.length) throw new Error("RECORD_NOT_FOUND")
-            const gone = await tx.clientRecord.findUniqueOrThrow({ where: { id }, select: { content: true, sectionId: true, attachment: true } })
+            const gone = await tx.clientRecord.findUniqueOrThrow({ where: { id }, select: { content: true, sectionId: true, attachment: true, earlierFiles: true } })
             await tx.clientRecord.delete({ where: { id } })
             const files = parseRecordFiles(gone.attachment)
+            // The files a renewal replaced go with it (§7.62).
+            const earlier = parseEarlierFiles(gone.earlierFiles)
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("DELETE_NOTE", "NOTE", id, {
                 tx, ...who.audit,
                 details: { sectionId: gone.sectionId, contentPreview: snippet(gone.content), files: files.length },
             })
-            return files
+            return [...files, ...earlier]
         })
         await removeFiles(files, record.companyId)
         return { id }
@@ -757,8 +868,11 @@ export class RecordService {
         await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`
         await tx.$queryRaw`SELECT id FROM "Client" WHERE "companyId" = ${companyId} ORDER BY id FOR UPDATE`
         await tx.$queryRaw`SELECT n.id FROM "ClientNote" n JOIN "ClientSection" s ON s.id = n."sectionId" JOIN "Client" c ON c.id = s."clientId" WHERE c."companyId" = ${companyId} ORDER BY n.id FOR UPDATE OF n`
-        const rows = await tx.clientRecord.findMany({ where: { attachment: { not: null }, section: { client: { companyId } } }, select: { attachment: true } })
-        return rows.flatMap(r => parseRecordFiles(r.attachment))
+        const rows = await tx.clientRecord.findMany({
+            where: { OR: [{ attachment: { not: null } }, { earlierFiles: { not: null } }], section: { client: { companyId } } },
+            select: { attachment: true, earlierFiles: true },
+        })
+        return rows.flatMap(r => [...parseRecordFiles(r.attachment), ...parseEarlierFiles(r.earlierFiles)])
     }
 
     /** Removes files no record has any more, as once their company is deleted. Best effort, like every removal here. */

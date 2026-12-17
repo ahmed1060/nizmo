@@ -133,11 +133,10 @@ interface RequestsClientProps {
     /** Whether they may ask for a salary advance: theirs, in a company with Payroll, not an owner (LATER_CHANGES_PLAN.md §7.5, step 3a). */
     mayAskAdvance?: boolean
     mayAskTask?: boolean
-    showTaskRequests?: boolean
 }
 
 export default function RequestsClient({
-    rows, total, page, totalPages, kinds, tabs, tab, show, superAdmin, dayOffAsk = null, credit = null, mayAskAttendance = false, attendanceToday = null, allowance = null, mayAskMission = false, missionDays = null, mayAskAdvance = false, mayAskTask = false, showTaskRequests = false,
+    rows, total, page, totalPages, kinds, tabs, tab, show, superAdmin, dayOffAsk = null, credit = null, mayAskAttendance = false, attendanceToday = null, allowance = null, mayAskMission = false, missionDays = null, mayAskAdvance = false, mayAskTask = false,
 }: RequestsClientProps) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -481,7 +480,6 @@ export default function RequestsClient({
                 title={modules.label('requests')}
                 subtitle={t('requests_subtitle')}
                 action={<>
-                    {showTaskRequests && <ButtonLink href={`/dashboard/requests/task-requests${superAdmin && selectedCompanyId ? `?companyId=${encodeURIComponent(selectedCompanyId)}` : ''}`}>{t('task_requests')}</ButtonLink>}
                     {tabs.mine && canAsk && <Button variant="primary" icon={PlusIcon} onClick={() => setAsking(true)}>{t('requests_new')}</Button>}
                 </>}
             />

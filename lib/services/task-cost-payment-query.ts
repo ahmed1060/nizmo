@@ -20,6 +20,10 @@ const taskSelect = {
     assignees: {
         select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
     },
+    // Taken off in a transfer: their costs stay on the task and are paid to them (task transfer in place).
+    formerAssignees: {
+        select: { id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
+    },
     costs: {
         select: {
             id: true, authorId: true, description: true, amount: true, fromAdvance: true, automaticPaymentFailure: true,
@@ -63,7 +67,8 @@ export async function taskCostPaymentQuote(
         recipient?: ReturnType<typeof peopleForDisplay>[number]
         assignees?: ReturnType<typeof peopleForDisplay>
     }[] = []
-    const rows = tasks.flatMap(task => {
+    const rows = tasks.flatMap(listed => {
+        const task = { ...listed, assignees: [...listed.assignees, ...listed.formerAssignees] }
         const displayPeople = peopleForDisplay(task.assignees)
         const assignees = new Map(displayPeople.map(person => [person.id, person]))
         const costs = new Map(task.costs.map(cost => [cost.id, cost]))

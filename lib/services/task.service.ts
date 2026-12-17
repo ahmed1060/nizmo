@@ -1,6 +1,6 @@
 import { mayAddNestedTask } from "@/lib/nested-task-access"
 import { assertNestedTaskOpen } from "./nested-task.service"
-import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds, transferHandIn } from "@/lib/assignee-hand-ins"
+import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client"
 import { noticeRow } from "@/lib/notice-row"
 import { roleKindParam } from "@/lib/notice"
 import { can, canCompanyWide } from "@/lib/permissions/can"
-import { scopesToTeam, assignedToTeamWhere, and } from "@/lib/team-scope"
+import { scopesToTeam, teamMemberWhere, and } from "@/lib/team-scope"
 import { checkAssignees } from "./assignee-guard"
 import { lockTaskRequest, mayMakeRequestedTask } from "./task-request.service"
 import { holdAssignees } from "./owner.service"
@@ -34,10 +34,12 @@ import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.serv
 import { assertStepUp } from "@/lib/step-up"
 import { LocationService } from "./location.service"
 import { ListService } from "./list.service"
-import { snapshotOf } from "./costs-query"
+import { onTaskOrTakenOff, snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, costsWithinLimit, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
+import { RecordService } from "./record.service"
+import { renewalChoiceSchema, type RenewalChoice } from "../validations/record.schema"
 import { LOCK_WAIT } from "./attendance-lock"
 import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
 
@@ -59,6 +61,18 @@ async function checkTarget(task: { location: string | null; place: { latitude: n
 const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } } as const
 
 /** A task's location text by its name, for its history: JSON from the form, or plain text from before it. */
+/**
+ * A renewal's task handed in otherwise than through its hand-in, as taking
+ * its last outstanding person off it or a transfer does (§7.62; Codex on
+ * PR 558): its record waits for its new document, as it does when whoever hands
+ * it in doesn't add and edit records, and Complete renewal is offered on it.
+ */
+async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
+    if (!task.recordId || task.renewalSettledAt) return {}
+    await tx.clientRecord.updateMany({ where: { id: task.recordId }, data: { awaitingIssueAt: now } })
+    return { renewalSettledAt: now }
+}
+
 function nameOf(text: string | null): string | null {
     if (!text) return null
     try {
@@ -80,6 +94,8 @@ const CREATE_CODES = {
     ADMIN_TARGET: "TL_CANNOT_ASSIGN_TO_ADMIN",
     OUTSIDE_TEAM: "TL_CANNOT_ASSIGN_OUTSIDE_TEAM",
     OWNER: "ASSIGNEE_IS_OWNER",
+    // Only a transfer refuses this (assignee-guard.ts); here for the type.
+    NOT_AT_WORK: "ASSIGNEE_NOT_FOUND",
 } as const
 
 /** Why a transfer's new people were refused, as its route says it (PR 371). */
@@ -89,6 +105,7 @@ const TRANSFER_CODES = {
     ADMIN_TARGET: "TRANSFER_TO_ADMIN_FORBIDDEN",
     OUTSIDE_TEAM: "TRANSFER_OUTSIDE_TEAM_FORBIDDEN",
     OWNER: "ASSIGNEE_IS_OWNER",
+    NOT_AT_WORK: "TRANSFER_ASSIGNEE_NOT_AT_WORK",
 } as const
 
 type Db = Prisma.TransactionClient
@@ -159,6 +176,19 @@ export async function extendTaskLocked(tx: Db, current: ExtendableTask, how: {
         },
     })
     return to
+}
+
+/**
+ * Whether this person may extend this task's deadline: Extend tasks'
+ * deadlines over it, in its company, held for a team to the team's work; the
+ * Super Admin always. Extending, and transferring one past its date (task
+ * transfer in place), ask it alike.
+ */
+export function mayExtendTask(session: any, task: { companyId: string | null; assignees: { id: string; teamLeaderId: string | null }[] }): boolean {
+    if (session.user.role === "SUPER_ADMIN") return true
+    if (task.companyId !== session.user.companyId) return false
+    return can(session.user, "tasks.extend")
+        && !(scopesToTeam(session.user, "tasks.extend") && !isTeamWork(task.assignees, session.user.id))
 }
 
 export class TaskService {
@@ -265,6 +295,8 @@ export class TaskService {
                     location: place.text,
                     locationId: place.id,
                     clientId: resolvedClientId,
+                    // A renewal's task stays tied to its record (§7.62).
+                    recordId: request?.recordId ?? null,
                     companyId: targetCompanyId,
                     assignees: { connect: assigneeIds.map(id => ({ id })) },
                     deadline: deadlineDate,
@@ -323,9 +355,7 @@ export class TaskService {
             const current = await lockedTaskForExtending(tx, id)
             if (!current) throw new Error("TASK_NOT_FOUND")
             const superAdmin = session.user.role === "SUPER_ADMIN"
-            if (!superAdmin && current.companyId !== session.user.companyId) throw new Error("ACCESS_DENIED")
-            if (!superAdmin && (!can(session.user, "tasks.extend")
-                || (scopesToTeam(session.user, "tasks.extend") && !isTeamWork(current.assignees, userId)))) throw new Error("ACCESS_DENIED")
+            if (!mayExtendTask(session, current)) throw new Error("ACCESS_DENIED")
             const to = await extendTaskLocked(tx, current, { days, reason, actorId: userId, actorName: session.user.name, superAdmin })
             return { id, extendedTo: to }
         })
@@ -346,6 +376,7 @@ export class TaskService {
                 company: { select: { autoVerifyLocation: true } },
                 // Who it already has: someone deleted among them stays (PR 371).
                 assignees: { select: { id: true } },
+                formerAssignees: { select: { id: true } },
             }
         })
 
@@ -471,6 +502,9 @@ export class TaskService {
             const verdict = await checkAssignees(assigneeIds, session, "tasks.create", { kept: existingTask.assignees.map(a => a.id) })
             if (!verdict.ok) throw new Error(CREATE_CODES[verdict.reason])
             updateData.assignees = { set: assigneeIds.map((uid: string) => ({ id: uid })) }
+            // Put back on, they're not former any more: each person is on one list, never both.
+            const back = existingTask.formerAssignees.filter(person => assigneeIds.includes(person.id))
+            if (back.length > 0) updateData.formerAssignees = { disconnect: back.map(person => ({ id: person.id })) }
         }
 
         // The days its check-ins changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).
@@ -484,7 +518,7 @@ export class TaskService {
                 await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
                 const current = await tx.task.findUnique({
                     where: { id },
-                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, assignees: { select: { id: true, status: true } } },
+                    select: { status: true, assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, recordId: true, renewalSettledAt: true, assignees: { select: { id: true, status: true } } },
                 })
                 if (!current) throw new Error("TASK_NOT_FOUND")
                 await assertNestedTaskOpen(tx, current)
@@ -496,6 +530,7 @@ export class TaskService {
                 if (handIns) {
                     Object.assign(updateData, handIns)
                     readyForReview = handIns.status === "PENDING_CONFIRMATION" && current.status !== handIns.status
+                    if (readyForReview) Object.assign(updateData, await leaveRenewalAwaiting(tx, current, new Date()))
                 }
             }
             if (clientChanges && newClientId) await holdClientInUse(tx, newClientId)
@@ -570,6 +605,21 @@ export class TaskService {
             const owner = await prisma.task.findUnique({ where: { id }, select: { companyId: true } })
             if (!owner) throw new Error("TASK_NOT_FOUND")
             await checkReceipts(receipts, owner.companyId, session.user.role === 'SUPER_ADMIN')
+        }
+
+        // How a renewal's task is closed (LATER_CHANGES_PLAN.md §7.62): its
+        // new document, checked before the task is held, or not issued yet.
+        let renewal: RenewalChoice | null = null
+        if (data.renewal != null && !isDraft) {
+            const parsed = renewalChoiceSchema.safeParse(data.renewal)
+            if (!parsed.success) throw new Error("RECORD_RENEWAL_INVALID")
+            renewal = parsed.data
+        }
+        if (renewal?.issued) {
+            const owner = await prisma.task.findUnique({ where: { id }, select: { companyId: true, recordId: true } })
+            if (!owner) throw new Error("TASK_NOT_FOUND")
+            if (!owner.recordId || !owner.companyId || !RecordService.mayRenew(session, owner.companyId)) throw new Error("ACCESS_DENIED")
+            await RecordService.checkRenewal(session, owner.companyId, renewal)
         }
 
         // The days its check-in changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).
@@ -735,6 +785,22 @@ export class TaskService {
                 updateData.totalCost = { increment: owedAdded }
             }
 
+            // A renewal's task settles it as it's handed in (§7.62): the new
+            // document saved on the record, or the record left awaiting it,
+            // as it is when whoever hands it in doesn't add and edit records.
+            // Only one person's task offers the choice.
+            if (readyForReview && currentTask.recordId && !currentTask.renewalSettledAt) {
+                if (renewal?.issued) {
+                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !RecordService.mayRenew(session, currentTask.companyId)) throw new Error("ACCESS_DENIED")
+                    await RecordService.renewIn(tx, session, currentTask.recordId, currentTask.companyId!, renewal, { taskId: id })
+                } else {
+                    await tx.clientRecord.updateMany({ where: { id: currentTask.recordId }, data: { awaitingIssueAt: now } })
+                }
+                updateData.renewalSettledAt = now
+            } else if (renewal?.issued) {
+                throw new Error("ACCESS_DENIED")
+            }
+
             const task = await tx.task.update({ where: { id }, data: updateData })
             checkInDays = await syncTaskCheckIns(tx, task, userId)
             // A receipt on another cost already is that cost's (receiptUrl is
@@ -780,7 +846,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -802,9 +868,11 @@ export class TaskService {
                 }
             }
 
-            // Someone who reviews company-wide may not review their own work;
-            // a team-scoped reviewer (a Team Leader) reviews their team's, their own among it.
-            if (canCompanyWide(session.user, "tasks.review") && oldTask.assignees.some(a => a.id === userId)) {
+            // Someone who reviews company-wide may not review their own work,
+            // nor work they were taken off of, their costs still on it (task
+            // transfer in place); a team-scoped reviewer (a Team Leader) reviews
+            // their team's, their own among it.
+            if (canCompanyWide(session.user, "tasks.review") && [...oldTask.assignees, ...oldTask.formerAssignees].some(a => a.id === userId)) {
                 throw new Error("SELF_REVIEW_FORBIDDEN")
             }
 
@@ -845,7 +913,8 @@ export class TaskService {
             }
             // Waiting for its rating: whoever may rate it is told (work-notices.ts).
             if (newStatus === 'AWAITING_RATING') {
-                await tellRatersWaiting(tx, "TASK", { id, title: task.title, companyId: oldTask.companyId, assignees: oldTask.assignees }, userId)
+                // Those moved off it are rated with the rest, so whoever is told may rate them too.
+                await tellRatersWaiting(tx, "TASK", { id, title: task.title, companyId: oldTask.companyId, assignees: [...oldTask.assignees, ...oldTask.formerAssignees] }, userId)
             }
 
             if (pointDelta !== 0) {
@@ -862,7 +931,9 @@ export class TaskService {
                 const holders = await tx.cashAdvanceEntry.findMany({
                     where: { forTaskId: id }, select: { userId: true }, distinct: ["userId"],
                 })
-                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
+                // Those taken off it too (task transfer in place): their costs are
+                // paid here, so their advance is held in the same sorted order.
+                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...oldTask.formerAssignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
                 for (const personId of people) await CashAdvanceService.lockPerson(tx, personId)
             }
             if (approving && oldTask.companyId) {
@@ -969,17 +1040,43 @@ export class TaskService {
     /**
      * Transfers a task.
      */
+    /**
+     * Transfers a task in place (task transfer in place, the owner's
+     * decision): the task itself moves to the people picked, with its
+     * history, files and costs; nothing is copied and nothing deleted.
+     *
+     * Only while it's Pending or In progress, to at least one person, at
+     * work, and only when it changes who has it. Whoever's taken off it is
+     * kept as a former assignee: their costs and check-ins stay on it under
+     * their names, and they're paid for them.
+     * Past the date that counts, it's extended as it's transferred, by
+     * whoever may extend it. An optional reason goes in its log.
+     */
     static async transfer(id: string, session: any, data: any) {
-        const { newAssigneeIds } = data
-        const userId = session.user.id
+        const userId: string = session.user.id
         const userRole = session.user.role
-        // Who takes what someone left off holds for the task (§7.9, 7h):
-        // someone on the copy, picked, or the copy's only person.
+        const superAdmin = userRole === "SUPER_ADMIN"
+        const raw: unknown = data?.newAssigneeIds
+        if (!Array.isArray(raw) || raw.some(person => typeof person !== "string" || !person)) throw new Error("TRANSFER_EMPTY")
+        // Each person once: a duplicate is the same person.
+        const newAssigneeIds = [...new Set(raw as string[])]
+        // Never left with nobody (the 4 bugs found reviewing transfer: one
+        // sent with nobody closed the task).
+        if (newAssigneeIds.length === 0) throw new Error("TRANSFER_EMPTY")
+        // Who takes what someone taken off holds for the task (§7.9, 7h):
+        // someone it goes to, picked, or its only person.
         const heldGoesTo: unknown = data?.heldGoesTo
         if (heldGoesTo !== undefined && heldGoesTo !== null && (typeof heldGoesTo !== "string" || !newAssigneeIds.includes(heldGoesTo))) {
             throw new Error("TRANSFER_HELD_RECEIVER_INVALID")
         }
         const picked = typeof heldGoesTo === "string" ? heldGoesTo : null
+        const reason = typeof data?.reason === "string" ? data.reason.trim() : ""
+        if (reason.length > EXTEND_REASON_MAX) throw new Error("TRANSFER_REASON_TOO_LONG")
+        // Days to extend it by, said only where its date has passed.
+        const extendRaw: unknown = data?.extendDays
+        const asked = !(extendRaw === undefined || extendRaw === null || extendRaw === "")
+        const extendDays = asked ? extendDaysOf(extendRaw) : null
+        if (asked && extendDays === null) throw new Error("EXTEND_DAYS_INVALID")
 
         return await prisma.$transaction(async (tx) => {
             const membership = await tx.task.findUnique({ where: { id }, select: { nestedUnderTaskId: true } })
@@ -988,156 +1085,164 @@ export class TaskService {
             }
             // Held first, so who it has is read as it is, not as another change left it a moment ago (PR 428).
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
-            // 1. Fetch original task with assignees
-            const originalTask = await (tx.task as any).findUnique({
+            const task = await tx.task.findUnique({
                 where: { id },
-                include: { assignees: true, nestedTasks: { take: 1, select: { id: true } } }
+                select: {
+                    id: true, title: true, status: true, deadline: true, extendedTo: true, companyId: true, comments: true,
+                    assigneeHandIns: true, nestedUnderTaskId: true, nestedFinishedAt: true, recordId: true, renewalSettledAt: true,
+                    company: { select: { timezone: true } },
+                    assignees: { select: { id: true, status: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
+                    formerAssignees: { select: { id: true } },
+                },
             })
+            if (!task) throw new Error("TASK_NOT_FOUND")
 
-            if (!originalTask) throw new Error("TASK_NOT_FOUND")
-
-            // Permission check
-            const currentAssigneeIds = (originalTask as any).assignees.map((a: any) => a.id)
+            const currentAssigneeIds = task.assignees.map(a => a.id)
             const isAssignee = currentAssigneeIds.includes(userId)
-            if (!isAssignee && !can(session.user, "tasks.transfer")) {
-                throw new Error("UNAUTHORIZED_TRANSFER")
-            }
+            if (!isAssignee && !can(session.user, "tasks.transfer")) throw new Error("UNAUTHORIZED_TRANSFER")
+            // Only work still being done moves: one handed in, decided or
+            // done is not (the 4 bugs: the server took it, whatever the page offered).
+            if (!["PENDING", "IN_PROGRESS"].includes(task.status)) throw new Error("TASK_NOT_TRANSFERABLE")
 
-            // Identification and Company Isolation Check
-            const keptIds = newAssigneeIds.filter((id: string) => currentAssigneeIds.includes(id))
-            const addedIds = newAssigneeIds.filter((id: string) => !currentAssigneeIds.includes(id))
-            const removedIds = currentAssigneeIds.filter((id: string) => !newAssigneeIds.includes(id))
+            const keptIds = newAssigneeIds.filter(person => currentAssigneeIds.includes(person))
+            const addedIds = newAssigneeIds.filter(person => !currentAssigneeIds.includes(person))
+            const removedIds = currentAssigneeIds.filter(person => !newAssigneeIds.includes(person))
+            if (addedIds.length === 0 && removedIds.length === 0) throw new Error("TRANSFER_NO_CHANGE")
 
             // Who it's added to, by the rule creating and reassigning have:
             // held for a team, the team, no Admins; never another company's,
-            // or a deleted account (PR 371, the owner's decision: held for a
-            // team, it went to anyone but the company's Admins).
-            // And no owner, held so none is marked one meanwhile (§7.3, step
-            // 3b2, PR 428): everyone it goes to, those kept too, as its copy
-            // is made for them all.
-            if ((await holdAssignees(tx, newAssigneeIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
+            // a deleted account, or an owner (PR 371, PR 428); and, for a
+            // transfer, only someone at work (the 4 bugs).
+            if ((await holdAssignees(tx, addedIds)).size > 0) throw new Error("ASSIGNEE_IS_OWNER")
             const verdict = await checkAssignees(addedIds, session, "tasks.transfer", { client: tx as any })
             if (!verdict.ok) throw new Error(TRANSFER_CODES[verdict.reason])
 
-            await assertNestedTaskOpen(tx, originalTask)
-            const groupId = originalTask.nestedUnderTaskId ??
-                (originalTask.nestedTasks?.length ? id : null)
+            await assertNestedTaskOpen(tx, task)
 
-            // 2. Prepare original task update
-            const existingComments: any[] = Array.isArray(originalTask.comments) ? originalTask.comments : []
-
-            const transferComment = {
-                text: `Task transfer processed. (Transferred to ${newAssigneeIds.length} users).`,
-                author: "System",
-                date: new Date().toISOString(),
-                type: 'TASK_TRANSFERRED'
+            // Past the date that counts, the new people get days to do it:
+            // it's extended as it's transferred, by whoever may extend it
+            // (the owner's decision). Within it, it stays as it is.
+            const now = new Date()
+            let comments: any[] = Array.isArray(task.comments) ? [...task.comments] : []
+            if (countingDeadline(task).getTime() <= now.getTime()) {
+                if (extendDays === null) throw new Error("TRANSFER_EXTENSION_REQUIRED")
+                if (!mayExtendTask(session, task)) throw new Error("TRANSFER_EXTENSION_FORBIDDEN")
+                // Its people hear of it as the transfer: none told twice.
+                await extendTaskLocked(tx, task, { days: extendDays, reason, actorId: userId, actorName: session.user.name, superAdmin, quiet: [...currentAssigneeIds, ...addedIds] })
+                const extended = await tx.task.findUnique({ where: { id }, select: { comments: true } })
+                comments = Array.isArray(extended?.comments) ? [...(extended.comments as any[])] : comments
             }
 
-            // Handed over by one of its people, it's their own hand-in, and
-            // the task waits for the others as a submission would (§7.52):
-            // it goes to Pending confirmation only once everyone has handed
-            // in. Handed over by someone else, it's handed in as it stands (34a-3).
-            const now = new Date()
-            const handOver = transferHandIn(originalTask, userId, now, session.user.name)
+            // Names as they are now, kept in its log.
+            const added = addedIds.length
+                ? await tx.user.findMany({ where: { id: { in: addedIds } }, select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
+                : []
+            const named = (person: { id: string; firstName: string; lastName: string; firstNameAr: string | null; lastNameAr: string | null }) =>
+                ({ id: person.id, firstName: person.firstName, lastName: person.lastName, firstNameAr: person.firstNameAr, lastNameAr: person.lastNameAr })
+            comments.push({
+                type: "TASK_TRANSFERRED",
+                author: session.user.name,
+                authorId: userId,
+                date: now.toISOString(),
+                from: task.assignees.filter(a => removedIds.includes(a.id)).map(named),
+                to: addedIds.map(person => added.find(u => u.id === person)).filter(Boolean).map(person => named(person!)),
+                ...(reason ? { reason } : {}),
+            })
+
+            // Its hand-ins as reassigning leaves them: the new people owe
+            // theirs; handed in by everyone left, it's ready for review.
+            const stillAssigned = new Set(requiredAssigneeIds(task.assignees))
+            const required = newAssigneeIds.filter(person => !currentAssigneeIds.includes(person) || stillAssigned.has(person))
+            const handIns = reassignedHandIns(task.assigneeHandIns, currentAssigneeIds, required, task.status, now)
+            const readyForReview = !!handIns && handIns.status === "PENDING_CONFIRMATION" && task.status !== handIns.status
+            const settled = readyForReview ? await leaveRenewalAwaiting(tx, task, now) : {}
+            const formerIds = task.formerAssignees.map(person => person.id)
+
             await (tx.task as any).update({
                 where: { id },
                 data: {
-                    comments: [...existingComments, transferComment],
+                    assignees: { set: newAssigneeIds.map(person => ({ id: person })) },
+                    // Taken off, they stay on its record; put back on, they're not former.
+                    formerAssignees: {
+                        connect: removedIds.filter(person => !formerIds.includes(person)).map(person => ({ id: person })),
+                        disconnect: addedIds.filter(person => formerIds.includes(person)).map(person => ({ id: person })),
+                    },
+                    comments,
                     lastStatusUpdateBy: `${userRole} ${session.user.name}`,
-                    ...handOver,
-                }
+                    ...(handIns ?? {}),
+                    ...settled,
+                },
             })
 
-            // 3. Create Copy for ADDED assignees
-            const commentsToClone: any[] = Array.isArray(originalTask.comments)
-                ? originalTask.comments.filter((c: any) => c.type !== 'COST_ADDITION' && c.type !== 'LOCATION_ADDED' && c.type !== 'TASK_TRANSFERRED')
-                : []
-
-            let newTask: any = null
-            if (addedIds.length > 0) {
-                const baseTitle = originalTask.title.replace(/\s\(Transfer Copy\)$/, '')
-                newTask = await (tx.task as any).create({
-                    data: {
-                        title: baseTitle + " (Transfer Copy)",
-                        ...(groupId && { nestedUnderTaskId: groupId }),
-                        // The same title, picked as the same name (CLIENTS_PLAN.md §5.5).
-                        titleEntryId: originalTask.titleEntryId,
-                        description: originalTask.description,
-                        fees: originalTask.fees,
-                        expectedCost: originalTask.expectedCost,
-                        companyId: originalTask.companyId,
-                        assignees: { connect: newAssigneeIds.map((id: string) => ({ id })) },
-                        deadline: originalTask.deadline,
-                        // Its extension too: the same work, given the same days (§7.34, 34a-2; review on PR 478).
-                        extendedTo: originalTask.extendedTo,
-                        difficulty: originalTask.difficulty,
-                        status: 'PENDING',
-                        createdBy: originalTask.createdBy,
-                        attachments: originalTask.attachments,
-                        location: originalTask.location,
-                        // The same client and place: it's the same work.
-                        clientId: originalTask.clientId,
-                        locationId: originalTask.locationId,
-                        comments: [...commentsToClone, {
-                            text: `Transferred from task "${originalTask.title}".`,
-                            author: "System",
-                            date: new Date().toISOString(),
-                            type: 'TASK_CREATED'
-                        }]
-                    }
-                })
-
-                // What's held for the task follows it to the copy (§7.9, 7h).
-                const companyId = originalTask.companyId as string
+            // What anyone taken off holds for it passes to someone on it, or
+            // joins their running balance (§7.9, 7h): the task stays the same.
+            if (removedIds.length > 0) {
+                const companyId = task.companyId as string
                 await CashAdvanceService.followTransfer(tx, {
-                    companyId, fromTaskId: originalTask.id, toTaskId: newTask.id,
+                    companyId, taskId: id,
                     current: currentAssigneeIds, next: newAssigneeIds, picked,
                     mayPass: person => can(session.user, "cash_advances.give", { companyId, userId: person.id, teamLeaderId: person.teamLeaderId }),
                     assertCode: () => assertStepUp(session, "cash_advances.give"),
                     by: { id: userId, name: session.user.name, role: userRole },
                 })
-
-                // Create notifications for all new assignees
-                await tx.notification.createMany({
-                    data: addedIds.map((id: string) => ({
-                        userId: id,
-                        type: 'TASK_ASSIGNED',
-                        ...noticeRow({ key: 'notice_task_transferred', params: { title: newTask.title } }),
-                        relatedId: newTask.id
-                    }))
-                })
             }
 
-            // Audit Log (Centralized)
+            if (addedIds.length > 0) {
+                await tx.notification.createMany({
+                    data: addedIds.map(person => ({
+                        userId: person,
+                        type: 'TASK_ASSIGNED',
+                        ...noticeRow({ key: 'notice_task_transferred', params: { title: task.title } }),
+                        relatedId: id,
+                    })),
+                })
+            }
+            // Whoever may review it, not only who made it (work-notices.ts).
+            if (readyForReview) await tellTaskReviewers(tx, id, userId, 'notice_task_all_handed_in', { title: task.title })
+
             const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log('TRANSFER_TASK', 'TASK', originalTask.id, {
+            await AuditLogService.log('TRANSFER_TASK', 'TASK', id, {
                 tx,
-                userId: userRole === 'SUPER_ADMIN' ? null : userId,
-                superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
+                userId: superAdmin ? null : userId,
+                superAdminId: superAdmin ? userId : null,
                 details: {
                     addedCount: addedIds.length,
                     removedCount: removedIds.length,
                     keptCount: keptIds.length,
-                    newAssigneeIds: newAssigneeIds.map((id: string) => id)
-                }
+                    newAssigneeIds,
+                    removedIds,
+                    ...(reason ? { reason } : {}),
+                    ...(extendDays !== null ? { days: extendDays } : {}),
+                },
             })
 
-            return { originalId: originalTask.id, clones: newTask ? 1 : 0 }
-        })
+            return { taskId: id }
+        }, LOCK_WAIT)
     }
 
     /**
-     * What Transfer task's dialog says will happen to what's held for the
-     * task (CLIENTS_PLAN.md §7.9, 7h), for whoever may transfer it, as
-     * `transfer` checks: the people it would go to, and who'd take what the
-     * left-off hold, if picked.
+     * What Transfer task's dialog says before it's sent (task transfer in
+     * place), for whoever may transfer it, as `transfer` checks: what
+     * happens to what's held for the task (CLIENTS_PLAN.md §7.9, 7h) for the
+     * people it would go to, and who'd take what those taken off hold, if
+     * picked; and whether its date has passed, so it's extended as it's
+     * transferred, and whether this person may extend it.
      */
     static async transferPreview(id: string, session: any, next: string[], picked: string | null) {
-        const task = await prisma.task.findUnique({ where: { id }, select: { companyId: true, assignees: { select: { id: true } } } })
+        const task = await prisma.task.findUnique({
+            where: { id },
+            select: { companyId: true, deadline: true, extendedTo: true, assignees: { select: { id: true, teamLeaderId: true } } },
+        })
         if (!task?.companyId) throw new Error("TASK_NOT_FOUND")
         const current = task.assignees.map(a => a.id)
         if (!current.includes(session.user.id) && !can(session.user, "tasks.transfer")) throw new Error("UNAUTHORIZED_TRANSFER")
-        return CashAdvanceService.transferPreview(session.user, { companyId: task.companyId, taskId: id, current, next, picked })
+        const held = await CashAdvanceService.transferPreview(session.user, { companyId: task.companyId, taskId: id, current, next, picked })
+        const overdue = countingDeadline(task).getTime() <= Date.now()
+        return {
+            ...held,
+            // The date that counts, passed: the transfer extends it, by days from today.
+            overdue: overdue ? { deadline: countingDeadline(task).toISOString(), mayExtend: mayExtendTask(session, task) } : null,
+        }
     }
 
     /**
@@ -1182,7 +1287,7 @@ export class TaskService {
                 where: { id },
                 select: { status: true, difficulty: true, ratingDue: true, nestedUnderTaskId: true, nestedFinishedAt: true,
                     nestedTasks: { take: 1, select: { id: true } },
-                    assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
+                    assignees: { select: { id: true } }, formerAssignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1194,7 +1299,8 @@ export class TaskService {
                 }
             }
 
-            const isSelfAssigned = task.assignees.some((a: any) => a.id === userId)
+            // Taken off it in a transfer, their work is still on it (task transfer in place).
+            const isSelfAssigned = [...task.assignees, ...task.formerAssignees].some((a: any) => a.id === userId)
             if (canCompanyWide(session.user, "tasks.delete") && isSelfAssigned) {
                 throw new Error("SELF_DELETION_FORBIDDEN")
             }
@@ -1367,7 +1473,11 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const task = await tx.task.findUnique({
                 where: { id },
-                include: { assignees: { select: { id: true, companyId: true, teamLeaderId: true } } }
+                include: {
+                    assignees: { select: { id: true, companyId: true, teamLeaderId: true } },
+                    // Someone taken off in a transfer is still paid for their part (task transfer in place).
+                    formerAssignees: { select: { id: true, companyId: true, teamLeaderId: true } },
+                }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
             if (task.companyId !== seed.companyId) throw new Error("PAYMENT_LIST_CHANGED")
@@ -1385,12 +1495,17 @@ export class TaskService {
             // its review. And a per-person payment is for one of its people.
             if (!isReviewed(task.status)) throw new Error("TASK_NOT_REVIEWED")
             if (targetUserId) {
-                const member = task.assignees.find(a => a.id === targetUserId)
+                const member = [...task.assignees, ...task.formerAssignees].find(a => a.id === targetUserId)
                 if (!member) throw new Error("NOT_AN_ASSIGNEE")
                 // Within the scope the caller pays at, as a penalty is: on a
                 // task shared with someone outside a team payer's team, that
                 // person's payment is not theirs to record.
                 if (!can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId })) throw new Error("OUTSIDE_TEAM")
+            } else if (![...task.assignees, ...task.formerAssignees].every(member => can(session.user, "tasks.pay", { companyId: task.companyId, userId: member.id, teamLeaderId: member.teamLeaderId }))) {
+                // The whole task pays everyone on it, and those moved off it:
+                // each must be within the payer's scope too, or a team payer
+                // would settle shares that aren't theirs to record.
+                throw new Error("OUTSIDE_TEAM")
             }
 
             const reimbursements = await tx.expense.findMany({
@@ -1424,12 +1539,12 @@ export class TaskService {
                 if (paymentStatus === 'PAID') {
                     Object.assign(updateData, paid.data)
                     const newPayments: any = {}
-                    task.assignees.forEach(a => newPayments[a.id] = 'PAID')
+                    for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PAID'
                     updateData.memberPaymentStatus = newPayments
                 } else {
                     updateData.status = 'APPROVED'
                     const newPayments: any = {}
-                    task.assignees.forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')
+                    for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PENDING_PAYMENT'
                     updateData.memberPaymentStatus = newPayments
                 }
             }
@@ -1800,7 +1915,8 @@ export class TaskService {
         return await prisma.$transaction(async (tx) => {
             const whereClause: Prisma.TaskWhereInput = { id: { in: taskIds }, paymentStatus: "PENDING_PAYMENT" }
             if (userRole !== "SUPER_ADMIN") whereClause.companyId = session.user.companyId
-            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, assignedToTeamWhere(userId))
+            // On the team's work, people taken off it among it (task transfer in place).
+            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, onTaskOrTakenOff(teamMemberWhere(userId)))
 
             const before = await tx.task.findMany({ where: whereClause, select: { id: true, companyId: true } })
             const companyOf = new Map(before.map(task => [task.id, task.companyId]))
@@ -1817,7 +1933,7 @@ export class TaskService {
 
             const tasks = await tx.task.findMany({
                 where: whereClause,
-                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
+                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
             if ((tasks as unknown as { id: string; companyId: string | null }[]).some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
@@ -1842,7 +1958,7 @@ export class TaskService {
                 const paid = paidRatingState(task, task.ratingDue && task._count?.ratings > 0, new Date())
 
                 if (memberId) {
-                    const member = task.assignees.find((a: any) => a.id === memberId)
+                    const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)
                     const payments: Record<string, string> = { ...(task.memberPaymentStatus || {}) }
                     if (!member || !shareOwed(mCosts[memberId], payments[memberId])) continue
                     // Within the payer's scope, as paying one person's share
@@ -1865,6 +1981,15 @@ export class TaskService {
                     count++
                     continue
                 }
+
+                // Every share still owed is paid here, so each person holding
+                // one is within the payer's scope, as paying a whole task from
+                // its page is: a former team's payer pays only their people's
+                // shares (task transfer in place).
+                const people = [...task.assignees, ...task.formerAssignees]
+                const owing = asRecord(task.memberPaymentStatus)
+                const owed = Object.keys(mCosts).filter(uid => shareOwed(mCosts[uid], owing[uid]))
+                if (!owed.every(uid => can(session.user, "tasks.pay", { companyId: task.companyId, userId: uid, teamLeaderId: people.find((a: any) => a.id === uid)?.teamLeaderId ?? null }))) throw new Error("OUTSIDE_TEAM")
 
                 // Mark all members as PAID
                 const newMemberPaymentStatus: Record<string, string> = {}

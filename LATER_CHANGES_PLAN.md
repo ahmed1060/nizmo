@@ -4976,6 +4976,86 @@ JS3QuNtiHwaKyjMwCpGTzd).
   Super Admin is asked too. A client's people aren't asked: their next
   password follows the rules.
 
+### 7.61 Recurring client fees (Decided, 17 December)
+
+The owner decided every part on 17 December, on a call, with the plan and
+its mockup (canvas QNBiFTAsg4fnNuPDvSyHJa). A fee the office charges a
+client on a schedule, such as monthly bookkeeping, is set once and posted
+by itself after that.
+
+- **Where.** Add fees, beside Add client expense at the head of Costs, for
+  whoever may record client expenses. Its dialog asks for the client, the
+  amount in EGP, the cost's name, how often (once, monthly, every three
+  months, every six months, yearly), the day it's added, from 1 to 28,
+  and whether it starts this month or next. A line under it says when the
+  first fee is added and when the next ones follow.
+- **Each fee posted.** A row on Client expenses like any other: the amount
+  under Fee charged to the client, "—" under Expense, a Recurring fee badge,
+  and the system as who recorded it. It is stored with an expense of 0, a 0
+  allowed on these rows only. Totals and statements are unchanged.
+- **Recurring fees.** A section under the table lists each schedule with its
+  next date and its state (active, pending approval, paused, rejected or
+  done), with Edit and Pause, Resume on a paused one, and Approve and Reject
+  for whoever may approve.
+- **Approval.** A schedule is approved once, when it's made; each fee it
+  posts after that needs no approval. Approving is a permission of its own,
+  Approve recurring fees (`client_fees.approve`, code 121, company-wide,
+  implying View charges, catalogue v32). The built-in Admin role holds it,
+  and its migration gives it to every role holding Approve client expenses
+  company-wide. Whoever holds it starts a schedule active when they save it.
+- **When it's added.** Days 1 to 28 only, so the day exists in every month,
+  with no Last day of the month. Starting this month on a day already passed,
+  or today, adds the fee at once with that day's date; on a day still to
+  come, it waits for that day. A daily job at midnight Cairo time
+  (`/api/cron/client-fees`) adds every active schedule that has come due and
+  moves it to its next date, in one transaction; a night it missed is added
+  the next night with its own date, and a unique (schedule, date) stops one
+  being added twice. All dates are Cairo days.
+- **Editing.** The amount, the name and the day apply to fees still to come;
+  a fee already posted is put right with Correct, as today. A schedule
+  edited by someone who can't approve it waits for approval again.
+- **Pausing.** Pausing stops the fees to come and leaves the posted ones.
+  Resuming carries on from the next date, without adding the months it was
+  paused. There is no end date: a schedule ends when it's paused or its
+  client is archived. Archiving the client stops it, and only then is its
+  creator sent a notice; no notice is sent for each fee posted.
+- **The record.** Making, approving, rejecting, editing, pausing, resuming
+  and stopping a schedule, and each fee posted, go in the audit log.
+
+### 7.62 Renewing an expired record (Decided, 17 December)
+
+The owner decided every part on 17 December, on a call, with the plan and
+its mockup (canvas SpZauxfW2XyZffptoMaFYN).
+
+- **The button.** Renew, beside a record's Expired or Expiring soon badge,
+  for whoever can see the record and may create task requests, whether or
+  not they're the client's accountant. Never for the Super Admin, whose work
+  is the system, not a company's day-to-day.
+- **The request.** Renew opens the task request form, linked to the record,
+  with its client and a title from the record. It goes to Task requests to be
+  reviewed like any other, and the record shows a renewal request pending.
+- **Approved at once.** Any task request, not only a renewal, is approved
+  when it's sent by someone who may approve task requests.
+- **The task.** Once approved, Create task follows the usual task request
+  flow: whoever may create tasks from approved requests creates it, the
+  approver too if they may, and picks who does it and by when. It's never
+  made by itself. The task stays linked to the record.
+- **Closing it.** Whoever closes it and holds Add records and sections, and
+  edit records picks one of two:
+  - *Document issued*: the new expiry date and the new file, both required.
+    The new file becomes the record's current one; the old one is kept with
+    the record as an earlier version, never deleted. The record is updated
+    at once.
+  - *Not issued yet*: the task closes and the record shows Awaiting issue,
+    with Complete renewal on it.
+  Whoever closes it without that permission hands it in as any task, with
+  no choice, and the record shows Awaiting issue too.
+- **Complete renewal.** On a record awaiting issue, for whoever holds Add
+  records and sections, and edit records and can see the record (never the
+  Super Admin): the new expiry date and the new file, both required, with
+  the file kept as above.
+- **Permissions.** Adding and editing records stay one permission.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6362,3 +6442,4 @@ JS3QuNtiHwaKyjMwCpGTzd).
 - **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.
 - **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.
 - **2026-12-15:** §7.60, password rules and the first sign-in, built on the owner's approval: the rules wherever a person chooses their own password, the list under it, the email before the password at the first sign-in, Change password in Security settings, and everyone asked once.
+- **2026-12-17:** §7.61 and §7.62 added (the owner decided both on a call, with their plans and mockups): recurring client fees, with Approve recurring fees (`client_fees.approve`, code 121), and renewing an expired record through a task request linked to it, with any task request approved at once when its sender may approve it.

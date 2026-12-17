@@ -1,0 +1,261 @@
+'use client'
+
+import { useEffect, useId, useRef, useState } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/context/ToastContext'
+import DatePickerSingle from '@/components/DatePickerSingle'
+import { Button, Choice, Dialog, FileChip, FileChips, FilePicker } from '@/components/ui'
+import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, RECORD_FILE_MAX_BYTES, type RecordFile } from '@/lib/record-files'
+import { discardUploads as discard } from './discard-uploads'
+import type { RecordItem } from './types'
+
+const KINDS = RECORD_FILE_ACCEPT.split(',')
+
+/** A renewed document as it's sent: its new expiry date and its files. */
+export type RenewalDocument = { expiryDate: string; files: RecordFile[] }
+
+/**
+ * The new expiry date and file of a renewed document (LATER_CHANGES_PLAN.md
+ * §7.62), both needed, for completing a renewal and for finishing its task.
+ * The files upload once it's sent, and what it uploaded that wasn't saved is
+ * removed again when it closes, as a record's form does.
+ */
+export function useRenewalDocument(busy: boolean) {
+    const { t } = useLanguage()
+    const [expiryDate, setExpiryDate] = useState('')
+    const [uploaded, setUploaded] = useState<RecordFile[]>([])
+    const [picked, setPicked] = useState<File[]>([])
+    const [errors, setErrors] = useState<{ date?: string; files?: string }>({})
+    const unsaved = useRef<string[]>([])
+    // A save on its way, and whether it has closed since it began, as a
+    // record's form keeps them (Codex on PR 558).
+    const inFlight = useRef(false)
+    const closed = useRef(false)
+    useEffect(() => {
+        const list = unsaved.current
+        closed.current = false
+        return () => {
+            closed.current = true
+            // A save still on its way may yet keep them: it decides once it hears back.
+            if (!inFlight.current) discard(list.splice(0))
+        }
+    }, [])
+
+    const addFiles = (files: File[]) => {
+        const room = RECORD_FILES_MAX - uploaded.length - picked.length
+        const ok: File[] = []
+        let problem: string | undefined
+        for (const f of files) {
+            const kind = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
+            if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', f.name)
+            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', f.name)
+            else if (ok.length >= room) problem = t('records_too_many_files')
+            else ok.push(f)
+        }
+        setPicked(p => [...p, ...ok])
+        setErrors(e => ({ ...e, files: problem }))
+    }
+
+    const upload = async (file: File): Promise<RecordFile> => {
+        const form = new FormData()
+        form.append('file', file)
+        form.append('folder', RECORD_FILES_FOLDER)
+        const res = await fetch('/api/upload', { method: 'POST', body: form })
+        const body = await res.json().catch(() => null)
+        if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', file.name))
+        return { url: body.data.url, name: file.name, size: file.size, type: file.type || 'application/octet-stream', uploadedAt: new Date().toISOString() }
+    }
+
+    /** Checked, and its files uploaded; null when something is missing, which is marked. Throws when an upload fails. */
+    const collect = async (): Promise<RenewalDocument | null> => {
+        const found = {
+            date: expiryDate ? undefined : t('records_renewal_date_required'),
+            files: uploaded.length + picked.length ? undefined : t('records_renewal_file_required'),
+        }
+        setErrors(found)
+        if (found.date || found.files) return null
+        // Each upload is kept at once, so a failed save isn't uploaded again.
+        let files = uploaded
+        for (const file of picked) {
+            const done = await upload(file)
+            unsaved.current.push(done.url)
+            files = [...files, done]
+            setUploaded(files)
+            setPicked(p => p.filter(f => f !== file))
+        }
+        return { expiryDate, files }
+    }
+
+    /** Once saved, its files are the record's and stay; any taken off again before it go. */
+    const saved = (kept: RecordFile[]) => {
+        const keep = new Set(kept.map(f => f.url))
+        discard(unsaved.current.splice(0).filter(url => !keep.has(url)))
+    }
+
+    /** A save, from its uploads to the server's answer: closed meanwhile, what it uploaded and didn't save goes once it ends. */
+    const run = async (save: () => Promise<void>) => {
+        inFlight.current = true
+        try {
+            await save()
+        } finally {
+            inFlight.current = false
+            if (closed.current) discard(unsaved.current.splice(0))
+        }
+    }
+
+    const fields = <>
+        <DatePickerSingle label={t('records_new_expiry_date')} value={expiryDate} onChange={setExpiryDate} disabled={busy} error={errors.date} />
+        <div className="ui-field">
+            <span className="ui-label">{t('records_new_file')}</span>
+            {(uploaded.length > 0 || picked.length > 0) && (
+                <FileChips label={t('records_new_file')}>
+                    {uploaded.map(f => <FileChip key={f.url} name={f.name} size={f.size} href={f.url} onRemove={busy ? undefined : () => setUploaded(k => k.filter(x => x.url !== f.url))} />)}
+                    {picked.map((f, i) => <FileChip key={`${f.name}-${i}`} name={f.name} size={f.size} onRemove={busy ? undefined : () => setPicked(p => p.filter((_, j) => j !== i))} />)}
+                </FileChips>
+            )}
+            <FilePicker label={t('records_attach_file')} hint={t('records_renewal_file_hint')} accept={RECORD_FILE_ACCEPT} onFiles={addFiles} disabled={busy || uploaded.length + picked.length >= RECORD_FILES_MAX} />
+            {errors.files && <span className="ui-error" role="alert">{errors.files}</span>}
+        </div>
+    </>
+
+    return { fields, collect, saved, run }
+}
+
+/**
+ * Completing a renewal whose document came after its task was finished
+ * (§7.62): the record's new expiry date and file, for whoever adds and edits
+ * records.
+ */
+export default function RenewalDialog({ record, onClose, onSaved }: { record: RecordItem | null; onClose: () => void; onSaved: () => void }) {
+    if (!record) return null
+    return <Complete key={record.id} record={record} onClose={onClose} onSaved={onSaved} />
+}
+
+function Complete({ record, onClose, onSaved }: { record: RecordItem; onClose: () => void; onSaved: () => void }) {
+    const { t, locale } = useLanguage()
+    const { showToast } = useToast()
+    const formId = useId()
+    const [saving, setSaving] = useState(false)
+    const doc = useRenewalDocument(saving)
+    const client = locale === 'ar' && record.client.nameAr ? record.client.nameAr : record.client.name
+
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (saving) return
+        setSaving(true)
+        try {
+            await doc.run(async () => {
+                const sent = await doc.collect()
+                if (!sent) return
+                const res = await fetch('/api/records/renewal', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: record.id, ...sent }),
+                })
+                const body = await res.json().catch(() => null)
+                if (!res.ok) {
+                    showToast(body?.error || t('error_generic'), 'error')
+                    if (res.status === 409 || res.status === 404) onSaved()
+                    return
+                }
+                doc.saved(sent.files)
+                showToast(t('records_renewal_completed'), 'success')
+                onSaved()
+                onClose()
+            })
+        } catch (error) {
+            showToast(error instanceof Error && error.message ? error.message : t('error_generic'), 'error')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={() => { if (!saving) onClose() }}
+            title={t('records_complete_renewal')}
+            actions={<>
+                <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
+                <Button type="submit" form={formId} variant="primary" busy={saving}>{t('save')}</Button>
+            </>}
+        >
+            <form id={formId} onSubmit={save} className="ui-dialog-body" noValidate>
+                {/* Which record, as the mockup names it under the title. */}
+                <p className="ui-hint"><bdi>{record.content}</bdi>{locale === 'ar' ? '، ' : ', '}<bdi>{client}</bdi></p>
+                {doc.fields}
+            </form>
+        </Dialog>
+    )
+}
+
+/** How a renewal task's hand-in settles its record (§7.62). */
+export type RenewalChoiceSent = { issued: false } | ({ issued: true } & RenewalDocument)
+
+/**
+ * Finishing a renewal task, for its one assignee who adds and edits records
+ * (§7.62): the new document goes on the record now, or the record waits for
+ * it. Someone who can't renew the record hands the task in as any other, and
+ * the record waits for its document.
+ */
+export function FinishRenewalDialog({ open, onClose, onFinish }: {
+    open: boolean
+    onClose: () => void
+    /** The hand-in with the choice; true once it's done. */
+    onFinish: (renewal: RenewalChoiceSent) => Promise<boolean>
+}) {
+    if (!open) return null
+    return <Finish onClose={onClose} onFinish={onFinish} />
+}
+
+function Finish({ onClose, onFinish }: { onClose: () => void; onFinish: (renewal: RenewalChoiceSent) => Promise<boolean> }) {
+    const { t } = useLanguage()
+    const { showToast } = useToast()
+    const formId = useId()
+    const [issued, setIssued] = useState<'yes' | 'no'>('yes')
+    const [saving, setSaving] = useState(false)
+    const doc = useRenewalDocument(saving)
+
+    const finish = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (saving) return
+        setSaving(true)
+        try {
+            await doc.run(async () => {
+                let renewal: RenewalChoiceSent = { issued: false }
+                if (issued === 'yes') {
+                    const sent = await doc.collect()
+                    if (!sent) return
+                    renewal = { issued: true, ...sent }
+                }
+                if (await onFinish(renewal)) {
+                    // Handed in without the document, what it uploaded goes.
+                    doc.saved(renewal.issued ? renewal.files : [])
+                    onClose()
+                }
+            })
+        } catch (error) {
+            showToast(error instanceof Error && error.message ? error.message : t('error_generic'), 'error')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={() => { if (!saving) onClose() }}
+            title={t('renewal_finish_title')}
+            actions={<>
+                <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
+                <Button type="submit" form={formId} variant="primary" busy={saving}>{t(issued === 'yes' ? 'renewal_save_and_finish' : 'renewal_finish_task')}</Button>
+            </>}
+        >
+            <form id={formId} onSubmit={finish} className="ui-dialog-body" noValidate>
+                <Choice legend={t('renewal_document_state')} name={`${formId}-issued`} value={issued} onChange={setIssued}
+                    options={[{ value: 'yes', label: t('renewal_issued'), disabled: saving }, { value: 'no', label: t('renewal_not_issued'), disabled: saving }]} />
+                {issued === 'yes' ? doc.fields : <p className="ui-hint">{t('renewal_not_issued_hint')}</p>}
+            </form>
+        </Dialog>
+    )
+}

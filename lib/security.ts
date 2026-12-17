@@ -68,11 +68,19 @@ export async function verifyResourceAccess(
                     // request to every task route, and `assignees: true` would
                     // load whole User records — salaries included — to answer a
                     // yes-or-no question.
-                    assignees: { select: { id: true, teamLeaderId: true } }
+                    assignees: { select: { id: true, teamLeaderId: true } },
+                    formerAssignees: { select: { id: true, teamLeaderId: true } }
                 }
             });
             if (!task || task.companyId !== userCompanyId) return false;
-            if (teamOnly("tasks.view")) return isTeamWork(task.assignees, session.user.id);
+            // Someone taken off a task keeps their share of its costs. Paying it
+            // counts their old place on the task, so a leader can settle a team
+            // member's share after the task moved to another team. Every other
+            // act goes by who is on the task now.
+            if (teamOnly("tasks.view")) {
+                const people = acting === "tasks.pay" ? [...task.assignees, ...task.formerAssignees] : task.assignees;
+                return isTeamWork(people, session.user.id);
+            }
             return true;
         }
         case 'OBLIGATION': {

@@ -231,15 +231,23 @@ describe.skipIf(!ADMIN_URL)("extending a task's deadline, in Postgres", () => {
         expect(row.extendedTo).toBeNull()
     })
 
-    it("goes with it to a transfer copy, the same work given the same days (review on PR 478)", async () => {
+    it("stays on a transferred task, the same work given the same days (review on PR 478)", async () => {
         await put("carried", new Date(Date.now() - 86_400_000), "IN_PROGRESS", ["e1"])
         await db.query(`UPDATE "Task" SET "extendedTo" = now() + interval '2 days' WHERE id = 'carried'`)
         const extendedTo = (await rowOf("carried")).extendedTo
         expect(await refusal(Tasks.transfer("carried", AMAL as never, { newAssigneeIds: ["e2"] }))).toBeNull()
-        const copy = (await db.query(`SELECT id, deadline, "extendedTo" FROM "Task" WHERE title = 'carried (Transfer Copy)'`)).rows
-        expect(copy).toHaveLength(1)
-        expect(copy[0].extendedTo.getTime()).toBe(extendedTo.getTime())
-        await db.query(`DELETE FROM "Task" WHERE id = $1`, [copy[0].id])
+        // Task transfer in place: the same task, no copy, its days as they were.
+        expect((await db.query(`SELECT count(*)::int AS n FROM "Task" WHERE title LIKE 'carried%'`)).rows[0].n).toBe(1)
+        expect((await rowOf("carried")).extendedTo.getTime()).toBe(extendedTo.getTime())
+        expect((await db.query(`SELECT "B" FROM "_MultipleAssignees" WHERE "A" = 'carried'`)).rows.map(r => r.B)).toEqual(["e2"])
+    })
+
+    it("asks for more days to transfer a task past its deadline, and gives them with it", async () => {
+        await put("late", new Date(Date.now() - 86_400_000), "IN_PROGRESS", ["e1"])
+        expect(await refusal(Tasks.transfer("late", AMAL as never, { newAssigneeIds: ["e2"] }))).toBe("TRANSFER_EXTENSION_REQUIRED")
+        expect((await db.query(`SELECT "B" FROM "_MultipleAssignees" WHERE "A" = 'late'`)).rows.map(r => r.B)).toEqual(["e1"])
+        expect(await refusal(Tasks.transfer("late", AMAL as never, { newAssigneeIds: ["e2"], extendDays: 3 }))).toBeNull()
+        expect((await rowOf("late")).extendedTo.getTime()).toBeGreaterThan(Date.now())
     })
 
     it("is given by its migration to every role editing tasks, at that scope", async () => {
