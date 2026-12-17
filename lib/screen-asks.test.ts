@@ -112,6 +112,12 @@ const CLIENT_EXPENSE_ACCESS = "lib/client-expenses.ts"
 // Record and Approve client expenses, permissions of their own (LATER_CHANGES_PLAN.md §7.46).
 const RECORD_CLIENT_EXPENSE: Gate[] = [{ in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.record")' }]
 const APPROVE_CLIENT_EXPENSE: Gate = { in: CLIENT_EXPENSE_ACCESS, code: 'canCompanyWide(actor, "client_expenses.approve")' }
+// Recurring client fees (LATER_CHANGES_PLAN.md §7.61): kept by whoever records client expenses or approves fees.
+const CLIENT_FEES = "lib/services/client-fee.service.ts"
+const CLIENT_FEE_ACCESS = "lib/client-fees.ts"
+const KEEP_CLIENT_FEES: Gate[] = [...RECORD_CLIENT_EXPENSE, { in: CLIENT_FEE_ACCESS, code: 'canCompanyWide(actor, "client_fees.approve")' },
+    "const keepsFees = !!viewer && mayKeepClientFees(viewer as Actor)"]
+const FEE_ROUTE_CHECKS = [CLIENT_FEES, CLIENT_FEE_ACCESS, CLIENT_EXPENSE_ACCESS]
 const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
@@ -811,6 +817,9 @@ const SCREENS: Record<string, Screen> = {
                     { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }],
                 routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
             },
+            "GET /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: KEEP_CLIENT_FEES, routeChecks: FEE_ROUTE_CHECKS },
+            "POST /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{fees && fees.clients.length > 0 && <AddFeeButton"], routeChecks: FEE_ROUTE_CHECKS },
+            "PATCH /api/client-fees/[x]": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{row.mayEdit && <Button"], routeChecks: FEE_ROUTE_CHECKS },
             // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
             "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
                 "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",

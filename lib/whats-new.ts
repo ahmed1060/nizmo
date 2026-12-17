@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-17",
+        en: "Recurring fees can now be added for a client on the Costs page's Client expenses tab: the amount, the cost name, how often (once, monthly, every three or six months, or yearly) and the day from 1 to 28. Each one is approved once, then added to the client's account on its day by itself, and can be changed, paused or resumed.",
+        ar: "يمكن الآن إضافة أتعاب متكررة على العميل من تبويب مصروفات العملاء في صفحة التكاليف: المبلغ واسم التكلفة والتكرار (مرة واحدة أو شهريًا أو كل ثلاثة أو ستة أشهر أو سنويًا) ويوم الإضافة من ١ إلى ٢٨. ويُعتمد الجدول مرة واحدة، ثم تُضاف كل إضافة إلى حساب العميل تلقائيًا في يومها، ويمكن تعديله أو إيقافه أو استئنافه.",
+    },
+    {
         on: "2026-12-14",
         en: "When rating finished work, someone's part can now be excluded from rating. It's recorded as 0 of 0, doesn't count in their performance, and they're told. Undo exclusion puts the scale back before the ratings are saved.",
         ar: "عند تقييم عمل منتهٍ يمكن الآن استبعاد تقييم أي شخص عليه. يُسجَّل ٠ من ٠ ولا يدخل في حساب الأداء، ويُرسل إشعار بذلك. وزر «التراجع عن الاستبعاد» يعيد سلّم التقييم قبل حفظ التقييمات.",
