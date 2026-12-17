@@ -46,6 +46,7 @@ import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/
 import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
+import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -75,7 +76,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -184,6 +185,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
     const [diffField, setDiffField] = useState<'title' | 'description' | null>(null)
     const [isEditedPersistent, setIsEditedPersistent] = useState(initialTask.isEdited)
     const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
+    // Finishing a record's renewal task: whether its new document came (§7.62).
+    const [finishingRenewal, setFinishingRenewal] = useState(false)
     const [itemToDelete, setItemToDelete] = useState<{ type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string } | null>(null)
     const [locationToDelete, setLocationToDelete] = useState<{ index?: number, date?: string } | null>(null)
     const action = useBusyAction()
@@ -276,8 +279,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
         }
     }
 
-    const handleUpload = useCallback(async (isDraft: boolean, isEmergency?: boolean) => {
-        if (uploading) return
+    const handleUpload = useCallback(async (isDraft: boolean, isEmergency?: boolean, renewal?: RenewalChoiceSent): Promise<boolean> => {
+        if (uploading) return false
         setUploading(true)
         setLoadingType(isDraft ? 'DRAFT' : 'SUBMIT')
         console.log('handleUpload started, isDraft:', isDraft)
@@ -343,7 +346,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
                 if (!isEmergency && uploadedUrls.length !== pendingFiles.length) {
                     showToast(t('failed_upload_files'), 'error')
-                    return
+                    return false
                 }
             }
 
@@ -359,7 +362,8 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                     note,
                     costs,
                     location,
-                    isDraft
+                    isDraft,
+                    ...(renewal ? { renewal } : {}),
                 }),
                 headers
             })
@@ -368,7 +372,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 if (res.status === 401) {
                     showToast(SESSION_EXPIRED_MESSAGE, 'error')
                     redirectAfterSessionExpiry(router)
-                    return
+                    return false
                 }
                 const data = await res.json().catch(() => ({}))
                 throw new Error(data.error || 'Submission failed')
@@ -390,9 +394,11 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             showToast(t(isDraft ? 'draft_saved_success'
                 : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'task_submitted_success'), 'success')
             router.refresh()
+            return true
         } catch (error: any) {
             console.error('handleUpload error:', error)
             showToast(error.message || t('failed_save_generic') as any, 'error')
+            return false
         } finally {
             setUploading(false)
             setLoadingType(null)
@@ -458,8 +464,16 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
         setCostEntries(prev => prev.filter((_, i) => i !== index))
     }
 
+    // A record's renewal task, handed in by its one assignee who can renew
+    // the record: they say whether the new document came (§7.62). Anyone
+    // else hands it in as any task, and the record waits for its document.
+    const asksRenewal = !!task.recordId && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
+        && can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1
+
     const handleUploadRequest = () => {
-        if (pendingFiles.length === 0 && costEntries.length === 0 && !note.trim()) {
+        if (asksRenewal) {
+            setFinishingRenewal(true)
+        } else if (pendingFiles.length === 0 && costEntries.length === 0 && !note.trim()) {
             setShowSubmitConfirm(true)
         } else {
             handleUpload(false)
@@ -1123,6 +1137,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                 onTransfer={handleTransfer}
             />
 
+            <FinishRenewalDialog open={finishingRenewal} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />
             <TaskConfirmModals
                 showDeleteConfirm={showDeleteConfirm}
                 setShowDeleteConfirm={setShowDeleteConfirm}
@@ -1136,7 +1151,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
 
                 showSubmitConfirm={showSubmitConfirm}
                 setShowSubmitConfirm={setShowSubmitConfirm}
-                onConfirmSubmit={() => handleUpload(false)}
+                onConfirmSubmit={() => { void handleUpload(false) }}
 
                 itemToDelete={itemToDelete}
                 setItemToDelete={setItemToDelete}

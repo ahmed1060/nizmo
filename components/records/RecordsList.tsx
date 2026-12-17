@@ -11,17 +11,19 @@ import { companyLabel } from '@/lib/company-name'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
 import {
-    Button, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select,
-    type Column, type MenuItem,
+    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select,
+    StatusBadge, type Column, type MenuItem,
 } from '@/components/ui'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { fetchRetrying } from '@/lib/swr-fetcher'
-import { useCan } from '@/lib/useCan'
+import { useCan, useViewer } from '@/lib/useCan'
+import { useFeatures } from '@/lib/features/useFeatures'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import type { ExpiryAlertFilter, ExpiryState } from '@/lib/record-expiry'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
+import RenewalDialog from './RenewalDocument'
 import { clientName } from '@/lib/client-list'
 import { authorName, formatDay, formatMoment, type RecordItem, type SectionItem } from './types'
 
@@ -127,6 +129,14 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
 
     const canEdit = can('records.contribute')
     const canDelete = can('records.delete')
+    // A renewal (LATER_CHANGES_PLAN.md §7.62) is asked for by whoever may send
+    // task requests, and completed by whoever adds and edits records. Never a
+    // Super Admin, who sends neither.
+    const superAdmin = useViewer()?.role === 'SUPER_ADMIN'
+    const features = useFeatures()
+    const canRenew = !superAdmin && features.has('TASKS') && can('task_requests.create')
+    const canComplete = !superAdmin && canEdit
+    const [completing, setCompleting] = useState<RecordItem | null>(null)
 
     const confirmDelete = async () => {
         if (!deleting) return
@@ -172,8 +182,23 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         // How far it is goes under the date, never joined to it with " · " (§7.45).
         return timing ? <ItemTitle title={formatDay(r.expiryDate, locale)} detail={timing} /> : formatDay(r.expiryDate, locale)
     }
+    /** Where its renewal stands, in place of its expiry badge, as the approved mockup shows it (§7.62). */
+    const renewalBadge = (r: RecordItem) => r.renewal === 'awaiting_issue'
+        ? <StatusBadge tone="waiting">{t('records_awaiting_issue')}</StatusBadge>
+        : r.renewal === 'waiting' ? <StatusBadge tone="waiting">{t('records_renewal_waiting')}</StatusBadge>
+            : r.renewal === 'in_progress' ? <StatusBadge tone="progress">{t('records_renewal_in_progress')}</StatusBadge> : null
+    const renewalAction = (r: RecordItem) => r.renewal === 'awaiting_issue'
+        ? canComplete ? <Button size="sm" onClick={() => setCompleting(r)}>{t('records_complete_renewal')}</Button> : null
+        : !r.renewal && r.expiry && canRenew
+            ? <ButtonLink size="sm" prefetch={false} href={`/dashboard/requests/task-requests/new?record=${encodeURIComponent(r.id)}`}>{t('records_renew')}</ButtonLink>
+            : null
     const expires = (r: RecordItem) => r.expiryDate
-        ? <ExpiryDate state={r.expiry}>{expiryText(r)}</ExpiryDate>
+        ? <span className="ui-renewal-cell">
+            {r.renewal
+                ? <span className="ui-expiry"><span className="ui-expiry-date">{expiryText(r)}</span>{renewalBadge(r)}</span>
+                : <ExpiryDate state={r.expiry}>{expiryText(r)}</ExpiryDate>}
+            {renewalAction(r)}
+        </span>
         : <span className="ui-item-detail">{t('records_no_expiry')}</span>
     const client = (r: RecordItem) => (
         <ItemTitle
@@ -244,7 +269,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                         card={r => (
                             <ListCard
                                 title={title(r)}
-                                status={<ExpiryBadge state={r.expiry} />}
+                                status={renewalBadge(r) ?? <ExpiryBadge state={r.expiry} />}
                                 details={[
                                     { icon: FolderIcon, text: <bdi>{r.section.title}</bdi> },
                                     ...(showClient ? [{ icon: BuildingsIcon, text: <Link href={`/dashboard/clients/${r.client.id}`} prefetch={false} className="ui-item-link"><bdi>{clientName(r.client, locale)}</bdi></Link> }] : []),
@@ -254,7 +279,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                                     { icon: r.expiryDate ? CalendarXIcon : HourglassIcon, text: expiryText(r) },
                                     ...(r.files.length ? [{ icon: FileIcon, text: countOf(t, locale, r.files.length, 'files') }] : []),
                                 ]}
-                                foot={<><span className="ui-item-detail">{authorName(r.createdBy, r.createdBySuperAdmin, t, locale)}</span>{actions(r)}</>}
+                                foot={<><span className="ui-item-detail">{authorName(r.createdBy, r.createdBySuperAdmin, t, locale)}</span>{renewalAction(r)}{actions(r)}</>}
                             />
                         )}
                         footer={<Pager page={page} pageCount={totalPages} onPage={setPage} summary={countOf(t, locale, total, 'records')} />}
@@ -281,6 +306,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                 record={editing}
                 onSaved={changed}
             />
+            <RenewalDialog record={completing} onClose={() => setCompleting(null)} onSaved={changed} />
             {/* Asked from a row's menu, or over the record's own dialog, which it stays above. */}
             <ConfirmDialog
                 open={!!deleting}

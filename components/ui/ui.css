@@ -3741,6 +3741,14 @@ tbody + tbody .ui-doc-group-row th {
   gap: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
+/* A record's expiry with where its renewal stands, and the one thing to do
+   about it (§7.62): a line that wraps on a narrow column. */
+.ui-renewal-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 
 /* ── A note above the page (§5.5) ── */
 /* Something true on every page for now, such as a company's free trial, 24px

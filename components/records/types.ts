@@ -1,5 +1,5 @@
 import type { ExpiryState } from '@/lib/record-expiry'
-import type { RecordFile } from '@/lib/record-files'
+import type { EarlierRecordFile, RecordFile } from '@/lib/record-files'
 import { personName, type PersonNames } from '@/lib/names'
 import type { ClientName } from '@/lib/client-list'
 import type { Locale } from '@/lib/translations'
@@ -9,6 +9,10 @@ export type RecordItem = {
     id: string
     content: string
     files: RecordFile[]
+    /** Those a renewal replaced, newest first (LATER_CHANGES_PLAN.md §7.62). */
+    earlierFiles: EarlierRecordFile[]
+    /** Where its renewal stands, if one is under way or awaits its document. */
+    renewal: 'waiting' | 'in_progress' | 'awaiting_issue' | null
     /** The day it expires, "YYYY-MM-DD", or null. */
     expiryDate: string | null
     /** Worked out by the server, against the same day its filter uses. */

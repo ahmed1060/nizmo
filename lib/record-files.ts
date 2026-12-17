@@ -110,3 +110,29 @@ export function fileSize(bytes: number, locale: string): string {
     if (bytes >= 1024) return `${nf(bytes / 1024, 0)} KB`
     return `${nf(bytes, 0)} B`
 }
+
+/** A file a renewal replaced (LATER_CHANGES_PLAN.md §7.62), kept with the record. */
+export type EarlierRecordFile = RecordFile & { replacedAt: string }
+
+/** A record's earlier files, newest first as they're stored. */
+export function parseEarlierFiles(stored: string | null | undefined): EarlierRecordFile[] {
+    if (!stored) return []
+    let parsed: unknown
+    try {
+        parsed = JSON.parse(stored)
+    } catch {
+        return []
+    }
+    if (!Array.isArray(parsed)) return []
+    return parsed.flatMap(item => {
+        const file = one(item)
+        const replacedAt = (item as { replacedAt?: unknown } | null)?.replacedAt
+        return file && typeof replacedAt === "string" ? [{ ...file, replacedAt }] : []
+    })
+}
+
+/** The files a renewal replaces, put before those replaced earlier. */
+export function storeEarlierFiles(replaced: readonly RecordFile[], earlier: readonly EarlierRecordFile[], at: Date): string | null {
+    const files = [...replaced.map(f => ({ ...f, replacedAt: at.toISOString() })), ...earlier]
+    return files.length ? JSON.stringify(files) : null
+}

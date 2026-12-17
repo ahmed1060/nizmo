@@ -6,12 +6,18 @@ import { teamMemberWhere } from "@/lib/team-scope"
 import { holdersOf } from "@/lib/permissions/holders"
 import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
 import { dayIso } from "@/lib/calendar-text"
-import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestSubmit, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { NotificationService } from "./notification.service"
+import { OPEN_RENEWAL, recordsToday } from "./record.service"
+import { expiryDay, expiryState } from "@/lib/record-expiry"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
 const requester = { id: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
-const include = { requester: { select: requester }, client: { select: clientNames } } as const
+const include = {
+    requester: { select: requester }, client: { select: clientNames },
+    // The record it asks to renew (§7.62), named on the request.
+    record: { select: { id: true, content: true, expiryDate: true } },
+} as const
 type RequestRow = Prisma.TaskRequestGetPayload<{ include: typeof include }>
 type Viewer = Actor & { featureAccess?: unknown }
 type Target = Pick<RequestRow, "companyId" | "requesterId" | "requester">
@@ -61,6 +67,39 @@ async function pickedClient(tx: Prisma.TransactionClient, clientId: string | nul
     const client = await tx.client.findFirst({ where: { ...where, id: clientId }, select: clientNames })
     if (!client) throw new Error("TASK_REQUEST_CLIENT")
     return client
+}
+
+/**
+ * The record a renewal request is for (§7.62): one of the asker's company's
+ * that they can see, with no renewal already under way or awaiting its
+ * document. The record's row is locked so two can't be sent at once.
+ */
+async function renewedRecord(tx: Prisma.TransactionClient, viewer: Viewer, id: string) {
+    await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE id = ${id} FOR UPDATE`
+    const record = await tx.clientRecord.findUnique({
+        where: { id },
+        select: {
+            id: true, awaitingIssueAt: true,
+            section: { select: { client: { select: { ...clientNames, companyId: true } } } },
+            renewalRequests: { where: OPEN_RENEWAL, select: { id: true }, take: 1 },
+        },
+    })
+    const client = record?.section.client
+    if (!record || !client || client.companyId !== viewer.companyId || !can(viewer, "records.view", { companyId: client.companyId })) {
+        throw new Error("RECORD_NOT_FOUND")
+    }
+    if (record.awaitingIssueAt || record.renewalRequests.length) throw new Error("RECORD_RENEWAL_OPEN")
+    return { id: record.id, client: { id: client.id, name: client.name, nameAr: client.nameAr } }
+}
+
+/** A request's record as its screen names it (§7.62): its text, and the day it expired or expires. */
+export function linkedRecord(viewer: Viewer, companyId: string, record: { id: string; content: string; expiryDate: Date | null }, timeZone?: string | null): LinkedRecord {
+    return {
+        id: record.id, content: record.content,
+        canOpen: viewer.companyId === companyId && can(viewer, "records.view", { companyId }),
+        day: record.expiryDate ? expiryDay(record.expiryDate) : null,
+        expired: expiryState(record.expiryDate, recordsToday(timeZone)) === "expired",
+    }
 }
 
 /** The explicit lock serializes review and creation with the request’s final status. */
@@ -197,24 +236,58 @@ export const TaskRequestService = {
         const mayDecide = mayReview(viewer, row)
         const canCreate = row.status === "APPROVED" && mayMakeRequestedTask(viewer, row)
         if (!(viewer.id === row.requesterId && viewer.companyId === row.companyId) && !mayDecide && !canCreate) return null
-        return { row, mayDecide: mayDecide && row.status === "PENDING", mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt }
+        const zone = row.record ? (await prisma.company.findUnique({ where: { id: row.companyId }, select: { timezone: true } }))?.timezone : null
+        const record = row.record ? linkedRecord(viewer, row.companyId, row.record, zone) : null
+        return { row, record, mayDecide: mayDecide && row.status === "PENDING", mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt }
+    },
+
+    /**
+     * The record a new request renews (§7.62), to fill the form from: one the
+     * asker can see with no renewal under way. Null otherwise, and the form
+     * is an ordinary one.
+     */
+    async renewing(viewer: Viewer, recordId: string) {
+        if (!viewer.companyId || !can(viewer, "records.view", { companyId: viewer.companyId })) return null
+        const record = await prisma.clientRecord.findFirst({
+            where: { id: recordId, awaitingIssueAt: null, section: { client: { companyId: viewer.companyId } }, renewalRequests: { none: OPEN_RENEWAL } },
+            select: { id: true, content: true, expiryDate: true, section: { select: { client: { select: { ...clientNames, company: { select: { timezone: true } } } } } } },
+        })
+        const client = record?.section.client
+        if (!record || !client) return null
+        const { company, ...names } = client
+        return { record: linkedRecord(viewer, viewer.companyId, record, company.timezone), client: names }
     },
 
     clients(viewer: Viewer, companyId: string, forReview = false) {
         return prisma.client.findMany({ where: clientWhere(viewer, companyId, forReview), select: clientNames, orderBy: { name: "asc" } })
     },
 
-    async submit(viewer: Viewer, input: TaskRequestFields) {
+    async submit(viewer: Viewer, input: TaskRequestSubmit) {
         if (!mayAskForTask(viewer)) throw new Error("ACCESS_DENIED")
         const companyId = viewer.companyId!
         return prisma.$transaction(async tx => {
-            const client = await pickedClient(tx, input.clientId, clientWhere(viewer, companyId, false))
-            const original = values(input, client)
-            const created = await tx.taskRequest.create({ data: { ...original, original, requesterId: viewer.id!, companyId }, select: { id: true } })
+            const asker = await tx.user.findUnique({ where: { id: viewer.id! }, select: { teamLeaderId: true, firstName: true } })
+            // A renewal (§7.62) is asked by whoever can see the record, not
+            // only its client's accountant, so it takes the record's client.
+            const record = input.recordId ? await renewedRecord(tx, viewer, input.recordId) : null
+            const client = record ? record.client : await pickedClient(tx, input.clientId, clientWhere(viewer, companyId, false))
+            const original = values({ ...input, clientId: client?.id ?? null }, client)
+            // Someone who may approve their own request doesn't wait for it
+            // (§7.62): it's approved as they send it, its empty amounts a
+            // real 0, as an approval makes them.
+            const self = { companyId, requesterId: viewer.id!, requester: { teamLeaderId: asker?.teamLeaderId ?? null } }
+            const approved = mayReview(viewer, self)
+            const created = await tx.taskRequest.create({
+                data: {
+                    ...original, original, requesterId: viewer.id!, companyId, recordId: record?.id ?? null,
+                    ...(approved ? { status: "APPROVED" as const, fees: original.fees ?? 0, expectedCost: original.expectedCost ?? 0, decidedAt: new Date(), decidedById: viewer.id } : {}),
+                },
+                select: { id: true },
+            })
+            if (approved) return created
             // Whoever may review it is told it's waiting (§7.55): the company's
             // reviewers, and the asker's team leader where their role reviews a
             // team's. Not the asker themselves, who knows.
-            const asker = await tx.user.findUnique({ where: { id: viewer.id! }, select: { teamLeaderId: true, firstName: true } })
             const reviewers = await tx.user.findMany({
                 where: {
                     companyId, id: { not: viewer.id! },

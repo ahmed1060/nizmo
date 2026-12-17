@@ -793,6 +793,11 @@ model Task {
   ratingDue           Boolean           @default(false)
   ratingOptional      Boolean           @default(false)
   completedUnratedAt  DateTime?
+  /// The record it renews, from the task request it was made from (LATER_CHANGES_PLAN.md §7.62).
+  recordId            String?
+  /// When its renewal was settled, as it was handed in: the record renewed, or left awaiting issue.
+  renewalSettledAt    DateTime?
+  record              ClientRecord?     @relation("RenewalTasks", fields: [recordId], references: [id], onDelete: SetNull)
   company             Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   client              Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
   place               Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -814,6 +819,7 @@ model Task {
   checkInPunches      AttendancePunch[]
 
   @@index([nestedUnderTaskId])
+  @@index([recordId])
   @@index([createdBy])
   @@index([companyId])
   @@index([clientId])
@@ -1261,6 +1267,14 @@ model ClientRecord {
   /// Which Super Admin added it, for its reminders; none for one added
   /// before this was kept.
   createdBySuperAdminId  String?
+  /// Its renewal task was handed in before the new document was issued
+  /// (LATER_CHANGES_PLAN.md §7.62): Complete renewal finishes it.
+  awaitingIssueAt    DateTime?
+  /// The files a renewal replaced, kept with it, never removed while it is:
+  /// a JSON list as `attachment` holds, each with when it was replaced.
+  earlierFiles       String?
+  renewalRequests    TaskRequest[] @relation("RenewalRequests")
+  renewalTasks       Task[]        @relation("RenewalTasks")
   createdBy          User?         @relation("CreatedNotes", fields: [createdById], references: [id], onDelete: SetNull)
   createdBySuper     SuperAdmin?   @relation("SuperAdminCreatedNotes", fields: [createdBySuperAdminId], references: [id], onDelete: SetNull)
   lastEditedBy       User?         @relation("EditedNotes", fields: [lastEditedById], references: [id], onDelete: SetNull)
@@ -1450,8 +1464,11 @@ model TaskRequest {
   closedAt        DateTime?
   closedById      String?
   closeReason     String?
+  /// The record it asks to renew (LATER_CHANGES_PLAN.md §7.62).
+  recordId        String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
+  record          ClientRecord?     @relation("RenewalRequests", fields: [recordId], references: [id], onDelete: SetNull)
   company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   requester       User              @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   client          Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -1460,6 +1477,7 @@ model TaskRequest {
   @@index([companyId, status, createdAt])
   @@index([requesterId, createdAt])
   @@index([clientId])
+  @@index([recordId])
 }
 
 model RateLimit {

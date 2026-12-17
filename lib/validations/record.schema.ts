@@ -54,6 +54,23 @@ export const createRecordSchema = z.object({
 export const updateRecordSchema = z.object({ id, ...content, sectionId: id.optional(), filesBefore: z.array(z.string().max(2000)).max(RECORD_FILES_MAX) })
     .refine(remindsOnlyWithExpiry, REMINDER_NEEDS_DATE)
 
+/**
+ * A renewed document (LATER_CHANGES_PLAN.md §7.62): its new expiry date and
+ * its new file, both needed. The file replaces the record's, which is kept
+ * as an earlier one.
+ */
+export const renewalSchema = z.object({ expiryDate: day, files: z.array(file).min(1).max(RECORD_FILES_MAX) })
+export const completeRenewalSchema = renewalSchema.extend({ id })
+/**
+ * How a renewal's task is closed by someone who adds and edits records: the
+ * document issued, with its date and file, or not issued yet.
+ */
+export const renewalChoiceSchema = z.discriminatedUnion("issued", [
+    z.object({ issued: z.literal(false) }),
+    renewalSchema.extend({ issued: z.literal(true) }),
+])
+export type RenewalChoice = z.infer<typeof renewalChoiceSchema>
+
 export const createSectionSchema = z.object({ clientId: id, title })
 export const renameSectionSchema = z.object({ id, title })
 
@@ -62,5 +79,6 @@ export const discardUploadsSchema = z.object({ urls: z.array(z.string().max(2000
 
 export type CreateRecordInput = z.infer<typeof createRecordSchema>
 export type UpdateRecordInput = z.infer<typeof updateRecordSchema>
+export type RenewalInput = z.infer<typeof renewalSchema>
 export type CreateSectionInput = z.infer<typeof createSectionSchema>
 export type RenameSectionInput = z.infer<typeof renameSectionSchema>

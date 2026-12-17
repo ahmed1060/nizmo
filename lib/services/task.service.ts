@@ -38,6 +38,8 @@ import { snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, costsWithinLimit, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
+import { RecordService } from "./record.service"
+import { renewalChoiceSchema, type RenewalChoice } from "../validations/record.schema"
 import { LOCK_WAIT } from "./attendance-lock"
 import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
 
@@ -265,6 +267,8 @@ export class TaskService {
                     location: place.text,
                     locationId: place.id,
                     clientId: resolvedClientId,
+                    // A renewal's task stays tied to its record (§7.62).
+                    recordId: request?.recordId ?? null,
                     companyId: targetCompanyId,
                     assignees: { connect: assigneeIds.map(id => ({ id })) },
                     deadline: deadlineDate,
@@ -572,6 +576,21 @@ export class TaskService {
             await checkReceipts(receipts, owner.companyId, session.user.role === 'SUPER_ADMIN')
         }
 
+        // How a renewal's task is closed (LATER_CHANGES_PLAN.md §7.62): its
+        // new document, checked before the task is held, or not issued yet.
+        let renewal: RenewalChoice | null = null
+        if (data.renewal != null && !isDraft) {
+            const parsed = renewalChoiceSchema.safeParse(data.renewal)
+            if (!parsed.success) throw new Error("RECORD_RENEWAL_INVALID")
+            renewal = parsed.data
+        }
+        if (renewal?.issued) {
+            const owner = await prisma.task.findUnique({ where: { id }, select: { companyId: true, recordId: true } })
+            if (!owner) throw new Error("TASK_NOT_FOUND")
+            if (!owner.recordId || !owner.companyId || !RecordService.mayRenew(session, owner.companyId)) throw new Error("ACCESS_DENIED")
+            await RecordService.checkRenewal(session, owner.companyId, renewal)
+        }
+
         // The days its check-in changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).
         let checkInDays: CheckInDays = []
         const saved = await prisma.$transaction(async (tx) => {
@@ -733,6 +752,22 @@ export class TaskService {
                 updateData.memberCosts = memberCosts
                 updateData.memberPaymentStatus = memberPaymentStatus
                 updateData.totalCost = { increment: owedAdded }
+            }
+
+            // A renewal's task settles it as it's handed in (§7.62): the new
+            // document saved on the record, or the record left awaiting it,
+            // as it is when whoever hands it in doesn't add and edit records.
+            // Only one person's task offers the choice.
+            if (readyForReview && currentTask.recordId && !currentTask.renewalSettledAt) {
+                if (renewal?.issued) {
+                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !RecordService.mayRenew(session, currentTask.companyId)) throw new Error("ACCESS_DENIED")
+                    await RecordService.renewIn(tx, session, currentTask.recordId, currentTask.companyId!, renewal, { taskId: id })
+                } else {
+                    await tx.clientRecord.updateMany({ where: { id: currentTask.recordId }, data: { awaitingIssueAt: now } })
+                }
+                updateData.renewalSettledAt = now
+            } else if (renewal?.issued) {
+                throw new Error("ACCESS_DENIED")
             }
 
             const task = await tx.task.update({ where: { id }, data: updateData })

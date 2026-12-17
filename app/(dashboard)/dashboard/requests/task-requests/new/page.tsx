@@ -7,12 +7,17 @@ import { TaskRequestService, mayAskForTask, taskRequestRow } from "@/lib/service
 import AccessDenied from "@/components/AccessDenied"
 import { TaskRequestScreen } from "../TaskRequestsClient"
 
-export default async function NewTaskRequestPage() {
+export default async function NewTaskRequestPage({ searchParams }: { searchParams: Promise<{ record?: string }> }) {
     const session = await getServerSession(authOptions)
     if (!session) redirect(SESSION_ENDED_PATH)
     const viewer = session.user
     if (accountRefusal(viewer)) return <AccessDenied />
     if (!mayAskForTask(viewer)) return <AccessDenied />
-    const [clients, mine] = await Promise.all([TaskRequestService.clients(viewer, viewer.companyId!), TaskRequestService.mine(viewer)])
-    return <TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} />
+    // Renewing a record (LATER_CHANGES_PLAN.md §7.62): the form starts from it.
+    const recordId = (await searchParams).record
+    const [clients, mine, renewing] = await Promise.all([
+        TaskRequestService.clients(viewer, viewer.companyId!), TaskRequestService.mine(viewer),
+        recordId ? TaskRequestService.renewing(viewer, recordId) : null,
+    ])
+    return <TaskRequestScreen clients={clients} mine={mine.map(taskRequestRow)} renewing={renewing ?? undefined} />
 }

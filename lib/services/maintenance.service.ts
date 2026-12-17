@@ -247,12 +247,13 @@ export class MaintenanceService {
         }
 
         for (let after: string | undefined; ;) {
+            // With the files a renewal replaced, which stay with the record (§7.62).
             const rows = await prisma.clientRecord.findMany({
-                where: { attachment: { not: null }, ...(after && { id: { gt: after } }) },
-                select: { id: true, attachment: true },
+                where: { OR: [{ attachment: { not: null } }, { earlierFiles: { not: null } }], ...(after && { id: { gt: after } }) },
+                select: { id: true, attachment: true, earlierFiles: true },
                 orderBy: { id: 'asc' }, take: BATCH,
             })
-            rows.forEach(r => add(r.attachment))
+            rows.forEach(r => { add(r.attachment); add(r.earlierFiles) })
             if (rows.length < BATCH) break
             after = rows[rows.length - 1].id
         }

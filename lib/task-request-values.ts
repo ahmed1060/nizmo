@@ -36,6 +36,12 @@ export const taskRequestFields = z.object({
     expectedCost: optionalTaskReferenceAmount,
 })
 
+/**
+ * A new request, optionally for renewing one of the client's records
+ * (LATER_CHANGES_PLAN.md §7.62): the request then takes that record's client.
+ */
+export const taskRequestSubmit = taskRequestFields.extend({ recordId: z.string().min(1).nullish() })
+
 export const taskRequestDecision = z.discriminatedUnion("decision", [
     taskRequestFields.extend({ decision: z.literal("APPROVED") }),
     taskRequestFields.extend({ decision: z.literal("REJECTED"), reason: z.string().trim().min(1).max(500) }),
@@ -85,7 +91,18 @@ export function taskRequestFiltersOf(params: Record<string, string | undefined>)
     return { state: taskRequestStateOf(params.state), from: day(params.from), to: day(params.to), search: search || undefined }
 }
 
+/**
+ * The record a request renews (LATER_CHANGES_PLAN.md §7.62), as its form and
+ * its page name it: its text, and the day it expired or expires.
+ */
+export type LinkedRecord = {
+    id: string; content: string; day: string | null; expired: boolean
+    /** Whether the viewer may open it, for its "View record" link. */
+    canOpen: boolean
+}
+
 export type TaskRequestFields = z.infer<typeof taskRequestFields>
+export type TaskRequestSubmit = z.infer<typeof taskRequestSubmit>
 export type TaskRequestDecision = z.infer<typeof taskRequestDecision>
 export type TaskRequestClose = z.infer<typeof taskRequestClose>
 
@@ -112,6 +129,8 @@ const ERROR_KEYS = {
     TASK_REQUEST_NOT_READY: "task_request_not_ready",
     TASK_REQUEST_ALREADY_CREATED: "task_request_already_created",
     TASK_REQUEST_CLOSED: "task_request_already_closed",
+    RECORD_NOT_FOUND: "task_request_record_unavailable",
+    RECORD_RENEWAL_OPEN: "task_request_record_renewal_open",
 } as const
 
 export function taskRequestErrorKey(code?: string) {
