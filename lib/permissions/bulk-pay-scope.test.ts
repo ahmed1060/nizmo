@@ -226,6 +226,16 @@ describe("with one employee picked, Mark all as paid pays that employee's shares
         expect(seen.writes["t-moved"]).toMatchObject({ memberPaymentStatus: { emp: "PAID", loner: "PAID" }, paymentStatus: "PAID" })
     })
 
+    // Codex on PR 561: whole, it pays the new team's share too.
+    it("a Team Leader can't pay whole a task moved off their team, only their person's share", async () => {
+        fixture.tasks = [{ ...SHARED, id: "t-moved", assignees: [P.loner], formerAssignees: [P.emp], memberCosts: { emp: 20, loner: 30 }, totalCost: 50 }]
+        expect(await send("leader", { taskIds: ["t-moved"] })).toEqual({ status: 403, paid: [] })
+        // With the other share paid already, nothing outside the team is left to pay.
+        fixture.tasks = [{ ...fixture.tasks[0], memberPaymentStatus: { loner: "PAID" } }]
+        expect(await pay("leader", { taskIds: ["t-moved"] })).toEqual(["t-moved"])
+        expect(seen.writes["t-moved"]).toMatchObject({ memberPaymentStatus: { emp: "PAID", loner: "PAID" }, paymentStatus: "PAID" })
+    })
+
     it("with no one picked, every share of every task, as before", async () => {
         expect(await pay("admin", { filters: {} })).toEqual(["t-loner", "t-own", "t-shared", "t-team"])
         expect(seen.writes["t-shared"]).toMatchObject({ memberPaymentStatus: { emp: "PAID", loner: "PAID" }, paymentStatus: "PAID" })

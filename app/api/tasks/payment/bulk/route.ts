@@ -73,6 +73,7 @@ export const POST = withStandardHandler(async (req, session, json) => {
     } catch (error: any) {
         if (error?.message === "TASK_COST_PAYMENT_RECORDED" || error?.message === "REIMBURSEMENT_METHOD_DISABLED") throw error
         if (error?.message === "PAYMENT_LIST_CHANGED") return refuse(req, "PAYMENT_LIST_CHANGED")
+        if (error?.message === "OUTSIDE_TEAM") return ApiResponse.forbidden("You may record payments only for the people your role reaches")
         console.error("Bulk payment status update failed", error)
         return ApiResponse.error("Failed to update payment status")
     }

@@ -97,6 +97,9 @@ describe("what someone taken off is still paid", () => {
         const bulk = tasks.slice(tasks.indexOf("static async bulkUpdatePayment("))
         expect(bulk).toContain("and(whereClause, onTaskOrTakenOff(teamMemberWhere(userId)))")
         expect(bulk).toContain("const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)")
+        // Codex on PR 561: whole, only within the payer's scope.
+        expect(bulk).toContain("const owed = Object.keys(mCosts).filter(uid => shareOwed(mCosts[uid], owing[uid]))")
+        expect(bulk).toContain('if (!owed.every(uid => can(session.user, "tasks.pay", { companyId: task.companyId, userId: uid, teamLeaderId: people.find((a: any) => a.id === uid)?.teamLeaderId ?? null }))) throw new Error("OUTSIDE_TEAM")')
         expect(tasks).toContain("for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PAID'")
         expect(tasks).toContain("for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PENDING_PAYMENT'")
     })

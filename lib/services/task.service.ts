@@ -1982,6 +1982,15 @@ export class TaskService {
                     continue
                 }
 
+                // Every share still owed is paid here, so each person holding
+                // one is within the payer's scope, as paying a whole task from
+                // its page is: a former team's payer pays only their people's
+                // shares (task transfer in place).
+                const people = [...task.assignees, ...task.formerAssignees]
+                const owing = asRecord(task.memberPaymentStatus)
+                const owed = Object.keys(mCosts).filter(uid => shareOwed(mCosts[uid], owing[uid]))
+                if (!owed.every(uid => can(session.user, "tasks.pay", { companyId: task.companyId, userId: uid, teamLeaderId: people.find((a: any) => a.id === uid)?.teamLeaderId ?? null }))) throw new Error("OUTSIDE_TEAM")
+
                 // Mark all members as PAID
                 const newMemberPaymentStatus: Record<string, string> = {}
                 Object.keys(mCosts).forEach(uid => {
