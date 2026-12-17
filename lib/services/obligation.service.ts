@@ -31,6 +31,8 @@ const CREATE_CODES = {
     ADMIN_TARGET: "TEAM_LEADER_CANNOT_ASSIGN_TO_ADMIN",
     OUTSIDE_TEAM: "TEAM_LEADER_CANNOT_ASSIGN_OUTSIDE_TEAM",
     OWNER: "ASSIGNEE_IS_OWNER",
+    // Only a transfer refuses this (assignee-guard.ts); here for the type.
+    NOT_AT_WORK: "ASSIGNEE_NOT_FOUND",
 } as const
 
 const REASSIGN_CODES = {
@@ -39,6 +41,8 @@ const REASSIGN_CODES = {
     ADMIN_TARGET: "TL_CANNOT_REASSIGN_TO_ADMIN",
     OUTSIDE_TEAM: "TL_CANNOT_REASSIGN_OUTSIDE_TEAM",
     OWNER: "ASSIGNEE_IS_OWNER",
+    // Only a transfer refuses this (assignee-guard.ts); here for the type.
+    NOT_AT_WORK: "ASSIGNEE_NOT_FOUND",
 } as const
 
 /** Every status an obligation can be in (the column is free text). */

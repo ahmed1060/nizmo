@@ -26,6 +26,11 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
             assignees: {
                 select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
             },
+            // Someone taken off the task in a transfer keeps their costs on it,
+            // under their name, and is paid for them as before (task transfer in place).
+            formerAssignees: {
+                select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
+            },
             costs: { select: {
                 id: true, authorId: true, description: true, amount: true, fromAdvance: true, createdAt: true, payableAt: true,
                 reimbursement: { select: { userId: true, amount: true, status: true, payWay: true, payslipYear: true, payslipMonth: true } },
@@ -40,9 +45,10 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
     if (!way || !task.companyId || !task.company) return
 
     const { companyId, company } = task
-    const due = taskCostsForPayment(task)
+    const everyone = [...task.assignees, ...task.formerAssignees]
+    const due = taskCostsForPayment({ ...task, assignees: everyone })
     const exact = new Map(due.flatMap(row => row.kind === "cost" ? [[row.costId, row] as const] : []))
-    const people = new Map(task.assignees.map(person => [person.id, person]))
+    const people = new Map(everyone.map(person => [person.id, person]))
     const receipts: { taskId: string; userId: string }[] = []
     const recordedBy = reviewedBy.role === "SUPER_ADMIN" ? null : reviewedBy.id
 

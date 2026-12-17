@@ -28,7 +28,8 @@ const ACTIONS: [string, "tasks.edit" | "tasks.delete" | "tasks.review" | "tasks.
     ["review",          "tasks.review",   async t => (await import("@/app/api/tasks/[id]/review/route")).POST(withBody("POST", `/api/tasks/${t}/review`, { status: "COMPLETED", difficulty: 3 }), P(t))],
     ["record payment",  "tasks.pay",      async t => { taskState.status = "APPROVED"; return (await import("@/app/api/tasks/[id]/payment/route")).PUT(withBody("PUT", `/api/tasks/${t}/payment`, { paymentStatus: "PAID" }), P(t)) }],
     ["apply a penalty", "tasks.penalize", async t => (await import("@/app/api/tasks/[id]/penalty/route")).POST(withBody("POST", `/api/tasks/${t}/penalty`, { userId: ASSIGNEE[t], amount: 1 }), P(t))],
-    ["transfer",        "tasks.transfer", async t => (await import("@/app/api/tasks/[id]/transfer/route")).POST(withBody("POST", `/api/tasks/${t}/transfer`, { newAssigneeIds: ["emp"] }), P(t))],
+    // Work still being done, given to one more of the team (task transfer in place).
+    ["transfer",        "tasks.transfer", async t => { taskState.status = "IN_PROGRESS"; return (await import("@/app/api/tasks/[id]/transfer/route")).POST(withBody("POST", `/api/tasks/${t}/transfer`, { newAssigneeIds: ["emp", "tl"] }), P(t)) }],
 ]
 
 beforeEach(() => { taskState.status = "SUBMITTED" })

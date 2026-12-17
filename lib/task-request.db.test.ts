@@ -156,9 +156,10 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect([Number(previous.fees), Number(previous.expectedCost)]).toEqual([0, 0])
 
         const transfer = await TaskService.transfer(task.id, { user: { ...creator, name: "Creator One" } }, { newAssigneeIds: ["peer"] })
-        expect(transfer.clones).toBe(1)
-        const copy = await prisma.task.findFirstOrThrow({ where: { title: "Trade licence renewal (Transfer Copy)" } })
-        expect([Number(copy.fees), Number(copy.expectedCost), Number(copy.totalCost)]).toEqual([1500, 450, 0])
+        expect(transfer.taskId).toBe(task.id)
+        const moved = await prisma.task.findUniqueOrThrow({ where: { id: task.id } })
+        expect([Number(moved.fees), Number(moved.expectedCost), Number(moved.totalCost)]).toEqual([1500, 450, 0])
+        expect(await prisma.task.count({ where: { title: { startsWith: "Trade licence renewal" } } })).toBe(1)
 
         await prisma.task.delete({ where: { id: task.id } })
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")

@@ -44,7 +44,7 @@ function taskRow(id: string) {
         comments: itemsBy(t.assignees[0]?.id), memberCosts: {},
         totalCost: 0, isPaid: false, paymentStatus: "PENDING_PAYMENT", createdById: "admin", createdBy: "admin",
         deadline: new Date(Date.now() + 86_400_000), clientId: null, location: null,
-        attachments: [],
+        attachments: [], formerAssignees: [],
         acknowledged: false, updatedAt: new Date(), createdAt: new Date(),
         ...t,
         assignees: t.assignees.map((a: any) => ({ ...a })),

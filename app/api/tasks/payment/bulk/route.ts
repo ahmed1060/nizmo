@@ -3,8 +3,8 @@ import { ApiResponse } from "@/lib/api-response"
 import { can } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { TaskService } from "@/lib/services/task.service"
-import { scopesToTeam, assignedToTeamWhere } from "@/lib/team-scope"
-import { pendingCostsSnapshot, pendingCostsWhere } from "@/lib/services/costs-query"
+import { scopesToTeam, teamMemberWhere } from "@/lib/team-scope"
+import { onTaskOrTakenOff, pendingCostsSnapshot, pendingCostsWhere } from "@/lib/services/costs-query"
 import { refusalIn } from "@/lib/api-errors"
 import { requestLocale } from "@/lib/locale"
 import { assertStepUp } from "@/lib/step-up"
@@ -55,8 +55,8 @@ export const POST = withStandardHandler(async (req, session, json) => {
                 where: {
                     AND: [
                         { id: { in: taskIds } },
-                        { assignees: { some: { companyId: userCompanyId } } },
-                        ...(teamOnly ? [assignedToTeamWhere(session.user.id)] : []),
+                        onTaskOrTakenOff({ companyId: userCompanyId }),
+                        ...(teamOnly ? [onTaskOrTakenOff(teamMemberWhere(session.user.id))] : []),
                     ],
                 },
                 select: { id: true }

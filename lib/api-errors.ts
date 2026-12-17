@@ -117,6 +117,14 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     // Transfer task, where someone left off holds money for the task (CLIENTS_PLAN.md §7.9, 7h).
     TRANSFER_HELD_RECEIVER_REQUIRED: { status: 400, message: "Someone taken off this task holds custody money for it. Pick who on the task takes it." },
     TRANSFER_HELD_RECEIVER_INVALID: { status: 400, message: "Whoever takes the money held for this task has to be someone it's transferred to." },
+    // Transfer task, moving the task itself to its new people (task transfer in place).
+    TASK_NOT_TRANSFERABLE: { status: 409, message: "Only a task that's pending or in progress can be transferred." },
+    TRANSFER_EMPTY: { status: 400, message: "A task can't be left with nobody. Pick at least one person to carry on with it." },
+    TRANSFER_NO_CHANGE: { status: 400, message: "Those are the people the task already has. Add or remove someone to transfer it." },
+    TRANSFER_ASSIGNEE_NOT_AT_WORK: { status: 409, message: "A task can be transferred only to someone at work. Someone picked is archived, suspended or not active." },
+    TRANSFER_REASON_TOO_LONG: { status: 400, message: "The reason for the transfer can be at most 500 characters." },
+    TRANSFER_EXTENSION_REQUIRED: { status: 400, message: "This task's deadline has passed. Extend it by 1 to 30 days to transfer it." },
+    TRANSFER_EXTENSION_FORBIDDEN: { status: 403, message: "This task's deadline has passed. Only someone who may extend its deadline can transfer it now." },
     CASH_ADVANCE_STILL_HELD: { status: 409, message: "This person has an outstanding custody balance. Clear it before deleting them for good." },
     COST_NAMES_NONE_SAVED: { status: 409, message: "Cost names can only be kept to the saved list once it has one. Add cost names on the Saved lists page first." },
     COST_NAME_NOT_ON_LIST: { status: 400, message: "This company names costs from its saved list only. Pick a name from it." },

@@ -252,11 +252,11 @@ describe.skipIf(!ADMIN_URL)("tasks at locations, in Postgres", () => {
         })
     })
 
-    it("keeps the client and location on a transferred task's copy", async () => {
+    it("keeps the client and location on a transferred task", async () => {
         const made = await Tasks.create(task({ clientId: "k1", locationId: "acme-hq" }) as any, admin)
         await db.query(`UPDATE "Task" SET status = 'IN_PROGRESS' WHERE id = $1`, [made.id])
         await Tasks.transfer(made.id, admin, { newAssigneeIds: ["e2"] })
-        const { rows } = await db.query(`SELECT "clientId", "locationId" FROM "Task" WHERE title = 'Fix the door (Transfer Copy)'`)
+        const { rows } = await db.query(`SELECT "clientId", "locationId" FROM "Task" WHERE title LIKE 'Fix the door%'`)
         expect(rows).toEqual([{ clientId: "k1", locationId: "acme-hq" }])
     })
 

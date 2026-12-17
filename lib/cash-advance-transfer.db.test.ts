@@ -5,10 +5,10 @@ import { withGrants } from "@/lib/permissions/test-actors"
 
 /**
  * What's held for a task follows it when it's transferred (CLIENTS_PLAN.md
- * §7.9, step 7h), against a real Postgres. Transfer task sends the original
- * for review and makes a copy for the new people: whoever's still on the
- * copy keeps their money, now for the copy; whoever's left off passes theirs
- * to someone on the copy, who confirms receiving it. Passing it needs
+ * §7.9, step 7h), against a real Postgres. Transfer task moves the same task
+ * to other people (task transfer in place): whoever's still on it keeps their
+ * money where it is; whoever's taken off passes theirs to someone left on it,
+ * who confirms receiving it. Passing it needs
  * whoever may give and settle advances, with two-factor sign-in; without
  * that, it joins the left-off person's running balance.
  *
@@ -79,7 +79,6 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
     const outcome = (p: Promise<unknown>) => p.then(() => "done", (e: Error & { code?: string }) => e.code ?? e.message)
     const held = async (userId: string) => (await Advances.person(admin.user, userId, PAGE)).held.map(h => [h.forTask?.id, h.amount])
     const balance = async (userId: string) => (await Advances.person(admin.user, userId, PAGE)).balance
-    const copyOf = async (taskId: string) => (await db.query(`SELECT id FROM "Task" WHERE title = (SELECT title FROM "Task" WHERE id = $1) || ' (Transfer Copy)'`, [taskId])).rows[0]?.id as string | undefined
     const entries = async (userId: string, kind: string) =>
         (await db.query(`SELECT amount::float, "forTaskId", "counterpartName", "confirmedAt" IS NOT NULL AS confirmed FROM "CashAdvanceEntry" WHERE "userId" = $1 AND kind::text = $2 ORDER BY "createdAt", amount`, [userId, kind])).rows
 
@@ -114,38 +113,31 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         await a.end()
     })
 
-    it("keeps the money of whoever's still on the copy, now for the copy, with no rights and no code", async () => {
+    it("leaves the money of whoever's still on it where it is, with no rights and no code", async () => {
         await give("e1", 400, "gate")
         const awaiting = (await Advances.person(admin.user, "e1", PAGE)).awaiting
         // Ehab transfers their own task, staying on it and adding Essam.
         expect(await outcome(Tasks.transfer("gate", ehab, { newAssigneeIds: ["e1", "e3"] }))).toBe("done")
-        const copy = (await copyOf("gate"))!
-        expect(copy).toBeTruthy()
-        expect(await held("e1")).toEqual([[copy, 400]])
+        expect(await held("e1")).toEqual([["gate", 400]])
         expect(await balance("e1")).toBe(400)
-        // A pair, their own: nothing to confirm.
-        expect(await entries("e1", "TRANSFERRED")).toEqual([
-            { amount: -400, forTaskId: "gate", counterpartName: null, confirmed: false },
-            { amount: 400, forTaskId: copy, counterpartName: null, confirmed: true },
-        ])
-        // Nothing more to confirm than the advance Ehab was given.
+        // Nothing passed, so nothing to confirm.
+        expect(await entries("e1", "TRANSFERRED")).toEqual([])
         expect((await Advances.person(admin.user, "e1", PAGE)).awaiting).toBe(awaiting)
     })
 
-    it("passes what someone left off holds to the one person on the copy, who confirms it and can spend it meanwhile", async () => {
+    it("passes what someone taken off holds to the one person left on it, who confirms it and can spend it meanwhile", async () => {
         await give("e1", 300, "roof")
         expect(await outcome(Tasks.transfer("roof", admin, { newAssigneeIds: ["e3"] }))).toBe("done")
-        const copy = (await copyOf("roof"))!
         expect(await held("e1")).not.toContainEqual(["roof", 300])
-        expect(await held("e3")).toEqual([[copy, 300]])
+        expect(await held("e3")).toEqual([["roof", 300]])
         expect(await entries("e1", "TRANSFERRED")).toContainEqual({ amount: -300, forTaskId: "roof", counterpartName: "Essam One", confirmed: false })
         const [taken] = await entries("e3", "TRANSFERRED")
-        expect(taken).toEqual({ amount: 300, forTaskId: copy, counterpartName: "Ehab One", confirmed: false })
+        expect(taken).toEqual({ amount: 300, forTaskId: "roof", counterpartName: "Ehab One", confirmed: false })
         expect((await Advances.person(admin.user, "e3", PAGE)).awaiting).toBe(300)
 
-        // Spent before it's confirmed: a cost on the copy takes from it.
-        await Tasks.submit(copy, "e3", essam, { isDraft: true, costs: [{ amount: 100, description: "Tar for the roof" }] })
-        expect(await held("e3")).toEqual([[copy, 200]])
+        // Spent before it's confirmed: a cost on the same task takes from it.
+        await Tasks.submit("roof", "e3", essam, { isDraft: true, costs: [{ amount: 100, description: "Tar for the roof" }] })
+        expect(await held("e3")).toEqual([["roof", 200]])
 
         const entryId = (await db.query(`SELECT id FROM "CashAdvanceEntry" WHERE "userId" = 'e3' AND kind::text = 'TRANSFERRED' AND amount > 0`)).rows[0].id
         expect(await outcome(Advances.confirm(essam, entryId))).toBe("done")
@@ -154,18 +146,17 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         expect(await outcome(Advances.confirm(essam, entryId))).toBe("CASH_ADVANCE_ALREADY_CONFIRMED")
     })
 
-    it("asks who takes it where the copy has more than one, and only someone on the copy", async () => {
+    it("asks who takes it where more than one is left on it, and only someone left on it", async () => {
         await give("e2", 200, "dock")
         expect(await outcome(Tasks.transfer("dock", admin, { newAssigneeIds: ["e1", "e3"] }))).toBe("TRANSFER_HELD_RECEIVER_REQUIRED")
         expect(await outcome(Tasks.transfer("dock", admin, { newAssigneeIds: ["e1", "e3"], heldGoesTo: "e4" }))).toBe("TRANSFER_HELD_RECEIVER_INVALID")
-        // Refused, nothing changed: no copy, and Eman still holds it.
-        expect(await copyOf("dock")).toBeUndefined()
+        // Refused, nothing changed: Eman is still on it and still holds it.
+        expect((await db.query(`SELECT "B" FROM "_MultipleAssignees" WHERE "A" = 'dock' ORDER BY "B"`)).rows.map(r => r.B)).toEqual(["e1", "e2"])
         expect(await held("e2")).toContainEqual(["dock", 200])
 
         expect(await outcome(Tasks.transfer("dock", admin, { newAssigneeIds: ["e1", "e3"], heldGoesTo: "e3" }))).toBe("done")
-        const copy = (await copyOf("dock"))!
         expect(await held("e2")).not.toContainEqual(["dock", 200])
-        expect(await held("e3")).toContainEqual([copy, 200])
+        expect(await held("e3")).toContainEqual(["dock", 200])
     })
 
     it("moves it to their own running balance where whoever transfers it may not give advances", async () => {
@@ -179,8 +170,7 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
             { amount: -150, forTaskId: "shed", counterpartName: null, confirmed: false },
             { amount: 150, forTaskId: null, counterpartName: null, confirmed: false },
         ])
-        const copy = (await copyOf("shed"))!
-        expect(await held("e3")).not.toContainEqual([copy, 150])
+        expect(await held("e3")).not.toContainEqual(["shed", 150])
         const logged = (await db.query(`SELECT details->>'because' AS because FROM "AuditLog" WHERE action::text = 'MOVE_CASH_ADVANCE' AND details->>'forTaskId' = 'shed'`)).rows
         expect(logged).toEqual([{ because: "TAKEN_OFF" }])
     })
@@ -188,7 +178,6 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
     it("asks for two-factor sign-in to pass it, unless the company turned the confirmation off", async () => {
         await give("e4", 100, "mast")
         expect(await outcome(Tasks.transfer("mast", noCode(AMAL), { newAssigneeIds: ["e5"] }))).toBe("STEP_UP_REQUIRED")
-        expect(await copyOf("mast")).toBeUndefined()
         expect(await held("e4")).toContainEqual(["mast", 100])
 
         await db.query(`UPDATE "Company" SET "confirmHighRisk" = false WHERE id = 'c1'`)
@@ -197,14 +186,14 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         } finally {
             await db.query(`UPDATE "Company" SET "confirmHighRisk" = true WHERE id = 'c1'`)
         }
-        expect(await held("e5")).toContainEqual([(await copyOf("mast"))!, 100])
+        expect(await held("e5")).toContainEqual(["mast", 100])
     })
 
-    it("moves nothing on a transfer that adds no one, as it makes no copy", async () => {
+    it("passes what someone taken off holds to whoever's left on it, though no one's added", async () => {
         await give("e4", 50, "keel")
         expect(await outcome(Tasks.transfer("keel", admin, { newAssigneeIds: ["e5"] }))).toBe("done")
-        expect(await copyOf("keel")).toBeUndefined()
-        expect(await held("e4")).toContainEqual(["keel", 50])
+        expect(await held("e4")).not.toContainEqual(["keel", 50])
+        expect(await held("e5")).toContainEqual(["keel", 50])
     })
 
     it("says before it's sent what will happen, with the amounts only for whoever sees them", async () => {
@@ -215,33 +204,29 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         await give("e1", 100, "pier")
         await give("e2", 50, "pier")
         const before = await held("e1")
-        // Eman stays on and Essam joins: Ehab's passes, to whoever's picked.
+        // Eman stays on and Essam joins: Ehab's passes, to whoever's picked; Eman's stays where it is.
         expect(await Tasks.transferPreview("pier", admin, ["e2", "e3"], null)).toEqual({
-            copy: true,
-            held: true,
-            moves: [
-                { person: EHAB, what: "PASSED", to: null, amount: 100 },
-                { person: EMAN, what: "KEPT", to: null, amount: 50 },
-            ],
+            moves: [{ person: EHAB, what: "PASSED", to: null, amount: 100 }],
             pickReceiver: true,
+            overdue: null,
         })
         expect((await Tasks.transferPreview("pier", admin, ["e2", "e3"], "e3")).moves[0]).toEqual(
             { person: EHAB, what: "PASSED", to: ESSAM, amount: 100 })
         // Eman, transferring it themselves, may not give advances: Ehab's joins Ehab's own
-        // running balance, and Eman sees only their own amount.
+        // running balance, its amount not Eman's to see.
         expect(await Tasks.transferPreview("pier", eman, ["e2", "e3"], null)).toEqual({
-            copy: true,
-            held: true,
-            moves: [
-                { person: EHAB, what: "RUNNING", to: null, amount: null },
-                { person: EMAN, what: "KEPT", to: null, amount: 50 },
-            ],
+            moves: [{ person: EHAB, what: "RUNNING", to: null, amount: null }],
             pickReceiver: false,
+            overdue: null,
         })
-        // Adding no one: no copy, nothing moves, and what's held stays with the task.
-        expect(await Tasks.transferPreview("pier", admin, ["e2"], null)).toEqual({ copy: false, held: true, moves: [], pickReceiver: false })
+        // Adding no one: Ehab's passes to Eman, the one left on it.
+        expect(await Tasks.transferPreview("pier", admin, ["e2"], null)).toEqual({
+            moves: [{ person: EHAB, what: "PASSED", to: EMAN, amount: 100 }],
+            pickReceiver: false,
+            overdue: null,
+        })
         // Nothing's held for the roof any more, passed on above: nothing to say.
-        expect(await Tasks.transferPreview("roof", admin, ["e5"], null)).toEqual({ copy: true, held: false, moves: [], pickReceiver: false })
+        expect(await Tasks.transferPreview("roof", admin, ["e5"], null)).toEqual({ moves: [], pickReceiver: false, overdue: null })
         // Someone of another company, picked, isn't named, and nothing passes to them.
         expect((await Tasks.transferPreview("pier", admin, ["e2", "x1"], "x1")).moves[0]).toEqual(
             { person: EHAB, what: "RUNNING", to: null, amount: 100 })
@@ -252,17 +237,17 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
     })
 
     // Codex on PR 241: money was passed to someone no longer at work, or in
-    // another company, where the company couldn't settle it.
-    it("passes nothing to someone no longer at work, or another company's: it joins the running balance", async () => {
+    // another company, where the company couldn't settle it. Now a task
+    // isn't transferred to someone not at work at all (task transfer in place).
+    it("isn't transferred to someone no longer at work, and passes nothing to another company's", async () => {
         await db.query(`UPDATE "User" SET status = 'ARCHIVED' WHERE id = 'e6'`)
         await give("e1", 60, "cove")
         expect((await Tasks.transferPreview("cove", admin, ["e6"], null)).moves).toEqual([
             { person: { id: "e1", firstName: "Ehab", lastName: "One", firstNameAr: "إيهاب", lastNameAr: "وان" }, what: "RUNNING", to: null, amount: 60 },
         ])
-        expect(await outcome(Tasks.transfer("cove", admin, { newAssigneeIds: ["e6"] }))).toBe("done")
-        expect(await held("e1")).not.toContainEqual(["cove", 60])
+        expect(await outcome(Tasks.transfer("cove", admin, { newAssigneeIds: ["e6"] }))).toBe("TRANSFER_ASSIGNEE_NOT_AT_WORK")
+        expect(await held("e1")).toContainEqual(["cove", 60])
         expect(await entries("e6", "TRANSFERRED")).toEqual([])
-        expect((await entries("e1", "MOVED")).filter(e => e.forTaskId === "cove")).toEqual([{ amount: -60, forTaskId: "cove", counterpartName: null, confirmed: false }])
 
         // A Super Admin may transfer a task to another company's person: nothing passes to them.
         await give("e1", 80, "quay")
@@ -271,13 +256,11 @@ describe.skipIf(!ADMIN_URL)("what's held for a task follows it when it's transfe
         expect((await db.query(`SELECT count(*)::int AS n FROM "CashAdvanceEntry" WHERE "userId" = 'x1'`)).rows[0].n).toBe(0)
     })
 
-    it("logs each, saying how much, from which task to which, and from whom to whom", async () => {
+    it("logs each, saying how much, for which task, and from whom to whom", async () => {
         const rows = (await db.query(`SELECT "userId", details FROM "AuditLog" WHERE action::text = 'TRANSFER_CASH_ADVANCE' ORDER BY "createdAt"`)).rows
-        const gate = rows.find(r => r.details.fromTaskId === "gate")!
-        expect(gate.details).toMatchObject({ amount: 400, fromUserId: "e1", toUserId: "e1" })
-        expect(gate.userId).toBe("e1")
-        const roof = rows.find(r => r.details.fromTaskId === "roof")!
-        expect(roof.details).toMatchObject({ amount: 300, fromUserId: "e1", toUserId: "e3", toTaskId: await copyOf("roof") })
+        expect(rows.some(r => r.details.taskId === "gate")).toBe(false)
+        const roof = rows.find(r => r.details.taskId === "roof")!
+        expect(roof.details).toMatchObject({ amount: 300, taskId: "roof", fromUserId: "e1", toUserId: "e3" })
         expect(roof.userId).toBe("a1")
     })
 })
