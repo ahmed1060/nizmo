@@ -1198,7 +1198,7 @@ model WorkRating {
   @@index([userId, createdAt])
 }
 
-/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6).
+/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6). No new rows since Rate later went (§7.56); the morning run sends and removes those left.
 model RatingLater {
   id           String      @id @default(uuid())
   userId       String

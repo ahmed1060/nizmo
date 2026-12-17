@@ -18,9 +18,9 @@ import { RatingSegments } from './RatingSegments'
 /**
  * Rating finished work (LATER_CHANGES_PLAN.md §7.6; DESIGN.md §5.5): at the top
  * of a task's or an obligation's page. While it's awaiting its rating, whoever
- * may rate it has the card, or, having chosen Rate later, the note that folds
- * it; once rated, the ratings, everyone's for whoever may rate it, one's own
- * for the person rated.
+ * may rate it has the card, with Send ratings only: there's no Rate later, so
+ * it stays awaiting its rating until it's rated (§7.56). Once rated, the
+ * ratings, everyone's for whoever may rate it, one's own for the person rated.
  */
 
 type Kind = 'TASK' | 'OBLIGATION'
@@ -47,45 +47,22 @@ export default function WorkRating({ kind, workId, people, page, handedIn }: {
     /** When it was handed in, and its deadline as set: handed in late, the card says so (§7.34, 34a-3). */
     handedIn?: { at: string | Date | null; deadline: string | Date }
 }) {
-    const [rateNow, setRateNow] = useState(false)
     const { t } = useLanguage()
     if (!page) return null
-    const rating = page.mayRate && (!page.later || rateNow)
-        ? <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} onLater={page.mayDefer ? () => setRateNow(false) : undefined} />
-        : page.mayRate && <LaterNote kind={kind} onRateNow={() => setRateNow(true)} />
     return (
         <>
             {page.unrated && <PageNote tone="neutral">{t(page.ownUnrated ? 'rating_not_rated_yet_own' : 'rating_not_rated_yet')}</PageNote>}
-            {rating}
+            {page.mayRate && <RatingCard kind={kind} workId={workId} people={people} handedIn={handedIn} completed={page.unrated} />}
             {page.ratings.length > 0 && <RatingsCard people={people} ratings={page.ratings} />}
         </>
     )
 }
 
-/** Rate later's note, in waiting's colours, with Rate now. */
-function LaterNote({ kind, onRateNow }: { kind: Kind; onRateNow: () => void }) {
-    const { t } = useLanguage()
-    return (
-        <Card tone="waiting" className="ui-rating-later">
-            <p>{t(kind === 'TASK' ? 'rating_later_note_task' : 'rating_later_note_obligation')}</p>
-            <div className="ui-form-actions">
-                <Button variant="primary" onClick={onRateNow}>{t('rating_rate_now')}</Button>
-            </div>
-        </Card>
-    )
-}
-
 /** The card: each person on it rated at once, then asked about in place before it's sent. */
-function RatingCard({ kind, workId, people, handedIn, completed, onLater }: {
+function RatingCard({ kind, workId, people, handedIn, completed }: {
     kind: Kind; workId: string; people: Person[]
     completed?: boolean
     handedIn?: { at: string | Date | null; deadline: string | Date }
-    /**
-     * Rate later saved: what Rate now opened is let go, so the card folds into
-     * the note again. None where Rate later isn't theirs, the Super Admin's,
-     * and the button isn't offered (review on PR 457).
-     */
-    onLater?: () => void
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -94,7 +71,7 @@ function RatingCard({ kind, workId, people, handedIn, completed, onLater }: {
     const [confirming, setConfirming] = useState(false)
     // Back from asking, Send ratings has the focus again, where it was.
     const [backFromAsking, setBackFromAsking] = useState(false)
-    const [busy, setBusy] = useState<'send' | 'later' | null>(null)
+    const [busy, setBusy] = useState<'send' | null>(null)
 
     // Whoever's on it now, drafts kept for those it opened with.
     const current = draftsFor(people, drafts)
@@ -124,20 +101,6 @@ function RatingCard({ kind, workId, people, handedIn, completed, onLater }: {
             })
             if (!res.ok) { setConfirming(false); await refused(res); return }
             showToast(t(kind === 'TASK' ? 'rating_sent_task' : 'rating_sent_obligation'), 'success')
-            router.refresh()
-        } catch {
-            showToast(t('error_generic'), 'error')
-        } finally {
-            setBusy(null)
-        }
-    }
-
-    const later = async () => {
-        setBusy('later')
-        try {
-            const res = await fetch(`${BASE[kind]}/${workId}/rating/later`, { method: 'POST' })
-            if (!res.ok) { await refused(res); return }
-            onLater?.()
             router.refresh()
         } catch {
             showToast(t('error_generic'), 'error')
@@ -182,7 +145,6 @@ function RatingCard({ kind, workId, people, handedIn, completed, onLater }: {
                     : <>
                         <span className="ui-hint" aria-live="polite">{t('rating_progress').replace('{n}', num(rated, locale)).replace('{total}', num(people.length, locale))}</span>
                         <div className="ui-form-actions">
-                            {onLater && <Button busy={busy === 'later'} disabled={busy !== null} onClick={() => { void later() }}>{t('rating_later')}</Button>}
                             <Button variant="primary" aria-disabled={!ready || undefined} disabled={busy !== null} autoFocus={backFromAsking}
                                 onClick={() => { if (ready) setConfirming(true) }}>{t('rating_send')}</Button>
                         </div>

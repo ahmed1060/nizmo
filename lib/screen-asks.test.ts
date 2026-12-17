@@ -166,13 +166,11 @@ const portal: Ask = { when: ["client_messages.manage"], gates: CLIENT_PORTAL_TAB
 /** Check-in's (PR 393): it imports one dialog from attendance's Requests tab, asking for a permission when late. */
 // Rating finished work (LATER_CHANGES_PLAN.md §7.6): the server gives the card
 // only to whoever may rate it now, and the routes are RatingService's to check.
-function rateWork(permission: "tasks.rate" | "obligations.rate", defer = false): Ask {
+function rateWork(permission: "tasks.rate" | "obligations.rate"): Ask {
     const service = "lib/services/rating.service.ts"
     return whenIn(service, permission,
         { in: service, code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
-        { in: service, code: defer
-            ? 'mayDefer: waiting && viewer.role !== "SUPER_ADMIN"'
-            : 'const rateNow = waiting || (may && unrated)' })
+        { in: service, code: 'const rateNow = waiting || (may && unrated)' })
 }
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 
@@ -226,9 +224,7 @@ const SCREENS: Record<string, Screen> = {
                 gates: ["const mayAskTime = can('tasks.ask_time') && !!isOnTask && !moreTimeAsked", "{mayAskTime && <Button size=\"sm\" variant=\"quiet\" icon={HourglassMediumIcon}"] },
             // Rating it (LATER_CHANGES_PLAN.md §7.6): the card is for whoever may rate it, as the server says on the page.
             "POST /api/tasks/[x]/rating": rateWork("tasks.rate"),
-            "POST /api/tasks/[x]/rating/later": rateWork("tasks.rate", true),
             "POST /api/obligations/[x]/rating": notHere('<WorkRating kind="TASK"'),
-            "POST /api/obligations/[x]/rating/later": notHere('<WorkRating kind="TASK"'),
             // Its place, when its details are edited.
             "GET /api/clients": when("clients.view", ...TASK_PLACE_CLIENTS),
             "GET /api/locations": when("locations.view", TASK_PLACE_LOCATIONS),
@@ -288,9 +284,7 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/obligations/[x]/revert": whenIn("lib/services/obligation.service.ts", "obligations.revert", "const mayReturnToProgress = mayReopen(can, 'obligations.revert', obligation)"),
             // Rating it (LATER_CHANGES_PLAN.md §7.6), as a task's page does.
             "POST /api/obligations/[x]/rating": rateWork("obligations.rate"),
-            "POST /api/obligations/[x]/rating/later": rateWork("obligations.rate", true),
             "POST /api/tasks/[x]/rating": notHere('<WorkRating kind="OBLIGATION"'),
-            "POST /api/tasks/[x]/rating/later": notHere('<WorkRating kind="OBLIGATION"'),
             "POST /api/upload": ANYONE,
             // Its comments (LATER_CHANGES_PLAN.md §7.33, 33d-1): for whoever may open it, which the
             // service decides, as the page did when it read them; deleting one, its writer's only.

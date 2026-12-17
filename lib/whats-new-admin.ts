@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-14",
+        prs: [546],
+        en: "Individual hand-ins (\u00a77.52) and nested tasks (\u00a77.53) built to the approved mockup (canvas N9tvb9q6XEB2LELjQ19Cuc): the progress card's count, bar and notes; a resubmission round now keeps askedAt and its reason in assigneeHandIns (no migration, JSON only); the resubmission dialog lists already-asked people and names who is asked; Hand in your part where several people share the work; an opened nested task sits on the page colour. No permission change.",
+        ar: "التسليم الفردي (§٧٫٥٢) والمهام المرتبطة (§٧٫٥٣) بُنيت وفق التصميم المعتمد: عدد التسليمات وشريطها والملاحظات في بطاقة حالة التسليم؛ وتحفظ جولة إعادة التسليم الآن وقت الطلب وسببه داخل بيانات التسليم دون ترحيل؛ ويعرض مربع طلب إعادة التسليم من سبق أن طُلبت منهم الإعادة ويذكر الأشخاص الذين سيُطلب منهم؛ وتظهر «تسليم الجزء الخاص بك» عند اشتراك أكثر من شخص؛ وتظهر المهمة المفتوحة في صفحة المهام المرتبطة على لون الصفحة. لا تغيير في الصلاحيات.",
+    },
+    {
+        on: "2026-12-14",
         prs: [544],
         en: "Task requests (§7.50) built to the approved mockup: the list is filtered by state, with counts for Waiting for review and Ready to create. A migration (20270326000000_task_request_not_created) adds closedAt, closedById and closeReason, so whoever holds Create tasks for a request can close an approved one as Not created with a reason; a check keeps a closed request without a task.",
         ar: "طلبات المهام (§٧٫٥٠) بُنيت وفق التصميم المعتمد: القائمة تُصفّى حسب الحالة، مع عدد ما ينتظر المراجعة وما هو جاهز للإنشاء. ويضيف ترحيلٌ جديد حقولًا لتاريخ الإغلاق ومن أغلق وسببه، ليتمكن من يملك إنشاء المهام للطلب من إغلاق طلب موافَق عليه دون إنشاء مهمة مع ذكر السبب؛ ويمنع قيدٌ في قاعدة البيانات وجود مهمة لطلب مغلق.",

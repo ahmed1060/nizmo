@@ -29,7 +29,6 @@ export const REFUSALS_AR: Record<string, string> = {
     RATING_TAGS_INVALID: "يُرجى اختيار الوسوم المعروضة لهذه النقاط فقط.",
     RATING_NOTE_NEEDED: "تلزم ملاحظة لـ ٤ نقاط أو أقل، ليُعرف ما يمكن تحسينه.",
     RATING_NOTE_TOO_LONG: "الملاحظة ١٬٠٠٠ حرف على الأكثر.",
-    RATING_LATER_NOT_OFFERED: "«التقييم لاحقًا» يذكّر شخصًا في الشركة، فلا يُعرض على المسؤول العام.",
     OBLIGATION_AWAITING_RATING: "هذا الالتزام معتمد وبانتظار تقييمه، فلا يمكن تغييره.",
     OBLIGATION_RATED_BY_APPROVING: "ينتظر الالتزام تقييمه بعد اعتماده. يُرجى اعتماده بدلًا من ذلك.",
     DAY_OFF_OUT_OF_RANGE: "لا يمكن طلب إجازة في هذا اليوم. يُرجى اختيار أحد الأيام التي يعرضها التقويم.",

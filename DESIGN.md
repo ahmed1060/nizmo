@@ -2660,8 +2660,7 @@ These are built once, in the building-blocks PR, and every page uses them
     beside Review submitted tasks and Approve or reject obligations; held
     for the team, their team's work. Nobody rates work they're on.
     - The Super Admin may rate any work. Their ratings read "Rated on 25
-      Nov", with no name, and Rate later isn't offered them, as a
-      reminder doesn't reach them.
+      Nov", with no name.
     - Whoever an obligation is assigned to hands it in; they don't mark it
       completed. Only its rating completes it.
   - **The card** is at the top of the page, for whoever may rate it, while
@@ -2684,18 +2683,17 @@ These are built once, in the building-blocks PR, and every page uses them
     - **The note:** "Note to {first name}", "What should they keep doing,
       or do differently?" in it, and under it "Needed for 4 points or
       fewer, so they know what to improve." or "Optional.".
-    - Under everyone, how many are rated ("1 of 2 rated"), Rate later, and
-      Send ratings, which waits until everyone has points and each note
+    - Under everyone, how many are rated ("1 of 2 rated"), and Send
+      ratings, which waits until everyone has points and each note
       needed is written. Pressed, it asks in place: "Send these ratings?",
       "2 people will be told their points. A rating can't be changed once
       it's sent.", with Go back and Send ratings.
     - Sent, the toast says "Rated. The task is completed." and the page
       shows the ratings.
-  - **Rate later** folds the card into a note in waiting's colours at the
-    top of the page, "This task is waiting for your rating. It stays at
-    the top here, and a reminder comes tomorrow morning.", with Rate now.
-    The next morning, a notification: "A task is waiting for your rating:
-    {title}." (an obligation the same), opening it.
+  - **No Rate later** (LATER_CHANGES_PLAN.md §7.56): the card has Send
+    ratings only. Work left unrated stays "Awaiting rating", with the card
+    at the top of its page, until it's rated. The company's Rating optional
+    setting is separate and unchanged.
   - **Waiting for your rating:** Home tells whoever may rate how many are
     waiting for them, "3 waiting for your rating", opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
