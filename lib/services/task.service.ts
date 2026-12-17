@@ -376,6 +376,7 @@ export class TaskService {
                 company: { select: { autoVerifyLocation: true } },
                 // Who it already has: someone deleted among them stays (PR 371).
                 assignees: { select: { id: true } },
+                formerAssignees: { select: { id: true } },
             }
         })
 
@@ -501,6 +502,9 @@ export class TaskService {
             const verdict = await checkAssignees(assigneeIds, session, "tasks.create", { kept: existingTask.assignees.map(a => a.id) })
             if (!verdict.ok) throw new Error(CREATE_CODES[verdict.reason])
             updateData.assignees = { set: assigneeIds.map((uid: string) => ({ id: uid })) }
+            // Put back on, they're not former any more: each person is on one list, never both.
+            const back = existingTask.formerAssignees.filter(person => assigneeIds.includes(person.id))
+            if (back.length > 0) updateData.formerAssignees = { disconnect: back.map(person => ({ id: person.id })) }
         }
 
         // The days its check-ins changed, read again once it's saved (LATER_CHANGES_PLAN.md §7.24).

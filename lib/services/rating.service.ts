@@ -47,7 +47,9 @@ async function heldWork(tx: Prisma.TransactionClient, kind: WorkKind, id: string
 function withTakenOff<W extends { assignees: { id: string; teamLeaderId: string | null }[]; formerAssignees: { id: string; teamLeaderId: string | null }[] }>(work: W | null) {
     if (!work) return null
     const { formerAssignees, ...rest } = work
-    return { ...rest, assignees: [...work.assignees, ...formerAssignees] }
+    // Each once: someone moved off and put back on is still one person to rate.
+    const seen = new Set(work.assignees.map(person => person.id))
+    return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }
 }
 
 /** Legacy ratings completed the work at the moment the rating was given. */

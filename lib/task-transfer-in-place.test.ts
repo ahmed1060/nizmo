@@ -142,10 +142,17 @@ describe("someone taken off, still on its record", () => {
     it("is rated at the task's end, with everyone on it", () => {
         const ratings = source("lib/services/rating.service.ts")
         expect(ratings).toContain("? withTakenOff(await tx.task.findUnique({ where: { id }, select: { ...select, formerAssignees: select.assignees } }))")
-        expect(ratings).toContain("return { ...rest, assignees: [...work.assignees, ...formerAssignees] }")
+        expect(ratings).toContain("return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }")
         expect(ratings).toContain("formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput")
         expect(tasks).toContain('assignees: [...oldTask.assignees, ...oldTask.formerAssignees] }, userId)')
         expect(source("app/(dashboard)/dashboard/tasks/[id]/client.tsx")).toContain("people={[...(task.assignees ?? []), ...(task.formerAssignees ?? [])]}")
+    })
+
+    // Codex on PR 561: put back on by an edit, they were on both lists and rated twice.
+    it("is on one list only, once put back on by an edit", () => {
+        const edit = tasks.slice(tasks.indexOf("static async updateDetails("))
+        expect(edit).toContain("const back = existingTask.formerAssignees.filter(person => assigneeIds.includes(person.id))")
+        expect(edit).toContain("if (back.length > 0) updateData.formerAssignees = { disconnect: back.map(person => ({ id: person.id })) }")
     })
 
     // Codex on PR 561: their costs left their own costs history.
