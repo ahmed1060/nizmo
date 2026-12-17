@@ -105,9 +105,12 @@ function filterWhere(filters: TaskRequestFilters): Prisma.TaskRequestWhereInput[
     const to = filters.to ? dayIso(filters.to) : null
     if (from) parts.push({ createdAt: { gte: startOfDayIn(new Date(`${from}T12:00:00Z`)) } })
     if (to) parts.push({ createdAt: { lte: endOfDayIn(new Date(`${to}T12:00:00Z`)) } })
-    const words = filters.search?.trim()
-    if (words) {
-        const has = { contains: words, mode: "insensitive" as const }
+    // Each word must be somewhere in the title, the client or the asker's
+    // name, so a full name as the card shows it ("Ahmed Hassan") finds them
+    // though the first and last names are stored apart.
+    const words = (filters.search ?? "").split(/\s+/).filter(Boolean).slice(0, 5)
+    for (const word of words) {
+        const has = { contains: word, mode: "insensitive" as const }
         parts.push({ OR: [
             { title: has }, { clientName: has }, { clientNameAr: has },
             { requester: { OR: [{ firstName: has }, { lastName: has }, { firstNameAr: has }, { lastNameAr: has }] } },

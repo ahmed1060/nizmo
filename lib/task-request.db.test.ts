@@ -110,6 +110,9 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         // One list, narrowed by words and the days it was sent between.
         expect((await requests.list(reviewer, { search: fields.title.slice(0, 5).toLowerCase() }, 1, 20)).rows.map(r => r.id)).toContain(id)
         expect((await requests.list(reviewer, { search: "no such words" }, 1, 20)).rows).toEqual([])
+        // The asker's full name as the card shows it, first and last name together.
+        expect((await requests.list(reviewer, { search: "report one" }, 1, 20)).rows.map(r => r.id)).toContain(id)
+        expect((await requests.list(reviewer, { search: "report nobody" }, 1, 20)).rows).toEqual([])
         expect((await requests.list(reviewer, { to: "2020-01-01" }, 1, 20)).rows).toEqual([])
         expect(await requests.read(outsider, id)).toBeNull()
         expect(await requests.read(creator, id)).toBeNull()
