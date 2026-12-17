@@ -77,6 +77,17 @@ export function pastedInto(cells: string[], at: number, pasted: string): { cells
     return spread(cells, at, digits)
 }
 
+/**
+ * A key that types again the digit its box already shows, as a code typed
+ * again from the start after a wrong one: the box's text doesn't change, so
+ * the browser sends no change, and the key has to move the focus on (and
+ * send a full code) itself. Any other key is left to the box.
+ */
+export function retypedDigit(cells: string[], at: number, key: string): string | null {
+    const digit = key.length === 1 ? digitsOf(key) : ''
+    return digit && cells[at] === digit ? digit : null
+}
+
 /** The first box to the page's own ref, as either kind of ref. */
 function assignRef(ref: Ref<HTMLInputElement> | undefined, el: HTMLInputElement | null) {
     if (typeof ref === 'function') ref(el)
@@ -196,7 +207,11 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
 
     const onKey = (i: number, e: KeyboardEvent<HTMLInputElement>) => {
         if (locked) return
-        if (e.key === 'Backspace' && !cells[i] && i > 0) {
+        const again = e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing ? null : retypedDigit(cells, i, e.key)
+        if (again) {
+            e.preventDefault()
+            apply(typedInto(cells, i, again), i, false)
+        } else if (e.key === 'Backspace' && !cells[i] && i > 0) {
             e.preventDefault()
             sendNext.current = false
             const out = cells.slice()
