@@ -902,6 +902,22 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect((await notices("asked-later", "TASK_RATING_REMINDER")).map(n => n.userId)).toEqual(["a1", "t1"])
         })
 
+        it("old notices pruned don't start the waiting and the reminder again", async () => {
+            const { sweepRatingsWaiting, REMIND_AFTER_MS } = await import("@/lib/services/work-notices")
+            const { MaintenanceService } = await import("@/lib/services/maintenance.service")
+            await task("long-wait", ["e2"], { status: "AWAITING_RATING", ratingDue: true })
+            await task("long-done", ["e2"], { status: "COMPLETED" })
+            const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000)
+            for (const [type, relatedId] of [["TASK_RATING_WAITING", "long-wait"], ["TASK_RATING_REMINDER", "long-wait"], ["TASK_RATING_WAITING", "long-done"]]) {
+                await prisma.notification.createMany({ data: ["a1", "t1"].map(userId => ({ userId, type, relatedId, message: type, read: true, createdAt: old })) })
+            }
+            await MaintenanceService.pruneOldNotifications()
+            expect(await notices("long-done", "TASK_RATING_WAITING")).toEqual([])
+            expect(await sweepRatingsWaiting(new Date(Date.now() + 3 * REMIND_AFTER_MS))).toBe(0)
+            expect(await notices("long-wait", "TASK_RATING_WAITING")).toHaveLength(2)
+            expect(await notices("long-wait", "TASK_RATING_REMINDER")).toHaveLength(2)
+        })
+
         it("an account removed isn't told", async () => {
             await db.query(`UPDATE "User" SET status = 'DELETED' WHERE id = 't1'`)
             try {

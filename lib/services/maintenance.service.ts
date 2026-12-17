@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { supabase } from "@/lib/storage"
 import { decideCleanup } from "@/lib/orphan-guard"
 import { RESERVED_PATHS, extractBucketPaths, isSweepable } from "@/lib/bucket-refs"
+import { reminderType, waitingType } from "@/lib/services/work-notices"
 
 export class MaintenanceService {
     /**
@@ -387,10 +388,23 @@ export class MaintenanceService {
 
         console.log(`[Maintenance] Pruning read notifications older than ${retentionDays} days...`)
 
+        // The rating notices are the morning sweep's record of who was told
+        // (lib/services/work-notices.ts): kept while their work still waits
+        // for its rating, or the sweep would start telling them all again.
+        const [tasks, obligations] = await Promise.all([
+            prisma.task.findMany({ where: { status: "AWAITING_RATING" }, select: { id: true } }),
+            prisma.obligation.findMany({ where: { status: "AWAITING_RATING" }, select: { id: true } }),
+        ])
+        const stillWaiting: Prisma.NotificationWhereInput[] = [
+            { type: { in: [waitingType("TASK"), reminderType("TASK")] }, relatedId: { in: tasks.map(t => t.id) } },
+            { type: { in: [waitingType("OBLIGATION"), reminderType("OBLIGATION")] }, relatedId: { in: obligations.map(o => o.id) } },
+        ]
+
         const result = await prisma.notification.deleteMany({
             where: {
                 read: true,
-                createdAt: { lt: threshold }
+                createdAt: { lt: threshold },
+                NOT: { OR: stillWaiting },
             }
         })
 
