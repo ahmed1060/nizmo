@@ -97,8 +97,8 @@ describe("what someone taken off is still paid", () => {
         const bulk = tasks.slice(tasks.indexOf("static async bulkUpdatePayment("))
         expect(bulk).toContain("and(whereClause, onTaskOrTakenOff(teamMemberWhere(userId)))")
         expect(bulk).toContain("const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)")
-        expect(tasks).toContain("[...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PAID')")
-        expect(tasks).toContain("[...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')")
+        expect(tasks).toContain("for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PAID'")
+        expect(tasks).toContain("for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PENDING_PAYMENT'")
     })
 
     // Codex on PR 561: taken off, a reviewer could approve their own costs.
