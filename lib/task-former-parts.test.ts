@@ -6,7 +6,7 @@ import { KNOWN_REFUSALS } from "./api-errors"
 import { REFUSALS_AR } from "./api-errors-ar"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { costStillToPay, partOf, partSettled, partsOf, shareWaitsOnPart } from "./former-parts"
+import { costStillToPay, partOf, partPending, partSettled, partsOf, shareWaitsOnPart } from "./former-parts"
 
 /**
  * Task transfer in place, PR 2: the part someone taken off a task hands in.
@@ -43,8 +43,13 @@ describe("a part, read from the task", () => {
         expect(shareWaitsOnPart(parts, ["gone", "paid"], "gone")).toBe(true)
         expect(shareWaitsOnPart(parts, ["gone", "paid"], "paid")).toBe(false)
         expect(shareWaitsOnPart(parts, ["gone", "paid"], "stays")).toBe(false)
-        // Taken off with nothing recorded yet: their part is open.
-        expect(shareWaitsOnPart({}, ["new"], "new")).toBe(true)
+        // Taken off before parts were kept: paid with the task, as then.
+        expect(shareWaitsOnPart({}, ["old"], "old")).toBe(false)
+        expect(shareWaitsOnPart(null, ["old"], "old")).toBe(false)
+        expect(partPending({ gone: { status: "OPEN" } }, "gone")).toBe(true)
+        expect(partPending({ gone: { status: "REJECTED" } }, "gone")).toBe(true)
+        expect(partPending({ gone: { status: "APPROVED" } }, "gone")).toBe(false)
+        expect(partPending({}, "constructor")).toBe(false)
     })
 
     it("counts a cost still to pay as a task's review does", () => {
@@ -72,7 +77,7 @@ describe("the task's review", () => {
         expect(review).toContain("if (theirs.some(costStillToPay)) throw new Error(\"FORMER_PARTS_PENDING\")")
         expect(review).toContain("status: \"APPROVED\", withTask: true,")
         // Rejecting the task leaves their parts as they are.
-        expect(review).toContain("const unsettled = status !== 'REJECTED' ?")
+        expect(review).toContain("const unsettled = status !== 'REJECTED' ? oldTask.formerAssignees.filter(person => partPending(oldTask.formerParts, person.id)) : []")
     })
 
     it("approves one paid already in full straight to paid, never one with a cost not split by person", () => {

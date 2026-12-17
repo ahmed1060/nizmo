@@ -30,7 +30,7 @@ import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopened
 import { RatingService } from "./rating.service"
 import { tellRatersWaiting, tellTaskReviewers } from "./work-notices"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
-import { costStillToPay, partSettled, partsOf, shareWaitsOnPart } from "@/lib/former-parts"
+import { costStillToPay, partPending, partSettled, partsOf, shareWaitsOnPart } from "@/lib/former-parts"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
 import { assertStepUp } from "@/lib/step-up"
 import { LocationService } from "./location.service"
@@ -885,7 +885,7 @@ export class TaskService {
             // with the task, by whoever approves it.
             const now = new Date()
             let formerParts: ReturnType<typeof partsOf> | null = null
-            const unsettled = status !== 'REJECTED' ? oldTask.formerAssignees.filter(person => !partSettled(oldTask.formerParts, person.id)) : []
+            const unsettled = status !== 'REJECTED' ? oldTask.formerAssignees.filter(person => partPending(oldTask.formerParts, person.id)) : []
             if (unsettled.length > 0) {
                 const theirs = await tx.taskCost.findMany({
                     where: { taskId: id, authorId: { in: unsettled.map(person => person.id) } },

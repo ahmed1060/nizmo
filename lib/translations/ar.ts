@@ -1426,7 +1426,7 @@ export const ar = {
         task_log_part_submitted: "سُلّم جزء {name}.",
         task_log_part_approved: "تمت الموافقة على جزء {name}.",
         task_log_part_rejected: "أُعيد جزء {name}.",
-        task_log_part_closed: "أغلق المراجع جزء {name}.",
+        task_log_part_closed: "تم إغلاق جزء {name} من قِبل المراجع.",
         confirm_transfer_button: "نقل",
         confirm_approval_title: "تأكيد الموافقة",
         confirm_rejection_title: "رفض الطلب",

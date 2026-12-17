@@ -4,8 +4,10 @@
  * hand it in, a reviewer approves it, and their costs are paid then, not at
  * the task's own review. A reviewer may send it back with a reason, and the
  * transfer stands; or close one not handed in, for them. Kept on the task as
- * Task.formerParts, by person, beside its other per-person JSON. A person
- * taken off with no entry yet has a part open. No imports: pages read it.
+ * Task.formerParts, by person, beside its other per-person JSON. A transfer
+ * opens one for each person it takes off. Someone taken off before parts
+ * were kept has none, and is paid with the task as then, unless they hand
+ * theirs in. No imports: pages read it.
  */
 export type PartStatus = "OPEN" | "SUBMITTED" | "APPROVED" | "REJECTED"
 
@@ -50,11 +52,21 @@ export function partSettled(value: unknown, person: string): boolean {
 }
 
 /**
+ * Whether someone has a part kept and not approved yet. Someone with none
+ * (taken off before parts were kept) waits on nothing: they're paid with the
+ * task, as they were then.
+ */
+export function partPending(value: unknown, person: string): boolean {
+    const parts = partsOf(value)
+    return Object.prototype.hasOwnProperty.call(parts, person) && parts[person].status !== "APPROVED"
+}
+
+/**
  * Whether someone's share of the task waits on their part: taken off it, and
  * their part not approved yet. Until it is, their share isn't paid.
  */
 export function shareWaitsOnPart(value: unknown, formerIds: readonly string[], person: string): boolean {
-    return formerIds.includes(person) && !partSettled(value, person)
+    return formerIds.includes(person) && partPending(value, person)
 }
 
 /** A cost still to be made payable, as a task's review makes them: not paid from an advance in full. */
