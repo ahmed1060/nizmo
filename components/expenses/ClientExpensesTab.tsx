@@ -242,7 +242,9 @@ function CorrectionHistory({ row, onClose }: { row: ClientExpenseRow; onClose: (
         `/api/client-expenses/${encodeURIComponent(row.id)}`, fetcher,
     )
     const money = moneyIn(locale, t('egp'))
-    return <Dialog open title={t('history')} onClose={onClose}>
+    // Only a list to read: without a Close button it had no way out but
+    // Escape, which a phone hasn't got, so it stayed open over the page.
+    return <Dialog open title={t('history')} onClose={onClose} actions={<Button onClick={onClose}>{t('close')}</Button>}>
         {error ? <p role="alert">{t('doc_load_failed')}</p> : !data ? <p role="status">{t('loading')}</p>
             : !data.data.length ? <p>{t('client_expense_no_corrections')}</p>
             : <ul>{data.data.map(log => <li key={log.id}>
