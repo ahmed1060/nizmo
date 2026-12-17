@@ -20,7 +20,6 @@ export function roleErrorResponse(error: any) {
         case "ROLE_BUILT_IN_FIXED": return ApiResponse.badRequest("A built-in role keeps its name and base role, and cannot be deleted")
         case "ROLE_HELD": return ApiResponse.badRequest("People hold this role. Move them to another role first.")
         case "ROLE_IS_DEFAULT": return ApiResponse.badRequest("This is the company's default role for new accounts. Choose another default first.")
-        case "ROLE_REQUESTED": return ApiResponse.badRequest("Somebody has asked for this role. Decide or cancel their request first.")
         case "DEFAULT_ROLE_ADMIN": return ApiResponse.badRequest("The company's default role cannot be Admin-based")
         case "SAME_COMPANY": return ApiResponse.badRequest("Choose a different company to copy from")
         case "NOT_FROM_TEMPLATE": return ApiResponse.badRequest("Only roles copied from this template can be updated from it")
@@ -37,8 +36,8 @@ export function denyUnlessSuperAdmin(session: any) {
 
 /**
  * A refusal with its code beside its words, as the attendance APIs answer
- * (lib/api-utils.ts), so a screen can say it in the person's language: the
- * Requests page does, for a role request (UI_PLAN.md §2.3, part 5b).
+ * (lib/api-utils.ts), so a screen can say it in the person's language, as
+ * the profile does.
  */
 function refused(status: 400 | 403 | 404, message: string, code: string) {
     return NextResponse.json({ success: false, error: message, code }, { status })
@@ -63,9 +62,8 @@ export function assignmentRefusal(error: any) {
 /**
  * Refusals of acting on an Admin, which is the Super Admin's alone (ROLES_PLAN.md
  * §4.2, rule 7), and of leaving a company with no Admin at work (rule 8):
- * asking for a role, deciding one, or saving a person's profile, where the
- * profile says them under the field they're about (a person's profile, part
- * 4, PR 194).
+ * saving a person's profile, where the profile says them under the field
+ * they're about (a person's profile, part 4, PR 194).
  */
 export function adminRefusal(error: any) {
     switch (error?.message) {
@@ -75,19 +73,4 @@ export function adminRefusal(error: any) {
         case "OWNER_STAYS_ADMIN": return refused(400, "They're among the owners, so their role stays Admin. Remove them from owners first.", "OWNER_STAYS_ADMIN")
     }
     return null
-}
-
-/** Refusals of asking for, or deciding, a role request (ROLES_PLAN.md §6.12). */
-export function roleRequestRefusal(error: any) {
-    switch (error?.message) {
-        case "USER_NOT_FOUND": return refused(404, "User not found", "USER_NOT_FOUND")
-        case "REQUEST_NOT_FOUND": return refused(404, "Request not found", "REQUEST_NOT_FOUND")
-        case "FORBIDDEN": return refused(403, "You cannot do that", "FORBIDDEN")
-        case "SAME_ROLE": return refused(400, "They already have that role", "SAME_ROLE")
-        case "ALREADY_PENDING": return refused(400, "A request for this person is already waiting", "ALREADY_PENDING")
-        case "ALREADY_DECIDED": return refused(400, "This request has already been decided", "ALREADY_DECIDED")
-        case "OWN_REQUEST": return refused(403, "Somebody else must decide a request you made", "OWN_REQUEST")
-        case "REASON_REQUIRED": return refused(400, "Say why it is declined", "REASON_REQUIRED")
-    }
-    return adminRefusal(error) ?? assignmentRefusal(error)
 }

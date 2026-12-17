@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
-import { BellIcon, CalendarBlankIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
+import { BellIcon, CalendarBlankIcon, IdentificationBadgeIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 import { stripComments } from "./strip-comments"
@@ -47,10 +47,15 @@ describe("where a notification leads", () => {
     const target = async (over: Record<string, unknown>) => (await import("@/lib/notice-target")).noticeTarget(notice(over) as never)
 
     it("is the page of what it's about, as the bell's rows led", async () => {
-        expect(await target({ type: "TASK_ASSIGNED", relatedId: "t1" })).toBe("/dashboard/tasks?highlight=t1")
+        // A task's own page too, not the list, which shows ten at a time with the open ones first.
+        expect(await target({ type: "TASK_ASSIGNED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_SUBMITTED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_REVIEWED", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_PENALTY", relatedId: "t1" })).toBe("/dashboard/tasks/t1")
+        expect(await target({ type: "TASK_REQUEST_NEW", relatedId: "q1" })).toBe("/dashboard/requests/task-requests/q1")
         // An obligation's own page, not the list, where it may not be on the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
         expect(await target({ type: "OBLIGATION_APPROVED", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
-        expect(await target({ type: "OBLIGATION_RATING_REMINDER", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
+        expect(await target({ type: "OBLIGATION_ASSIGNED", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
         expect(await target({ type: "OBLIGATION_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/obligations/a%20b%26c")
         expect(await target({ type: "DAY_OFF_RESULT", relatedId: "d1" })).toBe("/dashboard/requests?kind=dayOff&highlight=d1")
         expect(await target({ type: "PROFILE_UPDATE_REJECTED", relatedId: "p1" })).toBe("/dashboard/requests?kind=nameChange&highlight=p1")
@@ -60,6 +65,24 @@ describe("where a notification leads", () => {
         expect(await target({ type: "DEDUCTION_ADDED", relatedId: "b2", userId: "u9" })).toBe("/dashboard/employees/u9/history?highlight=b2")
     })
 
+    it("is the work's rating card, for one about its rating", async () => {
+        for (const type of ["TASK_RATED", "TASK_RATING_WAITING", "TASK_RATING_REMINDER", "TASK_COMPLETED_UNRATED"]) {
+            expect(await target({ type, relatedId: "t1" }), type).toBe("/dashboard/tasks/t1#rating-t1")
+        }
+        for (const type of ["OBLIGATION_RATED", "OBLIGATION_RATING_WAITING", "OBLIGATION_RATING_REMINDER", "OBLIGATION_COMPLETED_UNRATED"]) {
+            expect(await target({ type, relatedId: "o1" }), type).toBe("/dashboard/obligations/o1#rating-o1")
+        }
+        // Each card's anchor is named by its work, as a nested task's page
+        // shows every task of the group; and the task a notice names opens,
+        // though approved or waiting for its rating keeps it folded.
+        for (const [page, work] of [["tasks", "task"], ["obligations", "obligation"]]) {
+            expect(readFileSync(`app/(dashboard)/dashboard/${page}/[id]/client.tsx`, "utf8"), page).toContain("id={`${RATING_ANCHOR}${" + work + ".id}`}")
+        }
+        const group = readFileSync("app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage.tsx", "utf8")
+        expect(group).toContain("choice.open : task.id === rated || !isApproved(task.status)")
+        expect(group).toContain("scrollIntoView")
+    })
+
     it("is the page an attendance notice names, before the other requests'", async () => {
         expect(await target({ type: "ATTENDANCE_REQUEST", relatedId: "r1", messageKey: "notice_att_permission_approved" })).toBe("/dashboard/requests?kind=permission&highlight=r1")
         expect(await target({ type: "ATTENDANCE_CHECK_IN", relatedId: "c1" })).toBe("/dashboard/attendance")
@@ -67,7 +90,7 @@ describe("where a notification leads", () => {
     })
 
     it("is the page a notice names itself, a note's with it picked out", async () => {
-        expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "/dashboard/roles-and-access" })).toBe("/dashboard/roles-and-access")
+        expect(await target({ type: "ROLE_CHANGE_FOR_SUPER_ADMIN", relatedId: "/dashboard/role-change-requests" })).toBe("/dashboard/role-change-requests")
         expect(await target({ type: "SUBSCRIPTION_EXPIRY", relatedId: "/dashboard/companies/c1" })).toBe("/dashboard/companies/c1")
         expect(await target({ type: "TEAM_CHANGED", relatedId: "/dashboard/employees/u2" })).toBe("/dashboard/employees/u2")
         expect(await target({ type: "NOTE_REMINDER", id: "n7", relatedId: "/dashboard/records/r1" })).toBe("/dashboard/records/r1?highlight=n7")
@@ -80,8 +103,13 @@ describe("where a notification leads", () => {
         expect(await target({ type: "LATE_ARRIVAL", relatedId: "x" })).toBeNull()
         expect(await target({ type: "BONUS_ADDED", relatedId: "b1", userId: null })).toBeNull()
         expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "r1" })).toBeNull()
+        // Roles and access left the app (LATER_CHANGES_PLAN.md §7.59): its notices, old and new, lead nowhere.
+        expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "/dashboard/roles-and-access?tab=changes&highlight=x1" })).toBeNull()
+        expect(await target({ type: "ROLE_ACCESS_REVIEW", relatedId: "/dashboard/roles-and-access?tab=reviews&highlight=x2" })).toBeNull()
+        expect(await target({ type: "ROLE_CHANGE_DECLINED", relatedId: "/dashboard/roles-and-access" })).toBeNull()
         // Taken off an obligation, or told it's deleted, there's nothing of theirs to open (§7.33, 33a).
         expect(await target({ type: "OBLIGATION_REMOVED", relatedId: "o1" })).toBeNull()
+        expect(await target({ type: "TASK_DELETED", relatedId: "t1" })).toBeNull()
         expect(await target({ type: "OBLIGATION_DELETED", relatedId: null })).toBeNull()
         expect(await target({ type: "OBLIGATION_HANDED_IN", relatedId: "o1" })).toBe("/dashboard/obligations/o1")
         // An address on another site, written as one of the app's: never followed.
@@ -93,7 +121,7 @@ describe("where a notification leads", () => {
     })
 
     it("keeps an id with odd characters inside the address", async () => {
-        expect(await target({ type: "TASK_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/tasks?highlight=a%20b%26c")
+        expect(await target({ type: "TASK_ASSIGNED", relatedId: "a b&c" })).toBe("/dashboard/tasks/a%20b%26c")
     })
 })
 
@@ -141,7 +169,7 @@ describe("its icon", () => {
         expect(await icon("OBLIGATION_APPROVED")).toBe(ITEM_ICONS.obligations)
         expect(await icon("BONUS_ADDED")).toBe(ITEM_ICONS.payroll)
         expect(await icon("DEDUCTION_ADDED")).toBe(ITEM_ICONS.payroll)
-        expect(await icon("ROLE_CHANGE_FOR_SUPER_ADMIN")).toBe(ITEM_ICONS.rolesAndAccess)
+        expect(await icon("ROLE_CHANGE_FOR_SUPER_ADMIN")).toBe(IdentificationBadgeIcon)
         expect(await icon("SUBSCRIPTION_EXPIRY")).toBe(ITEM_ICONS.packages)
         expect(await icon("TEAM_CHANGED")).toBe(ITEM_ICONS.employees)
         expect(await icon("NOTE_REMINDER")).toBe(ITEM_ICONS.records)
@@ -174,12 +202,12 @@ describe("the panel", () => {
 
     it("has each notification as a link to what it's about, with its icon, what it says and when", async () => {
         const html = await panel({ notices: [notice({ read: true })] })
-        expect(html).toMatch(/<li><a class="ui-notice" href="\/dashboard\/tasks\?highlight=t1"><span class="ui-notice-icon" aria-hidden="true"><svg[^>]*class="ui-icon"[^>]*>[\s\S]*?<\/svg><\/span><span class="ui-notice-main"><span class="ui-notice-text">A task for you<\/span><time class="ui-notice-time" dateTime="[^"]+" title="[^"]+">10 minutes ago<\/time><\/span><\/a><\/li>/)
+        expect(html).toMatch(/<li><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true"><svg[^>]*class="ui-icon"[^>]*>[\s\S]*?<\/svg><\/span><span class="ui-notice-main"><span class="ui-notice-text">A task for you<\/span><time class="ui-notice-time" dateTime="[^"]+" title="[^"]+">10 minutes ago<\/time><\/span><\/a><\/li>/)
     })
 
     it("tints an unread one, with a dot, and a screen reader hears Unread before it", async () => {
         const html = await panel({ notices: [notice()] })
-        expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\?highlight=t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)
+        expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)
         expect(await panel({ notices: [notice()] }, "ar")).toContain(`<span class="ui-visually-hidden">${ar.notification_unread} </span>`)
     })
 

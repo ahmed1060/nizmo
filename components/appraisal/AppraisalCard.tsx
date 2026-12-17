@@ -31,6 +31,8 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
             <span className={value.percent === null ? 'ui-appraisal-tile-value ui-appraisal-tile-empty' : 'ui-appraisal-tile-value'}>{score(value)}</span>
             {value.percent !== null && <meter value={value.percent} min={0} max={100} aria-label={label} />}
             {value.count > 0 && <span className="ui-hint">{summary(value)}</span>}
+            {/* Excluded from rating (§7.57): out of the score and its count, said under the overall one. */}
+            {main && detail.excluded > 0 && <span className="ui-hint">{t('appraisal_excluded').replace('{count}', num(detail.excluded))}</span>}
             {unrated(waiting)}
         </div>
     )
@@ -49,7 +51,9 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
                 <h3 className="ui-doc-group-title">{t('appraisal_recent')}</h3>
                 <Rows label={t('appraisal_recent')}>
                     {detail.recent.map(row => <Row key={row.id} title={<bdi>{row.title}</bdi>}
-                        end={row.points === null
+                        end={row.excluded
+                            ? <StatusBadge tone="neutral">{t('rating_excluded_badge')} · {num(0)} {t('rating_excluded_of')}</StatusBadge>
+                            : row.points === null
                             ? <StatusBadge tone="waiting">{t('appraisal_not_rated')}</StatusBadge>
                             : <strong>{t('appraisal_out_of_ten').replace('{score}', num(row.points)).replace('{max}', num(10))}</strong>} />)}
                 </Rows>

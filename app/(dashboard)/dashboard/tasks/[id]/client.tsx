@@ -22,7 +22,7 @@ import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { listenForEmergencySave } from '@/lib/emergency-save'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
-import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
+import { countsAsHandIn, latestHandIns, requiredAssigneeIds } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
 import { hasPaidTaskCosts, mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
@@ -45,6 +45,7 @@ import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/lib/deadline-extension'
 import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
+import { RATING_ANCHOR } from '@/lib/notice-target'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -919,7 +920,10 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
             <WorkHandInProgress people={task.assignees} saved={task.assigneeHandIns} status={task.status} />
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
-            <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+            {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, ratingCard). */}
+            <div id={`${RATING_ANCHOR}${task.id}`} className="ui-rating-anchor">
+                <WorkRating kind="TASK" workId={task.id} people={task.assignees ?? []} page={rating} handedIn={{ at: task.handedInAt ?? null, deadline: task.deadline }} />
+            </div>
 
             {/* Someone it's for was deleted: whoever transfers tasks moves it on. */}
             {deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && (
@@ -1070,6 +1074,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                             onSubmitRequest={handleUploadRequest}
                             loadingType={loadingType}
                             locked={locked}
+                            shared={requiredAssigneeIds(task.assignees ?? []).length > 1}
                         />
                     )}
 

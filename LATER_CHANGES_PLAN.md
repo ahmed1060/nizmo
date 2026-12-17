@@ -1940,7 +1940,8 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
   before it's sent.
 - **Rate later:** the card stays at the top of the task, a reminder comes
   the next morning, and Home shows a "Waiting for your rating" count, with
-  a filter on Tasks.
+  a filter on Tasks. (Rate later itself was removed in §7.56; the count
+  and the filter stay.)
 - **What employees see,** a company setting: their points only, or their
   points with the tags and the note.
 - **Work already approved or paid** when this ships finishes the old way,
@@ -4789,6 +4790,82 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
+### 7.55 Requests and Task requests in the side bar (Approved, 14 December)
+
+The owner asked on 14 December for Task requests to sit under Requests in
+the side bar, as one list with the filters the other pages have, with the
+weekday beside each date, and for whoever may review a task request to be
+told it's waiting. The mockup is page 7LNsohnhmyYtoRLwpaTMjz.
+
+- **Side bar.** Requests folds open. Folded, it shows the two counts added
+  up. Open, it shows Requests, with its own count (what waits under To
+  review), and Task requests, with its own (what waits for a review the
+  person may give, and approved requests ready for a task they may make).
+  It's open on either page, and Task requests is the page chosen on its own
+  address, not Requests. Task requests shows for whoever may ask, review or
+  make tasks, in a company with Tasks. `/api/requests/waiting` answers both
+  counts.
+- **Task requests page.** One list, newest first, with a badge for where
+  each stands. A filter bar like the other pages': search by title, client
+  or who asked, status (all by default, with the waiting and ready counts),
+  and the days it was sent between, as the company's calendar has them.
+- **Weekday.** Each task request's date, and the dates on the Requests page
+  and in a request's details, show their weekday ("Mon, 7 Dec 2026",
+  «الاثنين، ٧ ديسمبر ٢٠٢٦»). Other pages keep theirs as they are for now.
+- **Notice.** Sending a task request tells the company's reviewers and the
+  asker's team leader, where their role reviews a team's, as an ordinary
+  request does (`TASK_REQUEST_NEW`, opening the request). Not the asker.
+
+### 7.56 No Rate later on the rating card (Decided, 14 December)
+
+The owner asked, on 14 December, for the «التقييم لاحقًا» (Rate later)
+button to go from the rating card at the top of a task's or an
+obligation's page.
+
+- **The card** has Send ratings only, for whoever may rate it, the Super
+  Admin as before. Work left unrated stays Awaiting rating, with the card
+  at the top of its page and in the Waiting for your rating count, until
+  it's rated.
+- **Gone with it:** the Rate later note with Rate now, the two
+  `rating/later` routes, `RatingService.later`, the page's `mayDefer` and
+  `later`, the `RATING_LATER_NOT_OFFERED` refusal, and the four
+  translations used only there.
+- **Kept:** the `RatingLater` table and the morning cron. Rows asked for
+  before this shipped still get their one reminder the next morning and are
+  then removed; rating, reverting or deleting the work removes them too.
+  Once none are left, the table and the cron can be dropped in their own
+  change with a migration.
+- **Not touched:** the company's Rating optional settings (§7.36).
+
+### 7.57 Excluding someone's work from rating (Approved, 14 December)
+
+The owner approved the mockup "Nizmo: استبعاد التقييم" on 14 December, after
+its reason field and its Rate later button were taken out, and asked for it
+to be built.
+
+- **On the rating card.** Under each person's scale there's an Exclude rating
+  button, with a line saying it's for work that shouldn't count for them.
+  Pressed, their score reads 0 / 0 with an Excluded badge, the 1 to 10 scale
+  is greyed out and can't be used, tags and the note are hidden, and the line
+  says it's recorded as 0 of 0 and doesn't count in their performance. The
+  same button then reads Undo exclusion and puts the scale back, empty. There
+  is no reason field. An excluded person counts as rated for Save ratings.
+- **Kept.** `WorkRating.excluded` (migration
+  `20270328000000_work_rating_excluded`). An excluded rating is kept as 0
+  points with no tags and no note; the table's checks allow 0 only when
+  excluded, and nothing else with it. Nothing is added to the person's
+  points.
+- **Shown after.** The work's page shows the person at 0 / 0 with a hatched
+  bar, the Excluded badge, "Doesn't count in [name]'s performance." and who
+  excluded it and when. The person is told their work was excluded from
+  rating and doesn't count in their performance.
+- **Performance.** Excluded ratings are left out of the appraisal score, the
+  month on Home, the employees list sorted by performance and Home's top 3,
+  both from the points and from the count. The appraisal card says how many
+  were excluded, and the latest work lists one as "Rating excluded · 0 / 0".
+- **Not changed.** The company's "Rating is optional" setting, and the Tasks
+  list, which shows no scores.
+
 ### 7.58 A code in six boxes (Approved, 14 December)
 
 The owner approved the mockup on 14 December (canvas
@@ -4816,6 +4893,56 @@ BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
 - **Not changed.** What's checked, what's sent and what the server answers.
   Remember this device, Email me a code instead and the other ways on stay
   where they were.
+
+### 7.59 Roles and access out of the app, and the side bar's foot (Decided, 14 December)
+
+The owner sets each client company's roles with it when the contract
+starts, and anything after that comes to the owner by mail or phone, so
+nobody used Roles and access. On 14 December the owner chose to take it out
+of the app altogether, and picked the side bar mock-up's E for the foot.
+The same day, on a call, the owner widened it: every way of asking for a
+role, or reviewing who holds what, goes too, with its tables. Whoever
+holds Assign roles sets a role directly, so the asking was a step nobody
+needed.
+
+- **What went.**
+  - The company's Roles and access page (`/dashboard/roles-and-access`)
+    and its side bar item, with `lib/roles-and-access.ts`.
+  - Access reviews (§6.14 of `ROLES_PLAN.md`): the Super Admin's page and
+    side bar item, the company's switch on the roles card, its routes,
+    its daily job, its service and the notice to the company.
+  - Role change requests (§6.9): the Super Admin's page and side bar item,
+    its routes, its service and its notices.
+  - Asking for a role from an employee's profile, or when adding an
+    employee (§6.12): the button and its dialog, the "role" kind on the
+    Requests page, its routes, its daily reminder, its service and its
+    notices. Adding an employee no longer offers a role to whoever can't
+    give one.
+  - The permissions Ask for a role (`employees.request_role`) and Answer
+    access reviews (`employees.review_access`), retired in
+    `lib/permissions/catalogue.ts` with their codes (10 and 95) never
+    reused.
+  - Their words in both languages.
+- **The database.** `20270330000000_access_reviews_removed` takes both
+  permissions off every role (each role that lost one reloads) and every
+  template, deletes the eight kinds of notice these features sent and
+  their two jobs' heartbeats, then drops `AccessReview`,
+  `AccessReviewLine`, `RoleChangeRequest` and `RoleRequest`, the company's
+  three access review fields, and their four types. What they held is
+  gone, as the owner chose. Run again, it changes nothing. A preview runs
+  it on "nizmo dev", which every preview shares, so after this preview the
+  others there lose these tables too; production gets it on merge.
+- **What stayed.** Who may do what is decided as before: the permissions
+  engine, the checks on every route and page, setting a role directly
+  with Assign roles (acting roles included), role templates, the Super
+  Admins and Who can pages, and the Requests page with its other kinds.
+- **Old links.** The Role requests page's old address and its Changes and
+  Reviews tabs open the home page. A notice that named Roles and access
+  is a row with nowhere to go on the bell's panel, rather than a page
+  that isn't there.
+- **The foot (E).** Settings folds open on Company settings and Saved
+  lists; About Nizmo, under it, holds What's new, the privacy policy and
+  the terms, with the version at its end (`DESIGN.md` §5.1).
 
 ### 7.60 Password rules and the first sign-in (Approved, 15 December)
 
@@ -6226,8 +6353,12 @@ JS3QuNtiHwaKyjMwCpGTzd).
 - **2026-12-12:** §7.37 approved for tasks and obligations in Pending confirmation: return with a reason, and with a new future deadline when the current one has arrived or passed.
 - **2026-12-14:** §7.54 decided (the owner, on a call): backups move to an encrypted Drive mirror that downloads only changed files, with daily changes kept 7 days, the newest 4 weekly, 3 monthly and 3 manual full copies made inside Drive, and a restore that rebuilds the bucket for the chosen date. The backup workflow is disabled until the Supabase quota resets on 22 December.
 - **2026-12-14:** §7.52 follow-up after reviewing #538 (the owner asked, on a call): a transfer by one of a task's people records only their hand-in, and the task waits for the others; Edit task comes back to the header while a resubmission round is open.
+- **2026-12-14:** §7.52 and §7.53 screens built to the owner's approved mockup (the owner said go on the timeline): Submission progress gets its count beside the title, a bar, each person's note and the reason and day a resubmission was asked (kept on the resubmission event as askedAt and reason); Request resubmission says when each person submitted, lists those already asked, ticked and fixed, names who is asked on its button and under the reason, and says when the deadline has passed; a task or obligation shared by several people asks each for Hand in your part; an opened nested task sits on the page colour with its cards flat. The nested tasks page and the Tasks list keep today's outline, as the owner asked.
 - **2026-12-14:** §7.31 No connection bar replaced by a badge in the top bar, as the owner asked and approved: light red offline, green for 3 seconds when back, an icon in each state, and buttons that need the internet greyed out offline.
 - **2026-12-14:** the mockup review after the plan, second area of canvas KwRyaaZ6ZfZ7yeWRRX5TAf (approved 12 Dec, the owner confirmed on a call 14 Dec): Client expenses on the Costs page get the mockup's three totals (pending approval; posted, not on a statement yet; on statements issued this year), a status filter, Approve client charge on each pending row, the newest correction and its reason under what it was for, a link to the issued statement by its number, and no " · " in the approve and correct dialog. Issuing stays on the client's statement page, with its charges, as built.
 - **2026-12-14:** §7.50 built to the approved mockup: the Task requests list filtered by state with counts, cards with who asked, when, the client and the money, the review page's layout, the asker's own requests under the form, and closing an approved request as Not created with a reason.
+- **2026-12-14:** §7.50 follow-up (the owner asked, on a call): Fees and Expected cost start empty in Create task and in the task request form, the asker's and the reviewer's, with 0 only as a grey placeholder, so a number is typed without clearing a 0. A request keeps an empty amount empty while it waits and if it's rejected; a real 0 is written when it's approved, and when a task is created with the box left empty. Editing a task still doesn't change either amount.
+- **2026-12-14:** §7.56 decided (the owner asked on the timeline): Rate later goes from the rating card, so work left unrated stays Awaiting rating until it's rated. Reminders already asked for are still sent once; the Rating optional setting is unchanged.
+- **2026-12-14:** §7.57 built to the approved mockup: Exclude rating on each person on the rating card, kept as 0 of 0 with no reason, left out of their performance, with Undo exclusion before saving.
 - **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.
 - **2026-12-15:** §7.60, password rules and the first sign-in, built on the owner's approval: the rules wherever a person chooses their own password, the list under it, the email before the password at the first sign-in, Change password in Security settings, and everyone asked once.

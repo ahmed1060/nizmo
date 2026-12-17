@@ -37,6 +37,15 @@ export function dayText(value: string, locale: Lang): string {
 }
 
 /**
+ * "Mon, 7 Dec 2026", «الاثنين، ٧ ديسمبر ٢٠٢٦»: a day with its weekday, so a
+ * reviewer sees which day of the week it is without counting (§7.55).
+ */
+export function dayWithWeekday(value: string, locale: Lang): string {
+    const iso = dayIso(value)
+    return iso ? new Intl.DateTimeFormat(intl(locale), { weekday: locale === "ar" ? "long" : "short", day: "numeric", month: "short", year: "numeric" }).format(calendarDay(iso)) : value
+}
+
+/**
  * A range as Intl joins it ("6–10 Nov 2026", "28 Oct – 3 Nov 2026"), a range
  * of one day as that day, and one with an end only as From or Until that day.
  * An end that names no day counts as none. Null with neither end, for the

@@ -113,9 +113,8 @@ export const PERMISSIONS = {
     "employees.delete":         { code: 6, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"], highRisk: CANNOT_BE_UNDONE },
     "employees.reset_password": { code: 7, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
     "employees.assign_team":    { code: 8, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
-    // Nobody changes, or asks for, their own role (§4.2, rules 1 and 6).
+    // Nobody changes their own role (§4.2, rule 1).
     "employees.assign_role":    { code: 9, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"], notOnOwn: true },
-    "employees.request_role":   { code: 10, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"], notOnOwn: true },
     // Changing when someone's contract started (LATER_CHANGES_PLAN.md §7.2,
     // PR 425): their hiring and starting salary move with it, so their pay
     // does. Never one's own, as one's own pay isn't.
@@ -123,11 +122,7 @@ export const PERMISSIONS = {
     // Marking someone as an owner, or taking it off (LATER_CHANGES_PLAN.md §7.3, PR 426): from the month
     // marked, no payslip and no attendance days.
     "employees.set_owner": { code: 94, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"], notOnOwn: true, highRisk: "Affects pay" },
-    // Answering access reviews (LATER_CHANGES_PLAN.md §7.15, PR 439; ROLES_PLAN.md §6.14): the company's
-    // reviews, a line confirmed or a change asked for, and being told when one opens. It was Assign roles'.
-    // Nobody answers their own line, which AccessReviewService.answer keeps.
     "employees.view_appraisal": { code: 110, module: "EMPLOYEES", scopes: TEAM_OR_COMPANY },
-    "employees.review_access": { code: 95, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
 
     // --- Profile requests and internal requests ---------------------------
     "profile_requests.review":  { code: 11, module: "PROFILE_REQUESTS", scopes: COMPANY, notOnOwn: true },
@@ -464,6 +459,8 @@ export type Permission = keyof typeof PERMISSIONS
  *
  * 16: employees.review_access (code 95, LATER_CHANGES_PLAN.md §7.15, PR 439),
  * which its own migration gives every role holding employees.assign_role.
+ * Retired with access reviews (§7.59): a token that still holds its code
+ * drops it when read (grants.ts, decodeGrants), so no raise.
  *
  * 17: locations.delete (code 96, LATER_CHANGES_PLAN.md §7.21, PR 450), which
  * its own migration gives every role holding locations.archive.
@@ -513,10 +510,16 @@ export const CATALOGUE_VERSION = 31
  * The nine split by what they do (LATER_CHANGES_PLAN.md §2): retired in PR
  * 386, once the grant for companies already there (PR 385) wrote their parts
  * in every role and template.
+ *
+ * Request role changes (employees.request_role) and answer access reviews
+ * (employees.review_access): retired with role requests and access reviews
+ * (LATER_CHANGES_PLAN.md §7.59), its migration taking them off every role
+ * and template. Roles are given directly, with employees.assign_role.
  */
 export const RETIRED = {
     "obligations.manage": 24, "clients.manage": 30, "salary_adjustments.manage": 37, "settlements.manage": 43,
     "locations.add": 56, "locations.manage": 57, "lists.manage": 59, "charges.manage": 61, "client_accounts.manage": 70,
+    "employees.request_role": 10, "employees.review_access": 95,
 } as const
 
 export type RetiredPermission = keyof typeof RETIRED

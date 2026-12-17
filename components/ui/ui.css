@@ -49,7 +49,6 @@
 .ui-notice,
 .ui-toast-close,
 .ui-camera-close,
-.ui-side-legal a,
 .ui-legal-brand,
 .ui-legal-foot a {
   touch-action: manipulation;
@@ -6168,6 +6167,8 @@ a.ui-donut-row:focus-visible {
   border-inline-end: 1px solid var(--rule);
   color: var(--ink);
   font-family: var(--font-ui);
+  /* Over the page, for About Nizmo's menu, which opens beside it (§7.59). */
+  z-index: 45;
 }
 .ui-side-scrim {
   display: none;
@@ -6279,6 +6280,40 @@ a.ui-donut-row:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* Requests, folding open to show Requests and Task requests under it
+   (LATER_CHANGES_PLAN.md §7.55): a button drawn as an item, its caret
+   turning as it opens, and the two items set in under it. */
+.ui-side-folder-head {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ui-side-folder-head[data-here="true"] {
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+.ui-side-caret {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: transform 150ms ease-out;
+}
+.ui-side-count + .ui-side-caret {
+  margin-inline-start: 0;
+}
+.ui-side-folder-head[aria-expanded="true"] .ui-side-caret {
+  transform: rotate(180deg);
+}
+.ui-side-sub {
+  padding-inline-start: var(--space-4);
+}
+.ui-side-sub[hidden] {
+  display: none;
+}
 /* How many wait on this person under To review, at the end of Requests in
    the side bar (DESIGN.md §5.1). Its digits are heard with the item's name
    instead, so it's hidden from screen readers. The tab count's size
@@ -6301,26 +6336,79 @@ a.ui-donut-row:focus-visible {
   white-space: nowrap;
 }
 
-/* The privacy policy and the terms, side by side, each 24px tall. */
-.ui-side-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  margin: 0;
-  padding: var(--space-2) var(--space-3) 0;
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+/* Settings, at the foot: folds open on Company settings and Saved lists
+   (the side bar mock-up's E; LATER_CHANGES_PLAN.md §7.59). A button drawn as
+   an item, with a caret that turns as it opens. */
+.ui-side-fold {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-.ui-side-legal a {
-  padding-block: var(--space-1);
+.ui-side-fold[aria-expanded="true"] .ui-side-caret {
+  transform: rotate(180deg);
+}
+.ui-side-fold-items {
+  margin-inline-start: 21px;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--rule);
+}
+.ui-side-fold-items[hidden] {
+  display: none;
+}
+.ui-side-fold-items .ui-side-item {
+  min-block-size: 34px;
+}
+
+/* About Nizmo, at the very bottom (§7.59): quiet, with the version at its
+   end; its menu opens beside the side bar, over the page. */
+.ui-side-about {
+  position: relative;
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+.ui-side-about-ruled {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-side-about-button {
+  inline-size: 100%;
+  border: 0;
+  background: none;
   color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
 }
-.ui-side-legal a:hover {
+.ui-side-about-button:hover,
+.ui-side-about-button[aria-expanded="true"] {
+  background: var(--brand-tint);
   color: var(--ink-2);
 }
-.ui-side-legal a:focus-visible {
-  outline: 2px solid var(--brand-text);
-  outline-offset: 2px;
+.ui-side-about-version {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ui-side-about-menu {
+  position: absolute;
+  inset-block-end: 0;
+  /* Past the side bar's padding and its edge, with a gap. */
+  inset-inline-start: calc(100% + var(--space-3) + 9px);
+  z-index: 60;
+  box-sizing: border-box;
+  min-inline-size: 220px;
+  padding: var(--space-1);
+  background: var(--panel-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+  box-shadow: var(--elev-2);
 }
 
 @media (max-width: 1023px) {
@@ -6397,18 +6485,30 @@ a.ui-donut-row:focus-visible {
     inline-size: 20px;
     block-size: 20px;
   }
-  .ui-side-legal {
-    font-size: var(--text-sm);
-    line-height: var(--leading-md);
+  .ui-side-fold-items .ui-side-item {
+    min-block-size: 44px;
   }
-  .ui-side-legal a {
-    padding-block: var(--space-3);
+  .ui-side-about-button {
+    font-size: var(--text-md);
+  }
+  /* Inside the drawer, over the button: there's no room beside it. */
+  .ui-side-about-menu {
+    inset-block-end: calc(100% + var(--space-1));
+    inset-inline: 0;
+    min-inline-size: 0;
+  }
+  .ui-side-about-menu .ui-menu-item {
+    min-height: 44px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-side-bar,
   .ui-side-bar[data-open="true"] {
+    transition: none;
+  }
+  /* The carets of Requests and Settings turn at once (§7.55, §7.59). */
+  .ui-side-caret {
     transition: none;
   }
 }
@@ -8282,6 +8382,19 @@ a.ui-notice:focus-visible {
 }
 /* end of status counts */
 
+/* The rating's cards, wrapped so a rating notice opens the page on them
+   (lib/notice-target.ts, RATING_CARD): stacked as the page stacks its own,
+   and no gap of its own when there's nothing to show. */
+.ui-rating-anchor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+.ui-rating-anchor:empty {
+  display: none;
+}
+
 /* ── Rating finished work (§5.5) ──
    Each person on it, one under the other: the scale's ten radio buttons in
    a row, those up to the points picked filled, the ends named under it; then
@@ -8429,7 +8542,7 @@ a.ui-notice:focus-visible {
     min-block-size: 44px;
   }
 }
-/* How many are rated on the start side, Rate later and Send on the end. */
+/* How many are rated on the start side, Send on the end. */
 .ui-rating-actions {
   display: flex;
   flex-wrap: wrap;
@@ -8477,6 +8590,38 @@ a.ui-notice:focus-visible {
 }
 .ui-rating-segments[data-small] > span {
   block-size: 6px;
+}
+/* Excluded from rating (§7.57): 0 of 0 muted, the scale locked and faded, a hatched bar once sent. */
+.ui-rating-score[data-excluded] {
+  gap: var(--space-2);
+}
+.ui-rating-score[data-excluded] .ui-rating-points {
+  color: var(--muted);
+}
+.ui-rating-scale[data-excluded] {
+  opacity: 0.35;
+}
+.ui-rating-scale[data-excluded] .ui-rating-step {
+  opacity: 1;
+}
+.ui-rating-exclude {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-rating-exclude .ui-btn[aria-pressed="true"] {
+  border-color: var(--ink-2);
+  background: var(--status-neutral-bg);
+  color: var(--ink);
+}
+.ui-rating-segments-excluded {
+  display: inline-block;
+  inline-size: min(100%, 200px);
+  block-size: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, var(--status-neutral-bg) 0 6px, var(--panel) 6px 10px);
 }
 /* end of rating finished work */
 
@@ -8599,9 +8744,6 @@ a.ui-notice:focus-visible {
 .ui-version {
   position: relative;
   display: inline-flex;
-}
-.ui-side-version {
-  padding: 0 var(--space-3) var(--space-2);
 }
 .ui-signin-version {
   flex-basis: 100%;
@@ -8817,6 +8959,39 @@ a.ui-notice:focus-visible {
   gap: var(--space-3);
   padding: var(--card-pad-block) var(--card-pad-inline);
   border-block-start: 1px solid var(--rule);
+  /* An opened task sits on the page's own colour, its cards flat on it, so
+     it reads as inside the section (approved mockup, PR for §7.53). */
+  background: var(--page);
+  border-end-start-radius: var(--radius-panel);
+  border-end-end-radius: var(--radius-panel);
+}
+.ui-nested-task-body .ui-panel {
+  box-shadow: none;
+}
+
+/* How many of a task's people have handed in (§7.52 follow-up): a native
+   progress bar, a thin track with the brand fill from the start side. */
+.ui-progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--status-neutral-bg);
+  overflow: hidden;
+  appearance: none;
+}
+.ui-progress::-webkit-progress-bar {
+  background: var(--status-neutral-bg);
+  border-radius: 999px;
+}
+.ui-progress::-webkit-progress-value {
+  background: var(--brand);
+  border-radius: 999px;
+}
+.ui-progress::-moz-progress-bar {
+  background: var(--brand);
+  border-radius: 999px;
 }
 
 /* A nested task group is one list item on phones and in the table. */

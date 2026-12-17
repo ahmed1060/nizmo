@@ -6,6 +6,9 @@ type HandInEvent = {
     late?: true
     note?: string
     assigneeName?: string
+    /** On a resubmission: when it was asked for and what needs fixing (§7.52 follow-up). */
+    askedAt?: string
+    reason?: string
 }
 
 export function handInHistory(saved: unknown): HandInEvent[] {
@@ -57,7 +60,7 @@ export function resubmissionCandidates(work: { status: string; assigneeHandIns?:
         && (work.status !== "IN_PROGRESS" || countsAsHandIn(latest.get(person.id)))).map(person => person.id)
 }
 
-export function reopenAssigneeHandIns(saved: unknown, assigneeIds: string[], selected: string[], alreadyInProgress: boolean) {
+export function reopenAssigneeHandIns(saved: unknown, assigneeIds: string[], selected: string[], alreadyInProgress: boolean, asked?: { at: Date; reason: string }) {
     const history = handInHistory(saved)
     if (!alreadyInProgress) {
         const latest = latestHandIns(history)
@@ -69,7 +72,10 @@ export function reopenAssigneeHandIns(saved: unknown, assigneeIds: string[], sel
             }
         }
     }
-    return [...history, ...selected.map((assigneeId): HandInEvent => ({ assigneeId, submittedAt: null, resubmission: true }))]
+    return [...history, ...selected.map((assigneeId): HandInEvent => ({
+        assigneeId, submittedAt: null, resubmission: true,
+        ...(asked && { askedAt: asked.at.toISOString(), reason: asked.reason }),
+    }))]
 }
 
 export function reassignedHandIns(saved: unknown, before: string[], after: string[], status: string, now: Date) {

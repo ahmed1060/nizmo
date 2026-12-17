@@ -114,12 +114,11 @@ describe("the audit log's labels", () => {
         // A floor, so a change to how the code is read that finds nothing fails here.
         expect(actions.size).toBeGreaterThan(100)
         expect(entities.size).toBeGreaterThan(20)
-        expect(actions).toContain("CONFIGURE_ACCESS_REVIEW")
         expect(actions).toContain("REVERSE_SALARY_ADJUSTMENT")
         expect(entities).toContain("ROLE_TEMPLATE")
         expect(details.size).toBeGreaterThan(100)
         expect(details).toContain("separationOfDuties")
-        expect(enumValues()).toContain("CHANGE_REQUESTED")
+        expect(enumValues()).toContain("CRITICAL")
     })
 
     it("names every action in both languages", () => {

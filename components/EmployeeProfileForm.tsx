@@ -1,6 +1,5 @@
 'use client'
 import { useState, useEffect, useEffectEvent, useRef, type FormEvent } from 'react'
-import useSWR from 'swr'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useToast } from '@/context/ToastContext'
@@ -20,8 +19,7 @@ import { ProfilePhoto } from '@/components/profile/ProfilePhoto'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { ConfirmPasswordDialog, TemporaryPasswordDialog } from '@/components/profile/PasswordDialogs'
 import { ProfileForm, type ProfileValues } from '@/components/profile/ProfileForm'
-import { RoleFields, type WaitingRole } from '@/components/profile/RoleFields'
-import { RoleRequestDialog, type AskRefusal } from '@/components/profile/RoleRequestDialog'
+import { RoleFields } from '@/components/profile/RoleFields'
 import { WhatsAppCard } from '@/components/profile/WhatsAppCard'
 import PersonDeductionsCard from '@/components/profile/PersonDeductionsCard'
 import SalaryAdvancesCard from '@/components/profile/SalaryAdvancesCard'
@@ -38,7 +36,7 @@ import { askedNameRefused, dayAfter, PROFILE_FIELDS, profileErrors, refusedField
 import { ownPasswordRefusal, resetRefusal } from '@/lib/profile-password'
 import AppraisalCard from '@/components/appraisal/AppraisalCard'
 import type { AppraisalProfile } from '@/lib/appraisal'
-import { fetcher, fetchRetrying } from '@/lib/swr-fetcher'
+import { fetchRetrying } from '@/lib/swr-fetcher'
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
 
 type EmployeeProfileFormProps = {
@@ -139,12 +137,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     const [ownerSince, setOwnerSince] = useState<string | null>(null)
     const [settingOwner, setSettingOwner] = useState(false)
     const [appraisal, setAppraisal] = useState<{ userId: string; profile: AppraisalProfile } | null>(null)
-    // Asking for another role, from their details (RoleRequestDialog).
-    const [asking, setAsking] = useState(false)
-    // Told by the server a change already waits for them, though it isn't in
-    // the list whoever may only ask is given, which holds their own requests:
-    // remembered, so nothing more is asked, and the rest still saves.
-    const [askedElsewhere, setAskedElsewhere] = useState(false)
     // Bumped after ending or reinstating a contract, so the profile reloads and
     // shows the new status (and the button its opposite action). The view has
     // no save that would otherwise bring it up to date.
@@ -405,20 +397,15 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     const settles = userRole === 'SUPER_ADMIN'
         ? hasModule(resolveBundles(companies.find(c => c.id === companyId)?.package), 'PAYROLL')
         : features.has('PAYROLL')
-    // The roles to pick from, where a role is picked: the form, or asking
-    // from their details (lib/useAssignableRoles.ts). Their details alone
-    // don't need them.
-    const picksRole = !!access.changeRole && (!seeing || access.changeRole === 'ask')
+    // The roles to pick from, where a role is picked: the form
+    // (lib/useAssignableRoles.ts). Their details alone don't need them.
+    const picksRole = !!access.changeRole && !seeing
     const roles = useAssignableRoles(companyId, picksRole)
-    // A change of their role waiting for approval, for whoever may only ask:
-    // the field and their details say so, and nothing more is asked meanwhile.
-    const { data: waitingData, mutate: mutateWaiting } = useSWR(access.changeRole === 'ask' ? `/api/role-requests?userId=${encodeURIComponent(userId)}&status=PENDING` : null, fetcher)
-    const waitingRole: WaitingRole | null = waitingData?.data?.[0] ?? null
     // Only a different role is a change, and none is asked for while one
     // waits: one picked before it was known to wait isn't sent.
     // A changed salary asks which payroll it's for, this month's or next month's (PR 437).
     const salaryMoved = access.changeSalary && salaryChanged(salary, savedSalary)
-    const roleChange = !!access.changeRole && !(access.changeRole === 'ask' && (waitingRole || askedElsewhere)) && !!roleId && roleId !== currentRole?.id
+    const roleChange = !!access.changeRole && !!roleId && roleId !== currentRole?.id
     const digits = locale === 'ar' ? 'ar-EG' : 'en-GB'
     // Until when they're acting in their role, as their details and the form's role field say it.
     const actingNote = acting ? t('acting_now').replace('{date}', new Date(acting.until).toLocaleDateString(digits, { day: 'numeric', month: 'long', year: 'numeric' })).replace('{role}', roleLabel(acting.returnTo, t)) : null
@@ -485,38 +472,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     }
 
     /**
-     * Asking for their role to be changed, by whoever may only ask
-     * (ROLES_PLAN.md §6.12): from the form, as it's saved, or from their
-     * details. Hands back what's wrong, under the role or its date where it's
-     * about them, or null once it's asked.
-     */
-    const askForRole = async (asked: { roleId: string; actingUntil: string }): Promise<AskRefusal | null> => {
-        try {
-            const res = await fetch('/api/role-requests', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId, roleId: asked.roleId, actingUntil: asked.actingUntil || undefined }),
-            })
-            if (res.ok) {
-                showToast(t('role_requests_sent'), 'success')
-                await mutateWaiting()
-                return null
-            }
-            const text = await res.text()
-            // Refused, what waits is asked again: a change asked for meanwhile,
-            // as from another tab, is what the field shows then.
-            void mutateWaiting()
-            let answer: { error?: string; code?: string } | null = null
-            try { answer = JSON.parse(text) } catch { /* not JSON: said as it came */ }
-            if (answer?.code === 'ALREADY_PENDING') setAskedElsewhere(true)
-            const refused = refusedField(answer)
-            return refused ? { field: refused.field, message: t(refused.key) } : { message: apiErrorText(text, t('error_generic')) }
-        } catch {
-            return { message: t('error_generic') }
-        }
-    }
-
-    /**
      * `reassignTo` is the answer to "where does their team go", and is only
      * ever passed on the retry that follows the modal. undefined means nobody
      * has answered, which is what makes the first attempt get refused — the
@@ -529,26 +484,10 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     const executeSubmit = async (reassignTo?: string | null): Promise<string | null> => {
         setSaving(true)
         setFormError(null)
-        // Given in the save, by whoever may give it; asked for, it's sent first.
+        // Given in the save, by whoever may give it.
         const roleGiven = access.changeRole === 'assign' && roleChange
 
         try {
-            // Whoever may only ask asks for the role picked before the rest is
-            // saved: refused, nothing is, and what's wrong is said under the
-            // role or its date.
-            if (access.changeRole === 'ask' && roleChange) {
-                const problem = await askForRole({ roleId, actingUntil: actingDate })
-                if (problem) {
-                    if (problem.field) wrongAt({ [problem.field]: problem.message })
-                    else setFormError(problem.message)
-                    setSaving(false)
-                    return null
-                }
-                // Asked for: they keep their role until it's approved, as the field says now.
-                setRoleId(currentRole?.id ?? '')
-                setActingDate('')
-            }
-
             // One's own name, on an employee's or a team leader's footing, is
             // asked for (access.nameByRequest), in both languages (PR 404), and
             // the rest saved as usual.
@@ -752,10 +691,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     // Its own dialog too, as it moves their pay.
                     onChangeContractStart={() => setChangingStart(true)}
                     onSetOwner={() => setSettingOwner(true)}
-                    // Whoever may only ask for a role asks from here too, beside
-                    // it (ROLES_PLAN.md §6.12): the form isn't everyone's who
-                    // may ask.
-                    roleAsk={access.changeRole === 'ask' ? { waiting: waitingRole, blocked: askedElsewhere, onAsk: () => setAsking(true) } : undefined}
                 />
                 {appraisal?.userId === userId && <AppraisalCard key={userId} profile={appraisal.profile} />}
                 {/* What's taken from their pay, wherever their salary is shown
@@ -764,20 +699,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 {/* Their salary advances, what's paid back and what's left, where
                     their salary is shown too (LATER_CHANGES_PLAN.md §7.5, step 4). */}
                 {access.salary && <SalaryAdvancesCard userId={userId} />}
-                {asking && (
-                    <RoleRequestDialog
-                        name={name}
-                        roles={roles}
-                        current={currentRole}
-                        actingFrom={tomorrow}
-                        onCancel={() => setAsking(false)}
-                        onSend={async asked => {
-                            const problem = await askForRole(asked)
-                            if (!problem) setAsking(false)
-                            return problem
-                        }}
-                    />
-                )}
                 {showEndContract && (
                     <EndContractDialog
                         userId={userId}
@@ -871,8 +792,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                             onActingUntil={date => { setActingDate(date); setChanged(true); setFieldErrors(errors => ({ ...errors, actingUntil: undefined })) }}
                             actingFrom={tomorrow}
                             acting={actingNote}
-                            waiting={waitingRole}
-                            blocked={askedElsewhere}
                             errors={{ roleId: fieldErrors.roleId, actingUntil: fieldErrors.actingUntil }}
                             busy={saving}
                         />

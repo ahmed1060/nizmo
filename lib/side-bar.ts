@@ -16,10 +16,10 @@ import type { TranslationKey } from './translations'
 
 /** One of the app's own pages, which a company can't rename, unlike its modules (lib/modules.ts). */
 type PageKey =
-    | 'checkIn' | 'owners' | 'attendance' | 'myAttendance' | 'rolesAndAccess' | 'payroll' | 'myPayslips' | 'myCashAdvance' | 'companySettings' | 'savedLists'
+    | 'checkIn' | 'taskRequests' | 'owners' | 'attendance' | 'myAttendance' | 'payroll' | 'myPayslips' | 'myCashAdvance' | 'companySettings' | 'savedLists'
     | 'companies' | 'packages' | 'allUsers'
     | 'roleTemplates' | 'policyTemplates' | 'publicHolidays' | 'terminalBrands' | 'clientMessages'
-    | 'superAdmins' | 'roleChanges' | 'accessReviews' | 'whoCan'
+    | 'superAdmins' | 'whoCan'
     | 'checkIns' | 'auditLogs' | 'systemHealth' | 'systemSettings'
 
 export type SideBarItemKey = ModuleKey | PageKey
@@ -27,14 +27,14 @@ export type SideBarItemKey = ModuleKey | PageKey
 /** The app's own pages: where each goes, and its name. Its icon is lib/side-bar-icons.ts's, as every item's is. */
 export const PAGES: Record<PageKey, { href: string; labelKey: TranslationKey }> = {
     checkIn: { href: '/dashboard/check-in', labelKey: 'ci_title' },
+    // Task requests, under Requests in the side bar, which folds open to show
+    // both (LATER_CHANGES_PLAN.md §7.55, mockup 7LNsohnhmyYtoRLwpaTMjz).
+    taskRequests: { href: '/dashboard/requests/task-requests', labelKey: 'task_requests' },
     // The company's owners, beside Employees, whose list they leave (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
     owners: { href: '/dashboard/owners', labelKey: 'owners_title' },
     attendance: { href: '/dashboard/attendance', labelKey: 'attendance_title' },
     // The same page, for someone who sees only their own punches on it.
     myAttendance: { href: '/dashboard/attendance', labelKey: 'my_attendance' },
-    // Asking the Super Admin to change a role, and access reviews: the Role
-    // requests page's other two tabs, once role requests moved to the Requests page (UI_PLAN.md §2.3, part 5b).
-    rolesAndAccess: { href: '/dashboard/roles-and-access', labelKey: 'roles_access_title' },
     payroll: { href: '/dashboard/payroll', labelKey: 'payroll' },
     myPayslips: { href: '/dashboard/documents', labelKey: 'my_payslips' },
     // Everyone's own cash advance (CLIENTS_PLAN.md §7.5).
@@ -53,8 +53,6 @@ export const PAGES: Record<PageKey, { href: string; labelKey: TranslationKey }> 
     // Nizmo's client messages on WhatsApp (CLIENT_PORTAL_PLAN.md §7.1, PR 347).
     clientMessages: { href: '/dashboard/client-messages', labelKey: 'cmsg_nav' },
     superAdmins: { href: '/dashboard/super-admins', labelKey: 'super_admins' },
-    roleChanges: { href: '/dashboard/role-change-requests', labelKey: 'role_changes_title' },
-    accessReviews: { href: '/dashboard/access-reviews', labelKey: 'access_review_title' },
     whoCan: { href: '/dashboard/who-can', labelKey: 'who_can_title' },
     checkIns: { href: '/dashboard/check-ins', labelKey: 'chk_title' },
     auditLogs: { href: '/dashboard/audit-logs', labelKey: 'audit_logs' },
@@ -75,18 +73,20 @@ export const COMPANY_GROUPS: readonly SideBarGroup[] = [
     { key: 'work', labelKey: 'nav_group_work', items: ['tasks', 'obligations'] },
     { key: 'clients', labelKey: 'nav_group_clients', items: ['clients', 'locations', 'records'] },
     // One Requests item: day off, name changes and role requests are kinds on its page (§2.3, part 5c).
-    { key: 'people', labelKey: 'nav_group_people', items: ['employees', 'owners', 'attendance', 'requests'] },
+    // Task requests sits under Requests, which folds open to show both (§7.55).
+    { key: 'people', labelKey: 'nav_group_people', items: ['employees', 'owners', 'attendance', 'requests', 'taskRequests'] },
     { key: 'money', labelKey: 'nav_group_money', items: ['costs', 'payroll'] },
     { key: 'me', labelKey: 'nav_group_me', items: ['myAttendance', 'myPayslips', 'myCashAdvance'] },
-    // Roles and access beside the company's settings: how the company is set up, not daily work (decided on 2026-10-31).
-    { key: 'bottom', labelKey: null, items: ['companySettings', 'rolesAndAccess', 'savedLists'] },
+    // How the company is set up, not daily work (decided on 2026-10-31). Roles and access was here
+    // until the owner took it out of the app on 2026-12-14 (LATER_CHANGES_PLAN.md §7.59).
+    { key: 'bottom', labelKey: null, items: ['companySettings', 'savedLists'] },
 ]
 
 /** The Super Admin's own pages (§2.2), after the company's. */
 export const SUPER_ADMIN_GROUPS: readonly SideBarGroup[] = [
     { key: 'customers', labelKey: 'nav_group_customers', items: ['companies', 'packages', 'allUsers'] },
     { key: 'templates', labelKey: 'nav_group_templates', items: ['roleTemplates', 'policyTemplates', 'publicHolidays', 'terminalBrands', 'clientMessages'] },
-    { key: 'access', labelKey: 'nav_group_access', items: ['superAdmins', 'roleChanges', 'accessReviews', 'whoCan'] },
+    { key: 'access', labelKey: 'nav_group_access', items: ['superAdmins', 'whoCan'] },
     { key: 'operations', labelKey: 'nav_group_operations', items: ['checkIns', 'auditLogs', 'systemHealth', 'systemSettings'] },
 ]
 
@@ -139,15 +139,16 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
     const seesOthersAttendance = v.can('attendance.view_team') || v.can('attendance.correct')
     switch (key) {
         case 'checkIn': return !v.superAdmin && v.checkIn
+        // For whoever asks for tasks, reviews what's asked, or makes the
+        // tasks, in a company with Tasks (§7.55); the Super Admin sees them all.
+        case 'taskRequests': return v.has('TASKS')
+            && (v.superAdmin || v.can('task_requests.create') || v.can('task_requests.approve') || v.can('tasks.create'))
         // For whoever sees the whole company's people: a team has no Admins,
         // and only an Admin is an owner (PR 429).
         case 'owners': return !!v.companyWide?.('employees.view')
         case 'attendance': return attendance && seesOthersAttendance
         // Not for an owner now: there's nothing there for them (PR 428).
         case 'myAttendance': return attendance && !seesOthersAttendance && !v.owner
-        // For whoever gives roles, as its two tabs were; the Super Admin answers both from their own pages.
-        // For whoever gives roles or answers access reviews, each tab for its own (PR 439).
-        case 'rolesAndAccess': return !v.superAdmin && (v.can('employees.assign_role') || v.can('employees.review_access'))
         // A Team Leader manages people, not pay.
         case 'payroll': return v.can('payroll.view')
         // The Super Admin is nobody's employee, and has no payslips.

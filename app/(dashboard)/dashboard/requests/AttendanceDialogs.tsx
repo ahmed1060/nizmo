@@ -19,9 +19,8 @@ import { Button, Choice, Dialog, DialogActions, Field, Select, TextArea, TextInp
  * and 4): asking for permission hours (part 3a) and reporting a missing
  * punch (part 3b), rejecting and withdrawing either, deciding overtime (part
  * 4a), check-in phones (part 4b) and flagged check-ins (part 4c), as the
- * Attendance page's Requests tab did; and deciding a name change (part 5a)
- * or a role request, or withdrawing one's own role request (part 5b); and
- * cancelling an approved mission (ATTENDANCE_PLAN.md §6.10, PR 285).
+ * Attendance page's Requests tab did; and deciding a name change (part 5a);
+ * and cancelling an approved mission (ATTENDANCE_PLAN.md §6.10, PR 285).
  */
 
 /** The attendance kinds, and each one's API (app/api/attendance). */
@@ -96,29 +95,26 @@ const REFUSED: Record<string, TranslationKey> = {
     PHONE_NOT_PENDING: 'requests_already_decided',
     PHONE_NOT_ACTIVE: 'requests_phone_not_active',
     CHECK_IN_NOT_FLAGGED: 'requests_already_decided',
-    // A role request's (lib/role-errors.ts): what the one deciding can do about it (part 5b).
     ALREADY_DECIDED: 'requests_already_decided',
     REASON_REQUIRED: 'requests_role_reason_required',
-    ROLE_EXCEEDS_YOURS: 'requests_role_exceeds',
-    FORBIDDEN_ROLE_ASSIGNMENT: 'requests_role_not_given',
-    ROLE_NOT_IN_COMPANY: 'requests_role_gone',
-    LEADER_HAS_REPORTS: 'requests_role_leads_team',
-    LAST_ADMIN: 'requests_role_last_admin',
-    OWNER_STAYS_ADMIN: 'requests_role_owner',
-    ADMIN_IS_SUPER_ADMINS: 'requests_role_admin_super',
-    ACTING_END_IN_PAST: 'requests_role_acting_ended',
 }
 
 const dateLocale = (locale: string) => locale === 'ar' ? 'ar-EG' : 'en-GB'
 const digits = (locale: string) => (n: number) => n.toLocaleString(dateLocale(locale))
 
-/** A permission's day, a calendar day: read as such wherever the screen is. */
-export function permissionDay(date: string, locale: string) {
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString(dateLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/**
+ * A permission's day, a calendar day: read as such wherever the screen is.
+ * With its weekday where a reviewer reads it, on the Requests page (§7.55).
+ */
+export function permissionDay(date: string, locale: string, weekday = false) {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString(dateLocale(locale), {
+        ...(weekday ? { weekday: locale === 'ar' ? 'long' as const : 'short' as const } : {}),
+        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    })
 }
 
 /** A wall-clock time, "2026-10-28T17:05": its day, as permissionDay, and its time, as clockText. */
-export const punchDay = (at: string, locale: string) => permissionDay(at.slice(0, 10), locale)
+export const punchDay = (at: string, locale: string, weekday = false) => permissionDay(at.slice(0, 10), locale, weekday)
 export const punchTime = (at: string, locale: string) => clockText(at.slice(11, 16), locale)
 
 /** A time of day, "16:00", as the language writes it. */
@@ -144,15 +140,6 @@ async function refusal(res: Response, fallback: TranslationKey): Promise<Transla
  */
 export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'overtime'>, approve: boolean, reason: string | null): Promise<TranslationKey | null> {
     try {
-        if (request.kind === 'role') {
-            // Approving gives the role, as choosing it on their profile would.
-            const res = await fetch(`/api/role-requests/${request.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: approve ? 'APPROVE' : 'REJECT', note: reason }),
-            })
-            return res.ok ? null : await refusal(res, 'error_generic')
-        }
         if (request.kind === 'salaryAdvance') {
             const res = await fetch(`/api/salary-advances/${request.id}`, {
                 method: 'PATCH',
@@ -210,7 +197,7 @@ export function RejectRequest({ request, question, placeholder, reasonRequired =
     /** What's being refused, in a sentence: whose, and which. */
     question: string
     placeholder: string
-    /** The server refuses it without one (RoleRequestService.decide). */
+    /** Whether it can't be rejected without a reason. */
     reasonRequired?: boolean
     /** What to say once it's rejected, where not the Requests page's own words. */
     done?: string
@@ -279,14 +266,8 @@ export function WithdrawAttendance({ request, title, hint, onClose, onWithdrawn 
 
     const withdraw = () => void action.run('withdraw', async () => {
         try {
-            const res = request.kind === 'role'
-                ? await fetch(`/api/role-requests/${request.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'CANCEL' }),
-                })
-                // A salary advance's own route (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449).
-                : request.kind === 'salaryAdvance'
+            // A salary advance's own route (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449).
+            const res = request.kind === 'salaryAdvance'
                     ? await fetch(`/api/salary-advances/${request.id}`, { method: 'DELETE' })
                     // A request for more time's own route (§7.34, 34b-1).
                     : request.kind === 'moreTime'

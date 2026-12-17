@@ -14,8 +14,9 @@ import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
 
 const session = { value: null as any }
 const deducted: { userId: string; amount: number }[] = []
+const told: { userId: string; type: string }[] = []
 // Shared by the Team Leader's report (emp-1) and someone on another team (emp-2).
-const TASK = { id: "task-1", companyId: "co-1", comments: [], assignees: [{ id: "emp-1", teamLeaderId: "tl-1" }, { id: "emp-2", teamLeaderId: "tl-2" }] }
+const TASK = { id: "task-1", title: "Task one", companyId: "co-1", comments: [], assignees: [{ id: "emp-1", teamLeaderId: "tl-1" }, { id: "emp-2", teamLeaderId: "tl-2" }] }
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.value }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -35,6 +36,7 @@ vi.mock("@/lib/prisma", () => {
         user: { findUnique: async () => null },
         rateLimit: { upsert: async () => ({ count: 1 }), findUnique: async () => null, create: async () => ({ count: 1 }), update: async () => ({ count: 1 }) },
         auditLog: { create: async () => ({}) },
+        notification: { create: async ({ data }: any) => { told.push({ userId: data.userId, type: data.type }); return data } },
         systemSettings: { findUnique: async () => null, findFirst: async () => null },
         // The company's high-risk confirmation (§6.15), on as it starts.
         company: { findUnique: async () => ({ confirmHighRisk: true }) },
@@ -53,6 +55,7 @@ const penalise = async (body: unknown) => {
 describe("a task's penalty", () => {
     beforeEach(() => {
         deducted.length = 0
+        told.length = 0
         session.value = { user: stepUpConfirmed(withGrants({ id: "admin-1", role: "ADMIN", companyId: "co-1" })) }
     })
 
@@ -60,11 +63,14 @@ describe("a task's penalty", () => {
         expect((await penalise({ userId: "someone-in-another-company", amount: 3 })).status).toBe(400)
         expect((await penalise({ userId: "colleague-not-on-task", amount: 3 })).status).toBe(400)
         expect(deducted).toEqual([])
+        expect(told).toEqual([])
     })
 
     it("falls on the task's own assignee", async () => {
         expect((await penalise({ userId: "emp-1", amount: 3 })).status).toBe(200)
         expect(deducted).toEqual([{ userId: "emp-1", amount: 3 }])
+        // And they're told, as with a deduction added by hand.
+        expect(told).toEqual([{ userId: "emp-1", type: "TASK_PENALTY" }])
     })
 
     it("refuses an amount out of range plainly, not as a server error", async () => {

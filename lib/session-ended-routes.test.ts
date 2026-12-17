@@ -87,7 +87,6 @@ describe("the pages", () => {
             "app/(dashboard)/dashboard/requests/task-requests/[id]/page.tsx",
             "app/(dashboard)/dashboard/requests/task-requests/new/page.tsx",
             "app/(dashboard)/dashboard/requests/task-requests/page.tsx",
-            "app/(dashboard)/dashboard/roles-and-access/page.tsx",
             "app/(dashboard)/layout.tsx",
             "app/(dashboard)/dashboard/obligations/[id]/edit/page.tsx",
         ].sort())
