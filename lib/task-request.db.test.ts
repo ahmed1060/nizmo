@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { encodeGrants, type Grants } from "./permissions/grants"
 import { resolveBundles, serializeAccess } from "./features/bundles"
-import { taskRequestDecision, taskRequestFields } from "./task-request-values"
+import { taskReferenceAmountText, taskReferenceAmountValue, taskRequestDecision, taskRequestFields } from "./task-request-values"
 
 const maintenanceUrl = process.env.ROLES_TEST_DATABASE_URL
 const employee = (id: string, grants: Grants, companyId = "c1") => ({
@@ -21,14 +21,22 @@ const fields = {
 }
 
 describe("task request values", () => {
-    it("defaults both amounts and accepts only nonnegative EGP amounts with at most two decimal places", () => {
+    it("leaves both amounts empty by default and accepts only nonnegative EGP amounts with at most two decimal places", () => {
         const task = { title: fields.title, description: fields.description }
-        expect(taskRequestFields.parse(task)).toMatchObject({ fees: 0, expectedCost: 0 })
+        expect(taskRequestFields.parse(task)).toMatchObject({ fees: null, expectedCost: null })
+        expect(taskRequestFields.parse({ ...task, fees: null, expectedCost: 0 })).toMatchObject({ fees: null, expectedCost: 0 })
         expect(taskRequestFields.safeParse({ ...task, fees: 15.29 }).success).toBe(true)
         for (const fees of [-1, 15.291, 10_000_000_000]) {
             expect(taskRequestFields.safeParse({ ...task, fees }).success).toBe(false)
         }
         expect(taskRequestDecision.safeParse({ ...task, decision: "REJECTED", reason: " " }).success).toBe(false)
+    })
+
+    it("shows an empty box, with 0 only as the placeholder, for no amount or 0, and reads an empty box as no amount", () => {
+        expect([taskReferenceAmountText(null), taskReferenceAmountText(undefined), taskReferenceAmountText(0)]).toEqual(["", "", ""])
+        expect(taskReferenceAmountText(1500.5)).toBe("1500.5")
+        expect([taskReferenceAmountValue(""), taskReferenceAmountValue("  ")]).toEqual([null, null])
+        expect([taskReferenceAmountValue("0"), taskReferenceAmountValue("250.75")]).toEqual([0, 250.75])
     })
 })
 
@@ -135,6 +143,24 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
 
         await prisma.task.delete({ where: { id: task.id } })
         await expect(TaskService.create(draft, { user: creator })).rejects.toThrow("TASK_REQUEST_ALREADY_CREATED")
+    })
+
+    it("keeps amounts left empty as empty while waiting and on rejection, and writes a real 0 only on approval", async () => {
+        const empty = { title: "Audit pack", description: fields.description, clientId: fields.clientId }
+        const { id } = await requests.submit(requester, taskRequestFields.parse(empty))
+        const waiting = await requests.read(reviewer, id)
+        expect([waiting?.row.fees, waiting?.row.expectedCost]).toEqual([null, null])
+        expect((await requests.list(reviewer, "waiting", 1, 20)).rows.find(r => r.id === id)).toMatchObject({ fees: null, expectedCost: null })
+        await requests.decide(reviewer, id, { ...taskRequestFields.parse({ ...empty, expectedCost: 300 }), decision: "APPROVED" })
+        const approved = await requests.read(creator, id)
+        expect([Number(approved?.row.fees), Number(approved?.row.expectedCost)]).toEqual([0, 300])
+        expect(approved?.row.fees).not.toBeNull()
+        expect(approved?.row.original).toMatchObject({ fees: null, expectedCost: null })
+
+        const rejected = await requests.submit(requester, taskRequestFields.parse({ ...empty, title: "Audit pack two" }))
+        await requests.decide(reviewer, rejected.id, { ...taskRequestFields.parse({ ...empty, title: "Audit pack two" }), decision: "REJECTED", reason: "Not ours" })
+        const read = await requests.read(requester, rejected.id)
+        expect([read?.row.fees, read?.row.expectedCost]).toEqual([null, null])
     })
 
     it("closes an approved request as not created, with a reason, and no task can be made from it after", async () => {
