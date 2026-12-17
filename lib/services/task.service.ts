@@ -30,7 +30,7 @@ import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopened
 import { RatingService } from "./rating.service"
 import { tellRatersWaiting, tellTaskReviewers } from "./work-notices"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
-import { costStillToPay, partPending, partSettled, partsOf, shareWaitsOnPart } from "@/lib/former-parts"
+import { costStillToPay, paidOnlyForParts, partPending, partSettled, partsOf, shareWaitsOnPart } from "@/lib/former-parts"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
 import { assertStepUp } from "@/lib/step-up"
 import { LocationService } from "./location.service"
@@ -1121,7 +1121,7 @@ export class TaskService {
                     company: { select: { timezone: true } },
                     assignees: { select: { id: true, status: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
                     formerAssignees: { select: { id: true } },
-                    formerParts: true,
+                    formerParts: true, memberPaymentStatus: true,
                 },
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
@@ -1147,6 +1147,18 @@ export class TaskService {
             if (!verdict.ok) throw new Error(TRANSFER_CODES[verdict.reason])
 
             await assertNestedTaskOpen(tx, task)
+
+            // Someone taken off and paid, or being paid, for their part isn't
+            // put back on it: their costs would join the work and be paid
+            // again with it (Codex on PR 562).
+            const back = addedIds.filter(person => task.formerAssignees.some(former => former.id === person))
+            if (back.length > 0) {
+                const paidShares = asRecord(task.memberPaymentStatus)
+                if (back.some(person => paidShares[person] === "PAID")
+                    || await tx.expense.findFirst({ where: { taskCost: { taskId: id, authorId: { in: back } } }, select: { id: true } })) {
+                    throw new Error("TRANSFER_PART_PAID")
+                }
+            }
 
             // Past the date that counts, the new people get days to do it:
             // it's extended as it's transferred, by whoever may extend it
@@ -1442,7 +1454,10 @@ export class TaskService {
             // hold the work, nor is it undone by returning it.
             const formerIds = work.formerAssignees.map(person => person.id)
             const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !formerIds.includes(person)))
-            if (hasPaidTaskCosts({ paymentStatus: work.paymentStatus, memberPaymentStatus: workShares })) throw new Error("WORK_REVERT_TASK_PAID")
+            // Marked paid as it was approved for their parts alone, nothing of
+            // the work's own was paid: returned, it's not paid (Codex on PR 562).
+            const paidForParts = paidOnlyForParts(work, formerIds)
+            if (hasPaidTaskCosts({ paymentStatus: paidForParts ? "PENDING_PAYMENT" : work.paymentStatus, memberPaymentStatus: workShares })) throw new Error("WORK_REVERT_TASK_PAID")
             // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).
             const workCosts = formerIds.length > 0 ? { taskId: id, OR: [{ authorId: null }, { authorId: { notIn: formerIds } }] } : { taskId: id }
             if (await tx.expense.findFirst({ where: { taskCost: workCosts }, select: { id: true } })) throw new Error("WORK_REVERT_TASK_PAID")
@@ -1473,6 +1488,7 @@ export class TaskService {
                     ratingOptional: false,
                     completedUnratedAt: null,
                     ...(reopenedParts && { formerParts: reopenedParts as any }),
+                    ...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),
                     lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
                 },
             })

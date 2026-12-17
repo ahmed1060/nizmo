@@ -121,6 +121,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     TASK_NOT_TRANSFERABLE: { status: 409, message: "Only a task that's pending or in progress can be transferred." },
     TRANSFER_EMPTY: { status: 400, message: "A task can't be left with nobody. Pick at least one person to carry on with it." },
     TRANSFER_NO_CHANGE: { status: 400, message: "Those are the people the task already has. Add or remove someone to transfer it." },
+    TRANSFER_PART_PAID: { status: 409, message: "Someone already paid for their part of this task can't be put back on it." },
     TRANSFER_ASSIGNEE_NOT_AT_WORK: { status: 409, message: "A task can be transferred only to someone at work. Someone picked is archived, suspended or not active." },
     TRANSFER_REASON_TOO_LONG: { status: 400, message: "The reason for the transfer can be at most 500 characters." },
     TRANSFER_EXTENSION_REQUIRED: { status: 400, message: "This task's deadline has passed. Extend it by 1 to 30 days to transfer it." },

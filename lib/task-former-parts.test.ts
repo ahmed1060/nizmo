@@ -6,7 +6,7 @@ import { KNOWN_REFUSALS } from "./api-errors"
 import { REFUSALS_AR } from "./api-errors-ar"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
-import { costStillToPay, partOf, partPending, partSettled, partsOf, shareWaitsOnPart } from "./former-parts"
+import { costStillToPay, paidOnlyForParts, partOf, partPending, partSettled, partsOf, shareWaitsOnPart } from "./former-parts"
 
 /**
  * Task transfer in place, PR 2: the part someone taken off a task hands in.
@@ -62,12 +62,35 @@ describe("a part, read from the task", () => {
     })
 })
 
+describe("a task paid as it was approved", () => {
+    // Codex on PR 562: approved with only those taken off it to pay, it's marked
+    // paid; returning the work then mustn't read it as the work's own payment.
+    it("was paid only for parts when every share of its cost is theirs", () => {
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "80", memberCosts: { gone: 80 } }, ["gone"])).toBe(true)
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "80", memberCosts: { gone: 80, stays: 0 } }, ["gone"])).toBe(true)
+    })
+    it("wasn't, once the work itself had a cost, split or not, or nobody was taken off", () => {
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "100", memberCosts: { gone: 80, stays: 20 } }, ["gone"])).toBe(false)
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "100", memberCosts: { gone: 80 } }, ["gone"])).toBe(false)
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "80", memberCosts: { gone: 80 } }, [])).toBe(false)
+        expect(paidOnlyForParts({ paymentStatus: "PAID", totalCost: "0", memberCosts: {} }, ["gone"])).toBe(false)
+        expect(paidOnlyForParts({ paymentStatus: "PENDING_PAYMENT", totalCost: "80", memberCosts: { gone: 80 } }, ["gone"])).toBe(false)
+    })
+})
+
 describe("the transfer", () => {
     const transfer = between("static async transfer(", "static async transferPreview(")
     it("opens a part for each person taken off, and clears it for anyone put back", () => {
         expect(transfer).toContain("for (const person of removedIds) parts[person] = { status: \"OPEN\", openedAt: now.toISOString() }")
         expect(transfer).toContain("for (const person of addedIds) delete parts[person]")
         expect(transfer).toContain("formerParts: parts,")
+    })
+    // Codex on PR 562: their costs, paid with their part, would join the work and be paid again.
+    it("doesn't put back on it someone paid, or being paid, for their part", () => {
+        expect(transfer).toContain("if (back.some(person => paidShares[person] === \"PAID\")")
+        expect(transfer).toContain("await tx.expense.findFirst({ where: { taskCost: { taskId: id, authorId: { in: back } } }, select: { id: true } })")
+        expect(transfer).toContain("throw new Error(\"TRANSFER_PART_PAID\")")
+        expect(transfer).toContain("formerParts: true, memberPaymentStatus: true,")
     })
 })
 
@@ -148,6 +171,9 @@ describe("returning the work", () => {
     it("isn't held by what those taken off it were paid for their parts", () => {
         expect(revert).toContain("const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !formerIds.includes(person)))")
         expect(revert).toContain("OR: [{ authorId: null }, { authorId: { notIn: formerIds } }]")
+        // Nor by the task marked paid as it was approved for their parts alone; returned, it isn't paid.
+        expect(revert).toContain("hasPaidTaskCosts({ paymentStatus: paidForParts ? \"PENDING_PAYMENT\" : work.paymentStatus, memberPaymentStatus: workShares })")
+        expect(revert).toContain("...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),")
     })
     it("opens again a part closed with the approval it undoes", () => {
         expect(revert).toContain("parts[person].withTask && formerIds.includes(person)")
@@ -156,7 +182,7 @@ describe("returning the work", () => {
 })
 
 describe("its refusals and words", () => {
-    const codes = ["PART_ACTION_INVALID", "PART_REASON_NEEDED", "NOT_A_FORMER_ASSIGNEE", "PART_REVIEW_FORBIDDEN", "PART_STATUS_CHANGED", "FORMER_PARTS_PENDING", "PART_NOT_APPROVED"]
+    const codes = ["PART_ACTION_INVALID", "PART_REASON_NEEDED", "NOT_A_FORMER_ASSIGNEE", "PART_REVIEW_FORBIDDEN", "PART_STATUS_CHANGED", "FORMER_PARTS_PENDING", "PART_NOT_APPROVED", "TRANSFER_PART_PAID"]
     it("each says what it is, in both languages", () => {
         for (const code of codes) {
             expect(KNOWN_REFUSALS).toHaveProperty(code)

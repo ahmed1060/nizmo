@@ -69,6 +69,23 @@ export function shareWaitsOnPart(value: unknown, formerIds: readonly string[], p
     return formerIds.includes(person) && partPending(value, person)
 }
 
+/**
+ * Whether a task marked paid was paid only for what those taken off it spent:
+ * approved with every share of its cost theirs, each paid with their part,
+ * and nothing of the work's own (a share of the people on it, or a cost not
+ * split by person). Returning the work, it isn't paid any more.
+ */
+export function paidOnlyForParts(task: { paymentStatus: string; totalCost: unknown; memberCosts: unknown }, formerIds: readonly string[]): boolean {
+    if (task.paymentStatus !== "PAID" || formerIds.length === 0) return false
+    const value = task.memberCosts
+    const shares = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value as Record<string, unknown>) : []
+    if (shares.length === 0) return false
+    const piastres = (amount: unknown) => Math.round(Number(amount) * 100) || 0
+    const split = shares.reduce((sum, [, amount]) => sum + Math.max(piastres(amount), 0), 0)
+    if (piastres(task.totalCost) > split) return false
+    return shares.every(([person, amount]) => formerIds.includes(person) || piastres(amount) <= 0)
+}
+
 /** A cost still to be made payable, as a task's review makes them: not paid from an advance in full. */
 export function costStillToPay(cost: { payableAt: Date | null; reimbursement?: unknown; amount: { gt(other: unknown): boolean }; fromAdvance: unknown }): boolean {
     return !cost.payableAt && !cost.reimbursement && cost.amount.gt(cost.fromAdvance)
