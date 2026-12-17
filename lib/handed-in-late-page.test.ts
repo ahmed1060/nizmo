@@ -125,10 +125,11 @@ describe("the rating card", () => {
     })
 
     it("is handed the hand-in on both pages", () => {
-        for (const [path, kind, name] of [
-            ["app/(dashboard)/dashboard/tasks/[id]/client.tsx", "TASK", "task"],
-            ["app/(dashboard)/dashboard/obligations/[id]/client.tsx", "OBLIGATION", "obligation"],
-        ]) expect(readFileSync(path, "utf8")).toContain(`<WorkRating kind="${kind}" workId={${name}.id} people={${name}.assignees ?? []} page={rating} handedIn={{ at: ${name}.handedInAt ?? null, deadline: ${name}.deadline }} />`)
+        // A task's people include those moved off it on the way, rated with the rest.
+        for (const [path, kind, name, people] of [
+            ["app/(dashboard)/dashboard/tasks/[id]/client.tsx", "TASK", "task", "[...(task.assignees ?? []), ...(task.formerAssignees ?? [])]"],
+            ["app/(dashboard)/dashboard/obligations/[id]/client.tsx", "OBLIGATION", "obligation", "obligation.assignees ?? []"],
+        ]) expect(readFileSync(path, "utf8")).toContain(`<WorkRating kind="${kind}" workId={${name}.id} people={${people}} page={rating} handedIn={{ at: ${name}.handedInAt ?? null, deadline: ${name}.deadline }} />`)
     })
 })
 
