@@ -82,15 +82,16 @@ describe("the transfer", () => {
     const transfer = between("static async transfer(", "static async transferPreview(")
     it("opens a part for each person taken off, and clears it for anyone put back", () => {
         expect(transfer).toContain("for (const person of removedIds) parts[person] = { status: \"OPEN\", openedAt: now.toISOString() }")
-        expect(transfer).toContain("for (const person of addedIds) delete parts[person]")
+        expect(transfer).toContain("for (const person of addedIds) {")
+        expect(transfer).toContain("else delete parts[person]")
         expect(transfer).toContain("formerParts: parts,")
     })
-    // Codex on PR 562: their costs, paid with their part, would join the work and be paid again.
-    it("doesn't put back on it someone paid, or being paid, for their part", () => {
-        expect(transfer).toContain("if (back.some(person => paidShares[person] === \"PAID\")")
-        expect(transfer).toContain("await tx.expense.findFirst({ where: { taskCost: { taskId: id, authorId: { in: back } } }, select: { id: true } })")
-        expect(transfer).toContain("throw new Error(\"TRANSFER_PART_PAID\")")
-        expect(transfer).toContain("formerParts: true, memberPaymentStatus: true,")
+    // The owner's decision, on Codex on PR 562: someone paid for their part can
+    // be put back on it; their approved part stays, marked with when they came
+    // back, so what they spent before is never paid again with the work.
+    it("puts back on it someone whose part was approved, keeping that part", () => {
+        expect(transfer).toContain("if (parts[person]?.status === \"APPROVED\" && formerIds.includes(person)) parts[person] = { ...parts[person], rejoinedAt: now.toISOString() }")
+        expect(transfer).not.toContain("TRANSFER_PART_PAID")
     })
 })
 
@@ -104,7 +105,9 @@ describe("the task's review", () => {
     })
 
     it("approves one paid already in full straight to paid, never one with a cost not split by person", () => {
-        expect(review).toContain("Object.keys(shares).length > 0")
+        expect(review).toContain("const paidAlready = Number(oldTask.totalCost) > 0 && Object.keys(shares).length > 0")
+        // Whoever is on it now: someone paid for their part may be back on it.
+        expect(review).not.toContain("oldTask.formerAssignees.length > 0 && Number(oldTask.totalCost)")
         expect(review).toContain("statusAfterApproval(Number(oldTask.totalCost) === 0 || paidAlready, ratingOptional)")
         expect(review).toContain("...(approving && paidAlready && { paymentStatus: 'PAID' as const }),")
     })
@@ -131,6 +134,13 @@ describe("paying", () => {
         expect(pay).toContain("const partOnly = !!targetUserId && !isReviewed(task.status) && formerIds.includes(targetUserId) && partSettled(task.formerParts, targetUserId)")
         expect(pay).toContain("if (!isReviewed(task.status) && !partOnly) throw new Error(\"TASK_NOT_REVIEWED\")")
         expect(pay).toContain("if (partOnly) {")
+        // Paid cost by cost, so what was paid is never paid again (Codex on PR 562).
+        expect(pay).toContain("const partPayment = partOnly && paymentStatus === \"PAID\"")
+        expect(pay).toContain("if (partPayment) await payPartCosts(tx, id, targetUserId, { id: userId, name: session.user.name, role: userRole })")
+        expect(pay).toContain("if (!partPayment && reimbursements.some(")
+        const part = source("lib/services/task-part-payment.ts")
+        expect(part).toContain("if (rows.some(row => row.kind !== \"cost\" || row.reopenedReceiptId)) throw new Error(\"PART_COSTS_UNRECONCILED\")")
+        expect(part).toContain("await updateReimbursedTaskShares(tx, [{ taskId: id, userId: personId }], payer)")
         const state = source("lib/services/task-cost-payment-state.ts")
         expect(state).toContain("const allPaid = isReviewed(task.status) && allSharesPaid(shares, paid, task.totalCost)")
     })
@@ -161,7 +171,7 @@ describe("paying", () => {
     })
 
     it("passes the refusal on from each payment route", () => {
-        expect(source("app/api/tasks/[id]/payment/route.ts")).toContain("error?.message === \"PART_NOT_APPROVED\") throw error")
+        expect(source("app/api/tasks/[id]/payment/route.ts")).toContain("error?.message === \"PART_NOT_APPROVED\" || error?.message === \"PART_COSTS_UNRECONCILED\") throw error")
         expect(source("app/api/tasks/payment/bulk/route.ts")).toContain("error?.message === \"PART_NOT_APPROVED\") throw error")
     })
 })
@@ -169,11 +179,17 @@ describe("paying", () => {
 describe("returning the work", () => {
     const revert = between("static async revert(", "static async updatePayment(")
     it("isn't held by what those taken off it were paid for their parts", () => {
-        expect(revert).toContain("const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !formerIds.includes(person)))")
+        expect(revert).toContain("const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !partOnlyIds.includes(person)))")
         expect(revert).toContain("OR: [{ authorId: null }, { authorId: { notIn: formerIds } }]")
         // Nor by the task marked paid as it was approved for their parts alone; returned, it isn't paid.
         expect(revert).toContain("hasPaidTaskCosts({ paymentStatus: paidForParts ? \"PENDING_PAYMENT\" : work.paymentStatus, memberPaymentStatus: workShares })")
         expect(revert).toContain("...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),")
+    })
+    it("nor by what someone put back on it was paid for their part before they came back", () => {
+        expect(revert).toContain("const rejoined = rejoinedOf(work.formerParts, work.assignees.map(person => person.id))")
+        expect(revert).toContain("createdAt: { gt: back.at }")
+        expect(revert).toContain("const paidForParts = paidOnlyForParts(work, partOnlyIds)")
+        expect(revert).toContain("...rejoined.map(back => ({ OR: [{ authorId: null }, { authorId: { not: back.person } }, { createdAt: { gt: back.at } }] })),")
     })
     it("opens again a part closed with the approval it undoes", () => {
         expect(revert).toContain("parts[person].withTask && formerIds.includes(person)")
@@ -182,7 +198,7 @@ describe("returning the work", () => {
 })
 
 describe("its refusals and words", () => {
-    const codes = ["PART_ACTION_INVALID", "PART_REASON_NEEDED", "NOT_A_FORMER_ASSIGNEE", "PART_REVIEW_FORBIDDEN", "PART_STATUS_CHANGED", "FORMER_PARTS_PENDING", "PART_NOT_APPROVED", "TRANSFER_PART_PAID"]
+    const codes = ["PART_ACTION_INVALID", "PART_REASON_NEEDED", "NOT_A_FORMER_ASSIGNEE", "PART_REVIEW_FORBIDDEN", "PART_STATUS_CHANGED", "FORMER_PARTS_PENDING", "PART_NOT_APPROVED", "PART_COSTS_UNRECONCILED"]
     it("each says what it is, in both languages", () => {
         for (const code of codes) {
             expect(KNOWN_REFUSALS).toHaveProperty(code)

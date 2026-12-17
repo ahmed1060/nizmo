@@ -26,6 +26,11 @@ export type FormerPart = {
     closed?: boolean
     /** Closed with the task's approval: nothing of theirs was left to pay. */
     withTask?: boolean
+    /**
+     * When they were put back on it, their part approved: what they spent
+     * before stays their part's, paid or payable as it is.
+     */
+    rejoinedAt?: string
 }
 
 const STATUSES: readonly string[] = ["OPEN", "SUBMITTED", "APPROVED", "REJECTED"]
@@ -70,7 +75,22 @@ export function shareWaitsOnPart(value: unknown, formerIds: readonly string[], p
 }
 
 /**
- * Whether a task marked paid was paid only for what those taken off it spent:
+ * Those on the task now who were put back on it after their part was
+ * approved, with when: what they spent until then is their part's.
+ */
+export function rejoinedOf(value: unknown, assigneeIds: readonly string[]): { person: string; at: Date }[] {
+    const parts = partsOf(value)
+    return assigneeIds.flatMap(person => {
+        const part = Object.prototype.hasOwnProperty.call(parts, person) ? parts[person] : null
+        const at = part?.status === "APPROVED" && part.rejoinedAt ? new Date(part.rejoinedAt) : null
+        return at && !Number.isNaN(at.getTime()) ? [{ person, at }] : []
+    })
+}
+
+/**
+ * Whether a task marked paid was paid only for what those named spent for
+ * their parts (everyone taken off it, and anyone put back on with nothing
+ * spent since):
  * approved with every share of its cost theirs, each paid with their part,
  * and nothing of the work's own (a share of the people on it, or a cost not
  * split by person). Returning the work, it isn't paid any more.
