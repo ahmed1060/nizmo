@@ -724,7 +724,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
             "POST /api/requests/task-requests": notHere('request={{'),
             "PATCH /api/requests/task-requests/[x]": when("task_requests.approve",
-                { in: "lib/services/task-request.service.ts", code: 'can(viewer, "task_requests.approve", scopeTarget(row))' },
+                { in: "lib/task-request-access.ts", code: 'can(viewer, "task_requests.approve", taskRequestScope(row))' },
                 { in: "lib/services/task-request.service.ts", code: 'mayDecide: mayDecide && row.status === "PENDING"' },
                 'request.mayDecide ? <TaskRequestForm'),
             // Closing as Not created, for whoever may make the task, while none is made (§7.50 mockup).
