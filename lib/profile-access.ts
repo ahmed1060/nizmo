@@ -75,7 +75,7 @@ export type ProfileAccess = {
      * own, nor a Super Admin's, and an Admin's only by the Super Admin (§4.2,
      * rule 7).
      */
-    changeRole: 'assign' | 'ask' | null
+    changeRole: 'assign' | null
     /**
      * Their WhatsApp number, for their clients, in a card of its own
      * (CLIENT_PORTAL_PLAN.md §7, PR 340): theirs, or whoever's may edit their
@@ -136,7 +136,7 @@ export function profileAccess({ can, has, viewer, person }: {
         salary: (can('salary.view') || own) && paid && payroll,
         dayOffCredit: (can('dayoff.view') || own) && paid && leave,
         resetPassword: can('employees.reset_password') && !own && actsOnThem,
-        role: (can('employees.assign_role') || can('employees.request_role')) && !own,
+        role: can('employees.assign_role') && !own,
         ownTeamLeader: own && person.role === 'EMPLOYEE',
         teamLeader: can('employees.assign_team') && !own && person.role === 'EMPLOYEE',
         status: can('employees.change_status') && !own,
@@ -162,7 +162,6 @@ export function profileAccess({ can, has, viewer, person }: {
         changePassword: own || (can('employees.reset_password') && actsOnThem),
         changeRole: own || !actsOnThem || person.role === 'SUPER_ADMIN' || person.role === '' ? null
             : can('employees.assign_role') ? 'assign'
-            : can('employees.request_role') ? 'ask'
             : null,
         whatsapp: (own || (can('employees.edit') && actsOnThem)) && person.role !== 'SUPER_ADMIN' && person.role !== '' && has('TAX_POSITION'),
     }

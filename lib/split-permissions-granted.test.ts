@@ -25,7 +25,9 @@ describe("the migration", () => {
 
     it("writes only permissions the catalogue has, in place of exactly those retired since (PR 386)", () => {
         for (const [, part] of pairs) expect(isPermission(part), part).toBe(true)
-        expect([...new Set(pairs.map(([old]) => old))].sort()).toEqual(Object.keys(RETIRED).sort())
+        // Retired by removing their feature, not by a split (LATER_CHANGES_PLAN.md §7.59): no part replaces them.
+        const removed = ["employees.request_role", "employees.review_access"]
+        expect([...new Set(pairs.map(([old]) => old))].sort()).toEqual(Object.keys(RETIRED).filter(name => !removed.includes(name)).sort())
     })
 
     it("keeps the wider scope where a role holds a part already, and has the roles changed reload", () => {

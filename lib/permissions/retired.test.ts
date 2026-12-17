@@ -44,7 +44,9 @@ describe("the catalogue", () => {
     })
 
     it("retires each one's code, never to be handed out again", () => {
-        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual(Object.values(OLD).sort((a, b) => a - b))
+        // The nine, and since, asking for a role (10) and answering access
+        // reviews (95), retired with their features (LATER_CHANGES_PLAN.md §7.59).
+        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual([...Object.values(OLD), 10, 95].sort((a, b) => a - b))
         const codes = ALL_PERMISSIONS.map(p => PERMISSIONS[p].code)
         expect(codes.filter(c => RETIRED_CODES.includes(c))).toEqual([])
     })
@@ -104,8 +106,8 @@ describe("what recorded one", () => {
         expect(describeValue("vendors.manage", "permission", reader(en, "en"))).toBe("vendors.manage")
     })
 
-    it("is named so on the access reviews screen and in a template's offer", () => {
-        for (const file of ["components/AccessReviews.tsx", "components/TemplateOfferModal.tsx"]) {
+    it("is named so in a template's offer", () => {
+        for (const file of ["components/TemplateOfferModal.tsx"]) {
             const source = readFileSync(file, "utf8")
             expect(source, file).toContain("namedPermissionKey(")
             expect(source, file).not.toContain("isPermission(")

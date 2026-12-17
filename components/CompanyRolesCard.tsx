@@ -8,7 +8,6 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, ButtonDownload, Card, Dialog, EmptyState, Row, RowMenu, StatusBadge, type MenuItem } from '@/components/ui'
 import CopyRolesModal from '@/components/CopyRolesModal'
-import AccessReviewSetting, { type ReviewSetting } from '@/components/AccessReviewSetting'
 import RoleEditorModal, { type BaseRole, type EditableRole, type RoleSubmission, type Template } from '@/components/RoleEditorModal'
 import type { SerializedAccess } from '@/lib/features/bundles'
 import { countOf } from '@/lib/plural'
@@ -27,7 +26,7 @@ import { replacePage } from '@/lib/replace-page'
  *
  * On the building blocks (UI_PLAN.md §5 step 5, company settings part 4b):
  * a card with the roles as rows, what can be done to each in a menu named
- * for it, and the periodic access review in a card of its own.
+ * for it.
  */
 
 type Role = EditableRole & { id: string; companyId: string; version: number; isDefault: boolean; holders: number; locked: boolean; builtIn: BaseRole | null }
@@ -40,7 +39,6 @@ export default function CompanyRolesCard({ companyId }: { companyId: string }) {
     const { data: templatesData } = useSWR('/api/role-templates', fetcher)
     const roles: Role[] = data?.data?.roles ?? []
     const access: SerializedAccess | null = data?.data?.access ?? null
-    const review: ReviewSetting | null = data?.data?.review ?? null
     const templates: Template[] = templatesData?.data ?? []
 
     const [editing, setEditing] = useState<Role | 'new' | null>(null)
@@ -192,16 +190,6 @@ export default function CompanyRolesCard({ companyId }: { companyId: string }) {
                     })}
                 </ul>
             </Card>
-
-            {/* Remounted when the saved setting changes, so it starts from it. */}
-            {review && (
-                <AccessReviewSetting
-                    key={`${review.accessReviewEnabled}-${review.accessReviewMonths}`}
-                    companyId={companyId}
-                    setting={review}
-                    onSaved={() => mutate()}
-                />
-            )}
 
             <RoleEditorModal
                 isOpen={editing !== null}

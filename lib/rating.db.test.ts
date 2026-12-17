@@ -63,6 +63,12 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
     const points = async (...ids: string[]) => (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id = ANY($1) ORDER BY id`, [ids])).rows.map(r => `${r.id} ${r.p}`)
     const taskOf = async (id: string) => (await db.query(`SELECT status::text, "ratingDue" AS due, "paymentStatus"::text AS paid FROM "Task" WHERE id = $1`, [id])).rows[0]
     const obligationOf = async (id: string) => (await db.query(`SELECT status, "ratingDue" AS due FROM "Obligation" WHERE id = $1`, [id])).rows[0]
+    // A Rate later asked for before it was taken away (LATER_CHANGES_PLAN.md §7.56):
+    // such rows can still be in the database, so they're still reminded once, and
+    // dropped when the work is rated, reverted or deleted.
+    const askedEarlier = async (kind: "TASK" | "OBLIGATION", id: string, actor: { user: { id: string } }) => {
+        await prisma.ratingLater.create({ data: { ...(kind === "TASK" ? { taskId: id } : { obligationId: id }), userId: actor.user.id } })
+    }
     /** A task handed in by these people, its cost and typed points as given. */
     const task = async (id: string, people: string[], { cost = 0, difficulty = 5, status = "PENDING_CONFIRMATION", ratingDue = false, companyId = "c1" } = {}) => {
         const shares = Object.fromEntries(people.map(p => [p, cost / people.length]))
@@ -229,8 +235,8 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 await obligation(id("waiting-ob"), ["e2"])
                 await Tasks.review(id("waiting"), ADMIN, { status: "APPROVED" })
                 await Obligations.update(id("waiting-ob"), { status: "APPROVED" }, ADMIN)
-                await Rating.later("TASK", id("waiting"), ADMIN)
-                await Rating.later("OBLIGATION", id("waiting-ob"), ADMIN)
+                await askedEarlier("TASK", id("waiting"), ADMIN)
+                await askedEarlier("OBLIGATION", id("waiting-ob"), ADMIN)
                 expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 1, obligations: 1 })
                 const unchanged = await points("e1", "e2")
 
@@ -238,11 +244,10 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await taskOf(id("waiting"))).toMatchObject({ status: "COMPLETED", due: true })
                 expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "AWAITING_RATING" })
                 expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 0, obligations: 1 })
-                expect(await Rating.pageFor("TASK", id("waiting"), ADMIN.user)).toMatchObject({ mayRate: true, mayDefer: false, unrated: true })
+                expect(await Rating.pageFor("TASK", id("waiting"), ADMIN.user)).toMatchObject({ mayRate: true, unrated: true })
                 expect(await Rating.pageFor("TASK", id("waiting"), as("e1", "EMPLOYEE").user)).toMatchObject({
                     mayRate: false, unrated: true, ownUnrated: true, ratings: [],
                 })
-                expect(await refusal(Rating.later("TASK", id("waiting"), ADMIN))).toBe("RATING_NOT_AWAITING")
                 await company({ obligationRatingOptional: true })
                 expect(await obligationOf(id("waiting-ob"))).toMatchObject({ status: "COMPLETED", due: true })
                 expect(await Rating.waitingFor(ADMIN.user)).toEqual({ tasks: 0, obligations: 0 })
@@ -307,7 +312,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 await company({ obligationRatingOptional: true })
                 await Obligations.update(id("waiting-ob"), { status: "APPROVED" }, ADMIN)
                 expect(await Rating.pageFor("OBLIGATION", id("waiting-ob"), ADMIN.user)).toMatchObject({
-                    mayRate: true, mayDefer: false, unrated: true, ratings: [],
+                    mayRate: true, unrated: true, ratings: [],
                 })
                 expect(await points("e2")).toEqual(unchanged.filter(row => row.startsWith("e2 ")))
                 await Rating.rate("OBLIGATION", id("waiting-ob"), ADMIN, [good("e2", 7)])
@@ -585,7 +590,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         it("rated, each person gets their points once, it's completed, and each is told", async () => {
             await task("pair", ["e1", "e2"])
             await Tasks.review("pair", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "pair", ADMIN)
+            await askedEarlier("TASK", "pair", ADMIN)
             const before = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
             await Rating.rate("TASK", "pair", ADMIN, [good("e1", 9), { userId: "e2", points: 3, tags: ["LATE"], note: "Send the draft a day earlier." }])
             const after = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
@@ -611,6 +616,30 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect(await taskOf("root")).toMatchObject({ status: "COMPLETED" })
             // Kept as the Super Admin's, in the audit log.
             expect((await db.query(`SELECT "userId", "superAdminId" FROM "AuditLog" WHERE action = 'RATE_TASK' AND "entityId" = 'root'`)).rows).toEqual([{ userId: null, superAdminId: "sa" }])
+        })
+
+        it("excluded from rating, is kept as 0 of 0, adds nothing, completes the work and is told as excluded (§7.57)", async () => {
+            await task("skip", ["e1", "e2"])
+            await Tasks.review("skip", ADMIN, { status: "APPROVED" })
+            const before = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            // Whatever else is sent with it, excluded is kept as 0 of 0, no tags, no note.
+            await Rating.rate("TASK", "skip", ADMIN, [good("e1", 9), { userId: "e2", excluded: true, points: 2, tags: ["LATE"], note: "ignored" }])
+            const after = (await db.query(`SELECT id, "totalDifficultyPoints" AS p FROM "User" WHERE id IN ('e1', 'e2') ORDER BY id`)).rows.map(r => r.p)
+            expect(after).toEqual([before[0] + 9, before[1]])
+            expect(await taskOf("skip")).toMatchObject({ status: "COMPLETED" })
+            const ratings = (await db.query(`SELECT "userId", points, tags, note, excluded FROM "WorkRating" WHERE "taskId" = 'skip' ORDER BY "userId"`)).rows
+            expect(ratings).toEqual([
+                { userId: "e1", points: 9, tags: ["ON_TIME"], note: null, excluded: false },
+                { userId: "e2", points: 0, tags: [], note: null, excluded: true },
+            ])
+            const told = (await db.query(`SELECT "userId", "messageKey" AS key FROM "Notification" WHERE "relatedId" = 'skip' AND type = 'TASK_RATED' ORDER BY "userId"`)).rows
+            expect(told).toEqual([{ userId: "e1", key: "notice_task_rated_titled" }, { userId: "e2", key: "notice_task_rating_excluded" }])
+            // The page shows it as excluded; Eman's month leaves it out.
+            const page = await Rating.pageFor("TASK", "skip", ADMIN.user)
+            expect(page?.ratings.find(r => r.userId === "e2")).toMatchObject({ points: 0, excluded: true })
+            expect(page?.ratings.find(r => r.userId === "e1")?.excluded).toBeUndefined()
+            const month = await Rating.monthFor("e2", "Africa/Cairo")
+            expect(month.recent.some(r => r.taskId === "skip")).toBe(false)
         })
 
         it("is refused a rating not awaited, by someone who may not, or that leaves anyone out", async () => {
@@ -685,7 +714,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         it("reverted while awaiting its rating, drops any Rate later", async () => {
             await task("back", ["e1"])
             await Tasks.review("back", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "back", ADMIN)
+            await askedEarlier("TASK", "back", ADMIN)
             await Tasks.revert("back", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } }, { reason: "More work needed" })
             expect(await taskOf("back")).toMatchObject({ status: "IN_PROGRESS", due: false })
             expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'back'`)).rows[0].n).toBe(0)
@@ -952,12 +981,11 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         })
     })
 
-    describe("Rate later", () => {
-        it("asks for one reminder the next morning, sent once while it's still waiting", async () => {
+    describe("a Rate later asked for before it was taken away (§7.56)", () => {
+        it("is reminded once the next morning, while it's still waiting", async () => {
             await task("later", ["e2"])
             await Tasks.review("later", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "later", ADMIN)
-            await Rating.later("TASK", "later", ADMIN)
+            await askedEarlier("TASK", "later", ADMIN)
             expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'later'`)).rows[0].n).toBe(1)
             // Not before the run after it was asked for.
             expect(await Rating.remind(new Date(Date.now() - 60_000))).toBe(0)
@@ -973,7 +1001,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         it("asked for just before a morning's run, waits for the next morning's (review on PR 457)", async () => {
             await task("early", ["e2"])
             await Tasks.review("early", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "early", ADMIN)
+            await askedEarlier("TASK", "early", ADMIN)
             await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-12-01T05:59:00Z' WHERE "taskId" = 'early'`)
             const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'early' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
             // That morning's run, a minute later: not yet, and still asked for.
@@ -990,7 +1018,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect((await db.query(`SELECT timezone FROM "Company" WHERE id = 'c1'`)).rows[0].timezone).toBe("Africa/Cairo")
             await task("cairo", ["e2"])
             await Tasks.review("cairo", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "cairo", ADMIN)
+            await askedEarlier("TASK", "cairo", ADMIN)
             // 00:30 on 1 December in Cairo, still 30 November in UTC.
             await db.query(`UPDATE "RatingLater" SET "createdAt" = '2026-11-30T22:30:00Z' WHERE "taskId" = 'cairo'`)
             const reminders = async () => (await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'cairo' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n
@@ -1003,18 +1031,20 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
         it("is dropped, not sent, once it's rated meanwhile", async () => {
             await task("meanwhile", ["e1"])
             await Tasks.review("meanwhile", ADMIN, { status: "APPROVED" })
-            await Rating.later("TASK", "meanwhile", LEADER)
+            await askedEarlier("TASK", "meanwhile", LEADER)
             await db.query(`UPDATE "Task" SET status = 'COMPLETED' WHERE id = 'meanwhile'`)
             await Rating.remind(new Date(Date.now() + 86_400_000))
             expect((await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "relatedId" = 'meanwhile' AND type = 'TASK_RATING_REMINDER'`)).rows[0].n).toBe(0)
             expect((await db.query(`SELECT count(*)::int AS n FROM "RatingLater" WHERE "taskId" = 'meanwhile'`)).rows[0].n).toBe(0)
         })
 
-        it("isn't the Super Admin's, nor anyone's who may not rate it", async () => {
+        it("can't be asked for any more: no service, no route (§7.56)", async () => {
             await task("asked", ["e1"])
             await Tasks.review("asked", ADMIN, { status: "APPROVED" })
-            expect(await refusal(Rating.later("TASK", "asked", { user: { id: "sa", role: "SUPER_ADMIN", name: "Root" } } as never))).toBe("RATING_LATER_NOT_OFFERED")
-            expect(await refusal(Rating.later("TASK", "asked", EMPLOYEE))).toBe("RATING_NOT_ALLOWED")
+            expect("later" in Rating).toBe(false)
+            for (const kind of ["tasks", "obligations"]) {
+                expect(readdirSync(`app/api/${kind}/[id]/rating`)).not.toContain("later")
+            }
         })
     })
 
@@ -1036,18 +1066,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             expect((await Rating.pageFor("TASK", "pair", EMPLOYEE.user))?.ratings).toEqual([])
         })
 
-        it("says whoever may rate it now, and whether they chose Rate later", async () => {
+        it("says whoever may rate it now, the Super Admin too, even with a Rate later asked for earlier (§7.56)", async () => {
             const page = await Rating.pageFor("TASK", "asked", ADMIN.user)
-            expect(page).toMatchObject({ mayRate: true, later: false, ratings: [] })
-            await Rating.later("TASK", "asked", ADMIN)
-            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, later: true })
-            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, later: false })
-        })
-
-        it("offers Rate later to whoever may rate it now, but not the Super Admin (review on PR 457)", async () => {
-            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toMatchObject({ mayRate: true, mayDefer: true })
-            expect(await Rating.pageFor("TASK", "asked", { id: "sa", role: "SUPER_ADMIN" })).toMatchObject({ mayRate: true, mayDefer: false })
-            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false, mayDefer: false })
+            expect(page).toEqual({ mayRate: true, ratings: [] })
+            await askedEarlier("TASK", "asked", ADMIN)
+            // Asked for before Rate later went: the card is there all the same, nothing folds it.
+            expect(await Rating.pageFor("TASK", "asked", ADMIN.user)).toEqual({ mayRate: true, ratings: [] })
+            expect(await Rating.pageFor("TASK", "asked", { id: "sa", role: "SUPER_ADMIN" })).toMatchObject({ mayRate: true })
+            expect(await Rating.pageFor("TASK", "asked", EMPLOYEE.user)).toMatchObject({ mayRate: false })
         })
 
         it("counts what's waiting for each person's rating, only what they may rate", async () => {
@@ -1082,6 +1108,14 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             await expect(insert(`('x6', 'pair', 'vat', 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
             await expect(insert(`('x7', NULL, NULL, 'e3', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_one_work/)
             await expect(insert(`('x8', 'pair', NULL, 'e1', 8, '{}', NULL)`)).rejects.toThrow(/WorkRating_taskId_userId_key/)
+            // Excluded (§7.57): 0 of 0 only, with no tags and no note; not excluded, never 0.
+            const excluded = (values: string) => db.query(`INSERT INTO "WorkRating"(id, "taskId", "obligationId", "userId", points, tags, note, excluded) VALUES ${values}`)
+            await expect(excluded(`('x11', 'pair', NULL, 'e3', 5, '{}', NULL, true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x12', 'pair', NULL, 'e3', 0, '{LATE}', NULL, true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x13', 'pair', NULL, 'e3', 0, '{}', 'Why', true)`)).rejects.toThrow(/WorkRating_points/)
+            await expect(excluded(`('x14', 'pair', NULL, 'e3', 0, '{}', NULL, false)`)).rejects.toThrow(/WorkRating_points/)
+            await excluded(`('x15', 'pair', NULL, 'e3', 0, '{}', NULL, true)`)
+            await db.query(`DELETE FROM "WorkRating" WHERE id = 'x15'`)
             const rls = (await db.query(`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('WorkRating', 'RatingLater') ORDER BY relname`)).rows
             expect(rls).toEqual([{ relname: "RatingLater", relrowsecurity: true }, { relname: "WorkRating", relrowsecurity: true }])
         })

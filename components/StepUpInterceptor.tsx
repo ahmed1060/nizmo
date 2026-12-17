@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import { useSession } from 'next-auth/react'
-import { Button, ButtonLink, Dialog, DialogActions, Field, TextInput } from '@/components/ui'
+import { Button, ButtonLink, CodeBoxes, Dialog, DialogActions, Field, VERIFIED_PAUSE_MS } from '@/components/ui'
 import { stepUpWaiting } from '@/lib/step-up-waiting'
 import { stepUpCheck, stepUpWait } from '@/lib/step-up-check'
 import { codeDigits, isCode } from '@/lib/security-forms'
@@ -47,6 +47,8 @@ export default function StepUpInterceptor() {
     const [pausedUntil, setPausedUntil] = useState<number | null>(null)
     const [again, setAgain] = useState(false)
     const [checking, setChecking] = useState(false)
+    // A right code, its check shown for a moment before the dialog closes (§7.58).
+    const [verified, setVerified] = useState(false)
     // The code's field, to go back to with what's wrong under it.
     const field = useRef<HTMLInputElement>(null)
     // The latest update() for the patched fetch, which is installed once.
@@ -86,9 +88,10 @@ export default function StepUpInterceptor() {
         setError(null)
         setPausedUntil(null)
         setAgain(false)
+        setVerified(false)
     }
     // Not while the code is checked: its answer decides.
-    const cancel = () => { if (!checking) close(false) }
+    const cancel = () => { if (!checking && !verified) close(false) }
     // The latest thing said under the code is the one shown.
     const wrongly = (problem: CodeError) => {
         setError(problem)
@@ -99,7 +102,7 @@ export default function StepUpInterceptor() {
 
     const confirm = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if (checking) return
+        if (checking || verified) return
         // Said under the code before anything is sent, as signing in's is.
         if (!isCode(code)) return wrongly('invalid')
         setChecking(true)
@@ -107,8 +110,10 @@ export default function StepUpInterceptor() {
         try {
             const session = await updateRef.current({ stepUpCode: code.trim() })
             const check = stepUpCheck(session, previousRef.current)
-            if (check === 'confirmed') close(true)
-            else if (check === 'paused') {
+            if (check === 'confirmed') {
+                setVerified(true)
+                setTimeout(() => close(true), VERIFIED_PAUSE_MS)
+            } else if (check === 'paused') {
                 // How long, as the server counted it, from this browser's own now.
                 setPausedUntil(Date.now() + (stepUpWait(session) ?? 0) * 1000)
                 setAgain(false)
@@ -122,7 +127,7 @@ export default function StepUpInterceptor() {
     if (!ask) return null
     if (ask.kind === 'enrol') return <StepUpEnrolDialog onClose={() => close(false)} />
     return (
-        <StepUpCodeDialog minutes={ask.minutes} code={code} error={error} checking={checking} field={field}
+        <StepUpCodeDialog minutes={ask.minutes} code={code} error={error} checking={checking} verified={verified} field={field}
             pausedUntil={pausedUntil} again={again} onPauseOver={() => { setPausedUntil(null); setAgain(true) }}
             onCode={value => setCode(codeDigits(value))} onSubmit={confirm} onCancel={cancel} />
     )
@@ -131,17 +136,22 @@ export default function StepUpInterceptor() {
 /**
  * The code (DESIGN.md §5.5, Dialog): a form over the confirmation that sent
  * the action, which waits, open, for its answer. Why, and for how long it
- * won't be asked again, in the page's digits; the code's six digits left to
- * right, what's wrong said under them; then Cancel and Confirm, in the form.
+ * won't be asked again, in the page's digits; the code's six digits in six
+ * boxes left to right, sent by itself once the sixth is in (§7.58), what's
+ * wrong said under them, a right one's check shown for a moment before it
+ * closes; then Cancel and Confirm, in the form, Confirm for anybody who'd
+ * rather press it.
  * After too many codes, the time until they're checked again is counted
  * down there instead, in even-width digits, then that a code can be tried
  * again. Confirm can still be pressed: the server says how long is left.
  */
-export function StepUpCodeDialog({ minutes, code, error, checking, field, pausedUntil = null, again = false, onPauseOver, onCode, onSubmit, onCancel }: {
+export function StepUpCodeDialog({ minutes, code, error, checking, verified = false, field, pausedUntil = null, again = false, onPauseOver, onCode, onSubmit, onCancel }: {
     minutes: number
     code: string
     error: CodeError | null
     checking: boolean
+    /** The code was right: its check, for a moment, before the dialog closes. */
+    verified?: boolean
     field?: Ref<HTMLInputElement>
     pausedUntil?: number | null
     again?: boolean
@@ -160,12 +170,12 @@ export function StepUpCodeDialog({ minutes, code, error, checking, field, paused
                     : error ? t(ERROR_TEXT[error]) : undefined}>{p => (
                     // The one thing it asks for, so it takes the focus as it opens. Six digits at most by
                     // what's kept (codeDigits), not by the field: cut at six, "123 456" pasted lost its 6.
-                    <TextInput {...p} ref={field} name="code" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} dir="ltr" autoFocus
-                        value={code} onChange={e => onCode(e.target.value)} />
+                    <CodeBoxes field={p} inputRef={field} name="code" autoFocus value={code} onChange={onCode}
+                        checking={checking} verified={verified} error={pausedUntil ? null : error} />
                 )}</Field>
                 <DialogActions>
-                    <Button onClick={onCancel} disabled={checking}>{t('cancel')}</Button>
-                    <Button type="submit" variant="primary" busy={checking}>{t('step_up_confirm')}</Button>
+                    <Button onClick={onCancel} disabled={checking || verified}>{t('cancel')}</Button>
+                    <Button type="submit" variant="primary" busy={checking} disabled={verified}>{t('step_up_confirm')}</Button>
                 </DialogActions>
             </form>
         </Dialog>

@@ -411,16 +411,6 @@ model Company {
   locations            Location[]
   listEntries          ListEntry[]
   roles                Role[]                    @relation("CompanyRoles")
-  roleRequests         RoleRequest[]
-  roleChangeRequests   RoleChangeRequest[]
-  /// Periodic access review (ROLES_PLAN.md §6.14): off unless the Super Admin
-  /// switches it on as part of the company's contract. Every
-  /// accessReviewMonths the company's Admins review who holds sensitive
-  /// permissions. Turning it off stops future reviews and keeps past ones.
-  accessReviewEnabled  Boolean                   @default(false)
-  accessReviewMonths   Int                       @default(3)
-  accessReviewNextAt   DateTime?
-  accessReviews        AccessReview[]
   /// A company's own people seeing its settings (ATTENDANCE_PLAN.md §5.2): off
   /// unless the Super Admin switches it on, and then only the tabs listed here
   /// (keys from lib/company-settings-tabs.ts), to whoever holds settings.view.
@@ -547,9 +537,7 @@ model SuperAdmin {
   emailVerifiedAt     DateTime?
   auditLogs           AuditLog[]
   notifications       Notification[]
-  roleChangeAnswers   RoleChangeRequest[]
   obligationComments  ObligationComment[]
-  accessReviewAnswers AccessReviewLine[]
   trustedDevices      TrustedDevice[]
   verificationCodes   VerificationCode[]
   createdNotes        ClientRecord[]      @relation("SuperAdminCreatedNotes")
@@ -703,12 +691,6 @@ model User {
   actingUntil                DateTime?
   returnRoleId               String?
   returnRole                 Role?                   @relation("ActingReturn", fields: [returnRoleId], references: [id], onDelete: NoAction)
-  roleRequestsFor            RoleRequest[]           @relation("RoleRequestFor")
-  roleRequestsMade           RoleRequest[]           @relation("RoleRequestBy")
-  roleRequestsDecided        RoleRequest[]           @relation("RoleRequestDecidedBy")
-  roleChangeRequests         RoleChangeRequest[]
-  accessReviewLines          AccessReviewLine[]      @relation("AccessReviewLineFor")
-  accessReviewAnswers        AccessReviewLine[]      @relation("AccessReviewLineAnsweredBy")
   scheduleAssignments        UserSchedule[]
   attendancePunches          AttendancePunch[]
   attendanceCodes            AttendanceCode[]
@@ -1184,6 +1166,8 @@ model WorkRating {
   points       Int
   tags         String[]    @default([])
   note         String?
+  /// Excluded from rating (§7.57): kept as 0 of 0, no tags and no note, and left out of the person's performance.
+  excluded     Boolean     @default(false)
   ratedById    String?
   /// Set for work completed before it was rated. Otherwise createdAt is its completion.
   workCompletedAt DateTime?
@@ -1198,7 +1182,7 @@ model WorkRating {
   @@index([userId, createdAt])
 }
 
-/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6).
+/// Rate later: who chose it, for which work, for the next morning's reminder (LATER_CHANGES_PLAN.md §7.6). No new rows since Rate later went (§7.56); the morning run sends and removes those left.
 model RatingLater {
   id           String      @id @default(uuid())
   userId       String
@@ -1451,8 +1435,9 @@ model TaskRequest {
   title           String
   description     String
   clientId        String?
-  fees            Decimal           @default(0) @db.Decimal(12, 2)
-  expectedCost    Decimal           @default(0) @db.Decimal(12, 2)
+  /// Empty (null) while waiting if the person asking left it blank; 0 once approved.
+  fees            Decimal?          @db.Decimal(12, 2)
+  expectedCost    Decimal?          @db.Decimal(12, 2)
   original        Json
   clientName      String?
   clientNameAr    String?
@@ -2596,10 +2581,7 @@ model Role {
   cashAccounts         CashAccountRole[]
   grants               RoleGrant[]
   users                User[]
-  requests             RoleRequest[]
   returners            User[]              @relation("ActingReturn")
-  changeRequests       RoleChangeRequest[]
-  accessReviewLines    AccessReviewLine[]
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
 
@@ -2636,130 +2618,7 @@ model RoleTemplate {
   updatedAt   DateTime @updatedAt
 }
 
-enum RoleRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  CANCELLED
-}
 
-/// A request to give somebody a role, made by someone who may only ask —
-/// typically HR — and decided by someone who may assign (ROLES_PLAN.md §6.12).
-/// The person keeps their role until it is decided. At most one pending per
-/// person (a partial unique index in the migration).
-model RoleRequest {
-  id            String            @id @default(uuid())
-  companyId     String
-  company       Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User              @relation("RoleRequestFor", fields: [userId], references: [id], onDelete: Cascade)
-  roleId        String
-  role          Role              @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  requestedById String
-  requestedBy   User              @relation("RoleRequestBy", fields: [requestedById], references: [id], onDelete: Cascade)
-  note          String?
-  /// Asked for as an acting role, until this instant (§6.13).
-  actingUntil   DateTime?
-  status        RoleRequestStatus @default(PENDING)
-  decidedById   String?
-  decidedBy     User?             @relation("RoleRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
-  decisionNote  String?
-  decidedAt     DateTime?
-  /// When the deciders were last reminded of it, if it waited (§6.12).
-  remindedAt    DateTime?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-
-  @@index([companyId, status])
-  @@index([userId])
-}
-
-enum RoleChangeRequestStatus {
-  OPEN
-  DONE
-  DECLINED
-}
-
-/// A company asking the Super Admin to change one of its roles, or make a new
-/// one (ROLES_PLAN.md §6.9). Only the Super Admin edits roles; this is the
-/// channel, so the request lives somewhere with a status both sides can see.
-model RoleChangeRequest {
-  id            String                  @id @default(uuid())
-  companyId     String
-  company       Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  /// The role it is about, or null for a new one.
-  roleId        String?
-  role          Role?                   @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  requestedById String
-  requestedBy   User                    @relation(fields: [requestedById], references: [id], onDelete: Cascade)
-  description   String
-  status        RoleChangeRequestStatus @default(OPEN)
-  response      String?
-  respondedById String?
-  respondedBy   SuperAdmin?             @relation(fields: [respondedById], references: [id], onDelete: SetNull)
-  respondedAt   DateTime?
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
-
-  @@index([status])
-  @@index([companyId])
-}
-
-enum AccessReviewStatus {
-  OPEN
-  COMPLETED
-}
-
-enum AccessReviewDecision {
-  CONFIRMED
-  CHANGE_REQUESTED
-}
-
-/// One round of a company's periodic access review (ROLES_PLAN.md §6.14): who
-/// held each sensitive permission when it was opened, a line each, for the
-/// company's Admins to confirm or ask to change. Kept after it is done — the
-/// record an auditor asks for.
-model AccessReview {
-  id          String             @id @default(uuid())
-  companyId   String
-  company     Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  status      AccessReviewStatus @default(OPEN)
-  lines       AccessReviewLine[]
-  createdAt   DateTime           @default(now())
-  completedAt DateTime?
-
-  @@index([companyId, status])
-  @@index([status])
-}
-
-model AccessReviewLine {
-  id                     String                @id @default(uuid())
-  reviewId               String
-  review                 AccessReview          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  /// Who holds it. A review is kept as evidence, so a line outlives the
-  /// person's account: deleting them clears this and keeps userName.
-  userId                 String?
-  user                   User?                 @relation("AccessReviewLineFor", fields: [userId], references: [id], onDelete: SetNull)
-  /// Their name as it was when the review opened.
-  userName               String
-  permission             String
-  scope                  String
-  /// The role it came through, as it was when the review opened: its name,
-  /// and the role itself while it exists — what a change request is about,
-  /// whatever role the person holds by the time the line is answered.
-  roleName               String
-  roleId                 String?
-  role                   Role?                 @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  decision               AccessReviewDecision?
-  note                   String?
-  answeredById           String?
-  answeredBy             User?                 @relation("AccessReviewLineAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
-  answeredBySuperAdminId String?
-  answeredBySuperAdmin   SuperAdmin?           @relation(fields: [answeredBySuperAdminId], references: [id], onDelete: SetNull)
-  answeredAt             DateTime?
-
-  @@index([reviewId])
-}
 
 // ---------------------------------------------------------------------------
 // Attendance: the calendar (ATTENDANCE_PLAN.md §7, §8.3)

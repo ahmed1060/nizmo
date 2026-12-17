@@ -7,7 +7,6 @@ import { dayLabel } from '@/lib/end-contract'
 import { monthLabel } from '@/lib/owners'
 import type { ProfileAccess } from '@/lib/profile-access'
 import { PhotoRow } from './ProfilePhoto'
-import { RoleWaiting, type WaitingRole } from './RoleFields'
 
 /**
  * Someone else's profile, seen (a person's profile, part 2, PR 192): their
@@ -43,7 +42,7 @@ export type ProfileFacts = {
 
 const noop = () => {}
 
-export function ProfileView({ name, photo, access, facts, onResetPassword, onEndContract, onChangeContractStart = noop, onSetOwner = noop, roleAsk }: {
+export function ProfileView({ name, photo, access, facts, onResetPassword, onEndContract, onChangeContractStart = noop, onSetOwner = noop }: {
     name: string
     photo: string | null
     access: ProfileAccess
@@ -52,12 +51,6 @@ export function ProfileView({ name, photo, access, facts, onResetPassword, onEnd
     onEndContract: () => void
     onChangeContractStart?: () => void
     onSetOwner?: () => void
-    /**
-     * Asking for another role, beside the role, for whoever may only ask
-     * (ROLES_PLAN.md §6.12), or the change asked for, under it, while it
-     * waits (part 4, PR 194).
-     */
-    roleAsk?: { waiting: WaitingRole | null; blocked?: boolean; onAsk: () => void }
 }) {
     const { t, locale } = useLanguage()
     const money = (n: number) => new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -71,14 +64,8 @@ export function ProfileView({ name, photo, access, facts, onResetPassword, onEnd
             label: t('role_label'),
             value: (
                 <>
-                    {roleAsk && !roleAsk.waiting && !roleAsk.blocked
-                        ? <span className="ui-detail-act">{facts.role}<Button size="sm" onClick={roleAsk.onAsk}>{t('profile_role_ask')}</Button></span>
-                        : facts.role}
+                    {facts.role}
                     {facts.acting && <span className="ui-detail-note">{facts.acting}</span>}
-                    {roleAsk?.waiting
-                        ? <span className="ui-detail-note"><RoleWaiting request={roleAsk.waiting} /></span>
-                        // Told one waits that isn't theirs to see: said, without its link.
-                        : roleAsk?.blocked && <span className="ui-detail-note">{t('profile_role_already_asked')}</span>}
                 </>
             ),
         }] : []),

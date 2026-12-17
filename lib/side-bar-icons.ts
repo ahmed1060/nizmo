@@ -1,6 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import {
-    ArrowsLeftRightIcon,
     BuildingsIcon,
     CalendarBlankIcon,
     ChatsCircleIcon,
@@ -15,8 +14,8 @@ import {
     GearSixIcon,
     HandshakeIcon,
     HeartbeatIcon,
-    IdentificationBadgeIcon,
     ListChecksIcon,
+    ListPlusIcon,
     MagnifyingGlassIcon,
     MapPinIcon,
     MapTrifoldIcon,
@@ -57,11 +56,11 @@ export const ITEM_ICONS: Record<SideBarItemKey, PhosphorIcon> = {
     attendance: ClockIcon,
     myAttendance: ClockIcon,
     requests: TrayIcon,
+    taskRequests: ListPlusIcon,
     costs: CoinsIcon,
     payroll: ReceiptIcon,
     myPayslips: FileTextIcon,
     myCashAdvance: WalletIcon,
-    rolesAndAccess: IdentificationBadgeIcon,
     savedLists: ListChecksIcon,
     companySettings: GearSixIcon,
     // The Super Admin's.
@@ -74,8 +73,6 @@ export const ITEM_ICONS: Record<SideBarItemKey, PhosphorIcon> = {
     terminalBrands: FingerprintIcon,
     clientMessages: ChatsCircleIcon,
     superAdmins: ShieldCheckIcon,
-    roleChanges: ArrowsLeftRightIcon,
-    accessReviews: ListChecksIcon,
     whoCan: MagnifyingGlassIcon,
     checkIns: MapPinIcon,
     auditLogs: ClipboardTextIcon,

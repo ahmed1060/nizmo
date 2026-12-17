@@ -22,7 +22,7 @@ import SectionBoundary from '@/components/SectionBoundary'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { listenForEmergencySave } from '@/lib/emergency-save'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
-import { countsAsHandIn, latestHandIns } from '@/lib/assignee-hand-ins'
+import { countsAsHandIn, latestHandIns, requiredAssigneeIds } from '@/lib/assignee-hand-ins'
 import ReturnToProgressDialog from '@/components/ReturnToProgressDialog'
 import { hasPaidTaskCosts, mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
@@ -1074,6 +1074,7 @@ export default function TaskDetailClient({ task: initialTask, now, userId, creat
                             onSubmitRequest={handleUploadRequest}
                             loadingType={loadingType}
                             locked={locked}
+                            shared={requiredAssigneeIds(task.assignees ?? []).length > 1}
                         />
                     )}
 

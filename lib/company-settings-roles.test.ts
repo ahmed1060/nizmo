@@ -8,7 +8,8 @@ import { en } from "./translations/en"
 /**
  * Company settings on the building blocks, part 4b (UI_PLAN.md §5 step 5):
  * the Super Admin's Roles tab, that is the company's roles as rows, copying
- * roles from another company, deleting one, and the periodic access review.
+ * roles from another company, and deleting one. The periodic access review
+ * that was beside them is gone (LATER_CHANGES_PLAN.md §7.59).
  * The role editor and its permission matrix follow in part 4c.
  */
 
@@ -63,7 +64,6 @@ const ROLE_LIST = {
         role({ id: "r4", name: "Accountants", baseRole: "EMPLOYEE", holders: 1, grants: grants(1) }),
     ],
     access: null,
-    review: { accessReviewEnabled: true, accessReviewMonths: 3, accessReviewNextAt: "2026-12-01T00:00:00.000Z" },
 }
 const loaded = (extra: Record<string, Loaded> = {}) => ({ [ROLES]: ok(ROLE_LIST), [TEMPLATES]: ok([]), ...extra })
 
@@ -168,32 +168,9 @@ describe("copying roles from another company", () => {
     })
 })
 
-describe("the periodic access review", () => {
-    const review = async (setting: Record<string, unknown> = ROLE_LIST.review) => {
-        const { default: AccessReviewSetting } = await import("@/components/AccessReviewSetting")
-        return render(h(AccessReviewSetting, { companyId: "c1", setting: setting as never, onSaved: () => {} }))
-    }
-
-    it("is a card with the switch, its hint under it, how often as a field, and when the next one is", async () => {
-        const html = await review()
-        expect(html).toContain(`<h2 class="ui-card-title">${en.access_review_setting}</h2>`)
-        expect(html).toMatch(new RegExp(`<label class="ui-choice"><input type="checkbox" class="ui-check" aria-describedby="([^"]+)" name="accessReviewEnabled" checked=""/>${en.access_review_on}</label><span id="\\1" class="ui-hint ui-choice-hint">`))
-        expect(html).toMatch(new RegExp(`<label for="[^"]+" class="ui-label">${en.access_review_every}</label>`))
-        expect(html).toContain(`<option value="3" selected="">${en.count_months_other.replace("{n}", "3")}</option>`)
-        expect(html).toContain(en.access_review_next.replace("{date}", "1 Dec 2026"))
-        expect(html).toMatch(new RegExp(`<button type="submit" class="ui-btn ui-btn-primary"[^>]*disabled=""[^>]*>${en.save}</button>`))
-    })
-
-    it("greys how often while it's off", async () => {
-        const html = await review({ accessReviewEnabled: false, accessReviewMonths: 6, accessReviewNextAt: null })
-        expect(html).toMatch(/<select[^>]*name="months"[^>]*disabled=""/)
-        expect(html).not.toContain(en.access_review_next.replace("{date}", ""))
-    })
-})
-
 describe("nothing of the old Roles tab is left", () => {
     it("has no inline styles, glass panels, old buttons or old windows", () => {
-        for (const file of ["components/CompanyRolesCard.tsx", "components/CopyRolesModal.tsx", "components/AccessReviewSetting.tsx"]) {
+        for (const file of ["components/CompanyRolesCard.tsx", "components/CopyRolesModal.tsx"]) {
             const source = readFileSync(file, "utf8")
             expect(source, file).not.toContain("style={")
             expect(source, file).not.toContain('"glass')
@@ -206,17 +183,6 @@ describe("nothing of the old Roles tab is left", () => {
 })
 
 describe("found in the browser and the audit (company settings part 4b)", () => {
-    it("counts the access review's interval as the language does: 1 month, and Arabic digits in Arabic", async () => {
-        const { default: AccessReviewSetting } = await import("@/components/AccessReviewSetting")
-        const setting = ROLE_LIST.review as never
-        const english = render(h(AccessReviewSetting, { companyId: "c1", setting, onSaved: () => {} }))
-        // It said "1 months", and "3 أشهر" with a Western digit beside an Arabic date.
-        expect(english).toContain(`<option value="1">${en.count_months_one}</option>`)
-        expect(english).toContain(`<option value="3" selected="">${en.count_months_other.replace("{n}", "3")}</option>`)
-        const arabic = render(h(AccessReviewSetting, { companyId: "c1", setting, onSaved: () => {} }), {}, "ar")
-        expect(arabic).toContain(`<option value="3" selected="">${ar.count_months_few.replace("{n}", "٣")}</option>`)
-    })
-
     it("says the companies are loading while the copy dialog waits for them", async () => {
         // The list was only "Choose a company", without a word.
         const { default: CopyRolesModal } = await import("@/components/CopyRolesModal")

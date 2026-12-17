@@ -78,16 +78,11 @@ describe("someone else's profile, seen", () => {
         expect(got[en.role_label]).toBe('Employee<span class="ui-detail-note">Acting until 5 December 2026, then back to Team leader</span>')
     })
 
-    // Whoever may only ask for a role, as HR may (ROLES_PLAN.md §6.12), asks
-    // from their details: the form isn't everyone's who may (Codex review,
-    // PR 193). On the building blocks since part 4 (lib/profile-role.test.ts).
-    it("offers asking for another role beside the role, to whoever may only ask", async () => {
-        const got = Object.fromEntries(details(await view({ roleAsk: { waiting: null, onAsk: () => {} } })))
-        expect(got[en.role_label]).toBe(`<span class="ui-detail-act">Employee<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">${en.profile_role_ask}</button></span>`)
-        // Its note stays under it.
-        const acting = Object.fromEntries(details(await view({ roleAsk: { waiting: null, onAsk: () => {} }, facts: { ...FACTS, acting: "Acting until 5 December 2026" } })))
-        expect(acting[en.role_label]).toBe(`<span class="ui-detail-act">Employee<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">${en.profile_role_ask}</button></span><span class="ui-detail-note">Acting until 5 December 2026</span>`)
-        expect(FORM).toContain("roleAsk={access.changeRole === 'ask' ? { waiting: waitingRole, blocked: askedElsewhere, onAsk: () => setAsking(true) } : undefined}")
+    // Asking for another role beside it is gone with role requests (LATER_CHANGES_PLAN.md §7.59).
+    it("offers nothing beside the role", async () => {
+        const got = Object.fromEntries(details(await view()))
+        expect(got[en.role_label]).toBe("Employee")
+        expect(FORM).not.toContain("roleAsk=")
     })
 
     it("says only what the person looking may see", async () => {

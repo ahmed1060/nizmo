@@ -106,8 +106,10 @@ describe("A page someone can't open", () => {
             }
         }
         // 18 with Terminal brands (PR 279), 19 with Client messages (PR 347),
-        // 20 with a company's message's editor, from its settings (PR 349).
-        expect(said.length).toBe(20)
+        // 20 with a company's message's editor, from its settings (PR 349),
+        // 18 once Access reviews and Role change requests left the app
+        // (LATER_CHANGES_PLAN.md §7.59).
+        expect(said.length).toBe(18)
         // And no page says it of a page others open.
         for (const file of [...files("app"), ...files("components")]) {
             const src = readFileSync(file, "utf8")

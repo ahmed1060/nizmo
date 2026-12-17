@@ -39,12 +39,12 @@ describe("a notification's message, in either language", () => {
     })
 
     it("fills in names, numbers, dates and labels", () => {
-        expect(englishNotice({ key: "notice_role_request_asked", params: { by: "Huda Ali", person: "Omar Said", role: roleParam({ name: "Admin", builtIn: "ADMIN" }) } }))
-            .toBe("Huda Ali asks to give Omar Said the role Admin.")
-        expect(arabic({ key: "notice_role_request_asked", params: { by: "Huda Ali", person: "Omar Said", role: roleParam({ name: "Admin", builtIn: "ADMIN" }) } }))
-            .toBe("طلب من Huda Ali: منح Omar Said الدور مسؤول.")
+        expect(englishNotice({ key: "notice_acting_ended", params: { role: roleParam({ name: "Admin", builtIn: "ADMIN" }) } }))
+            .toBe("Your acting role Admin has ended.")
+        expect(arabic({ key: "notice_acting_ended", params: { role: roleParam({ name: "Admin", builtIn: "ADMIN" }) } }))
+            .toBe("انتهى دورك المؤقت مسؤول.")
         // A role the Super Admin made is named as they named it, in both.
-        expect(arabic({ key: "notice_role_now", params: { role: roleParam({ name: "HR Officer", builtIn: null }) } })).toBe("دورك الآن HR Officer.")
+        expect(arabic({ key: "notice_acting_ended", params: { role: roleParam({ name: "HR Officer", builtIn: null }) } })).toBe("انتهى دورك المؤقت HR Officer.")
     })
 
     it("shows what somebody typed as they typed it, even when it looks like a placeholder", () => {
@@ -96,7 +96,6 @@ const SAME_ENGLISH: [NoticeText, string][] = [
     [{ key: "notice_grace_started", params: { company: "Cura" } }, "Cura's subscription has expired and it is now in its grace period."],
     [{ key: "notice_subscription_expiring_operator", params: { company: "Cura", days: 3, date: day("2026-10-01T00:00:00Z") } }, `Subscription for Cura will expire in 3 day(s) (${d("2026-10-01T00:00:00Z")}).`],
     [{ key: "notice_subscription_expiring", params: { days: 3, date: day("2026-10-01T00:00:00Z") } }, `Your subscription expires in 3 day(s) (${d("2026-10-01T00:00:00Z")}). Please renew to avoid interruption.`],
-    [{ key: "notice_access_review_ready", params: { count: 8 } }, "An access review is ready: 8 lines to confirm."],
     [{ key: "notice_task_assigned", params: { title: "Audit" } }, "You have been assigned a new task: Audit"],
     [{ key: "notice_task_submitted", params: { title: "Audit", name: "Omar" } }, "Task \"Audit\" has been submitted by Omar"],
     [{ key: "notice_task_transferred", params: { title: "Audit" } }, "You have been assigned a transferred task: Audit"],
@@ -106,16 +105,9 @@ const SAME_ENGLISH: [NoticeText, string][] = [
     [{ key: "notice_obligation_rejected", params: { title: "Rent" } }, "Your obligation \"Rent\" has been rejected."],
     [{ key: "notice_obligation_reverted", params: { title: "Rent" } }, "Super Admin has reverted obligation \"Rent\" back to In Progress."],
     [{ key: "notice_obligation_recurred", params: { title: "Rent" } }, "New recurrent instance of \"Rent\" has been created."],
-    [{ key: "notice_role_change_asked", params: { company: "Cura", what: { key: "notice_the_role", params: { role: "HR Officer" } } } }, "Cura asks for a change to the role HR Officer."],
-    [{ key: "notice_role_change_asked", params: { company: "Cura", what: { key: "notice_its_roles" } } }, "Cura asks for a change to its roles."],
-    [{ key: "notice_role_change_done", params: { response: " Added." } }, "Your request for a role change has been done. Added."],
-    [{ key: "notice_role_change_declined", params: { response: "Not now" } }, "Your request for a role change was declined: Not now"],
     // Records now (CLIENTS_PLAN.md §0.2), no longer the old Clients section's notes.
     [{ key: "notice_note_expiring_today", params: { snippet: "Call the supplier a", client: "Acme" } }, "Record \"Call the supplier a...\" for Acme expires today."],
     [{ key: "notice_note_expiring", params: { snippet: "Call the supplier a", client: "Acme", days: 3 } }, "Record \"Call the supplier a...\" for Acme expires in 3 days."],
-    [{ key: "notice_role_request_approved", params: { person: "Omar Said", role: "HR Officer" } }, "Omar Said now has the role HR Officer."],
-    [{ key: "notice_role_request_declined", params: { person: "Omar Said", role: "HR Officer", note: "Not yet" } }, "Your request to give Omar Said the role HR Officer was declined: Not yet"],
-    [{ key: "notice_role_request_waiting", params: { person: "Omar Said", role: "HR Officer" } }, "Still waiting for a decision: Omar Said for the role HR Officer."],
     [{ key: "notice_dayoff_requested", params: { name: "Omar", type: { key: "notice_dayoff_type_SICK" }, when: day("2026-10-04") } }, `Omar has requested a sick day off on ${d("2026-10-04")}.`],
     [{ key: "notice_dayoff_requested", params: { name: "Omar", type: { key: "notice_dayoff_type_REGULAR" }, when: { key: "notice_date_range", params: { from: day("2026-10-04"), to: day("2026-10-06") } } } }, `Omar has requested a regular day off on ${d("2026-10-04")} to ${d("2026-10-06")}.`],
     [{ key: "notice_dayoff_approved", params: { date: day("2026-10-04"), salary: optional("notice_dayoff_from_salary", {}, true) } }, `Your day off request for ${d("2026-10-04")} has been approved (deducted from salary).`],

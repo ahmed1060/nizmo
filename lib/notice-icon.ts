@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react"
-import { BellIcon, CalendarBlankIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
+import { BellIcon, CalendarBlankIcon, IdentificationBadgeIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
 import { ITEM_ICONS } from "./side-bar-icons"
 
 /**
@@ -18,7 +18,8 @@ export function noticeIcon(type: string): PhosphorIcon {
     if (t.includes("TASK")) return ITEM_ICONS.tasks
     if (t.includes("OBLIGATION")) return ITEM_ICONS.obligations
     if (t.includes("BONUS") || t.includes("DEDUCTION")) return ITEM_ICONS.payroll
-    if (t.startsWith("ROLE_")) return ITEM_ICONS.rolesAndAccess
+    // The badge Roles and access had in the side bar, until it left the app (LATER_CHANGES_PLAN.md §7.59).
+    if (t.startsWith("ROLE_")) return IdentificationBadgeIcon
     if (t.includes("SUBSCRIPTION")) return ITEM_ICONS.packages
     if (t.includes("PROFILE")) return UserCircleIcon
     if (t.includes("TEAM")) return ITEM_ICONS.employees

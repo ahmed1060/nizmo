@@ -10,8 +10,8 @@ describe("the task request list and the Super Admin's picked company", () => {
 
     it("reads the picked company and puts it in the address when it differs", () => {
         expect(client).toContain("const { selectedCompanyId } = useCompany()")
-        expect(client).toMatch(/if \(!superAdmin \|\| \(selectedCompanyId \?\? ""\) === \(companyId \?\? ""\)\) return/)
-        expect(client).toMatch(/selectedCompanyId \? \{ companyId: selectedCompanyId \}/)
+        // Through the list's address, as Requests does, keeping its filters (§7.55).
+        expect(client).toContain('if (superAdmin && (selectedCompanyId ?? "") !== (listed.get("companyId") ?? "")) go({ companyId: selectedCompanyId ?? "" })')
     })
 
     it("is told when the viewer is the Super Admin, and the server reads only their companyId", () => {

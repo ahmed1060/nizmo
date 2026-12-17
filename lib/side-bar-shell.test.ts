@@ -41,12 +41,13 @@ type Props = {
     logoUrl?: string | null
     user?: { moduleLabels?: unknown; moduleIcons?: unknown }
     locale?: "en" | "ar"
+    flags?: Partial<SideBarViewer>
 }
-async function sideBar({ role = "ADMIN", pathname = "/dashboard/tasks", drawer = false, open = false, name = "Nile Works", logoUrl = null, user, locale = "en" }: Props = {}) {
+async function sideBar({ role = "ADMIN", pathname = "/dashboard/tasks", drawer = false, open = false, name = "Nile Works", logoUrl = null, user, locale = "en", flags }: Props = {}) {
     state.locale = locale
     const { default: SideBar } = await import("@/components/SideBar")
     return renderToStaticMarkup(h(SideBar, {
-        groups: sideBarFor(viewer(role)),
+        groups: sideBarFor(viewer(role, flags)),
         modules: modulesFrom(user, locale === "ar" ? ((k: string) => (ar as Record<string, string>)[k] ?? k) as never : t as never),
         company: { name, logoUrl },
         pathname,
@@ -120,7 +121,7 @@ describe("the side bar's items", () => {
 })
 
 describe("the side bar's foot", () => {
-    it("pins Company settings, Roles and access and Saved lists under the groups that scroll", async () => {
+    it("pins Company settings and Saved lists under the groups that scroll, and no longer Roles and access (LATER_CHANGES_PLAN.md §7.59)", async () => {
         const html = await sideBar()
         const groups = html.indexOf('<div class="ui-side-groups">')
         const pinned = html.indexOf('<div class="ui-side-pinned">')
@@ -128,16 +129,46 @@ describe("the side bar's foot", () => {
         expect(pinned).toBeGreaterThan(groups)
         const foot = html.slice(pinned)
         expect(link(foot, "/dashboard/settings")).toContain(icon(GearSixIcon))
-        expect(foot).toContain('href="/dashboard/roles-and-access"')
+        expect(html).not.toContain('href="/dashboard/roles-and-access"')
         // Nothing of the groups above is down here.
         expect(foot).not.toContain('href="/dashboard/tasks"')
     })
 
-    it("has the privacy policy and the terms of service under them", async () => {
+    // The side bar mock-up's E, picked on 2026-12-14 (LATER_CHANGES_PLAN.md §7.59).
+    it("folds Company settings and Saved lists under Settings, open until it's folded", async () => {
         const html = await sideBar()
-        const legal = html.indexOf('<p class="ui-side-legal">')
-        expect(legal).toBeGreaterThan(html.indexOf('<div class="ui-side-pinned">'))
-        expect(html.slice(legal)).toMatch(new RegExp(`^<p class="ui-side-legal"><a href="/privacy">${en.privacy_policy}</a><a href="/terms">${en.terms_of_service}</a></p>`))
+        const foot = html.slice(html.indexOf('<div class="ui-side-pinned">'))
+        expect(foot).toMatch(new RegExp(`^<div class="ui-side-pinned"><button type="button" class="ui-side-item ui-side-fold" aria-expanded="true" aria-controls="([^"]+)">.*?<span class="ui-side-label">${en.side_settings}</span>.*?</button><div id="\\1" class="ui-side-fold-items" role="group" aria-label="${en.side_settings}">`))
+        expect(link(foot, "/dashboard/settings")).toContain(icon(GearSixIcon))
+        const side = readFileSync("components/SideBar.tsx", "utf8")
+        expect(side).toContain("hidden={!settingsOpen}")
+        expect(side).toMatch(/localStorage\.setItem\(SETTINGS_FOLD_KEY, settingsFoldFallback\)/)
+        expect(side).toContain("useSyncExternalStore(subscribeSettingsFold, settingsFoldOpen, () => true)")
+    })
+
+    it("has nothing to fold for someone with no settings and no saved lists, and About Nizmo is ruled off instead", async () => {
+        const html = await sideBar({ role: "EMPLOYEE", flags: { companySettings: false } })
+        // Requests' own fold (§7.55) is another class, ui-side-folder-head.
+        expect(html).not.toContain('class="ui-side-item ui-side-fold"')
+        expect(html).not.toContain("ui-side-fold-items")
+        expect(html).toContain('<div class="ui-side-about ui-side-about-ruled">')
+    })
+
+    it("puts What's new, the privacy policy and the terms behind About Nizmo, under them", async () => {
+        const html = await sideBar()
+        const about = html.indexOf('<div class="ui-side-about">')
+        expect(about).toBeGreaterThan(html.indexOf('<div class="ui-side-pinned">'))
+        expect(html.slice(about)).toMatch(new RegExp(`^<div class="ui-side-about"><button type="button" class="ui-side-item ui-side-about-button" aria-haspopup="menu" aria-expanded="false">.*?<span class="ui-side-label">${en.side_about}</span></button></div>`))
+        // Closed, the menu isn't drawn; open, it holds the two documents, each a menu item.
+        expect(html).not.toContain('href="/privacy"')
+        const about_ = readFileSync("components/SideBarAbout.tsx", "utf8")
+        expect(about_).toContain(`<a href="/privacy" role="menuitem" tabIndex={-1} className="ui-menu-item">`)
+        expect(about_).toContain(`<a href="/terms" role="menuitem" tabIndex={-1} className="ui-menu-item">`)
+        expect(about_).toContain("onClick={() => { close(true); openDialog() }}")
+        // Escape closes the menu, not the drawer it's in.
+        expect(about_).toMatch(/e\.key === 'Escape'\) \{\s*\/\/[^\n]*\n\s*e\.stopPropagation\(\)\s*close\(true\)/)
+        expect(en.side_about).toBe("About Nizmo")
+        expect(ar.side_about).toBe("عن Nizmo")
     })
 
     it("names them in sentence case (DESIGN.md §3.4)", () => {
@@ -183,7 +214,7 @@ describe("the side bar on a computer and on a phone", () => {
         const html = await sideBar({ drawer: true, open: true, locale: "ar" })
         expect(html).toContain(`aria-label="${ar.nav_main_menu}"`)
         expect(html).toContain(`aria-label="${ar.close_menu}"`)
-        expect(html).toContain(`<p class="ui-side-legal"><a href="/privacy">${ar.privacy_policy}</a>`)
+        expect(html).toContain(`<span class="ui-side-label">${ar.side_about}</span>`)
     })
 })
 
@@ -250,14 +281,16 @@ describe("the side bar's look (components/ui/ui.css)", () => {
     it("gives a phone's items, icons and links room for a finger (DESIGN.md §9)", () => {
         expect(phone).toMatch(/\.ui-side-item \{[^}]*min-block-size: 44px;[^}]*font-size: var\(--text-lg\);/)
         expect(phone).toMatch(/\.ui-side-item > \.ui-icon \{[^}]*inline-size: 20px;[^}]*block-size: 20px;/)
-        expect(phone).toMatch(/\.ui-side-legal a \{[^}]*padding-block: var\(--space-3\);/)
+        expect(phone).toMatch(/\.ui-side-fold-items \.ui-side-item \{\s*min-block-size: 44px;/)
+        expect(phone).toMatch(/\.ui-side-about-menu \.ui-menu-item \{\s*min-height: 44px;/)
         expect(phone).toMatch(/\.ui-side-close \{[^}]*inline-size: 44px;[^}]*block-size: 44px;/)
     })
 
     it("answers a tap at once, as the building blocks' other controls do (web interface audit)", () => {
         const touch = css.slice(0, css.indexOf("touch-action: manipulation;"))
         const list = touch.slice(touch.lastIndexOf("}") + 1)
-        for (const selector of [".ui-side-item", ".ui-side-close", ".ui-side-legal a"]) expect(list, selector).toContain(selector)
+        // Settings and About Nizmo are buttons drawn as items, and carry .ui-side-item; About's menu items are .ui-menu-item.
+        for (const selector of [".ui-side-item", ".ui-side-close", ".ui-menu-item"]) expect(list, selector).toContain(selector)
     })
 
     it("slides in over 200ms and out over 150ms, and at once with reduce motion on (DESIGN.md §8)", () => {

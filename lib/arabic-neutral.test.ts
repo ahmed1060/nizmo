@@ -152,7 +152,7 @@ describe("the app's Arabic, part 3: every other command", () => {
 
     it("leaves no other masculine command, 'you' or 'his' in the sentences it changed", () => {
         const changed = [
-            "task_assignee_deleted_msg", "costs_pay_by_name", "requests_role_leads_team", "punch_import_hint",
+            "task_assignee_deleted_msg", "costs_pay_by_name", "punch_import_hint",
             "ci_other_phone", "face_queue_hint", "face_overdue_hint", "face_people_hint", "face_sys_hint",
             "face_ci_needs_app", "confirm_maintenance_on_msg", "notice_att_day_absent", "notice_face_review",
         ]
@@ -205,9 +205,7 @@ describe("the app's Arabic, part 4: \"you\" in the masculine", () => {
     })
 
     it("keeps a company's own verbs, which are 'she', not 'you'", () => {
-        expect(ar.notice_role_change_asked).toBe("تطلب شركة {company} تغييرًا في {what}.")
         expect(ar.face_unavailable_LEGAL_NOT_CONFIRMED).toContain("لم تؤكد الشركة")
-        expect(ar.role_changes_response_required).toBe("يُرجى ذكر السبب حتى تعرفه الشركة.")
     })
 
     it("changes nothing in English", () => {
@@ -270,14 +268,12 @@ describe("the app's Arabic, part 5: someone else spoken of as \"he\"", () => {
         const masculine = new RegExp([word("نفّذ|علّمه|قرّر|قرر").source, "^صف ", "أنت متأخر", "أنت غير"].join("|"))
         for (const key of keys) expect([key, masculine.test(ar[key])], ar[key]).toEqual([key, false])
         expect(ar.ci_late).toBe("التأخير: {n} دقيقة. يبدأ يومك في {start}.")
-        expect(ar.role_changes_description_required).toBe("يُرجى وصف المطلوب في كلمات قليلة.")
     })
 
     it("keeps a generic من or أحد, a role's name and a thing as they are", () => {
         expect(ar.audit_logs_subtitle).toContain("ومن قام به")
         expect(ar.all_users_left_none).toBe("لم يغادر أحد")
         expect(ar.client_hq_locked).toContain("من يحق له")
-        expect(ar.profile_role_ask_body).toContain("حتى يوافق المسؤول")
         expect(ar.clients_archived_done).toBe("تمت الأرشفة: لديه مهام أو التزامات أو سجلات")
     })
 

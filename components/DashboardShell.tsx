@@ -111,9 +111,9 @@ export default function DashboardShell({ children, user, showPoweredBy = true, p
     // the cookie picking one writes. The Requests page asks again itself once
     // something there is decided. Only the effect asks on the first paint, as
     // for the settings above.
-    const waitingKey = groups.some(g => g.items.includes('requests')) ? WAITING_FOR_REVIEW_KEY : null
+    const waitingKey = groups.some(g => g.items.includes('requests') || g.items.includes('taskRequests')) ? WAITING_FOR_REVIEW_KEY : null
     const { selectedCompanyId } = useCompany()
-    const { data: waiting, mutate: recheckWaiting } = useSWR<{ data?: { count: number } }>(
+    const { data: waiting, mutate: recheckWaiting } = useSWR<{ data?: { count: number; taskRequests?: number } }>(
         waitingKey,
         fetcher,
         { revalidateOnMount: false, revalidateOnFocus: true },
@@ -186,7 +186,7 @@ export default function DashboardShell({ children, user, showPoweredBy = true, p
                 drawer={isPhone}
                 open={drawerOpen}
                 onClose={() => setDrawerOpen(false)}
-                waiting={waiting?.data?.count}
+                waiting={waiting?.data?.count} waitingTaskRequests={waiting?.data?.taskRequests}
             />
 
             {/* The page, beside the side bar: as tall as the screen, and never

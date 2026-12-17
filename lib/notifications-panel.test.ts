@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
-import { BellIcon, CalendarBlankIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
+import { BellIcon, CalendarBlankIcon, IdentificationBadgeIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 import { stripComments } from "./strip-comments"
@@ -90,7 +90,7 @@ describe("where a notification leads", () => {
     })
 
     it("is the page a notice names itself, a note's with it picked out", async () => {
-        expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "/dashboard/roles-and-access" })).toBe("/dashboard/roles-and-access")
+        expect(await target({ type: "ROLE_CHANGE_FOR_SUPER_ADMIN", relatedId: "/dashboard/role-change-requests" })).toBe("/dashboard/role-change-requests")
         expect(await target({ type: "SUBSCRIPTION_EXPIRY", relatedId: "/dashboard/companies/c1" })).toBe("/dashboard/companies/c1")
         expect(await target({ type: "TEAM_CHANGED", relatedId: "/dashboard/employees/u2" })).toBe("/dashboard/employees/u2")
         expect(await target({ type: "NOTE_REMINDER", id: "n7", relatedId: "/dashboard/records/r1" })).toBe("/dashboard/records/r1?highlight=n7")
@@ -103,6 +103,10 @@ describe("where a notification leads", () => {
         expect(await target({ type: "LATE_ARRIVAL", relatedId: "x" })).toBeNull()
         expect(await target({ type: "BONUS_ADDED", relatedId: "b1", userId: null })).toBeNull()
         expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "r1" })).toBeNull()
+        // Roles and access left the app (LATER_CHANGES_PLAN.md §7.59): its notices, old and new, lead nowhere.
+        expect(await target({ type: "ROLE_CHANGE_DONE", relatedId: "/dashboard/roles-and-access?tab=changes&highlight=x1" })).toBeNull()
+        expect(await target({ type: "ROLE_ACCESS_REVIEW", relatedId: "/dashboard/roles-and-access?tab=reviews&highlight=x2" })).toBeNull()
+        expect(await target({ type: "ROLE_CHANGE_DECLINED", relatedId: "/dashboard/roles-and-access" })).toBeNull()
         // Taken off an obligation, or told it's deleted, there's nothing of theirs to open (§7.33, 33a).
         expect(await target({ type: "OBLIGATION_REMOVED", relatedId: "o1" })).toBeNull()
         expect(await target({ type: "TASK_DELETED", relatedId: "t1" })).toBeNull()
@@ -165,7 +169,7 @@ describe("its icon", () => {
         expect(await icon("OBLIGATION_APPROVED")).toBe(ITEM_ICONS.obligations)
         expect(await icon("BONUS_ADDED")).toBe(ITEM_ICONS.payroll)
         expect(await icon("DEDUCTION_ADDED")).toBe(ITEM_ICONS.payroll)
-        expect(await icon("ROLE_CHANGE_FOR_SUPER_ADMIN")).toBe(ITEM_ICONS.rolesAndAccess)
+        expect(await icon("ROLE_CHANGE_FOR_SUPER_ADMIN")).toBe(IdentificationBadgeIcon)
         expect(await icon("SUBSCRIPTION_EXPIRY")).toBe(ITEM_ICONS.packages)
         expect(await icon("TEAM_CHANGED")).toBe(ITEM_ICONS.employees)
         expect(await icon("NOTE_REMINDER")).toBe(ITEM_ICONS.records)

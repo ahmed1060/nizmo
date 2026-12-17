@@ -45,9 +45,14 @@ describe("the roles plan", () => {
     it("shows the models as built", () => {
         const model = section(ROLES, "## 5. Data model", "## 6. Screens")
         for (const gone of ["previousRoleId", "RoleAssignmentRequest", "isBuiltIn"]) expect(model).not.toContain(gone)
-        for (const built of ["returnRoleId", "model RoleRequest", "builtIn              UserRole?"]) expect(model).toContain(built)
+        for (const built of ["returnRoleId", "builtIn              UserRole?"]) expect(model).toContain(built)
         const schema = readFileSync("prisma/schema.prisma", "utf8")
-        for (const name of ["model RoleTemplate", "model Role ", "model RoleGrant", "model RoleRequest", "returnRoleId", "defaultRoleId"]) expect(schema).toContain(name)
+        for (const name of ["model RoleTemplate", "model Role ", "model RoleGrant", "returnRoleId", "defaultRoleId"]) expect(schema).toContain(name)
+        // Role requests, role change requests and access reviews are gone, their models with them (LATER_CHANGES_PLAN.md §7.59).
+        for (const gone of ["model RoleRequest", "model RoleChangeRequest", "model AccessReview"]) {
+            expect(model).not.toContain(gone)
+            expect(schema).not.toContain(gone)
+        }
     })
 })
 

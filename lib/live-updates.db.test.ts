@@ -237,7 +237,6 @@ describe.skipIf(!ADMIN_URL)("live updates, in Postgres", () => {
         const toCompany = (company: string) => [requests(`tasks:${company}`), requests("notices:sa1")]
 
         beforeAll(async () => {
-            await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-live', 'c1', 'Live', 'EMPLOYEE', now())`)
             await sent()
         })
 
@@ -247,7 +246,7 @@ describe.skipIf(!ADMIN_URL)("live updates, in Postgres", () => {
             ["permission hours", `INSERT INTO "PermissionRequest"(id, "companyId", "userId", date, type, "startMinutes", "endMinutes", minutes, reason) VALUES ('pr1', 'c1', 'u2', '2026-11-10', 'EARLY_LEAVE', 900, 960, 60, 'Dentist')`, `"PermissionRequest"`, `status = 'APPROVED'`],
             ["missing punches", `INSERT INTO "MissingPunchRequest"(id, "companyId", "userId", date, "claimedAt", reason) VALUES ('mp1', 'c1', 'u2', '2026-11-10', '2026-11-10 09:00', 'Forgot')`, `"MissingPunchRequest"`, `status = 'REJECTED'`],
             ["overtime decisions", `INSERT INTO "OvertimeApproval"(id, "companyId", "userId", date, status, "approvedMinutes", "decidedById") VALUES ('oa1', 'c1', 'u2', '2026-11-10', 'APPROVED', 60, 'u1')`, `"OvertimeApproval"`, `note = 'An hour'`],
-            ["role requests", `INSERT INTO "RoleRequest"(id, "companyId", "userId", "roleId", "requestedById", "updatedAt") VALUES ('rr1', 'c1', 'u2', 'r-live', 'u1', now())`, `"RoleRequest"`, `"decisionNote" = 'Yes'`],
+            // Role requests were one, until they went with their table (LATER_CHANGES_PLAN.md §7.59).
             // Missions (ATTENDANCE_PLAN.md §6.10, PR 283).
             ["missions", `INSERT INTO "MissionRequest"(id, "companyId", "userId", kind, "startDate", "endDate", reason) VALUES ('mi1', 'c1', 'u2', 'DAYS', '2026-11-10', '2026-11-11', 'Client visit')`, `"MissionRequest"`, `status = 'APPROVED'`],
             // Salary advances (LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449).

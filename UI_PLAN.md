@@ -84,7 +84,7 @@ permissions allow, as today.
 | **People** (الموظفون) | Employees · Attendance · Requests |
 | **Money** (المالية) | Costs · Payroll |
 | **Me** (حسابي) | My payslips · My attendance · My cash advance |
-| *(bottom)* | Company settings · Roles and access · Saved lists |
+| *(bottom)* | Settings, folding open on Company settings · Saved lists; About Nizmo (`LATER_CHANGES_PLAN.md` §7.59: Roles and access left the app on 2026-12-14) |
 
 - **Check in sits at the top,** beside Dashboard. It's what people use most
   on the phone, every day.

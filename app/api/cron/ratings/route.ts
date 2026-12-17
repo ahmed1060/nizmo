@@ -9,7 +9,8 @@ import { RatingService } from "@/lib/services/rating.service"
 import { sweepRatingsWaiting } from "@/lib/services/work-notices"
 
 // The morning's Rate later reminders (LATER_CHANGES_PLAN.md §7.6): each is
-// sent once, if the work is still waiting for its rating.
+// sent once, if the work is still waiting for its rating. Rate later is gone
+// (§7.56), so this only sends those asked for before then.
 //
 // Then everything waiting for its rating: whoever may rate it and hasn't been
 // told is told, and reminded once two days on (lib/services/work-notices.ts),

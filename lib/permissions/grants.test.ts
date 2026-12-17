@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { PERMISSIONS, RETIRED_CODES, ALL_PERMISSIONS } from "./catalogue"
+import { PERMISSIONS, RETIRED, RETIRED_CODES, ALL_PERMISSIONS } from "./catalogue"
 import { encodeGrants, decodeGrants } from "./grants"
 import { BUILT_IN_GRANTS } from "./built-in"
 
@@ -12,12 +12,14 @@ describe("permission codes", () => {
     const PINNED: Record<string, number> = {
         "employees.view": 1, "employees.view_appraisal": 110, "tasks.revert": 111, "obligations.revert": 112, "client_expenses.record": 113, "client_expenses.approve": 114, "employees.create": 2, "employees.edit": 3, "employees.change_status": 4,
         "employees.end_contract": 5, "employees.delete": 6, "employees.reset_password": 7,
-        "employees.assign_team": 8, "employees.assign_role": 9, "employees.request_role": 10,
+        "employees.assign_team": 8, "employees.assign_role": 9,
+        // Asking for a role, retired with role requests (LATER_CHANGES_PLAN.md §7.59).
+        "employees.request_role": 10,
         // When someone's contract started (LATER_CHANGES_PLAN.md §7.2, PR 425).
         "employees.edit_contract_start": 93,
         // Adding someone to the owners (LATER_CHANGES_PLAN.md §7.3, PR 426).
         "employees.set_owner": 94,
-        // Answering access reviews (LATER_CHANGES_PLAN.md §7.15, PR 439).
+        // Answering access reviews (LATER_CHANGES_PLAN.md §7.15, PR 439), retired with them (§7.59).
         "employees.review_access": 95,
         "profile_requests.review": 11, "requests.view": 12, "requests.review": 13, "requests.reset_points": 14,
         "tasks.view": 15, "tasks.create": 16, "tasks.edit": 17, "tasks.transfer": 18, "tasks.review": 19,
@@ -76,7 +78,9 @@ describe("permission codes", () => {
 
     it("have not changed", () => {
         for (const [permission, code] of Object.entries(PINNED)) {
-            expect((PERMISSIONS as any)[permission]?.code, permission).toBe(code)
+            // Retired since, with their features (LATER_CHANGES_PLAN.md §7.59): kept by their code, never handed out again.
+            const retired = (RETIRED as Record<string, number>)[permission]
+            expect(retired ?? (PERMISSIONS as any)[permission]?.code, permission).toBe(code)
         }
     })
 
