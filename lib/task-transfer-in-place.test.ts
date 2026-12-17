@@ -107,6 +107,30 @@ describe("what someone taken off is still paid", () => {
     })
 })
 
+describe("someone taken off, still on its record", () => {
+    // Codex on PR 561: their reimbursement took their advance's lock out of order.
+    it("has their advance held in review's one sorted order, with everyone else's", () => {
+        expect(tasks).toContain("const people = [...new Set([...oldTask.assignees.map(person => person.id), ...oldTask.formerAssignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()")
+    })
+
+    // Codex on PR 561: someone who moved a task off themselves could then delete it.
+    it("can't delete it company-wide, as someone on it can't", () => {
+        const remove = tasks.slice(tasks.indexOf("static async delete("))
+        expect(remove).toContain("formerAssignees: { select: { id: true } }, attachments: true")
+        expect(remove).toContain("const isSelfAssigned = [...task.assignees, ...task.formerAssignees].some((a: any) => a.id === userId)")
+    })
+
+    // Codex on PR 561: their share had no Mark as paid on the task's page.
+    it("has their share settled one by one on the task's page", () => {
+        const page = source("app/(dashboard)/dashboard/tasks/[id]/page.tsx")
+        expect(page).toMatch(/formerAssignees: \{\s+select: \{ id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true \}/)
+        const costs = source("components/TaskCostsSection.tsx")
+        expect(costs).toContain("const people: any[] = [...(task.assignees || []), ...(task.formerAssignees || [])]")
+        expect(costs).toContain("isReviewed(task.status) && people.length > 1 &&")
+        expect(costs).toContain("const assignee = people.find((a: any) => a.id === uid)")
+    })
+})
+
 describe("the picker", () => {
     // Codex on PR 561: someone on it no longer at work couldn't be unticked.
     it("offers whoever's on it now, at work or not, to take off", () => {

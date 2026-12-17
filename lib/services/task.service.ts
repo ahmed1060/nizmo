@@ -926,7 +926,9 @@ export class TaskService {
                 const holders = await tx.cashAdvanceEntry.findMany({
                     where: { forTaskId: id }, select: { userId: true }, distinct: ["userId"],
                 })
-                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
+                // Those taken off it too (task transfer in place): their costs are
+                // paid here, so their advance is held in the same sorted order.
+                const people = [...new Set([...oldTask.assignees.map(person => person.id), ...oldTask.formerAssignees.map(person => person.id), ...holders.map(holder => holder.userId)])].sort()
                 for (const personId of people) await CashAdvanceService.lockPerson(tx, personId)
             }
             if (approving && oldTask.companyId) {
@@ -1280,7 +1282,7 @@ export class TaskService {
                 where: { id },
                 select: { status: true, difficulty: true, ratingDue: true, nestedUnderTaskId: true, nestedFinishedAt: true,
                     nestedTasks: { take: 1, select: { id: true } },
-                    assignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
+                    assignees: { select: { id: true } }, formerAssignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1292,7 +1294,8 @@ export class TaskService {
                 }
             }
 
-            const isSelfAssigned = task.assignees.some((a: any) => a.id === userId)
+            // Taken off it in a transfer, their work is still on it (task transfer in place).
+            const isSelfAssigned = [...task.assignees, ...task.formerAssignees].some((a: any) => a.id === userId)
             if (canCompanyWide(session.user, "tasks.delete") && isSelfAssigned) {
                 throw new Error("SELF_DELETION_FORBIDDEN")
             }
