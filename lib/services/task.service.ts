@@ -1526,12 +1526,12 @@ export class TaskService {
                 if (paymentStatus === 'PAID') {
                     Object.assign(updateData, paid.data)
                     const newPayments: any = {}
-                    [...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PAID')
+                    for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PAID'
                     updateData.memberPaymentStatus = newPayments
                 } else {
                     updateData.status = 'APPROVED'
                     const newPayments: any = {}
-                    [...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')
+                    for (const a of [...task.assignees, ...task.formerAssignees]) newPayments[a.id] = 'PENDING_PAYMENT'
                     updateData.memberPaymentStatus = newPayments
                 }
             }
