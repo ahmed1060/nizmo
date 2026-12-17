@@ -91,6 +91,28 @@ describe("what someone taken off is still paid", () => {
         expect(source("app/api/tasks/payment/bulk/route.ts")).toContain("onTaskOrTakenOff({ companyId: userCompanyId }),")
         expect(tasks).toContain("const member = [...task.assignees, ...task.formerAssignees].find(a => a.id === targetUserId)")
     })
+
+    // Codex on PR 561: paying in bulk, and paying a whole task, left them out.
+    it("is paid in bulk and with the whole task, the team's work among it", () => {
+        const bulk = tasks.slice(tasks.indexOf("static async bulkUpdatePayment("))
+        expect(bulk).toContain("and(whereClause, onTaskOrTakenOff(teamMemberWhere(userId)))")
+        expect(bulk).toContain("const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)")
+        expect(tasks).toContain("[...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PAID')")
+        expect(tasks).toContain("[...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')")
+    })
+
+    // Codex on PR 561: taken off, a reviewer could approve their own costs.
+    it("isn't reviewed company-wide by someone taken off it", () => {
+        expect(tasks).toContain('canCompanyWide(session.user, "tasks.review") && [...oldTask.assignees, ...oldTask.formerAssignees].some(a => a.id === userId)')
+    })
+})
+
+describe("the picker", () => {
+    // Codex on PR 561: someone on it no longer at work couldn't be unticked.
+    it("offers whoever's on it now, at work or not, to take off", () => {
+        const page = source("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
+        expect(page).toContain("setTransferPeople([...offered, ...onIt])")
+    })
 })
 
 describe("its words", () => {

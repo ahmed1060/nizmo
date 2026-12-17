@@ -251,10 +251,16 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 if (!r.ok) throw new Error(`Couldn't load the people (${r.status})`)
                 return r.json()
             })
-            .then(result => setTransferPeople(Array.isArray(result?.data) ? result.data : []))
+            .then(result => {
+                const offered: Assignable[] = Array.isArray(result?.data) ? result.data : []
+                // Whoever's on it now, at work or not, can be taken off it: only
+                // the people added must be at work (task transfer in place).
+                const onIt: Assignable[] = (task.assignees || []).filter((a: Assignable) => !offered.some(person => person.id === a.id))
+                setTransferPeople([...offered, ...onIt])
+            })
             .catch(() => setTransferPeople(null))
             .finally(() => setRetryingPeople(false))
-    }, [isTransferModalOpen, peopleTries, task.companyId])
+    }, [isTransferModalOpen, peopleTries, task.companyId, task.assignees])
     const openTransfer = () => {
         setTransferAssigneeIds(task.assignees?.map((a: any) => a.id) || [])
         setIsTransferModalOpen(true)

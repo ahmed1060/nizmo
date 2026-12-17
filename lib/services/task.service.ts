@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client"
 import { noticeRow } from "@/lib/notice-row"
 import { roleKindParam } from "@/lib/notice"
 import { can, canCompanyWide } from "@/lib/permissions/can"
-import { scopesToTeam, assignedToTeamWhere, and } from "@/lib/team-scope"
+import { scopesToTeam, teamMemberWhere, and } from "@/lib/team-scope"
 import { checkAssignees } from "./assignee-guard"
 import { lockTaskRequest, mayMakeRequestedTask } from "./task-request.service"
 import { holdAssignees } from "./owner.service"
@@ -34,7 +34,7 @@ import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.serv
 import { assertStepUp } from "@/lib/step-up"
 import { LocationService } from "./location.service"
 import { ListService } from "./list.service"
-import { snapshotOf } from "./costs-query"
+import { onTaskOrTakenOff, snapshotOf } from "./costs-query"
 import { asRecord } from "@/lib/costs-total"
 import { cents, costEntry, costsWithinLimit, isCostEntry, readDescription, readReceipt } from "@/lib/task-costs"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
@@ -842,7 +842,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`
             const oldTask = await tx.task.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } } }
+                select: { status: true, difficulty: true, totalCost: true, title: true, companyId: true, nestedUnderTaskId: true, nestedFinishedAt: true, assigneeHandIns: true, company: { select: { taskRatingOptional: true } }, ratingDue: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true } } }
             })
             if (!oldTask) throw new Error("TASK_NOT_FOUND")
             if (status !== "REJECTED" && ["PENDING", "IN_PROGRESS"].includes(oldTask.status) && oldTask.assignees.length > 0) {
@@ -864,9 +864,11 @@ export class TaskService {
                 }
             }
 
-            // Someone who reviews company-wide may not review their own work;
-            // a team-scoped reviewer (a Team Leader) reviews their team's, their own among it.
-            if (canCompanyWide(session.user, "tasks.review") && oldTask.assignees.some(a => a.id === userId)) {
+            // Someone who reviews company-wide may not review their own work,
+            // nor work they were taken off of, their costs still on it (task
+            // transfer in place); a team-scoped reviewer (a Team Leader) reviews
+            // their team's, their own among it.
+            if (canCompanyWide(session.user, "tasks.review") && [...oldTask.assignees, ...oldTask.formerAssignees].some(a => a.id === userId)) {
                 throw new Error("SELF_REVIEW_FORBIDDEN")
             }
 
@@ -1524,12 +1526,12 @@ export class TaskService {
                 if (paymentStatus === 'PAID') {
                     Object.assign(updateData, paid.data)
                     const newPayments: any = {}
-                    task.assignees.forEach(a => newPayments[a.id] = 'PAID')
+                    [...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PAID')
                     updateData.memberPaymentStatus = newPayments
                 } else {
                     updateData.status = 'APPROVED'
                     const newPayments: any = {}
-                    task.assignees.forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')
+                    [...task.assignees, ...task.formerAssignees].forEach(a => newPayments[a.id] = 'PENDING_PAYMENT')
                     updateData.memberPaymentStatus = newPayments
                 }
             }
@@ -1900,7 +1902,8 @@ export class TaskService {
         return await prisma.$transaction(async (tx) => {
             const whereClause: Prisma.TaskWhereInput = { id: { in: taskIds }, paymentStatus: "PENDING_PAYMENT" }
             if (userRole !== "SUPER_ADMIN") whereClause.companyId = session.user.companyId
-            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, assignedToTeamWhere(userId))
+            // On the team's work, people taken off it among it (task transfer in place).
+            if (scopesToTeam(session.user, "tasks.pay")) and(whereClause, onTaskOrTakenOff(teamMemberWhere(userId)))
 
             const before = await tx.task.findMany({ where: whereClause, select: { id: true, companyId: true } })
             const companyOf = new Map(before.map(task => [task.id, task.companyId]))
@@ -1917,7 +1920,7 @@ export class TaskService {
 
             const tasks = await tx.task.findMany({
                 where: whereClause,
-                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } } } as any
+                select: { id: true, companyId: true, status: true, title: true, totalCost: true, memberCosts: true, memberPaymentStatus: true, ratingDue: true, ratingOptional: true, completedUnratedAt: true, _count: { select: { ratings: true } }, assignees: { select: { id: true, teamLeaderId: true } }, formerAssignees: { select: { id: true, teamLeaderId: true } } } as any
             })
 
             if ((tasks as unknown as { id: string; companyId: string | null }[]).some(task => companyOf.get(task.id) !== task.companyId)) throw new Error("PAYMENT_LIST_CHANGED")
@@ -1942,7 +1945,7 @@ export class TaskService {
                 const paid = paidRatingState(task, task.ratingDue && task._count?.ratings > 0, new Date())
 
                 if (memberId) {
-                    const member = task.assignees.find((a: any) => a.id === memberId)
+                    const member = [...task.assignees, ...task.formerAssignees].find((a: any) => a.id === memberId)
                     const payments: Record<string, string> = { ...(task.memberPaymentStatus || {}) }
                     if (!member || !shareOwed(mCosts[memberId], payments[memberId])) continue
                     // Within the payer's scope, as paying one person's share
