@@ -34,6 +34,22 @@ describe("client expenses as the approved mockup draws them", () => {
         expect(service).toContain("AND: [scope, ...(input.status ? [statusWhere[input.status]] : [])")
     })
 
+    it("filters like the other Costs tabs: the filter bar, a search box and the status", () => {
+        expect(tab).toContain("<FilterBar")
+        expect(tab).toContain("<SearchInput {...p} autoComplete=\"off\" placeholder={t('client_expenses_search')}")
+        expect(tab).toContain("icon={CircleDashedIcon}")
+        expect(tab).toContain("if (search) params.set('q', search)")
+        expect(tab).not.toContain('<div className="ui-panel">')
+        // Searched by the server, within what the viewer may see, never wider.
+        expect(service).toContain("...(input.expenseId ? [{ id: input.expenseId }] : []), ...search]")
+        expect(service).toContain("{ client: { name: contains } }, { client: { nameAr: contains } }")
+        expect(readFileSync("app/api/client-expenses/route.ts", "utf8")).toContain('q: searchParams.get("q") ?? undefined')
+        for (const key of ["client_expenses_search", "client_expenses_none_found"] as const) {
+            expect(en[key]).toBeTruthy()
+            expect(ar[key]).toBeTruthy()
+        }
+    })
+
     it("names the approve button for what it does", () => {
         expect(tab).toContain("{t('client_expense_approve')}</Button>")
         expect(tab).not.toContain("t('expenses_approve')")

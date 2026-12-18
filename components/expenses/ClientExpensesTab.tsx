@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { PlusIcon, ReceiptIcon } from '@phosphor-icons/react/ssr'
+import { CircleDashedIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
@@ -19,7 +19,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
-import { Button, DataList, Dialog, EmptyState, Field, FilePicker, ItemTitle, ListCard, Page, Pager, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column } from '@/components/ui'
+import { Button, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
@@ -57,15 +57,27 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const companyId = linkedCompanyId || selectedCompanyId
     const [page, setPage] = useState(1)
     const [status, setStatus] = useState<ClientExpenseStatus | 'all'>('all')
+    const [query, setQuery] = useState('')
+    const [search, setSearch] = useState('')
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
-    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setForm(null); setDecision(null); setHistory(null); setFeeForm(null) })
+    // The search is sent once typing pauses, not on every key, as on the other Costs tabs.
+    useEffect(() => {
+        if (query.trim() === search) return
+        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
+        return () => clearTimeout(timer)
+    }, [query, search])
+    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setQuery(''); setSearch(''); setForm(null); setDecision(null); setHistory(null); setFeeForm(null) })
     const params = new URLSearchParams({ page: String(page) })
     if (companyId && superAdmin) params.set('companyId', companyId)
     if (expenseId) params.set('expense', expenseId)
     if (status !== 'all') params.set('status', status)
+    if (search) params.set('q', search)
+    const filtersOn = status !== 'all' ? 1 : 0
+    const filtered = filtersOn > 0 || !!search
+    const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPage(1) }
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
@@ -124,14 +136,18 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
             { label: t('client_expenses_total_posted'), value: money(Number(list.totals.posted.amount)), note: countOf(t, locale, list.totals.posted.count, 'expenses') },
             { label: t('client_expenses_total_issued_year'), value: money(Number(list.totals.issuedThisYear.amount)), note: countOf(t, locale, list.totals.issuedThisYear.count, 'expenses') },
         ]} />}
-        {!expenseId && (!superAdmin || !!companyId) && <div className="ui-panel">
-            <Field label={t('expenses_filter_status')}>{p => (
-                <Select {...p} value={status} onChange={e => { setStatus(e.target.value as ClientExpenseStatus | 'all'); setPage(1) }} options={[
+        {!expenseId && (!superAdmin || !!companyId) && <FilterBar
+            search={<Field label={t('client_expenses_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('client_expenses_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+            activeCount={filtersOn}
+            onReset={filtered || query ? reset : undefined}
+        >
+            <Field label={t('expenses_filter_status')} hideLabel>{p => (
+                <Select {...p} icon={CircleDashedIcon} value={status} onChange={e => { setStatus(e.target.value as ClientExpenseStatus | 'all'); setPage(1) }} options={[
                     { value: 'all', label: t('expenses_status_all') },
                     ...CLIENT_EXPENSE_STATUSES.map(s => ({ value: s, label: t(STATUS_WORDS[s]) })),
                 ]} />
             )}</Field>
-        </div>}
+        </FilterBar>}
         {fees && !expenseId && <ClientFeesSection fees={fees} onEdit={row => setFeeForm(row)} onChanged={refresh} />}
         <div>
             {superAdmin && !companyId
@@ -149,7 +165,9 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                                         <div key={column.key}><span className="ui-hint">{column.header} </span>{column.cell(row)}</div>
                                     ))}
                                 </>} foot={columns.at(-1)?.cell(row)} />} />
-                            : <EmptyState icon={ReceiptIcon} title={t(status === 'all' ? 'client_expenses_empty' : 'client_expenses_empty_status')} />}
+                            : filtered
+                                ? <EmptyState icon={ReceiptIcon} title={t('client_expenses_none_found')} action={<Button variant="quiet" onClick={reset}>{t('ui_reset_filters')}</Button>} />
+                                : <EmptyState icon={ReceiptIcon} title={t('client_expenses_empty')} />}
             {!!list && list.pages > 1 && <Pager page={page} pageCount={list.pages} onPage={setPage} />}
         </div>
         {form && list && <ExpenseDialog key={form === 'add' ? 'add' : form.id} open editing={form === 'add' ? null : form}

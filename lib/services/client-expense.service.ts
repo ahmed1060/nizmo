@@ -122,7 +122,7 @@ export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
 
-export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string; status?: ClientExpenseStatus }): Promise<ClientExpenseList> {
+export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string; status?: ClientExpenseStatus; q?: string }): Promise<ClientExpenseList> {
     const { companyId } = input
     if (!ownsCompany(actor, companyId)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const records = mayRecordClientExpenses(actor)
@@ -146,9 +146,18 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         posted: { approvedAt: { not: null }, issuedAt: null },
         issued: { issuedAt: { not: null } },
     }
-    // Joined with AND, so a status never widens what the viewer's scope lets them see.
+    // The search box, as the other Costs tabs have it: what it was for, its
+    // details, the client's name and who recorded it.
+    const q = input.q?.trim().slice(0, 100) ?? ""
+    const contains = { contains: q, mode: "insensitive" as const }
+    const search: Prisma.ClientExpenseWhereInput[] = q ? [{ OR: [
+        { purpose: contains }, { details: contains },
+        { client: { name: contains } }, { client: { nameAr: contains } },
+        ...(["firstName", "lastName", "firstNameAr", "lastNameAr"] as const).map(field => ({ recordedBy: { [field]: contains } })),
+    ] }] : []
+    // Joined with AND, so a status or a search never widens what the viewer's scope lets them see.
     const where: Prisma.ClientExpenseWhereInput = {
-        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : [])],
+        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : []), ...search],
     }
     const timeZone = await filterTimeZone(companyId)
     const yearStart = dayRange(`${calendarYear(new Date(), timeZone)}-01-01`, null, timeZone)!.gte!
