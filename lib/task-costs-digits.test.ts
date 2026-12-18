@@ -31,7 +31,7 @@ async function costsSection(locale: string) {
     language.locale = locale
     const { default: TaskCostsSection } = await import("@/components/TaskCostsSection")
     return renderToStaticMarkup(h(TaskCostsSection, {
-        task, userId: "u1", onDeleteItem: () => {}, onPaymentStatusChange: () => {},
+        task, userId: "u1", onDeleteItem: () => {},
         getMemberCosts: (x: any) => x.memberCosts, getMemberPaymentStatus: (x: any) => x.memberPaymentStatus,
     }))
 }

@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma"
 import { costNamed } from "@/lib/saved-lists"
 import { namedParts } from "@/lib/costs-total"
 import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
-import { shareWaitsOnPart } from "@/lib/former-parts"
+import { partSettled, shareWaitsOnPart } from "@/lib/former-parts"
+import { isReviewed } from "@/lib/task-reviewed"
 
 const taskSelect = {
     id: true,
@@ -48,7 +49,7 @@ export async function taskCostPaymentQuote(
     if ("all" in scope ? !canCompanyWide(actor, "tasks.pay") : !can(actor, "tasks.pay")) {
         throw new Error("FORBIDDEN")
     }
-    const base = await pendingCostsWhere(actor, filters, { requireTaskCompany: true })
+    const base = await pendingCostsWhere(actor, filters, { requireTaskCompany: true, withApprovedParts: true })
     if (!base || (actor.role !== "SUPER_ADMIN" && !actor.companyId)) return noQuote
 
     const where: Prisma.TaskWhereInput = {
@@ -85,6 +86,9 @@ export async function taskCostPaymentQuote(
             const target = { companyId: task.companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId }
             if (!can(actor, "tasks.pay", target) || (recipient && recipient.companyId !== task.companyId)) return []
             if (part.userId && shareWaitsOnPart(task.formerParts, formerIds, part.userId)) return []
+            // Not reviewed yet, only the shares of those taken off it whose
+            // parts are approved are paid: the rest wait for its review.
+            if (!isReviewed(task.status) && !(part.userId && formerIds.includes(part.userId) && partSettled(task.formerParts, part.userId))) return []
             if (part.kind === "legacy") {
                 if ("costId" in scope) return []
                 const amount = namedLegacy ? namedLegacy.get(part.userId) ?? 0 : part.amount

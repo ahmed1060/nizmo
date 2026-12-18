@@ -36,7 +36,7 @@ async function costs(t: ReturnType<typeof task>, { userId = "u2", locked = false
     viewer.can = can
     const { default: TaskCostsSection } = await import("@/components/TaskCostsSection")
     return renderToStaticMarkup(h(TaskCostsSection, {
-        task: t, userId, locked, onDeleteItem: () => {}, onPaymentStatusChange: () => {},
+        task: t, userId, locked, onDeleteItem: () => {},
         getMemberCosts: (x: any) => x.memberCosts ?? {}, getMemberPaymentStatus: (x: any) => x.memberPaymentStatus ?? {},
     }))
 }
@@ -75,14 +75,15 @@ describe("a task's costs", () => {
         expect(html).toContain("grand_total_cost")
     })
 
-    it("give whoever pays a row per person on a shared task once it's reviewed, with Mark as paid", async () => {
+    // Costs are paid from the Costs page only, never from a task's page (task transfer in place, PR 3).
+    it("give whoever pays a row per person on a shared task once it's reviewed, with whether it's paid and no Mark as paid", async () => {
         const html = await costs(task({ status: "COMPLETED", assignees: [mona, sami], memberCosts: { u2: 150, u3: 0 } }), { userId: "admin" })
         expect(html).toContain("individual_settlements")
-        expect(html).toMatch(/<button[^>]*class="ui-btn[^"]*"[^>]*>.*mark_as_paid/)
-        // Each shows it's being saved, and none is clicked again meanwhile (lib/busy-action.test.ts).
+        expect(html).toContain("payment_status_pending")
+        expect(html).not.toContain("mark_as_paid")
+        expect(html).not.toContain("mark_as_unpaid")
         const src = readFileSync("components/TaskCostsSection.tsx", "utf8")
-        expect(src).toContain("action.run(uid, () => onPaymentStatusChange(")
-        expect(src).toContain("busy={action.is(uid)}")
+        expect(src).not.toContain("onPaymentStatusChange")
     })
 
     it("can be taken off by whoever may, while it's worked on and not locked", async () => {

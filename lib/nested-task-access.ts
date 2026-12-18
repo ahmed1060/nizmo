@@ -28,3 +28,15 @@ export function mayFinishNestedTask(actor: Actor, task: ScopedTask): boolean {
     if (canCompanyWide(actor, "tasks.review")) return !task.assignees.some(person => person.id === actor.id)
     return task.assignees.some(person => person.id === actor.id || person.teamLeaderId === actor.id)
 }
+
+/**
+ * Whether someone reaches a task only through a person taken off it in a
+ * transfer (task transfer in place): that person themselves, to hand in
+ * their part, or their team leader who may review them, to decide it. Read
+ * only: what they may do on it is still each action's own rule.
+ */
+export function reachesAsFormer(actor: Actor, task: { companyId: string | null; formerAssignees?: readonly { id: string; teamLeaderId: string | null }[] }): boolean {
+    if (!actor.companyId || actor.companyId !== task.companyId) return false
+    return (task.formerAssignees ?? []).some(person => person.id === actor.id
+        || (person.teamLeaderId === actor.id && can(actor, "tasks.review", { companyId: task.companyId, userId: person.id, teamLeaderId: person.teamLeaderId })))
+}

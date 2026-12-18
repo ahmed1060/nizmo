@@ -163,8 +163,11 @@ describe("the Employee costs tab", () => {
         expect(html.match(/<button[^>]*>expenses_pay_back<\/button>/g)?.length).toBeGreaterThanOrEqual(2)
     })
 
-    it("offers no payment for a legacy balance and keeps exact payments under a cost name filter", async () => {
-        expect(header(await tab("", false))).not.toContain("expenses_pay_back")
+    it("pays an older balance on its own row, never in a batch, and keeps exact payments under a cost name filter", async () => {
+        // Paying costs from inside a task is gone (task transfer in place), so an older balance with no cost lines is paid here.
+        const legacy = await tab("", false)
+        expect(header(legacy)).not.toContain("expenses_pay_back")
+        expect(legacy).toMatch(/<button[^>]*>expenses_pay_back<\/button>/)
         expect(header(await tab("costNameId=n1"))).toContain("expenses_pay_back")
     })
 

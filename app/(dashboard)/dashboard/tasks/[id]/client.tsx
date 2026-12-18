@@ -1,7 +1,7 @@
 'use client'
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { ArrowCounterClockwiseIcon, CalendarPlusIcon, CheckIcon, CheckSquareIcon, HourglassMediumIcon, PencilSimpleIcon, TrashIcon, UserSwitchIcon, XIcon } from '@phosphor-icons/react/ssr'
 // Its dates once the browser has the page: drawn on the server, they came out in its time zone.
 import SafeDate from '@/components/SafeDate'
 import DiffViewer from '@/components/DiffViewer'
@@ -10,6 +10,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import TaskCostsSection from '@/components/TaskCostsSection'
 import TaskLocationHistorySection from '@/components/TaskLocationHistorySection'
 import TaskSubmissionForm from '@/components/TaskSubmissionForm'
+import { FormerPartCard, FormerPeopleCard } from '@/components/TaskFormerParts'
+import { partTakesCosts } from '@/lib/former-parts'
 import TaskEditDetailsModal from '@/components/TaskEditDetailsModal'
 import TaskTransferModal, { type TransferChoices } from '@/components/TaskTransferModal'
 import TaskConfirmModals from '@/components/TaskConfirmModals'
@@ -76,7 +78,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -86,6 +88,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     creator: PersonNames | null
     currentUserName: string
     isRestricted: boolean
+    /** Taken off it in a transfer: they hand in their part here, and add costs to it while it's open (task transfer in place). */
+    isFormer?: boolean
     /** Its company names costs from the saved list only (CLIENTS_PLAN.md §6.9). */
     costNamesFromList?: boolean
     /** Its rating, as this person may see it (LATER_CHANGES_PLAN.md §7.6). */
@@ -135,15 +139,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const [task, setTask] = useState(initialTask)
     const reimbursements = (task.costs ?? []).filter((cost: { reimbursement?: unknown }) => Boolean(cost.reimbursement))
     const hasReimbursements = reimbursements.length > 0
-    const cashAllowed = !task.company?.reimbursementMethods?.length || task.company.reimbursementMethods.includes("CASH")
-    const blockedPayment = (!cashAllowed && task.paymentStatus === 'PENDING_PAYMENT') ||
-        hasReimbursements && (task.paymentStatus === 'PAID' ||
-        reimbursements.some((cost: { authorId: string }) => getMemberPaymentStatus(task)[cost.authorId] !== 'PAID'))
     const hasPaidCosts = hasReimbursements || task.paymentStatus === 'PAID' || Object.values(getMemberPaymentStatus(task) ?? {}).includes('PAID')
 
     // From the role the page passed down, so the first paint is complete.
     // Someone without tasks.view acts on a task only as one of its assignees.
-    const { can, companyWide, scope } = useCan()
+    const { can, scope } = useCan()
     const seesOthersTasks = can('tasks.view')
     const teamReach = scope('tasks.view') === 'TEAM'
     const canTransfer = can('tasks.transfer')
@@ -311,7 +311,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             }
 
             const uploadedUrls: string[] = []
-            if (pendingFiles.length > 0) {
+            // Taken off it, only costs go: a note, files or a check-in kept
+            // from before the move aren't theirs to add now (task transfer in place).
+            if (pendingFiles.length > 0 && !isFormer) {
                 for (const file of pendingFiles) {
                     const cached = uploadedFiles.current.get(file)
                     if (cached) {
@@ -363,7 +365,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
             const res = await fetch(`/api/tasks/${task.id}/submit`, {
                 method: 'PUT',
-                body: JSON.stringify({
+                body: JSON.stringify(isFormer ? { newAttachments: [], costs, isDraft: true } : {
                     newAttachments: uploadedUrls,
                     note,
                     costs,
@@ -397,7 +399,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             uploadedFiles.current.clear()
 
             const result = await res.json()
-            showToast(t(isDraft ? 'draft_saved_success'
+            showToast(t(isFormer ? 'former_part_costs_saved' : isDraft ? 'draft_saved_success'
                 : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'task_submitted_success'), 'success')
             router.refresh()
             return true
@@ -409,7 +411,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             setUploading(false)
             setLoadingType(null)
         }
-    }, [uploading, pendingFiles, task.id, note, costEntries, location, showToast, t, router])
+    }, [uploading, pendingFiles, task.id, note, costEntries, location, showToast, t, router, isFormer])
 
 
     const handleFiles = (newFiles: File[]) => {
@@ -488,10 +490,15 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
     useEffect(() => listenForEmergencySave(async () => {
         const isUserAssignee = task.assignees?.some((a: any) => a.id === userId)
+        // Taken off it, only the costs they added to their part are saved, while it takes them.
+        if (isFormer) {
+            if (costEntries.length > 0 && partTakesCosts(task.formerParts, userId) && !DECIDED.includes(task.status)) await handleUpload(true, true)
+            return
+        }
         if ((!seesOthersTasks || isUserAssignee) && !['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
             await handleUpload(true, true)
         }
-    }), [task.status, userId, task.assignees, handleUpload, seesOthersTasks])
+    }), [task.status, userId, task.assignees, handleUpload, seesOthersTasks, isFormer, costEntries.length, task.formerParts])
 
     const handleCaptureLocation = async () => {
         if (['PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status)) {
@@ -803,23 +810,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
-    const handlePaymentStatusChange = async (newStatus: string, targetUserId?: string) => {
-        try {
-            const res = await fetch(`/api/tasks/${task.id}/payment`, {
-                method: 'PUT',
-                body: JSON.stringify({ paymentStatus: newStatus, targetUserId }),
-                headers: { 'Content-Type': 'application/json' }
-            })
-            if (!res.ok) throw new Error('Update failed')
-            const statusLabel = newStatus === 'PAID' ? t('payment_status_paid' as any) : t('payment_status_pending' as any)
-            showToast(t('payment_status_updated_prefix' as any) + statusLabel, 'success')
-            router.refresh()
-        } catch (e) {
-            console.error(e)
-            showToast(t('failed_update_payment_status'), 'error')
-        }
-    }
-
     const handleDeleteItem = (type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string) => {
         setItemToDelete({ type, itemId })
     }
@@ -890,9 +880,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(task.status) && mayReturnToProgress && !hasReimbursements
     const menu: MenuItem[] = [
         ...(transferable ? [{ key: 'transfer', icon: UserSwitchIcon, label: t('transfer_to_another_employee'), onSelect: openTransfer }] : []),
-        ...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')
-            ? [{ key: 'pay', icon: CurrencyCircleDollarIcon, label: task.paymentStatus === 'PAID' ? t('mark_as_pending_button') : t(hasReimbursements ? 'costs_pay_remaining_only' : 'mark_as_paid'), onSelect: () => { void handlePaymentStatusChange(task.paymentStatus === 'PAID' ? 'PENDING_PAYMENT' : 'PAID') } }]
-            : []),
         ...(mayReturnToProgress && !hasReimbursements && !showReturnInHeader
             ? [{ key: 'revert', icon: ArrowCounterClockwiseIcon, label: returnLabel, onSelect: () => setShowRevertConfirm(true) }]
             : []),
@@ -942,6 +929,13 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             )}
 
             <WorkHandInProgress people={task.assignees} saved={task.assigneeHandIns} status={task.status} />
+
+            {/* Taken off it in a transfer: where their part stands, and handing it in (task transfer in place). */}
+            {isFormer && (
+                <SectionBoundary name="FormerPartCard">
+                    <FormerPartCard task={task} userId={userId} saveCosts={() => handleUpload(true)} unsavedCosts={costEntries.length > 0} />
+                </SectionBoundary>
+            )}
 
             {/* Its rating, at the top while it's awaited, and the ratings once given (LATER_CHANGES_PLAN.md §7.6). */}
             {/* Wrapped so a rating notice can open the page on it (lib/notice-target.ts, ratingCard). */}
@@ -1053,10 +1047,49 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 userId={userId}
                 locked={locked}
                 onDeleteItem={handleDeleteItem}
-                onPaymentStatusChange={handlePaymentStatusChange}
                 getMemberCosts={getMemberCosts}
                 getMemberPaymentStatus={getMemberPaymentStatus}
             />
+
+            {/* The costs someone taken off it adds to their part, while it's open or sent back to them. */}
+            {isFormer && partTakesCosts(task.formerParts, userId) && !DECIDED.includes(task.status) && (
+                <TaskSubmissionForm
+                    costsOnly
+                    pendingFiles={[]}
+                    onAddFiles={() => {}}
+                    onRemoveFile={() => {}}
+                    uploading={uploading}
+                    costName={costName}
+                    setCostName={setCostName}
+                    companyId={task.companyId}
+                    taskId={task.id}
+                    clientId={task.clientId ?? null}
+                    cost={cost}
+                    setCost={setCost}
+                    onAddCost={handleAddCost}
+                    listOnly={costNamesFromList}
+                    costReceipt={costReceipt}
+                    onCostReceipt={handleCostReceipt}
+                    onClearCostReceipt={() => setCostReceipt(null)}
+                    costEntries={costEntries}
+                    onRemoveCostEntry={removeCostEntry}
+                    note=""
+                    setNote={() => {}}
+                    capturingLocation={false}
+                    locationStatus=""
+                    onCaptureLocation={() => {}}
+                    onSaveDraft={() => handleUpload(true)}
+                    onSubmitRequest={() => {}}
+                    loadingType={loadingType}
+                    locked={locked}
+                />
+            )}
+
+            {/* Everyone taken off it, and their parts, for whoever reviews them (task transfer in place).
+                Reaching it only as a removed person's leader, those they lead and no one else. */}
+            <SectionBoundary name="FormerPeopleCard">
+                <FormerPeopleCard task={task} userId={userId} onlyLedBy={isRestricted ? userId : undefined} />
+            </SectionBoundary>
 
             {!isRestricted && (
                 <>

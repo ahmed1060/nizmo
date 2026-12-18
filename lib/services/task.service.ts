@@ -30,7 +30,7 @@ import { canReturnWork, hasPaidTaskCosts, mayReopen, readReopenDetails, reopened
 import { RatingService } from "./rating.service"
 import { tellRatersWaiting, tellTaskReviewers } from "./work-notices"
 import { shareOwed, allSharesPaid } from "@/lib/cost-shares"
-import { costStillToPay, paidOnlyForParts, partPending, partSettled, partsOf, rejoinedOf, shareWaitsOnPart } from "@/lib/former-parts"
+import { costStillToPay, paidOnlyForParts, partHoldsCost, partPending, partSettled, partsOf, partTakesCosts, rejoinedOf, shareWaitsOnPart } from "@/lib/former-parts"
 import { CashAdvanceService, spentTotal } from "@/lib/services/cash-advance.service"
 import { payPartCosts } from "./task-part-payment"
 import { assertStepUp } from "@/lib/step-up"
@@ -633,7 +633,7 @@ export class TaskService {
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
             const currentTask = await tx.task.findUnique({
                 where: { id },
-                include: { assignees: true, company: { select: { autoVerifyLocation: true } }, place: PLACE }
+                include: { assignees: true, formerAssignees: { select: { id: true } }, company: { select: { autoVerifyLocation: true } }, place: PLACE }
             })
             if (!currentTask) throw new Error("TASK_NOT_FOUND")
 
@@ -648,9 +648,18 @@ export class TaskService {
 
             // Also check if submitting for self unless Admin
             const isAssignee = currentTask.assignees.some((a: any) => a.id === userId)
+            // Someone taken off it adds costs to their part while it's open or
+            // sent back to them, and nothing else: no hand-in, note, file or
+            // check-in, and the task's own state stays as it is (task transfer
+            // in place). Handed in or approved, their part is as it was handed in.
+            const isFormer = !isAssignee && currentTask.formerAssignees.some(person => person.id === userId)
+            if (isFormer) {
+                if (!isDraft || costs.length === 0 || note || location || (Array.isArray(newAttachments) && newAttachments.length > 0) || data.renewal != null) throw new Error("ACCESS_DENIED")
+                if (!partTakesCosts(currentTask.formerParts, userId)) throw new Error("PART_LOCKED")
+            }
             // Your own task, or one you may edit — a manager submitting on
             // someone's behalf.
-            if (!isAssignee && !can(session.user, "tasks.edit")) throw new Error("ACCESS_DENIED")
+            if (!isAssignee && !isFormer && !can(session.user, "tasks.edit")) throw new Error("ACCESS_DENIED")
             // A decided task is not submitted again: it went back to awaiting
             // confirmation with its points still held, so approving it again
             // added them a second time, and new costs changed what a paid
@@ -660,7 +669,7 @@ export class TaskService {
 
             const submitting = !isDraft
             const now = new Date()
-            if (currentTask.status === "PENDING_CONFIRMATION") throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
+            if (currentTask.status === "PENDING_CONFIRMATION" && !isFormer) throw new Error("WORK_HAND_IN_ALREADY_RECORDED")
             if (submitting && !isAssignee && currentTask.assignees.length) throw new Error("ACCESS_DENIED")
             const handIn = submitting ? recordAssigneeHandIn(
                 currentTask.assigneeHandIns, requiredAssigneeIds(currentTask.assignees), userId, now, {
@@ -767,7 +776,7 @@ export class TaskService {
 
             // Update data
             const updateData: any = {
-                status: readyForReview ? 'PENDING_CONFIRMATION' : 'IN_PROGRESS',
+                status: isFormer ? currentTask.status : readyForReview ? 'PENDING_CONFIRMATION' : 'IN_PROGRESS',
                 ...(handIn && { assigneeHandIns: handIn.history }),
                 attachments: finalAttachments,
                 comments: comments,
@@ -1243,6 +1252,17 @@ export class TaskService {
                     })),
                 })
             }
+            // Taken off it, they're asked to hand in their part, on the task's own page.
+            if (removedIds.length > 0) {
+                await tx.notification.createMany({
+                    data: removedIds.map(person => ({
+                        userId: person,
+                        type: 'TASK_TRANSFERRED_AWAY',
+                        ...noticeRow({ key: 'notice_task_transferred_away', params: { title: task.title } }),
+                        relatedId: id,
+                    })),
+                })
+            }
             // Whoever may review it, not only who made it (work-notices.ts).
             if (readyForReview) await tellTaskReviewers(tx, id, userId, 'notice_task_all_handed_in', { title: task.title })
 
@@ -1688,7 +1708,7 @@ export class TaskService {
         const updated = await prisma.$transaction(async (tx) => {
             // Held while its comments are read and written back.
             await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
-            const task = await tx.task.findUnique({ where: { id } })
+            const task = await tx.task.findUnique({ where: { id }, include: { assignees: { select: { id: true } }, formerAssignees: { select: { id: true } } } })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
             // Security: Company Isolation
@@ -1699,6 +1719,11 @@ export class TaskService {
             }
 
             if (task.status !== 'IN_PROGRESS') throw new Error("TASK_NOT_IN_PROGRESS")
+            // Someone taken off it takes off only a cost of their part, while
+            // it's theirs to change; their check-ins, notes and files on it
+            // stay as they left them (task transfer in place).
+            const takenOff = !task.assignees.some(person => person.id === userId) && task.formerAssignees.some(person => person.id === userId)
+            if (takenOff && (type !== 'COST' && type !== 'COST_ADDITION')) throw new Error("UNAUTHORIZED_ITEM_DELETE")
             // Without one, every entry with no time of its own matched, and
             // all of them went.
             if (typeof itemId !== 'string' || !itemId) throw new Error("ITEM_NOT_FOUND")
@@ -1743,6 +1768,10 @@ export class TaskService {
                 const isAuthor = item.authorId === userId
                 const isAdmin = can(session.user, "tasks.edit")
                 if (!isAuthor && !isAdmin) throw new Error("UNAUTHORIZED_ITEM_DELETE")
+                if (takenOff && !isAuthor) throw new Error("UNAUTHORIZED_ITEM_DELETE")
+                // A part handed in or approved holds its costs as they were
+                // handed in, for its reviewer and its payment (task transfer in place).
+                if (isCost && partHoldsCost(task.formerParts, item.authorId, row?.createdAt ?? item.date)) throw new Error("PART_LOCKED")
 
                 // Its person's costs on this task are paid: taking one off
                 // would leave them paid more than they're owed (§4.2).

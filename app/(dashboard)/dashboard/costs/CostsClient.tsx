@@ -11,6 +11,7 @@ import { countOf } from '@/lib/plural'
 import { personName, type PersonNames } from '@/lib/names'
 import type { CostFilters, TaskCostPaymentScope } from '@/lib/task-cost-payment'
 import TaskCostsPayBackDialog from '@/components/expenses/TaskCostsPayBackDialog'
+import LegacyBalancePayDialog from '@/components/costs/LegacyBalancePayDialog'
 import type { TranslationKey } from '@/lib/translations'
 import DateRangePicker from '@/components/DateRangePicker'
 import CostsHeader from '@/components/charges/CostsHeader'
@@ -90,6 +91,8 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
 
     const { companyWide } = useCan()
     const [payment, setPayment] = useState<{ scope: TaskCostPaymentScope; filters: CostFilters } | null>(null)
+    // An older balance with no cost rows, paid on its own (LegacyBalancePayDialog).
+    const [settling, setSettling] = useState<Entry | null>(null)
     const employeeOptions = useEmployeeOptions()
 
     const filteredEntries: Entry[] = rows.map(row => ({
@@ -163,9 +166,10 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
             ? 'costs_auto_custody_unavailable' : failure === 'EXPENSE_PAYSLIP_UNAVAILABLE'
             ? 'costs_auto_payslip_unavailable' : 'costs_auto_recipient_unavailable')}</span></>
     }
-    const pay = (e: Entry) => e.costId && <Button size="sm" onClick={() => openPayment({ costId: e.costId! })}>
-        {t('expenses_pay_back')}
-    </Button>
+    const pay = (e: Entry) => e.costId
+        ? <Button size="sm" onClick={() => openPayment({ costId: e.costId! })}>{t('expenses_pay_back')}</Button>
+        // An older balance: one person's, listed only where they may be paid, or the task's, by whoever pays company-wide.
+        : (e.userId || companyWide('tasks.pay')) && <Button size="sm" onClick={() => setSettling(e)}>{t('expenses_pay_back')}</Button>
     const columns: Column<Entry>[] = [
         { key: 'task', header: t('costs_col_task'), cell: e => <ItemTitle title={task(e)} detail={detail(e)} /> },
         { key: 'person', header: t('costs_col_employee'), cell: person },
@@ -242,6 +246,16 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
                 onRecording={arrivals.own}
                 onRecorded={() => { arrivals.saved(); router.refresh() }}
                 onClose={() => setPayment(null)}
+            />}
+            {settling && <LegacyBalancePayDialog
+                taskId={settling.taskId}
+                title={settling.title}
+                userId={settling.userId}
+                name={settling.displayAssignee.name}
+                amount={money(settling.displayCost)}
+                onRecording={arrivals.own}
+                onRecorded={() => { arrivals.saved(); router.refresh() }}
+                onClose={() => setSettling(null)}
             />}
         </Page>
     )

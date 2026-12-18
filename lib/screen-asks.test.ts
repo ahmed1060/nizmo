@@ -213,9 +213,10 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)"),
             "POST /api/tasks/[x]/transfer": when("tasks.transfer", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
                 "{deleted.length > 0 && canTransfer && !DECIDED.includes(task.status) && ("),
-            // Paid or not, the whole task's for the company's payer, each person's share for whoever pays.
-            "PUT /api/tasks/[x]/payment": when("tasks.pay", "...(owesCosts && !blockedPayment && companyWide('tasks.pay') && (task.paymentStatus === 'PAID' || task.paymentStatus === 'PENDING_PAYMENT')",
-                "const settlements = can('tasks.pay') && isReviewed(task.status) && people.length > 1 && Object.keys(getMemberCosts(task)).length > 0"),
+            // A part handed in by someone taken off it in a transfer, and a reviewer's decision on it: the server checks
+            // that they were taken off it, or that the reviewer may review them (task transfer in place). Costs are
+            // paid from the Costs page only, never from here.
+            "POST /api/tasks/[x]/part": ANYONE,
             "POST /api/tasks/[x]/penalty": when("tasks.penalize", "const mayPenalise = features.has('SALARY_ADJUSTMENTS') && can('tasks.penalize') && !['PENDING', 'IN_PROGRESS'].includes(task.status)"),
             "POST /api/tasks/[x]/revert": whenIn("lib/services/task.service.ts", "tasks.revert", "const mayReturnToProgress = mayReopen(can, 'tasks.revert', task)"),
             // Extending its deadline once passed (LATER_CHANGES_PLAN.md §7.34, 34a-2), for whoever holds it over this one.
@@ -788,6 +789,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/payment/pay-back": when("tasks.pay",
                 { in: "app/(dashboard)/dashboard/costs/CostsClient.tsx", code: "companyWide('tasks.pay') && canPayBatch" },
                 { in: "lib/services/task-cost-payment-query.ts", code: 'if ("all" in scope ? !canCompanyWide(actor, "tasks.pay") : !can(actor, "tasks.pay"))' }),
+            // An older balance with no cost lines of its own, paid on its row now that a task pays nothing (task transfer in place).
+            "PUT /api/tasks/[x]/payment": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
+                { in: "app/(dashboard)/dashboard/costs/CostsClient.tsx", code: ": (e.userId || companyWide('tasks.pay')) && <Button size=\"sm\" onClick={() => setSettling(e)}>" }),
             "POST /api/tasks/payment/bulk": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
                 { in: "lib/services/costs-query.ts", code: 'if (!can(user, "tasks.pay")) return null' }),
             "GET /api/charges": when("charges.view", "const seesCharges = can(session.user as any, 'charges.view')"),
