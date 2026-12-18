@@ -191,7 +191,7 @@ export function SearchSelect({ id, icon, value, onValueChange, options, groups =
                 <button ref={trigger} type="button" id={id} className={cx('ui-select ui-searchselect-trigger', className)}
                     role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} aria-describedby={describedBy} aria-invalid={invalid}
                     disabled={disabled} onClick={() => (open ? close(true) : openList())} onKeyDown={onTriggerKey}>
-                    <bdi className="ui-searchselect-value">{chosen?.label ?? ''}</bdi>
+                    <bdi className="ui-searchselect-value">{chosen ? chosen.label : ''}</bdi>
                 </button>
                 <Icon icon={CaretDownIcon} size={16} className="ui-icon-end" />
             </span>
