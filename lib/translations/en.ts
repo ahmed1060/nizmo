@@ -1527,7 +1527,7 @@ export const en = {
         part_review_button: "Review part",
         part_close_button: "Close part",
         part_review_title: "Review the handed-in part",
-        part_review_pay: "Once approved, {amount} is due to {name} for these costs, after any cash advance. It is paid automatically if your company pays costs that way, or otherwise from Employee costs on the Costs page.",
+        part_review_pay: "Once approved, {amount} is due to {name} for these costs, after what was paid from custody. It is paid automatically if your company pays costs that way, or otherwise from Employee costs on the Costs page.",
         part_approve_button: "Approve",
         part_reject_button: "Return",
         part_reject_confirm: "Return the part",
