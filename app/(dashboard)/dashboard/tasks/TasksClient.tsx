@@ -32,7 +32,7 @@ import type { NestedTaskListGroup } from '@/lib/nested-task-list'
 import NestedTaskListCard from './NestedTaskListCard'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
-    SearchInput, Select, StatusBadge, TabLinks, taskStatusTone, visibleRow, type Column,
+    SearchInput, SearchSelect, Select, StatusBadge, TabLinks, taskStatusTone, visibleRow, type Column,
 } from '@/components/ui'
 
 type Named = PersonNames
@@ -250,7 +250,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                     <>
                         {employeeOptions && (
                             <Field label={t('assignee_label')} hideLabel>{p => (
-                                <Select {...p} icon={UserIcon} value={filters.employeeId} onChange={e => go({ employeeId: e.target.value })} options={employeeOptions} />
+                                <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
                             )}</Field>
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (

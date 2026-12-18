@@ -29,7 +29,7 @@ import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
-    SearchInput, Select, StatusBadge, TabLinks, taskStatusTone, visibleRow, type Column,
+    SearchInput, SearchSelect, Select, StatusBadge, TabLinks, taskStatusTone, visibleRow, type Column,
 } from '@/components/ui'
 
 /** An obligation as the list shows it (the page selects these). */
@@ -215,7 +215,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                     <>
                         {employeeOptions && (
                             <Field label={t('assignee_label')} hideLabel>{p => (
-                                <Select {...p} icon={UserIcon} value={filters.employeeId} onChange={e => go({ employeeId: e.target.value })} options={employeeOptions} />
+                                <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
                             )}</Field>
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (

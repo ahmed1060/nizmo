@@ -6019,6 +6019,99 @@ a.ui-donut-row:focus-visible {
   }
 }
 
+/* ── A filter's select with a search box in its list (§5.3) ──
+   components/ui/SearchSelect.tsx. The button looks as the filter bar's
+   other selects do; its list hangs under it, drawn as the name picker's
+   suggestions are, with the search box on top. The option under the keys
+   is tinted; the one picked is in bold with a tick. */
+.ui-searchselect {
+  position: relative;
+  min-width: 0;
+}
+.ui-searchselect-trigger {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  white-space: nowrap;
+}
+.ui-searchselect-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-searchselect-pop {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 4px);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 100%;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-1);
+  background: var(--panel-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+  box-shadow: var(--elev-2);
+  font-family: var(--font-ui);
+}
+.ui-searchselect-pop[hidden] {
+  display: none;
+}
+.ui-searchselect-list,
+.ui-searchselect-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-searchselect-list {
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ui-searchselect .ui-suggestion[aria-selected="true"] {
+  background: none;
+  font-weight: 600;
+}
+.ui-searchselect .ui-suggestion[data-active] {
+  background: var(--brand-tint);
+}
+.ui-searchselect .ui-suggestion[aria-disabled="true"] {
+  background: none;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.ui-searchselect-check {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  color: var(--brand-text);
+}
+.ui-searchselect-heading {
+  display: block;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 600;
+}
+.ui-searchselect-empty {
+  padding: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-align: center;
+}
+.ui-filterbar .ui-filterbar-filters .ui-searchselect-trigger {
+  min-width: 160px;
+}
+@media (max-width: 767px) {
+  .ui-searchselect-pop {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 /* ── A name in English and in Arabic (§5.3, PR 402): a group under the
    name's label, a field for each language side by side, the page's
    language on the start side; stacked on phones, the page's language on

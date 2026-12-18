@@ -52,6 +52,7 @@ vi.mock("@/components/ui", async (importOriginal) => {
     return { ...ui, RowMenu }
 })
 
+const rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const ok = (data: unknown) => ({ data: { data } })
 const failed = { error: Object.assign(new Error("x"), { status: 500, info: { error: "Database unavailable" } }) }
@@ -114,7 +115,10 @@ describe("the All users page", () => {
         expect(html).toContain('class="ui-panel ui-filterbar"')
         expect(html).toMatch(new RegExp(`<label for="[^"]+" class="ui-visually-hidden">${en.all_users_search}</label>`))
         expect(html).toMatch(new RegExp(`<label for="[^"]+" class="ui-visually-hidden">${en.company_label}</label>`))
-        expect(html).toContain(`<option value="" selected="">${en.all_users_any_company}</option><option value="c1">Delta Sites</option><option value="c2">Nile Works</option>`)
+        // A search select (the owner's list of Dec 18): what's picked on its button, its options a list's rows.
+        expect(html).toContain(`<bdi class="ui-searchselect-value">${en.all_users_any_company}</bdi>`)
+        expect(html).toContain('<input type="hidden" name="companyId" value=""/>')
+        expect(html).toMatch(new RegExp(`aria-selected="true"[^>]*><bdi>${rx(en.all_users_any_company)}</bdi>.*?aria-selected="false"[^>]*><bdi>Delta Sites</bdi></li>.*?aria-selected="false"[^>]*><bdi>Nile Works</bdi></li>`))
     })
 
     it("lists each person with their company, username, role, points and whether they're online, their name opening their profile", async () => {

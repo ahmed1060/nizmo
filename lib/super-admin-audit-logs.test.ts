@@ -46,6 +46,7 @@ vi.mock("swr", () => ({
 }))
 
 const PAGE = "app/(dashboard)/dashboard/audit-logs/page.tsx"
+const rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;")
 const header = (html: string) => html.slice(html.indexOf('class="ui-page-header"'), html.indexOf("</header>"))
 const ok = (data: unknown) => ({ data: { data } })
@@ -106,15 +107,20 @@ describe("the Audit logs page", () => {
         }
         expect(html).toContain(`placeholder="${esc(en.audit_search)}"`)
         // The Super Admins too, whose entries were found by none of the old list's names.
-        expect(html).toContain(`<option value="" selected="">${en.audit_by_anyone}</option>`)
-        expect(html).toMatch(new RegExp(`<optgroup label="${en.super_admins}"><option value="sa1">Super Admin</option></optgroup>`))
-        expect(html).toMatch(new RegExp(`<optgroup label="${en.audit_by_people}"><option value="u2">Mona Hany</option><option value="u1">Youssef Adel \\(Delta Sites\\)</option></optgroup>`))
+        // Who and what are search selects (the owner's list of Dec 18): their options are a list's rows, in groups.
+        const row = (label: string, picked = false) => `role="option" aria-selected="${picked}" class="ui-suggestion ui-searchselect-option"><bdi>${rx(label)}</bdi>`
+        const group = (label: string) => `<li role="group" aria-label="${rx(label)}" class="ui-searchselect-group"><span class="ui-searchselect-heading" aria-hidden="true">${rx(label)}</span><ul role="none">`
+        expect(html).toContain(`<bdi class="ui-searchselect-value">${en.audit_by_anyone}</bdi>`)
+        expect(html).toMatch(new RegExp(row(en.audit_by_anyone, true)))
+        expect(html).toMatch(new RegExp(`${group(en.super_admins)}<li [^>]*${row("Super Admin")}</li></ul></li>`))
+        expect(html).toMatch(new RegExp(`${group(en.audit_by_people)}<li [^>]*${row("Mona Hany")}</li><li [^>]*${row("Youssef Adel (Delta Sites)")}</li></ul></li>`))
         expect(html).toContain(`<option value="" selected="">${en.audit_any_item}</option>`)
         expect(html).toContain(`<option value="TASK">${en.audit_entity_TASK}</option>`)
-        expect(html).toContain(`<option value="" selected="">${en.audit_any_action}</option>`)
-        expect(html).toContain(`<optgroup label="${en.audit_kinds}"><option value="CREATE">${en.audit_action_CREATE}</option>`)
-        expect(html).toContain(`<optgroup label="${en.audit_actions}">`)
-        expect(html).toContain(`<option value="UPDATE_TASK">${en.audit_action_UPDATE_TASK}</option>`)
+        expect(html).toContain(`<bdi class="ui-searchselect-value">${en.audit_any_action}</bdi>`)
+        expect(html).toMatch(new RegExp(row(en.audit_any_action, true)))
+        expect(html).toMatch(new RegExp(`${group(en.audit_kinds)}<li [^>]*${row(en.audit_action_CREATE)}</li>`))
+        expect(html).toMatch(new RegExp(group(en.audit_actions)))
+        expect(html).toMatch(new RegExp(row(en.audit_action_UPDATE_TASK)))
     })
 
     it("keeps what's picked in the address, so the dashboard's System errors link lands filtered, and the company the top bar picked", async () => {

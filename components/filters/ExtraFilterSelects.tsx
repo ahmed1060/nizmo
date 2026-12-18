@@ -1,7 +1,7 @@
 'use client'
 
 import { ListBulletsIcon, MapPinIcon, StorefrontIcon } from '@phosphor-icons/react/ssr'
-import { Field, Select, type PhosphorIcon } from '@/components/ui'
+import { Field, SearchSelect, type PhosphorIcon } from '@/components/ui'
 import type { ExtraFilter } from '@/components/locations/usePlaceFilters'
 import { optionsOf } from './extra-filters'
 
@@ -19,7 +19,7 @@ export default function ExtraFilterSelects({ filters, onPick }: { filters: Extra
         <>
             {filters.filter(f => !f.hidden).map(f => (
                 <Field key={f.key} label={f.label} hideLabel>{p => (
-                    <Select {...p} icon={ICONS[f.key]} value={f.value} onChange={e => onPick(f.key, e.target.value)} options={optionsOf(f, picked)} />
+                    <SearchSelect {...p} icon={ICONS[f.key]} value={f.value} onValueChange={v => onPick(f.key, v)} options={optionsOf(f, picked)} />
                 )}</Field>
             ))}
         </>

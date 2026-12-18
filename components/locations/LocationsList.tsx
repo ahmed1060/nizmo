@@ -13,7 +13,7 @@ import { companyNameIn } from '@/lib/company-name'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
 import {
-    Button, ConfirmDialog, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge,
+    Button, ConfirmDialog, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, SearchSelect, Select, StatusBadge,
     type Column, type MenuItem,
 } from '@/components/ui'
 import type { TranslationKey } from '@/lib/translations'
@@ -244,7 +244,7 @@ export default function LocationsList({ clientId, adding = false, onAddingChange
             >
                 {onePage && (
                     <Field label={t('locations_filter_client')} hideLabel>{p => (
-                        <Select {...p} icon={StorefrontIcon} value={forClient} onChange={e => { setForClient(e.target.value); setPage(1) }} options={clientOptions} />
+                        <SearchSelect {...p} icon={StorefrontIcon} value={forClient} onValueChange={v => { setForClient(v); setPage(1) }} options={clientOptions} />
                     )}</Field>
                 )}
                 <Field label={t('locations_filter_status')} hideLabel>{p => (

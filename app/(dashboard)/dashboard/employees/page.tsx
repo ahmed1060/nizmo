@@ -16,7 +16,7 @@ import AccessDenied from '@/components/AccessDenied'
 import { SignInLock } from '@/components/SignInLock'
 import {
     Avatar, Button, ButtonLink, ConfirmDialog, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, ListNote, Page, PageHeader, Pager, pageInRange,
-    RowMenu, SearchInput, Select, SelectionBar, StatusBadge, type Column, type MenuItem,
+    RowMenu, SearchInput, SearchSelect, Select, SelectionBar, StatusBadge, type Column, type MenuItem,
 } from '@/components/ui'
 import { useModules } from '@/lib/useModules'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -413,10 +413,10 @@ export default function EmployeesPage() {
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
                 <Field label={t('status_label')} hideLabel>{p => <Select {...p} icon={CircleHalfIcon} value={status} onChange={e => pick(setStatus)(e.target.value)} options={statusOptions} />}</Field>
-                <Field label={t('role_label')} hideLabel>{p => <Select {...p} icon={ShieldIcon} value={role} onChange={e => pick(setRole)(e.target.value)} options={roleOptions} />}</Field>
+                <Field label={t('role_label')} hideLabel>{p => <SearchSelect {...p} icon={ShieldIcon} value={role} onValueChange={pick(setRole)} options={roleOptions} />}</Field>
                 {canAssignTeams && teamLeaders.length > 0 && (
                     <Field label={t('team_column')} hideLabel>{p => (
-                        <Select {...p} icon={UsersThreeIcon} value={team} onChange={e => pick(setTeam)(e.target.value)} options={[
+                        <SearchSelect {...p} icon={UsersThreeIcon} value={team} onValueChange={pick(setTeam)} options={[
                             { value: '', label: t('team_filter_all') },
                             { value: 'unassigned', label: t('team_unassigned') },
                             ...teamLeaders.map(l => ({ value: l.id, label: nameOf(l) })),

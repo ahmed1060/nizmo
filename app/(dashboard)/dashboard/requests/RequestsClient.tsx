@@ -28,7 +28,7 @@ import { useLive } from '@/components/LiveUpdates'
 import { useArrivals } from '@/components/useArrivals'
 import {
     Button, ButtonLink, Choice, DataList, Details, Dialog, DialogActions, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
-    Row, Rows, RowMenu, SearchInput, Section, Select, StatusBadge, TabLinks, visibleRow, type Column, type StatusTone,
+    Row, Rows, RowMenu, SearchInput, SearchSelect, Section, Select, StatusBadge, TabLinks, visibleRow, type Column, type StatusTone,
 } from '@/components/ui'
 import { AskDayOff, DecideDayOff } from './DayOffDialogs'
 import { ApproveSalaryAdvance, AskSalaryAdvance } from './SalaryAdvanceDialog'
@@ -529,7 +529,7 @@ export default function RequestsClient({
                 )}
                 {employeeOptions && (
                     <Field label={t('requests_col_who')} hideLabel>{p => (
-                        <Select {...p} icon={UserIcon} value={filters.employeeId} onChange={e => go({ employeeId: e.target.value })} options={employeeOptions} />
+                        <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
                     )}</Field>
                 )}
                 {dayOffOnly && (

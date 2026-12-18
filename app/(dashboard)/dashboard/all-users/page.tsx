@@ -14,7 +14,7 @@ import DeleteTemplateDialog from '@/components/DeleteTemplateDialog'
 import { SignInLock } from '@/components/SignInLock'
 import {
     Avatar, Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, RowMenu,
-    SearchInput, Select, StatusBadge, StatusCounts, TabLinks, pageInRange, type Column,
+    SearchInput, SearchSelect, StatusBadge, StatusCounts, TabLinks, pageInRange, type Column,
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn, companyOptions } from '@/lib/company-name'
@@ -266,7 +266,7 @@ export default function AllUsersPage() {
                 onReset={typed || companyId ? () => { setTyped(''); setCompanyId('') } : undefined}
             >
                 <Field label={t('company_label')} hideLabel>{p => (
-                    <Select {...p} icon={BuildingsIcon} name="companyId" value={companyId} onChange={e => setCompanyId(e.target.value)}
+                    <SearchSelect {...p} icon={BuildingsIcon} name="companyId" value={companyId} onValueChange={setCompanyId}
                         options={[{ value: '', label: t('all_users_any_company') }, ...companyOptions(companies, locale)]} />
                 )}</Field>
             </FilterBar>

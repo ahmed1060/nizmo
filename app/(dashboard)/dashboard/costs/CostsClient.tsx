@@ -23,7 +23,7 @@ import { useLive } from '@/components/LiveUpdates'
 import { useArrivals } from '@/components/useArrivals'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import {
-    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, SearchInput, Select, StatusBadge, TotalTiles,
+    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, SearchInput, SearchSelect, Select, StatusBadge, TotalTiles,
     taskStatusTone, type Column,
 } from '@/components/ui'
 
@@ -227,7 +227,7 @@ export default function CostsClient({ tabs, rows, total, dueTasks = total, page,
             >
                 {employeeOptions && (
                     <Field label={t('costs_col_employee')} hideLabel>{p => (
-                        <Select {...p} icon={UserIcon} value={filters.employeeId} onChange={e => go({ employeeId: e.target.value })} options={employeeOptions} />
+                        <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
                     )}</Field>
                 )}
                 <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />

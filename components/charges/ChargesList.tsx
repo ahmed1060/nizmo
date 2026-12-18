@@ -13,7 +13,7 @@ import { useCompany } from '@/context/CompanyContext'
 import DateRangePicker from '@/components/DateRangePicker'
 import SafeDate from '@/components/SafeDate'
 import {
-    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, Field, FileChip, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Section, Select,
+    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, Field, FileChip, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, SearchSelect, Section, Select,
     StatusBadge, TotalTiles, type Column, type MenuItem, type StatusTone,
 } from '@/components/ui'
 import { useClientOptions } from '@/components/locations/useClientOptions'
@@ -269,7 +269,7 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
             >
                 {can('clients.view') && !onPage && (
                     <Field label={t('charges_filter_client')} hideLabel>{p => (
-                        <Select {...p} icon={StorefrontIcon} value={clientId} onChange={e => { setClientId(e.target.value); setPage(1) }} options={clientOptions} />
+                        <SearchSelect {...p} icon={StorefrontIcon} value={clientId} onValueChange={v => { setClientId(v); setPage(1) }} options={clientOptions} />
                     )}</Field>
                 )}
                 <Field label={t('charges_filter_status')} hideLabel>{p => (
