@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { BuildingsIcon, CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, UserIcon, WalletIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import {
-    Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, Select, StatusBadge, TotalTiles, type Column,
+    Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, SearchSelect, Select, StatusBadge, TotalTiles, type Column,
 } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
@@ -135,7 +135,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                         onReset={filtersOn > 0 || query || search ? reset : undefined}
                     >
                         <Field label={t('expenses_col_person')} hideLabel>{p => (
-                            <Select {...p} icon={UserIcon} value={person} onChange={e => { setPerson(e.target.value); setPage(1) }} options={[
+                            <SearchSelect {...p} icon={UserIcon} value={person} onValueChange={v => { setPerson(v); setPage(1) }} options={[
                                 { value: '', label: t('expenses_col_person') },
                                 ...(data?.persons ?? []).map(p => ({ value: p.id, label: p.name })),
                             ]} />

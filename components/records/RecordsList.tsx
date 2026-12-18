@@ -11,7 +11,7 @@ import { companyLabel } from '@/lib/company-name'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
 import {
-    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, Select,
+    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, SearchSelect, Select,
     StatusBadge, type Column, type MenuItem,
 } from '@/components/ui'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -254,7 +254,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
             >
                 {clientId && sections.length > 0 && (
                     <Field label={t('records_section')} hideLabel>{p => (
-                        <Select {...p} icon={FolderIcon} value={sectionId} onChange={e => { setSectionId(e.target.value); setPage(1) }}
+                        <SearchSelect {...p} icon={FolderIcon} value={sectionId} onValueChange={v => { setSectionId(v); setPage(1) }}
                             options={[{ value: '', label: t('records_all_sections') }, ...sections.map(s => ({ value: s.id, label: s.title }))]} />
                     )}</Field>
                 )}

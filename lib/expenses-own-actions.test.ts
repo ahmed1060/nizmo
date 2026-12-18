@@ -153,7 +153,8 @@ describe("the cost name filter (the owner's choice on PR 460)", () => {
     it("is on the Expenses tab, offering the company's saved cost names", () => {
         const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
         expect(html).toContain(">Cost name<")
-        expect(html).toContain('<option value="ln-taxi">Taxi</option>')
+        // A search select (the owner's list of Dec 18): its options are a list's rows.
+        expect(html).toMatch(/role="option" aria-selected="false" class="ui-suggestion ui-searchselect-option"><bdi>Taxi<\/bdi><\/li>/)
     })
 
     it("is asked of the server, with the rest of the list's filters", async () => {

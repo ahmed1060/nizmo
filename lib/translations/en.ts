@@ -6432,6 +6432,8 @@ export const en = {
         // The building blocks (components/ui, DESIGN.md §5).
         ui_overdue: "Overdue",
         ui_reset_filters: "Reset filters",
+        ui_search_options: "Search the list",
+        ui_no_matching_options: "Nothing matches.",
         ui_page_of: "Page {page} of {pages}",
         ui_page_jump: "Go to a page",
         ui_page_jump_where: "{where}, go to a page",

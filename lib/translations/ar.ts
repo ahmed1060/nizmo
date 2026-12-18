@@ -6404,6 +6404,8 @@ export const ar = {
         // The building blocks (components/ui, DESIGN.md §5).
         ui_overdue: "متأخرة",
         ui_reset_filters: "إعادة تعيين",
+        ui_search_options: "البحث في القائمة",
+        ui_no_matching_options: "لا توجد نتائج مطابقة.",
         ui_page_of: "صفحة {page} من {pages}",
         ui_page_jump: "الانتقال إلى صفحة",
         ui_page_jump_where: "{where}، الانتقال إلى صفحة",

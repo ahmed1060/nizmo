@@ -7,7 +7,7 @@ import AccessDenied from '@/components/AccessDenied'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import {
-    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, SearchInput, Select, StatusBadge,
+    Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, SearchInput, SearchSelect, Select, StatusBadge,
     type Column, type StatusTone,
 } from '@/components/ui'
 import { useCompany } from '@/context/CompanyContext'
@@ -224,7 +224,7 @@ export default function AuditLogsPage() {
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
                 <Field label={t('audit_by')} hideLabel>{p => (
-                    <Select {...p} icon={UserIcon} name="performedById" value={filters.performedById} onChange={e => go({ performedById: e.target.value })}
+                    <SearchSelect {...p} icon={UserIcon} name="performedById" value={filters.performedById} onValueChange={v => go({ performedById: v })}
                         options={[{ value: '', label: t('audit_by_anyone') }]}
                         groups={[
                             { label: t('super_admins'), options: admins.map(a => ({ value: a.id, label: nameOf(a) })).sort(byName) },
@@ -236,7 +236,7 @@ export default function AuditLogsPage() {
                         options={[{ value: '', label: t('audit_any_item') }, ...sorted('audit_entity_', AUDIT_ENTITY_TYPES)]} />
                 )}</Field>
                 <Field label={t('audit_what')} hideLabel>{p => (
-                    <Select {...p} icon={LightningIcon} name="action" value={filters.action} onChange={e => go({ action: e.target.value })}
+                    <SearchSelect {...p} icon={LightningIcon} name="action" value={filters.action} onValueChange={v => go({ action: v })}
                         options={[{ value: '', label: t('audit_any_action') }]}
                         groups={[
                             // Every action of a kind, whose code starts with it (AuditLogService.getMany).
