@@ -5761,6 +5761,8 @@ export const en = {
         costs_pay_recorded: "The payment was recorded.",
         costs_pay_queued: "Added to the next payslip.",
         costs_pay_legacy_short: "Needs review",
+        costs_paid_share: "Paid as one amount",
+        costs_paid_on_its_way: "Scheduled",
         costs_pay_legacy_review: "Some costs need a recipient or amount review before they can be included.",
         costs_pay_legacy_title: "Record this balance as paid",
         costs_pay_legacy_body: "{amount} for {name} will be recorded as paid in cash. This older balance has no cost lines of its own, so check the amount on the task first.",

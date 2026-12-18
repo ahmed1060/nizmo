@@ -1,14 +1,17 @@
 import type { CostFilters, TaskCostPaymentScope } from "@/lib/task-cost-payment"
 import { createHash } from "node:crypto"
 import type { Prisma } from "@prisma/client"
-import { costNameOf, pendingCostsWhere } from "@/lib/services/costs-query"
+import { costNameOf, paidCostsWhere, pendingCostsWhere } from "@/lib/services/costs-query"
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { costNamed } from "@/lib/saved-lists"
-import { namedParts } from "@/lib/costs-total"
+import { asRecord, namedParts } from "@/lib/costs-total"
 import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
 import { partSettled, shareWaitsOnPart } from "@/lib/former-parts"
 import { isReviewed } from "@/lib/task-reviewed"
+import { paidTaskCosts } from "@/lib/paid-task-costs"
+import { filterTimeZone } from "@/lib/services/filter-zone"
+import { calendarDateStr } from "@/lib/time"
 
 const taskSelect = {
     id: true,
@@ -111,3 +114,91 @@ export async function taskCostPaymentQuote(
         digest: rows.length ? createHash("sha256").update(lines.join("\n")).digest("hex") : null,
     }
 }
+
+/**
+ * What's paid of the costs the Employee costs list shows, kept on it marked
+ * paid (lib/paid-task-costs.ts), with the same filters and the same reach as
+ * what's due: each part only where its payer may pay it. Read only: what's
+ * paid is never paid again from here, and taskCostPaymentQuote, which pays,
+ * never reads these.
+ */
+export async function paidCostsList(actor: Actor & { id: string }, filters: CostFilters) {
+    if (!can(actor, "tasks.pay")) return []
+    const where = await paidCostsWhere(actor, filters)
+    if (!where || (actor.role !== "SUPER_ADMIN" && !actor.companyId)) return []
+    const tasks = await prisma.task.findMany({
+        where,
+        select: {
+            id: true, companyId: true, title: true, status: true, updatedAt: true, totalCost: true, paymentStatus: true,
+            memberCosts: true, memberPaymentStatus: true,
+            // The people as the due list has them, so each shows the same.
+            assignees: taskSelect.assignees,
+            formerAssignees: taskSelect.formerAssignees,
+            costs: {
+                select: {
+                    id: true, authorId: true, description: true, amount: true, fromAdvance: true,
+                    reimbursement: { select: { userId: true, status: true, payWay: true, fromCustody: true, paidAt: true, payslipYear: true, payslipMonth: true } },
+                },
+            },
+        },
+    })
+    const name = filters.costNameId ? await costNameOf(actor, filters) : null
+    if (filters.costNameId && !name) return []
+    const named = name ? new Set((await prisma.taskCost.findMany({ where: { task: where, ...costNamed(name) }, select: { id: true } })).map(cost => cost.id)) : null
+    const zones = new Map<string, Promise<string>>()
+    const zoneOf = (companyId: string) => {
+        if (!zones.has(companyId)) zones.set(companyId, filterTimeZone(companyId))
+        return zones.get(companyId)!
+    }
+
+    const rows = await Promise.all(tasks.map(async task => {
+        if (!task.companyId) return []
+        const companyId = task.companyId
+        const parts = paidTaskCosts(task, filters.employeeId)
+        // The company's zone, for the day each was paid: asked for only where one was.
+        const zone = parts.some(part => part.how?.paidAt) ? await zoneOf(companyId) : null
+        const people = new Map([...task.assignees, ...task.formerAssignees].map(person => [person.id, person]))
+        return parts.flatMap(paidPart => {
+            let part = paidPart
+            // With a cost name picked, only its costs; a share or the task's own
+            // part, paid as one amount, by what of it is costs of the name, as
+            // the list showed it while due (namedParts).
+            if (named && part.costId && !named.has(part.costId)) return []
+            if (named && !part.costId) {
+                const amount = namedShare(task, named, part.userId)
+                if (amount <= 0) return []
+                part = { ...part, amount }
+            }
+            const recipient = part.userId ? people.get(part.userId) : undefined
+            if (part.userId && (!recipient || recipient.companyId !== companyId)) return []
+            if (!can(actor, "tasks.pay", { companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId })) return []
+            const { how, ...rest } = part
+            return [{
+                ...rest,
+                title: task.title,
+                status: task.status,
+                updatedAt: task.updatedAt.toISOString(),
+                recipient,
+                ...(part.userId === null && { assignees: [...people.values()] }),
+                paid: how
+                    ? { status: how.status, payWay: how.payWay, fromCustody: how.fromCustody, paidOn: how.paidAt && zone ? calendarDateStr(how.paidAt, zone) : null, payslip: how.payslip }
+                    : { status: "PAID" as const, payWay: null, fromCustody: null, paidOn: null, payslip: null },
+            }]
+        })
+    }))
+    return rows.flat()
+}
+
+/**
+ * Of a share, or the task's own part (no one's), what its costs of the picked
+ * name come to, as namedParts counts them while due: each cost by whoever
+ * spent it, where that's a share's, and less what a cash advance paid.
+ */
+export function namedShare(task: { memberCosts: unknown; costs: { id: string; authorId: string | null; amount: unknown; fromAdvance: unknown }[] }, named: Set<string>, userId: string | null) {
+    const shares = asRecord(task.memberCosts)
+    const piastres = task.costs
+        .filter(cost => named.has(cost.id) && (cost.authorId && cost.authorId in shares ? cost.authorId : null) === userId)
+        .reduce((sum, cost) => sum + Math.round(Number(cost.amount) * 100) - Math.round(Number(cost.fromAdvance ?? 0) * 100), 0)
+    return piastres / 100
+}
+

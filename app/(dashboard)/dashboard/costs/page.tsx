@@ -9,7 +9,7 @@ import { mayRecordClientExpenses } from '@/lib/client-expenses'
 import ClientExpensesTab from '@/components/expenses/ClientExpensesTab'
 import { can, canCompanyWide } from '@/lib/permissions/can'
 import { costNameOf } from '@/lib/services/costs-query'
-import { taskCostPaymentQuote } from '@/lib/services/task-cost-payment-query'
+import { paidCostsList, taskCostPaymentQuote } from '@/lib/services/task-cost-payment-query'
 import CostsTabs from '@/components/charges/CostsTabs'
 import { costsPageTabs } from '@/lib/costs-page-tabs'
 import ChargesTab from '@/components/charges/ChargesTab'
@@ -77,11 +77,20 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const { asked, page } = askedPage(searchParams.page)
     const wantedLimit = Number(searchParams.limit || 10)
     const limit = Number.isInteger(wantedLimit) && wantedLimit > 0 && wantedLimit <= 100 ? wantedLimit : 10
-    const [listing, named] = await Promise.all([
+    const [listing, paidRows, named] = await Promise.all([
         taskCostPaymentQuote(session.user, searchParams, { list: true }),
+        paidCostsList(session.user, searchParams),
         costNameOf(session.user, searchParams),
     ])
-    const entries = [...listing.rows, ...listing.legacy].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.taskId.localeCompare(b.taskId))
+    // What's paid stays on the list, marked paid, after what's still due: a
+    // cost the list shows as due again (a payslip whose person has left
+    // payroll) only once, as due.
+    const due = [...listing.rows, ...listing.legacy]
+    const dueCosts = new Set(listing.rows.map(row => row.costId))
+    const paid = paidRows.filter(row => !row.costId || !dueCosts.has(row.costId))
+    const dueTaskIds = new Set(due.map(entry => entry.taskId))
+    const newest = (a: { updatedAt: string; taskId: string }, b: { updatedAt: string; taskId: string }) => b.updatedAt.localeCompare(a.updatedAt) || a.taskId.localeCompare(b.taskId)
+    const entries = [...due, ...paid].sort((a, b) => Number(dueTaskIds.has(b.taskId)) - Number(dueTaskIds.has(a.taskId)) || newest(a, b))
     const taskIds = [...new Set(entries.map(entry => entry.taskId))]
     const total = taskIds.length
     const totalPages = Math.ceil(total / limit)
@@ -93,7 +102,7 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const totalDue = listing.total + listing.legacy.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0) / 100
 
     return (
-        <CostsClient tabs={tabs} rows={rows} total={total} page={page} totalPages={totalPages}
+        <CostsClient tabs={tabs} rows={rows} total={total} dueTasks={dueTaskIds.size} page={page} totalPages={totalPages}
             totalDue={totalDue} canPayBatch={listing.rows.length > 0} costName={named?.name ?? null} />
     )
 }
