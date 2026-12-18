@@ -5733,6 +5733,8 @@ export const ar = {
         costs_pay_recorded: "تم تسجيل الدفع.",
         costs_pay_queued: "أُضيف المبلغ إلى قسيمة الراتب التالية.",
         costs_pay_legacy_short: "تحتاج إلى مراجعة",
+        costs_paid_share: "دُفع كمبلغ واحد",
+        costs_paid_on_its_way: "مُجدول للصرف",
         costs_pay_legacy_review: "تحتاج بعض التكاليف إلى مراجعة المستلم أو المبلغ قبل إدراجها.",
         costs_pay_legacy_title: "تسجيل صرف هذا الرصيد",
         costs_pay_legacy_body: "سيُسجَّل صرف {amount} لـ{name} نقدًا. هذا رصيد قديم ليس له بنود تكاليف خاصة به، لذا يُرجى مراجعة المبلغ في المهمة أولًا.",

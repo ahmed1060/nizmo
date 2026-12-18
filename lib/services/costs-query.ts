@@ -117,6 +117,42 @@ export async function pendingCostsWhere(
 }
 
 /**
+ * The tasks with something paid that the Costs page's Employee costs list
+ * keeps, marked paid, beside what's still due (lib/paid-task-costs.ts): with
+ * a cost paid back, or added to a payslip or settlement, the task paid, or
+ * any task the list's own query reads, whose shares may be paid one by one.
+ * The list's filters as pendingCostsWhere has them; with a cost name picked,
+ * tasks with a cost of it. Null where there's nothing to list.
+ */
+export async function paidCostsWhere(user: Actor & { id: string }, filters: CostFilters): Promise<{ AND: any[] } | null> {
+    const companyId = await companyInView(user, filters)
+    if (companyId === undefined) return null
+
+    const reviewed = [{ status: "APPROVED" }, { status: "AWAITING_RATING" }, { status: "COMPLETED" }, { status: "REJECTED" }]
+    const where = {
+        AND: [
+            {
+                OR: [
+                    { paymentStatus: "PAID" },
+                    { costs: { some: { reimbursement: { is: { status: { in: ["PAID", "APPROVED"] } } } } } },
+                    { paymentStatus: "PENDING_PAYMENT", OR: [...reviewed, { formerAssignees: { some: {} } }] },
+                ],
+            },
+            { totalCost: { gt: 0 } },
+            { companyId: companyId ?? { not: null } },
+        ] as any[],
+    }
+    if (grantFor(user, "tasks.pay") === "TEAM") where.AND.push(onTaskOrTakenOff(teamMemberWhere(user.id)))
+    if (filters.employeeId) where.AND.push(onTaskOrTakenOff({ id: filters.employeeId }))
+    if (filters.search) where.AND.push({ title: { contains: filters.search, mode: "insensitive" } })
+    const updatedAt = await dayRangeIn(filters.dateFrom, filters.dateTo, companyId)
+    if (updatedAt) where.AND.push({ updatedAt })
+    where.AND.push(...placeFilters(filters.clientId, filters.locationId))
+    if (filters.costNameId) where.AND.push(withCostNamed(await ListService.filterName("COST_NAME", filters.costNameId, companyId)))
+    return where
+}
+
+/**
  * Of a list's tasks, those with a cost of the name still due, as the Costs
  * page's cards show them (namedParts), so it counts and pages only those. A
  * task whose costs of it are all in shares paid already, or with an

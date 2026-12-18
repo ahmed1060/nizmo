@@ -12,6 +12,7 @@ import { personName, type PersonNames } from '@/lib/names'
 import type { CostFilters, TaskCostPaymentScope } from '@/lib/task-cost-payment'
 import TaskCostsPayBackDialog from '@/components/expenses/TaskCostsPayBackDialog'
 import LegacyBalancePayDialog from '@/components/costs/LegacyBalancePayDialog'
+import { paidHow } from '@/components/expenses/shared'
 import type { TranslationKey } from '@/lib/translations'
 import DateRangePicker from '@/components/DateRangePicker'
 import CostsHeader from '@/components/charges/CostsHeader'
@@ -30,7 +31,10 @@ interface CostsClientProps {
     /** The page's tabs, for whoever also sees what clients are charged (CLIENTS_PLAN.md §6.4). */
     tabs?: ReactNode
     rows: CostRow[]
+    /** Tasks on the list, what's paid included, for its pages. */
     total: number
+    /** Of them, those with something still due: the tasks to pay. All of them, unless said. */
+    dueTasks?: number
     page: number
     totalPages: number
     /** What the whole filtered list still owes, or the picked employee's share of it (CLIENTS_PLAN.md §3.5). */
@@ -53,6 +57,16 @@ type CostRow = {
     userId: string | null
     fromAdvance?: number
     automaticPaymentFailure?: string | null
+    /** Paid, or on its way on a payslip or settlement: kept on the list, marked so, with no Pay button. */
+    paid?: PaidMark
+}
+
+type PaidMark = {
+    status: 'PAID' | 'APPROVED'
+    payWay: 'CUSTODY' | 'CASH' | 'PAYSLIP' | 'SETTLEMENT' | null
+    fromCustody: string | null
+    paidOn: string | null
+    payslip: { year: number; month: number } | null
 }
 
 type Entry = CostRow & { displayCost: number; displayAssignee: { id: string | null; name: string } }
@@ -67,7 +81,7 @@ const SORTS = {
 type SortKey = keyof typeof SORTS
 
 /** Employee Costs lists each payable cost alongside any older balance requiring review. */
-export default function CostsClient({ tabs, rows, total, page, totalPages, totalDue, canPayBatch, costName }: CostsClientProps) {
+export default function CostsClient({ tabs, rows, total, dueTasks = total, page, totalPages, totalDue, canPayBatch, costName }: CostsClientProps) {
     const { t, locale } = useLanguage()
     const router = useRouter()
     // What's picked shows at once, and the address follows (useListAddress).
@@ -107,7 +121,9 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
     const sortParam = `${picked.get('sortBy') || 'date'}_${picked.get('sortOrder') || 'desc'}`
     const sortKey: SortKey = sortParam in SORTS ? sortParam as SortKey : 'date_desc'
     const [sortBy, sortOrder] = sortKey.split('_') as ['date' | 'amount', 'asc' | 'desc']
+    // What's still due comes first, as the pages have it; what's paid after.
     const sortedEntries = [...filteredEntries].sort((a, b) => {
+        if (!a.paid !== !b.paid) return a.paid ? 1 : -1
         const comparison = sortBy === 'amount'
             ? a.displayCost - b.displayCost
             : new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
@@ -125,6 +141,7 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
     const shownOf = (e: Entry) => ({
         key: rowKey(e), title: e.title, status: e.status, cost: e.displayCost,
         person: e.displayAssignee.name, fromAdvance: listed.costNameId ? 0 : e.fromAdvance ?? 0,
+        paid: e.paid ? `${e.paid.status}:${e.paid.payWay ?? ''}` : '',
     })
     const arrivals = useArrivals(['tasks', 'costs'], sortedEntries.map(shownOf), row => row.key)
 
@@ -159,14 +176,23 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
     const advanced = (e: Entry) => !listed.costNameId && (e.fromAdvance ?? 0) > 0
 
     const detail = (e: Entry) => {
-        const label = e.description ? <bdi>{e.description}</bdi> : e.costId ? undefined : t('costs_pay_legacy_short')
+        const label = e.description ? <bdi>{e.description}</bdi> : e.costId ? undefined : t(e.paid ? 'costs_paid_share' : 'costs_pay_legacy_short')
+        if (e.paid) {
+            // Marked paid with its share inside the task: nothing says how, so nothing's said.
+            const how = e.paid.payWay ? paidHow(t, { amount: String(e.displayCost), ...e.paid }, n => money(Number(n)), locale) : null
+            return how ? <>{label}<span className="ui-hint">{how}</span></> : label
+        }
         const failure = e.automaticPaymentFailure
         if (!failure) return label
         return <>{label}<span className="ui-hint">{t(failure === 'CASH_ADVANCES_OFF'
             ? 'costs_auto_custody_unavailable' : failure === 'EXPENSE_PAYSLIP_UNAVAILABLE'
             ? 'costs_auto_payslip_unavailable' : 'costs_auto_recipient_unavailable')}</span></>
     }
-    const pay = (e: Entry) => e.costId
+    // Paid: marked so, and never offered again. On a payslip or settlement, on its way.
+    const paidBadge = (paid: PaidMark) => paid.status === 'PAID'
+        ? <StatusBadge tone="good">{t('my_costs_task_paid')}</StatusBadge>
+        : <StatusBadge tone="progress">{t('costs_paid_on_its_way')}</StatusBadge>
+    const pay = (e: Entry) => e.paid ? paidBadge(e.paid) : e.costId
         ? <Button size="sm" onClick={() => openPayment({ costId: e.costId! })}>{t('expenses_pay_back')}</Button>
         // An older balance: one person's, listed only where they may be paid, or the task's, by whoever pays company-wide.
         : (e.userId || companyWide('tasks.pay')) && <Button size="sm" onClick={() => setSettling(e)}>{t('expenses_pay_back')}</Button>
@@ -213,7 +239,7 @@ export default function CostsClient({ tabs, rows, total, page, totalPages, total
             </FilterBar>
 
             <TotalTiles items={[
-                { label: t('costs_total_tasks'), value: num(total) },
+                { label: t('costs_total_tasks'), value: num(dueTasks) },
                 {
                     label: t('costs_total_due'), value: money(totalDue),
                 },
