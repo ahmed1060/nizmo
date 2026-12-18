@@ -114,13 +114,15 @@ export function SearchSelect({ id, icon, value, onValueChange, options, groups =
         if (o.value !== value) onValueChange(o.value)
     }
 
-    // Opened, the cursor goes to the search, with the keys on what's picked.
-    useEffect(() => {
-        if (!open) return
-        search.current?.focus()
+    // Opened, the keys start on what's picked; typing moves them to the first match.
+    const openList = () => {
         setActive(flat.findIndex(o => o.value === value && !o.disabled))
-        // Only on opening: typing moves the keys to the first match below.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        setOpen(true)
+    }
+
+    // Opened, the cursor goes to the search.
+    useEffect(() => {
+        if (open) search.current?.focus()
     }, [open])
 
     // A click or a tap anywhere else closes it, as a select's list does.
@@ -146,7 +148,7 @@ export function SearchSelect({ id, icon, value, onValueChange, options, groups =
     }
 
     const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openList() }
     }
     const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || ((e.key === 'Home' || e.key === 'End') && e.ctrlKey)) {
@@ -188,7 +190,7 @@ export function SearchSelect({ id, icon, value, onValueChange, options, groups =
                 {/* The id is the Field's label's: it names the button, and what it says is the value. */}
                 <button ref={trigger} type="button" id={id} className={cx('ui-select ui-searchselect-trigger', className)}
                     role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} aria-describedby={describedBy} aria-invalid={invalid}
-                    disabled={disabled} onClick={() => (open ? close(true) : setOpen(true))} onKeyDown={onTriggerKey}>
+                    disabled={disabled} onClick={() => (open ? close(true) : openList())} onKeyDown={onTriggerKey}>
                     <bdi className="ui-searchselect-value">{chosen?.label ?? ''}</bdi>
                 </button>
                 <Icon icon={CaretDownIcon} size={16} className="ui-icon-end" />
