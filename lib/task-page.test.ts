@@ -227,11 +227,13 @@ describe("a manager", () => {
         expect(shown.indexOf("{editable &&")).toBeLessThan(shown.indexOf("{showReturnInHeader &&"))
     })
 
-    it("transfers it, marks it paid, returns it to in progress or deletes it from More actions", async () => {
+    // Its costs are paid from the Costs page only, not from here (task transfer in place, PR 3).
+    it("transfers it, returns it to in progress or deletes it from More actions, and pays nothing from there", async () => {
         expect(await page(task())).toContain('aria-label="ui_more_actions_for"')
         const src = client()
         expect(src).toContain("label: t('transfer_to_another_employee')")
-        expect(src).toContain("companyWide('tasks.pay') && (")
+        expect(src).not.toContain("key: 'pay'")
+        expect(src).not.toContain("/payment`")
         expect(src).toContain("label: returnLabel")
         expect(src).toContain("t(task.status === 'IN_PROGRESS' ? 'work_resubmission_action' : 'return_to_in_progress')")
         expect(src).toContain("label: t('delete_task_button'), danger: true")

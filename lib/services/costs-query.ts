@@ -74,14 +74,19 @@ export function onTaskOrTakenOff(person: Prisma.UserWhereInput): Prisma.TaskWher
 export async function pendingCostsWhere(
     user: Actor & { id: string },
     filters: CostFilters,
-    options?: { requireTaskCompany?: boolean },
+    options?: { requireTaskCompany?: boolean; withApprovedParts?: boolean },
 ): Promise<{ AND: any[] } | null> {
     const companyId = await companyInView(user, filters)
     if (companyId === undefined) return null
 
+    const reviewed = [{ status: "APPROVED" }, { status: "AWAITING_RATING" }, { status: "COMPLETED" }, { status: "REJECTED" }]
     const where = {
         AND: [
-            { OR: [{ status: "APPROVED" }, { status: "AWAITING_RATING" }, { status: "COMPLETED" }, { status: "REJECTED" }] },
+            // Reviewed work, and, for the Costs page's own list, work still
+            // under way that someone was taken off: their part, once approved,
+            // is paid from there before the task's review (task transfer in
+            // place). Which of its shares are payable is the list's to say.
+            { OR: options?.withApprovedParts ? [...reviewed, { formerAssignees: { some: {} } }] : reviewed },
             { totalCost: { gt: 0 } },
             { paymentStatus: "PENDING_PAYMENT" },
         ] as any[],

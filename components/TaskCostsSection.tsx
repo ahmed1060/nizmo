@@ -5,20 +5,20 @@ import { useModules } from '@/lib/useModules'
 import SectionBoundary from './SectionBoundary'
 import SafeDate from './SafeDate'
 import { useCan } from '@/lib/useCan'
-import { useBusyAction } from '@/lib/useBusyAction'
 import { isReviewed } from '@/lib/task-reviewed'
+import { partHoldsCost, partTakesCosts } from '@/lib/former-parts'
 import { cents, costLines, type CostRow } from '@/lib/task-costs'
 import { personName } from '@/lib/names'
 import { Button, Card, FileChip, FileChips, StatusBadge, TotalTiles, type Tile } from '@/components/ui'
 
 // A task's costs (CLIENTS_PLAN.md §4.4, §4.5), as a card of the building
-// blocks: no state of its own, it reads `task` and calls the page's two
-// handlers, the page being where a task's state lives.
+// blocks: no state of its own, it reads `task` and calls the page's
+// handler, the page being where a task's state lives. Costs are paid from
+// the Costs page only, never from here.
 interface TaskCostsSectionProps {
     task: any
     userId: string
     onDeleteItem: (type: 'ATTACHMENT' | 'COST' | 'COST_ADDITION' | 'SUBMISSION_NOTE', itemId: string) => void
-    onPaymentStatusChange: (newStatus: string, targetUserId?: string) => Promise<void> | void
     getMemberCosts: (taskObj: any) => Record<string, number>
     getMemberPaymentStatus: (taskObj: any) => Record<string, string>
     /** Past its deadline, for whoever does it: a cost stays. */
@@ -26,13 +26,11 @@ interface TaskCostsSectionProps {
 }
 
 function TaskCostsSectionBody({
-    task, userId, onDeleteItem, onPaymentStatusChange, getMemberCosts, getMemberPaymentStatus, locked = false
+    task, userId, onDeleteItem, getMemberCosts, getMemberPaymentStatus, locked = false
 }: TaskCostsSectionProps) {
     const { t, locale } = useLanguage()
     const { can } = useCan()
     const modules = useModules()
-    // One share saved at a time, the one clicked showing it.
-    const action = useBusyAction()
 
     // Each with its description (CLIENTS_PLAN.md §4.4, §4.5).
     const costRows: CostRow[] = task.costs ?? []
@@ -63,10 +61,13 @@ function TaskCostsSectionBody({
     const tiles: Tile[] = shared && isAssignee
         ? [{ label: advanced(userId) > 0 ? t('advances_to_pay_back') : t('my_total_cost'), value: money(getMemberCosts(task)[userId] || 0), note: note((getMemberPaymentStatus(task)[userId] || 'PENDING_PAYMENT') === 'PAID', userId) }, total]
         : [total]
-    // Each person's share, paid one by one, once the task is reviewed, as the server pays only then:
+    // Each person's share and whether it's paid, once the task is reviewed:
     // those taken off it in a transfer too, whose costs stay on it (task transfer in place).
     const people: any[] = [...(task.assignees || []), ...(task.formerAssignees || [])]
-    const cashAllowed = !task.company?.reimbursementMethods?.length || task.company.reimbursementMethods.includes("CASH")
+    // Taken off it, they take off only their own costs, while their part is theirs to change.
+    const takenOff = !isAssignee && (task.formerAssignees ?? []).some((a: any) => a.id === userId)
+    const mayDelete = (c: { authorId: string | null; date: string }) => !partHoldsCost(task.formerParts, c.authorId, c.date) &&
+        (takenOff ? c.authorId === userId && partTakesCosts(task.formerParts, userId) : (c.authorId === userId || can('tasks.edit')))
     const settlements = can('tasks.pay') && isReviewed(task.status) && people.length > 1 && Object.keys(getMemberCosts(task)).length > 0
 
     return (
@@ -97,7 +98,7 @@ function TaskCostsSectionBody({
                                 {reimbursements.get(c.id) && (reimbursements.get(c.id)?.status === 'PAID'
                                     ? paidBadge(true)
                                     : <StatusBadge tone="waiting">{t('costs_pay_queued')}</StatusBadge>)}
-                                {!reimbursements.has(c.id) && !locked && task.status === 'IN_PROGRESS' && (c.authorId === userId || can('tasks.edit')) && (
+                                {!reimbursements.has(c.id) && !locked && task.status === 'IN_PROGRESS' && mayDelete(c) && (
                                     <Button size="sm" variant="quiet" icon={TrashIcon} aria-label={t('delete_cost_title')} title={t('delete_cost_title')} onClick={() => onDeleteItem('COST', c.id)}>{t('delete')}</Button>
                                 )}
                             </span>
@@ -114,7 +115,6 @@ function TaskCostsSectionBody({
                             const assignee = people.find((a: any) => a.id === uid)
                             if (!assignee) return null
                             const isPaid = getMemberPaymentStatus(task)[uid] === 'PAID'
-                            const hasReimbursement = costRows.some(cost => cost.authorId === uid && cost.reimbursement)
                             return (
                                 <li key={uid}>
                                     <div className="ui-row">
@@ -124,9 +124,6 @@ function TaskCostsSectionBody({
                                         </span>
                                         <span className="ui-row-end">
                                             {paidBadge(isPaid)}
-                                            {(cashAllowed || isPaid) && !hasReimbursement && <Button size="sm" onClick={() => { void action.run(uid, () => onPaymentStatusChange(isPaid ? 'PENDING_PAYMENT' : 'PAID', uid)) }} disabled={action.running} busy={action.is(uid)}>
-                                                {isPaid ? t('mark_as_unpaid') : t('mark_as_paid')}
-                                            </Button>}
                                         </span>
                                     </div>
                                 </li>

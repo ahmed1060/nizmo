@@ -177,7 +177,6 @@ const GATES: Gate[] = [
     { what: "task: overdue lock (flag: on the task)", file: TASK, uses: "const isRestrictedRole = !seesOthersTasks || (teamReach && isUserAssignee)", before: (r, on) => r === "EMPLOYEE" || (r === "TEAM_LEADER" && on), now: (p, on) => !p.can("tasks.view") || (p.scope("tasks.view") === "TEAM" && on) },
     { what: "task: acts as assignee (flag: on the task)", file: TASK, uses: "(!seesOthersTasks || isOnTask)", before: (r, on) => r === "EMPLOYEE" || on, now: (p, on) => !p.can("tasks.view") || on },
     { what: "task: transfer", file: TASK, uses: "const canTransfer = can('tasks.transfer')", before: managers, now: p => p.can("tasks.transfer") },
-    { what: "task: mark paid", file: TASK, uses: "companyWide('tasks.pay') && (", before: admins, now: p => p.companyWide("tasks.pay") },
     ...(["tasks.edit", "tasks.delete", "tasks.review"] as const).map((perm): Gate => ({
         what: `task: ${perm} (flag: on the task)`, file: TASK, uses: `mayManage('${perm}')`,
         before: (r, on) => managers(r) && (r === "TEAM_LEADER" || !on),

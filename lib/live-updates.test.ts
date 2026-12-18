@@ -833,7 +833,7 @@ describe("the screens that are drawn again", () => {
         const form = page.slice(page.indexOf("const editFormFrom"), page.indexOf("})", page.indexOf("const editFormFrom")))
         expect(form).not.toContain("assigneeIds")
         expect(form).not.toContain("attachments")
-        const save = page.slice(page.indexOf("const handleSaveDetails"), page.indexOf("const handlePaymentStatusChange"))
+        const save = page.slice(page.indexOf("const handleSaveDetails"), page.indexOf("const handleDeleteItem"))
         expect(save).toContain("assigneeIds: task.assignees?.map((a: any) => a.id) ?? []")
         expect(save).not.toContain("attachments")
         expect(page).toContain("setEditForm(editFormFrom(task))")

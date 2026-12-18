@@ -132,6 +132,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     NOT_A_FORMER_ASSIGNEE: { status: 409, message: "That person isn't among those taken off this task." },
     PART_REVIEW_FORBIDDEN: { status: 403, message: "Only someone who may review this person's work can decide their part." },
     PART_STATUS_CHANGED: { status: 409, message: "This part has changed since you looked. Refresh the page to see it as it is now." },
+    PART_LOCKED: { status: 409, message: "This part was handed in or approved, so its costs can't be changed." },
     FORMER_PARTS_PENDING: { status: 409, message: "Someone taken off this task has costs on it still to settle. Approve or close their part first." },
     PART_NOT_APPROVED: { status: 409, message: "This person's share waits until their part is approved." },
     PART_COSTS_UNRECONCILED: { status: 409, message: "This person's costs on the task don't match their share, so their part can't be marked paid here. Open Employee Costs to review them." },

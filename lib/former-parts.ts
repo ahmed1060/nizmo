@@ -75,6 +75,35 @@ export function shareWaitsOnPart(value: unknown, formerIds: readonly string[], p
 }
 
 /**
+ * Whether someone taken off the task may still add to their part: open, or
+ * sent back to them. Handed in or approved, it's as the reviewer sees it.
+ */
+export function partTakesCosts(value: unknown, person: string): boolean {
+    const parts = partsOf(value)
+    const part = Object.prototype.hasOwnProperty.call(parts, person) ? parts[person] : null
+    return part?.status === "OPEN" || part?.status === "REJECTED"
+}
+
+/**
+ * Whether a cost is held by its author's part: handed in or approved, what
+ * was on it stays as it was handed in, and isn't taken off. For someone put
+ * back on the task after their part was approved, only what they spent
+ * before then; what they spend since is the work's.
+ */
+export function partHoldsCost(value: unknown, author: string | null | undefined, addedAt: Date | string | null | undefined): boolean {
+    if (!author) return false
+    const parts = partsOf(value)
+    const part = Object.prototype.hasOwnProperty.call(parts, author) ? parts[author] : null
+    if (part?.status === "SUBMITTED") return true
+    if (part?.status !== "APPROVED") return false
+    if (!part.rejoinedAt) return true
+    const back = new Date(part.rejoinedAt).getTime()
+    const at = addedAt ? new Date(addedAt).getTime() : NaN
+    // Not known to be after they came back, it's their part's.
+    return Number.isNaN(back) || Number.isNaN(at) || at <= back
+}
+
+/**
  * Those on the task now who were put back on it after their part was
  * approved, with when: what they spent until then is their part's.
  */

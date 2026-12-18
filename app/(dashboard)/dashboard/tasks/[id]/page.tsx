@@ -5,7 +5,8 @@ import { isApproved } from "@/lib/rating"
 import { getServerSession, type Session } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { verifyResourceAccess } from "@/lib/security"
+import { isTeamWork, verifyResourceAccess } from "@/lib/security"
+import { scopesToTeam } from "@/lib/team-scope"
 import AccessDenied from "@/components/AccessDenied"
 import { accountRefusal } from "@/lib/account-refusal"
 import TaskDetailClient, { TaskNotFound } from "./client"
@@ -154,7 +155,12 @@ async function TaskOnPage({ task, session, now, nested }: {
     // Someone who does not see others' tasks, looking at one they are not on.
     const viewer = (session?.user ?? { role: null }) as any
     const seesOthersTasks = can(viewer, 'tasks.view')
-    const isRestricted = !seesOthersTasks && !isAssigned
+    // Someone taken off it in a transfer keeps a read-only view of it, as
+    // someone not on it does, unless they see it anyway: company-wide, or
+    // on their team (task transfer in place).
+    const isFormer = !isAssigned && task.formerAssignees.some(person => person.id === userId)
+    const reachesByTeam = scopesToTeam(viewer, 'tasks.view') ? isTeamWork(task.assignees, userId) : seesOthersTasks
+    const isRestricted = (!seesOthersTasks && !isAssigned) || (isFormer && !reachesByTeam)
 
     // What each assignee is paid: all of it for someone who sees others'
     // tasks, only their own line for anybody else. shapeTask is the one rule,
@@ -188,6 +194,7 @@ async function TaskOnPage({ task, session, now, nested }: {
         creator={creator}
         currentUserName={(session?.user as any)?.name}
         isRestricted={isRestricted}
+        isFormer={isFormer}
         costNamesFromList={!!task.company?.costNamesFromListOnly}
         // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
