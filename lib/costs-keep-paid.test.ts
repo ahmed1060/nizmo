@@ -18,6 +18,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null }) }))
 vi.mock("@/components/DateRangePicker", () => ({ default: () => null }))
 vi.mock("@/components/locations/usePlaceFilters", () => ({ usePlaceFilters: () => [] }))
 vi.mock("@/components/lists/useNameFilter", () => ({ useNameFilter: () => [] }))
+vi.mock("@/lib/prisma", () => ({ prisma: {} }))
 
 const paidBack = (fields: object = {}) => ({
     userId: "u1", status: "PAID", payWay: "CASH", fromCustody: null, paidAt: new Date("2026-12-18T08:00:00Z"),
@@ -124,5 +125,22 @@ describe("the paid list", () => {
             expect(en[key]).toBeTruthy()
             expect(ar[key]).toBeTruthy()
         }
+    })
+})
+
+describe("a paid share with a cost name picked", () => {
+    it("keeps what of it is costs of the name, by whoever spent them, less what an advance paid", async () => {
+        const { namedShare } = await import("@/lib/services/task-cost-payment-query")
+        const task = {
+            memberCosts: { u1: 300 },
+            costs: [
+                { id: "c1", authorId: "u1", amount: 200, fromAdvance: 50 },
+                { id: "c2", authorId: "u1", amount: 100, fromAdvance: 0 },
+                { id: "c3", authorId: null, amount: 40, fromAdvance: 0 },
+            ],
+        }
+        expect(namedShare(task, new Set(["c1", "c3"]), "u1")).toBe(150)
+        expect(namedShare(task, new Set(["c1", "c3"]), null)).toBe(40)
+        expect(namedShare(task, new Set(["c2"]), null)).toBe(0)
     })
 })

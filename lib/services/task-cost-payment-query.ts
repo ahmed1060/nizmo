@@ -5,7 +5,7 @@ import { costNameOf, paidCostsWhere, pendingCostsWhere } from "@/lib/services/co
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { prisma } from "@/lib/prisma"
 import { costNamed } from "@/lib/saved-lists"
-import { namedParts } from "@/lib/costs-total"
+import { asRecord, namedParts } from "@/lib/costs-total"
 import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
 import { partSettled, shareWaitsOnPart } from "@/lib/former-parts"
 import { isReviewed } from "@/lib/task-reviewed"
@@ -154,9 +154,17 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
         if (!task.companyId) return []
         const zone = await zoneOf(task.companyId)
         const people = new Map([...task.assignees, ...task.formerAssignees].map(person => [person.id, person]))
-        return paidTaskCosts(task, filters.employeeId).flatMap(part => {
-            // With a cost name picked, only its costs: a share with no cost to show has none.
-            if (named && (!part.costId || !named.has(part.costId))) return []
+        return paidTaskCosts(task, filters.employeeId).flatMap(paidPart => {
+            let part = paidPart
+            // With a cost name picked, only its costs; a share or the task's own
+            // part, paid as one amount, by what of it is costs of the name, as
+            // the list showed it while due (namedParts).
+            if (named && part.costId && !named.has(part.costId)) return []
+            if (named && !part.costId) {
+                const amount = namedShare(task, named, part.userId)
+                if (amount <= 0) return []
+                part = { ...part, amount }
+            }
             const recipient = part.userId ? people.get(part.userId) : undefined
             if (part.userId && (!recipient || recipient.companyId !== task.companyId)) return []
             if (!can(actor, "tasks.pay", { companyId: task.companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId })) return []
@@ -175,6 +183,19 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
         })
     }))
     return rows.flat()
+}
+
+/**
+ * Of a share, or the task's own part (no one's), what its costs of the picked
+ * name come to, as namedParts counts them while due: each cost by whoever
+ * spent it, where that's a share's, and less what a cash advance paid.
+ */
+export function namedShare(task: { memberCosts: unknown; costs: { id: string; authorId: string | null; amount: unknown; fromAdvance: unknown }[] }, named: Set<string>, userId: string | null) {
+    const shares = asRecord(task.memberCosts)
+    const piastres = task.costs
+        .filter(cost => named.has(cost.id) && (cost.authorId && cost.authorId in shares ? cost.authorId : null) === userId)
+        .reduce((sum, cost) => sum + Math.round(Number(cost.amount) * 100) - Math.round(Number(cost.fromAdvance ?? 0) * 100), 0)
+    return piastres / 100
 }
 
 const personSelect = {
