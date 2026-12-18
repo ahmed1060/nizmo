@@ -132,8 +132,11 @@ describe("the Audit logs page", () => {
         })
         expect(state.keys).toContain(url)
         expect(html).toContain('value="9F3A21BC"')
-        expect(html).toContain('<option value="SYSTEM_API_ERROR" selected="">')
-        expect(html).toContain('<option value="u1" selected="">')
+        // What and who are search selects: what's picked is sent with the form and shown on their buttons.
+        expect(html).toContain('<input type="hidden" name="action" value="SYSTEM_API_ERROR"/>')
+        expect(html).toContain(`<bdi class="ui-searchselect-value">${en.audit_action_SYSTEM_API_ERROR}</bdi>`)
+        expect(html).toContain('<input type="hidden" name="performedById" value="u1"/>')
+        expect(html).toContain('<bdi class="ui-searchselect-value">Youssef Adel (Delta Sites)</bdi>')
         const page = readFileSync(PAGE, "utf8")
         expect(page).toContain("useListAddress('/dashboard/audit-logs')")
         expect(page).toContain("useSearchField(")
