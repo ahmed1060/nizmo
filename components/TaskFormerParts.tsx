@@ -26,13 +26,18 @@ import { EXTEND_REASON_MAX } from '@/lib/deadline-extension'
 type Person = { id: string; firstName?: string | null; lastName?: string | null; firstNameAr?: string | null; lastNameAr?: string | null; teamLeaderId?: string | null }
 type PartAction = 'SUBMIT' | 'APPROVE' | 'REJECT' | 'CLOSE'
 
-/** What someone did on the task: their check-ins and what their costs come to. */
-export function partFigures(task: any, person: string): { checkIns: number; spent: number } {
+/**
+ * What someone did on the task: their check-ins, what their costs come to,
+ * and what is still owed to them for those costs: what a cash advance paid
+ * or was already paid back isn't owed again.
+ */
+export function partFigures(task: any, person: string): { checkIns: number; spent: number; due: number } {
     const logs: any[] = Array.isArray(task.comments) ? task.comments : []
-    const rows: any[] = Array.isArray(task.costs) ? task.costs : []
+    const rows: any[] = Array.isArray(task.costs) ? task.costs.filter((c: any) => c?.authorId === person) : []
     return {
         checkIns: logs.filter(l => l?.type === 'LOCATION_ADDED' && l.authorId === person).length,
-        spent: cents(rows.filter(c => c.authorId === person).reduce((sum, c) => sum + Number(c.amount || 0), 0)),
+        spent: cents(rows.reduce((sum, c) => sum + Number(c.amount || 0), 0)),
+        due: cents(rows.filter(c => !c.reimbursement).reduce((sum, c) => sum + Math.max(0, Number(c.amount || 0) - Number(c.fromAdvance || 0)), 0)),
     }
 }
 
@@ -149,18 +154,23 @@ export function FormerPartCard({ task, userId, saveCosts, unsavedCosts }: {
  * their own, nor, company-wide, on a task they're on or were on, as the
  * server refuses.
  */
-export function FormerPeopleCard({ task, userId }: { task: any; userId: string }) {
+export function FormerPeopleCard({ task, userId, onlyLedBy }: {
+    task: any
+    userId: string
+    /** Someone who sees the task only as a removed person's leader: only those they lead are shown. */
+    onlyLedBy?: string
+}) {
     const { t, locale } = useLanguage()
     const { canFor, companyWide } = useCan()
     const [reviewing, setReviewing] = useState<Person | null>(null)
     const [closing, setClosing] = useState<Person | null>(null)
-    const formers: Person[] = task.formerAssignees ?? []
+    const formers: Person[] = (task.formerAssignees ?? []).filter((person: Person) => !onlyLedBy || person.teamLeaderId === onlyLedBy)
     if (formers.length === 0) return null
     const parts = partsOf(task.formerParts)
     const partOf = (id: string): FormerPart | undefined => Object.prototype.hasOwnProperty.call(parts, id) ? parts[id] : undefined
     const num = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
-    const worksOnIt = [...(task.assignees ?? []), ...formers].some((someone: Person) => someone.id === userId)
+    const worksOnIt = [...(task.assignees ?? []), ...(task.formerAssignees ?? [])].some((someone: Person) => someone.id === userId)
     const mayDecide = (person: Person) => person.id !== userId
         && canFor('tasks.review', person.id, person.teamLeaderId ?? null)
         && !(companyWide('tasks.review') && worksOnIt)
@@ -245,7 +255,7 @@ function PartReviewDialog({ task, person, part, onClose }: { task: any; person: 
                 ? <Field label={t('part_reason_label')} error={reasonError}>{p => (
                     <TextArea {...p} name="part-reason" dir="auto" rows={2} maxLength={EXTEND_REASON_MAX} value={reason} onChange={e => { setReasonError(''); setReason(e.target.value) }} />
                 )}</Field>
-                : <p className="ui-hint">{t('part_review_pay').replace('{amount}', money(figures.spent)).replace('{name}', name)}</p>}
+                : <p className="ui-hint">{t('part_review_pay').replace('{amount}', money(figures.due)).replace('{name}', name)}</p>}
         </Dialog>
     )
 }

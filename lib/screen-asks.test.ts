@@ -789,6 +789,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/tasks/payment/pay-back": when("tasks.pay",
                 { in: "app/(dashboard)/dashboard/costs/CostsClient.tsx", code: "companyWide('tasks.pay') && canPayBatch" },
                 { in: "lib/services/task-cost-payment-query.ts", code: 'if ("all" in scope ? !canCompanyWide(actor, "tasks.pay") : !can(actor, "tasks.pay"))' }),
+            // An older balance with no cost lines of its own, paid on its row now that a task pays nothing (task transfer in place).
+            "PUT /api/tasks/[x]/payment": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
+                { in: "app/(dashboard)/dashboard/costs/CostsClient.tsx", code: ": (e.userId || companyWide('tasks.pay')) && <Button size=\"sm\" onClick={() => setSettling(e)}>" }),
             "POST /api/tasks/payment/bulk": when("tasks.pay", "const pays = can(session.user as any, 'tasks.pay')",
                 { in: "lib/services/costs-query.ts", code: 'if (!can(user, "tasks.pay")) return null' }),
             "GET /api/charges": when("charges.view", "const seesCharges = can(session.user as any, 'charges.view')"),

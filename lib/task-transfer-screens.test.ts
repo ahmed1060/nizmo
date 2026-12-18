@@ -63,8 +63,20 @@ describe("someone taken off it, on the server", () => {
         expect(remove).toContain("if (isCost && partHoldsCost(task.formerParts, item.authorId, row?.createdAt ?? item.date)) throw new Error(\"PART_LOCKED\")")
     })
 
-    it("reaches the task on a team, only for what takes no permission of its own", () => {
+    it("reaches the task on a team, only for what takes no permission of its own, and so does their leader who reviews them", () => {
         expect(source("lib/security.ts")).toContain("if (!acting && task.formerAssignees.some(person => person.id === session.user.id)) return true;")
+        // The leader reaches the page only, never the routes that change the task.
+        expect(source("lib/security.ts")).not.toContain("reachesAsFormer")
+        expect(source("app/(dashboard)/dashboard/tasks/[id]/page.tsx")).toContain("|| (!!session?.user && reachesAsFormer(session.user as any, task))")
+        const reaches = source("lib/nested-task-access.ts")
+        expect(reaches).toContain("return (task.formerAssignees ?? []).some(person => person.id === actor.id")
+        expect(reaches).toContain('|| (person.teamLeaderId === actor.id && can(actor, "tasks.review", { companyId: task.companyId, userId: person.id, teamLeaderId: person.teamLeaderId })))')
+    })
+
+    it("saves only their costs, never a note or files left in the form from before the move", () => {
+        const client = source("app/(dashboard)/dashboard/tasks/[id]/client.tsx")
+        expect(client).toContain("if (pendingFiles.length > 0 && !isFormer) {")
+        expect(client).toContain("body: JSON.stringify(isFormer ? { newAttachments: [], costs, isDraft: true } : {")
     })
 
     it("is told when the task is moved off them", () => {
@@ -96,13 +108,30 @@ describe("paying", () => {
         expect(costs).not.toContain("onPaymentStatusChange")
         expect(source("components/TaskFormerParts.tsx")).not.toContain("/payment")
     })
+
+    it("says what's due after any cash advance when a part is approved", () => {
+        const card = source("components/TaskFormerParts.tsx")
+        expect(card).toContain("due: cents(rows.filter(c => !c.reimbursement).reduce((sum, c) => sum + Math.max(0, Number(c.amount || 0) - Number(c.fromAdvance || 0)), 0)),")
+        expect(card).toContain("t('part_review_pay').replace('{amount}', money(figures.due))")
+    })
+
+    it("pays an older balance with no cost lines from its row on the Costs page, the whole task's when it's no one's", () => {
+        const costs = source("app/(dashboard)/dashboard/costs/CostsClient.tsx")
+        expect(costs).toContain(": (e.userId || companyWide('tasks.pay')) && <Button size=\"sm\" onClick={() => setSettling(e)}>")
+        const dialog = source("components/costs/LegacyBalancePayDialog.tsx")
+        expect(dialog).toContain("body: JSON.stringify({ paymentStatus: 'PAID', ...(userId ? { targetUserId: userId } : {}) }),")
+        expect(dialog).toContain(": t('costs_pay_legacy_task_body').replace('{title}', title)}")
+    })
 })
 
 describe("the task's page", () => {
     it("is read-only for someone taken off it, unless they see it anyway", () => {
         const page = source("app/(dashboard)/dashboard/tasks/[id]/page.tsx")
         expect(page).toContain("const isFormer = !isAssigned && task.formerAssignees.some(person => person.id === userId)")
-        expect(page).toContain("const isRestricted = (!seesOthersTasks && !isAssigned) || (isFormer && !reachesByTeam)")
+        expect(page).toContain("const isRestricted = (!seesOthersTasks && !isAssigned) || (!isAssigned && !reachesByTeam && reachesAsFormer(viewer, task))")
+        // In a group of tasks, their own task only.
+        expect(page).toContain("const mayView = (item: typeof task) => mayViewNestedTask(viewer, item) || reachesAsFormer(viewer, item)")
+        expect(page).toContain("const visible = grouped ? all.filter(mayView) : [task]")
         expect(page).toContain("isFormer={isFormer}")
     })
 
@@ -111,7 +140,9 @@ describe("the task's page", () => {
         expect(client).toContain("<FormerPartCard task={task} userId={userId} saveCosts={() => handleUpload(true)} unsavedCosts={costEntries.length > 0} />")
         expect(client).toContain("{isFormer && partTakesCosts(task.formerParts, userId) && !DECIDED.includes(task.status) && (")
         expect(client).toContain("costsOnly")
-        expect(client).toContain("<FormerPeopleCard task={task} userId={userId} />")
+        // A leader who reaches it only through someone taken off it sees only their own people's parts.
+        expect(client).toContain("<FormerPeopleCard task={task} userId={userId} onlyLedBy={isRestricted ? userId : undefined} />")
+        expect(source("components/TaskFormerParts.tsx")).toContain("(task.formerAssignees ?? []).filter((person: Person) => !onlyLedBy || person.teamLeaderId === onlyLedBy)")
     })
 
     it("offers a part's review only to whoever may review that person, never their own", () => {

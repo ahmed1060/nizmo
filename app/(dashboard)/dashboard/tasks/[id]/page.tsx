@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import NestedTaskPage from "./NestedTaskPage"
-import { mayAddNestedTask, mayFinishNestedTask, mayViewNestedTask } from "@/lib/nested-task-access"
+import { mayAddNestedTask, mayFinishNestedTask, mayViewNestedTask, reachesAsFormer } from "@/lib/nested-task-access"
 import { isApproved } from "@/lib/rating"
 import { getServerSession, type Session } from "next-auth"
 import { authOptions } from "@/lib/auth"
@@ -66,7 +66,11 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     // Company isolation — without this, any logged-in user who knows (or
     // guesses/enumerates) a task ID from another company can view it, since
     // the fetch above has no company scoping of its own.
+    // Someone taken off it in a transfer reaches it here as everywhere, and
+    // so does their team leader who reviews them, to see and decide their
+    // part, wherever the task has gone: the page only, read-only for them.
     const hasAccess = await verifyResourceAccess(session, task.id, 'TASK')
+        || (!!session?.user && reachesAsFormer(session.user as any, task))
     if (!hasAccess) return <AccessDenied />
 
     if (!session?.user) return <AccessDenied />
@@ -80,14 +84,17 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const now = Date.now()
     const grouped = !!task.nestedUnderTaskId || members.length > 0
     const viewer = session.user
-    if (grouped && !mayViewNestedTask(viewer, task)) return <AccessDenied />
+    // Someone taken off a task in the group, or their leader who reviews
+    // it, reaches that task only, never the rest of the group.
+    const mayView = (item: typeof task) => mayViewNestedTask(viewer, item) || reachesAsFormer(viewer, item)
+    if (grouped && !mayView(task)) return <AccessDenied />
     const original = task.nestedUnderTaskId
         ? await prisma.task.findUnique({ where: { id: originalId }, include: taskDetails })
         : task
     if (!original || original.companyId !== task.companyId || original.nestedUnderTaskId) return <TaskNotFound />
 
     const all = [original, ...members]
-    const visible = grouped ? all.filter(item => mayViewNestedTask(viewer, item)) : [task]
+    const visible = grouped ? all.filter(mayView) : [task]
     const seesOriginal = visible.some(item => item.id === originalId)
     const canSeeAll = visible.length === all.length
     const hasFinished = !!original.nestedFinishedAt
@@ -160,7 +167,7 @@ async function TaskOnPage({ task, session, now, nested }: {
     // on their team (task transfer in place).
     const isFormer = !isAssigned && task.formerAssignees.some(person => person.id === userId)
     const reachesByTeam = scopesToTeam(viewer, 'tasks.view') ? isTeamWork(task.assignees, userId) : seesOthersTasks
-    const isRestricted = (!seesOthersTasks && !isAssigned) || (isFormer && !reachesByTeam)
+    const isRestricted = (!seesOthersTasks && !isAssigned) || (!isAssigned && !reachesByTeam && reachesAsFormer(viewer, task))
 
     // What each assignee is paid: all of it for someone who sees others'
     // tasks, only their own line for anybody else. shapeTask is the one rule,

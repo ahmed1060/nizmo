@@ -81,7 +81,10 @@ export async function verifyResourceAccess(
                 // Someone taken off it keeps a read-only view of it, and
                 // hands in their part, wherever the task has gone: for what
                 // takes no permission of its own, which the task's services
-                // keep to their part.
+                // keep to their part. Their leader who reviews them reaches
+                // the task's page only (tasks/[id]/page.tsx), never these
+                // routes, where an edit permission held elsewhere would reach
+                // a task of another team.
                 if (!acting && task.formerAssignees.some(person => person.id === session.user.id)) return true;
                 const people = acting === "tasks.pay" ? [...task.assignees, ...task.formerAssignees] : task.assignees;
                 return isTeamWork(people, session.user.id);

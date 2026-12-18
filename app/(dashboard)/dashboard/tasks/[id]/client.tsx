@@ -311,7 +311,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             }
 
             const uploadedUrls: string[] = []
-            if (pendingFiles.length > 0) {
+            // Taken off it, only costs go: a note, files or a check-in kept
+            // from before the move aren't theirs to add now (task transfer in place).
+            if (pendingFiles.length > 0 && !isFormer) {
                 for (const file of pendingFiles) {
                     const cached = uploadedFiles.current.get(file)
                     if (cached) {
@@ -363,7 +365,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
             const res = await fetch(`/api/tasks/${task.id}/submit`, {
                 method: 'PUT',
-                body: JSON.stringify({
+                body: JSON.stringify(isFormer ? { newAttachments: [], costs, isDraft: true } : {
                     newAttachments: uploadedUrls,
                     note,
                     costs,
@@ -1083,12 +1085,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 />
             )}
 
-            {/* Everyone taken off it, and their parts, for whoever reviews them (task transfer in place). */}
-            {!isRestricted && (
-                <SectionBoundary name="FormerPeopleCard">
-                    <FormerPeopleCard task={task} userId={userId} />
-                </SectionBoundary>
-            )}
+            {/* Everyone taken off it, and their parts, for whoever reviews them (task transfer in place).
+                Reaching it only as a removed person's leader, those they lead and no one else. */}
+            <SectionBoundary name="FormerPeopleCard">
+                <FormerPeopleCard task={task} userId={userId} onlyLedBy={isRestricted ? userId : undefined} />
+            </SectionBoundary>
 
             {!isRestricted && (
                 <>
