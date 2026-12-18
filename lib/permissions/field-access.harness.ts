@@ -22,6 +22,8 @@ const sharedTask = () => ({
     deadline: new Date(Date.now() + 86_400_000), updatedAt: new Date(), createdAt: new Date(),
     company: { autoVerifyLocation: false },
     assignees: [person("emp"), person("loner")],
+    // No one taken off it in a transfer, as Prisma gives it when included.
+    formerAssignees: [],
 })
 
 const task = {
