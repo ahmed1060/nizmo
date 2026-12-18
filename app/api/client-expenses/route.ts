@@ -13,6 +13,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const page = Number.isSafeInteger(asked) && asked > 0 && asked <= 100_000 ? asked : 1
     const list = await listClientExpenses(session.user, {
         companyId, page, expenseId: searchParams.get("expense") || undefined, status: clientExpenseStatusOf(searchParams.get("status")),
+        q: searchParams.get("q") ?? undefined,
     })
     return ApiResponse.success({ ...list, today: calendarDateStr(new Date(), await filterTimeZone(companyId)) })
 })
