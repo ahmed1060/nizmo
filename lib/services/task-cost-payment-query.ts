@@ -131,8 +131,9 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
         select: {
             id: true, companyId: true, title: true, status: true, updatedAt: true, totalCost: true, paymentStatus: true,
             memberCosts: true, memberPaymentStatus: true,
-            assignees: { select: personSelect },
-            formerAssignees: { select: personSelect },
+            // The people as the due list has them, so each shows the same.
+            assignees: taskSelect.assignees,
+            formerAssignees: taskSelect.formerAssignees,
             costs: {
                 select: {
                     id: true, authorId: true, description: true, amount: true, fromAdvance: true,
@@ -152,9 +153,12 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
 
     const rows = await Promise.all(tasks.map(async task => {
         if (!task.companyId) return []
-        const zone = await zoneOf(task.companyId)
+        const companyId = task.companyId
+        const parts = paidTaskCosts(task, filters.employeeId)
+        // The company's zone, for the day each was paid: asked for only where one was.
+        const zone = parts.some(part => part.how?.paidAt) ? await zoneOf(companyId) : null
         const people = new Map([...task.assignees, ...task.formerAssignees].map(person => [person.id, person]))
-        return paidTaskCosts(task, filters.employeeId).flatMap(paidPart => {
+        return parts.flatMap(paidPart => {
             let part = paidPart
             // With a cost name picked, only its costs; a share or the task's own
             // part, paid as one amount, by what of it is costs of the name, as
@@ -166,8 +170,8 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
                 part = { ...part, amount }
             }
             const recipient = part.userId ? people.get(part.userId) : undefined
-            if (part.userId && (!recipient || recipient.companyId !== task.companyId)) return []
-            if (!can(actor, "tasks.pay", { companyId: task.companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId })) return []
+            if (part.userId && (!recipient || recipient.companyId !== companyId)) return []
+            if (!can(actor, "tasks.pay", { companyId, userId: part.userId, teamLeaderId: recipient?.teamLeaderId })) return []
             const { how, ...rest } = part
             return [{
                 ...rest,
@@ -177,7 +181,7 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
                 recipient,
                 ...(part.userId === null && { assignees: [...people.values()] }),
                 paid: how
-                    ? { status: how.status, payWay: how.payWay, fromCustody: how.fromCustody, paidOn: how.paidAt ? calendarDateStr(how.paidAt, zone) : null, payslip: how.payslip }
+                    ? { status: how.status, payWay: how.payWay, fromCustody: how.fromCustody, paidOn: how.paidAt && zone ? calendarDateStr(how.paidAt, zone) : null, payslip: how.payslip }
                     : { status: "PAID" as const, payWay: null, fromCustody: null, paidOn: null, payslip: null },
             }]
         })
@@ -198,6 +202,3 @@ export function namedShare(task: { memberCosts: unknown; costs: { id: string; au
     return piastres / 100
 }
 
-const personSelect = {
-    id: true, companyId: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true,
-} as const
