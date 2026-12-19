@@ -1,6 +1,6 @@
 import { after } from "next/server"
 import { appOrigin } from "@/lib/app-origin"
-import { sendDocumentReminderEmails, type DocumentReminder } from "@/lib/services/portal-documents.service"
+import { sendDocumentReminderEmails } from "@/lib/services/document-reminder-email.service"
 import { ApiResponse } from "@/lib/api-response"
 import { RecordService } from "@/lib/services/record.service"
 import { getServerSession } from "next-auth"
@@ -29,9 +29,8 @@ export async function GET(req: Request) {
             return ApiResponse.unauthorized("Unauthorized")
         }
 
-        const deliveries: DocumentReminder[] = []
-        const result = await JobHeartbeatService.run("check-expiry", () => RecordService.checkExpiries(delivery => deliveries.push(delivery)))
-        if (deliveries.length) after(() => sendDocumentReminderEmails(deliveries, appOrigin(req.url)))
+        const result = await JobHeartbeatService.run("check-expiry", () => RecordService.checkExpiries())
+        after(() => sendDocumentReminderEmails(appOrigin(req.url)).catch(error => console.error("[document expiry email] job failed", error)))
         return ApiResponse.success(result)
     } catch (error: any) {
         if (isNextInternalError(error)) throw error

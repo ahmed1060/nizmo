@@ -1,6 +1,6 @@
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { PACKAGE_FACTS } from "./company-package"
-import { addDocumentReminder, notifyDocumentChange, type DocumentReminder } from "./portal-documents.service"
+import { addDocumentReminder, notifyDocumentChange } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
@@ -278,7 +278,7 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
  */
 type Recipient = { userId: string } | { superAdminId: string } | null
 
-async function withNotice<T>(recordId: string, send: (tx: Prisma.TransactionClient, to: Recipient) => Promise<T>) {
+async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: Recipient) => Promise<void>) {
     for (let attempt = 1; ; attempt++) {
         try {
             return await prisma.$transaction(async tx => {
@@ -287,7 +287,7 @@ async function withNotice<T>(recordId: string, send: (tx: Prisma.TransactionClie
                 let to: Recipient = null
                 if (held.createdById && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${held.createdById} FOR KEY SHARE NOWAIT`).length) to = { userId: held.createdById }
                 else if (held.createdBySuperAdminId && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "SuperAdmin" WHERE id = ${held.createdBySuperAdminId} FOR KEY SHARE NOWAIT`).length) to = { superAdminId: held.createdBySuperAdminId }
-                return send(tx, to)
+                await send(tx, to)
             })
         } catch (error) {
             if (attempt >= 5 || !lockNotAvailable(error)) throw error
@@ -915,12 +915,12 @@ export class RecordService {
      * counted where the record's company is. Each is sent once per deadline;
      * changing the date owes them again.
      */
-    static async checkExpiries(onDocumentReminder?: (reminder: DocumentReminder) => void) {
+    static async checkExpiries() {
         let expiringToday = 0
         let reminded = 0
         // Each company's records on its own day.
         for (const { timezone, today } of await companyDays()) {
-            const done = await RecordService.checkExpiriesOn(today, { client: { company: { timezone } } }, onDocumentReminder)
+            const done = await RecordService.checkExpiriesOn(today, { client: { company: { timezone } } })
             expiringToday += done.expiringToday
             reminded += done.reminded
         }
@@ -928,7 +928,7 @@ export class RecordService {
     }
 
     /** The reminders owed today for the records in these sections: the companies whose day it is. */
-    private static async checkExpiriesOn(today: string, section: Prisma.RecordSectionWhereInput, onDocumentReminder?: (reminder: DocumentReminder) => void) {
+    private static async checkExpiriesOn(today: string, section: Prisma.RecordSectionWhereInput) {
         const start = parseExpiryDay(today)!
         const tomorrow = parseExpiryDay(addDays(today, 1))!
         const include = { section: { select: { clientId: true, sharedWithClientAt: true, client: { select: { name: true } } } } } as const
@@ -966,7 +966,7 @@ export class RecordService {
         for (const record of pending) {
             const expires = expiryDay(record.expiryDate!)
             if (today < addDays(expires, -record.reminderDays!)) continue
-            const delivery = await withNotice(record.id, async (tx, to) => {
+            await withNotice(record.id, async (tx, to) => {
                 const claimed = await tx.clientRecord.updateMany({
                     where: { id: record.id, expiryDate: record.expiryDate, reminderDays: record.reminderDays, notifiedDaysBefore: false },
                     data: { notifiedDaysBefore: true },
@@ -983,9 +983,8 @@ export class RecordService {
                         },
                     })
                 }
-                if (record.section.sharedWithClientAt) return addDocumentReminder(tx, record.id, daysBetween(today, expires))
+                if (record.section.sharedWithClientAt) await addDocumentReminder(tx, record.id, daysBetween(today, expires))
             })
-            if (delivery) onDocumentReminder?.(delivery)
         }
 
         return { expiringToday: expiring, reminded }

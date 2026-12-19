@@ -5168,6 +5168,7 @@ export const en = {
         notice_portal_record_added: "A new record was added to the “{section}” section.",
         notice_portal_file_added: "A new file was added to the “{section}” section.",
         notice_portal_document_expiring: "“{record}” expires in {days} days.",
+        notice_portal_document_email_today: "A shared document expires today.",
         notice_portal_document_email_expiring: "A shared document expires in {days} days.",
         audit_action_SHARE_RECORD_SECTION: "Shared a record section with the client",
         audit_action_HIDE_RECORD_SECTION: "Hid a record section from the client",

@@ -121,7 +121,6 @@ export async function sendPortalNoticeEmails(
 ) {
     if (!ids.length || process.env.VERCEL_ENV === "preview" || Date.now() >= sendBy) return
     const brand = await defaultBrandColour()
-    const signIn = `${origin}/login`
     for (let i = 0; i < ids.length && Date.now() < sendBy; i += 5) {
         if (!await stillCurrent()) break
         const people = await prisma.clientAccount.findMany({
@@ -132,27 +131,7 @@ export async function sendPortalNoticeEmails(
             select: CLIENT_SESSION,
         })
         const batch = people.filter(account => clientPortalOpen(account))
-        const sending = Promise.allSettled(batch.map(person => {
-            const language = person.language === "en" ? "en" : "ar"
-            const words = language === "ar" ? ar : en
-            const subject = renderNotice(text, key => words[key], noticeDate(language), undefined, noticeNumber(language))
-            const office = oneLine(person.company.name)
-            const colours = coloursOf(brand)
-            const sentBy = words.client_statement_email_sent_by.replace("{office}", () => office)
-            return sendOfficeEmail({
-                to: { name: person.name, address: person.email },
-                fromName: office,
-                replyTo: null,
-                subject,
-                text: [subject, "", words.sign_in, signIn, "", sentBy].join("\n"),
-                html: framed({
-                    language, subject, office, colours,
-                    body: [paragraph(escape(subject)), button(escape(signIn), words.sign_in, colours)],
-                    sentBy: escape(sentBy),
-                    privacy: { href: `${origin}/privacy`, label: words.privacy_policy },
-                }),
-            })
-        })).then(results => {
+        const sending = Promise.allSettled(batch.map(person => sendPortalNoticeEmail(person, text, origin, brand))).then(results => {
             const failures = results.filter(result => result.status === "rejected").length
             if (failures) console.error(`[client notification email] ${failures} messages couldn't be sent`)
         })
@@ -164,4 +143,33 @@ export async function sendPortalNoticeEmails(
             clearTimeout(timer)
         }
     }
+}
+
+// The caller checks the account's access and email preferences before sending.
+export function sendPortalNoticeEmail(
+    person: { name: string; email: string; language: string; company: { name: string } },
+    text: NoticeText,
+    origin: string,
+    brand: Awaited<ReturnType<typeof defaultBrandColour>>,
+) {
+    const signIn = `${origin}/login`
+    const language = person.language === "en" ? "en" : "ar"
+    const words = language === "ar" ? ar : en
+    const subject = renderNotice(text, key => words[key], noticeDate(language), undefined, noticeNumber(language))
+    const office = oneLine(person.company.name)
+    const colours = coloursOf(brand)
+    const sentBy = words.client_statement_email_sent_by.replace("{office}", () => office)
+    return sendOfficeEmail({
+        to: { name: person.name, address: person.email },
+        fromName: office,
+        replyTo: null,
+        subject,
+        text: [subject, "", words.sign_in, signIn, "", sentBy].join("\n"),
+        html: framed({
+            language, subject, office, colours,
+            body: [paragraph(escape(subject)), button(escape(signIn), words.sign_in, colours)],
+            sentBy: escape(sentBy),
+            privacy: { href: `${origin}/privacy`, label: words.privacy_policy },
+        }),
+    })
 }

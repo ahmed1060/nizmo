@@ -8,7 +8,7 @@ import { expiryDay, expiryState } from "@/lib/record-expiry"
 import { ownFilePath, parseRecordFiles } from "@/lib/record-files"
 import { documentNotices, type PortalDocumentSection } from "@/lib/portal-document"
 import { statementsEnabled } from "./client-statement.service"
-import { addPortalNotices, portalAccount, sendPortalNoticeEmails, type ClientNoticeViewer } from "./client-notifications.service"
+import { addPortalNotices, portalAccount, type ClientNoticeViewer } from "./client-notifications.service"
 import { AuditLogService } from "./audit-log.service"
 
 const fileKey = (url: string) => createHash("sha256").update(url).digest("hex")
@@ -115,47 +115,34 @@ export async function notifyDocumentChange(tx: Prisma.TransactionClient, section
     })
 }
 
-export type DocumentReminder = {
-    recordId: string
-    sectionId: string
-    clientId: string
-    companyId: string
-    expiryDate: Date
-    reminderDays: number
-    days: number
-    recipientIds: string[]
-}
-
-export async function addDocumentReminder(tx: Prisma.TransactionClient, recordId: string, days: number): Promise<DocumentReminder | undefined> {
+export async function addDocumentReminder(tx: Prisma.TransactionClient, recordId: string, days: number) {
     const record = await tx.clientRecord.findFirst({
         where: { id: recordId, section: { sharedWithClientAt: { not: null }, client: { archivedAt: null } } },
         select: {
             content: true, expiryDate: true, reminderDays: true, sectionId: true,
-            section: { select: { clientId: true, client: { select: { companyId: true } } } },
+            section: { select: {
+                clientId: true, sharedWithClientAt: true,
+                client: { select: { companyId: true, company: { select: { taxUpdateEmails: true } } } },
+            } },
         },
     })
-    if (!record?.expiryDate || !record.reminderDays || !await statementsEnabled(tx, record.section.client.companyId)) return
+    if (!record?.expiryDate || !record.reminderDays || !record.section.sharedWithClientAt ||
+        !await statementsEnabled(tx, record.section.client.companyId)) return
     const scope = { clientId: record.section.clientId, companyId: record.section.client.companyId }
     const { type, key } = documentNotices.expiry
     const recipientIds = await addPortalNotices(tx, scope, type, record.sectionId, {
         key, params: { record: record.content.trim().slice(0, 100), days },
     })
-    return { ...scope, recordId, sectionId: record.sectionId, expiryDate: record.expiryDate, reminderDays: record.reminderDays, days, recipientIds }
-}
-
-export async function sendDocumentReminderEmails(reminders: DocumentReminder[], origin: string) {
-    const sendBy = Date.now() + 40_000
-    for (const reminder of reminders) {
-        if (Date.now() >= sendBy) break
-        // Keep free-form record text out of email. Its details stay in the portal.
-        await sendPortalNoticeEmails(reminder, {
-            key: "notice_portal_document_email_expiring", params: { days: reminder.days },
-        }, reminder.recipientIds, origin, async () => !!await prisma.clientRecord.findFirst({
-            where: {
-                id: reminder.recordId, expiryDate: reminder.expiryDate, reminderDays: reminder.reminderDays,
-                section: { id: reminder.sectionId, ...sharedSections(reminder.clientId, reminder.companyId) },
-            },
-            select: { id: true },
-        }), sendBy).catch(error => console.error("[document expiry email] delivery failed", error))
-    }
+    // A new reminder for the record replaces work for its previous deadline.
+    await tx.documentReminderEmail.deleteMany({ where: { recordId } })
+    if (!recipientIds.length || !record.section.client.company.taxUpdateEmails || process.env.VERCEL_ENV === "preview") return
+    const people = await tx.clientAccount.findMany({
+        where: { id: { in: recipientIds }, ...scope, emailNotifications: true },
+        select: { id: true },
+    })
+    const { expiryDate, reminderDays, sectionId } = record
+    const sharedAt = record.section.sharedWithClientAt
+    await tx.documentReminderEmail.createMany({
+        data: people.map(({ id: clientAccountId }) => ({ recordId, clientAccountId, sectionId, sharedAt, expiryDate, reminderDays })),
+    })
 }

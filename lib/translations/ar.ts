@@ -5142,6 +5142,7 @@ export const ar = {
         notice_portal_record_added: "أُضيف سجل جديد إلى قسم «{section}».",
         notice_portal_file_added: "أُضيف ملف جديد إلى قسم «{section}».",
         notice_portal_document_expiring: "تنتهي «{record}» خلال {days} يومًا.",
+        notice_portal_document_email_today: "تنتهي صلاحية أحد المستندات المشتركة اليوم.",
         notice_portal_document_email_expiring: "تنتهي صلاحية أحد المستندات المشتركة خلال {days} يومًا.",
         audit_action_SHARE_RECORD_SECTION: "تم إظهار قسم سجلات للعميل",
         audit_action_HIDE_RECORD_SECTION: "تم إخفاء قسم سجلات عن العميل",
