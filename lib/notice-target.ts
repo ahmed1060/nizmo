@@ -1,4 +1,4 @@
-import { documentNotices, documentSectionAnchor } from "@/lib/portal-document"
+import { isDocumentNotice } from "@/lib/portal-document"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
 import { attendanceNoticeTarget } from "@/lib/attendance-notice-target"
 
@@ -46,7 +46,7 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     const type = n.type.toUpperCase()
     const page = (path: string | null) => (path && inApp(path) ? path : null)
     const id = encodeURIComponent(related)
-    if (Object.values(documentNotices).some(event => event.type === type)) return `/portal/documents#${documentSectionAnchor(related)}`
+    if (isDocumentNotice(type)) return `/portal/documents?section=${id}`
     if (type === CLIENT_STATEMENT_APPROVED) return `/portal/statements/${id}`
 
     const attendance = attendanceNoticeTarget(type, related, n.messageKey)

@@ -8,6 +8,8 @@ export const documentNotices = {
     expiry: { type: "CLIENT_DOCUMENT_EXPIRING", key: "notice_portal_document_expiring" },
 } as const satisfies Record<string, { type: string; key: NoticeKey }>
 
+export const isDocumentNotice = (type: string) => Object.values(documentNotices).some(event => event.type === type.toUpperCase())
+
 export const documentSectionAnchor = (id: string) => `document-section-${encodeURIComponent(id)}`
 
 export type PortalDocumentSection = {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChatIcon, FolderIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { Button, Card, EmptyState, FileChip, Icon, Page, PageHeader, StatusBadge } from '@/components/ui'
 import { ContactWhatsApp } from '@/components/portal/ContactWhatsApp'
@@ -13,8 +13,9 @@ import { documentSectionAnchor, type PortalDocumentSection } from '@/lib/portal-
 import type { PortalAccountant } from '@/lib/client-accountant'
 import type { ClientMessages } from '@/lib/client-message-template'
 
-export function PortalDocuments({ sections, client, person, accountant, messages }: {
+export function PortalDocuments({ sections, focusSection, client, person, accountant, messages }: {
     sections: PortalDocumentSection[]
+    focusSection?: string
     client: string
     person: string
     accountant: PortalAccountant
@@ -22,6 +23,9 @@ export function PortalDocuments({ sections, client, person, accountant, messages
 }) {
     const { t, locale } = useLanguage()
     const [contact, setContact] = useState(false)
+    useEffect(() => {
+        if (focusSection) document.getElementById(documentSectionAnchor(focusSection))?.scrollIntoView()
+    }, [focusSection])
     const accountantName = accountant ? nameIn(locale, { en: accountant.name, ar: accountant.nameAr }) : null
     const reachable = accountantName && accountant?.whatsappNumber
         ? { name: accountantName, whatsappNumber: accountant.whatsappNumber }

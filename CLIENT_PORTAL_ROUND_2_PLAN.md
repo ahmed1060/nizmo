@@ -508,6 +508,9 @@ two-factor and see-it-as-the-client are listed today.
 
 ## Change log
 
+- Reviewed PR #570. Document alerts now reload the page and open the
+  relevant section. Durable retries for document expiry email need the
+  owner's approval for additional delivery tracking in the migration.
 - Implemented step 3 on the documents branch above PR #569. The owner
   confirmed the use of record text as the title, the new-record and
   new-file alert wording, and one alert when a record is created with files.
