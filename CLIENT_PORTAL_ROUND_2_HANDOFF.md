@@ -95,6 +95,6 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 ## Next step
 
-Review plan §7 step 3 (documents), stacked above client notifications
-(PR #569). Once the owner reviews it, branch step 4 (staff preview)
+Review plan §7 step 3 (documents, PR #570), stacked above client
+notifications (PR #569). Once the owner reviews it, branch step 4 (staff preview)
 from the documents branch.

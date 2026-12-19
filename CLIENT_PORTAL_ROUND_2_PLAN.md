@@ -470,6 +470,8 @@ own yes.
 3. **Documents:** show/hide on sections, `records.share`, the documents tab,
    protected document downloads using the shared file logic from step 1,
    and document notifications. Columns on `RecordSection`.
+   [PR #570](https://github.com/ahmed1060/nizmo/pull/570) targets the
+   notifications branch and is third in the merge order.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
 5. **Two-factor for the client's people:** the security page, the sign-in
