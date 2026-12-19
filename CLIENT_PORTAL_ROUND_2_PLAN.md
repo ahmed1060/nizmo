@@ -461,7 +461,8 @@ own yes.
    and is first in the merge order. It is open for review.
 2. **Client notifications:** the portal bell, urgent email, and the first
    event: a statement approved. Columns on `Notification` and
-   `ClientAccount`.
+   `ClientAccount`. [PR #569](https://github.com/ahmed1060/nizmo/pull/569)
+   targets the statements branch and is second in the merge order.
 3. **Documents:** show/hide on sections, `records.share`, the documents tab,
    protected document downloads using the shared file logic from step 1,
    and document notifications. Columns on `RecordSection`.
