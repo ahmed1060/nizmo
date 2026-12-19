@@ -10,9 +10,8 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 - **The plan is settled.** All 14 decisions in the plan's §8 were made by
   the product owner on calls on 2026-12-18 and 2026-12-19.
-- **Steps 1 and 2 are implemented on stacked branches.** The statements
-  PR is first and client notifications are second in plan §7. The next
-  feature is documents, after the owner reviews client notifications.
+- **Steps 1–3 are implemented on stacked branches.** The statements,
+  notifications and documents PRs are listed in merge order in plan §7.
 - The mockups were reviewed with the owner on a private page that used
   Nizmo's own `components/ui/ui.css`, tokens and translation strings. That
   page can't be opened from here; the plan describes every screen in
@@ -96,6 +95,6 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 ## Next step
 
-Review plan §7 step 2 (client notifications), stacked above step 1
-(PR #568). Once the owner reviews it, branch step 3 (documents) from
-the notifications branch.
+Review plan §7 step 3 (documents), stacked above client notifications
+(PR #569). Once the owner reviews it, branch step 4 (staff preview)
+from the documents branch.

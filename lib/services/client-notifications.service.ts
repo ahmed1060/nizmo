@@ -12,7 +12,7 @@ import { defaultBrandColour } from "@/lib/page-brand-colour"
 
 export type ClientNoticeViewer = { id: string; clientId?: string | null; companyId?: string | null }
 
-async function portalAccount(viewer: ClientNoticeViewer) {
+export async function portalAccount(viewer: ClientNoticeViewer) {
     if (!viewer.clientId || !viewer.companyId) return null
     const account = await prisma.clientAccount.findUnique({
         where: { id: viewer.id, clientId: viewer.clientId, companyId: viewer.companyId, activatedAt: { not: null } },
@@ -71,18 +71,19 @@ export type StatementNoticeDelivery = {
 }
 
 export async function addStatementApprovalNotices(tx: Prisma.TransactionClient, delivery: StatementNoticeDelivery) {
+    return addPortalNotices(tx, delivery, CLIENT_STATEMENT_APPROVED, delivery.statementId, delivery.text)
+}
+
+export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, type: string, relatedId: string, notice: NoticeText) {
     const people = await tx.clientAccount.findMany({
-        where: { clientId: delivery.clientId, companyId: delivery.companyId, activatedAt: { not: null } },
+        where: { clientId: scope.clientId, companyId: scope.companyId, activatedAt: { not: null } },
         select: { id: true },
     })
     if (people.length) {
-        const row = noticeRow(delivery.text)
-        await tx.notification.createMany({
-            data: people.map(({ id }) => ({
-                ...row, clientAccountId: id, type: CLIENT_STATEMENT_APPROVED, relatedId: delivery.statementId,
-            })),
-        })
+        const row = noticeRow(notice)
+        await tx.notification.createMany({ data: people.map(({ id }) => ({ ...row, clientAccountId: id, type, relatedId })) })
     }
+    return people.map(({ id }) => id)
 }
 
 export async function removeStatementApprovalNotices(tx: Prisma.TransactionClient, statementId: string) {
@@ -105,16 +106,28 @@ export async function sendStatementApprovalEmails(delivery: StatementNoticeDeliv
         select: { clientAccountId: true },
     })
     const ids = recipients.flatMap(row => row.clientAccountId ? [row.clientAccountId] : [])
-    if (!ids.length) return
+    await sendPortalNoticeEmails({ clientId, companyId }, text, ids, origin, async () =>
+        !!await prisma.issuedClientStatement.findFirst({ where: lookup, select: { id: true } }))
+}
+
+/** Deliver an urgent notice using its own email-safe wording and current preferences. */
+export async function sendPortalNoticeEmails(
+    { clientId, companyId }: { clientId: string; companyId: string },
+    text: NoticeText,
+    ids: string[],
+    origin: string,
+    stillCurrent: () => Promise<boolean>,
+    sendBy = Date.now() + 40_000,
+) {
+    if (!ids.length || process.env.VERCEL_ENV === "preview" || Date.now() >= sendBy) return
     const brand = await defaultBrandColour()
     const signIn = `${origin}/login`
-    const sendBy = Date.now() + 40_000
     for (let i = 0; i < ids.length && Date.now() < sendBy; i += 5) {
-        // Recheck the approval and preferences for each batch.
-        if (!await prisma.issuedClientStatement.findFirst({ where: lookup, select: { id: true } })) break
+        if (!await stillCurrent()) break
         const people = await prisma.clientAccount.findMany({
             where: {
                 id: { in: ids.slice(i, i + 5) }, clientId, companyId, activatedAt: { not: null }, emailNotifications: true,
+                company: { taxUpdateEmails: true },
             },
             select: CLIENT_SESSION,
         })
@@ -141,7 +154,7 @@ export async function sendStatementApprovalEmails(delivery: StatementNoticeDeliv
             })
         })).then(results => {
             const failures = results.filter(result => result.status === "rejected").length
-            if (failures) console.error(`[statement approval email] ${failures} messages couldn't be sent`)
+            if (failures) console.error(`[client notification email] ${failures} messages couldn't be sent`)
         })
         let timer: ReturnType<typeof setTimeout> | undefined
         const deadline = new Promise<void>(resolve => { timer = setTimeout(resolve, Math.max(0, sendBy - Date.now())) })

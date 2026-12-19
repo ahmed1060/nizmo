@@ -1234,6 +1234,8 @@ model RecordSection {
   updatedAt      DateTime        @updatedAt
   createdById    String?
   lastEditedById String?
+  sharedWithClientAt DateTime?
+  sharedById      String?
   records        ClientRecord[]
   client         Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   createdBy      User?           @relation("SectionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)

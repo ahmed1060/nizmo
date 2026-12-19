@@ -57,7 +57,7 @@ title `المستندات`, subtitle `المحاسب المسؤول: {name}`, pr
 title, subtitle = record count), with the section's records as rows
 (`ui-rows ui-rows-flush`):
 
-- the record's title (`ui-item-title`);
+- the record's text (`ClientRecord.content`) as the title (`ui-item-title`), as on the staff screen;
 - `ينتهي في {date}` as its detail, or `بلا تاريخ انتهاء`;
 - its current files (`ui-files`), each opening in a new tab;
 - at the row's end, the existing expiry badge: `ينتهي قريبًا` (waiting),
@@ -89,6 +89,10 @@ page as today.
   same client and the section is shown, then sends the file. The storage
   link never reaches the browser.
 - Every show and hide is written to the audit log.
+- Adding a record to a shown section sends one bell alert, including when
+  the new record already has files: «أُضيف سجل جديد إلى قسم «{section}».»
+  Adding files to an existing visible record sends one bell alert:
+  «أُضيف ملف جديد إلى قسم «{section}».»
 
 ### Data and permissions
 
@@ -501,6 +505,10 @@ two-factor and see-it-as-the-client are listed today.
 ---
 
 ## Change log
+
+- Implemented step 3 on the documents branch above PR #569. The owner
+  confirmed the use of record text as the title, the new-record and
+  new-file alert wording, and one alert when a record is created with files.
 
 - Implemented step 2 on the notifications branch above PR #568. The
   portal bell and email preferences now support statement approvals.

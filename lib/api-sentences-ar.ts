@@ -86,6 +86,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Company not found": "الشركة غير موجودة.",
     "Choose a shorter period.": "يُرجى اختيار فترة أقصر.",
     "Company selection required": "يُرجى اختيار شركة.",
+    "Invalid section visibility": "إعداد ظهور القسم غير صالح.",
     "Invalid email preference": "إعداد البريد الإلكتروني غير صالح.",
     "Invalid statement action": "إجراء كشف الحساب غير صالح.",
     "Invalid statement": "بيانات كشف الحساب غير صالحة.",

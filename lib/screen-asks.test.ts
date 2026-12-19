@@ -882,6 +882,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/records/sections": when("records.view", "const seesRecords = can('records.view')", "seesRecords ? `/api/records/sections?clientId="),
             "POST /api/records/sections": when("records.contribute", "const canAdd = can('records.contribute') && !archived", "action={canAdd && <Button icon={FolderPlusIcon}"),
             "PUT /api/records/sections": when("records.edit", "const canRename = can('records.edit')", "...(canRename ? [{ key: 'rename'"),
+            "PATCH /api/records/sections/visibility": when("records.share", "const canShare = sharingEnabled && can('records.share')", "...(canShare && (!archived || s.shared)"),
             "DELETE /api/records/sections": when("records.delete", "const canDelete = can('records.delete')", "...(canDelete ? [{ key: 'delete', label: t('records_delete_section')"),
             // A record's form, open only to add or change one; its client is this one, not chosen.
             "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),

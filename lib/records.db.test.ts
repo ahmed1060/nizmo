@@ -147,9 +147,9 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         it("renames the old section's permissions, in roles and templates, and has their holders reload", async () => {
             const { rows } = await db.query(`SELECT r."builtIn", g.permission, r.version FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."companyId" = 'c1' AND (g.permission IN ('clients.contribute', 'clients.edit', 'clients.delete') OR g.permission LIKE 'records.%') ORDER BY 1, 2`)
             expect(rows.map(r => `${r.builtIn} ${r.permission}`).sort()).toEqual([
-                "ADMIN records.contribute", "ADMIN records.delete", "ADMIN records.edit", "ADMIN records.view",
+                "ADMIN records.contribute", "ADMIN records.delete", "ADMIN records.edit", "ADMIN records.share", "ADMIN records.view",
                 "EMPLOYEE records.contribute", "EMPLOYEE records.view",
-                "TEAM_LEADER records.contribute", "TEAM_LEADER records.edit", "TEAM_LEADER records.view",
+                "TEAM_LEADER records.contribute", "TEAM_LEADER records.edit", "TEAM_LEADER records.share", "TEAM_LEADER records.view",
                 // Clients' own since PR 385, parts of clients.manage, held by the Admin and 0c's role.
                 "ADMIN clients.delete", "ADMIN clients.edit", "null clients.delete", "null clients.edit",
             ].sort())
@@ -1128,4 +1128,72 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             expect((await db.query(`SELECT count(*)::int AS n FROM "User" WHERE id = 'e8'`)).rows[0].n).toBe(0)
         })
     })
+    it("shares current documents with the owning client and revokes their links on hide", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { portalDocuments, portalDocumentFile, setDocumentSectionVisibility } =
+            await import("@/lib/services/portal-documents.service")
+        const { clientNotifications } = await import("@/lib/services/client-notifications.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Documents portal test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        const company = await prisma.company.update({
+            where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() },
+        })
+        const viewer = { id: "documents-viewer", clientId: "docs-client", companyId: company.id }
+        const other = { id: "documents-other", clientId: "docs-other", companyId: company.id }
+        for (const account of [viewer, other]) {
+            await prisma.client.create({
+                data: {
+                    id: account.clientId, name: account.clientId, companyId: company.id,
+                    ownerName: account.id, mobileNumber: "0100", locationName: "Cairo",
+                },
+            })
+            await prisma.clientAccount.create({
+                data: { ...account, name: account.id, email: `${account.id}@example.test`, password: "test", activatedAt: new Date() },
+            })
+        }
+        const section = await Records.createSection(admin, { clientId: viewer.clientId, title: "Documents QA" })
+        const base = { expiryDate: "2026-10-20", reminderDays: 7, sectionId: section.id }
+        const before = file("c1", "docs-original.pdf")
+        const now = file("c1", "docs-current.pdf")
+        expect(await portalDocuments(viewer)).toEqual([])
+        await expect(setDocumentSectionVisibility(employee.user, section.id, true)).rejects.toThrow("RECORD_FORBIDDEN")
+        await expect(setDocumentSectionVisibility(otherAdmin.user, section.id, true)).rejects.toThrow("RECORD_SECTION_NOT_FOUND")
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        const record = await Records.create(admin, { ...base, content: "Commercial register", files: [before] })
+        const first = (await portalDocuments(viewer))?.[0]?.records[0]
+        const firstKey = first!.files[0].href.split("/").at(-1)!
+        expect(first).toEqual({
+            id: record.id, content: "Commercial register", expires: "2026-10-20", expiry: "soon", awaitingIssue: false,
+            files: [{ name: before.name, href: expect.stringMatching(/^\/api\/portal\/documents\//) }],
+        })
+        expect(await portalDocumentFile(viewer, record.id, firstKey)).toEqual(before)
+        expect(await portalDocuments(other)).toEqual([])
+        expect(await portalDocumentFile(other, record.id, firstKey)).toBeNull()
+        await Records.update(admin, { ...base, id: record.id, content: "Commercial register", files: [now], filesBefore: [before.url] })
+        const nextKey = (await portalDocuments(viewer))![0].records[0].files[0].href.split("/").at(-1)!
+        expect(await portalDocumentFile(viewer, record.id, firstKey)).toBeNull()
+        expect(await portalDocumentFile(viewer, record.id, nextKey)).toEqual(now)
+
+        const reminders: string[][] = []
+        await Records.checkExpiries(reminder => { reminders.push(reminder.recipientIds) })
+        await Records.checkExpiries(reminder => { reminders.push(reminder.recipientIds) })
+        expect(reminders).toEqual([[viewer.id]])
+        expect((await clientNotifications(viewer)).map(notice => notice.type).sort()).toEqual(
+            Object.values(documentNotices).map(notice => notice.type).sort(),
+        )
+        expect(await clientNotifications(other)).toEqual([])
+
+        await prisma.company.update({ where: { id: company.id }, data: { packageId: null } })
+        expect(await portalDocuments(viewer)).toBeNull()
+        await expect(setDocumentSectionVisibility(admin.user, section.id, false)).rejects.toThrow("RECORD_SECTION_NOT_FOUND")
+        await prisma.company.update({ where: { id: company.id }, data: { packageId: portal.id } })
+        await setDocumentSectionVisibility(admin.user, section.id, false)
+        expect(await portalDocuments(viewer)).toEqual([])
+        expect(await portalDocumentFile(viewer, record.id, nextKey)).toBeNull()
+    })
+
 })
