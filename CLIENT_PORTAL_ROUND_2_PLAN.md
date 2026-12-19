@@ -16,9 +16,8 @@ points:
 6. **Other Nizmo points:** a mobile number for every employee.
 
 Every decision below was made by the product owner on 2026-12-18 and
-2026-12-19, on calls, and is marked **Decided**. Nothing is built yet:
-no code, no migration, no PR. `CLIENT_PORTAL_ROUND_2_HANDOFF.md` says
-where the work stands and what to do first.
+2026-12-19, on calls, and is marked **Decided**. The build and merge status is recorded in §7.
+`CLIENT_PORTAL_ROUND_2_HANDOFF.md` says where the work stands and what to do next.
 
 Screen text is given in Arabic, as the app shows it. Where an existing
 translation key already says it, the key is named; new strings follow the
@@ -137,14 +136,14 @@ single `آخر كشف حساب صادر` button. A table (`ui-table`), newest fi
 | (actions) | `عرض` (secondary, sm); `اعتماد الكشف` (primary, sm) on a waiting statement; the row menu `إجراءات أخرى` |
 
 The row menu holds `إلغاء الاعتماد` on an approved statement, and
-`حذف الكشف` (danger) on the client's latest statement only, once it is not
-approved.
+`حذف الكشف` (danger) on the client's latest statement only, while it is unapproved and none
+of its linked client expenses has been collected.
 
 Dialogs (`Dialog`, actions `إلغاء` + the act):
 
 - **اعتماد الكشف:** «سيظهر كشف {n} عن الفترة {period}، {مع الإيصالات|بلا
   إيصالات}، لأشخاص {client} في البوابة، ويصلهم تنبيه بذلك.» Primary
-  `اعتماد الكشف`.
+  `اعتماد الكشف`. The alert sentence is added in PR 2 when alerts ship.
 - **إلغاء الاعتماد:** «سيختفي كشف {n} عن الفترة {period} من البوابة،
   ويعود «بانتظار الاعتماد».» A required field `السبب` (textarea). Primary
   `إلغاء الاعتماد`.
@@ -185,7 +184,8 @@ Receipts show only on a statement issued with receipts.
 - The copy is fixed: collecting after it doesn't change it; the next
   statement carries it.
 - Statements issued before this round show as `بانتظار الاعتماد`; staff
-  approve the ones they want.
+  approve the ones they want. The portal renders those legacy copies in
+  كل المستحقات, بلا إيصالات, since neither choice was recorded at issue.
 - **Undo approval** is allowed with a written reason: it leaves the portal
   and goes back to `بانتظار الاعتماد` (Decision 2). Its notification leaves
   the client's bell; no new notification is sent.
@@ -194,11 +194,16 @@ Receipts show only on a statement issued with receipts.
   (every charge / by cost name), are saved at issue time. A copy issued
   without receipts keeps no receipt links.
 - Receipts open from the portal through a route that checks the client,
-  like documents.
+  like documents. PR 1 delivers this route for receipts and PR 3 reuses
+  the file-serving logic for documents.
 - **Delete** (Decisions 11 to 13): only the client's latest statement; an
-  approved one must be unapproved first; a written reason is required. Its
-  locked client expenses become editable again, and the fixed copy is
-  removed (its receipt and logo files are then free for the existing
+  approved one must be unapproved first; a written reason is required.
+  A collected client expense linked to the statement prevents deletion,
+  even after approval is undone. If a collection was recorded by mistake,
+  someone with collection permission can undo it while the statement
+  exists. Deletion removes the statement lock. The existing company
+  setting and permission still govern corrections to approved expenses.
+  The fixed copy is removed (its receipt and logo files are then free for the existing
   cleanup in `maintenance.service.ts`, as `cost-receipts.ts` counts a
   statement's receipts as held). Only the latest, because each statement's
   opening balance carries the older uncollected expenses.
@@ -220,8 +225,9 @@ Receipts show only on a statement issued with receipts.
   for the company's built-in Admin role (المدير) and Super Admin only
   (Decision 1). Undo approval uses the same permission.
 - New **حذف كشف الحساب** `client_statements.delete`, company scope. The
-  server refuses deleting anything but the latest statement, an approved
-  one, or one without a reason.
+  built-in Admin and Super Admin hold it by default. The server refuses
+  deletion when the statement is older, approved, has a collected client
+  expense, or is missing a reason.
 - Portal: the client reads only its approved statements; the client comes
   from the session, never from the address, as the tax position does.
 
@@ -374,9 +380,9 @@ Not portal pages; added to this plan on 2026-12-19 and built with it.
 
 ### 6.1 A mobile number for every employee (Decided)
 
-Every employee has a mobile number. Anyone without one is asked for it at
-their next sign-in, before the dashboard opens, and a new employee at
-their first.
+Every employee has a mobile number. The number is required when creating
+a new employee account. Existing employees without a number are asked for
+it at their next sign-in, before the dashboard opens.
 
 The screen, in the sign-in layout (`ui-signin`): the company mark, title
 `إضافة رقم الهاتف المحمول`, the note «يُرجى إضافة رقم الهاتف المحمول
@@ -423,19 +429,19 @@ with the hint «الاسم يظهر للعميل في صفحته، وزر الت
 - The client's own `رقم الهاتف المحمول` (`Client.mobileNumber`) is a
   different field and stays as it is.
 
-Open (proposed answers in brackets):
-
-- Required from every employee, or only accountants responsible for a
-  client? (Every employee, as the owner said.)
-- "Pulled onto the client automatically": shown live as today, or copied
-  into the client's own mobile field? (Shown live, not copied.)
+Confirmed with the owner: the number is required for every employee at
+account creation. The accountant's current number is read from their
+profile as described above.
 
 ---
 
 ## 7. Build order
 
-One PR at a time. Each is self-reviewed before opening, reviewed by Codex,
-and merged only on the owner's word. A production migration waits for its
+The list below is also the merge order. The first PR targets `main`. Each
+later PR targets the preceding PR's branch while the stack is open. Record
+each PR link here when it opens, and wait for the owner's review before
+starting the next PR. Each is self-reviewed before opening and reviewed
+by Codex. The owner handles merging. A production migration waits for its
 own yes.
 
 1. **Portal tabs and statements:** tabs under the top bar; issue any period
@@ -447,8 +453,8 @@ own yes.
    event: a statement approved. Columns on `Notification` and
    `ClientAccount`.
 3. **Documents:** show/hide on sections, `records.share`, the documents tab,
-   the portal's safe file and receipt route, document notifications.
-   Columns on `RecordSection`.
+   protected document downloads using the shared file logic from step 1,
+   and document notifications. Columns on `RecordSection`.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
 5. **Two-factor for the client's people:** the security page, the sign-in
@@ -478,13 +484,21 @@ two-factor and see-it-as-the-client are listed today.
 | 10 | Can a person turn email off? | Yes, from their account page; the bell stays; security alerts always go. |
 | 11 | Delete an approved statement directly? | No: undo approval first, then delete. |
 | 12 | Reason for delete? | Required, written to the audit log, like undo approval. |
-| 13 | Which statement can be deleted? | The client's latest only; with its own permission `حذف كشف الحساب`. |
+| 13 | Which statement can be deleted? | The client's latest unapproved statement only, with no collected client expense linked to it and with its own permission `حذف كشف الحساب`. |
 | 14 | Mobile number = WhatsApp number? | Yes, one number (2026-12-19). |
 
 ---
 
 ## Change log
 
+- Implemented step 1 in the statements branch for owner review. Added the
+  additive migration and tests for portal visibility, receipts, approval
+  and the collected-expense deletion rule.
+- Confirmed that a collected client expense blocks deletion of its statement.
+- Confirmed the display defaults for legacy statements, the default delete
+  permission, the protected receipt route in PR 1 and the alert text in PR 2.
+- Confirmed the employee account creation requirement and live accountant
+  phone lookup with the owner. Recorded the stacking and merge order.
 - **2026-12-19:** The plan written, from calls with the owner on
   2026-12-18 and 2026-12-19 and the reviewed plan page with mockups.
   No code yet.

@@ -908,6 +908,17 @@ const SCREENS: Record<string, Screen> = {
         opens: ["charges.view"],
         asks: {
             "GET /api/charges/statement": needs("charges.view"),
+            "GET /api/charges/statement/issued": needs("charges.view"),
+            "POST /api/charges/statement/issued": {
+                when: ["client_statements.approve", "client_statements.delete"],
+                answers: ["client_statements.approve", "client_statements.delete"],
+                routeChecks: "lib/services/issued-statement.service.ts",
+                gates: [
+                    { in: "lib/services/issued-statement.service.ts", code: 'can(actor, "client_statements.approve", { companyId })' },
+                    { in: "lib/services/issued-statement.service.ts", code: 'can(actor, "client_statements.delete", client)' },
+                    "row.canApprove", "row.canUnapprove", "row.canDelete",
+                ],
+            },
             "POST /api/charges/statement": when("charges.set", "statement?.issue?.allowed", {
                 in: CLIENT_EXPENSES, code: 'canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")',
             }),

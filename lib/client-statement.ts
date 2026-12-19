@@ -1,3 +1,4 @@
+import { calendarDay } from "@/lib/calendar-day"
 import { parseDay } from "@/lib/day-range"
 import { dayIso } from "@/lib/calendar-text"
 import { cents } from "@/lib/task-costs"
@@ -80,14 +81,40 @@ export type Statement = {
     /** The day it was issued, where the company is: each charge is as it is that day. */
     issuedOn: string
     charges: StatementCharge[]
-    /** Available on a live preview containing expenses; omitted on the issued copy. */
+    /** Available on a live preview that can be issued; omitted on the issued copy. */
     issue?: { token: string; allowed: boolean }
     issuedCopyId?: string
     latestIssuedCopyId?: string
+    portalEnabled?: boolean
+    issuedOptions?: { withReceipts: boolean; view: StatementView }
     /** Its charges by cost name, highest total first. */
     names: StatementName[]
     totals: StatementTotals
 }
+
+export type IssuedStatementRow = {
+    id: string
+    number: number
+    period: StatementPeriod
+    withReceipts: boolean
+    issuedOn: string
+    approvedOn: string | null
+    totals: StatementTotals
+}
+
+export function statementPeriodLabel(row: IssuedStatementRow, locale: string) {
+    const format = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" })
+    return format.formatRange(calendarDay(row.period.from), calendarDay(row.period.to))
+}
+
+export type StaffStatementRow = IssuedStatementRow & {
+    issuer: { name: string; nameAr?: string | null } | null
+    canApprove: boolean
+    canUnapprove: boolean
+    canDelete: boolean
+}
+
+export type StatementDecision = "approve" | "unapprove" | "delete"
 
 const isoOf = (date: Date) => date.toISOString().slice(0, 10)
 

@@ -7376,6 +7376,10 @@ a.ui-notice:focus-visible {
   }
 }
 
+.ui-portal-tabs {
+  padding-block-end: 0;
+}
+
 /* Bars by part (DESIGN.md §5.5): a row for each part, its name, a bar and
    its amount, the note under the amount. One colour; the words in the text
    colours, never the bar's. No axis or grid lines. */

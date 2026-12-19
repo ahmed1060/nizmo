@@ -1730,6 +1730,10 @@ width:
 
 ## 13. Later
 
+The round-two build order and status are kept in
+[CLIENT_PORTAL_ROUND_2_PLAN.md §7](CLIENT_PORTAL_ROUND_2_PLAN.md#7-build-order).
+Portal tabs and account statements are tracked as its first PR.
+
 - **Send to Nizmo** from the export button: it would open Nizmo's upload
   in a new tab and hand the rows over, to the same check screen, with no
   key kept in the button. First a test on the portal, as its own security

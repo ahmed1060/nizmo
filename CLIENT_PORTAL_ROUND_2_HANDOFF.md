@@ -10,9 +10,9 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 - **The plan is settled.** All 14 decisions in the plan's §8 were made by
   the product owner on calls on 2026-12-18 and 2026-12-19.
-- **Nothing is built.** No code, no migration, no branch other than the one
-  that adds these two files. The owner asked that no build PR be opened
-  until they say so.
+- **Step 1 is implemented on the statements branch.** It is the first
+  entry of the merge order in plan §7. The next feature is client
+  notifications, after the owner reviews the statements PR.
 - The mockups were reviewed with the owner on a private page that used
   Nizmo's own `components/ui/ui.css`, tokens and translation strings. That
   page can't be opened from here; the plan describes every screen in
@@ -69,26 +69,23 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
   the responsible accountant (`ClientAccountant`,
   `components/tax/ResponsibleAccountant.tsx`,
   `components/portal/ContactWhatsApp.tsx`) already pull the accountant's
-  number onto the client live. Plan §6 makes the number required at
-  sign-in and relabels it.
+  number onto the client live. Plan §6 requires the number at employee
+  account creation, prompts existing employees without a number at
+  sign-in, and relabels it.
 
-## Still open
+## Mobile number decisions confirmed
 
-Two small questions in plan §6.2, each with a proposed answer:
-
-- Is the mobile number required from every employee, or only accountants
-  responsible for a client? Proposed: every employee.
-- Is the accountant's number shown on the client live (as today), or
-  copied into the client's own mobile field? Proposed: shown live.
-
-Ask the owner before building §6 if these aren't answered by then.
+- The same mobile and WhatsApp number is required for every employee at
+  account creation.
+- The portal reads the responsible accountant's current number from their
+  profile. The client's own mobile field stays separate.
 
 ## How to work (the owner's rules)
 
-- One PR at a time, in the plan's §7 order. Self-review each PR carefully
-  before opening it.
-- Never merge without the owner's word. Report each PR as clean, ready
-  and conflict-free, then wait.
+- Stack one PR at a time in the plan's §7 order and record the PR links
+  there. Self-review each PR carefully before opening it, then wait for
+  the owner's review before starting the next one.
+- The owner handles merging. Report each PR's checks and merge status.
 - A production database migration needs the owner's own yes, separately.
 - When a review finds a problem, show the owner the problem and the fix in
   plain words.
@@ -97,8 +94,9 @@ Ask the owner before building §6 if these aren't answered by then.
 - Keep `CLIENT_PORTAL_ROUND_2_PLAN.md` up to date with each PR, in its
   change log, and move the built items out of `CLIENT_PORTAL_PLAN.md` §13.
 
-## First step
+## Next step
 
-Start with plan §7 step 1 (portal tabs and statements). Before writing it,
-confirm the state of `main` still matches §0 of the plan, since it was
-checked against `618179d`.
+Review plan §7 step 1 (portal tabs and statements). Its base `98b223b`
+contains the plan and handoff, and the application code matches the
+baseline `618179d`. Step 2 (client notifications) branches from step 1
+after the owner reviews it.

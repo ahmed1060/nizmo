@@ -326,4 +326,77 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(s.charges).toHaveLength(200)
         expect(s.totals.charged).toBe(200)
     })
+    it("publishes only approved copies to the owning client and unlocks expenses on deletion", async () => {
+        const { decideIssuedStatement, portalIssuedStatement, portalIssuedStatements, portalStatementReceipt, staffIssuedStatements } =
+            await import("@/lib/services/issued-statement.service")
+        const portal = await prisma.package.create({
+            data: { name: "Statement portal test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id } })
+        await prisma.superAdmin.create({
+            data: { id: superAdmin.id, email: "reviewer@example.test", username: "reviewer", firstName: "Sara", lastName: "Admin", password: "test" },
+        })
+        const account = async (id: string, clientId: string) => {
+            await prisma.clientAccount.create({
+                data: { id, clientId, companyId: "c1", name: id, email: `${id}@example.test`, password: "test", activatedAt: new Date() },
+            })
+            return { id, clientId, companyId: "c1" }
+        }
+        const viewer = await account("statement-viewer", "noor")
+        const other = await account("other-statement-viewer", "delta")
+        const input = { clientId: "noor", ...OCTOBER }
+        const preview = await statements.clientStatement(admin, input)
+        expect(preview.issue?.allowed).toBe(true)
+        const args = { ...input, token: preview.issue!.token, withReceipts: true, view: "name" as const }
+        const first = await statements.issueClientStatement(admin, args)
+        expect(await statements.issueClientStatement(admin, args)).toEqual(first)
+        expect(await portalIssuedStatements(viewer)).toEqual([])
+        expect(await portalIssuedStatement(viewer, first.id)).toBeNull()
+        await expect(decideIssuedStatement(admin, "noor", first.id, "approve", null)).rejects.toThrow("STATEMENT_ACTION_FORBIDDEN")
+        await decideIssuedStatement(superAdmin, "noor", first.id, "approve", null)
+        expect(await portalIssuedStatement(other, first.id)).toBeNull()
+        const copy = await portalIssuedStatement(viewer, first.id)
+        expect(copy?.view).toBe("name")
+        expect(copy?.statement.charges[0].receipt?.url).toBe(`/api/portal/statements/${first.id}/receipts/1`)
+        expect(await portalStatementReceipt(other, first.id, 1)).toBeNull()
+        expect(await portalStatementReceipt(viewer, first.id, 1)).toMatchObject({ url: `${RECEIPTS}/r1.jpg` })
+
+        const expense = await prisma.clientExpense.create({
+            data: {
+                id: "expense-for-undo", companyId: "c1", clientId: "noor",
+                spentOn: new Date("2026-10-02"), approvedAt: new Date("2026-10-03T12:00:00Z"),
+                purpose: "Filing", amount: 50, fee: 10,
+                receiptUrl: `${RECEIPTS}/filing.pdf`,
+            },
+        })
+        const next = await statements.clientStatement(admin, input)
+        const latest = await statements.issueClientStatement(superAdmin, { ...input, token: next.issue!.token, withReceipts: false })
+        expect(await prisma.clientExpense.findUnique({ where: { id: expense.id } })).toMatchObject({ issuedStatementId: latest.id })
+        const snapshot = await prisma.issuedClientStatement.findUniqueOrThrow({ where: { id: latest.id } })
+        expect(snapshot.receiptUrls).toEqual([])
+        expect(JSON.stringify(snapshot.statement)).not.toContain("/receipts/")
+        await expect(decideIssuedStatement(superAdmin, "noor", latest.id, "approve", null)).rejects.toThrow("STATEMENT_SELF_APPROVAL")
+        await expect(decideIssuedStatement(superAdmin, "noor", first.id, "delete", "Removal")).rejects.toThrow("STATEMENT_DELETE_UNAVAILABLE")
+        await expect(decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", " ")).rejects.toThrow("STATEMENT_REASON_REQUIRED")
+        await decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", "Needs a correction")
+        expect(await portalStatementReceipt(viewer, first.id, 1)).toBeNull()
+        const { setClientExpenseCollection } = await import("@/lib/services/client-expense.service")
+        const collectionSession = { user: stepUpConfirmed(superAdmin) }
+        const locked = await prisma.clientExpense.findUniqueOrThrow({ where: { id: expense.id } })
+        await setClientExpenseCollection(collectionSession, expense.id, true, locked.updatedAt.toISOString())
+        expect((await staffIssuedStatements(superAdmin, "noor"))?.rows[0]).toMatchObject({ id: latest.id, canDelete: false })
+        await expect(decideIssuedStatement(superAdmin, "noor", latest.id, "delete", "Removal")).rejects.toThrow("STATEMENT_HAS_COLLECTED_EXPENSES")
+        const collected = await prisma.clientExpense.findUniqueOrThrow({ where: { id: expense.id } })
+        expect(collected).toMatchObject({ issuedStatementId: latest.id, collectedAt: expect.any(Date) })
+        await setClientExpenseCollection(collectionSession, expense.id, false, collected.updatedAt.toISOString())
+        expect((await staffIssuedStatements(superAdmin, "noor"))?.rows[0]).toMatchObject({ id: latest.id, canDelete: true })
+        await decideIssuedStatement(superAdmin, "noor", latest.id, "delete", "Removal")
+        expect(await prisma.clientExpense.findUnique({ where: { id: expense.id } })).toMatchObject({ issuedStatementId: null, issuedAt: null })
+        expect(await prisma.auditLog.findFirst({ where: { action: "DELETE_CLIENT_STATEMENT", entityId: latest.id } }))
+            .toMatchObject({ details: { reason: "Removal" } })
+        expect((await staffIssuedStatements(superAdmin, "noor"))?.rows.find(row => row.id === first.id)?.canDelete).toBe(true)
+        await prisma.package.update({ where: { id: portal.id }, data: { hasClientPortal: false } })
+        expect(await portalIssuedStatements(viewer)).toBeNull()
+        expect(await staffIssuedStatements(superAdmin, "noor")).toBeNull()
+    })
 })

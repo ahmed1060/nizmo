@@ -96,7 +96,7 @@ describe("saving a role or a template", () => {
         const templates = stripComments(readFileSync("lib/services/role-template.service.ts", "utf8"))
         expect(roles.match(/normalizeGrants\(/g)).toHaveLength(2)
         expect(roles).not.toContain("needs: false")
-        expect(templates.match(/normalizeGrants\(input\.grants\)/g)).toHaveLength(2)
+        expect(templates.match(/normalizeGrants\(input\.grants, \{ editableOnly: true \}\)/g)).toHaveLength(2)
         // What a template held before, read to compare, isn't a save.
         expect(templates).toContain("normalizeGrants(before.grants, { needs: false })")
     })

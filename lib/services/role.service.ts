@@ -186,7 +186,7 @@ export class RoleService {
 
         const baseRole = (input.baseRole ?? template?.baseRole) as UserRole | undefined
         if (!baseRole) throw new Error("BASE_ROLE_REQUIRED")
-        const verdict = normalizeGrants(input.grants ?? (template ? templateGrants(template.grants) : undefined) ?? [])
+        const verdict = normalizeGrants(input.grants ?? (template ? templateGrants(template.grants) : undefined) ?? [], { editableOnly: true })
         if (!verdict.ok) throw new GrantsError(verdict.errors)
         const conflicts = checkSeparation({}, verdict.grants, input.acknowledgeConflicts)
         const less = checkLess({}, verdict.grants, input.acknowledgeLess)
@@ -236,7 +236,7 @@ export class RoleService {
         let conflicts: string[] = []
         let less: WorksWithLess[] = []
         if (regrants) {
-            const verdict = normalizeGrants(input.grants!)
+            const verdict = normalizeGrants(input.grants!, { editableOnly: true })
             if (!verdict.ok) throw new GrantsError(verdict.errors)
             grants = grantRows(verdict.grants)
             conflicts = checkSeparation(grantsFromRows(before.grants), verdict.grants, input.acknowledgeConflicts)

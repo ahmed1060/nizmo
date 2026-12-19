@@ -23,7 +23,7 @@ export class RoleTemplateService {
     }
 
     static async create(input: CreateTemplateInput, session: any) {
-        const verdict = normalizeGrants(input.grants)
+        const verdict = normalizeGrants(input.grants, { editableOnly: true })
         if (!verdict.ok) throw new GrantsError(verdict.errors)
         const grants = grantRows(verdict.grants)
         const conflicts = checkSeparation({}, verdict.grants, input.acknowledgeConflicts)
@@ -52,7 +52,7 @@ export class RoleTemplateService {
         let conflicts: string[] = []
         let less: WorksWithLess[] = []
         if (input.grants !== undefined) {
-            const verdict = normalizeGrants(input.grants)
+            const verdict = normalizeGrants(input.grants, { editableOnly: true })
             if (!verdict.ok) throw new GrantsError(verdict.errors)
             grants = grantRows(verdict.grants)
             // Read to compare, not saved: what it held before, as it was (PR 372).

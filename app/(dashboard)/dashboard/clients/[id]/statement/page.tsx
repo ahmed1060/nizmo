@@ -7,6 +7,7 @@ import { FileXIcon, HourglassIcon, PrinterIcon, WarningCircleIcon } from '@phosp
 import { useLanguage } from '@/context/LanguageContext'
 import DateRangePicker from '@/components/DateRangePicker'
 import { Button, Dialog, EmptyState, Page, PageHeader, Tabs } from '@/components/ui'
+import { IssuedStatements } from '@/components/charges/IssuedStatements'
 import { StatementSheet } from '@/components/charges/ClientStatement'
 import { dayIso } from '@/lib/calendar-text'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
@@ -91,7 +92,7 @@ export default function ClientStatementPage() {
             try {
                 const response = await fetch('/api/charges/statement', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ clientId: id, ...statement.period, token: statement.issue!.token }),
+                    body: JSON.stringify({ clientId: id, ...statement.period, token: statement.issue!.token, withReceipts, view }),
                 })
                 if (!response.ok) {
                     showToast(apiErrorText(await response.text(), t('error_generic')), 'error')
@@ -121,10 +122,11 @@ export default function ClientStatementPage() {
             action={statement && (statement.issue ? issueButton : printButton)}
         />
     )
+    const fixed = statement?.issuedOptions
     const pickView = (next: StatementView) => go(q => { if (next === 'name') q.set('by', 'name'); else q.delete('by') })
     // The sheet the tabs show, while there is one.
     const panel = statement ? 'statement-sheet' : undefined
-    const controls = <>
+    const controls = fixed ? <div className="ui-doc-controls"><Button onClick={() => openIssued(null)}>{t('client_statement_live')}</Button></div> : <>
         <div className="ui-doc-controls ui-doc-views">
             <Tabs
                 label={t('statement_view_label')}
@@ -150,20 +152,26 @@ export default function ClientStatementPage() {
         </div>
     </>
 
+    const history = <IssuedStatements clientId={id} enabled={statement?.portalEnabled} onView={openIssued}
+        onDelete={copyId => { if (copyId === issued) openIssued(null) }} />
     if (statement) {
         return (
             <Page>
                 {header}
                 {controls}
+                {statement.portalEnabled && history}
                 {statement.issue && <style media="print">{'#statement-sheet { display: none !important; }'}</style>}
                 {confirming && statement.issue?.token === confirming && <Dialog open title={t('client_statement_issue')}
                     onClose={() => { if (!issuing.running) setConfirming(null) }}
                     actions={<><Button disabled={issuing.running} onClick={() => setConfirming(null)}>{t('cancel')}</Button>
                         <Button variant="primary" busy={issuing.running} onClick={issue}>{t('client_statement_issue')}</Button></>}>
                     <p>{t('client_statement_issue_confirm')}</p>
+                    {statement.portalEnabled && <p>{t('portal_statement_issue_hint')}</p>}
                 </Dialog>}
-                <div id="statement-sheet" role="tabpanel" aria-labelledby={`statement-view-${view}`} aria-busy={isValidating || undefined}>
-                    <StatementSheet statement={statement} withReceipts={withReceipts} view={view} />
+                <div id="statement-sheet" role={fixed ? undefined : "tabpanel"} aria-labelledby={fixed ? undefined : `statement-view-${view}`} aria-busy={isValidating || undefined}>
+                    {fixed
+                        ? <StatementSheet statement={statement} withReceipts={fixed.withReceipts} view={fixed.view} />
+                        : <StatementSheet statement={statement} withReceipts={withReceipts} view={view} />}
                 </div>
             </Page>
         )
@@ -174,6 +182,7 @@ export default function ClientStatementPage() {
             <Page>
                 {header}
                 {controls}
+                {history}
                 <div className="ui-panel">
                     <EmptyState icon={WarningCircleIcon} title={t('statement_too_many').replace('{max}', STATEMENT_MAX_CHARGES.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))} />
                 </div>

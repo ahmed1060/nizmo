@@ -1,5 +1,8 @@
 import { getServerSession } from "next-auth"
 import DashboardErrorBoundary from "@/components/DashboardErrorBoundary"
+import { PortalTabs } from "@/components/portal/PortalTabs"
+import { statementsEnabled } from "@/lib/services/client-statement.service"
+import { prisma } from "@/lib/prisma"
 import { PortalTopBar } from "@/components/portal/PortalTopBar"
 import { authOptions } from "@/lib/auth"
 import { brandStyleSheet } from "@/lib/brand-colour"
@@ -21,6 +24,8 @@ export default async function PortalLayout({ children }: { children: React.React
     const viewer = session?.user
     const frame = await portalFrame(viewer)
 
+    const showTabs = frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId)
+
     return (
         <>
             {/* After the root layout's default in the page, so it wins, as the
@@ -32,6 +37,7 @@ export default async function PortalLayout({ children }: { children: React.React
                 {frame && viewer && (
                     <PortalTopBar company={frame.company} person={{ name: viewer.name ?? '', client: viewer.clientName ?? '' }} />
                 )}
+                {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>
                     <main id="main-content" className="ui-portal-page">{children}</main>
                 </DashboardErrorBoundary>

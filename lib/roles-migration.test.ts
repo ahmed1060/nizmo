@@ -172,6 +172,14 @@ const CLIENT_FEE_PERMISSION = (() => {
     return true
 })()
 
+const CLIENT_STATEMENT_PERMISSIONS = (() => {
+    const sql = readFileSync("prisma/migrations/20270405000000_client_portal_statements/migration.sql", "utf8")
+    expect(sql).toContain("('client_statements.approve'), ('client_statements.delete')")
+    expect(sql).toContain(`WHERE role."builtIn" = 'ADMIN'`)
+    expect(sql).toContain(`SELECT role."id", permission, 'COMPANY'`)
+    return { "client_statements.approve": "COMPANY", "client_statements.delete": "COMPANY" }
+})()
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -223,6 +231,7 @@ function seeded(): Record<string, Record<string, string>> {
         if (ACCOUNTANT_PERMISSION && edits) grants["clients.pick_accountant"] = edits
         if (CLIENT_FEE_PERMISSION && grants["client_expenses.approve"] === "COMPANY") grants["client_fees.approve"] = "COMPANY"
     }
+    Object.assign(out.ADMIN, CLIENT_STATEMENT_PERMISSIONS)
     return out
 }
 
