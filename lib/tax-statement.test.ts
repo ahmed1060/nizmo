@@ -56,8 +56,8 @@ vi.mock("@/lib/services/client-accountant.service", () => ({
     },
 }))
 vi.mock("@/lib/client-portal-frame", () => ({
-    portalFrame: async (viewer: unknown) => {
-        state.frameRead.push(viewer)
+    portalCompanyFrame: async (companyId: string) => {
+        state.frameRead.push(companyId)
         return state.frame
     },
 }))
@@ -225,7 +225,7 @@ describe("what the page at /portal/statement is given", () => {
         const page = await Page() as ReactElement<{ statement: TaxStatement; home: string }>
         expect(state.read).toEqual([{ companyId: "co-1", clientId: "client-1" }])
         expect(state.accountantRead).toEqual(["client-1"])
-        expect(state.frameRead).toEqual([user])
+        expect(state.frameRead).toEqual([user.companyId])
         expect(page.type).toBe(TaxStatementPage)
         expect(page.props).toEqual({
             statement: {

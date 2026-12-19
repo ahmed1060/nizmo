@@ -37,7 +37,7 @@ vi.mock("next/headers", () => ({
     headers: async () => new Headers(),
 }))
 vi.mock("@/lib/services/system-settings.service", () => ({ pageSystemSettings: async () => ({ showPoweredBy: true, poweredByName: "Nizmo" }) }))
-vi.mock("@/lib/client-portal-frame", () => ({ portalFrame: async () => ({ company: { name: "Nile Works", nameAr: "أعمال النيل", logoUrl: null } }) }))
+vi.mock("@/lib/client-portal-frame", () => ({ portalCompanyFrame: async () => ({ company: { name: "Nile Works", nameAr: "أعمال النيل", logoUrl: null } }) }))
 // What the area's home hands Contact on WhatsApp: the accountant, named.
 vi.mock("@/components/portal/ContactWhatsApp", async importOriginal => ({
     ...await importOriginal<typeof import("@/components/portal/ContactWhatsApp")>(),

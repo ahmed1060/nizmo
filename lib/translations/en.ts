@@ -5142,7 +5142,7 @@ export const en = {
         statement_view_by_name_hint: "One line for each cost name, adding up this period's charges under it.",
         perm_client_portal_preview: "See the portal as the client does",
         portal_preview_action: "See the portal as the client does",
-        portal_preview_note: "Previewing {client}’s portal as their people see it. Read only: nothing can be changed during the preview.",
+        portal_preview_note: "Previewing {client}'s portal as their people see it. Read only: nothing can be changed during the preview.",
         portal_preview_failed: "Could not start the preview. Try again.",
         audit_action_START_CLIENT_PORTAL_PREVIEW: "Started client portal preview",
         audit_action_END_CLIENT_PORTAL_PREVIEW: "Ended client portal preview",

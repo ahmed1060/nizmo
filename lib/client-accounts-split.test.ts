@@ -86,7 +86,7 @@ describe("the catalogue", () => {
     })
 
     it("offers the three under Client portal in the role editor, and client_accounts.manage no more", () => {
-        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", ...PARTS, "client_messages.manage", "client_statements.approve", "client_statements.delete"])
+        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", ...PARTS, "client_messages.manage", "client_statements.approve", "client_statements.delete", "client_portal.preview"])
         expect(PERMISSION_GROUPS.flatMap(g => g.permissions)).not.toContain("client_accounts.manage")
     })
 

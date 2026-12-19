@@ -278,7 +278,6 @@ export const PERMISSIONS = {
     // removing one without seeing them. Inviting lets someone from outside
     // the company in, so it asks for the step-up confirmation; removing
     // takes access away, and doesn't.
-    "client_portal.preview":    { code: 125, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
     "client_accounts.view":     { code: 86, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
     "client_accounts.invite":   { code: 87, module: "TAX_POSITION", scopes: COMPANY, implies: ["client_accounts.view"], highRisk: LETS_OUTSIDERS_IN },
     "client_accounts.remove":   { code: 88, module: "TAX_POSITION", scopes: COMPANY, implies: ["client_accounts.view"] },
@@ -290,6 +289,8 @@ export const PERMISSIONS = {
     "client_messages.manage":   { code: 71, module: "TAX_POSITION", scopes: COMPANY },
     "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true },
     "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY },
+    // The read-only preview opens from the client's page.
+    "client_portal.preview":    { code: 125, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
 
     // --- Day off -----------------------------------------------------------
     "dayoff.view":              { code: 32, module: "DAY_OFF", scopes: TEAM_OR_COMPANY },
