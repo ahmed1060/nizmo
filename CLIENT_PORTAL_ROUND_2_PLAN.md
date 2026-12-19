@@ -477,6 +477,8 @@ own yes.
    notifications branch and is third in the merge order.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
+   [PR #571](https://github.com/ahmed1060/nizmo/pull/571) targets the
+   documents branch and is fourth in the merge order.
 5. **Two-factor for the client's people:** the security page, the sign-in
    code step, the company setting, removing from portal accounts, security
    alerts, and the new-device email.

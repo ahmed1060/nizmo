@@ -96,6 +96,7 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 ## Next step
 
-Review plan §7 step 4 (staff preview), stacked above documents (PR #570).
+Review plan §7 step 4 (staff preview, PR #571), stacked above documents
+(PR #570).
 After the owner reviews it, branch step 5 (client two-factor) from the
 staff-preview branch.
