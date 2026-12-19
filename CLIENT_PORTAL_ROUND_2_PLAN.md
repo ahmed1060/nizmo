@@ -278,12 +278,20 @@ owner's (2026-12-18).
 - No email during a preview, or because staff opened the portal.
 - A person can turn email off for themselves on their account page; the
   bell stays on, and security alerts always go by email (Decision 10).
+  The account menu opens `إعدادات التنبيهات`. The switch is
+  `بريد التنبيهات`, with the text «يمكنك إيقاف رسائل التنبيهات. ستظل
+  التنبيهات متاحة في البوابة، وستستمر رسائل الأمان في الوصول إلى بريدك
+  الإلكتروني.»
+- The statement email uses the approved alert text, the existing office
+  mail template, and `تسجيل الدخول`.
 - No phone push: push reaches only the staff check-in app today.
 
 ### Data and permissions
 
-- `Notification`: a third recipient column `clientAccountId`, and the CHECK
-  updated so exactly one of the three is set.
+- `Notification`: a third recipient column `clientAccountId` and a
+  validated CHECK requiring exactly one of the three recipients. The
+  migration also works on databases where the earlier CHECK was absent.
+  An invalid existing row stops the migration for review.
 - `ClientAccount.emailNotifications Boolean @default(true)`.
 - The company setting for the tax update email becomes
   `بريد تنبيهات العملاء` and covers the urgent events, except security
@@ -493,6 +501,12 @@ two-factor and see-it-as-the-client are listed today.
 
 ## Change log
 
+- Implemented step 2 on the notifications branch above PR #568. The
+  portal bell and email preferences now support statement approvals.
+  The existing tax update email respects the personal preference.
+- Confirmed the portal notification settings and the approval email copy.
+  Confirmed that the recipient migration validates existing records and
+  stops on invalid data.
 - Implemented step 1 in the statements branch for owner review. Added the
   additive migration and tests for portal visibility, receipts, approval
   and the collected-expense deletion rule.

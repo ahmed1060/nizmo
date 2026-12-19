@@ -4,10 +4,8 @@ import { noticeRow } from "@/lib/notice-row"
 
 /**
  * A notification is addressed to exactly one recipient, and a recipient is
- * either a company User or a platform SuperAdmin. The two live in separate
- * tables with independent UUID spaces (see the polymorphic_notification_recipient
- * migration), so the row carries one of two FK columns and a DB CHECK constraint
- * guarantees exactly one is set.
+ * either a company User, a platform SuperAdmin, or a ClientAccount.
+ * Staff operations in this service only address the first two recipient types.
  */
 export class NotificationService {
     /**
