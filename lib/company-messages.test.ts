@@ -45,8 +45,8 @@ describe("client_messages.manage (§9)", () => {
         expect(verdict.grants).toEqual({ [PERMISSION]: "COMPANY" })
     })
 
-    it("is under Client portal in the permission matrix, last, named in both languages as the mockup names it", () => {
-        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", "client_accounts.view", "client_accounts.invite", "client_accounts.remove", PERMISSION])
+    it("is under Client portal in the permission matrix, named in both languages as the mockup names it", () => {
+        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", "client_accounts.view", "client_accounts.invite", "client_accounts.remove", PERMISSION, "client_statements.approve", "client_statements.delete"])
         expect((en as Record<string, string>)[permissionLabelKey(PERMISSION as never)]).toBe("Change client messages on WhatsApp")
         expect((ar as Record<string, string>)[permissionLabelKey(PERMISSION as never)]).toBe("تغيير رسائل العملاء على واتساب")
     })

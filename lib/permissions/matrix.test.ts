@@ -22,6 +22,11 @@ describe("the permission matrix", () => {
         expect(normalizeGrants([{ permission: "audit.view", scope: "COMPANY" }])).toEqual({ ok: false, errors: ["audit.view is not available yet"] })
     })
 
+    it("keeps statement approval out of editable roles", () => {
+        expect(normalizeGrants([{ permission: "client_statements.approve", scope: "COMPANY" }], { editableOnly: true }))
+            .toEqual({ ok: false, errors: ["client_statements.approve belongs to built-in roles only"] })
+    })
+
     // A row labelled with its raw key would look like a bug to the Super Admin
     // and mean nothing to a client reading the contract.
     it("labels every row, group, scope and risk in both languages", () => {

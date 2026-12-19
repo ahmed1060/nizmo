@@ -8,8 +8,10 @@ import { calendarDateStr } from "@/lib/time"
 import { lockReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient, mayIssueClientStatement } from "./client-expense.service"
+import { PACKAGE_FACTS } from "./company-package"
+import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { cents } from "@/lib/task-costs"
-import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, statementTotals, type Statement } from "@/lib/client-statement"
+import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, statementTotals, type Statement, type StatementView } from "@/lib/client-statement"
 
 /**
  * A client's statement (CLIENTS_PLAN.md §6.9; DESIGN.md §5.5, Client
@@ -29,6 +31,13 @@ import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, sta
 type Viewer = Actor & { id: string }
 type StatementInput = { clientId?: string; from?: string; to?: string; issuedId?: string }
 
+export async function statementsEnabled(db: Prisma.TransactionClient, companyId: string): Promise<boolean> {
+    const company = await db.company.findUnique({ where: { id: companyId }, select: { package: PACKAGE_FACTS } })
+    return !!company?.package && hasModule(resolveBundles(company.package), "TAX_POSITION")
+}
+
+export const statementIssueOrder = [{ issuedAt: "desc" }, { id: "desc" }] as const
+
 export async function clientStatement(user: Viewer, input: StatementInput, now: Date = new Date()): Promise<Statement> {
     return readStatement(prisma, user, input, now, true)
 }
@@ -39,10 +48,18 @@ async function readStatement(db: Prisma.TransactionClient, user: Viewer, input: 
     const client = await db.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true, nameAr: true, ownerName: true, ownerNameAr: true, companyId: true } })
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
 
+    const portalEnabled = await statementsEnabled(db, client.companyId)
     if (input.issuedId) {
-        const copy = await db.issuedClientStatement.findFirst({ where: { id: input.issuedId, clientId: client.id }, select: { statement: true } })
+        const copy = await db.issuedClientStatement.findFirst({ where: { id: input.issuedId, clientId: client.id }, select: { statement: true, withReceipts: true, view: true } })
         if (!copy) throw new Error("CLIENT_NOT_FOUND")
-        return { ...(copy.statement as unknown as Statement), issuedCopyId: input.issuedId }
+        return {
+            ...(copy.statement as unknown as Statement),
+            issuedCopyId: input.issuedId,
+            portalEnabled,
+            ...(copy.withReceipts === null ? {} : {
+                issuedOptions: { withReceipts: copy.withReceipts, view: copy.view === "name" ? "name" : "every" },
+            }),
+        }
     }
 
     const [company, timeZone] = await Promise.all([
@@ -89,8 +106,8 @@ async function readStatement(db: Prisma.TransactionClient, user: Viewer, input: 
             where: { ...clientExpenses, approvedAt: { lt: range.gte }, collectedAt: null },
             _sum: { amount: true, fee: true }, _count: { _all: true },
         }),
-        includeHistory ? db.issuedClientStatement.findFirst({
-            where: { clientId: client.id }, select: { id: true }, orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
+        includeHistory && !portalEnabled ? db.issuedClientStatement.findFirst({
+            where: { clientId: client.id }, select: { id: true }, orderBy: [...statementIssueOrder],
         }) : null,
     ])
     if (rows.length + expenses.length > STATEMENT_MAX_CHARGES) throw new Error("STATEMENT_TOO_MANY")
@@ -141,30 +158,40 @@ async function readStatement(db: Prisma.TransactionClient, user: Viewer, input: 
             count: before._count._all + earlierExpenses._count._all,
         }),
     }
-    if (expenses.length || earlierExpenses._count._all) {
+    if (expenses.length || earlierExpenses._count._all || (portalEnabled && (rows.length || before._count._all))) {
         statement.issue = { token: createHash("sha256").update(JSON.stringify(statement)).digest("hex"), allowed: mayIssueClientStatement(user) }
     }
+    if (portalEnabled) statement.portalEnabled = true
     if (latest) statement.latestIssuedCopyId = latest.id
     return statement
 }
 
-export async function issueClientStatement(user: Viewer, input: StatementInput & { token: string }, now: Date = new Date()) {
+export async function issueClientStatement(user: Viewer, input: StatementInput & { token: string; withReceipts?: boolean; view?: StatementView }, now: Date = new Date()) {
     if (!mayIssueClientStatement(user)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const clientId = input.clientId
     if (!clientId) throw new Error("STATEMENT_CLIENT_REQUIRED")
     return prisma.$transaction(async tx => {
         const client = await lockExpenseClient(tx, clientId)
         if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+        // A package or logo update waits until this copy has finished saving.
+        await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${client.companyId} FOR SHARE`
+        const portalEnabled = await statementsEnabled(tx, client.companyId)
+        const withReceipts = !portalEnabled || input.withReceipts !== false
+        const view = portalEnabled && input.view === "name" ? "name" : "every"
+        const fingerprint = portalEnabled
+            ? createHash("sha256").update(JSON.stringify([input.token, withReceipts, view])).digest("hex")
+            : input.token
         const prior = await tx.issuedClientStatement.findUnique({
-            where: { clientId_fingerprint: { clientId, fingerprint: input.token } }, select: { id: true },
+            where: { clientId_fingerprint: { clientId, fingerprint } }, select: { id: true },
         })
         if (prior) return prior
 
-        // A logo update waits until this copy has reserved the file it uses.
-        await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${client.companyId} FOR SHARE`
         const statement = await readStatement(tx, user, { clientId, from: input.from, to: input.to }, now, false)
         if (!statement.issue || statement.issue.token !== input.token) throw new Error("CLIENT_STATEMENT_CHANGED")
-        const { issue, ...snapshot } = statement
+        const snapshot: Statement = { ...statement }
+        delete snapshot.issue
+        delete snapshot.portalEnabled
+        if (!withReceipts) snapshot.charges = snapshot.charges.map(row => ({ ...row, receipt: null }))
         const receiptUrls = snapshot.charges.flatMap(row => row.receipt ? [row.receipt.url] : [])
         if (receiptUrls.length) {
             await lockReceipts(tx, receiptUrls)
@@ -175,7 +202,9 @@ export async function issueClientStatement(user: Viewer, input: StatementInput &
         const range = dayRange(statement.period.from, statement.period.to, timeZone) as { gte: Date; lte: Date }
         const copy = await tx.issuedClientStatement.create({
             data: {
-                clientId, issuedAt: now, fingerprint: issue.token, statement: snapshot as Prisma.InputJsonValue,
+                clientId, issuedAt: now, fingerprint, statement: snapshot as Prisma.InputJsonValue,
+                issuedById: user.id,
+                ...(portalEnabled ? { withReceipts, view } : {}),
                 logoUrl: snapshot.company.logoUrl,
                 receiptUrls,
             },
@@ -184,7 +213,7 @@ export async function issueClientStatement(user: Viewer, input: StatementInput &
         // Earlier due expenses are shown in the opening balance of this copy.
         await tx.clientExpense.updateMany({
             where: { clientId, companyId: client.companyId, issuedAt: null, OR: [{ approvedAt: range }, { approvedAt: { lt: range.gte }, collectedAt: null }] },
-            data: { issuedAt: now },
+            data: { issuedAt: now, issuedStatementId: copy.id },
         })
         await AuditLogService.log("ISSUE_CLIENT_STATEMENT", "CLIENT_STATEMENT", copy.id, {
             tx, ...(user.role === "SUPER_ADMIN" ? { superAdminId: user.id } : { userId: user.id }),

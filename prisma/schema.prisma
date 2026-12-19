@@ -2108,6 +2108,8 @@ model ClientExpense {
   approvedAt    DateTime?
   collectedAt   DateTime?
   issuedAt      DateTime?
+  issuedStatementId String?
+  issuedStatement   IssuedClientStatement? @relation(fields: [issuedStatementId], references: [id], onDelete: NoAction)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -2118,6 +2120,7 @@ model ClientExpense {
   feeScheduleId String?
   feeSchedule   ClientFeeSchedule? @relation(fields: [feeScheduleId], references: [id], onDelete: SetNull)
 
+  @@index([issuedStatementId])
   @@unique([feeScheduleId, spentOn])
   @@index([clientId, approvedAt])
   @@index([companyId, createdAt])
@@ -2167,6 +2170,15 @@ model IssuedClientStatement {
   issuedAt  DateTime @default(now())
   statement Json
   fingerprint String
+  issuedById String?
+  withReceipts Boolean?
+  view String @default("every")
+  approvedAt DateTime?
+  approvedById String?
+  unapprovedAt DateTime?
+  unapprovedById String?
+  unapprovedReason String?
+  expenses ClientExpense[]
   receiptUrls String[] @default([])
   logoUrl   String?
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)

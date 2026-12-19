@@ -54,6 +54,8 @@ type PermissionDefinition = {
      * does not give. Remove when a route asks for it.
      */
     reserved?: true
+    /** Assigned only by built-in role defaults, never by the role editor. */
+    builtInOnly?: true
     highRisk?: string
     implies?: readonly string[]
     /**
@@ -284,6 +286,8 @@ export const PERMISSIONS = {
     // whatever the company's Admin access says. Not high-risk: the client's
     // person can still change a message before sending it.
     "client_messages.manage":   { code: 71, module: "TAX_POSITION", scopes: COMPANY },
+    "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true },
+    "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY },
 
     // --- Day off -----------------------------------------------------------
     "dayoff.view":              { code: 32, module: "DAY_OFF", scopes: TEAM_OR_COMPANY },
@@ -567,6 +571,10 @@ export function lessWithoutOf(permission: Permission): readonly Permission[] {
 }
 
 /** Whether a permission is planned but not yet checked anywhere (see `reserved`). */
+export function isBuiltInOnly(permission: Permission): boolean {
+    return (PERMISSIONS[permission] as PermissionDefinition).builtInOnly === true
+}
+
 export function isReserved(permission: Permission): boolean {
     return (PERMISSIONS[permission] as PermissionDefinition).reserved === true
 }

@@ -150,6 +150,8 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // grant for them.
         "client_accounts.view": "COMPANY",
         "client_accounts.invite": "COMPANY",
+        "client_statements.approve": "COMPANY",
+        "client_statements.delete": "COMPANY",
         "client_accounts.remove": "COMPANY",
         // The company's own copy of the client messages on WhatsApp
         // (CLIENT_PORTAL_PLAN.md §7.1, §9): a new company's since PR 348. No
