@@ -246,7 +246,7 @@ describe("the panel", () => {
 describe("the bell", () => {
     it("opens and closes its panel without reading anything, and says which it controls", () => {
         const src = source()
-        expect(src).toContain("aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => setIsOpen(open => !open)}")
+        expect(src).toContain("aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => {")
         // Opening it read them all, before.
         expect(src).not.toContain("toggleOpen")
         expect(src).not.toContain("router.push")
@@ -256,12 +256,12 @@ describe("the bell", () => {
         const src = source()
         expect(src).toMatch(/const follow = \(n: Notice\) => \{\s*setIsOpen\(false\)\s*if \(n\.read \|\| pinned\(n\)\) return/)
         expect(src).toContain("mutate(current => readIn(current, x => x.id === n.id), { revalidate: false })")
-        expect(src).toContain("fetch(`/api/notifications/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true })")
+        expect(src).toContain("fetch(`${endpoint}/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true })")
     })
 
     it("reads the rest with Mark all as read, and moves the focus to the heading as the button goes", () => {
         const src = source()
-        expect(src).toMatch(/const markAll = \(\) => \{\s*mutate\(current => readIn\(current, x => !pinned\(x\)\), \{ revalidate: false \}\)\s*headingRef\.current\?\.focus\(\)\s*fetch\('\/api\/notifications', \{ method: 'PATCH' \}\)/)
+        expect(src).toMatch(/const markAll = \(\) => \{\s*mutate\(current => readIn\(current, x => !pinned\(x\)\), \{ revalidate: false \}\)\s*headingRef\.current\?\.focus\(\)\s*fetch\(endpoint, \{ method: 'PATCH' \}\)/)
     })
 
     it("puts back what the server has when a read fails", () => {

@@ -353,7 +353,48 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(await portalIssuedStatements(viewer)).toEqual([])
         expect(await portalIssuedStatement(viewer, first.id)).toBeNull()
         await expect(decideIssuedStatement(admin, "noor", first.id, "approve", null)).rejects.toThrow("STATEMENT_ACTION_FORBIDDEN")
-        await decideIssuedStatement(superAdmin, "noor", first.id, "approve", null)
+        const teammate = await account("statement-teammate", "noor")
+        const { clientNotifications, readClientNotifications, setClientEmailPreference, sendStatementApprovalEmails } =
+            await import("@/lib/services/client-notifications.service")
+        const { NotificationService } = await import("@/lib/services/notification.service")
+        await setClientEmailPreference(teammate, false)
+        const delivery = await decideIssuedStatement(superAdmin, "noor", first.id, "approve", null)
+        expect(delivery?.statementId).toBe(first.id)
+        expect(await decideIssuedStatement(superAdmin, "noor", first.id, "approve", null)).toBeUndefined()
+
+        const notices = await clientNotifications(viewer)
+        expect(notices).toHaveLength(1)
+        expect(notices[0]).toMatchObject({ type: "CLIENT_STATEMENT_APPROVED", relatedId: first.id, read: false })
+        expect(await clientNotifications(teammate)).toHaveLength(1)
+        expect(await clientNotifications(other)).toEqual([])
+        expect(await NotificationService.getByUser(viewer.id)).toEqual([])
+        await readClientNotifications(other, notices[0].id)
+        expect((await clientNotifications(viewer))[0].read).toBe(false)
+        await readClientNotifications(viewer, notices[0].id)
+        expect((await clientNotifications(viewer))[0].read).toBe(true)
+        expect((await clientNotifications(teammate))[0].read).toBe(false)
+
+        const mail = await import("@/lib/email")
+        const send = vi.spyOn(mail, "sendOfficeEmail").mockResolvedValue("SENT")
+        try {
+            vi.stubEnv("VERCEL_ENV", "production")
+            await sendStatementApprovalEmails(delivery!, "https://nizmo.example")
+            expect(send).not.toHaveBeenCalled()
+            await prisma.company.update({ where: { id: "c1" }, data: { taxUpdateEmails: true } })
+            await sendStatementApprovalEmails(delivery!, "https://nizmo.example")
+            expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                to: { name: viewer.id, address: `${viewer.id}@example.test` },
+                subject: expect.stringContaining("اعتُمد كشف حساب جديد: كشف"),
+                text: expect.stringContaining("https://nizmo.example/login"),
+            }))
+            expect(send.mock.calls[0][0].text).not.toContain("Spare parts")
+            vi.stubEnv("VERCEL_ENV", "preview")
+            await sendStatementApprovalEmails(delivery!, "https://nizmo.example")
+            expect(send).toHaveBeenCalledTimes(1)
+        } finally {
+            vi.unstubAllEnvs()
+            send.mockRestore()
+        }
         expect(await portalIssuedStatement(other, first.id)).toBeNull()
         const copy = await portalIssuedStatement(viewer, first.id)
         expect(copy?.view).toBe("name")
@@ -379,6 +420,8 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         await expect(decideIssuedStatement(superAdmin, "noor", first.id, "delete", "Removal")).rejects.toThrow("STATEMENT_DELETE_UNAVAILABLE")
         await expect(decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", " ")).rejects.toThrow("STATEMENT_REASON_REQUIRED")
         await decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", "Needs a correction")
+        expect(await clientNotifications(viewer)).toEqual([])
+        expect(await clientNotifications(teammate)).toEqual([])
         expect(await portalStatementReceipt(viewer, first.id, 1)).toBeNull()
         const { setClientExpenseCollection } = await import("@/lib/services/client-expense.service")
         const collectionSession = { user: stepUpConfirmed(superAdmin) }

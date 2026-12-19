@@ -49,7 +49,7 @@ export async function taxEmailPlan(
     })
     if (!company.taxUpdateEmails || !hasModule(resolveBundles(company.package), "TAX_POSITION")) return { state: "off" }
     const people = await tx.clientAccount.findMany({
-        where: { clientId: client.id, activatedAt: { not: null } },
+        where: { clientId: client.id, companyId: client.companyId, activatedAt: { not: null }, emailNotifications: true },
         select: { name: true, email: true, language: true },
         orderBy: [{ invitedAt: "asc" }, { id: "asc" }],
     })

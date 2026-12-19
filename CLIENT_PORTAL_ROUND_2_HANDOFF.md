@@ -10,9 +10,9 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 - **The plan is settled.** All 14 decisions in the plan's §8 were made by
   the product owner on calls on 2026-12-18 and 2026-12-19.
-- **Step 1 is implemented on the statements branch.** It is the first
-  entry of the merge order in plan §7. The next feature is client
-  notifications, after the owner reviews the statements PR.
+- **Steps 1 and 2 are implemented on stacked branches.** The statements
+  PR is first and client notifications are second in plan §7. The next
+  feature is documents, after the owner reviews client notifications.
 - The mockups were reviewed with the owner on a private page that used
   Nizmo's own `components/ui/ui.css`, tokens and translation strings. That
   page can't be opened from here; the plan describes every screen in
@@ -96,7 +96,6 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 ## Next step
 
-Review plan §7 step 1 (portal tabs and statements). Its base `98b223b`
-contains the plan and handoff, and the application code matches the
-baseline `618179d`. Step 2 (client notifications) branches from step 1
-after the owner reviews it.
+Review plan §7 step 2 (client notifications), stacked above step 1
+(PR #568). Once the owner reviews it, branch step 3 (documents) from
+the notifications branch.

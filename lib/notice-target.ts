@@ -1,3 +1,4 @@
+import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
 import { attendanceNoticeTarget } from "@/lib/attendance-notice-target"
 
 /** What of a notification says where it leads. */
@@ -44,6 +45,7 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     const type = n.type.toUpperCase()
     const page = (path: string | null) => (path && inApp(path) ? path : null)
     const id = encodeURIComponent(related)
+    if (type === CLIENT_STATEMENT_APPROVED) return `/portal/statements/${id}`
 
     const attendance = attendanceNoticeTarget(type, related, n.messageKey)
     if (attendance) return page(attendance)

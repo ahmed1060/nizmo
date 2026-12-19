@@ -1,3 +1,5 @@
+import { statementApprovalNotice } from "@/lib/client-statement-notice"
+import { addStatementApprovalNotices, removeStatementApprovalNotices, type StatementNoticeDelivery } from "./client-notifications.service"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
@@ -97,7 +99,7 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
     const reason = reasonOf(rawReason)
     if (decision !== "approve" && !reason) throw new Error("STATEMENT_REASON_REQUIRED")
 
-    await prisma.$transaction(async tx => {
+    return prisma.$transaction(async tx => {
         // Issue, decide and unlock serialize on the same client row.
         const client = await lockExpenseClient(tx, clientId)
         if (!client || (actor.role !== "SUPER_ADMIN" && actor.companyId !== client.companyId) || !await statementsEnabled(tx, client.companyId)) throw new Error("CLIENT_NOT_FOUND")
@@ -105,16 +107,23 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
             ? can(actor, "client_statements.delete", client)
             : await mayApprove(tx, actor, client.companyId)
         if (!allowed) throw new Error("STATEMENT_ACTION_FORBIDDEN")
-        const copy = await tx.issuedClientStatement.findFirst({ where: { id, clientId }, select: selectCopy })
+        const copy = await tx.issuedClientStatement.findFirst({ where: { id, clientId }, select: { ...selectCopy, issuedAt: true } })
         if (!copy) throw new Error("CLIENT_NOT_FOUND")
 
         let auditAction: string
+        let delivery: StatementNoticeDelivery | undefined
         if (decision === "approve") {
             if (copy.issuedById === actor.id || (!copy.issuedById && (await legacyIssuerIds(tx, [id], actor)).has(id))) {
                 throw new Error("STATEMENT_SELF_APPROVAL")
             }
             if (copy.approvedAt) return
             await tx.issuedClientStatement.update({ where: { id }, data: { approvedAt: now, approvedById: actor.id } })
+            const number = await statementNumber(tx, clientId, copy)
+            delivery = {
+                statementId: id, approvedAt: now, clientId, companyId: client.companyId,
+                text: statementApprovalNotice(number, (copy.statement as unknown as Statement).period),
+            }
+            await addStatementApprovalNotices(tx, delivery)
             auditAction = "APPROVE_CLIENT_STATEMENT"
         } else if (decision === "unapprove") {
             if (!copy.approvedAt) return
@@ -122,6 +131,7 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
                 where: { id },
                 data: { approvedAt: null, approvedById: null, unapprovedAt: now, unapprovedById: actor.id, unapprovedReason: reason },
             })
+            await removeStatementApprovalNotices(tx, id)
             auditAction = "UNAPPROVE_CLIENT_STATEMENT"
         } else {
             const latest = await tx.issuedClientStatement.findFirst({
@@ -142,6 +152,16 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
             tx, ...(actor.role === "SUPER_ADMIN" ? { superAdminId: actor.id } : { userId: actor.id }),
             details: { companyId: client.companyId, clientId, period: (copy.statement as unknown as Statement).period, ...(reason ? { reason } : {}) },
         })
+        return delivery
+    })
+}
+
+function statementNumber(db: Prisma.TransactionClient, clientId: string, copy: { id: string; issuedAt: Date }) {
+    return db.issuedClientStatement.count({
+        where: {
+            clientId,
+            OR: [{ issuedAt: { lt: copy.issuedAt } }, { issuedAt: copy.issuedAt, id: { lte: copy.id } }],
+        },
     })
 }
 
@@ -176,9 +196,7 @@ export async function portalIssuedStatement(viewer: PortalViewer, id: string) {
     const copy = await portalCopy(viewer, id)
     if (!copy) return null
     const [number, zone] = await Promise.all([
-        prisma.issuedClientStatement.count({
-            where: { clientId: viewer.clientId, OR: [{ issuedAt: { lt: copy.issuedAt } }, { issuedAt: copy.issuedAt, id: { lte: id } }] },
-        }),
+        statementNumber(prisma, viewer.clientId, copy),
         filterTimeZone(viewer.companyId),
     ])
     const snapshot = copy.statement as unknown as Statement

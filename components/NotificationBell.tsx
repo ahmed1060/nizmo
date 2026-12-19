@@ -121,7 +121,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     )
 }
 
-export default function NotificationBell({ initialUnreadCount = 0 }: { initialUnreadCount?: number }) {
+export default function NotificationBell({ initialUnreadCount = 0, portalAccountId }: { initialUnreadCount?: number; portalAccountId?: string }) {
     const [isOpen, setIsOpen] = useState(false)
     const box = useRef<HTMLDivElement>(null)
     const bellRef = useRef<HTMLButtonElement>(null)
@@ -135,9 +135,11 @@ export default function NotificationBell({ initialUnreadCount = 0 }: { initialUn
 
     // Polled every five minutes while the tab is visible (SWR skips hidden
     // tabs by default, which is what the visibility check here used to do).
-    const { data, error, mutate } = useSWR<NoticeList>('/api/notifications', fetcher, { refreshInterval: 300_000 })
+    const portal = !!portalAccountId
+    const endpoint = portal ? '/api/portal/notifications' : '/api/notifications'
+    const { data, error, mutate } = useSWR<NoticeList>(portalAccountId ? [endpoint, portalAccountId] : endpoint, () => fetcher(endpoint), { refreshInterval: portal ? 30_000 : 300_000 })
     // And at once when one arrives or is read in another tab (REALTIME_PLAN.md).
-    useLive('notices', () => { void mutate() })
+    useLive(portal ? [] : 'notices', () => { void mutate() })
     const notices: Notice[] = data?.data || NO_NOTICES
     // The server-rendered count stands in until the first answer arrives.
     const unreadCount = data ? notices.filter(n => !n.read).length : initialUnreadCount
@@ -161,7 +163,7 @@ export default function NotificationBell({ initialUnreadCount = 0 }: { initialUn
         setIsOpen(false)
         if (n.read || pinned(n)) return
         mutate(current => readIn(current, x => x.id === n.id), { revalidate: false })
-        fetch(`/api/notifications/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true }).then(r => { if (!r.ok) mutate() }, () => mutate())
+        fetch(`${endpoint}/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true }).then(r => { if (!r.ok) mutate() }, () => mutate())
     }
 
     // The rest, but not one to deal with now. The button goes, so the focus
@@ -169,7 +171,7 @@ export default function NotificationBell({ initialUnreadCount = 0 }: { initialUn
     const markAll = () => {
         mutate(current => readIn(current, x => !pinned(x)), { revalidate: false })
         headingRef.current?.focus()
-        fetch('/api/notifications', { method: 'PATCH' }).then(r => { if (!r.ok) mutate() }, () => mutate())
+        fetch(endpoint, { method: 'PATCH' }).then(r => { if (!r.ok) mutate() }, () => mutate())
     }
 
     // A click or a tap outside it closes it.
@@ -192,7 +194,10 @@ export default function NotificationBell({ initialUnreadCount = 0 }: { initialUn
                 readers, which hear it in the name instead. */}
             <button type="button" ref={bellRef} className="ui-topbar-button"
                 aria-label={unreadCount > 0 ? `${t('notifications')}${t('top_bar_unread').replace('{count}', num(unreadCount))}` : t('notifications')}
-                aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => setIsOpen(open => !open)}>
+                aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => {
+                    if (portal && !isOpen) void mutate()
+                    setIsOpen(!isOpen)
+                }}>
                 <Icon icon={BellIcon} className="ui-topbar-icon" />
                 {unreadCount > 0 && <span key={rises} className="ui-topbar-count" data-rising={rises > 0 || undefined} aria-hidden="true">{num(unreadCount)}</span>}
             </button>

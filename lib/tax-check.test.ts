@@ -187,12 +187,12 @@ describe("what the toast says of the update email, once an upload is saved (CLIE
     })
 
     it("says why none was sent", () => {
-        expect(saidEn({ state: "off" })).toBe("No email was sent: the update email is off.")
+        expect(saidEn({ state: "off" })).toBe("No email was sent: client notification email is off.")
         expect(saidEn({ state: "today" })).toBe("No email was sent: the client's people were already emailed today.")
-        expect(saidEn({ state: "nobody" })).toBe("No email was sent: none of the client's people has set a password yet.")
-        expect(saidAr({ state: "off" })).toBe("لم يُرسل بريد: البريد عند تحديث الموقف الضريبي متوقف.")
+        expect(saidEn({ state: "nobody" })).toBe("No email was sent: no eligible recipients.")
+        expect(saidAr({ state: "off" })).toBe("لم يُرسل بريد: بريد تنبيهات العملاء متوقف.")
         expect(saidAr({ state: "today" })).toBe("لم يُرسل بريد: سبق إرسال بريد إلى أشخاص العميل اليوم.")
-        expect(saidAr({ state: "nobody" })).toBe("لم يُرسل بريد: لم يُفعَّل بعد حساب أيٍّ من أشخاص العميل.")
+        expect(saidAr({ state: "nobody" })).toBe("لم يُرسل بريد: لا يوجد مستلم مؤهل لاستلام البريد.")
     })
 
     it("says nothing where the server didn't say", () => {
