@@ -9,7 +9,7 @@ export type ClientPortalPreview = {
 
 export type ClientPortalPreviewViewer = {
     id?: string | null
-    role?: string | null
+    role: string | null | undefined
     companyId?: string | null
     grants?: string | null
     preview?: unknown
