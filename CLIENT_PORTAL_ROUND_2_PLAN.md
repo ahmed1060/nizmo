@@ -449,6 +449,8 @@ own yes.
    list with states; approve, undo approval and delete with their
    permissions; the client's statements tab. Columns on
    `IssuedClientStatement`, one on `ClientExpense`.
+   [PR #568](https://github.com/ahmed1060/nizmo/pull/568) targets `main`
+   and is first in the merge order. It is open for review.
 2. **Client notifications:** the portal bell, urgent email, and the first
    event: a statement approved. Columns on `Notification` and
    `ClientAccount`.
