@@ -9,6 +9,7 @@ import { JobHeartbeatService } from "@/lib/services/job-heartbeat.service"
 import { AttendanceChallengeService } from "@/lib/services/attendance-challenge.service"
 import { sweepExpiredCounts } from "@/lib/sign-in-lock"
 import { UserService } from "@/lib/services/user.service"
+import { sweepClientPortalPreviews } from "@/lib/services/client-portal-preview.service"
 import { TerminalFirstContactService } from "@/lib/services/terminal-first-contact.service"
 
 // F-18: pruneOldLogs/pruneOldNotifications existed already (used by the
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
             UserService.pruneOpenTabs(),
             // A terminal's first contacts, 7 days after each came (ATTENDANCE_PLAN.md §17.8).
             TerminalFirstContactService.prune(),
+            sweepClientPortalPreviews(),
         ]))
 
         return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts })

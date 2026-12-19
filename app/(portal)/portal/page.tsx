@@ -1,7 +1,5 @@
-import { getServerSession } from "next-auth"
+import { portalPageViewer } from "@/lib/portal-page-viewer"
 import { redirect } from "next/navigation"
-import { authOptions } from "@/lib/auth"
-import { isClientAccount } from "@/lib/client-session"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import { portalTaxPosition } from "@/lib/services/tax-claim.service"
 import { portalAccountant } from "@/lib/services/client-accountant.service"
@@ -22,22 +20,15 @@ export const dynamic = 'force-dynamic'
  * PR 346).
  */
 export default async function PortalPage() {
-    const session = await getServerSession(authOptions)
-    // Only a session the server has ended gets here without one: proxy.ts
-    // lets no one into the client's area without a token. Its cookie is
-    // cleared on the way to sign in (lib/session-ended.ts).
-    if (!session) redirect(SESSION_ENDED_PATH)
-    // proxy.ts sends the company's people and Super Admins on already.
-    if (!isClientAccount(session.user)) redirect('/dashboard')
-
-    const { companyId, clientId } = session.user
+    const viewer = await portalPageViewer()
+    const { companyId, clientId } = viewer
     const position = await read(companyId, clientId)
     // A client deleted since the session's last check (lib/auth.ts, every
     // minute) has ended it already: it goes the way an ended session does.
-    if (!position || !clientId || !companyId) redirect(SESSION_ENDED_PATH)
+    if (!position || !clientId || !companyId) redirect(viewer.previewUntil ? "/dashboard" : SESSION_ENDED_PATH)
     const [accountant, messages] = await Promise.all([portalAccountant(clientId), clientMessages(companyId)])
 
-    return <PortalHome client={session.user.clientName ?? ''} person={session.user.name ?? ''} position={position} accountant={accountant} messages={messages} />
+    return <PortalHome client={viewer.clientName} person={viewer.person} readOnly={!!viewer.previewUntil} position={position} accountant={accountant} messages={messages} />
 }
 
 async function read(companyId: string | null | undefined, clientId: string | null | undefined) {

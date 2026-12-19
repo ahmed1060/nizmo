@@ -348,10 +348,17 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         const preview = await statements.clientStatement(admin, input)
         expect(preview.issue?.allowed).toBe(true)
         const args = { ...input, token: preview.issue!.token, withReceipts: true, view: "name" as const }
+        const { startClientPortalPreview, readClientPortalPreview } = await import("@/lib/services/client-portal-preview.service")
+        const staff = { ...admin, emailVerified: true }
+        const signedPreview = await startClientPortalPreview(staff, viewer.clientId)
+        const previewScope = await readClientPortalPreview({ ...staff, clientPortalPreview: signedPreview })
+        expect(previewScope).toMatchObject({ clientId: viewer.clientId })
         const first = await statements.issueClientStatement(admin, args)
         expect(await statements.issueClientStatement(admin, args)).toEqual(first)
         expect(await portalIssuedStatements(viewer)).toEqual([])
         expect(await portalIssuedStatement(viewer, first.id)).toBeNull()
+        expect(await portalIssuedStatement(previewScope!, first.id)).toBeNull()
+        expect(await portalStatementReceipt(previewScope!, first.id, 1)).toBeNull()
         await expect(decideIssuedStatement(admin, "noor", first.id, "approve", null)).rejects.toThrow("STATEMENT_ACTION_FORBIDDEN")
         const teammate = await account("statement-teammate", "noor")
         const { clientNotifications, readClientNotifications, setClientEmailPreference, sendStatementApprovalEmails } =
@@ -398,6 +405,8 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(await portalIssuedStatement(other, first.id)).toBeNull()
         const copy = await portalIssuedStatement(viewer, first.id)
         expect(copy?.view).toBe("name")
+        expect(await portalIssuedStatement(previewScope!, first.id)).toEqual(copy)
+        expect(await portalStatementReceipt(previewScope!, first.id, 1)).toMatchObject({ url: `${RECEIPTS}/r1.jpg` })
         expect(copy?.statement.charges[0].receipt?.url).toBe(`/api/portal/statements/${first.id}/receipts/1`)
         expect(await portalStatementReceipt(other, first.id, 1)).toBeNull()
         expect(await portalStatementReceipt(viewer, first.id, 1)).toMatchObject({ url: `${RECEIPTS}/r1.jpg` })

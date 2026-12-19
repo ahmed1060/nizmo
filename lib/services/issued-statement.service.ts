@@ -11,6 +11,7 @@ import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient } from "./client-expense.service"
 import { statementIssueOrder, statementsEnabled } from "./client-statement.service"
 import { filterTimeZone } from "./filter-zone"
+import { isPortalPreviewScope } from "./client-portal-preview.service"
 import { CLIENT_SESSION, clientPortalOpen } from "@/lib/client-sign-in"
 
 type Staff = Actor & { id: string }
@@ -167,6 +168,7 @@ function statementNumber(db: Prisma.TransactionClient, clientId: string, copy: {
 
 /** Recheck account ownership and whether the package still permits portal access. */
 async function portalStatementAccount(viewer: PortalViewer) {
+    if (isPortalPreviewScope(viewer)) return viewer
     const account = await prisma.clientAccount.findUnique({ where: { id: viewer.id }, select: CLIENT_SESSION })
     return account?.clientId === viewer.clientId && account.companyId === viewer.companyId && clientPortalOpen(account) ? account : null
 }

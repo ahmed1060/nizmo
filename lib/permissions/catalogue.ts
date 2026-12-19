@@ -278,6 +278,7 @@ export const PERMISSIONS = {
     // removing one without seeing them. Inviting lets someone from outside
     // the company in, so it asks for the step-up confirmation; removing
     // takes access away, and doesn't.
+    "client_portal.preview":    { code: 125, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
     "client_accounts.view":     { code: 86, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
     "client_accounts.invite":   { code: 87, module: "TAX_POSITION", scopes: COMPANY, implies: ["client_accounts.view"], highRisk: LETS_OUTSIDERS_IN },
     "client_accounts.remove":   { code: 88, module: "TAX_POSITION", scopes: COMPANY, implies: ["client_accounts.view"] },
@@ -508,7 +509,7 @@ export type Permission = keyof typeof PERMISSIONS
 // every role holding clients.edit, at its scope.
 // 32: client_fees.approve (code 121, §7.61), which its own migration gives the
 // built-in Admin and every role holding client_expenses.approve company-wide.
-export const CATALOGUE_VERSION = 32
+export const CATALOGUE_VERSION = 33
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
