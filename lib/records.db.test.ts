@@ -1300,6 +1300,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         expect(await startClientPortalPreview(person(employee.user), client.id)).toBeNull()
         expect(await startClientPortalPreview(person(otherAdmin.user), client.id)).toBeNull()
         expect(await startClientPortalPreview({ ...person(admin.user), mustChangePassword: true }, client.id)).toBeNull()
+        expect(await startClientPortalPreview({ ...person(admin.user), userStatus: "ARCHIVED" }, client.id)).toBeNull()
 
         const saPreview = await startClientPortalPreview(person(superAdmin.user), client.id)
         expect(saPreview?.companyId).toBe("c1")
@@ -1309,6 +1310,8 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         const signed = await startClientPortalPreview(person(admin.user), client.id)
         const staff = { ...person(admin.user), clientPortalPreview: signed }
         const scope = await readClientPortalPreview(staff)
+        expect(await readClientPortalPreview({ ...staff, userStatus: "ARCHIVED" })).toBeNull()
+        expect(await readClientPortalPreview({ ...staff, companyBanned: true })).toBeNull()
         expect(scope).toMatchObject({ clientId: client.id, companyId: "c1", clientName: client.name })
         expect(await portalDocuments(scope!)).toEqual([])
         expect(await previewClientNotifications(scope!)).toEqual([])

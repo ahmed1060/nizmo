@@ -1,3 +1,4 @@
+import { accountRefusal } from "@/lib/account-refusal"
 import { prisma } from "@/lib/prisma"
 import { can } from "@/lib/permissions/can"
 import { CLIENT_ACCOUNT_ROLE, loggedAs } from "@/lib/client-session"
@@ -10,8 +11,7 @@ const endId = (auditId: string) => `client-portal-preview-end:${auditId}`
 
 function eligible(viewer: ClientPortalPreviewViewer) {
     return !!viewer.id && !!viewer.role && viewer.role !== CLIENT_ACCOUNT_ROLE && !viewer.preview &&
-        viewer.emailVerified && !viewer.mustChangePassword && viewer.userStatus !== "SUSPENDED" && viewer.userStatus !== "DELETED" &&
-        (!viewer.maintenanceMode || viewer.role === "SUPER_ADMIN") && can(viewer, "client_portal.preview")
+        viewer.emailVerified && !viewer.mustChangePassword && !accountRefusal(viewer) && can(viewer, "client_portal.preview")
 }
 
 async function previewClient(viewer: ClientPortalPreviewViewer, clientId: string) {

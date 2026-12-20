@@ -18,6 +18,8 @@ export type ClientPortalPreviewViewer = {
     mustChangePassword?: boolean
     maintenanceMode?: boolean
     userStatus?: string
+    companyBanned?: boolean
+    subscription?: { state?: string | null } | null
 }
 
 /** Only these pages show the read-only portal. Account pages remain client-only. */
