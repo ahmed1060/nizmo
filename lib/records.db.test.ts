@@ -1242,7 +1242,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         const portal = await prisma.package.create({
             data: { name: "Late move reminder test", hasCompanyManagement: true, hasClientPortal: true },
         })
-        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() } })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date(), taxUpdateEmails: true } })
         const client = await prisma.client.create({
             data: { name: "Late move QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
         })
@@ -1266,9 +1266,17 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         await move(shared.id)
         expect(await expiring()).toBe(1)
         // From one shared section to another, the client already knew.
+        const owed = () => prisma.documentReminderEmail.findMany({ where: { recordId: record.id }, select: { id: true, sectionId: true, sharedAt: true } })
+        const [queued] = await owed()
+        expect(queued?.sectionId).toBe(shared.id)
         await move(alsoShared.id)
         expect(await expiring()).toBe(1)
         expect(await officeReminders()).toBe(before)
+        // The email still owed follows the record: the same job, now pointing at where the client sees it.
+        const sharedAt = (await prisma.recordSection.findUniqueOrThrow({ where: { id: alsoShared.id } })).sharedWithClientAt
+        expect(await owed()).toEqual([{ id: queued.id, sectionId: alsoShared.id, sharedAt }])
+        // Leave no email owed for the tests that send them.
+        await prisma.documentReminderEmail.deleteMany({ where: { recordId: record.id } })
     })
 
     it("retries unfinished expiry emails without repeating the bell or sending stale notices", async () => {

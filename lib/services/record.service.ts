@@ -775,6 +775,11 @@ export class RecordService {
                     await notifyDocumentChange(tx, row.sectionId, "record")
                     // Newly visible to the client: a deadline already underway reminds them now.
                     if (!wasShared) await remindOfMovedRecord(tx, row.id)
+                    // Already visible: an expiry email still owed follows the record, unsent and unrepeated.
+                    else await tx.documentReminderEmail.updateMany({
+                        where: { recordId: row.id },
+                        data: { sectionId: row.sectionId, sharedAt: row.section.sharedWithClientAt },
+                    })
                 }
                 else if (input.files.some(file => !now.has(file.url))) await notifyDocumentChange(tx, row.sectionId, "file")
             }
