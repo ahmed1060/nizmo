@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { can, type Actor } from "@/lib/permissions/can"
 import { calendarDateStr } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
-import { expiryDay, expiryState } from "@/lib/record-expiry"
+import { addDays, daysBetween, expiryDay, expiryState, parseExpiryDay } from "@/lib/record-expiry"
 import { ownFilePath, parseRecordFiles } from "@/lib/record-files"
 import { daysParam, documentNotices, type PortalDocumentSection } from "@/lib/portal-document"
 import { statementsEnabled } from "./client-statement.service"
@@ -77,7 +77,7 @@ export async function setDocumentSectionVisibility(actor: Actor & { id: string }
         const section = await tx.recordSection.findUnique({
             where: { id: sectionId },
             select: { id: true, title: true, clientId: true, sharedWithClientAt: true,
-                client: { select: { companyId: true, archivedAt: true } } },
+                client: { select: { companyId: true, archivedAt: true, company: { select: { timezone: true } } } } },
         })
         if (!section || (actor.role !== "SUPER_ADMIN" && actor.companyId !== section.client.companyId)) {
             throw new Error("RECORD_SECTION_NOT_FOUND")
@@ -94,6 +94,7 @@ export async function setDocumentSectionVisibility(actor: Actor & { id: string }
         if (shared) {
             const { type, key } = documentNotices.shared
             await addPortalNotices(tx, { clientId: section.clientId, companyId }, type, sectionId, { key, params: { section: section.title } })
+            await remindOfDeadlinesUnderway(tx, sectionId, section.client.company.timezone)
         }
         await AuditLogService.log(shared ? "SHARE_RECORD_SECTION" : "HIDE_RECORD_SECTION", "SECTION", sectionId, {
             tx, ...(actor.role === "SUPER_ADMIN" ? { superAdminId: actor.id } : { userId: actor.id }),
@@ -113,6 +114,26 @@ export async function notifyDocumentChange(tx: Prisma.TransactionClient, section
     await addPortalNotices(tx, { clientId: section.clientId, companyId: section.client.companyId }, type, sectionId, {
         key, params: { section: section.title },
     })
+}
+
+/**
+ * A section shared once its records' reminders have gone out to the office
+ * (PR 576, Codex's review): the overnight job only reminds once a record's
+ * window opens, and has already marked these, so each record whose reminder
+ * window has opened and whose deadline hasn't come reminds the client now.
+ * The office isn't told again.
+ */
+async function remindOfDeadlinesUnderway(tx: Prisma.TransactionClient, sectionId: string, timeZone: string | null) {
+    const today = calendarDateStr(new Date(), resolveTimeZone(timeZone))
+    const records = await tx.clientRecord.findMany({
+        where: { sectionId, expiryDate: { gte: parseExpiryDay(addDays(today, 1))! }, reminderDays: { gt: 0 }, notifiedDaysBefore: true },
+        select: { id: true, expiryDate: true, reminderDays: true },
+    })
+    for (const record of records) {
+        const expires = expiryDay(record.expiryDate!)
+        if (today < addDays(expires, -record.reminderDays!)) continue
+        await addDocumentReminder(tx, record.id, daysBetween(today, expires))
+    }
 }
 
 export async function addDocumentReminder(tx: Prisma.TransactionClient, recordId: string, days: number) {

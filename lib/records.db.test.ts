@@ -1200,6 +1200,40 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         expect(await portalDocumentFile(viewer, record.id, nextKey)).toBeNull()
     })
 
+    it("reminds the client of a deadline already underway when its section is shared later, without telling the office again", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Late share reminder test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() } })
+        const client = await prisma.client.create({
+            data: { name: "Late share QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Late share QA", email: "late-share@example.test", password: "test", activatedAt: new Date() },
+        })
+        const section = await Records.createSection(admin, { clientId: client.id, title: "Shared late" })
+        const soon = await Records.create(admin, { sectionId: section.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Permit", files: [] })
+        await Records.create(admin, { sectionId: section.id, expiryDate: "2026-12-30", reminderDays: 7, content: "Licence", files: [] })
+        // The office is reminded overnight while the section is hidden; the client isn't.
+        await Records.checkExpiries()
+        const officeReminders = () => prisma.notification.count({ where: { type: "NOTE_REMINDER", relatedId: `/dashboard/records/${soon.id}` } })
+        const before = await officeReminders()
+        expect(before).toBeGreaterThan(0)
+        const expiring = () => prisma.notification.findMany({
+            where: { clientAccountId: viewer.id, type: documentNotices.expiry.type }, select: { messageParams: true },
+        })
+        expect(await expiring()).toEqual([])
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        const told = await expiring()
+        expect(told).toHaveLength(1)
+        expect(JSON.stringify(told[0].messageParams)).toContain('"n":4')
+        expect(await officeReminders()).toBe(before)
+    })
+
     it("retries unfinished expiry emails without repeating the bell or sending stale notices", async () => {
         const { prisma } = await import("@/lib/prisma")
         const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
