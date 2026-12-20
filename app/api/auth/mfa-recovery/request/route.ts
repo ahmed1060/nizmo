@@ -8,6 +8,7 @@ import { DUMMY_PASSWORD_HASH } from "@/lib/auth"
 import { VerificationCodeService } from "@/lib/services/verification-code.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
+import { CLIENT_SIGN_IN, clientPortalOpen, clientRecoveryScope } from "@/lib/client-sign-in"
 import { signInWhere } from "@/lib/sign-in-account"
 
 // F-27, Phase 5: "email me a code instead", the MFA fallback for someone
@@ -38,7 +39,10 @@ export async function POST(req: NextRequest) {
         const where = await signInWhere(email)
         const superAdmin = where.superAdmin ? await prisma.superAdmin.findUnique({ where: where.superAdmin }) : null
         const user = superAdmin || !where.user ? null : await prisma.user.findUnique({ where: where.user })
-        const account = superAdmin || user
+        const client = superAdmin || user || !where.clientAccount ? null : await prisma.clientAccount.findUnique({
+            where: where.clientAccount, select: CLIENT_SIGN_IN,
+        })
+        const account = superAdmin || user || client
 
         // Shares the account's count with authorize() itself
         // (lib/sign-in-lock.ts) — this is a second password-checking surface,
@@ -50,12 +54,12 @@ export async function POST(req: NextRequest) {
         // Said as sign-in says it, so the page counts it down the same way.
         if (tried.kind !== 'counted') return ApiResponse.error(holdMessage(tried), 429)
 
-        const passwordHash = superAdmin?.password || user?.password || DUMMY_PASSWORD_HASH
+        const passwordHash = account?.password || DUMMY_PASSWORD_HASH
         const isValid = await bcrypt.compare(password, passwordHash)
 
         // Each refusal carries its code, so the sign-in page says it in the
         // reader's language (lib/sign-in-form.ts): it came in English.
-        if (!isValid || !account) {
+        if (!isValid || !account?.password) {
             await markWrongSignIn(tried)
             return ApiResponse.refused(403, "Invalid credentials", "WRONG_PASSWORD")
         }
@@ -65,7 +69,7 @@ export async function POST(req: NextRequest) {
         // account's tries (review on #29).
         await giveBackSignIn(tried)
 
-        if (!(account as any).mfaEnabled || !(account as any).emailVerifiedAt) {
+        if (!account.mfaEnabled || (client ? !clientPortalOpen(client) : !(superAdmin || user)?.emailVerifiedAt)) {
             // Reachable in practice only if MFA got enabled before email
             // verification existed — Phase 2+3 forces verification before any
             // dashboard access, including reaching MFA settings to enroll, so
@@ -74,11 +78,11 @@ export async function POST(req: NextRequest) {
         }
 
         try {
-            await VerificationCodeService.issue(
-                account.email,
-                'MFA_RECOVERY',
-                superAdmin ? { superAdminId: account.id } : { userId: account.id }
-            )
+            if (client) {
+                await VerificationCodeService.issue(account.email, 'MFA_RECOVERY', {}, clientRecoveryScope(client))
+            } else {
+                await VerificationCodeService.issue(account.email, 'MFA_RECOVERY', superAdmin ? { superAdminId: account.id } : { userId: account.id })
+            }
         } catch (error: any) {
             if (error.message === 'RATE_LIMITED') return ApiResponse.refused(429, "Too many code requests — try again later", "TOO_MANY_CODES")
             throw error

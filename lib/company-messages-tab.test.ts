@@ -404,7 +404,7 @@ describe("the update email's card (§4.4, step 11a; PR 350)", () => {
 
     it("saves at its own address, asking nothing first, and shows what the server kept", () => {
         const card = source(EMAILS_CARD)
-        expect(card).toMatch(/fetch\(taxEmailsApi\(scope\), \{\s*method: 'PUT',\s*headers: \{ 'Content-Type': 'application\/json' \},\s*body: JSON\.stringify\(\{ on: next \}\),\s*\}\)/)
+        expect(card).toMatch(/fetch\(security \? clientMfaPolicyApi\(scope\) : taxEmailsApi\(scope\), \{\s*method: 'PUT',\s*headers: \{ 'Content-Type': 'application\/json' \},\s*body: JSON\.stringify\(\{ on: next \}\),\s*\}\)/)
         expect(card).toMatch(/await mutate\(\{ data: \{ on: body\.data\.on \} \}, \{ revalidate: false \}\)/)
         expect(card).toContain("showToast(t('settings_saved_success'), 'success')")
         expect(card).not.toContain("ConfirmDialog")
@@ -419,7 +419,7 @@ describe("the update email's card (§4.4, step 11a; PR 350)", () => {
 
     it("is on the Client portal tab, under the messages' card", () => {
         const tabs = source("components/CompanySettingsTabs.tsx")
-        expect(tabs).toMatch(/\{tab === 'client_portal' && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<\/>\}/)
+        expect(tabs).toMatch(/\{tab === 'client_portal' && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} security \/>\s*<\/>\}/)
     })
 
     it("in words for both languages, Arabic neutral", () => {

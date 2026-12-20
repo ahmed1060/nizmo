@@ -8,6 +8,7 @@ import { invitationEmail } from "@/lib/client-invitation-email"
 import { PRODUCTION_ORIGIN } from "@/lib/app-origin"
 import { sendOfficeEmail } from "@/lib/email"
 import { defaultBrandColour } from "@/lib/page-brand-colour"
+import { statementsEnabled } from "./client-statement.service"
 
 /**
  * A client's people who sign in to the client portal (CLIENT_PORTAL_PLAN.md
@@ -25,8 +26,8 @@ import { defaultBrandColour } from "@/lib/page-brand-colour"
 type Adder = Actor & { name?: string | null }
 
 /** What's given of an account. Never its password. */
-const GIVEN = { id: true, name: true, email: true, invitedAt: true, activatedAt: true, lastSignInAt: true, language: true } as const
-type GivenRow = { id: string; name: string; email: string; invitedAt: Date; activatedAt: Date | null; lastSignInAt: Date | null; language: string }
+const GIVEN = { id: true, name: true, email: true, invitedAt: true, activatedAt: true, lastSignInAt: true, language: true, mfaEnabled: true } as const
+type GivenRow = { id: string; name: string; email: string; invitedAt: Date; activatedAt: Date | null; lastSignInAt: Date | null; language: string; mfaEnabled?: boolean }
 
 /** A language as it's kept: Arabic or English, which the database holds it to. */
 const languageOf = (kept: string): ClientLanguage => (kept === "en" ? "en" : "ar")
@@ -39,6 +40,7 @@ const personOf = (row: GivenRow): ClientPerson => ({
     invitedAt: row.invitedAt.toISOString(),
     lastSignInAt: row.lastSignInAt ? row.lastSignInAt.toISOString() : null,
     language: languageOf(row.language),
+    ...(row.mfaEnabled ? { mfaEnabled: true } : {}),
 })
 
 /**
@@ -136,7 +138,9 @@ async function takeBack(undo: (tx: Prisma.TransactionClient) => Promise<void>): 
 export async function clientPeople(user: Actor, clientId: string | null | undefined): Promise<ClientPeople> {
     const client = await clientOf(user, clientId, "client_accounts.view")
     const rows = await prisma.clientAccount.findMany({ where: { clientId: client.id }, select: GIVEN, orderBy: [{ invitedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })
-    return { client: { id: client.id, name: client.name, archived: !!client.archivedAt }, max: MAX_CLIENT_PEOPLE, people: rows.map(personOf) }
+    const showMfa = !client.archivedAt && rows.some(row => row.mfaEnabled) && await statementsEnabled(prisma, client.companyId)
+    const people = rows.map(row => personOf({ ...row, mfaEnabled: showMfa && row.mfaEnabled }))
+    return { client: { id: client.id, name: client.name, archived: !!client.archivedAt }, max: MAX_CLIENT_PEOPLE, people }
 }
 
 /**

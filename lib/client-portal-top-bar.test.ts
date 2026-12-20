@@ -231,12 +231,20 @@ describe("the account menu", () => {
         expect(await menu({ signingOut: true })).toContain('<button type="button" class="ui-menu-item" disabled="" aria-busy="true">')
     })
 
-    it("has nothing of the company's people's: no profile, security, history or theme", async () => {
+    it("links to the portal's own password and security pages", async () => {
         const html = await menu()
-        // Its one link is the area's own Change password (PR 335).
-        expect(html.match(/<a [^>]*>/g)).toEqual(['<a class="ui-menu-item" href="/portal/password">'])
-        for (const key of ["my_profile", "security_settings_nav", "history", "theme_label", "theme_light", "theme_dark"] as const) expect(html, key).not.toContain(`>${en[key]}<`)
+        expect(html.match(/<a [^>]*>/g)).toEqual([
+            '<a class="ui-menu-item" href="/portal/password">',
+            '<a class="ui-menu-item" href="/portal/security">',
+        ])
+        for (const key of ["my_profile", "history", "theme_label", "theme_light", "theme_dark"] as const) expect(html, key).not.toContain(`>${en[key]}<`)
         expect(html).not.toContain("ui-account-theme")
+    })
+
+    it("keeps sign-out available while required enrollment holds the portal closed", async () => {
+        const html = await menu({ pendingSetup: true }, "ar")
+        expect(html).not.toContain('href="/portal/')
+        expect(html).toContain(ar.sign_out)
     })
 })
 

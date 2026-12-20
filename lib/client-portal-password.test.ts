@@ -27,6 +27,7 @@ const state = {
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("next-auth/jwt", () => ({ getToken: async () => state.token }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
+vi.mock("@/lib/services/client-security-notice.service", () => ({ sendClientSecurityNotice: vi.fn() }))
 vi.mock("@/lib/prisma", () => ({
     prisma: { clientAccount: { findUnique: async () => state.account } },
 }))
@@ -116,6 +117,14 @@ describe("the area's route", () => {
         const res = await post({ ...body, id: "someone-else" })
         expect(res).toEqual({ status: 200, body: { success: true, data: { changed: true } } })
         expect(state.calls).toEqual([["acct-1", state.token, { ...body, id: "someone-else" }]])
+    })
+
+    it("holds the portal password route behind mandatory two-factor setup", async () => {
+        state.session = { user: { ...CLIENT, clientMfaRequired: true, mfaEnabled: false } }
+        const result = await post(body)
+        expect(result.status).toBe(403)
+        expect(result.body.code).toBe("CLIENT_MFA_REQUIRED")
+        expect(state.calls).toEqual([])
     })
 
     it("is one of the area's routes alone: a person's or Super Admin's session is refused, and nothing is changed", async () => {
@@ -317,12 +326,13 @@ describe("the account menu", () => {
         return render(h(PortalAccountMenu, { id: "m1", person, onClose: () => {}, onSignOut: () => {}, signingOut: false }), locale)
     }
 
-    it("has Change password after the person, then Sign out after a hairline, in both languages", async () => {
+    it("has Change password and Security settings, then Sign out after a hairline, in both languages", async () => {
         for (const locale of ["en", "ar"] as const) {
             const words = locale === "ar" ? ar : en
             const html = await menu(locale)
             expect(html, locale).toMatch(new RegExp(
                 `</div><div class="ui-menu-rule"></div><a class="ui-menu-item" href="/portal/password"><svg[^>]*>[\\s\\S]*?</svg>${words.portal_password_title}</a>` +
+                `<a class="ui-menu-item" href="/portal/security"><svg[^>]*>[\\s\\S]*?</svg>${words.security_settings_nav}</a>` +
                 `<div class="ui-menu-rule"></div><button type="button" class="ui-menu-item"`))
         }
     })

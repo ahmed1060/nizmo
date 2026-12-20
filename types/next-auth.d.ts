@@ -66,6 +66,7 @@ declare module "next-auth" {
             // login-time challenge (Phase 5) doesn't read this from the
             // session (that would defeat the point), it queries fresh in
             // authorize() before a session even exists.
+            clientMfaRequired?: boolean
             mfaEnabled?: boolean
             // This company's names and emoji for the nine company-facing
             // modules, keyed by lib/modules.ts's module keys. Typed loosely
@@ -163,6 +164,8 @@ declare module "next-auth/jwt" {
         maintenanceMessage?: string | null
         isProtected?: boolean
         emailVerified?: boolean
+        clientMfaRequired?: boolean
+        clientMfaConfirmedAt?: number
         mfaEnabled?: boolean
         moduleLabels?: Record<string, string> | null
         moduleIcons?: Record<string, string> | null

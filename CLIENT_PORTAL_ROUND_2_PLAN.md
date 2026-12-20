@@ -337,7 +337,12 @@ The same as staff, nothing new invented.
   written to the audit log (Decision 5).
 - Changing the password or turning two-factor off signs other sessions out,
   as today.
-- Sign-in from a new device sends that person an email (new, see §3).
+- Sign-in from a new browser sends that person a private bell alert and
+  email: «تم تسجيل الدخول إلى حسابك من جهاز جديد.» This includes the first
+  successful sign-in. Each account is recognized separately in the browser
+  while its recognition cookie is present. Clearing cookies or using a
+  private window can cause a new alert. Recognition is independent of the
+  30-day two-factor trust setting.
 
 ### Data and permissions
 
@@ -512,6 +517,11 @@ two-factor and see-it-as-the-client are listed today.
 ---
 
 ## Change log
+
+- Implemented step 5 above PR #571. The owner confirmed that browser
+  recognition is per account and separate from the 30-day two-factor
+  trust. Client security alerts are private and reach the account even
+  when notification emails are off.
 
 - Implemented step 4 on the staff-preview branch above PR #570. The
   owner approved a whole-client bell with shared events shown once.

@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest"
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import bcrypt from "bcryptjs"
+import { generate, generateSecret } from "otplib"
+import { randomBytes } from "node:crypto"
+
+vi.mock("next/server", async importOriginal => ({ ...(await importOriginal<typeof import("next/server")>()), after: vi.fn() }))
 
 /**
  * Change password for one of a client's people (CLIENT_PORTAL_PLAN.md §5.3,
@@ -81,6 +85,53 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
         await a.end()
     })
 
+    it("keeps the enrolling session, revokes others on reset, and alerts only the account owner", async () => {
+        const { confirmClientMfa, disableClientMfa, resetClientMfa, trustClientBrowser } = await import("@/lib/services/client-mfa.service")
+        const { clientTrustedDeviceCookie, TrustedDeviceService } = await import("@/lib/services/trusted-device.service")
+        const p = await person()
+        const peer = await person()
+        const url = "http://localhost"
+        const token = { sub: p.id, role: "CLIENT_ACCOUNT", sid: "enrolling", sessionVersion: 0 }
+        const next = { ...token, sessionVersion: 1 }
+        const secret = generateSecret()
+        vi.stubEnv("MFA_ENCRYPTION_KEY", randomBytes(32).toString("base64"))
+        try {
+            await db.query(`UPDATE "Company" SET "clientMfaRequired" = true WHERE id = 'c1'`)
+            await db.query(`UPDATE "ClientAccount" SET "emailNotifications" = false WHERE id = $1`, [p.id])
+            await confirmClientMfa(p.id, token, secret, await generate({ secret }), url)
+            expect(await stands({ ...token, sid: "other" })).toBe(false)
+            expect(await stands({ ...token })).toBe(true)
+            const enrolled = await prisma.clientAccount.findUniqueOrThrow({ where: { id: p.id }, select: { mfaSecret: true } })
+            expect(enrolled.mfaSecret).toEqual(expect.any(String))
+            expect(enrolled.mfaSecret).not.toBe(secret)
+            await expect(disableClientMfa(p.id, next, CURRENT, url)).rejects.toThrow("CLIENT_MFA_REQUIRED")
+            expect(await trustClientBrowser(p.id, next, null)).toBeNull()
+            const trusted = await trustClientBrowser(p.id, { ...next, clientMfaConfirmedAt: Date.now() }, null)
+            expect(trusted).toBeTruthy()
+            const cookie = `${clientTrustedDeviceCookie(p.id)}=${trusted}`
+            expect(await TrustedDeviceService.isTrusted(cookie, { clientAccountId: p.id })).toBe(true)
+            expect(await TrustedDeviceService.isTrusted(cookie, { clientAccountId: peer.id })).toBe(false)
+
+            await db.query(`INSERT INTO "SuperAdmin"(id, email, username, password, "firstName", "lastName", "updatedAt") VALUES
+                ('mfa-reset-admin', 'mfa-reset@example.invalid', 'mfa-reset-admin', 'fixture', 'Test', 'Admin', now())`)
+            await expect(resetClientMfa({ id: "other-office-user", role: "ADMIN", companyId: "other" }, p.id, url)).rejects.toThrow("CLIENT_PERSON_NOT_FOUND")
+            await resetClientMfa({ id: "mfa-reset-admin", role: "SUPER_ADMIN" }, p.id, url)
+            expect(await stands({ ...next })).toBe(false)
+            expect(await TrustedDeviceService.isTrusted(cookie, { clientAccountId: p.id })).toBe(false)
+            const { rows } = await db.query(`SELECT "clientAccountId","messageKey" FROM "Notification" WHERE type = 'CLIENT_PORTAL_SECURITY' AND "clientAccountId" IN ($1, $2)`, [p.id, peer.id])
+            expect(rows).toEqual(expect.arrayContaining([
+                { clientAccountId: p.id, messageKey: "portal_security_enabled" },
+                { clientAccountId: p.id, messageKey: "portal_security_reset" },
+            ]))
+            expect(rows).toHaveLength(2)
+            const audit = await db.query(`SELECT "superAdminId" FROM "AuditLog" WHERE action = 'CLIENT_MFA_RESET' AND details->>'account' = $1`, [p.id])
+            expect(audit.rows).toEqual([{ superAdminId: "mfa-reset-admin" }])
+        } finally {
+            await db.query(`UPDATE "Company" SET "clientMfaRequired" = false WHERE id = 'c1'`)
+            vi.unstubAllEnvs()
+        }
+    })
+
     it("the current password right: the new one is set, the other sessions end, and the one it's set from is kept", async () => {
         const p = await person(2)
         await change(p.id, { sid: "sid-a", sessionVersion: 2 }, sent(CURRENT))
@@ -88,6 +139,7 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
         expect(bcrypt.compareSync(NEW, after.password)).toBe(true)
         expect(after.sessionVersion).toBe(3)
         expect(after.keptSession).toBe("3:sid-a")
+        expect((await db.query('SELECT "messageKey" FROM "Notification" WHERE "clientAccountId" = $1', [p.id])).rows).toEqual([{ messageKey: "portal_security_password" }])
         // At the next minute's check: this session stands, at the new version; any other ends.
         const mine = { sub: p.id, sid: "sid-a", sessionVersion: 2 } as any
         expect(await stands(mine)).toBe(true)

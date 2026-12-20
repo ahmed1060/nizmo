@@ -32,6 +32,7 @@ export type ClientPerson = {
     email: string
     /** Invited until they set a password, active after. */
     state: "invited" | "active"
+    mfaEnabled?: boolean
     invitedAt: string
     lastSignInAt: string | null
     /** The language they're invited in. */

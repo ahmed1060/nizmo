@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowClockwiseIcon, HourglassIcon, TrashIcon, UserPlusIcon, UsersIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { ArrowClockwiseIcon, HourglassIcon, ShieldSlashIcon, TrashIcon, UserPlusIcon, UsersIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, ConfirmDialog, EmptyState, Person, Row, RowMenu, Rows, Section, StatusBadge, type MenuItem } from '@/components/ui'
@@ -36,6 +36,7 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
     const { data, error, isValidating, mutate } = useSWR<{ data: People }>(clientPeopleUrl(clientId), fetcher)
     const [adding, setAdding] = useState(false)
     const [removing, setRemoving] = useState<ClientPerson | null>(null)
+    const [resetting, setResetting] = useState<ClientPerson | null>(null)
     const people = data?.data
     // Split from Manage who signs in (PR 381): inviting, and removing.
     const { can } = useCan()
@@ -91,9 +92,34 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
         }
     }
 
-    const menu = (person: ClientPerson): MenuItem[] => personActions(person, may).map(action => action === 'resend'
-        ? { key: 'resend', label: t('client_people_resend'), icon: ArrowClockwiseIcon, onSelect: () => { void resend(person) } }
-        : { key: 'remove', label: t('client_people_remove'), icon: TrashIcon, danger: true, onSelect: () => setRemoving(person) })
+    const resetMfa = async () => {
+        if (!resetting) return
+        try {
+            const res = await fetch(`/api/client-accounts/${encodeURIComponent(resetting.id)}/mfa`, { method: 'DELETE' })
+            if (!res.ok) {
+                const answer = await res.json().catch(() => null)
+                const code = answer?.code
+                if (code !== 'STEP_UP_REQUIRED' && code !== 'MFA_ENROL_REQUIRED') showToast(t('error_generic'), 'error')
+                return
+            }
+            showToast(t('settings_saved_success'), 'success')
+        } catch {
+            showToast(t('error_generic'), 'error')
+        } finally {
+            setResetting(null)
+            void mutate()
+        }
+    }
+
+    const menu = (person: ClientPerson): MenuItem[] => {
+        const items: MenuItem[] = personActions(person, may).map(action => action === 'resend'
+            ? { key: 'resend', label: t('client_people_resend'), icon: ArrowClockwiseIcon, onSelect: () => { void resend(person) } }
+            : { key: 'remove', label: t('client_people_remove'), icon: TrashIcon, danger: true, onSelect: () => setRemoving(person) })
+        if (!archived && may.invite && person.state === 'active' && person.mfaEnabled) {
+            items.push({ key: 'reset-mfa', label: t('portal_security_reset_action'), icon: ShieldSlashIcon, danger: true, onSelect: () => setResetting(person) })
+        }
+        return items
+    }
 
     const end = (person: ClientPerson) => {
         const status = personStatus(person)
@@ -157,6 +183,15 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
                 confirmLabel={t('client_people_remove')}
                 onConfirm={remove}
                 onCancel={() => setRemoving(null)}
+            />
+            <ConfirmDialog
+                open={!!resetting}
+                danger
+                title={t('portal_security_reset_title').replace('{name}', resetting?.name ?? '')}
+                body={t('portal_security_reset_detail')}
+                confirmLabel={t('portal_security_reset_action')}
+                onConfirm={resetMfa}
+                onCancel={() => setResetting(null)}
             />
         </Section>
     )

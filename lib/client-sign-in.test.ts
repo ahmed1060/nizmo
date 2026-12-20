@@ -15,6 +15,9 @@ import { en } from "./translations/en"
  * minute the same way; then the client's area's first page.
  */
 
+const security = vi.hoisted(() => ({
+    verifyStored: vi.fn(), isTrusted: vi.fn(), verifyRecovery: vi.fn(), recognize: vi.fn(),
+}))
 const PASSWORD = "Client-pass-1x"
 const HASH = bcrypt.hashSync(PASSWORD, 4)
 const PERSON_HASH = bcrypt.hashSync("Person-pass-1x", 4)
@@ -119,9 +122,10 @@ function change(row: { count: number; resetAt: Date; run?: string | null }, data
     if (data.run !== undefined) row.run = data.run
 }
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9" }) }))
-vi.mock("@/lib/services/mfa.service", () => ({ MfaService: { verifyStoredCode: async () => false } }))
-vi.mock("@/lib/services/trusted-device.service", () => ({ TrustedDeviceService: { isTrusted: async () => false } }))
-vi.mock("@/lib/services/verification-code.service", () => ({ VerificationCodeService: { issue: async () => {}, verify: async () => false } }))
+vi.mock("@/lib/services/mfa.service", () => ({ MfaService: { verifyStoredCode: security.verifyStored } }))
+vi.mock("@/lib/services/trusted-device.service", () => ({ TrustedDeviceService: { isTrusted: security.isTrusted } }))
+vi.mock("@/lib/services/verification-code.service", () => ({ VerificationCodeService: { issue: async () => {}, verify: security.verifyRecovery } }))
+vi.mock("@/lib/client-browser-recognition", () => ({ recognizeClientBrowser: security.recognize }))
 vi.mock("@/lib/services/audit-log.service", () => ({
     AuditLogService: {
         log: async (action: string, entityType: string, entityId: string, options: any) => { db.audits.push({ action, entityType, entityId, options }) },
@@ -147,6 +151,10 @@ const signIn = (email: string, password = PASSWORD) => authorize({ email, passwo
 const refusal = async (email: string, password = PASSWORD) => { try { await signIn(email, password); return null } catch (e) { return (e as Error).message } }
 
 beforeEach(() => {
+    security.verifyStored.mockReset().mockResolvedValue(false)
+    security.isTrusted.mockReset().mockResolvedValue(false)
+    security.verifyRecovery.mockReset().mockResolvedValue(false)
+    security.recognize.mockReset().mockResolvedValue(undefined)
     db.accounts = { "acct-1": account() }
     db.users = {}
     db.superAdmins = {}
@@ -284,6 +292,33 @@ async function signedIn() {
 /** The same, as the minute's check finds it due. */
 const due = (token: any) => ({ ...token, checkedAt: Date.now() - 61_000 })
 
+describe("client account two-factor sign-in", () => {
+    const credentials = { email: "maha@client.example", password: PASSWORD }
+    beforeEach(() => Object.assign(db.accounts["acct-1"], { mfaEnabled: true, mfaSecret: "encrypted" }))
+
+    it("requires a second factor and alerts only after a completed sign-in", async () => {
+        await expect(authorize(credentials)).rejects.toThrow("MFA_REQUIRED")
+        await expect(authorize({ ...credentials, mfaCode: "000000" })).rejects.toThrow("INVALID_MFA_CODE")
+        expect(security.recognize).not.toHaveBeenCalled()
+        security.verifyStored.mockResolvedValueOnce(true)
+        const user = await authorize({ ...credentials, mfaCode: "123456" })
+        expect(security.verifyStored).toHaveBeenCalledWith("encrypted", "123456")
+        expect(user.clientMfaConfirmedAt).toEqual(expect.any(Number))
+        expect(security.recognize).toHaveBeenCalledOnce()
+    })
+
+    it("scopes a recovery code and a trusted browser to the client's own account", async () => {
+        security.verifyRecovery.mockResolvedValueOnce(true)
+        const user = await authorize({ ...credentials, mfaRecoveryCode: "123456" })
+        expect(security.verifyRecovery).toHaveBeenCalledWith(credentials.email, "MFA_RECOVERY", "123456", "client:acct-1:1")
+        expect(user.clientMfaConfirmedAt).toEqual(expect.any(Number))
+        security.isTrusted.mockResolvedValueOnce(true)
+        const trusted = await authorize(credentials)
+        expect(security.isTrusted).toHaveBeenLastCalledWith(null, { clientAccountId: "acct-1" })
+        expect(trusted.clientMfaConfirmedAt).toBeUndefined()
+    })
+})
+
 describe("a client account's session", () => {
     it("says it's a client account's, for its client and company, with no permissions", async () => {
         const token = await signedIn()
@@ -302,13 +337,15 @@ describe("a client account's session", () => {
         expect(s.user).toMatchObject({ id: "acct-1", role: "CLIENT_ACCOUNT", name: "Maha Adel", email: "maha@client.example", clientId: "client-1", clientName: "Nile Trading", companyId: "co-1", language: "ar" })
     })
 
-    it("within the minute, nothing is read again and no grants are loaded", async () => {
+    it("rechecks the portal policy immediately without loading staff grants", async () => {
         const token = await signedIn()
         db.accountReads = 0
+        db.accounts["acct-1"].company.clientMfaRequired = true
         const again = await jwt({ token })
+        expect(again.clientMfaRequired).toBe(true)
         expect(again.sub).toBe("acct-1")
         expect(again.grants).toBeUndefined()
-        expect(db.accountReads).toBe(0)
+        expect(db.accountReads).toBe(1)
         expect(db.roleReads).toBe(0)
         // Not looked for among the company's people either.
         expect(db.personReads).toBe(0)
