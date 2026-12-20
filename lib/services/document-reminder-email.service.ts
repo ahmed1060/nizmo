@@ -6,6 +6,7 @@ import { daysBetween, expiryDay } from "@/lib/record-expiry"
 import { calendarDateStr } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { sendPortalNoticeEmail } from "./client-notifications.service"
+import { daysParam } from "@/lib/portal-document"
 
 // Leave enough time for an in-flight SMTP call and the current invocation to end.
 const CLAIM_MS = 15 * 60_000
@@ -53,7 +54,7 @@ async function deliver(
             // Keep record text out of email. Recalculate the days for a later retry.
             await sendPortalNoticeEmail(person, days === 0
                 ? { key: "notice_portal_document_email_today" }
-                : { key: "notice_portal_document_email_expiring", params: { days } }, origin, brand)
+                : { key: "notice_portal_document_email_expiring", params: { days: daysParam(days) } }, origin, brand)
         }
     }
     // Delivered, permanently unroutable, expired or no longer eligible.

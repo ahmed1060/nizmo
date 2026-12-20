@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-20",
+        prs: [570],
+        en: "Client portal round 2, step 3: documents. New permission records.share (code 124, module TAX_POSITION, company-wide); permission list version 34. Migration 20270407000000_client_portal_documents adds ClientSection.sharedWithClientAt and sharedById and gives records.share to every role holding records.edit; 20270407100000_client_document_email_retries adds DocumentReminderEmail (RLS on) for expiry emails the record expiry job retries. Files reach the portal through a checked route, never a storage link.",
+        ar: "بوابة العملاء، الجولة الثانية، الخطوة الثالثة: المستندات. صلاحية جديدة records.share (رقم ١٢٤، في وحدة TAX_POSITION، على مستوى الشركة)؛ وإصدار قائمة الصلاحيات ٣٤. ويضيف ترحيل client_portal_documents إلى ClientSection العمودين sharedWithClientAt وsharedById، ويعطي records.share لكل دور يملك records.edit؛ ويضيف ترحيل client_document_email_retries الجدول DocumentReminderEmail (مع RLS) لبريد انتهاء المستندات الذي تعيد مهمة انتهاء السجلات إرساله. وتصل الملفات إلى البوابة عبر مسار يتحقق من الصلاحية، لا رابط تخزين مباشر.",
+    },
+    {
+        on: "2026-12-20",
         prs: [569],
         en: "Client portal round 2, step 2: notifications for a client's people. Notification gets a third recipient, clientAccountId, and Notification_recipient_exactly_one now counts three columns; ClientAccount gets emailNotifications (on by default). Migration 20270406000000_client_portal_notifications. Approving a statement writes one CLIENT_STATEMENT_APPROVED notice per activated account and emails those who kept emails on, while the company's taxUpdateEmails switch is on; undoing the approval deletes the notices. The tax update email now skips people who turned emails off.",
         ar: "بوابة العملاء، الجولة الثانية، الخطوة الثانية: تنبيهات أشخاص العميل. أصبح للتنبيه مستلم ثالث هو clientAccountId، ويعدّ قيد Notification_recipient_exactly_one الآن ثلاثة أعمدة؛ وأُضيف إلى ClientAccount العمود emailNotifications (مفعّل افتراضيًا). ترحيل client_portal_notifications. واعتماد الكشف يكتب تنبيه CLIENT_STATEMENT_APPROVED لكل حساب مفعّل، ويرسل بريدًا لمن أبقى البريد مفعّلًا ما دام مفتاح taxUpdateEmails للشركة مفعّلًا؛ وإلغاء الاعتماد يحذف التنبيهات. وبريد تحديث الموقف الضريبي لم يعد يصل لمن أوقف البريد.",

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-20",
+        en: "The client portal has a Documents tab. On a client's page, the client's records sections can now be shown to the client or hidden again: each starts hidden. The client's people see what's shown and can open its files, get a notice in the portal when something is added, and are reminded before a document expires, in the portal and by email. Showing sections needs the new permission Share records with the client, given to every role that can edit records.",
+        ar: "أصبح في بوابة العملاء تبويب للمستندات. ومن صفحة العميل يمكن الآن إظهار أقسام سجلاته له أو إخفاؤها مرة أخرى، وكل قسم يبدأ مخفيًا. ويرى أشخاص العميل ما ظهر لهم ويفتحون ملفاته، ويصلهم تنبيه في البوابة عند إضافة شيء، وتذكير قبل انتهاء أي مستند في البوابة وبالبريد. وإظهار الأقسام يحتاج إلى الصلاحية الجديدة «مشاركة السجلات مع العميل»، وقد أُعطيت لكل دور يعدّل السجلات.",
+    },
+    {
+        on: "2026-12-20",
         en: "The client portal now has a bell. When a statement is approved, each of the client's people sees it there and gets an email, in their own language. Each of them can turn these emails off from Notification settings in their account menu. The office's switch for client emails, now called Client notification email, covers both the tax position update and approved statements.",
         ar: "أصبح في بوابة العملاء جرس للتنبيهات. عند اعتماد كشف حساب يراه كل شخص من العميل فيه ويصله بريد بلغته. ويمكن لكل منهم إيقاف هذا البريد من «إعدادات التنبيهات» في قائمة حسابه. ومفتاح المكتب لبريد العملاء، واسمه الآن «بريد تنبيهات العملاء»، يشمل تحديث الموقف الضريبي واعتماد كشوف الحساب.",
     },

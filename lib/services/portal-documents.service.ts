@@ -6,7 +6,7 @@ import { calendarDateStr } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { expiryDay, expiryState } from "@/lib/record-expiry"
 import { ownFilePath, parseRecordFiles } from "@/lib/record-files"
-import { documentNotices, type PortalDocumentSection } from "@/lib/portal-document"
+import { daysParam, documentNotices, type PortalDocumentSection } from "@/lib/portal-document"
 import { statementsEnabled } from "./client-statement.service"
 import { addPortalNotices, portalAccount, type ClientNoticeViewer } from "./client-notifications.service"
 import { AuditLogService } from "./audit-log.service"
@@ -131,7 +131,7 @@ export async function addDocumentReminder(tx: Prisma.TransactionClient, recordId
     const scope = { clientId: record.section.clientId, companyId: record.section.client.companyId }
     const { type, key } = documentNotices.expiry
     const recipientIds = await addPortalNotices(tx, scope, type, record.sectionId, {
-        key, params: { record: record.content.trim().slice(0, 100), days },
+        key, params: { record: record.content.trim().slice(0, 100), days: daysParam(days) },
     })
     // A new reminder for the record replaces work for its previous deadline.
     await tx.documentReminderEmail.deleteMany({ where: { recordId } })

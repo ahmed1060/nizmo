@@ -1,5 +1,17 @@
 import type { ExpiryState } from "@/lib/record-expiry"
-import type { NoticeKey } from "@/lib/notice"
+import type { NoticeKey, NoticeParam } from "@/lib/notice"
+import type { TranslationKey } from "@/lib/translations"
+
+/**
+ * Days left, as a notice's words for it (lib/plural.ts): "1 day", "3 days";
+ * يوم واحد، يومان، ٣ أيام، ١١ يومًا. A notice's text is chosen once for both
+ * languages, so the form is Arabic's: English's words are right for each of
+ * them ("{n} days" but for one).
+ */
+export function daysParam(days: number): NoticeParam {
+    const form = new Intl.PluralRules("ar").select(days)
+    return { key: `count_days_${form}` as TranslationKey, params: { n: days } }
+}
 
 export const documentNotices = {
     shared: { type: "CLIENT_DOCUMENT_SECTION_SHARED", key: "notice_portal_section_shared" },
