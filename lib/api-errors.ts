@@ -77,6 +77,12 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CLIENT_FEE_DAY_INVALID: { status: 400, message: "Choose a day from 1 to 28." },
     CLIENT_FEE_START_INVALID: { status: 400, message: "Choose the month the fee starts in." },
     CLIENT_STATEMENT_CHANGED: { status: 409, message: "The statement changed. Review it before issuing it." },
+    STATEMENT_ACTION_FORBIDDEN: { status: 403, message: "You do not have permission for this statement action." },
+    STATEMENT_SELF_APPROVAL: { status: 403, message: "The statement must be approved by someone other than its issuer." },
+    STATEMENT_ISSUER_UNKNOWN: { status: 409, message: "Nobody can approve this statement because its issuer is no longer known. Delete it and issue it again." },
+    STATEMENT_REASON_REQUIRED: { status: 400, message: "Enter a reason." },
+    STATEMENT_HAS_COLLECTED_EXPENSES: { status: 409, message: "A statement with a collected client expense cannot be deleted." },
+    STATEMENT_DELETE_UNAVAILABLE: { status: 409, message: "Only the latest statement can be deleted, and only while it is awaiting approval." },
     STATEMENT_COMPANY_WIDE: { status: 403, message: "A client's statement lists all its charges, so it's for whoever sees all the company's charges." },
     STATEMENT_TOO_MANY: { status: 400, message: "This period has more than 200 charges, more than one statement holds. Pick a shorter period." },
     // Cash advances (CLIENTS_PLAN.md §7).

@@ -54,6 +54,8 @@ type PermissionDefinition = {
      * does not give. Remove when a route asks for it.
      */
     reserved?: true
+    /** Assigned only by built-in role defaults, never by the role editor. */
+    builtInOnly?: true
     highRisk?: string
     implies?: readonly string[]
     /**
@@ -284,6 +286,10 @@ export const PERMISSIONS = {
     // whatever the company's Admin access says. Not high-risk: the client's
     // person can still change a message before sending it.
     "client_messages.manage":   { code: 71, module: "TAX_POSITION", scopes: COMPANY },
+    // Both act on the issued statements list, which only company-wide See
+    // charges opens (issued-statement.service.ts).
+    "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true, requires: ["charges.view"] },
+    "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY, requires: ["charges.view"] },
 
     // --- Day off -----------------------------------------------------------
     "dayoff.view":              { code: 32, module: "DAY_OFF", scopes: TEAM_OR_COMPANY },
@@ -503,7 +509,10 @@ export type Permission = keyof typeof PERMISSIONS
 // every role holding clients.edit, at its scope.
 // 32: client_fees.approve (code 121, §7.61), which its own migration gives the
 // built-in Admin and every role holding client_expenses.approve company-wide.
-export const CATALOGUE_VERSION = 32
+// 33: client_statements.approve and client_statements.delete (codes 122 and
+// 123, CLIENT_PORTAL_ROUND_2_PLAN.md §2), which their migration gives the
+// built-in Admin.
+export const CATALOGUE_VERSION = 33
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
@@ -564,6 +573,11 @@ export function requiresOf(permission: Permission): readonly Permission[] {
 /** Other permissions this one works without, but does less (see `lessWithout`). */
 export function lessWithoutOf(permission: Permission): readonly Permission[] {
     return ((PERMISSIONS[permission] as PermissionDefinition).lessWithout ?? []) as readonly Permission[]
+}
+
+/** Whether only the built-in roles' defaults give a permission (see `builtInOnly`). */
+export function isBuiltInOnly(permission: Permission): boolean {
+    return (PERMISSIONS[permission] as PermissionDefinition).builtInOnly === true
 }
 
 /** Whether a permission is planned but not yet checked anywhere (see `reserved`). */

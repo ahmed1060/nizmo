@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, ConfirmDialog, Icon, Select, StatusBadge } from '@/components/ui'
-import { PERMISSIONS, type Permission, type Scope } from '@/lib/permissions/catalogue'
+import { PERMISSIONS, isBuiltInOnly, type Permission, type Scope } from '@/lib/permissions/catalogue'
 import type { Grants } from '@/lib/permissions/grants'
 import { hasModule, deserializeAccess, type SerializedAccess } from '@/lib/features/bundles'
 import {
@@ -54,6 +54,11 @@ export default function PermissionMatrix({ grants, onChange, disabled = false, a
     const [asking, setAsking] = useState<{ permission: Permission; grants: Grants; also: Permission[] } | null>(null)
 
     const features = access ? deserializeAccess(access) : null
+    const visiblePermission = (p: Permission) => (
+        (!isBuiltInOnly(p) || !!grants[p])
+        && (!p.startsWith('client_statements.') || !features || hasModule(features, 'TAX_POSITION'))
+    )
+    const selected = (Object.keys(grants) as Permission[]).filter(visiblePermission).length
     const needed = neededBy(grants)
     const added = addedFor(grants)
     const drifted = compare && template ? drift(grants, template) : new Set<Permission>()
@@ -65,7 +70,7 @@ export default function PermissionMatrix({ grants, onChange, disabled = false, a
         <section className="ui-perm-matrix" aria-labelledby={`${id}-title`}>
             <div className="ui-perm-head">
                 <h3 className="ui-subsection-title" id={`${id}-title`}>{t('roles_permissions')}</h3>
-                <span className="ui-hint">{t('roles_selected').replace('{count}', number(Object.keys(grants).length))}</span>
+                <span className="ui-hint">{t('roles_selected').replace('{count}', number(selected))}</span>
             </div>
             {template && (
                 <label className="ui-choice">
@@ -76,7 +81,8 @@ export default function PermissionMatrix({ grants, onChange, disabled = false, a
 
             <ul className="ui-rows ui-rows-flush ui-perm-groups">
                 {PERMISSION_GROUPS.map(group => {
-                    const held = group.permissions.filter(p => grants[p]).length
+                    const visible = group.permissions.filter(visiblePermission)
+                    const held = visible.filter(p => grants[p]).length
                     const isOpen = open[group.key] ?? held > 0
                     const listId = `${id}-${group.key}`
                     const name = t(groupLabelKey(group.key))
@@ -86,12 +92,12 @@ export default function PermissionMatrix({ grants, onChange, disabled = false, a
                                 <button type="button" className="ui-row-main ui-row-toggle" aria-expanded={isOpen} aria-controls={listId}
                                     onClick={() => setOpen({ ...open, [group.key]: !isOpen })}>
                                     <span className="ui-item-title">{name}<Icon icon={CaretDownIcon} size={16} className="ui-row-caret" /></span>
-                                    <span className="ui-item-detail">{t('roles_group_held').replace('{held}', number(held)).replace('{total}', number(group.permissions.length))}</span>
+                                    <span className="ui-item-detail">{t('roles_group_held').replace('{held}', number(held)).replace('{total}', number(visible.length))}</span>
                                 </button>
                             </div>
                             {/* There while closed, hidden, so the button always names what it opens. */}
                             <ul id={listId} className="ui-perm-rows" aria-label={name} hidden={!isOpen}>
-                                {group.permissions.map(p => {
+                                {visible.map(p => {
                                     const def = PERMISSIONS[p]
                                     const scope = grants[p]
                                     const scopes = def.scopes as readonly Scope[]

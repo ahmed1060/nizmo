@@ -1,4 +1,4 @@
-import { PERMISSIONS, isPermission, isPersonal, isReserved, lessWithoutOf, requiresOf, type Permission, type Scope } from "./catalogue"
+import { PERMISSIONS, isPermission, isPersonal, isReserved, isBuiltInOnly, lessWithoutOf, requiresOf, type Permission, type Scope } from "./catalogue"
 import type { Grants } from "./grants"
 
 /**
@@ -26,7 +26,7 @@ const WIDTH: Record<Scope, number> = { OWN: 1, TEAM: 2, COMPANY: 3 }
 export type GrantInput = { permission: string; scope: string }
 export type GrantsVerdict = { ok: true; grants: Grants } | { ok: false; errors: string[] }
 
-export function normalizeGrants(given: readonly GrantInput[], { needs = true }: { needs?: boolean } = {}): GrantsVerdict {
+export function normalizeGrants(given: readonly GrantInput[], { needs = true, editableOnly = false }: { needs?: boolean; editableOnly?: boolean } = {}): GrantsVerdict {
     const errors: string[] = []
     const grants: Grants = {}
 
@@ -34,6 +34,7 @@ export function normalizeGrants(given: readonly GrantInput[], { needs = true }: 
         if (!isPermission(permission)) { errors.push(`Unknown permission: ${permission}`); continue }
         // Nothing checks it yet: a role holding it would promise access it
         // does not give (catalogue.ts, `reserved`).
+        if (editableOnly && isBuiltInOnly(permission)) { errors.push(`${permission} belongs to built-in roles only`); continue }
         if (isReserved(permission)) { errors.push(`${permission} is not available yet`); continue }
         if (!(PERMISSIONS[permission].scopes as readonly string[]).includes(scope)) {
             errors.push(`${permission} cannot be granted at ${scope} scope`); continue

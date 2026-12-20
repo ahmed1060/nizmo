@@ -18,10 +18,12 @@ export const GET = withStandardHandler(async (req, session) => {
 export const POST = withStandardHandler(async (_req, session, json) => {
     const input = (json ?? {}) as Record<string, unknown>
     if (typeof input.clientId !== "string" || typeof input.from !== "string" || typeof input.to !== "string"
+        || (input.withReceipts !== undefined && typeof input.withReceipts !== "boolean")
+        || (input.view !== undefined && input.view !== "every" && input.view !== "name")
         || typeof input.token !== "string" || !/^[a-f0-9]{64}$/.test(input.token)) {
         return ApiResponse.badRequest("Invalid statement")
     }
     return ApiResponse.success(await issueClientStatement(session.user, {
-        clientId: input.clientId, from: input.from, to: input.to, token: input.token,
+        clientId: input.clientId, from: input.from, to: input.to, token: input.token, withReceipts: input.withReceipts, view: input.view,
     }))
 }, { permission: "charges.set" })

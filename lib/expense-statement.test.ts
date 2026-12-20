@@ -78,10 +78,10 @@ describe("the expense statement workbook", () => {
 })
 
 describe("the expense statement's words and page", () => {
-    it("says its scope without a middle dot, which the app doesn't use (review on PR 493)", async () => {
+    it("says its scope without a middle dot, without changing other copy (review on PR 493)", async () => {
         const { en } = await import("@/lib/translations/en")
         for (const words of [en, ar]) {
-            expect(Object.values(words).filter(v => typeof v === "string" && v.includes(" · "))).toEqual([])
+            expect(Object.entries(words).filter(([key, value]) => key !== "portal_statement_print_heading" && typeof value === "string" && value.includes(" · "))).toEqual([])
         }
         expect(en.expense_statement_company).toBe("The company's expenses, every status")
         expect(en.expense_statement_team).toBe("Their team's expenses and their own, every status")

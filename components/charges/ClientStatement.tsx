@@ -23,7 +23,7 @@ const intl = (locale: string) => (locale === 'ar' ? 'ar-EG' : 'en-GB')
  * By cost name, the same charges added up by what they're called in place
  * of their own table, highest total first, and the receipts under each name.
  */
-export function StatementSheet({ statement, withReceipts, view = 'every' }: { statement: Statement; withReceipts: boolean; view?: StatementView }) {
+export function StatementSheet({ statement, withReceipts, view = 'every', portal = false }: { statement: Statement; withReceipts: boolean; view?: StatementView; portal?: boolean }) {
     const { t, locale } = useLanguage()
     const { client, period, totals, charges } = statement
 
@@ -48,7 +48,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every' }: { st
         ? <a href={`#receipt-${c.receipt.number}`}>{receiptName(c.receipt.number)}</a>
         : t('statement_no_receipt')
     const status = (c: StatementCharge): ReactNode => c.collectedOn
-        ? t('charges_collected_on').replace('{date}', day(c.collectedOn))
+        ? portal ? t('charges_status_collected') : t('charges_collected_on').replace('{date}', day(c.collectedOn))
         : <span className="ui-doc-due">{t('charges_status_due')}</span>
 
     const columns: DocColumn<StatementCharge>[] = [

@@ -27,6 +27,10 @@ vi.setConfig({ testTimeout: 120_000 })
 const NEEDS: [Permission, Permission][] = [
     ["tasks.create", "locations.view"],
     ["cash_accounts.use", "cash_advances.give"],
+    // Client portal round 2 (PR 574): the issued statements list opens only
+    // with company-wide See charges.
+    ["client_statements.approve", "charges.view"],
+    ["client_statements.delete", "charges.view"],
     ["salary.edit", "employees.view"],
     ["dayoff.adjust_credit", "employees.view"],
     // Split since PR 382: adding a bonus or deduction, and undoing one.
@@ -96,7 +100,7 @@ describe("saving a role or a template", () => {
         const templates = stripComments(readFileSync("lib/services/role-template.service.ts", "utf8"))
         expect(roles.match(/normalizeGrants\(/g)).toHaveLength(2)
         expect(roles).not.toContain("needs: false")
-        expect(templates.match(/normalizeGrants\(input\.grants\)/g)).toHaveLength(2)
+        expect(templates.match(/normalizeGrants\(input\.grants, \{ editableOnly: true \}\)/g)).toHaveLength(2)
         // What a template held before, read to compare, isn't a save.
         expect(templates).toContain("normalizeGrants(before.grants, { needs: false })")
     })

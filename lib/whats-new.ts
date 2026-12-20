@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-20",
+        en: "Account statements can be approved before a client sees them: an issued statement waits for approval, then shows in the client portal's new Statements tab, with or without receipts as it was issued. An approval can be undone with a reason, and the latest statement deleted while it isn't approved.",
+        ar: "أصبح لكشف الحساب اعتماد قبل أن يراه العميل: ينتظر الكشف الصادر الاعتماد، ثم يظهر في تبويب كشوف الحساب الجديد في بوابة العملاء، بإيصالات أو بدونها كما صدر. ويمكن إلغاء الاعتماد مع ذكر السبب، وحذف آخر كشف ما دام غير معتمد.",
+    },
+    {
         on: "2026-12-17",
         en: "Recurring fees can now be added for a client on the Costs page's Client expenses tab: the amount, the cost name, how often (once, monthly, every three or six months, or yearly) and the day from 1 to 28. Each one is approved once, then added to the client's account on its day by itself, and can be changed, paused or resumed.",
         ar: "يمكن الآن إضافة أتعاب متكررة على العميل من تبويب مصروفات العملاء في صفحة التكاليف: المبلغ واسم التكلفة والتكرار (مرة واحدة أو شهريًا أو كل ثلاثة أو ستة أشهر أو سنويًا) ويوم الإضافة من ١ إلى ٢٨. ويُعتمد الجدول مرة واحدة، ثم تُضاف كل إضافة إلى حساب العميل تلقائيًا في يومها، ويمكن تعديله أو إيقافه أو استئنافه.",

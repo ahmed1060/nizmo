@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-20",
+        prs: [568],
+        en: "Client portal round 2, step 1: statement approval and the portal's Statements tab. New permissions client_statements.approve (code 122, built-in Admin only, not offered in the role editor, and never to whoever issued the copy) and client_statements.delete (code 123); the migration 20270405000000_client_portal_statements adds the approval columns to IssuedClientStatement, links ClientExpense to its copy (issuedStatementId, backfilled), and gives both permissions to the built-in Admin role. Permission list version 33. Receipts reach the portal through a checked route, never a storage link.",
+        ar: "بوابة العملاء، الجولة الثانية، الخطوة الأولى: اعتماد كشف الحساب وتبويب كشوف الحساب في البوابة. صلاحيتان جديدتان: client_statements.approve (رقم ١٢٢، للمدير المدمج فقط، لا تظهر في محرر الأدوار، ولا يعتمد بها من أصدر الكشف) وclient_statements.delete (رقم ١٢٣)؛ ويضيف ترحيل client_portal_statements أعمدة الاعتماد إلى IssuedClientStatement، ويربط ClientExpense بكشفه (issuedStatementId مع ملء القديم)، ويعطي الصلاحيتين لدور المدير المدمج. إصدار قائمة الصلاحيات ٣٣. وتصل الإيصالات إلى البوابة عبر مسار يتحقق من الصلاحية، لا رابط تخزين مباشر.",
+    },
+    {
         on: "2026-12-17",
         prs: [557],
         en: "Recurring client fees (§7.61), built to the approved mockup: a schedule per client with an amount, cost name, frequency, day 1 to 28 and a start month, approved once by the new permission Approve recurring fees (code 121), then added nightly as a posted client expense row with no expense and the fee charged. A migration (20270401000000_client_fee_schedules) adds ClientFeeSchedule, links each added row to its schedule, lets such a row's expense be 0, and gives the new permission to the built-in Admin and every role holding Approve client expenses company-wide. A new nightly job, Recurring fees, adds what came due. Archiving a client stops its schedules and tells whoever made them.",
