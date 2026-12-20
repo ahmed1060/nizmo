@@ -5135,7 +5135,7 @@ export const ar = {
         portal_statement_heading: "الكشف",
         portal_statement_view: "عرض الكشف",
         portal_statement_download: "تحميل الكشف",
-        portal_statement_print_heading: "كشف {n} · تاريخ الاعتماد {date}",
+        portal_statement_print_heading: "كشف {n}، اعتُمد في {date}",
         portal_statement_issued: "الكشوف الصادرة",
         portal_statement_issued_hint: "يظهر للعميل في البوابة ما اعتُمد منها فقط",
         portal_statement_issue_hint: "لن يظهر الكشف للعميل قبل اعتماده",

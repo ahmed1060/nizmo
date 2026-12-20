@@ -54,7 +54,7 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
         return <div className="ui-row-actions">
             <Button size="sm" onClick={() => onView(row.id)}>{t('portal_statement_view_staff')}</Button>
             {row.canApprove && <Button size="sm" variant="primary" onClick={() => pick(row, 'approve')}>{t(labels.approve)}</Button>}
-            {items.length > 0 && <RowMenu label={`${t('portal_statement_more')} · ${title(row)}`} tooltip={t('portal_statement_more')} items={items} />}
+            {items.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', title(row))} tooltip={t('portal_statement_more')} items={items} />}
         </div>
     }
     const columns: Column<StaffStatementRow>[] = [
@@ -92,7 +92,7 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
     if (data?.data === null || (!enabled && !data?.data)) return null
     const heading = t('portal_statement_issued')
     return (
-        <Card title={heading} subtitle={<>{rows.length.toLocaleString(intl)} · {t('portal_statement_issued_hint')}</>} className="ui-doc-screen-only">
+        <Card title={heading} subtitle={t('portal_statement_issued_hint')} className="ui-doc-screen-only">
             {error ? <Button size="sm" onClick={() => { void mutate() }}>{t('try_again')}</Button> : data
                 ? <DataList caption={heading} columns={columns} rows={rows} rowKey={row => row.id} card={row => (
                     <ListCard title={title(row)}

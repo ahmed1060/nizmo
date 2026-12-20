@@ -5161,7 +5161,7 @@ export const en = {
         portal_statement_heading: "Statement",
         portal_statement_view: "View statement",
         portal_statement_download: "Download statement",
-        portal_statement_print_heading: "Statement {n} · Approval date {date}",
+        portal_statement_print_heading: "Statement {n}, approved on {date}",
         portal_statement_issued: "Issued statements",
         portal_statement_issued_hint: "Only approved statements appear in the client portal.",
         portal_statement_issue_hint: "The client will see the statement once it is approved.",
