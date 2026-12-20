@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { POST } from "@/app/api/account/employee-mobile/route"
+import { withStandardHandler } from "@/lib/api-utils"
+import { ApiResponse } from "@/lib/api-response"
 import { employeeMobileSetupPending, requiredMobileNumber } from "./employee-mobile"
 
 const state = vi.hoisted(() => ({
@@ -32,7 +35,6 @@ describe("employee mobile enrollment", () => {
     })
 
     const save = async (body: unknown) => {
-        const { POST } = await import("@/app/api/account/employee-mobile/route")
         return POST(new Request("http://localhost/api/account/employee-mobile", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
         }))
@@ -47,8 +49,7 @@ describe("employee mobile enrollment", () => {
     })
 
     it("keeps dashboard APIs unavailable until setup completes", async () => {
-        const { withStandardHandler } = await import("@/lib/api-utils")
-        const route = withStandardHandler(async () => new Response("available"))
+        const route = withStandardHandler(async () => ApiResponse.success({ available: true }))
         const blocked = await route(new Request("http://localhost/api/employee-test"))
         expect(blocked.status).toBe(403)
         expect((await blocked.json()).code).toBe("EMPLOYEE_MOBILE_SETUP_REQUIRED")
