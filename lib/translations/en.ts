@@ -4799,6 +4799,7 @@ export const en = {
         cmsg_used_nizmo: "The company uses Nizmo's message for {message} again.",
         // The update email's switch on the Client portal tab (CLIENT_PORTAL_PLAN.md §4.4, PR 350).
         cmsg_emails_title: "Client notification email",
+        cmsg_emails_hint: "Each of the client's people who has set a password gets an email when the office updates their tax position, at most one a day, and when a statement of theirs is approved. No amounts. Each of them can turn these emails off in the portal.",
         cmsg_emails_label: "Email the client's people",
         cmsg_emails_on: "On",
         cmsg_emails_off: "Off",
@@ -4934,7 +4935,7 @@ export const en = {
         tax_upload_saved_none: "Tax position updated: no open claims.",
         tax_email_off: "No email was sent: client notification email is off.",
         tax_email_today: "No email was sent: the client's people were already emailed today.",
-        tax_email_nobody: "No email was sent: no eligible recipients.",
+        tax_email_nobody: "No email was sent: none of the client's people has set a password and kept notification emails on.",
         tax_upload_confirm_title: "Is this this client's file?",
         tax_upload_confirm_named: "The file names {company}, and this client is {client}.",
         tax_upload_confirm_unnamed: "The file names no company, and this client is {client}.",

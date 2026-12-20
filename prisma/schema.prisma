@@ -850,9 +850,27 @@ model Task {
   @@index([comments(ops: JsonbPathOps)], type: Gin)
 }
 
-// A notification belongs to one User, SuperAdmin or ClientAccount. The
-// migration enforces exactly one non-null recipient. Staff and portal queries
-// use their own recipient columns, including when marking a notice read.
+// A notification is addressed to exactly one recipient: a company User, a
+// platform SuperAdmin, or one of a client's people in the portal (a
+// ClientAccount, PR 569). Those live in separate tables with independent UUID
+// spaces, so the recipient is polymorphic: one of the three FK columns is set
+// and the others are null.
+//
+// Why this exists: this model used to hang off User alone with a NOT NULL
+// userId. CompanyService.checkSubscriptions() has always collected its
+// recipients from the SuperAdmin table, so every insert it attempted violated
+// Notification_userId_fkey, and the Super Admin bell could not have shown one.
+//
+// "Exactly one is set" is enforced by a CHECK constraint
+// (Notification_recipient_exactly_one, num_nonnulls(...) = 1), which Prisma
+// has no syntax for: see the polymorphic_notification_recipient and
+// client_portal_notifications migrations. Don't assume the schema file tells
+// the whole story for this table.
+//
+// Staff readers match a recipient with `OR: [{ userId: id }, { superAdminId: id }]`
+// rather than branching on role: the role on a session is not a reliable
+// discriminator, as a User row can carry role 'SUPER_ADMIN'. The portal reads
+// and marks read by clientAccountId alone.
 model Notification {
   id            String      @id @default(uuid())
   userId        String?

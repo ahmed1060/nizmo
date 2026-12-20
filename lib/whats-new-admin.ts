@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-20",
+        prs: [569],
+        en: "Client portal round 2, step 2: notifications for a client's people. Notification gets a third recipient, clientAccountId, and Notification_recipient_exactly_one now counts three columns; ClientAccount gets emailNotifications (on by default). Migration 20270406000000_client_portal_notifications. Approving a statement writes one CLIENT_STATEMENT_APPROVED notice per activated account and emails those who kept emails on, while the company's taxUpdateEmails switch is on; undoing the approval deletes the notices. The tax update email now skips people who turned emails off.",
+        ar: "بوابة العملاء، الجولة الثانية، الخطوة الثانية: تنبيهات أشخاص العميل. أصبح للتنبيه مستلم ثالث هو clientAccountId، ويعدّ قيد Notification_recipient_exactly_one الآن ثلاثة أعمدة؛ وأُضيف إلى ClientAccount العمود emailNotifications (مفعّل افتراضيًا). ترحيل client_portal_notifications. واعتماد الكشف يكتب تنبيه CLIENT_STATEMENT_APPROVED لكل حساب مفعّل، ويرسل بريدًا لمن أبقى البريد مفعّلًا ما دام مفتاح taxUpdateEmails للشركة مفعّلًا؛ وإلغاء الاعتماد يحذف التنبيهات. وبريد تحديث الموقف الضريبي لم يعد يصل لمن أوقف البريد.",
+    },
+    {
+        on: "2026-12-20",
         prs: [568],
         en: "Client portal round 2, step 1: statement approval and the portal's Statements tab. New permissions client_statements.approve (code 122, built-in Admin only, not offered in the role editor, and never to whoever issued the copy) and client_statements.delete (code 123); the migration 20270405000000_client_portal_statements adds the approval columns to IssuedClientStatement, links ClientExpense to its copy (issuedStatementId, backfilled), and gives both permissions to the built-in Admin role. Permission list version 33. Receipts reach the portal through a checked route, never a storage link.",
         ar: "بوابة العملاء، الجولة الثانية، الخطوة الأولى: اعتماد كشف الحساب وتبويب كشوف الحساب في البوابة. صلاحيتان جديدتان: client_statements.approve (رقم ١٢٢، للمدير المدمج فقط، لا تظهر في محرر الأدوار، ولا يعتمد بها من أصدر الكشف) وclient_statements.delete (رقم ١٢٣)؛ ويضيف ترحيل client_portal_statements أعمدة الاعتماد إلى IssuedClientStatement، ويربط ClientExpense بكشفه (issuedStatementId مع ملء القديم)، ويعطي الصلاحيتين لدور المدير المدمج. إصدار قائمة الصلاحيات ٣٣. وتصل الإيصالات إلى البوابة عبر مسار يتحقق من الصلاحية، لا رابط تخزين مباشر.",

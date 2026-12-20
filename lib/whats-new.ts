@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-20",
+        en: "The client portal now has a bell. When a statement is approved, each of the client's people sees it there and gets an email, in their own language. Each of them can turn these emails off from Notification settings in their account menu. The office's switch for client emails, now called Client notification email, covers both the tax position update and approved statements.",
+        ar: "أصبح في بوابة العملاء جرس للتنبيهات. عند اعتماد كشف حساب يراه كل شخص من العميل فيه ويصله بريد بلغته. ويمكن لكل منهم إيقاف هذا البريد من «إعدادات التنبيهات» في قائمة حسابه. ومفتاح المكتب لبريد العملاء، واسمه الآن «بريد تنبيهات العملاء»، يشمل تحديث الموقف الضريبي واعتماد كشوف الحساب.",
+    },
+    {
+        on: "2026-12-20",
         en: "Account statements can be approved before a client sees them: an issued statement waits for approval, then shows in the client portal's new Statements tab, with or without receipts as it was issued. An approval can be undone with a reason, and the latest statement deleted while it isn't approved.",
         ar: "أصبح لكشف الحساب اعتماد قبل أن يراه العميل: ينتظر الكشف الصادر الاعتماد، ثم يظهر في تبويب كشوف الحساب الجديد في بوابة العملاء، بإيصالات أو بدونها كما صدر. ويمكن إلغاء الاعتماد مع ذكر السبب، وحذف آخر كشف ما دام غير معتمد.",
     },

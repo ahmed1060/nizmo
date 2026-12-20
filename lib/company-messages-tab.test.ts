@@ -424,7 +424,7 @@ describe("the update email's card (§4.4, step 11a; PR 350)", () => {
 
     it("in words for both languages, Arabic neutral", () => {
         const keys = Object.keys(en).filter(k => k.startsWith("cmsg_emails_"))
-        expect(keys.sort()).toEqual(["cmsg_emails_label", "cmsg_emails_load_failed", "cmsg_emails_off", "cmsg_emails_on", "cmsg_emails_title"])
+        expect(keys.sort()).toEqual(["cmsg_emails_hint", "cmsg_emails_label", "cmsg_emails_load_failed", "cmsg_emails_off", "cmsg_emails_on", "cmsg_emails_title"])
         for (const key of keys) {
             expect((ar as Record<string, string>)[key], key).toBeTruthy()
             expect((ar as Record<string, string>)[key], key).not.toMatch(/(أنت|أنتِ|قم |اضغط|ادخل)/)

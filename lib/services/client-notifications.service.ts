@@ -9,6 +9,7 @@ import { en } from "@/lib/translations/en"
 import { button, coloursOf, escape, framed, oneLine, paragraph } from "@/lib/office-email"
 import { sendOfficeEmail } from "@/lib/email"
 import { defaultBrandColour } from "@/lib/page-brand-colour"
+import { nameIn } from "@/lib/names"
 
 export type ClientNoticeViewer = { id: string; clientId?: string | null; companyId?: string | null }
 
@@ -116,14 +117,15 @@ export async function sendStatementApprovalEmails(delivery: StatementNoticeDeliv
             where: {
                 id: { in: ids.slice(i, i + 5) }, clientId, companyId, activatedAt: { not: null }, emailNotifications: true,
             },
-            select: CLIENT_SESSION,
+            // The company's Arabic name too, for those who read Arabic.
+            select: { ...CLIENT_SESSION, company: { select: { ...CLIENT_SESSION.company.select, nameAr: true } } },
         })
         const batch = people.filter(account => clientPortalOpen(account))
         const sending = Promise.allSettled(batch.map(person => {
             const language = person.language === "en" ? "en" : "ar"
             const words = language === "ar" ? ar : en
             const subject = renderNotice(text, key => words[key], noticeDate(language), undefined, noticeNumber(language))
-            const office = oneLine(person.company.name)
+            const office = oneLine(nameIn(language, { en: person.company.name, ar: person.company.nameAr }))
             const colours = coloursOf(brand)
             const sentBy = words.client_statement_email_sent_by.replace("{office}", () => office)
             return sendOfficeEmail({

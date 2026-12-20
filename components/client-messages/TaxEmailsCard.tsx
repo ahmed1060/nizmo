@@ -55,6 +55,7 @@ export default function TaxEmailsCard({ companyId, superAdmin }: { companyId: st
                 <ul className="ui-rows ui-rows-flush ui-cmsg-emails" aria-label={t('cmsg_emails_title')}>
                     <Row
                         title={t('cmsg_emails_label')}
+                        detail={t('cmsg_emails_hint')}
                         end={<>
                             <StatusBadge tone={on ? 'good' : 'neutral'}>{t(on ? 'cmsg_emails_on' : 'cmsg_emails_off')}</StatusBadge>
                             {on
