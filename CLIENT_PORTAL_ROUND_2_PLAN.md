@@ -491,6 +491,8 @@ own yes.
    staff-preview branch and is fifth in the merge order.
 6. **Mobile number for every employee:** the sign-in screen, the label on
    the profile and the client's page.
+   [PR #573](https://github.com/ahmed1060/nizmo/pull/573) targets the
+   client two-factor branch and is sixth in the merge order.
 
 Each PR updates `CLIENT_PORTAL_PLAN.md` §13 (Later) when it implements
 a feature listed there.
