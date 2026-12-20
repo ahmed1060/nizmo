@@ -371,11 +371,9 @@ describe("the update email's card (§4.4, step 11a; PR 350)", () => {
             const list = between(html, `<ul class="ui-rows ui-rows-flush ui-cmsg-emails" aria-label="${words.cmsg_emails_title}"`, "</ul>")
             expect(list.split("<li")).toHaveLength(2)
             expect(list).toContain(esc(words.cmsg_emails_label))
-            expect(list).toContain(esc(words.cmsg_emails_hint))
         }
-        expect(ar.cmsg_emails_title).toBe("بريد عند تحديث الموقف الضريبي")
-        expect(ar.cmsg_emails_hint).toBe("بعد كل رفع لملف البوابة، يصل لكل شخص من العميل له كلمة مرور بريد واحد: أن المكتب حدّث الموقف الضريبي، وتاريخ الأرقام، ورابط الدخول. بدون مبالغ، وبحد أقصى بريد واحد في اليوم لكل عميل.")
-        expect(en.cmsg_emails_title).toBe("Email when the tax position is updated")
+        expect(ar.cmsg_emails_title).toBe("بريد تنبيهات العملاء")
+        expect(en.cmsg_emails_title).toBe("Client notification email")
     })
 
     it("off: says Off, with Turn on; on: says On, with Turn off, as the company's other switches", async () => {

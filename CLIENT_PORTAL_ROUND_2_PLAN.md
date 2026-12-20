@@ -278,12 +278,20 @@ owner's (2026-12-18).
 - No email during a preview, or because staff opened the portal.
 - A person can turn email off for themselves on their account page; the
   bell stays on, and security alerts always go by email (Decision 10).
+  The account menu opens `إعدادات التنبيهات`. The switch is
+  `بريد التنبيهات`, with the text «يمكنك إيقاف رسائل التنبيهات. ستظل
+  التنبيهات متاحة في البوابة، وستستمر رسائل الأمان في الوصول إلى بريدك
+  الإلكتروني.»
+- The statement email uses the approved alert text, the existing office
+  mail template, and `تسجيل الدخول`.
 - No phone push: push reaches only the staff check-in app today.
 
 ### Data and permissions
 
-- `Notification`: a third recipient column `clientAccountId`, and the CHECK
-  updated so exactly one of the three is set.
+- `Notification`: a third recipient column `clientAccountId` and a
+  validated CHECK requiring exactly one of the three recipients. The
+  migration also works on databases where the earlier CHECK was absent.
+  An invalid existing row stops the migration for review.
 - `ClientAccount.emailNotifications Boolean @default(true)`.
 - The company setting for the tax update email becomes
   `بريد تنبيهات العملاء` and covers the urgent events, except security
@@ -453,7 +461,8 @@ own yes.
    and is first in the merge order. It is open for review.
 2. **Client notifications:** the portal bell, urgent email, and the first
    event: a statement approved. Columns on `Notification` and
-   `ClientAccount`.
+   `ClientAccount`. [PR #569](https://github.com/ahmed1060/nizmo/pull/569)
+   targets the statements branch and is second in the merge order.
 3. **Documents:** show/hide on sections, `records.share`, the documents tab,
    protected document downloads using the shared file logic from step 1,
    and document notifications. Columns on `RecordSection`.
@@ -493,6 +502,12 @@ two-factor and see-it-as-the-client are listed today.
 
 ## Change log
 
+- Implemented step 2 on the notifications branch above PR #568. The
+  portal bell and email preferences now support statement approvals.
+  The existing tax update email respects the personal preference.
+- Confirmed the portal notification settings and the approval email copy.
+  Confirmed that the recipient migration validates existing records and
+  stops on invalid data.
 - Implemented step 1 in the statements branch for owner review. Added the
   additive migration and tests for portal visibility, receipts, approval
   and the collected-expense deletion rule.
@@ -506,3 +521,4 @@ two-factor and see-it-as-the-client are listed today.
   No code yet.
 - **2026-12-20:** Step 1 (PR 568) reviewed before merging and carried with its fixes in a PR of its own: no " · " in the issued statements card, its row menu or the portal's print heading; What's new entries for everyone and for the Super Admin; the permission list's version raised to 33 for the two statement permissions; and the roles database test taught both the statement permissions and Approve client fees (§7.61 of LATER_CHANGES_PLAN.md), which it did not know on main either.
 - **2026-12-20:** Codex's review of PR 574: a statement issued before its issuer was kept, whose issue event the audit log has since pruned, can't be approved by anyone ("its issuer is no longer known"), since an unknown issuer isn't proof the approver is someone else; it can be deleted, if it's the latest, and issued again. Approve and Delete statements now need company-wide See charges, as the list they act on does, so the role editor asks for it first.
+- **2026-12-20:** Step 2 (PR 569) reviewed before merging and carried with its fixes in a PR of its own: What's new entries for everyone and for the Super Admin; the statement email names the office in its reader's language; the company's Client notification email switch explains again what it sends, now both emails; the roles database test knows the new notification column. Also the "nobody to email" toast says why, and the schema's note on a notification's recipient covers the third kind.

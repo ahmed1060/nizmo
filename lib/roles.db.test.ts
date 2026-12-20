@@ -259,6 +259,9 @@ const CLIENT_FEE_PERMISSION = "20270401000000_client_fee_schedules"
 // Approve and Delete statements, for the built-in Admin (CLIENT_PORTAL_ROUND_2_PLAN.md §2).
 // Its role part only, as above.
 const STATEMENT_PERMISSIONS = "20270405000000_client_portal_statements"
+// A notification may go to a client's person too (PR 569): the column the
+// notices written here are read back with.
+const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 const fromWith = (name: string, start: string) => sql(name).slice(sql(name).indexOf(start))
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
@@ -372,6 +375,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(CASH_ACCOUNT_PERMISSIONS))
         await db.query(fromWith(CLIENT_FEE_PERMISSION, "WITH approving AS").split("UPDATE \"RoleTemplate\"")[0])
         await db.query(fromWith(STATEMENT_PERMISSIONS, "WITH granted AS"))
+        await db.query(sql(CLIENT_NOTIFICATIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

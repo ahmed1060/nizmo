@@ -840,7 +840,7 @@ describe("the screens that are drawn again", () => {
     })
 
     it("the bell", () => {
-        expect(read("components/NotificationBell.tsx")).toContain("useLive('notices', () => { void mutate() })")
+        expect(read("components/NotificationBell.tsx")).toContain("useLive(portal ? [] : 'notices', () => { void mutate() })")
     })
 
     // Part 2: the page keeps its tab, filters, search and dialogs, as a

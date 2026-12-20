@@ -850,32 +850,32 @@ model Task {
   @@index([comments(ops: JsonbPathOps)], type: Gin)
 }
 
-// A notification is addressed to exactly one recipient, and a recipient is
-// either a company User or a platform SuperAdmin. Those live in two separate
-// tables with independent UUID spaces, so the recipient is polymorphic: one of
-// the two FK columns is set and the other is null.
+// A notification is addressed to exactly one recipient: a company User, a
+// platform SuperAdmin, or one of a client's people in the portal (a
+// ClientAccount, PR 569). Those live in separate tables with independent UUID
+// spaces, so the recipient is polymorphic: one of the three FK columns is set
+// and the others are null.
 //
 // Why this exists: this model used to hang off User alone with a NOT NULL
 // userId. CompanyService.checkSubscriptions() has always collected its
 // recipients from the SuperAdmin table, so every insert it attempted violated
-// Notification_userId_fkey — no SUBSCRIPTION_EXPIRY notification had ever been
-// written, and the Super Admin bell could not have shown one even in principle.
+// Notification_userId_fkey, and the Super Admin bell could not have shown one.
 //
-// "Exactly one of the two is set" is enforced by a CHECK constraint
-// (Notification_recipient_exactly_one, num_nonnulls(...) = 1) rather than
-// anything expressible here — Prisma has no syntax for it, so it lives in the
-// polymorphic_notification_recipient migration. Don't assume the schema file
-// tells the whole story for this table.
+// "Exactly one is set" is enforced by a CHECK constraint
+// (Notification_recipient_exactly_one, num_nonnulls(...) = 1), which Prisma
+// has no syntax for: see the polymorphic_notification_recipient and
+// client_portal_notifications migrations. Don't assume the schema file tells
+// the whole story for this table.
 //
-// Readers should match a recipient with `OR: [{ userId: id }, { superAdminId: id }]`
-// rather than branching on role. An id can only ever satisfy one of the two, and
-// the role on a session is not a reliable discriminator: the codebase also
-// supports a User row carrying role 'SUPER_ADMIN', whose notifications belong
-// under userId.
+// Staff readers match a recipient with `OR: [{ userId: id }, { superAdminId: id }]`
+// rather than branching on role: the role on a session is not a reliable
+// discriminator, as a User row can carry role 'SUPER_ADMIN'. The portal reads
+// and marks read by clientAccountId alone.
 model Notification {
   id            String      @id @default(uuid())
   userId        String?
   superAdminId  String?
+  clientAccountId String?
   type          String
   /// The English text, as written. Kept for rows written before messageKey,
   /// and for anything that reads the text itself.
@@ -899,6 +899,9 @@ model Notification {
   user          User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
   superAdmin    SuperAdmin? @relation(fields: [superAdminId], references: [id], onDelete: Cascade)
 
+  clientAccount ClientAccount? @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
+
+  @@index([clientAccountId, read])
   @@index([userId])
   @@index([read])
   @@index([createdAt])
@@ -3909,6 +3912,8 @@ model ClientAccount {
   /// one of the company's people: their name alone is kept.
   addedById      String?
   addedByName    String?
+  emailNotifications Boolean @default(true)
+  notifications Notification[]
   /// Raised to end its open sessions, as a person's is.
   sessionVersion Int       @default(0)
   /// The session its password was last changed from, kept while the change

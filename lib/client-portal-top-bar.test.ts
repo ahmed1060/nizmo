@@ -192,11 +192,11 @@ describe("the top bar", () => {
         expect(html).not.toContain("ui-account-menu")
     })
 
-    it("has none of the company's app: no menu button, bell, company picker or search", async () => {
+    it("has no staff menu button, company picker or search", async () => {
         const html = await bar()
         for (const part of ["ui-topbar-menu", "ui-topbar-mark", "ui-topbar-count", "ui-company-picker", 'type="search"', en.notifications, en.open_menu]) expect(html, part).not.toContain(part)
         const src = stripComments(readFileSync("components/portal/PortalTopBar.tsx", "utf8"))
-        for (const part of ["NotificationBell", "CompanyPicker", "ThemeToggleButton", "/dashboard"]) expect(src, part).not.toContain(part)
+        for (const part of ["CompanyPicker", "ThemeToggleButton", "/dashboard"]) expect(src, part).not.toContain(part)
     })
 })
 
@@ -219,6 +219,12 @@ describe("the account menu", () => {
             const words = locale === "ar" ? ar : en
             expect(html, locale).toMatch(new RegExp(`<div class="ui-menu-rule"></div><button type="button" class="ui-menu-item" aria-busy="false"><svg[^>]*>[\\s\\S]*?</svg>${words.sign_out}</button></div>$`))
         }
+    })
+
+    it("links to notification settings when enabled", async () => {
+        const html = await menu({ notificationsEnabled: true }, "ar")
+        expect(html).toContain('href="/portal/notification-preferences"')
+        expect(html).toContain("إعدادات التنبيهات")
     })
 
     it("shows Sign out busy while it signs out, and it can't be pressed again", async () => {
