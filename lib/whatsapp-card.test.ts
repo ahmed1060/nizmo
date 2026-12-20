@@ -10,7 +10,7 @@ import { profileAccess } from "@/lib/profile-access"
 import type { Module } from "@/lib/features/bundles"
 
 /**
- * A person's WhatsApp number, for their clients (CLIENT_PORTAL_PLAN.md §7,
+ * A person's Mobile phone number, for their clients (CLIENT_PORTAL_PLAN.md §7,
  * §12 step 9a; DESIGN.md §5.5; PR 340), as the owner's mockup draws it: a
  * card of its own on their profile's form, Contacting clients, with its own
  * Save, where the company's package has the client portal.
@@ -41,9 +41,9 @@ describe("the card, Contacting clients", () => {
         expect(await card()).toContain('<h2 class="ui-card-title">التواصل مع العملاء</h2>')
     })
 
-    it("has one field, WhatsApp number, left to right in either language, with its hint under it", async () => {
+    it("has one field, Mobile phone number, left to right in either language, with its hint under it", async () => {
         const html = await card()
-        const label = html.match(/<label for="([^"]+)" class="ui-label">WhatsApp number<\/label>/)
+        const label = html.match(/<label for="([^"]+)" class="ui-label">Mobile phone number<\/label>/)
         expect(label).not.toBeNull()
         const input = html.match(/<input [^>]*>/)?.[0] ?? ""
         expect(input).toContain(`id="${label![1]}"`)
@@ -60,7 +60,7 @@ describe("the card, Contacting clients", () => {
         expect(input).toContain(`aria-describedby="${hint![1]}"`)
         state.locale = "ar"
         const arabic = await card()
-        expect(arabic).toContain(">رقم واتساب</label>")
+        expect(arabic).toContain(">رقم الهاتف المحمول</label>")
         expect(arabic.match(/<input [^>]*>/)?.[0]).toContain('dir="ltr"')
     })
 
@@ -68,10 +68,10 @@ describe("the card, Contacting clients", () => {
         expect((await card(null)).match(/<input [^>]*>/)?.[0]).toContain('value=""')
     })
 
-    it("says, under the field, who writes to it, the clients they answer for, and what happens without one", async () => {
+    it("says, under the field, who writes to it, the clients they answer for, when the portal is enabled", async () => {
         const html = await card()
         const note = html.match(/<div class="ui-whatsapp-note">(.*?)<\/div>/)?.[1] ?? ""
-        expect(note).toBe(`<p>${esc(en.profile_whatsapp_note)}</p><p class="ui-whatsapp-note-clients"><bdi>Al Noor</bdi>, <bdi>Delta Foods</bdi></p><p class="ui-whatsapp-note-none">${esc(en.profile_whatsapp_none)}</p>`)
+        expect(note).toBe(`<p>${esc(en.profile_whatsapp_note)}</p><p class="ui-whatsapp-note-clients"><bdi>Al Noor</bdi>, <bdi>Delta Foods</bdi></p>`)
         expect(html.indexOf("ui-whatsapp-note")).toBeGreaterThan(html.indexOf("<input"))
         state.locale = "ar"
         expect(await card()).toContain('<p class="ui-whatsapp-note-clients"><bdi>Al Noor</bdi>، <bdi>Delta Foods</bdi></p>')
@@ -79,7 +79,7 @@ describe("the card, Contacting clients", () => {
 
     it("says so where it's no client's responsible accountant yet (PR 343)", async () => {
         const note = (await card("+201001234567", [])).match(/<div class="ui-whatsapp-note">(.*?)<\/div>/)?.[1] ?? ""
-        expect(note).toBe(`<p>${esc(en.profile_whatsapp_no_clients)}</p><p class="ui-whatsapp-note-none">${esc(en.profile_whatsapp_none)}</p>`)
+        expect(note).toBe(`<p>${esc(en.profile_whatsapp_no_clients)}</p>`)
     })
 
     it("has its own Save, under the note", async () => {
@@ -123,7 +123,7 @@ describe("on the profile", () => {
     const access = (viewer: Viewer, person: { id: string; role: string }, has: (module: Module) => boolean = everything) =>
         profileAccess({ can: permissionsOf(viewer).can, viewer, person, has })
 
-    it("is on one's own and for whoever may edit theirs, where the package has the client portal", () => {
+    it("is on one's own and for whoever may edit theirs, regardless of portal access", () => {
         expect(access(EMPLOYEE, { id: "emp", role: "EMPLOYEE" }).whatsapp).toBe(true)
         expect(access(ADMIN, { id: "p1", role: "EMPLOYEE" }).whatsapp).toBe(true)
         expect(access(ADMIN, { id: "admin", role: "ADMIN" }).whatsapp).toBe(true)
@@ -131,9 +131,9 @@ describe("on the profile", () => {
         // Not for whoever may only see them, nor a company's Admin on another Admin's (§4.2, rule 7).
         expect(access(EMPLOYEE, { id: "p1", role: "EMPLOYEE" }).whatsapp).toBe(false)
         expect(access(ADMIN, { id: "p2", role: "ADMIN" }).whatsapp).toBe(false)
-        // Nor where the package hasn't the client portal.
-        expect(access(EMPLOYEE, { id: "emp", role: "EMPLOYEE" }, without("TAX_POSITION")).whatsapp).toBe(false)
-        expect(access(ADMIN, { id: "p1", role: "EMPLOYEE" }, without("TAX_POSITION")).whatsapp).toBe(false)
+        // The mobile field remains available without the client portal.
+        expect(access(EMPLOYEE, { id: "emp", role: "EMPLOYEE" }, without("TAX_POSITION")).whatsapp).toBe(true)
+        expect(access(ADMIN, { id: "p1", role: "EMPLOYEE" }, without("TAX_POSITION")).whatsapp).toBe(true)
     })
 
     it("is never on a Super Admin's, who answers for no client, nor before their role is known", () => {
@@ -146,18 +146,17 @@ describe("on the profile", () => {
         expect(FORM).toMatch(/\{access\.whatsapp && <WhatsAppCard userId=\{userId\} saved=\{whatsappNumber\} clients=\{accountantFor\} \/>\}/)
         expect(FORM.indexOf("<WhatsAppCard")).toBeGreaterThan(FORM.indexOf("cancelHref={`/dashboard/employees/${userId}?mode=view`}"))
         expect(FORM).toContain("setWhatsappNumber(employee.whatsappNumber ?? null)")
-        expect(FORM).toContain("setAccountantFor(employee.accountantFor ?? [])")
+        expect(FORM).toContain("setAccountantFor(employee.accountantFor ?? null)")
     })
 
     it("names the clients they answer for to whoever sees the card, where the package has the client portal (PR 343)", () => {
-        expect(USERS).toContain(`const answers = (userId === session.user.id || can(session.user, "employees.edit")) && sessionHasModule(session, "TAX_POSITION")`)
+        expect(USERS).toContain(`const answers = mayEditNumber && !!user.companyId && await companyHasModule(user.companyId, "TAX_POSITION")`)
         expect(USERS).toContain("...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {})")
     })
 
     it("is read with the person, and its refusals answered with their codes", () => {
         expect(USERS).toMatch(/whatsappNumber: true/)
         expect(USERS).toContain(`if (error.message === 'WHATSAPP_NUMBER_INVALID') return ApiResponse.refused(400, WHATSAPP_NUMBER_INVALID, 'WHATSAPP_NUMBER_INVALID')`)
-        expect(USERS).toContain(`if (error.message === 'NOT_IN_PACKAGE') return ApiResponse.refused(403, WHATSAPP_NOT_IN_PACKAGE, 'NOT_IN_PACKAGE')`)
     })
 })
 
@@ -171,9 +170,9 @@ describe("its words", () => {
         }
         expect(en.profile_whatsapp_title).toBe("Contacting clients")
         expect(ar.profile_whatsapp_title).toBe("التواصل مع العملاء")
-        expect(en.profile_whatsapp_label).toBe("WhatsApp number")
-        expect(ar.profile_whatsapp_label).toBe("رقم واتساب")
-        expect(ar.profile_whatsapp_hint).toBe("رقم مصري يبدأ بـ01، أو برمز الدولة (+). يمكن تركه فارغًا.")
+        expect(en.profile_whatsapp_label).toBe("Mobile phone number")
+        expect(ar.profile_whatsapp_label).toBe("رقم الهاتف المحمول")
+        expect(ar.profile_whatsapp_hint).toBe("رقم مصري يبدأ بـ01، أو برمز الدولة (+).")
         // Followed by the clients, as the mockup has it (PR 343).
         expect(en.profile_whatsapp_note).toBe("The people of the clients this account is the responsible accountant for write to this number:")
         expect(ar.profile_whatsapp_note).toBe("على هذا الرقم يكتب أشخاص العملاء الذين يكون هذا الحساب محاسبهم المسؤول:")

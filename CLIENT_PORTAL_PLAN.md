@@ -965,6 +965,10 @@ owner's mockup draws it:
 
 ## 7. Contacting the accountant (Decided, 2026-11-17: WhatsApp)
 
+The employee mobile-number requirement is implemented in Round 2 §6.
+It uses the same profile field as WhatsApp. The client contact button
+continues to read the responsible accountant’s number from their profile.
+
 - Each client gets a **responsible accountant**: one of the company's
   people, picked on the client's page with `clients.manage`. The client
   sees their name.
@@ -978,8 +982,7 @@ owner's mockup draws it:
   - Who may be picked: one of the client's company's people whose
     contract hasn't ended (not `ARCHIVED` or `DELETED`). The server
     refuses anyone else, an archived client, and a company whose package
-    hasn't the client portal (`NOT_IN_PACKAGE`), as the WhatsApp number
-    is refused.
+    hasn't the client portal (`NOT_IN_PACKAGE`).
   - Whose contract ends stays picked, and the client's people can't
     write to them until another is: the section says so, with the way to
     fix it. A person deleted outright is no one's (`ON DELETE SET
@@ -992,9 +995,9 @@ owner's mockup draws it:
     for, an archived client left out.
 - **The accountant's own number** (Decided, 2026-11-17): the person who
   answers for the client is the one written to. Each of the company's
-  people can have a WhatsApp number on their profile, set by them or by
-  whoever can edit their profile, with a hint that the clients they're
-  responsible for can write to it.
+  people must have a mobile number on their profile, set by them or by
+  whoever can edit their profile. When the company has the portal, people
+  at clients they are responsible for use that number on WhatsApp.
   - It's typed as an Egyptian mobile (01…) or with its country code
     (+…), and kept with its country code.
   - **As built (#340):** `User.whatsappNumber`, kept as "+201001234567",
@@ -1003,12 +1006,10 @@ owner's mockup draws it:
     012 or 015, or any number with its country code (+, or 00), 8 to 15
     digits; spaces, dashes, dots, brackets and Arabic digits are taken as
     typed. Saved with the profile's own save (`PUT /api/users`), so the
-    same people may change it and it's in the audit log as a profile
-    change; empty takes it away. The server refuses it where the
-    company's package hasn't the client portal (`NOT_IN_PACKAGE`), and on
-    a Super Admin's, who answers for no client. On the profile's form, a
-    card of its own, Contacting clients, with its own Save
-    (`components/profile/WhatsAppCard.tsx`).
+    same people may change it and the audit log records the change.
+    The employee number is required and cannot be cleared. It is available
+    across companies. The Super Admin profile is separate. The employee
+    profile has a card with its own Save (`components/profile/WhatsAppCard.tsx`).
 - **Contact the accountant** opens a dialog (`DESIGN.md` §5.5, Contact
   on WhatsApp): the accountant, and a message ready to send, which can be
   changed. Open WhatsApp opens `https://wa.me/<number>?text=<message>` in

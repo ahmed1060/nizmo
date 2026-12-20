@@ -1,3 +1,4 @@
+import { requiredMobileNumber } from '@/lib/employee-mobile'
 import type { TranslationKey } from '@/lib/translations'
 import { inPageOrder, mistakeKey, newNameErrors } from '@/lib/names/name-fields'
 import { sentenceOf } from '@/lib/server-sentence'
@@ -22,7 +23,7 @@ export const PASSWORD_MAX = 72
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Its fields in the order they're in, for the first one wrong to take the focus. */
-export const FIELDS = ['firstName', 'firstNameAr', 'lastName', 'lastNameAr', 'email', 'password', 'companyId', 'salary', 'dayOffCredit'] as const
+export const FIELDS = ['firstName', 'firstNameAr', 'lastName', 'lastNameAr', 'email', 'whatsappNumber', 'password', 'companyId', 'salary', 'dayOffCredit'] as const
 export type NewEmployeeField = (typeof FIELDS)[number]
 
 /** Its fields in the order the page shows them: each name's in the page's language first (PR 402). */
@@ -49,6 +50,7 @@ export function newEmployeeErrors(typed: {
     lastName: string
     lastNameAr: string
     email: string
+    whatsappNumber: string
     password: string
     /** The Super Admin says which company; anyone else adds to their own. */
     company: { needed: boolean; id: string }
@@ -74,6 +76,8 @@ export function newEmployeeErrors(typed: {
     if (last.en) errors.lastName = mistakeKey(last.en, 'en')
     if (last.ar) errors.lastNameAr = mistakeKey(last.ar, 'ar')
     if (!EMAIL.test(typed.email.trim())) errors.email = 'emp_new_email_invalid'
+    const mobile = requiredMobileNumber(typed.whatsappNumber)
+    if (!mobile.ok) errors.whatsappNumber = mobile.code === 'WHATSAPP_NUMBER_REQUIRED' ? 'employee_mobile_required' : 'profile_whatsapp_invalid'
     if (typed.password.length < PASSWORD_MIN) errors.password = 'emp_new_password_short'
     if (typed.company.needed && !typed.company.id) errors.companyId = 'emp_new_company_required'
     if (typed.salary?.shown && (typed.unreadable?.includes('salary') || !zeroOrMore(typed.salary.text))) errors.salary = 'emp_new_salary_invalid'
@@ -95,11 +99,13 @@ function zeroOrMore(text: string): boolean {
  * form, or not at all ("Username already in use" was never what the server
  * says). Anything else is said above the buttons.
  */
-export function refusedField(body: { error?: string; details?: Record<string, unknown> } | null): { field: NewEmployeeField; key: TranslationKey } | null {
+export function refusedField(body: { error?: string; code?: string; details?: Record<string, unknown> } | null): { field: NewEmployeeField; key: TranslationKey } | null {
     if (!body) return null
     // As the route wrote it, whatever the page's language (LATER_CHANGES_PLAN.md §7.29, step 2).
     if (sentenceOf(body) === 'User already exists') return { field: 'email', key: 'emp_new_email_taken' }
     const details = body.details ?? {}
+    if (body.code === 'WHATSAPP_NUMBER_INVALID') return { field: 'whatsappNumber', key: 'profile_whatsapp_invalid' }
+    if (body.code === 'WHATSAPP_NUMBER_REQUIRED' || details.whatsappNumber) return { field: 'whatsappNumber', key: 'employee_mobile_required' }
     if (details.email) return { field: 'email', key: 'emp_new_email_invalid' }
     if (details.password) return { field: 'password', key: 'emp_new_password_short' }
     // A name the form let through and the server didn't: in the other language's letters, or too

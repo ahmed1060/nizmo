@@ -24,7 +24,7 @@ import { shapeUser } from "@/lib/permissions/shape"
 import { adminRefusal, assignmentRefusal } from "@/lib/role-errors"
 import { assertStepUp } from "@/lib/step-up"
 import { CURRENT_PASSWORD_WRONG, OWN_PASSWORD_TRIES, OWN_PASSWORD_WRONG } from "@/lib/own-password"
-import { sessionHasModule } from "@/lib/features/require"
+import { companyHasModule } from "@/lib/services/company-package"
 import { clientsAnsweredFor } from "@/lib/services/client-accountant.service"
 
 // F-13: role/status are now Postgres enums, not free text — a query-param
@@ -39,7 +39,6 @@ const USERNAME_RESERVED = "Username follows another company's username code"
 // A WhatsApp number's refusals, said by the profile's card in the reader's
 // language (CLIENT_PORTAL_PLAN.md §7, PR 340).
 const WHATSAPP_NUMBER_INVALID = "Type an Egyptian mobile starting 01, or the number with its country code (+)"
-const WHATSAPP_NOT_IN_PACKAGE = "The company's package doesn't have the client portal"
 
 export const GET = withStandardHandler(async (req, session) => {
     const { searchParams } = new URL(req.url)
@@ -103,7 +102,11 @@ export const GET = withStandardHandler(async (req, session) => {
             // The clients they're the responsible accountant for, which their
             // Contacting clients card names (CLIENT_PORTAL_PLAN.md §7, PR 343):
             // for whoever sees that card, as lib/profile-access.ts has it.
-            const answers = (userId === session.user.id || can(session.user, "employees.edit")) && sessionHasModule(session, "TAX_POSITION")
+            const ownsProfile = userId === session.user.id
+            const mayEditNumber = ownsProfile || ((user.role !== "ADMIN" || session.user.role === "SUPER_ADMIN")
+                && can(session.user, "employees.edit", { companyId: user.companyId, userId: user.id, teamLeaderId: user.teamLeaderId }))
+            const answers = mayEditNumber && !!user.companyId && await companyHasModule(user.companyId, "TAX_POSITION")
+            const { whatsappNumber, ...profile } = user
             // When their contract started, for whoever sees their profile,
             // and when their account was made, for the Super Admin alone
             // (LATER_CHANGES_PLAN.md §7.2, PR 425).
@@ -114,7 +117,8 @@ export const GET = withStandardHandler(async (req, session) => {
                 searchParams.get('appraisal') === '1' ? AppraisalService.profile(session.user, user) : null,
             ])
             return ApiResponse.success({
-                ...shapeUser(session.user, user),
+                ...shapeUser(session.user, profile),
+                ...(mayEditNumber ? { whatsappNumber } : {}),
                 ...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {}),
                 contractStart: start?.date ?? null,
                 ownerSince: owner?.since ?? null,
@@ -422,7 +426,6 @@ export const PUT = withStandardHandler(async (req, session, json) => {
         if (error.message === 'TARGET_PROTECTED') return ApiResponse.forbidden("This account's email is protected and cannot be changed")
         // A WhatsApp number's, with their codes (CLIENT_PORTAL_PLAN.md §7, PR 340).
         if (error.message === 'WHATSAPP_NUMBER_INVALID') return ApiResponse.refused(400, WHATSAPP_NUMBER_INVALID, 'WHATSAPP_NUMBER_INVALID')
-        if (error.message === 'NOT_IN_PACKAGE') return ApiResponse.refused(403, WHATSAPP_NOT_IN_PACKAGE, 'NOT_IN_PACKAGE')
 
         throw error
     }

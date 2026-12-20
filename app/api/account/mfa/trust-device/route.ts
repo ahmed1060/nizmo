@@ -23,4 +23,4 @@ export const POST = withStandardHandler(async (req, session) => {
         maxAge: 30 * 24 * 60 * 60,
     })
     return response
-})
+}, { allowEmployeeMobileSetup: true })

@@ -1,5 +1,7 @@
 import { withAuth } from "next-auth/middleware"
 import { NextResponse } from "next/server"
+import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
+import { accountRefusal } from "@/lib/account-refusal"
 import { inClientArea, proxyRedirect } from "@/lib/client-session"
 
 // Fail loudly rather than silently verifying session tokens against a
@@ -110,6 +112,10 @@ export default withAuth(
             return NextResponse.redirect(new URL('/dashboard/subscription-expired', req.url))
         }
 
+        if (pathname.startsWith('/dashboard') && token && employeeMobileSetupPending(token) && !accountRefusal(token)) {
+            return NextResponse.redirect(new URL(EMPLOYEE_MOBILE_PATH, req.url))
+        }
+
         // 3. Locale Validation
         const locale = req.cookies.get('NEXT_LOCALE')?.value
         if (locale && !['en', 'ar'].includes(locale)) {
@@ -127,7 +133,7 @@ export default withAuth(
 
                 // If it's the dashboard, require a token with somebody in
                 // it: an emptied one is a session the server ended.
-                if (pathname.startsWith('/dashboard')) {
+                if (pathname.startsWith('/dashboard') || pathname === EMPLOYEE_MOBILE_PATH) {
                     return !!token?.sub
                 }
                 // The client's area likewise: no one signed in is sent to sign in.

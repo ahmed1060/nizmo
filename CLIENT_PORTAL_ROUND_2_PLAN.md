@@ -520,6 +520,12 @@ a feature listed there.
 
 ## Change log
 
+- Implemented step 6 on the employee-mobile branch above PR #572. New
+  employees need a mobile number when created. An employee with no saved
+  number completes the sign-in screen after their other sign-in steps.
+  The profile uses the existing WhatsApp field and audit history. The
+  accountant panel reads that profile number live. No migration is needed.
+
 - Implemented step 5 above PR #571. The owner confirmed that browser
   recognition is per account and separate from the 30-day two-factor
   trust. Client security alerts are private and reach the account even

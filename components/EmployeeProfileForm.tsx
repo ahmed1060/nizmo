@@ -121,7 +121,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // Their WhatsApp number, as kept, for its own card (PR 340).
     const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null)
     // The clients they're the responsible accountant for, which that card names (PR 343).
-    const [accountantFor, setAccountantFor] = useState<string[]>([])
+    const [accountantFor, setAccountantFor] = useState<string[] | null>(null)
     // The id is the request's on the Requests page; one just asked for has none yet.
     // Each name in Arabic too, where it was asked with them (PR 404).
     const [pendingRequest, setPendingRequest] = useState<{ id?: string, newFirstName: string, newLastName: string, newFirstNameAr?: string | null, newLastNameAr?: string | null } | null>(null)
@@ -260,7 +260,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 setAccountMadeAt(employee.accountMadeAt ?? null)
                 setOwnerSince(employee.ownerSince ?? null)
                 setAppraisal(employee.appraisal ? { userId, profile: employee.appraisal } : null)
-                setAccountantFor(employee.accountantFor ?? [])
+                setAccountantFor(employee.accountantFor ?? null)
 
                 // Their own name change waiting, asked for by whose it is: the
                 // list gives whoever may decide name changes the company's
