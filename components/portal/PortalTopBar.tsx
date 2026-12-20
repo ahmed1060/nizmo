@@ -4,9 +4,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { LockKeyIcon, SignOutIcon } from '@phosphor-icons/react/ssr'
+import { BellIcon, LockKeyIcon, SignOutIcon } from '@phosphor-icons/react/ssr'
 import { Avatar, CompanyMark, Icon } from '@/components/ui'
 import { AccountButton, type AccountPerson } from '@/components/DashboardHeader'
+import NotificationBell from '@/components/NotificationBell'
 import ConnectionBadge from '@/components/ConnectionBadge'
 import LanguageToggleButton from '@/components/LanguageToggleButton'
 import { useLanguage } from '@/context/LanguageContext'
@@ -21,12 +22,13 @@ export type PortalPerson = { name: string; client: string }
  * (PR 335), and Sign out. Not a dialog, as the company's people's isn't: its
  * button is Tab's, and the top bar closes it, as following its link does.
  */
-export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut }: {
+export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut, notificationsEnabled = false }: {
     id: string
     person: PortalPerson
     onClose: () => void
     onSignOut: () => void
     signingOut: boolean
+    notificationsEnabled?: boolean
 }) {
     const { t } = useLanguage()
     return (
@@ -40,6 +42,9 @@ export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut }
             </div>
             <div className="ui-menu-rule" />
             <Link className="ui-menu-item" href="/portal/password" onClick={onClose}><Icon icon={LockKeyIcon} />{t('portal_password_title')}</Link>
+            {notificationsEnabled && <Link className="ui-menu-item" href="/portal/notification-preferences" onClick={onClose}>
+                <Icon icon={BellIcon} />{t('portal_notification_preferences')}
+            </Link>}
             <div className="ui-menu-rule" />
             <button type="button" className="ui-menu-item" onClick={onSignOut} disabled={signingOut} aria-busy={signingOut}><Icon icon={SignOutIcon} />{t('sign_out')}</button>
         </div>
@@ -49,15 +54,16 @@ export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut }
 /**
  * The client's area's top bar (DESIGN.md §5.5; CLIENT_PORTAL_PLAN.md §5.3,
  * §12 step 7d-1; PR 334), alone: the company's mark and name at its start, as
- * at the top of the company's side bar; the language switch and the account
- * menu at its end. None of the company's app: no menu button, notifications,
+ * at the top of the company's side bar; the language switch, bell and account
+ * menu at its end. None of the company's app: no dashboard menu button,
  * company picker or search. On a phone the company's name gives way first,
  * and the switch and the account button are as on the company's top bar
  * (components/ui/ui.css).
  */
-export function PortalTopBar({ company, person }: {
+export function PortalTopBar({ company, person, notificationAccountId }: {
     company: { name: string; nameAr?: string | null; logoUrl: string | null }
     person: PortalPerson
+    notificationAccountId?: string
 }) {
     const router = useRouter()
     // The company's name in the page's language (PR 409).
@@ -95,6 +101,7 @@ export function PortalTopBar({ company, person }: {
             <span className="ui-topbar-spacer" />
             <ConnectionBadge />
             <LanguageToggleButton />
+            {notificationAccountId && <NotificationBell key={notificationAccountId} portalAccountId={notificationAccountId} />}
             {/* Escape closes the menu from anywhere in it, the button included,
                 and Tab past its last control closes it too, as the company's
                 people's does. */}
@@ -102,7 +109,7 @@ export function PortalTopBar({ company, person }: {
                 onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }}
                 onBlur={e => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
                 <AccountButton person={who} open={open} menuId={menuId} onToggle={() => setOpen(was => !was)} buttonRef={button} />
-                {open && <PortalAccountMenu id={menuId} person={person} onClose={() => setOpen(false)} onSignOut={leave} signingOut={leaving} />}
+                {open && <PortalAccountMenu id={menuId} person={person} onClose={() => setOpen(false)} onSignOut={leave} signingOut={leaving} notificationsEnabled={!!notificationAccountId} />}
             </div>
         </header>
     )

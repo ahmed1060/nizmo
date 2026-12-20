@@ -35,7 +35,7 @@ export default async function PortalLayout({ children }: { children: React.React
             {frame?.brand && <style id="company-brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(frame.brand) }} />}
             <div className="ui-portal">
                 {frame && viewer && (
-                    <PortalTopBar company={frame.company} person={{ name: viewer.name ?? '', client: viewer.clientName ?? '' }} />
+                    <PortalTopBar notificationAccountId={showTabs ? viewer.id : undefined} company={frame.company} person={{ name: viewer.name ?? '', client: viewer.clientName ?? '' }} />
                 )}
                 {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>

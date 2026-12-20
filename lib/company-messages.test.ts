@@ -242,7 +242,7 @@ describe("the update email's switch (§4.4, step 11a; PR 350)", () => {
     })
 
     it("is named in the audit log, as the company's other switches are, in both languages", () => {
-        expect((en as Record<string, string>).audit_field_taxUpdateEmails).toBe("Email when the tax position is updated")
-        expect((ar as Record<string, string>).audit_field_taxUpdateEmails).toBe("بريد عند تحديث الموقف الضريبي")
+        expect((en as Record<string, string>).audit_field_taxUpdateEmails).toBe("Client notification email")
+        expect((ar as Record<string, string>).audit_field_taxUpdateEmails).toBe("بريد تنبيهات العملاء")
     })
 })

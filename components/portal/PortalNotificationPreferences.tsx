@@ -1,0 +1,49 @@
+'use client'
+
+import { useId, useState } from 'react'
+import { Card, Page, PageHeader } from '@/components/ui'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/context/ToastContext'
+import { useBusyAction } from '@/lib/useBusyAction'
+import { apiErrorText } from '@/lib/api-error-text'
+
+export function PortalNotificationPreferences({ initialOn }: { initialOn: boolean }) {
+    const { t } = useLanguage()
+    const { showToast } = useToast()
+    const field = useId()
+    const saving = useBusyAction()
+    const [on, setOn] = useState(initialOn)
+
+    const save = (next: boolean) => void saving.run('notification-preference', async () => {
+        try {
+            const response = await fetch('/api/portal/notification-preferences', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ on: next }),
+            })
+            if (!response.ok) {
+                showToast(apiErrorText(await response.text(), t('error_generic')), 'error')
+                return
+            }
+            const { data } = await response.json()
+            setOn(data.on)
+        } catch {
+            showToast(t('error_generic'), 'error')
+        }
+    })
+
+    return (
+        <Page>
+            <PageHeader title={t('portal_notification_preferences')} back={{ label: t('tax_position'), href: '/portal' }} />
+            <Card>
+                <label className="ui-choice" htmlFor={field}>
+                    <input className="ui-check" id={field} type="checkbox" role="switch"
+                        aria-describedby={`${field}-hint`} checked={on} disabled={saving.running}
+                        onChange={event => save(event.target.checked)} />
+                    {t('portal_notification_email')}
+                </label>
+                <p className="ui-hint" id={`${field}-hint`}>{t('portal_notification_email_hint')}</p>
+            </Card>
+        </Page>
+    )
+}

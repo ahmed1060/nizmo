@@ -9,16 +9,7 @@ import { useToast } from '@/context/ToastContext'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { taxEmailsApi } from '@/lib/client-message-pages'
 
-/**
- * The Client portal tab's second card (CLIENT_PORTAL_PLAN.md §4.4, step 11a;
- * DESIGN.md §5.5, A company's client messages; PR 350), the owner's mockup's
- * middle card: whether the client's people are emailed when their tax
- * position is updated. One row saying what's sent, with On or Off and Turn
- * on or Turn off, as the company's other switches are (decided on
- * 2026-11-20, in place of the mockup's toggle). Neither asks first: nothing
- * is lost, and it's turned back here. On phones the badge and the button
- * go under the line, as the messages' buttons do.
- */
+/** The company switch for urgent client notification emails. */
 export default function TaxEmailsCard({ companyId, superAdmin }: { companyId: string; superAdmin: boolean }) {
     const { t } = useLanguage()
     const { showToast } = useToast()
@@ -64,7 +55,6 @@ export default function TaxEmailsCard({ companyId, superAdmin }: { companyId: st
                 <ul className="ui-rows ui-rows-flush ui-cmsg-emails" aria-label={t('cmsg_emails_title')}>
                     <Row
                         title={t('cmsg_emails_label')}
-                        detail={t('cmsg_emails_hint')}
                         end={<>
                             <StatusBadge tone={on ? 'good' : 'neutral'}>{t(on ? 'cmsg_emails_on' : 'cmsg_emails_off')}</StatusBadge>
                             {on
