@@ -18,7 +18,11 @@ export async function recognizeClientBrowser(account: Parameters<typeof sendClie
         const seen = await decode({ secret, token: marker }).catch(() => null)
         if (seen?.sub === account.id) return
     }
-    const token = await encode({ secret, token: { sub: account.id }, maxAge: RECOGNITION_SECONDS })
+    const token = await encode({
+        secret,
+        token: { sub: account.id, role: "CLIENT_BROWSER_MARKER", firstName: "", lastName: "" },
+        maxAge: RECOGNITION_SECONDS,
+    })
     await addClientSecurityNotice(prisma, account.id, "newBrowser")
     jar.set(name, token, {
         httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",

@@ -91,7 +91,7 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
         const p = await person()
         const peer = await person()
         const url = "http://localhost"
-        const token = { sub: p.id, role: "CLIENT_ACCOUNT", sid: "enrolling", sessionVersion: 0 }
+        const token = { sub: p.id, role: "CLIENT_ACCOUNT", firstName: "", lastName: "", sid: "enrolling", sessionVersion: 0 }
         const next = { ...token, sessionVersion: 1 }
         const secret = generateSecret()
         vi.stubEnv("MFA_ENCRYPTION_KEY", randomBytes(32).toString("base64"))
@@ -120,8 +120,8 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
             expect(await TrustedDeviceService.isTrusted(cookie, { clientAccountId: p.id })).toBe(false)
             const { rows } = await db.query(`SELECT "clientAccountId","messageKey" FROM "Notification" WHERE type = 'CLIENT_PORTAL_SECURITY' AND "clientAccountId" IN ($1, $2)`, [p.id, peer.id])
             expect(rows).toEqual(expect.arrayContaining([
-                { clientAccountId: p.id, messageKey: "portal_security_enabled" },
-                { clientAccountId: p.id, messageKey: "portal_security_reset" },
+                { clientAccountId: p.id, messageKey: "notice_portal_security_enabled" },
+                { clientAccountId: p.id, messageKey: "notice_portal_security_reset" },
             ]))
             expect(rows).toHaveLength(2)
             const audit = await db.query(`SELECT "superAdminId" FROM "AuditLog" WHERE action = 'CLIENT_MFA_RESET' AND details->>'account' = $1`, [p.id])
@@ -139,7 +139,7 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
         expect(bcrypt.compareSync(NEW, after.password)).toBe(true)
         expect(after.sessionVersion).toBe(3)
         expect(after.keptSession).toBe("3:sid-a")
-        expect((await db.query('SELECT "messageKey" FROM "Notification" WHERE "clientAccountId" = $1', [p.id])).rows).toEqual([{ messageKey: "portal_security_password" }])
+        expect((await db.query('SELECT "messageKey" FROM "Notification" WHERE "clientAccountId" = $1', [p.id])).rows).toEqual([{ messageKey: "notice_portal_security_password" }])
         // At the next minute's check: this session stands, at the new version; any other ends.
         const mine = { sub: p.id, sid: "sid-a", sessionVersion: 2 } as any
         expect(await stands(mine)).toBe(true)

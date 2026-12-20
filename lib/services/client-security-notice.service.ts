@@ -6,11 +6,11 @@ import { defaultBrandColour } from "@/lib/page-brand-colour"
 import { sendPortalNoticeEmail } from "./client-notifications.service"
 
 const securityNotices = {
-    newBrowser: "portal_security_new_browser",
-    enabled: "portal_security_enabled",
-    disabled: "portal_security_disabled",
-    reset: "portal_security_reset",
-    password: "portal_security_password",
+    newBrowser: "notice_portal_security_new_browser",
+    enabled: "notice_portal_security_enabled",
+    disabled: "notice_portal_security_disabled",
+    reset: "notice_portal_security_reset",
+    password: "notice_portal_security_password",
 } as const
 
 export type ClientSecurityEvent = keyof typeof securityNotices

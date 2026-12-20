@@ -176,7 +176,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     RECORD_RENEWAL_INVALID: { status: 400, message: "Give the new expiry date and attach the new file." },
     CLIENT_MFA_REQUIRED: { status: 403, message: "Two-factor authentication is required by this company." },
     CLIENT_MFA_ALREADY_ENABLED: { status: 409, message: "Two-factor authentication is already enabled." },
-    CLIENT_MFA_SESSION_ENDED: { status: 401, message: "Your session has ended. Please sign in again." },
+    CLIENT_MFA_SESSION_ENDED: { status: 403, message: "Your session has ended. Please sign in again." },
     CLIENT_NOT_FOUND: { status: 404, message: "Client not found." },
     TAX_CLIENT_REQUIRED: { status: 400, message: "Say which client's tax position to read." },
     TAX_VIEW_REQUIRED: { status: 403, message: "You may not see clients' tax position." },
