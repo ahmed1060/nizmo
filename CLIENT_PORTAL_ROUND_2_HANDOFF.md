@@ -108,3 +108,6 @@ mobile field is separate.
 
 Local verification passed lint, typecheck, 462 focused tests and 104
 scratch PostgreSQL tests. This feature uses the existing schema.
+
+The dashboard checks the server session for mobile setup. A number entered
+by a profile editor takes effect when the employee's session rechecks it.

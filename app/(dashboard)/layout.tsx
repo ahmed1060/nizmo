@@ -40,6 +40,8 @@ export default async function DashboardLayout({
 
     // Pass user object to Shell (strip sensitive fields if cleaner, but session user is usually safe for client)
     const user = session.user
+    // A profile editor can fill the number from another session. Use the server session here
+    // because the proxy's signed cookie can still say setup is pending after that write.
     if (employeeMobileSetupPending(user) && !accountRefusal(user)) redirect(EMPLOYEE_MOBILE_PATH)
 
     // Read per request rather than carried on the session JWT. This layout is

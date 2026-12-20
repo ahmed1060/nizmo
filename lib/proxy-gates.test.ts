@@ -118,3 +118,15 @@ describe("the first sign-in's two gates", () => {
         expect(email.condition).not.toContain("pathname !== '/dashboard/change-password'")
     })
 })
+
+describe("the employee mobile step", () => {
+    it("uses the server session for dashboard access when a cookie still shows a pending number", () => {
+        const layout = readFileSync("app/(dashboard)/layout.tsx", "utf8")
+        const setup = readFileSync("app/(auth)/add-mobile-number/page.tsx", "utf8")
+        expect(layout).toContain("if (employeeMobileSetupPending(user) && !accountRefusal(user)) redirect(EMPLOYEE_MOBILE_PATH)")
+        expect(setup).toContain('if (!employeeMobileSetupPending(user) || accountRefusal(user)) redirect("/dashboard")')
+        expect(SOURCE).not.toContain("employeeMobileSetupPending")
+        expect(SOURCE).not.toContain("new URL(EMPLOYEE_MOBILE_PATH")
+        expect(SOURCE).toContain("pathname === EMPLOYEE_MOBILE_PATH")
+    })
+})

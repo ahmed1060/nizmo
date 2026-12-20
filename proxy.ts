@@ -1,7 +1,6 @@
 import { withAuth } from "next-auth/middleware"
 import { NextResponse } from "next/server"
-import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
-import { accountRefusal } from "@/lib/account-refusal"
+import { EMPLOYEE_MOBILE_PATH } from "@/lib/employee-mobile"
 import { inClientArea, proxyRedirect } from "@/lib/client-session"
 
 // Fail loudly rather than silently verifying session tokens against a
@@ -110,10 +109,6 @@ export default withAuth(
             pathname !== '/dashboard/subscription-expired'
         ) {
             return NextResponse.redirect(new URL('/dashboard/subscription-expired', req.url))
-        }
-
-        if (pathname.startsWith('/dashboard') && token && employeeMobileSetupPending(token) && !accountRefusal(token)) {
-            return NextResponse.redirect(new URL(EMPLOYEE_MOBILE_PATH, req.url))
         }
 
         // 3. Locale Validation
