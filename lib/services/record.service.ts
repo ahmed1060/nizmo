@@ -1,6 +1,6 @@
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { PACKAGE_FACTS } from "./company-package"
-import { addDocumentReminder, notifyDocumentChange } from "./portal-documents.service"
+import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
@@ -748,6 +748,8 @@ export class RecordService {
             await claimFiles(tx, input.files.filter(f => !now.has(f.url)), record.companyId)
             // A new date or reminder is a new deadline: its reminders are owed again.
             const datesChanged = (current.expiryDate?.getTime() ?? null) !== (expiryDate?.getTime() ?? null) || current.reminderDays !== reminderDays
+            // Whether the client could already see it, before a move (PR 576).
+            const wasShared = !!(await tx.recordSection.findUnique({ where: { id: current.sectionId }, select: { sharedWithClientAt: true } }))?.sharedWithClientAt
             const row = await tx.clientRecord.update({
                 where: { id: input.id },
                 data: {
@@ -769,7 +771,11 @@ export class RecordService {
                 details: { files: input.files.length, expiryDate: input.expiryDate, contentPreview: snippet(input.content) },
             })
             if (row.section?.sharedWithClientAt) {
-                if (row.sectionId !== current.sectionId) await notifyDocumentChange(tx, row.sectionId, "record")
+                if (row.sectionId !== current.sectionId) {
+                    await notifyDocumentChange(tx, row.sectionId, "record")
+                    // Newly visible to the client: a deadline already underway reminds them now.
+                    if (!wasShared) await remindOfMovedRecord(tx, row.id)
+                }
                 else if (input.files.some(file => !now.has(file.url))) await notifyDocumentChange(tx, row.sectionId, "file")
             }
             return { row: { id: row.id, sectionId: row.sectionId }, before: parseRecordFiles(current.attachment) }
