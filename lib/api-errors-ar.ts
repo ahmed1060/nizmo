@@ -156,7 +156,7 @@ export const REFUSALS_AR: Record<string, string> = {
     RECORD_RENEWAL_INVALID: "يُرجى إدخال تاريخ الانتهاء الجديد وإرفاق الملف الجديد.",
     EMPLOYEE_MOBILE_SETUP_REQUIRED: "يُرجى إضافة رقم الهاتف المحمول للمتابعة.",
     WHATSAPP_NUMBER_REQUIRED: "يُرجى إدخال رقم الهاتف المحمول.",
-    WHATSAPP_NUMBER_INVALID: "يُرجى كتابة رقم مصري يبدأ بـ01، أو الرقم برمز الدولة (+).",
+    WHATSAPP_NUMBER_INVALID: "يُرجى كتابة رقم مصري يبدأ بـ٠١، أو الرقم برمز الدولة (+).",
     CLIENT_MFA_REQUIRED: "تشترط هذه الشركة استخدام المصادقة الثنائية.",
     CLIENT_MFA_ALREADY_ENABLED: "المصادقة الثنائية مفعّلة بالفعل.",
     CLIENT_MFA_SESSION_ENDED: "انتهت جلستك. يُرجى تسجيل الدخول مجددًا.",

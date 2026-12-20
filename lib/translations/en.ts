@@ -1243,7 +1243,7 @@ export const en = {
         profile_photo_of: "Photo of {name}",
         // A person's WhatsApp number, for their clients (CLIENT_PORTAL_PLAN.md §7, PR 340).
         employee_mobile_title: "Add a mobile phone number",
-        employee_mobile_note: "Add a mobile phone number to continue. People at clients you’re responsible for can see this number. You can change it later from your profile.",
+        employee_mobile_note: "Add a mobile phone number to continue. People at clients you're responsible for can see this number. You can change it later from your profile.",
         employee_mobile_continue: "Save and continue",
         employee_mobile_required: "Enter a mobile phone number.",
         profile_whatsapp_title: "Contacting clients",

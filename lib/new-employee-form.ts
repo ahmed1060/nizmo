@@ -105,7 +105,7 @@ export function refusedField(body: { error?: string; code?: string; details?: Re
     if (sentenceOf(body) === 'User already exists') return { field: 'email', key: 'emp_new_email_taken' }
     const details = body.details ?? {}
     if (body.code === 'WHATSAPP_NUMBER_INVALID') return { field: 'whatsappNumber', key: 'profile_whatsapp_invalid' }
-    if (body.code === 'WHATSAPP_NUMBER_REQUIRED' || details.whatsappNumber) return { field: 'whatsappNumber', key: 'employee_mobile_required' }
+    if (body.code === 'WHATSAPP_NUMBER_REQUIRED') return { field: 'whatsappNumber', key: 'employee_mobile_required' }
     if (details.email) return { field: 'email', key: 'emp_new_email_invalid' }
     if (details.password) return { field: 'password', key: 'emp_new_password_short' }
     // A name the form let through and the server didn't: in the other language's letters, or too
@@ -116,6 +116,7 @@ export function refusedField(body: { error?: string; code?: string; details?: Re
     if (details.firstNameAr) return name('firstNameAr', 'name_not_arabic')
     if (details.lastName) return name('lastName', 'name_not_english')
     if (details.lastNameAr) return name('lastNameAr', 'name_not_arabic')
+    if (details.whatsappNumber) return { field: 'whatsappNumber', key: 'employee_mobile_required' }
     if (details.salary) return { field: 'salary', key: 'emp_new_salary_invalid' }
     if (details.dayOffCredit) return { field: 'dayOffCredit', key: 'emp_new_day_off_invalid' }
     return null
