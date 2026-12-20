@@ -487,11 +487,13 @@ own yes.
 5. **Two-factor for the client's people:** the security page, the sign-in
    code step, the company setting, removing from portal accounts, security
    alerts, and the new-device email.
+   [PR #572](https://github.com/ahmed1060/nizmo/pull/572) targets the
+   staff-preview branch and is fifth in the merge order.
 6. **Mobile number for every employee:** the sign-in screen, the label on
    the profile and the client's page.
 
-Each PR also updates `CLIENT_PORTAL_PLAN.md` §13 (Later), where documents,
-two-factor and see-it-as-the-client are listed today.
+Each PR updates `CLIENT_PORTAL_PLAN.md` §13 (Later) when it implements
+a feature listed there.
 
 ---
 
