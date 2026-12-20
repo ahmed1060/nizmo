@@ -286,8 +286,10 @@ export const PERMISSIONS = {
     // whatever the company's Admin access says. Not high-risk: the client's
     // person can still change a message before sending it.
     "client_messages.manage":   { code: 71, module: "TAX_POSITION", scopes: COMPANY },
-    "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true },
-    "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY },
+    // Both act on the issued statements list, which only company-wide See
+    // charges opens (issued-statement.service.ts).
+    "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true, requires: ["charges.view"] },
+    "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY, requires: ["charges.view"] },
 
     // --- Day off -----------------------------------------------------------
     "dayoff.view":              { code: 32, module: "DAY_OFF", scopes: TEAM_OR_COMPANY },

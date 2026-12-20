@@ -27,6 +27,10 @@ vi.setConfig({ testTimeout: 120_000 })
 const NEEDS: [Permission, Permission][] = [
     ["tasks.create", "locations.view"],
     ["cash_accounts.use", "cash_advances.give"],
+    // Client portal round 2 (PR 574): the issued statements list opens only
+    // with company-wide See charges.
+    ["client_statements.approve", "charges.view"],
+    ["client_statements.delete", "charges.view"],
     ["salary.edit", "employees.view"],
     ["dayoff.adjust_credit", "employees.view"],
     // Split since PR 382: adding a bonus or deduction, and undoing one.

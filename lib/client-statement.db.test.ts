@@ -376,6 +376,13 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         expect(snapshot.receiptUrls).toEqual([])
         expect(JSON.stringify(snapshot.statement)).not.toContain("/receipts/")
         await expect(decideIssuedStatement(superAdmin, "noor", latest.id, "approve", null)).rejects.toThrow("STATEMENT_SELF_APPROVAL")
+        // A copy from before issuedById was kept, whose issue event the audit
+        // log has since pruned: its issuer, here the Super Admin, can't pass
+        // for someone else, and nobody may approve it.
+        await prisma.issuedClientStatement.update({ where: { id: latest.id }, data: { issuedById: null } })
+        await prisma.auditLog.deleteMany({ where: { action: "ISSUE_CLIENT_STATEMENT", entityId: latest.id } })
+        await expect(decideIssuedStatement(superAdmin, "noor", latest.id, "approve", null)).rejects.toThrow("STATEMENT_ISSUER_UNKNOWN")
+        expect((await staffIssuedStatements(superAdmin, "noor"))!.rows.find(row => row.id === latest.id)?.canApprove).toBe(false)
         await expect(decideIssuedStatement(superAdmin, "noor", first.id, "delete", "Removal")).rejects.toThrow("STATEMENT_DELETE_UNAVAILABLE")
         await expect(decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", " ")).rejects.toThrow("STATEMENT_REASON_REQUIRED")
         await decideIssuedStatement(superAdmin, "noor", first.id, "unapprove", "Needs a correction")

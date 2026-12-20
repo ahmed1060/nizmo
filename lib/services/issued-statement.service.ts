@@ -44,14 +44,28 @@ async function hasCollectedExpenses(db: Prisma.TransactionClient, clientId: stri
     })
 }
 
-async function legacyIssuerIds(db: Prisma.TransactionClient, ids: string[], actor: Staff) {
+/**
+ * Copies issued before issuedById was kept: whether `actor` may approve each,
+ * by the audit log's ISSUE_CLIENT_STATEMENT event. That event is pruned after
+ * 90 days (MaintenanceService.pruneOldLogs), so a copy whose issuer is no
+ * longer known can't be approved by anyone: an unknown issuer isn't proof that
+ * the approver is someone else. Such a copy can be deleted, if it's the latest,
+ * and issued again.
+ */
+async function legacyApprovable(db: Prisma.TransactionClient, ids: string[], actor: Staff) {
     if (!ids.length) return new Set<string>()
-    const who = actor.role === "SUPER_ADMIN" ? { superAdminId: actor.id } : { userId: actor.id }
     const events = await db.auditLog.findMany({
-        where: { action: "ISSUE_CLIENT_STATEMENT", entityType: "CLIENT_STATEMENT", entityId: { in: ids }, ...who },
-        select: { entityId: true },
+        where: { action: "ISSUE_CLIENT_STATEMENT", entityType: "CLIENT_STATEMENT", entityId: { in: ids } },
+        select: { entityId: true, userId: true, superAdminId: true },
     })
-    return new Set(events.map(event => event.entityId))
+    const known = new Set<string>(), own = new Set<string>()
+    for (const event of events) {
+        if (!event.userId && !event.superAdminId) continue
+        known.add(event.entityId)
+        const mine = actor.role === "SUPER_ADMIN" ? event.superAdminId === actor.id : event.userId === actor.id
+        if (mine) own.add(event.entityId)
+    }
+    return new Set(ids.filter(id => known.has(id) && !own.has(id)))
 }
 
 export async function staffIssuedStatements(actor: Staff, clientId: string): Promise<{ client: { name: string; nameAr: string | null }; rows: StaffStatementRow[] } | null> {
@@ -67,7 +81,7 @@ export async function staffIssuedStatements(actor: Staff, clientId: string): Pro
     ])
     const ids = [...new Set(copies.flatMap(copy => copy.issuedById ? [copy.issuedById] : []))]
     const mayDeleteLatest = can(actor, "client_statements.delete", client) && !!copies[0] && !copies[0].approvedAt
-    const [people, admins, legacyOwn, collected] = await Promise.all([
+    const [people, admins, legacyOk, collected] = await Promise.all([
         ids.length ? prisma.user.findMany({
             where: { id: { in: ids }, companyId: client.companyId },
             select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
@@ -75,7 +89,7 @@ export async function staffIssuedStatements(actor: Staff, clientId: string): Pro
         ids.length ? prisma.superAdmin.findMany({
             where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true },
         }) : [],
-        approve ? legacyIssuerIds(prisma, copies.filter(copy => !copy.issuedById).map(copy => copy.id), actor) : new Set<string>(),
+        approve ? legacyApprovable(prisma, copies.filter(copy => !copy.issuedById).map(copy => copy.id), actor) : new Set<string>(),
         mayDeleteLatest ? hasCollectedExpenses(prisma, clientId, copies[0].id) : false,
     ])
     const names = new Map([
@@ -85,7 +99,7 @@ export async function staffIssuedStatements(actor: Staff, clientId: string): Pro
     const rows = copies.map((copy, index) => ({
         ...rowOf(copy, copies.length - index, zone),
         issuer: names.get(copy.issuedById ?? "") ?? null,
-        canApprove: approve && !copy.approvedAt && copy.issuedById !== actor.id && !legacyOwn.has(copy.id),
+        canApprove: approve && !copy.approvedAt && (copy.issuedById ? copy.issuedById !== actor.id : legacyOk.has(copy.id)),
         canUnapprove: approve && !!copy.approvedAt,
         canDelete: mayDeleteLatest && index === 0 && !collected,
     }))
@@ -110,9 +124,8 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
 
         let auditAction: string
         if (decision === "approve") {
-            if (copy.issuedById === actor.id || (!copy.issuedById && (await legacyIssuerIds(tx, [id], actor)).has(id))) {
-                throw new Error("STATEMENT_SELF_APPROVAL")
-            }
+            if (copy.issuedById === actor.id) throw new Error("STATEMENT_SELF_APPROVAL")
+            if (!copy.issuedById && !(await legacyApprovable(tx, [id], actor)).has(id)) throw new Error("STATEMENT_ISSUER_UNKNOWN")
             if (copy.approvedAt) return
             await tx.issuedClientStatement.update({ where: { id }, data: { approvedAt: now, approvedById: actor.id } })
             auditAction = "APPROVE_CLIENT_STATEMENT"

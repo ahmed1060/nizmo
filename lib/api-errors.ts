@@ -79,6 +79,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CLIENT_STATEMENT_CHANGED: { status: 409, message: "The statement changed. Review it before issuing it." },
     STATEMENT_ACTION_FORBIDDEN: { status: 403, message: "You do not have permission for this statement action." },
     STATEMENT_SELF_APPROVAL: { status: 403, message: "The statement must be approved by someone other than its issuer." },
+    STATEMENT_ISSUER_UNKNOWN: { status: 409, message: "Nobody can approve this statement because its issuer is no longer known. Delete it and issue it again." },
     STATEMENT_REASON_REQUIRED: { status: 400, message: "Enter a reason." },
     STATEMENT_HAS_COLLECTED_EXPENSES: { status: 409, message: "A statement with a collected client expense cannot be deleted." },
     STATEMENT_DELETE_UNAVAILABLE: { status: 409, message: "Only the latest statement can be deleted, and only while it is awaiting approval." },

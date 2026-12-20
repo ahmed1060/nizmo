@@ -66,6 +66,7 @@ export const REFUSALS_AR: Record<string, string> = {
     CLIENT_STATEMENT_CHANGED: "تغيّر كشف الحساب. يُرجى مراجعته قبل الإصدار.",
     STATEMENT_ACTION_FORBIDDEN: "لا تملك صلاحية تنفيذ هذا الإجراء على الكشف.",
     STATEMENT_SELF_APPROVAL: "يجب أن يعتمد الكشف شخص غير من أصدره.",
+    STATEMENT_ISSUER_UNKNOWN: "لا يمكن اعتماد هذا الكشف لأن من أصدره لم يعد معروفًا. يُرجى حذفه وإصداره من جديد.",
     STATEMENT_REASON_REQUIRED: "يُرجى إدخال السبب.",
     STATEMENT_HAS_COLLECTED_EXPENSES: "لا يمكن حذف كشف حساب مرتبط بمصروف مُحصّل.",
     STATEMENT_DELETE_UNAVAILABLE: "يمكن حذف أحدث كشف فقط، بشرط أن يكون بانتظار الاعتماد.",
