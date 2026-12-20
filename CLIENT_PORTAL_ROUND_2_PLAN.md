@@ -504,3 +504,4 @@ two-factor and see-it-as-the-client are listed today.
 - **2026-12-19:** The plan written, from calls with the owner on
   2026-12-18 and 2026-12-19 and the reviewed plan page with mockups.
   No code yet.
+- **2026-12-20:** Step 1 (PR 568) reviewed before merging and carried with its fixes in a PR of its own: no " · " in the issued statements card, its row menu or the portal's print heading; What's new entries for everyone and for the Super Admin; the permission list's version raised to 33 for the two statement permissions; and the roles database test taught both the statement permissions and Approve client fees (§7.61 of LATER_CHANGES_PLAN.md), which it did not know on main either.
