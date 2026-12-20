@@ -99,9 +99,12 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 Review plan §7 step 6 (employee mobile number,
 [PR #573](https://github.com/ahmed1060/nizmo/pull/573)), stacked above client
 two-factor ([PR #572](https://github.com/ahmed1060/nizmo/pull/572)). This is
-the last feature in the Round 2 stack. Merge order: #568, #569, #570,
-#571, #572, then #573. Employee creation, the mandatory
+the last feature in the Round 2 stack. Merge #568, #569, #570, #571,
+#572, then #573. Employee creation, the mandatory
 sign-in step and profile changes all use `User.whatsappNumber`. Existing
 employees fill a missing number at their next sign-in. The accountant's
 current number is read directly from their profile and the client's own
 mobile field is separate.
+
+Local verification passed lint, typecheck, 462 focused tests and 104
+scratch PostgreSQL tests. This feature uses the existing schema.
