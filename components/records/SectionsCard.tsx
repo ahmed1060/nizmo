@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { FolderIcon, FolderPlusIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, ConfirmDialog, Dialog, EmptyState, Field, RowMenu, TextInput, type MenuItem } from '@/components/ui'
+import { Button, Card, ConfirmDialog, StatusBadge, Dialog, EmptyState, Field, RowMenu, TextInput, type MenuItem } from '@/components/ui'
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { SECTION_TITLE_MAX } from '@/lib/validations/record.schema'
@@ -15,7 +15,7 @@ import type { SectionItem } from './types'
  * many records each holds: added with records.contribute, renamed with
  * records.edit, and deleted, with every record in them, with records.delete.
  */
-export default function SectionsCard({ clientId, sections, archived = false, onChanged }: { clientId: string; sections: SectionItem[]; /** Its client archived, it takes no new section (CLIENTS_PLAN.md §4.3). */ archived?: boolean; onChanged: () => void }) {
+export default function SectionsCard({ clientId, clientName, sections, archived = false, sharingEnabled = false, onChanged }: { clientId: string; clientName?: string; sections: SectionItem[]; sharingEnabled?: boolean; /** Its client archived, it takes no new section (CLIENTS_PLAN.md §4.3). */ archived?: boolean; onChanged: () => void }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const { can } = useCan()
@@ -25,10 +25,13 @@ export default function SectionsCard({ clientId, sections, archived = false, onC
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | undefined>()
     const [deleting, setDeleting] = useState<SectionItem | null>(null)
+    const [sharing, setSharing] = useState<SectionItem | null>(null)
+    const [visibilityBusy, setVisibilityBusy] = useState(false)
 
     const canAdd = can('records.contribute') && !archived
     const canRename = can('records.edit')
     const canDelete = can('records.delete')
+    const canShare = sharingEnabled && can('records.share')
 
     const open = (id: string, title: string) => { setError(undefined); setNaming({ id, title }) }
 
@@ -78,7 +81,32 @@ export default function SectionsCard({ clientId, sections, archived = false, onC
         }
     }
 
+    const setVisibility = async (section: SectionItem, shared: boolean) => {
+        setVisibilityBusy(true)
+        try {
+            const res = await fetch('/api/records/sections/visibility', {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: section.id, shared }),
+            })
+            if (!res.ok) {
+                const body = await res.json().catch(() => null)
+                showToast(body?.error || t('error_generic'), 'error')
+                return
+            }
+            setSharing(null)
+            onChanged()
+        } catch {
+            showToast(t('error_generic'), 'error')
+        } finally {
+            setVisibilityBusy(false)
+        }
+    }
+
     const menu = (s: SectionItem): MenuItem[] => [
+        ...(canShare && (!archived || s.shared) ? [{
+            key: 'visibility', label: t(s.shared ? 'portal_section_hide' : 'portal_section_show'), disabled: visibilityBusy,
+            onSelect: () => { if (s.shared) void setVisibility(s, false); else setSharing(s) },
+        }] : []),
         ...(canRename ? [{ key: 'rename', label: t('records_rename_section'), icon: PencilSimpleIcon, onSelect: () => open(s.id, s.title) }] : []),
         ...(canDelete ? [{ key: 'delete', label: t('records_delete_section'), icon: TrashIcon, danger: true, onSelect: () => setDeleting(s) }] : []),
     ]
@@ -100,6 +128,7 @@ export default function SectionsCard({ clientId, sections, archived = false, onC
                                         <span className="ui-row-main"><bdi className="ui-item-title">{s.title}</bdi></span>
                                         <span className="ui-row-end">
                                             <span className="ui-chip">{countOf(t, locale, s.records, 'records')}</span>
+                                            {sharingEnabled && s.shared && <StatusBadge tone="good">{t('portal_section_visible')}</StatusBadge>}
                                             {items.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', s.title)} tooltip={t('ui_more_actions')} items={items} />}
                                         </span>
                                     </div>
@@ -124,6 +153,14 @@ export default function SectionsCard({ clientId, sections, archived = false, onC
                     )}</Field>
                 </form>
             </Dialog>
+            <ConfirmDialog
+                open={!!sharing}
+                title={t('portal_section_show')}
+                body={t('portal_section_confirm_show').replace('{section}', () => sharing?.title ?? '').replace('{client}', () => clientName ?? '')}
+                confirmLabel={t('portal_section_show')}
+                onConfirm={async () => { if (sharing) await setVisibility(sharing, true) }}
+                onCancel={() => { if (!visibilityBusy) setSharing(null) }}
+            />
             <ConfirmDialog
                 open={!!deleting}
                 title={t('records_delete_section')}

@@ -205,6 +205,12 @@ describe("the panel", () => {
         expect(html).toMatch(/<li><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true"><svg[^>]*class="ui-icon"[^>]*>[\s\S]*?<\/svg><\/span><span class="ui-notice-main"><span class="ui-notice-text">A task for you<\/span><time class="ui-notice-time" dateTime="[^"]+" title="[^"]+">10 minutes ago<\/time><\/span><\/a><\/li>/)
     })
 
+    it("links document alerts to a fresh page load at the shared section", async () => {
+        const html = await panel({ notices: [notice({ type: "CLIENT_DOCUMENT_FILE_ADDED", relatedId: "section 1" })] })
+        expect(html).toContain('href="/portal/documents?section=section%201"')
+        expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) ? "a" : Link')
+    })
+
     it("tints an unread one, with a dot, and a screen reader hears Unread before it", async () => {
         const html = await panel({ notices: [notice()] })
         expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)

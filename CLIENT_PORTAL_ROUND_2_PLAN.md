@@ -57,7 +57,7 @@ title `المستندات`, subtitle `المحاسب المسؤول: {name}`, pr
 title, subtitle = record count), with the section's records as rows
 (`ui-rows ui-rows-flush`):
 
-- the record's title (`ui-item-title`);
+- the record's text (`ClientRecord.content`) as the title (`ui-item-title`), as on the staff screen;
 - `ينتهي في {date}` as its detail, or `بلا تاريخ انتهاء`;
 - its current files (`ui-files`), each opening in a new tab;
 - at the row's end, the existing expiry badge: `ينتهي قريبًا` (waiting),
@@ -89,6 +89,10 @@ page as today.
   same client and the section is shown, then sends the file. The storage
   link never reaches the browser.
 - Every show and hide is written to the audit log.
+- Adding a record to a shown section sends one bell alert, including when
+  the new record already has files: «أُضيف سجل جديد إلى قسم «{section}».»
+  Adding files to an existing visible record sends one bell alert:
+  «أُضيف ملف جديد إلى قسم «{section}».»
 
 ### Data and permissions
 
@@ -465,7 +469,10 @@ own yes.
    targets the statements branch and is second in the merge order.
 3. **Documents:** show/hide on sections, `records.share`, the documents tab,
    protected document downloads using the shared file logic from step 1,
-   and document notifications. Columns on `RecordSection`.
+   and document notifications. Columns on `RecordSection` and an
+   email-delivery queue for expiry reminders.
+   [PR #570](https://github.com/ahmed1060/nizmo/pull/570) targets the
+   notifications branch and is third in the merge order.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
 5. **Two-factor for the client's people:** the security page, the sign-in
@@ -501,6 +508,15 @@ two-factor and see-it-as-the-client are listed today.
 ---
 
 ## Change log
+
+- Reviewed PR #570. Document alerts reload the page and open the relevant
+  section. The owner approved tracking pending document expiry emails in
+  the database. The expiry job retries unfinished emails while the record
+  is still shared and unexpired, and rechecks company and account email
+  preferences before sending.
+- Implemented step 3 on the documents branch above PR #569. The owner
+  confirmed the use of record text as the title, the new-record and
+  new-file alert wording, and one alert when a record is created with files.
 
 - Implemented step 2 on the notifications branch above PR #568. The
   portal bell and email preferences now support statement approvals.

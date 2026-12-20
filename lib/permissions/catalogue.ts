@@ -194,6 +194,7 @@ export const PERMISSIONS = {
     "records.view":             { code: 25, module: "RECORDS", scopes: COMPANY },
     "records.contribute":       { code: 26, module: "RECORDS", scopes: COMPANY, implies: ["records.view"] },
     "records.edit":             { code: 27, module: "RECORDS", scopes: COMPANY, implies: ["records.view"] },
+    "records.share":            { code: 124, module: "TAX_POSITION", scopes: COMPANY, implies: ["records.view"] },
     "records.delete":           { code: 28, module: "RECORDS", scopes: COMPANY, implies: ["records.view"], highRisk: CANNOT_BE_UNDONE },
     // These were vendors.*, with the same codes and meaning
     // (CLIENTS_PLAN.md §0.3).

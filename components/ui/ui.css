@@ -7376,6 +7376,10 @@ a.ui-notice:focus-visible {
   }
 }
 
+.ui-portal-document-section {
+  scroll-margin-block-start: 6rem;
+}
+
 .ui-portal-tabs {
   padding-block-end: 0;
 }
