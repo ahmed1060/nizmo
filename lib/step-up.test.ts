@@ -90,7 +90,12 @@ describe("every high-risk action asks", () => {
             const source = stripComments(readFileSync(file, "utf8"))
             for (const p of HIGH_RISK) {
                 if (!uses(source, p) || READS_ONLY[file]) continue
-                if (!new RegExp(`assertStepUp\\(session, ["']${p.replace(".", "\\.")}["']\\)`).test(source)) missing.push(`${file}: ${p}`)
+                // Client recovery always asks for staff confirmation, even when a high-risk switch is off.
+                const clientRecovery = file === "app/api/client-accounts/[id]/mfa/route.ts" && p === "client_accounts.invite"
+                const check = clientRecovery
+                    ? /await assertRecentStepUp\(session\)/
+                    : new RegExp(`assertStepUp\\(session, ["']${p.replace(".", "\\.")}["']\\)`)
+                if (!check.test(source)) missing.push(`${file}: ${p}`)
             }
         }
         expect(missing).toEqual([])

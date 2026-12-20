@@ -4362,7 +4362,7 @@ export const ar = {
         portal_security_policy_optional: "اختيارية",
         portal_security_policy_load_failed: "تعذّر تحميل إعداد المصادقة الثنائية",
         portal_security_reset_action: "إزالة المصادقة الثنائية",
-        portal_security_reset_title: "هل تريد إزالة المصادقة الثنائية لحساب {name}؟",
+        portal_security_reset_title: "إزالة المصادقة الثنائية لحساب {name}؟",
         portal_security_reset_detail: "سيُسجَّل خروج هذا الشخص من جميع الجلسات وستُلغى الثقة بأجهزته.",
         audit_action_CLIENT_MFA_RESET: "تمت إزالة المصادقة الثنائية لحساب أحد العملاء",
         audit_action_CLIENT_MFA_POLICY: "تم تغيير اشتراط المصادقة الثنائية لبوابة العملاء",

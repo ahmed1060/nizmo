@@ -12,7 +12,7 @@ export const POST = withStandardHandler(async (req, session, json) => {
     try {
         await confirmClientMfa(session.user.id, await clientMfaToken(req), secret, code, req.url)
     } catch (error) {
-        if (error instanceof Error && error.message === "INVALID_CODE") return ApiResponse.badRequest("Invalid code")
+        if (error instanceof Error && error.message === "INVALID_CODE") return ApiResponse.badRequest("Invalid code — check the time on your device and try again")
         throw error
     }
     return ApiResponse.success({ mfaEnabled: true })

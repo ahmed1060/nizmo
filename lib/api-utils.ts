@@ -219,7 +219,7 @@ export function withStandardHandler(
             }
 
             if (options.clientArea && !options.allowClientMfaSetup && session.user.clientMfaRequired && !session.user.mfaEnabled) {
-                return ApiResponse.refused(403, "Set up two-factor authentication to open the client portal.", "CLIENT_MFA_REQUIRED")
+                throw new Error("CLIENT_MFA_REQUIRED")
             }
 
             // Rate Limiting
