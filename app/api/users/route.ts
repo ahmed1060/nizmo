@@ -21,6 +21,7 @@ import { onlineRunsOutIn, presenceStatus, presenceWhere } from "@/lib/presence"
 import { verifyResourceAccess } from "@/lib/security"
 import { can } from "@/lib/permissions/can"
 import { shapeUser } from "@/lib/permissions/shape"
+import { editsProfile } from "@/lib/profile-access"
 import { adminRefusal, assignmentRefusal } from "@/lib/role-errors"
 import { assertStepUp } from "@/lib/step-up"
 import { CURRENT_PASSWORD_WRONG, OWN_PASSWORD_TRIES, OWN_PASSWORD_WRONG } from "@/lib/own-password"
@@ -102,9 +103,13 @@ export const GET = withStandardHandler(async (req, session) => {
             // The clients they're the responsible accountant for, which their
             // Contacting clients card names (CLIENT_PORTAL_PLAN.md §7, PR 343):
             // for whoever sees that card, as lib/profile-access.ts has it.
-            const ownsProfile = userId === session.user.id
-            const mayEditNumber = ownsProfile || ((user.role !== "ADMIN" || session.user.role === "SUPER_ADMIN")
-                && can(session.user, "employees.edit", { companyId: user.companyId, userId: user.id, teamLeaderId: user.teamLeaderId }))
+            const mayEditNumber = editsProfile({
+                viewer: session.user,
+                person: user,
+                can: permission => can(session.user, permission, {
+                    companyId: user.companyId, userId: user.id, teamLeaderId: user.teamLeaderId,
+                }),
+            })
             const answers = mayEditNumber && !!user.companyId && await companyHasModule(user.companyId, "TAX_POSITION")
             const { whatsappNumber, ...profile } = user
             // When their contract started, for whoever sees their profile,
