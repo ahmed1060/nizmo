@@ -1279,6 +1279,43 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         await prisma.documentReminderEmail.deleteMany({ where: { recordId: record.id } })
     })
 
+    it("reminds the client when their section is shared while the overnight run reminds", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Share during reminders test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() } })
+        const client = await prisma.client.create({
+            data: { name: "Share race QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Share race QA", email: "share-race@example.test", password: "test", activatedAt: new Date() },
+        })
+        const section = await Records.createSection(admin, { clientId: client.id, title: "Shared mid-run" })
+        await Records.create(admin, { sectionId: section.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Licence", files: [] })
+        // A share in progress: the section is updated, not yet committed, when the overnight run reaches the record.
+        let finish!: () => void
+        const held = new Promise<void>(resolve => { finish = resolve })
+        let locked!: () => void
+        const sharing = new Promise<void>(resolve => { locked = resolve })
+        const share = prisma.$transaction(async tx => {
+            await tx.recordSection.update({ where: { id: section.id }, data: { sharedWithClientAt: new Date() } })
+            locked()
+            await held
+        })
+        await sharing
+        const run = Records.checkExpiries()
+        await new Promise(resolve => setTimeout(resolve, 500))
+        finish()
+        await share
+        await run
+        expect(await prisma.notification.count({ where: { clientAccountId: viewer.id, type: documentNotices.expiry.type } })).toBe(1)
+        // Leave no email owed for the tests that send them.
+        await prisma.documentReminderEmail.deleteMany({ where: { clientAccountId: viewer.id } })
+    })
+
     it("retries unfinished expiry emails without repeating the bell or sending stale notices", async () => {
         const { prisma } = await import("@/lib/prisma")
         const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")

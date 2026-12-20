@@ -994,7 +994,10 @@ export class RecordService {
                         },
                     })
                 }
-                if (record.section.sharedWithClientAt) await addDocumentReminder(tx, record.id, daysBetween(today, expires))
+                // Read the section's visibility again, under a lock that waits for a share in progress: sharing
+                // updates the section before its catch-up, so the client hears from exactly one of the two (PR 576).
+                const [now] = await tx.$queryRaw<{ shared: Date | null }[]>`SELECT s."sharedWithClientAt" AS shared FROM "ClientSection" s JOIN "ClientNote" n ON n."sectionId" = s.id WHERE n.id = ${record.id} FOR SHARE OF s`
+                if (now?.shared) await addDocumentReminder(tx, record.id, daysBetween(today, expires))
             })
         }
 
