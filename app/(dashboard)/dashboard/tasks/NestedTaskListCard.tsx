@@ -28,14 +28,14 @@ export default function NestedTaskListCard({ group, hrefId }: { group: NestedTas
             {original && <dl className="ui-nested-list-dates">
                 <dt>{t('nested_first_created')}</dt>
                 <dd><SafeDate date={original.createdAt} locale={locale} format="short" /></dd>
-                <dt>{t('nested_finished_at')}</dt>
-                <dd>{original.finishedAt
-                    ? <SafeDate date={original.finishedAt} locale={locale} format="short" />
-                    : t('status_in_progress')}</dd>
+                {original.finishedAt && <>
+                    <dt>{t('nested_finished_at')}</dt>
+                    <dd><SafeDate date={original.finishedAt} locale={locale} format="short" /></dd>
+                </>}
             </dl>}
             <details className="ui-nested-list-disclosure">
                 <summary>
-                    <span>{countOf(t, locale, members.length, 'tasks')} · {t('nested_approved_count').replace('{count}', approved.toLocaleString(language))}</span>
+                    <span>{countOf(t, locale, members.length, 'tasks')}{locale === 'ar' ? '، ' : ', '}{t('nested_approved_count').replace('{count}', approved.toLocaleString(language))}</span>
                     <Icon icon={CaretDownIcon} size={16} />
                 </summary>
                 <ul className="ui-nested-list-members">

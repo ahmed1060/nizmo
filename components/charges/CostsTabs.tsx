@@ -33,6 +33,7 @@ export default function CostsTabs({ current, tabs, waiting = 0 }: { current: Cos
     return (
         <TabLinks
             label={t('costs_tabs_label')}
+            oneLine
             items={tabs.map(tab => ({ href: TABS[tab].href, label: label(tab), current: tab === current }))}
         />
     )

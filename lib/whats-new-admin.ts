@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-22",
+        prs: [582],
+        en: "Staff screens tidied after a review of what Codex built: Client expenses, Cash accounts, Expenses, task requests, nested tasks and task costs. Names stored on costs, custody entries and cash account movements are now shown in Arabic on Arabic pages, looked up by the person's id as the page loads, within their company. A custody transfer's other person still shows as stored, since the entry keeps no id for them. No migration and no new permission.",
+        ar: "تحسينات على شاشات الموظفين بعد مراجعة ما بناه Codex: مصروفات العملاء والحسابات النقدية والمصروفات وطلبات المهام والمهام المتداخلة وتكاليف المهام. وتظهر الآن بالعربية في الصفحات العربية الأسماء المحفوظة مع التكاليف وقيود العهدة وحركات الحسابات النقدية، بالبحث عن معرّف الشخص داخل شركته عند تحميل الصفحة. ويبقى اسم الطرف الآخر في تحويل العهدة كما حُفظ لأن القيد لا يحفظ معرّفه. ولا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-22",
         prs: [581],
         en: "Trusting a browser for 30 days now needs a two-factor code taken at sign-in within the last two minutes, for a company's people and Super Admins, as for client accounts. The server checks it from the signed session; before, only the sign-in page did. Nothing changes for whoever ticks it at sign-in. No migration.",
         ar: "أصبح الوثوق بالمتصفح لمدة ٣٠ يومًا يتطلب إدخال رمز المصادقة الثنائية عند تسجيل الدخول خلال آخر دقيقتين، لأشخاص الشركات والمسؤولين العامين، كما هو لحسابات العملاء. ويتحقق الخادم من ذلك من الجلسة الموقّعة، وكانت صفحة تسجيل الدخول وحدها تتحقق منه. ولا يتغير شيء لمن يختار الوثوق عند تسجيل الدخول. ولا ترحيل.",

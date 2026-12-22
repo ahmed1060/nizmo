@@ -7,6 +7,7 @@ import { teamMemberWhere } from "@/lib/team-scope"
 import { assertStepUp } from "@/lib/step-up"
 import { cents } from "@/lib/task-costs"
 import { nameInArabic } from "@/lib/names"
+import { arabicNames } from "@/lib/names/arabic"
 import { calendarDateStr } from "@/lib/time"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { uploadedHere } from "@/lib/services/cost-receipts"
@@ -368,6 +369,10 @@ export class CashAdvanceService {
             heldFor(prisma, person.companyId, person.id),
             prisma.cashAdvanceEntry.aggregate({ where: { ...where, ...AWAITING }, _sum: { amount: true } }),
         ])
+        const recorders = new Map((await prisma.cashAdvanceEntry.findMany({
+            where: { id: { in: entries.map(e => e.id) } }, select: { id: true, recordedById: true },
+        })).map(e => [e.id, e.recordedById]))
+        const arabic = await arabicNames(prisma, person.companyId, [...recorders.values()])
         return {
             today: await todayIn(person.companyId),
             person: { id: person.id, name: nameOf(person), nameAr: nameInArabic(person), atWork: (AT_WORK as readonly string[]).includes(person.status) },
@@ -376,7 +381,8 @@ export class CashAdvanceService {
             running,
             held: held.map(({ forTask, forClient, amount }) => ({ forTask, forClient, amount })),
             awaiting: cents(Number(awaiting._sum.amount ?? 0)),
-            data: entries.map(entryOf),
+            // Who recorded each, in Arabic too, for an Arabic page.
+            data: entries.map(e => ({ ...entryOf(e), recordedByNameAr: arabic.get(recorders.get(e.id) ?? "") ?? null })),
             total,
             totalPages: Math.ceil(total / paging.limit),
             // Nobody gives or settles their own (§7.8): can() refuses it.

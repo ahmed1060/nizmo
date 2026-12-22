@@ -4676,6 +4676,11 @@ a.ui-row:focus-visible {
 .ui-card .ui-rows > li > .ui-row {
   padding-inline: 0;
 }
+/* A panel of rows inside a card has a border of its own, so its text keeps
+   its inset from it: a cash account's name and button sat on the line. */
+.ui-card .ui-panel.ui-rows > li > .ui-row {
+  padding-inline: var(--space-4);
+}
 /* Rows a card stretches to its edges, as settings' are, keep their inset:
    without it their text sat against the card's border (company settings
    part 1). A titled part's rows stretch the same, so a marked row's tint
@@ -5344,6 +5349,9 @@ a.ui-row:focus-visible {
 /* ── Tabs (§5.5) ── */
 .ui-tabs,
 .ui-tablinks {
+  /* Holds what a tab says to screen readers only, which otherwise widened
+     the page once its row scrolled. */
+  position: relative;
   display: flex;
   gap: var(--space-4);
   border-bottom: 1px solid var(--rule);
@@ -5498,6 +5506,11 @@ a.ui-row:focus-visible {
     text-align: center;
     text-wrap: balance;
     white-space: normal;
+  }
+  /* The Costs tabs keep each name on one line, and the row scrolls. */
+  .ui-tablinks-line > .ui-tab {
+    max-inline-size: none;
+    white-space: nowrap;
   }
 }
 

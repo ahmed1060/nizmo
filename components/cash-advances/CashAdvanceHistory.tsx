@@ -203,7 +203,8 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
             </>
         )
     }
-    const by = (e: AdvanceEntry) => e.recordedByName ? <bdi>{e.recordedByName}</bdi> : t('unknown_user')
+    const recorder = (e: AdvanceEntry) => nameIn(locale, { en: e.recordedByName ?? '', ar: e.recordedByNameAr }) || t('unknown_user')
+    const by = (e: AdvanceEntry) => <bdi>{recorder(e)}</bdi>
     const confirmButton = (e: AdvanceEntry) => mine && awaitingOf(e) && (
         <Button size="sm" icon={CheckCircleIcon} onClick={() => setConfirming(e)}>{t('advances_confirm_receipt')}</Button>
     )
@@ -269,7 +270,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
                             ...(counterpart(e) ? [{ icon: UserSwitchIcon, text: counterpart(e) }] : []),
                             { icon: CalendarBlankIcon, text: <span>{dayLabel(e.date, locale)}</span> },
                             ...(e.note ? [{ icon: NotePencilIcon, text: <bdi>{e.note}</bdi> }] : []),
-                            { icon: UserIcon, text: <span>{t('advances_recorded_by').replace('{name}', e.recordedByName ?? t('unknown_user'))}</span> },
+                            { icon: UserIcon, text: <span>{t('advances_recorded_by').replace('{name}', recorder(e))}</span> },
                             ...(e.photoUrl ? [{ icon: PaperclipIcon, text: <FileChip name={t('advances_photo')} href={e.photoUrl} /> }] : []),
                         ]}
                         foot={confirmButton(e) || undefined}

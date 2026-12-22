@@ -8,7 +8,7 @@ import { useCan } from '@/lib/useCan'
 import { isReviewed } from '@/lib/task-reviewed'
 import { partHoldsCost, partTakesCosts } from '@/lib/former-parts'
 import { cents, costLines, type CostRow } from '@/lib/task-costs'
-import { personName } from '@/lib/names'
+import { nameIn, personName } from '@/lib/names'
 import { Button, Card, FileChip, FileChips, StatusBadge, TotalTiles, type Tile } from '@/components/ui'
 
 // A task's costs (CLIENTS_PLAN.md §4.4, §4.5), as a card of the building
@@ -79,12 +79,13 @@ function TaskCostsSectionBody({
                             <span className="ui-row-main">
                                 {/* A description is up to 200 characters, a link among them: it wraps, however long its words. */}
                                 <span className="ui-item-title"><bdi>{c.description || t('no_description')}</bdi></span>
-                                {/* One span: a detail line lays its children side by side, so each part would wrap as a column of its own. */}
-                                <span className="ui-item-detail"><span><bdi>{c.author}</bdi> · <SafeDate date={c.date} locale={locale} /></span></span>
+                                <span className="ui-item-detail"><bdi>{nameIn(locale, { en: c.author ?? '', ar: c.authorAr })}</bdi></span>
+                                <span className="ui-item-detail"><SafeDate date={c.date} locale={locale} /></span>
                                 {/* Part of it from the author's cash advance (CLIENTS_PLAN.md §7.5). */}
-                                {(c.fromAdvance ?? 0) > 0 && (
-                                    <span className="ui-item-detail"><span>{t('advances_from_advance')}: <span className="ui-num ui-nowrap">{money(c.fromAdvance ?? 0)}</span> · {t('advances_to_pay_back')}: <span className="ui-num ui-nowrap">{money(cents(c.amount - (c.fromAdvance ?? 0)))}</span></span></span>
-                                )}
+                                {(c.fromAdvance ?? 0) > 0 && <>
+                                    <span className="ui-item-detail"><span>{t('advances_from_advance')}: <span className="ui-num ui-nowrap">{money(c.fromAdvance ?? 0)}</span></span></span>
+                                    <span className="ui-item-detail"><span>{t('advances_to_pay_back')}: <span className="ui-num ui-nowrap">{money(cents(c.amount - (c.fromAdvance ?? 0)))}</span></span></span>
+                                </>}
                                 {/* Its receipt's photo, opened in a new tab (CLIENTS_PLAN.md §6.2). */}
                                 {c.receiptUrl && (
                                     <FileChips label={t('cost_receipt_of').replace('{name}', c.description || t('no_description'))}>

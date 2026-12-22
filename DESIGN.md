@@ -1252,7 +1252,9 @@ These are built once, in the building-blocks PR, and every page uses them
   scrolls sideways within itself. A tab is at most 8rem wide there and is
   never squeezed narrower than that or its label, so no label takes more
   than two lines: a row that can't fit them so scrolls rather than
-  stacking its labels three and four lines high. Opened on a tab past the
+  stacking its labels three and four lines high. The Costs tabs keep each name on
+  one line (`TabLinks` with `oneLine`): there are always more than fit, so
+  the row scrolls anyway. Opened on a tab past the
   row's edge, by a link or a reload, the row scrolls to show it, and the
   page doesn't move. A tab can say how many it holds, such as the
   companies that need attention: a pill after its label in `--text-xs`,

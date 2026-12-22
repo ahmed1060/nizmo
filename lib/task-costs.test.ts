@@ -16,8 +16,8 @@ describe("a task's costs", () => {
     it("are the task's rows, each with its description, in the order they were added", () => {
         const later = "2026-10-22T11:00:00.000Z"
         expect(costLines([row("r2", { amount: 25, createdAt: later, description: "Parking" }), row("r1", { amount: 150, description: "Taxi" })], [])).toEqual([
-            { id: "r1", date: at, amount: 150, description: "Taxi", author: "Ehab One", authorId: "e1", receiptUrl: null },
-            { id: "r2", date: later, amount: 25, description: "Parking", author: "Ehab One", authorId: "e1", receiptUrl: null },
+            { id: "r1", date: at, amount: 150, description: "Taxi", author: "Ehab One", authorAr: null, authorId: "e1", receiptUrl: null },
+            { id: "r2", date: later, amount: 25, description: "Parking", author: "Ehab One", authorAr: null, authorId: "e1", receiptUrl: null },
         ])
     })
 

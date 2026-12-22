@@ -54,9 +54,10 @@ describe("a task's costs", () => {
         noStyles(html)
     })
 
-    it("say who and when as one line of text, which a phone wraps as words, not as squeezed pieces", async () => {
+    it("say who, when and what's from custody each on its own line, with no dot between them", async () => {
         // A detail line lays its children side by side (an icon and its text): each part was a column of its own.
-        expect(await costs(task({ costs: [{ ...task().costs[0], fromAdvance: 50 }] }))).toMatch(/class="ui-item-detail"><span><bdi>Mona Adel<\/bdi> · /)
+        expect(await costs(task({ costs: [{ ...task().costs[0], fromAdvance: 50 }] }))).toMatch(/class="ui-item-detail"><bdi>Mona Adel<\/bdi><\/span><span class="ui-item-detail">/)
+        expect(await costs(task({ costs: [{ ...task().costs[0], fromAdvance: 50 }] }))).not.toContain(" · ")
         expect(await costs(task({ costs: [{ ...task().costs[0], fromAdvance: 50 }] }))).toMatch(/class="ui-item-detail"><span>advances_from_advance: /)
         expect(await places(task({ comments: [checkIn()] }))).toMatch(/class="ui-item-detail"><span><bdi>Mona Adel<\/bdi> · /)
     })

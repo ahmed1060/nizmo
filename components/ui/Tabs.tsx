@@ -97,11 +97,16 @@ export function Tabs<V extends string>({ label, items, value, onChange, idPrefix
     )
 }
 
-export function TabLinks({ label, items }: { label: string; items: { href: string; label: ReactNode; current: boolean }[] }) {
+export function TabLinks({ label, items, oneLine = false }: {
+    label: string
+    items: { href: string; label: ReactNode; current: boolean }[]
+    /** Each name on one line on phones too, the row scrolling, as the Costs tabs are (DESIGN.md §5.5). */
+    oneLine?: boolean
+}) {
     const row = useRef<HTMLElement>(null)
     usePickedInView(row, items.find(item => item.current)?.href)
     return (
-        <nav ref={row} aria-label={label} className="ui-tablinks">
+        <nav ref={row} aria-label={label} className={`ui-tablinks${oneLine ? ' ui-tablinks-line' : ''}`}>
             {items.map(item => (
                 <Link key={item.href} href={item.href} className="ui-tab" aria-current={item.current ? 'page' : undefined}>{item.label}</Link>
             ))}

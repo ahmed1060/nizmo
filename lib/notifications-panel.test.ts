@@ -79,7 +79,7 @@ describe("where a notification leads", () => {
             expect(readFileSync(`app/(dashboard)/dashboard/${page}/[id]/client.tsx`, "utf8"), page).toContain("id={`${RATING_ANCHOR}${" + work + ".id}`}")
         }
         const group = readFileSync("app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage.tsx", "utf8")
-        expect(group).toContain("choice.open : task.id === rated || !isApproved(task.status)")
+        expect(group).toContain("choice.open : task.id === rated || task.id === working")
         expect(group).toContain("scrollIntoView")
     })
 
