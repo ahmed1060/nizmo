@@ -163,6 +163,6 @@ export function profileAccess({ can, has, viewer, person }: {
         changeRole: own || !actsOnThem || person.role === 'SUPER_ADMIN' || person.role === '' ? null
             : can('employees.assign_role') ? 'assign'
             : null,
-        whatsapp: (own || (can('employees.edit') && actsOnThem)) && person.role !== 'SUPER_ADMIN' && person.role !== '' && has('TAX_POSITION'),
+        whatsapp: (own || (can('employees.edit') && actsOnThem)) && person.role !== 'SUPER_ADMIN' && person.role !== '',
     }
 }

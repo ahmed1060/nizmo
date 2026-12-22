@@ -71,7 +71,8 @@ describe("the sign-in screen stops hand-positioning its controls", () => {
     // to the screen's corners, on a phone they covered Sign in.
     it("holds both switches in the page, under the card, instead of fixed to a corner", () => {
         expect(SCREEN).toContain('<ThemeToggleButton variant="inline" />')
-        expect(SCREEN).toContain('<LanguageToggleButton />')
+        expect(SCREEN).toContain('<LanguageToggleButton localOnly={localLanguage} />')
+        expect(SCREEN).toContain('localLanguage = false')
         expect(read("app/(auth)/login/page.tsx")).not.toContain('variant="fixed"')
         expect(LOGIN).toContain("<SignInScreen ")
     })

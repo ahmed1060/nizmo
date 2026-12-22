@@ -38,6 +38,7 @@ declare module "next-auth" {
             username: string
             language: string
             mustChangePassword?: boolean
+            employeeMobileMissing?: boolean
             theme?: string
             // F-11: stamped on the token by the merged revocation/suspension
             // check in the jwt() callback, so withStandardHandler can read
@@ -114,6 +115,7 @@ declare module "next-auth" {
         username?: string
         language?: string
         mustChangePassword?: boolean
+        employeeMobileMissing?: boolean
         theme?: string
         userStatus?: string
         companyBanned?: boolean
@@ -157,6 +159,7 @@ declare module "next-auth/jwt" {
         username?: string
         language?: string
         mustChangePassword?: boolean
+        employeeMobileMissing?: boolean
         theme?: string
         userStatus?: string
         companyBanned?: boolean

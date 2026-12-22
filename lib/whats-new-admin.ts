@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-22",
+        prs: [573],
+        en: "Client portal round 2, step 6, the last: a mobile phone number for every employee, in every company, with the client portal or without. It's kept in User.whatsappNumber, so there's no migration and no new permission. A person with none is sent to /add-mobile-number at their next sign-in, after confirming their email and choosing their password; until they add it, their routes answer EMPLOYEE_MOBILE_SETUP_REQUIRED. Sessions already open carry on until then. The profile's number is sent only to its owner and to whoever may edit their profile.",
+        ar: "بوابة العملاء، الجولة الثانية، الخطوة السادسة والأخيرة: رقم هاتف محمول لكل موظف في كل شركة، سواء كانت لديها بوابة العملاء أم لا. ويُحفظ في User.whatsappNumber، فلا ترحيل ولا صلاحية جديدة. ومن ليس له رقم يُحوَّل إلى صفحة إضافة رقم الهاتف المحمول عند تسجيل الدخول التالي، بعد تأكيد بريده واختيار كلمة مروره؛ وحتى يضيفه تردّ مساراته بالرمز EMPLOYEE_MOBILE_SETUP_REQUIRED. وتستمر الجلسات المفتوحة بالفعل حتى ذلك الحين. ولا يُرسَل رقم الصفحة الشخصية إلا لصاحبه ولمن يمكنه تعديل صفحته.",
+    },
+    {
+        on: "2026-12-22",
         prs: [572],
         en: "Client portal round 2, step 5: two-factor for client accounts. Migration 20270409000000_client_portal_two_factor adds ClientAccount.mfaEnabled and mfaSecret (encrypted as staff secrets are), TrustedDevice.clientAccountId, and Company.clientMfaRequired, off to start and changed by whoever holds client_messages.manage. Removing someone's two-factor uses client_accounts.invite and always asks for the staff member's own code. A client account's session is now checked against the database on every request, not once a minute. No new permission.",
         ar: "بوابة العملاء، الجولة الثانية، الخطوة الخامسة: المصادقة الثنائية لحسابات العملاء. يضيف ترحيل client_portal_two_factor إلى ClientAccount العمودين mfaEnabled وmfaSecret (مشفّرًا كأسرار الموظفين)، وإلى TrustedDevice العمود clientAccountId، وإلى Company العمود clientMfaRequired، وهو متوقف في البداية ويغيّره من يملك client_messages.manage. وإزالة المصادقة الثنائية لشخص تستخدم client_accounts.invite وتطلب دائمًا رمز الموظف نفسه. وتُراجَع جلسة حساب العميل الآن في قاعدة البيانات مع كل طلب، لا مرة كل دقيقة. ولا صلاحية جديدة.",

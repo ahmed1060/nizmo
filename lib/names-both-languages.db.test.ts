@@ -114,14 +114,14 @@ describe.skipIf(!ADMIN_URL)("English and Arabic names, in Postgres", () => {
 
     describe("a person's Arabic names", () => {
         it("are kept when someone is added with them", async () => {
-            const created = await UserService.create({ firstName: "Mostafa", lastName: "Hassan", firstNameAr: "مصطفى", lastNameAr: "حسن", email: "m@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
+            const created = await UserService.create({ whatsappNumber: "01001234567", firstName: "Mostafa", lastName: "Hassan", firstNameAr: "مصطفى", lastNameAr: "حسن", email: "m@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
             expect(await person(created.id)).toEqual({ firstName: "Mostafa", lastName: "Hassan", firstNameAr: "مصطفى", lastNameAr: "حسن" })
         })
 
         it("are the names themselves for someone added with names in Arabic, by a form that asks for one name only", async () => {
-            const created = await UserService.create({ firstName: "سارة", lastName: "Mahmoud", email: "s@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
+            const created = await UserService.create({ whatsappNumber: "01001234567", firstName: "سارة", lastName: "Mahmoud", email: "s@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
             expect(await person(created.id)).toEqual({ firstName: "سارة", lastName: "Mahmoud", firstNameAr: "سارة", lastNameAr: null })
-            const other = await UserService.create({ firstName: "Nour", lastName: "حسن", email: "n@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
+            const other = await UserService.create({ whatsappNumber: "01001234567", firstName: "Nour", lastName: "حسن", email: "n@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
             expect(await person(other.id)).toEqual({ firstName: "Nour", lastName: "حسن", firstNameAr: null, lastNameAr: "حسن" })
         })
 

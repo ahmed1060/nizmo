@@ -3,6 +3,7 @@ import { partialWithoutDefaults } from "./partial-update"
 import { usernameSchema } from "./username.schema"
 import { NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/new-employee-form"
 import { arabicName } from "./arabic-name.schema"
+import { EMPLOYEE_MOBILE_MAX } from "@/lib/employee-mobile"
 import { hasArabic } from "@/lib/names"
 
 export const createUserSchema = z.object({
@@ -17,6 +18,7 @@ export const createUserSchema = z.object({
     // chars, any domain label over 10). A proper email format check plus a
     // generous length cap is what an email field actually needs.
     email: z.string().email("Invalid email address").max(254),
+    whatsappNumber: z.string().max(EMPLOYEE_MOBILE_MAX).optional(),
     // F-16: was capped at 20 — bcrypt truncates at 72 bytes, so there's no
     // technical reason for a ceiling that low; it only blocked password
     // managers and passphrases. The floor is 8, the owner's answer of
@@ -51,6 +53,7 @@ export const createUserSchema = z.object({
  */
 const inEnglish = z.string().trim().min(1).max(NAME_MAX).refine(name => !hasArabic(name), "Written in English letters")
 export const newUserSchema = createUserSchema.extend({
+    whatsappNumber: z.string().max(EMPLOYEE_MOBILE_MAX),
     firstName: inEnglish,
     lastName: inEnglish,
     firstNameAr: arabicName(1, NAME_MAX),
@@ -93,9 +96,9 @@ export const updateUserSchema = partialWithoutDefaults(createUserSchema).extend(
     confirmPassword: z.string().max(256).optional(),
     // Their WhatsApp number, for their clients (CLIENT_PORTAL_PLAN.md §7,
     // PR 340), as it was typed: the service reads it (lib/whatsapp-number.ts)
-    // and keeps it with its country code. Null or empty takes it away; absent
+    // and keeps it with its country code. The service refuses a blank number; absent
     // leaves it as it is, as the profile's own form doesn't send it.
-    whatsappNumber: z.string().max(40).nullable().optional(),
+    whatsappNumber: z.string().max(EMPLOYEE_MOBILE_MAX).nullable().optional(),
 })
 
 export type CreateUserInput = z.infer<typeof createUserSchema> & { contractStart?: string }

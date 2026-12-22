@@ -425,6 +425,7 @@ export const authOptions: NextAuthOptions = {
                         theme: parseTheme(validatedUser.theme),
                         sessionVersion: (validatedUser as any).sessionVersion || 0,
                         mustChangePassword: (validatedUser as any).mustChangePassword || false,
+                        employeeMobileMissing: validatedUser.whatsappNumber === null,
                         // F-11: seed the merged revocation/suspension check's fields at
                         // sign-in so they're populated immediately, not just after the
                         // jwt() callback's first throttled re-check up to 60s later.
@@ -483,6 +484,7 @@ export const authOptions: NextAuthOptions = {
                 session.user.language = token.language as string
                 session.user.theme = token.theme as string | undefined
                 session.user.mustChangePassword = !!token.mustChangePassword
+                session.user.employeeMobileMissing = token.employeeMobileMissing === true
                 session.user.isProtected = !!token.isProtected
                 session.user.emailVerified = !!token.emailVerified
                 session.user.mfaEnabled = !!token.mfaEnabled
@@ -551,6 +553,7 @@ export const authOptions: NextAuthOptions = {
                 // can adopt the preference the account already carries.
                 token.theme = parseTheme((user as any).theme)
                 token.mustChangePassword = (user as any).mustChangePassword || false
+                token.employeeMobileMissing = user.employeeMobileMissing === true
                 token.isProtected = (user as any).isProtected || false
                 token.emailVerified = (user as any).emailVerified || false
                 token.mfaEnabled = (user as any).mfaEnabled || false
@@ -706,7 +709,7 @@ export const authOptions: NextAuthOptions = {
                                         // Caught up here too, should the page that
                                         // changed it not have written the session
                                         // again (lib/refresh-session.ts).
-                                        mustChangePassword: true,
+                                        mustChangePassword: true, whatsappNumber: true,
                                         role: true, roleId: true, assignedRole: { select: { version: true } },
                                         actingUntil: true,
                                         company: {
@@ -761,6 +764,9 @@ export const authOptions: NextAuthOptions = {
                             token.emailVerified = !!u?.emailVerifiedAt
                             token.mfaEnabled = u?.mfaEnabled || false
                             token.mustChangePassword = u?.mustChangePassword || false
+                            // An account already signed in when this rolls out is asked on its next sign-in.
+                            // Catch up a pending session if an editor has since filled in the number.
+                            if (token.employeeMobileMissing === true) token.employeeMobileMissing = u?.whatsappNumber === null
                             token.maintenanceMode = settings?.maintenanceMode || false
                             token.maintenanceMessage = settings?.maintenanceMessage || null
                             // Clients feature: deliberately refreshed here rather than
@@ -941,6 +947,10 @@ export const authOptions: NextAuthOptions = {
                 // (email confirmed, MFA set up or removed, password changed),
                 // so re-reading it gives them the new value; a client claiming
                 // otherwise gets the database's answer.
+                if (session.employeeMobileMissing !== undefined && token.sub && token.role !== "SUPER_ADMIN") {
+                    const employee = await prisma.user.findUnique({ where: { id: token.sub }, select: { whatsappNumber: true } })
+                    token.employeeMobileMissing = employee?.whatsappNumber === null
+                }
                 const asksAboutSecurity = ['mustChangePassword', 'emailVerified', 'email', 'mfaEnabled'].some(key => session[key] !== undefined)
                 if (asksAboutSecurity && token.sub) {
                     const select = { email: true, emailVerifiedAt: true, mfaEnabled: true, mustChangePassword: true } as const

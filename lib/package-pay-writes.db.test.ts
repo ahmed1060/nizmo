@@ -70,7 +70,7 @@ describe.skipIf(!ADMIN_URL)("pay and day off credit the package doesn't include,
     }
     const rates = async (userId: string) => (await db.query(`SELECT "monthlyAmount" FROM "SalaryChange" WHERE "userId" = $1 ORDER BY "createdAt"`, [userId])).rows.map(r => Number(r.monthlyAmount))
     const hire = (email: string, session: ReturnType<typeof admin>) =>
-        UserService.create({ firstName: "Nada", lastName: "Hired", email, password: "a-long-password-123", role: "EMPLOYEE", salary: 7000, dayOffCredit: 10 } as any, session)
+        UserService.create({ whatsappNumber: "01001234567", firstName: "Nada", lastName: "Hired", email, password: "a-long-password-123", role: "EMPLOYEE", salary: 7000, dayOffCredit: 10 } as any, session)
 
     it("adds someone without the pay or day off credit sent, where the package hasn't HR", async () => {
         await hire("nada@x.co", admin("COMPANY_MANAGEMENT"))

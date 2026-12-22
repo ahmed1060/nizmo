@@ -6,6 +6,7 @@ import { ApiResponse } from "./api-response"
 import { knownRefusal, sentenceIn } from "./api-errors"
 import { PasswordRulesError } from "@/lib/password-rules"
 import { BUNDLE_NAMES, moduleForApiPath, requireFeature } from "@/lib/features"
+import { employeeMobileSetupPending } from "@/lib/employee-mobile"
 import { accountRefusal } from "@/lib/account-refusal"
 import { AuditLogService } from "./services/audit-log.service"
 import { isNextInternalError } from "./next-internal-error"
@@ -51,6 +52,7 @@ type HandlerOptions = {
      * session, and only that. Every other route refuses one.
      */
     clientArea?: true
+    allowEmployeeMobileSetup?: true
     allowClientMfaSetup?: true
     /** This client route also takes a verified staff preview for GET and HEAD. */
     portalPreviewRead?: true
@@ -314,6 +316,10 @@ export function withStandardHandler(
                 }
             }
             // -----------------------------------
+
+            if (!isRestricted && !isHeartbeat && !options.allowEmployeeMobileSetup && employeeMobileSetupPending(session.user)) {
+                throw new Error("EMPLOYEE_MOBILE_SETUP_REQUIRED")
+            }
 
             // --- PACKAGE FEATURE GATE ---
             // The single server-side check. One table (lib/features/routes.ts)

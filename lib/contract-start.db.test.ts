@@ -158,24 +158,24 @@ describe.skipIf(!ADMIN_URL)("the contract start date, in Postgres", () => {
 
         it("starts their contract on the day given, their hiring and starting salary with it", async () => {
             const { UserService } = await import("@/lib/services/user.service")
-            await UserService.create(person(1, day(-15)) as never, session)
+            await UserService.create({ ...person(1, day(-15)), whatsappNumber: "01001234567" } as never, session)
             expect(await hiringOf("new1@x.example")).toEqual([at(day(-15))])
             expect(await salaryOf("new1@x.example")).toEqual([at(day(-15))])
         })
 
         it("starts it today, at the start of the day, when none is given", async () => {
             const { UserService } = await import("@/lib/services/user.service")
-            await UserService.create(person(2) as never, session)
+            await UserService.create({ ...person(2), whatsappNumber: "01001234567" } as never, session)
             expect(await hiringOf("new2@x.example")).toEqual([at(today)])
         })
 
         it("refuses a date more than a year away, and one in a month whose payroll is approved", async () => {
             const { UserService } = await import("@/lib/services/user.service")
-            expect(await refusal(UserService.create(person(3, addDays(today, -400)) as never, session))).toBe("CONTRACT_START_OUT_OF_RANGE")
+            expect(await refusal(UserService.create({ ...person(3, addDays(today, -400)), whatsappNumber: "01001234567" } as never, session))).toBe("CONTRACT_START_OUT_OF_RANGE")
             const locked = day(-70).slice(0, 7)
             await db.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt") VALUES ('run2', 'c1', $1, $2, 'APPROVED', 25, now())`, [Number(locked.slice(5, 7)), Number(locked.slice(0, 4))])
             try {
-                expect(await refusal(UserService.create(person(4, day(-70)) as never, session))).toBe("PAYROLL_MONTH_LOCKED")
+                expect(await refusal(UserService.create({ ...person(4, day(-70)), whatsappNumber: "01001234567" } as never, session))).toBe("PAYROLL_MONTH_LOCKED")
             } finally {
                 await db.query(`DELETE FROM "PayrollRun" WHERE id = 'run2'`)
             }
@@ -188,7 +188,7 @@ describe.skipIf(!ADMIN_URL)("the contract start date, in Postgres", () => {
             const later = day(-40).slice(0, 7)
             await db.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt") VALUES ('run3', 'c1', $1, $2, 'APPROVED', 25, now())`, [Number(later.slice(5, 7)), Number(later.slice(0, 4))])
             try {
-                expect(await refusal(UserService.create(person(5, day(-75)) as never, session))).toBe("PAYROLL_MONTH_LOCKED")
+                expect(await refusal(UserService.create({ ...person(5, day(-75)), whatsappNumber: "01001234567" } as never, session))).toBe("PAYROLL_MONTH_LOCKED")
             } finally {
                 await db.query(`DELETE FROM "PayrollRun" WHERE id = 'run3'`)
             }

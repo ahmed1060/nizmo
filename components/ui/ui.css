@@ -3197,6 +3197,10 @@ tbody + tbody .ui-doc-group-row th {
 .ui-signin-head {
   overflow-wrap: anywhere;
 }
+/* The company's mark, above the title: a letter or its logo. */
+.ui-signin-head > :first-child:not(.ui-page-title) {
+  margin-block-end: var(--space-3);
+}
 .ui-signin-form {
   max-width: none;
 }

@@ -491,6 +491,8 @@ own yes.
    staff-preview branch and is fifth in the merge order.
 6. **Mobile number for every employee:** the sign-in screen, the label on
    the profile and the client's page.
+   [PR #573](https://github.com/ahmed1060/nizmo/pull/573) targets the
+   client two-factor branch and is sixth in the merge order.
 
 Each PR updates `CLIENT_PORTAL_PLAN.md` §13 (Later) when it implements
 a feature listed there.
@@ -519,6 +521,12 @@ a feature listed there.
 ---
 
 ## Change log
+
+- Implemented step 6 on the employee-mobile branch above PR #572. New
+  employees need a mobile number when created. An employee with no saved
+  number completes the sign-in screen after their other sign-in steps.
+  The profile uses the existing WhatsApp field and audit history. The
+  accountant panel reads that profile number live. No migration is needed.
 
 - Implemented step 5 above PR #571. The owner confirmed that browser
   recognition is per account and separate from the 30-day two-factor
@@ -568,3 +576,4 @@ a feature listed there.
 - **2026-12-22:** Review of PR 571: a session keeps one preview at a time, so a tab showing an earlier one drew the next client's pages under its own client's name. Starting or ending a preview now sends the other preview tabs back to their client's page, a tab come back to checks that its preview is still the session's, and Exit preview ends only the one its tab shows. A blocked pop-up says how to allow it, and the Arabic note names the client's people.
 - **2026-12-22:** Review of PR 572: security emails named the office in English to those who read Arabic; they now name it in the reader's language, which the email's type requires. The switch that requires two-factor says that it applies at once, to those signed in too. The Security settings page keeps the space other portal pages have under their heading.
 - **2026-12-22:** Codex's finding on PR 578: a client's person who reset a forgotten password wasn't told in the portal or by email, as they are when they change it in the portal. They now are, and the browsers they trusted for two-factor no longer are, as after a change.
+- **2026-12-22:** Review of PR 573: the screen that asks for a mobile number says clients' people can see it only where the company has the client portal, and the client's page no longer calls it a WhatsApp number when the accountant has none. The company's mark has space under it on that screen.

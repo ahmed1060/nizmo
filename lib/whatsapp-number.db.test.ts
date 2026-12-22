@@ -101,8 +101,8 @@ describe.skipIf(!ADMIN_URL)("a person's WhatsApp number, saved with their profil
         expect(await numberOf("e1")).toBe("+201001234567")
     })
 
-    it("isn't written where the company's package hasn't the client portal", async () => {
-        expect(await refusal(UserService.update({ id: "e1", whatsappNumber: "01112345678" } as any, as("e1", "EMPLOYEE", ["COMPANY_MANAGEMENT", "HR"])))).toBe("NOT_IN_PACKAGE")
+    it("can update the mobile number without the client portal", async () => {
+        await UserService.update({ id: "e1", whatsappNumber: "01001234567" } as any, as("e1", "EMPLOYEE", ["COMPANY_MANAGEMENT", "HR"]))
         expect(await numberOf("e1")).toBe("+201001234567")
     })
 
@@ -120,11 +120,17 @@ describe.skipIf(!ADMIN_URL)("a person's WhatsApp number, saved with their profil
         await db.query(`UPDATE "User" SET "whatsappNumber" = NULL WHERE id = 'x1'`)
     })
 
-    it("is gone when it's emptied", async () => {
-        await UserService.update({ id: "e1", whatsappNumber: "" } as any, as("e1", "EMPLOYEE"))
-        expect(await numberOf("e1")).toBeNull()
-        await UserService.update({ id: "e2", whatsappNumber: null } as any, as("a1", "ADMIN"))
-        expect(await numberOf("e2")).toBeNull()
-        expect((await entries("e1")).at(-1)).toMatchObject({ details: { whatsappNumber: { old: "+201001234567", new: null } } })
+    it("cannot be cleared by its owner or another profile editor", async () => {
+        expect(await refusal(UserService.update({ id: "e1", whatsappNumber: "" } as any, as("e1", "EMPLOYEE")))).toBe("WHATSAPP_NUMBER_REQUIRED")
+        expect(await refusal(UserService.update({ id: "e2", whatsappNumber: null } as any, as("a1", "ADMIN")))).toBe("WHATSAPP_NUMBER_REQUIRED")
+        expect(await numberOf("e1")).toBe("+201001234567")
+        expect(await numberOf("e2")).toBe("+971501234567")
+    })
+
+    it("sets a missing mobile number once and audits the successful change", async () => {
+        await UserService.setInitialMobile("x1", "+201001234567")
+        await UserService.setInitialMobile("x1", "+201112345678")
+        expect(await numberOf("x1")).toBe("+201001234567")
+        expect(await entries("x1")).toEqual([expect.objectContaining({ userId: "x1", details: { whatsappNumber: { old: null, new: "+201001234567" } } })])
     })
 })
