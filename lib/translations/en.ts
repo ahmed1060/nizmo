@@ -4382,6 +4382,7 @@ export const en = {
         portal_security_setup_required: "Set up two-factor authentication to open the client portal.",
         portal_security_policy_title: "Client portal security",
         portal_security_policy_label: "Require two-factor authentication for client portal accounts",
+        portal_security_policy_hint: "While it's required, each of the clients' people must set up two-factor before the portal opens. Turning it on applies at once, to those signed in too. Off, each of them can still choose it.",
         portal_security_policy_required: "Required",
         portal_security_policy_optional: "Optional",
         portal_security_policy_load_failed: "Could not load the two-factor authentication setting",

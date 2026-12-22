@@ -46,8 +46,7 @@ async function deliver(
             },
             select: {
                 expiryDate: true,
-                // The company's Arabic name too, for those who read Arabic.
-                clientAccount: { select: { ...CLIENT_SESSION, company: { select: { ...CLIENT_SESSION.company.select, nameAr: true } } } },
+                clientAccount: { select: CLIENT_SESSION },
                 record: { select: { section: { select: {
                     client: { select: { id: true, companyId: true, company: { select: { timezone: true } } } },
                 } } } },

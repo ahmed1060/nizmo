@@ -56,7 +56,7 @@ export default function TaxEmailsCard({ companyId, superAdmin, security = false 
                 <ul className="ui-rows ui-rows-flush ui-cmsg-emails" aria-label={title}>
                     <Row
                         title={t(security ? 'portal_security_policy_label' : 'cmsg_emails_label')}
-                        detail={security ? undefined : t('cmsg_emails_hint')}
+                        detail={t(security ? 'portal_security_policy_hint' : 'cmsg_emails_hint')}
                         end={<>
                             <StatusBadge tone={on ? 'good' : 'neutral'}>{security ? t(on ? 'portal_security_policy_required' : 'portal_security_policy_optional') : t(on ? 'cmsg_emails_on' : 'cmsg_emails_off')}</StatusBadge>
                             {on

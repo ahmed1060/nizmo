@@ -309,7 +309,7 @@ describe.skipIf(!ADMIN_URL)("the invitation's email, in Postgres", () => {
 
         it("is refused, sending nothing and changing nothing, for someone who has set their password", async () => {
             const added = await add(admin)
-            await invitations.setInvitationPassword({ token: linkIn(outbox.sent[0]), password: "a-long-password-1", confirmPassword: "a-long-password-1" }, NOW)
+            await invitations.setInvitationPassword({ token: linkIn(outbox.sent[0]), password: "A-long-password-1", confirmPassword: "A-long-password-1" }, NOW)
             outbox.sent.length = 0
             expect(await why(resend(admin, added.id))).toBe("CLIENT_PERSON_ACTIVE")
             expect(outbox.sent).toHaveLength(0)

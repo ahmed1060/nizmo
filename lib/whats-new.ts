@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "Clients' people can protect their portal account with two-factor sign-in, from Security settings in their account menu: a code from an authenticator app, or one sent by email, with the option to trust a browser for 30 days. The office can require it for all of them, from the Client portal tab in Settings, and remove it for someone who lost their phone. Each of them is told, in the portal and by email, when their password or two-factor changes, or when their account is opened from a new browser.",
+        ar: "يمكن الآن لأشخاص العملاء حماية حساباتهم في البوابة بالمصادقة الثنائية، من «إعدادات الأمان» في قائمة الحساب: رمز من تطبيق مصادقة أو رمز يصل بالبريد، مع إمكانية الوثوق بالمتصفح لمدة ٣٠ يومًا. ويمكن للمكتب اشتراطها عليهم جميعًا من تبويب بوابة العملاء في الإعدادات، وإزالتها عمّن فقد هاتفه. ويصل لكل منهم تنبيه في البوابة وبالبريد عند تغيير كلمة المرور أو المصادقة الثنائية، أو عند الدخول إلى حسابه من متصفح جديد.",
+    },
+    {
+        on: "2026-12-22",
         en: "A client's portal can be seen as the client sees it: See the portal as the client does, on the client's page, opens it in a new tab for up to 30 minutes, with the same tax position, documents and approved statements. Nothing can be changed there. It needs the new permission of the same name, given to every role that can see portal accounts.",
         ar: "يمكن الآن رؤية بوابة العميل كما يراها هو: يفتحها زر «عرض البوابة كما يراها العميل» في صفحة العميل في تبويب جديد لمدة تصل إلى ٣٠ دقيقة، وفيها الموقف الضريبي والمستندات وكشوف الحساب المعتمدة نفسها. ولا يمكن تغيير أي شيء فيها. وتحتاج إلى الصلاحية الجديدة بالاسم نفسه، وقد أُعطيت لكل دور يرى حسابات البوابة.",
     },

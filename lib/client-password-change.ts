@@ -53,7 +53,7 @@ export async function changeClientPassword(accountId: string, from: { sid?: unkn
     if ("problem" in sent) throw sent.problem === "rules" ? new PasswordRulesError(sent.rules) : new Error(SENT_REFUSALS[sent.problem])
     const account = await prisma.clientAccount.findUnique({
         where: { id: accountId },
-        select: { password: true, clientId: true, name: true, email: true, language: true, company: { select: { name: true } }, client: { select: { name: true } } },
+        select: { password: true, clientId: true, name: true, email: true, language: true, company: { select: { name: true, nameAr: true } }, client: { select: { name: true } } },
     })
     if (!account?.password) throw new Error("CLIENT_ACCOUNT_GONE")
     if (!(await ownPasswordMatches(accountId, account.password, sent.current))) throw new Error("CURRENT_PASSWORD_WRONG")

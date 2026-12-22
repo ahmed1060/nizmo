@@ -4358,6 +4358,7 @@ export const ar = {
         portal_security_setup_required: "يُرجى إعداد المصادقة الثنائية للدخول إلى بوابة العملاء.",
         portal_security_policy_title: "أمان بوابة العملاء",
         portal_security_policy_label: "اشتراط المصادقة الثنائية لحسابات بوابة العملاء",
+        portal_security_policy_hint: "ما دامت إلزامية، لا تُفتح البوابة لأي شخص من العملاء قبل إعداد المصادقة الثنائية. ويسري تفعيلها فورًا، حتى على من سجّلوا الدخول بالفعل. وعند إيقافها يبقى لكل شخص اختيار استخدامها.",
         portal_security_policy_required: "إلزامية",
         portal_security_policy_optional: "اختيارية",
         portal_security_policy_load_failed: "تعذّر تحميل إعداد المصادقة الثنائية",

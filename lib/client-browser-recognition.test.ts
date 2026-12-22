@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllEnvs())
 
 it("recognizes browsers per client account independently of device trust", async () => {
     vi.stubEnv("NEXTAUTH_SECRET", "browser-recognition-test-only")
-    const person = { id: "p1", name: "A Person", email: "person@example.invalid", language: "en", company: { name: "An Office" } }
+    const person = { id: "p1", name: "A Person", email: "person@example.invalid", language: "en", company: { name: "An Office", nameAr: null } }
     const another = { ...person, id: "p2", email: "another@example.invalid" }
     await recognizeClientBrowser(person)
     await recognizeClientBrowser(person)

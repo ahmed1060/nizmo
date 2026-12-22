@@ -14,7 +14,7 @@ const securityNotices = {
 } as const
 
 export type ClientSecurityEvent = keyof typeof securityNotices
-type Recipient = { id: string; name: string; email: string; language: string; company: { name: string } }
+type Recipient = { id: string; name: string; email: string; language: string; company: { name: string; nameAr: string | null } }
 
 export async function addClientSecurityNotice(db: Pick<Prisma.TransactionClient, "notification">, accountId: string, event: ClientSecurityEvent) {
     await db.notification.create({

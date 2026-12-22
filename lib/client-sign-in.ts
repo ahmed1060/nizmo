@@ -24,7 +24,8 @@ export const CLIENT_SESSION = {
     client: { select: { id: true, name: true, archivedAt: true } },
     company: {
         select: {
-            name: true, clientMfaRequired: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
+            // nameAr: its emails name the office in the reader's language.
+            name: true, nameAr: true, clientMfaRequired: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasClientPortal: true } },
             // The furthest-reaching confirmed period, as a person's sign-in reads it.
             payments: { where: { status: "PAID" }, orderBy: { endDate: "desc" }, take: 1, select: { endDate: true, graceExtensionHours: true } },
@@ -46,7 +47,7 @@ type ClientAccountRead = {
     companyId: string
     clientId: string
     client: { id: string; name: string; archivedAt: Date | null }
-    company: PortalCompany & { name: string; clientMfaRequired?: boolean }
+    company: PortalCompany & { name: string; nameAr?: string | null; clientMfaRequired?: boolean }
 }
 
 /** Whether the office's portal is open to this account's client (§5.3). */
