@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { encryptMfaSecret, decryptMfaSecret } from '@/lib/mfa-crypto'
+import { noBrowserTrusted } from './trusted-device.service'
 
 const ISSUER = 'Nizmo'
 // otplib's default is 0 — only the exact current 30s window. A little
@@ -67,12 +68,12 @@ export class MfaService {
             const admin = await prisma.superAdmin.findUnique({ where: { id: owner.superAdminId } })
             if (!admin) throw new Error('NOT_FOUND')
             if (!(await bcrypt.compare(password, admin.password))) throw new Error('INVALID_PASSWORD')
-            await prisma.superAdmin.update({ where: { id: owner.superAdminId }, data: { mfaSecret: null, mfaEnabled: false } })
+            await prisma.superAdmin.update({ where: { id: owner.superAdminId }, data: { mfaSecret: null, mfaEnabled: false, trustedDevices: noBrowserTrusted() } })
         } else if (owner.userId) {
             const user = await prisma.user.findUnique({ where: { id: owner.userId } })
             if (!user) throw new Error('NOT_FOUND')
             if (!(await bcrypt.compare(password, user.password))) throw new Error('INVALID_PASSWORD')
-            await prisma.user.update({ where: { id: owner.userId }, data: { mfaSecret: null, mfaEnabled: false } })
+            await prisma.user.update({ where: { id: owner.userId }, data: { mfaSecret: null, mfaEnabled: false, trustedDevices: noBrowserTrusted() } })
         }
     }
 }

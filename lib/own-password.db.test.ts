@@ -28,7 +28,7 @@ const sql = (name: string) => readFileSync(`prisma/migrations/${name}/migration.
 vi.mock("@/lib/storage", () => ({ supabase: { storage: { from: () => ({ remove: async () => ({ data: [], error: null }) }) } }, uploadToCloud: async () => { throw new Error("no uploads here") } }))
 
 const CURRENT = "the-current-password"
-const NEW_PASSWORD = "a-new-password-123"
+const NEW_PASSWORD = "A-new-password-123"
 const hash = bcrypt.hashSync(CURRENT, 4)
 const PEOPLE = `
 INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'Nile Works', now());
@@ -73,6 +73,8 @@ describe.skipIf(!ADMIN_URL)("one's own current password, checked by the server, 
             await db.query(sql(m))
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
+        // As people who have chosen their own password: everyone_sets_own_password asked all of them to.
+        await db.query(`UPDATE "User" SET "sessionVersion" = 0, "mustChangePassword" = false`)
         await db.query(SUPER_ADMIN)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Users = (await import("@/lib/services/user.service")).UserService

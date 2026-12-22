@@ -86,7 +86,7 @@ describe("setting somebody else's password", () => {
         // With the saver's own password, which somebody else's asks for (PR 231).
         expect((await put({ id: "emp", password: "a-new-password-123", confirmPassword: "their-current-one" })).status).toBe(200)
         // And their sessions end, each at its next check (PR 228).
-        expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion"])
+        expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion", "trustedDevices"])
     })
 
     it("of one's own account needs neither, only the current one", async () => {
@@ -94,7 +94,7 @@ describe("setting somebody else's password", () => {
         expect((await put({ id: "emp", password: "A-new-password-123" })).status).toBe(403)
         expect((await put({ id: "emp", password: "A-new-password-123", currentPassword: "their-current-one" })).status).toBe(200)
         // Sent with no session cookie, so no session of theirs is kept.
-        expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion"])
+        expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion", "trustedDevices"])
     })
 })
 
@@ -155,7 +155,7 @@ describe("taking over somebody else's account", () => {
         asHr()
         expect((await put({ id: "emp", password: "a-new-password-123", confirmPassword: "their-current-one" })).status).toBe(200)
         expect((await put({ id: "emp", email: "emp.new@c1.test", confirmPassword: "their-current-one" })).status).toBe(200)
-        expect(fieldsWritten()).toEqual(["email", "mustChangePassword", "password", "sessionVersion"])
+        expect(fieldsWritten()).toEqual(["email", "mustChangePassword", "password", "sessionVersion", "trustedDevices"])
     })
 
     it("the temporary password route asks the same", async () => {
@@ -171,7 +171,7 @@ describe("taking over somebody else's account", () => {
             expect((await reset("tl")).status).toBe(403)
             expect(fieldsWritten()).toEqual([])
             expect((await reset("emp")).status).toBe(200)
-            expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion"])
+            expect(fieldsWritten()).toEqual(["mustChangePassword", "password", "sessionVersion", "trustedDevices"])
         } finally {
             prismaMock.user.findUnique = findUnique
         }
