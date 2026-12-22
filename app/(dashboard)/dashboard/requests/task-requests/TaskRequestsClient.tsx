@@ -9,6 +9,8 @@ import { useListAddress, useSearchField } from "@/components/filters/useListAddr
 import { useLive } from "@/components/LiveUpdates"
 import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
+import { useModules } from "@/lib/useModules"
+import { countOf } from "@/lib/plural"
 import { useToast } from "@/context/ToastContext"
 import { dayWithWeekday } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
@@ -78,6 +80,7 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
     superAdmin?: boolean
 }) {
     const { t, locale } = useLanguage()
+    const modules = useModules()
     const router = useRouter()
     useLive("requests", () => router.refresh())
     const number = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG")
@@ -110,7 +113,7 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
     const narrowed = filtersOn > 0 || !!filters.search
 
     return <Page>
-        <PageHeader title={t("task_requests")} back={{ href: "/dashboard/requests", label: t("requests_tabs_label") }}
+        <PageHeader title={t("task_requests")} back={{ href: "/dashboard/requests", label: modules.label("requests") }}
             action={mayAsk && <ButtonLink variant="primary" href={`${BASE}/new`}>{t("task_request_new")}</ButtonLink>} />
         <FilterBar
             search={<Field label={searchLabel} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={searchLabel} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
@@ -128,7 +131,7 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
             {rows.map(row => <RequestRow key={row.id} row={row} />)}
         </Rows> : <EmptyState icon={TrayIcon} title={t(narrowed ? "task_requests_none_match" : "task_requests_empty")} />}
         {total > 0 && <Pager page={page} pageCount={pages} onPage={p => go({ page: String(p) })}
-            summary={t("task_requests_count").replace("{count}", number.format(total))} />}
+            summary={countOf(t, locale, total, "task_requests")} />}
     </Page>
 }
 

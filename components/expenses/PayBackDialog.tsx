@@ -115,7 +115,7 @@ export default function PayBackDialog({ expense, viewerId, onClose, onPaid }: {
         >
             {expense && (
                 <div className="ui-dialog-body">
-                    <p className="ui-hint"><bdi>{expense.purpose}</bdi>{' '}<span className="ui-nowrap">{dayLabel(expense.spentOn, locale)}</span></p>
+                    <div><bdi>{expense.purpose}</bdi><div className="ui-hint">{dayLabel(expense.spentOn, locale)}</div></div>
                     {loadFailed
                         ? <div className="ui-field" role="alert">
                             <p className="ui-error">{t('expenses_pay_load_failed')}</p>

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "Costs, cash accounts, task requests and nested tasks are easier to read. Every row button in Client expenses now fits, the Costs tabs keep each name on one line on phones, and New cash account sits beside the page's title. A nested task opens with only the task being worked on, and says when it finished only once it has. On Arabic pages, whoever added a cost, or recorded custody or a cash account movement, is shown by their Arabic name.",
+        ar: "أصبحت التكاليف والحسابات النقدية وطلبات المهام والمهام المتداخلة أسهل في القراءة. تظهر الآن كل أزرار الصفوف في مصروفات العملاء كاملة، ويبقى اسم كل تبويب من تبويبات التكاليف في سطر واحد على الهاتف، وأصبح زر إضافة حساب نقدي بجوار عنوان الصفحة. وتُفتح المهمة المتداخلة على المهمة الجاري العمل عليها فقط، ولا يظهر تاريخ انتهائها إلا بعد أن تنتهي. وفي الصفحات العربية يظهر بالاسم العربي من أضاف التكلفة أو سجّل العهدة أو حركة الحساب النقدي.",
+    },
+    {
+        on: "2026-12-22",
         en: "Changing or resetting your password, or turning two-factor off, now also ends the 30 days of trust you gave any browser. If you use two-factor, you enter a code the next time you sign in, and can trust the browser again.",
         ar: "تغيير كلمة المرور أو إعادة تعيينها، أو إيقاف المصادقة الثنائية، يُنهي الآن أيضًا الثقة الممنوحة لأي متصفح لمدة ٣٠ يومًا. ومن يستخدم المصادقة الثنائية يُدخل رمزًا عند تسجيل الدخول التالي، ويمكنه الوثوق بالمتصفح مرة أخرى.",
     },

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { cashAdvancesInUse } from "@/lib/cash-advances"
 import { assertStepUp } from "@/lib/step-up"
 import type { CashAccountAction } from "@/lib/cash-accounts"
+import { arabicNames } from "@/lib/names/arabic"
 import type { Paging } from "@/lib/pagination"
 
 type Transaction = Prisma.TransactionClient
@@ -77,7 +78,10 @@ export const CashAccountService = {
             }) : [],
             selected ? prisma.cashAccountMovement.count({ where: { accountId: selected, account: { companyId } } }) : 0,
         ])
-        return { accounts, roles, movements, pages: Math.ceil(total / paging.limit) }
+        const arabic = await arabicNames(prisma, companyId, movements.flatMap(m => [m.recorderId, m.recipientId]))
+        return { accounts, roles, movements: movements.map(m => ({
+            ...m, recorderNameAr: arabic.get(m.recorderId) ?? null, recipientNameAr: arabic.get(m.recipientId ?? "") ?? null,
+        })), pages: Math.ceil(total / paging.limit) }
     },
 
     async manage(session: Session, companyId: string, input: Exclude<CashAccountAction, { action: "reverse" }>) {

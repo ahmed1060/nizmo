@@ -152,6 +152,13 @@ describe.skipIf(!ADMIN_URL)("cash advances, in Postgres", () => {
             await expect(Advances.record(admin, "e1", { kind: "CORRECTION", amount: 50, date: "2026-10-03" })).rejects.toThrow("CASH_ADVANCE_REASON_REQUIRED")
             expect((await Advances.record(admin, "e1", { kind: "CORRECTION", amount: 50.25, date: "2026-10-03", note: "Counted again" })).balance).toBe(750.25)
             const entries = (await Advances.person(admin.user, "e1", PAGE)).data
+            // No one here has an Arabic name yet: each entry says so, and the page shows the name it keeps.
+            expect(entries.every(e => e.recordedByNameAr === null)).toBe(true)
+            await db.query(`UPDATE "User" SET "firstNameAr" = 'أمل', "lastNameAr" = 'واحد' WHERE id = 'a1'`)
+            const named = (await Advances.person(admin.user, "e1", PAGE)).data.filter(e => e.recordedByName === "Amal One")
+            expect(named.length).toBeGreaterThan(0)
+            expect(named.every(e => e.recordedByNameAr === "أمل واحد")).toBe(true)
+            await db.query(`UPDATE "User" SET "firstNameAr" = NULL, "lastNameAr" = NULL WHERE id = 'a1'`)
             expect(entries.map(e => [e.kind, e.amount])).toEqual([["CORRECTION", 50.25], ["RETURNED", -300], ["GIVEN", 1000]])
         })
 

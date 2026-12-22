@@ -116,10 +116,10 @@ export type TaskRequestPrefill = TaskRequestFields & {
     client: { id: string; name: string; nameAr: string | null } | null
 }
 
+/** "800.00 EGP", as money is written everywhere else. */
 export function taskReferenceMoney(amount: number | null, locale: string) {
-    return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", {
-        style: "currency", currency: "EGP",
-    }).format(amount ?? 0)
+    const digits = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    return `${digits.format(amount ?? 0)} ${locale === "ar" ? "ج.م" : "EGP"}`
 }
 
 const ERROR_KEYS = {

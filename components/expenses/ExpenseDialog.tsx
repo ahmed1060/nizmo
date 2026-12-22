@@ -185,7 +185,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                         value={forWhom}
                         onChange={value => { setForWhom(value); if (value === 'me') setPersonId('') }}
                         options={[
-                            { value: 'me', label: <span>{t('expenses_for_me')}<span className="ui-hint ui-choice-line"><bdi>{viewer.name}</bdi></span></span> },
+                            { value: 'me', label: <span>{t('expenses_for_me')}<span className="ui-hint ui-choice-line"><bdi>{people.find(p => p.id === viewer.id)?.name ?? viewer.name}</bdi></span></span> },
                             { value: 'other', label: <span>{t('expenses_for_other')}<span className="ui-hint ui-choice-line">{t('expenses_for_other_hint')}</span></span> },
                         ]}
                     />

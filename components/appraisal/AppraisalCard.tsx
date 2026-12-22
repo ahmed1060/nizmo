@@ -52,7 +52,7 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
                 <Rows label={t('appraisal_recent')}>
                     {detail.recent.map(row => <Row key={row.id} title={<bdi>{row.title}</bdi>}
                         end={row.excluded
-                            ? <StatusBadge tone="neutral">{t('rating_excluded_badge')} · {num(0)} {t('rating_excluded_of')}</StatusBadge>
+                            ? <StatusBadge tone="neutral">{t('rating_excluded_badge')}</StatusBadge>
                             : row.points === null
                             ? <StatusBadge tone="waiting">{t('appraisal_not_rated')}</StatusBadge>
                             : <strong>{t('appraisal_out_of_ten').replace('{score}', num(row.points)).replace('{max}', num(10))}</strong>} />)}

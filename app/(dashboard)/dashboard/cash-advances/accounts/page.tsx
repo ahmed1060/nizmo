@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import useSWR from "swr"
-import { WalletIcon } from "@phosphor-icons/react/ssr"
+import { PlusIcon, WalletIcon } from "@phosphor-icons/react/ssr"
 import AccessDenied from "@/components/AccessDenied"
 import { useLive } from "@/components/LiveUpdates"
 import { Button, Card, Details, Dialog, DialogActions, EmptyState, Field, Page, PageHeader, Pager, Row, Rows, TextInput } from "@/components/ui"
@@ -11,6 +11,7 @@ import { useLanguage } from "@/context/LanguageContext"
 import { useToast } from "@/context/ToastContext"
 import { CASH_ACCOUNT_TITLE_MAX, cashAccountAction, cashAccountAmount } from "@/lib/cash-accounts"
 import { CASH_ADVANCE_MAX, refusalText } from "@/lib/cash-advances"
+import { nameIn } from "@/lib/names"
 import { roleLabel } from "@/lib/role-label"
 import { fetcher } from "@/lib/swr-fetcher"
 import { useCan, useViewer } from "@/lib/useCan"
@@ -24,7 +25,7 @@ const kinds = {
 } satisfies Record<string, TranslationKey>
 type Movement = {
     id: string; kind: keyof typeof kinds; title: string; amount: number; balanceAfter: number; recipientName: string | null
-    recorderName: string | null; createdAt: string; reversal: { id: string } | null; reverses: { title: string } | null
+    recorderName: string | null; recorderNameAr: string | null; recipientNameAr: string | null; createdAt: string; reversal: { id: string } | null; reverses: { title: string } | null
 }
 type CashAccounts = { accounts: Account[]; roles: Role[]; movements: Movement[]; pages: number }
 type Action = "create" | "topUp" | "adjust" | "access" | "reverse"
@@ -43,10 +44,15 @@ export default function CashAccountsPage() {
     const company = superAdmin ? selectedCompanyId : viewer?.companyId
     if (viewer && !can("cash_accounts.manage")) return <AccessDenied />
     return <Page>
-        <PageHeader title={t("cash_accounts")} back={{ href: "/dashboard/costs?tab=advances", label: t("costs_tab_advances") }} />
         {company ? <CashAccountsPanel key={company} company={company} />
-            : <EmptyState icon={WalletIcon} title={t(viewer ? "advances_pick_company" : "loading")} />}
+            : <><CashAccountsHeader /><EmptyState icon={WalletIcon} title={t(viewer ? "advances_pick_company" : "loading")} /></>}
     </Page>
+}
+
+/** The page's title, with New cash account beside it once the accounts are there. */
+function CashAccountsHeader({ action }: { action?: ReactNode }) {
+    const { t } = useLanguage()
+    return <PageHeader title={t("cash_accounts")} back={{ href: "/dashboard/costs?tab=advances", label: t("costs_tab_advances") }} action={action} />
 }
 
 function CashAccountsPanel({ company }: { company: string }) {
@@ -68,11 +74,12 @@ function CashAccountsPanel({ company }: { company: string }) {
         void mutate()
     }
 
-    if (error) return <Card><p className="ui-error" role="alert">{refusalText(t, error.info)}</p>
-        <Button onClick={() => { void mutate() }}>{t("try_again")}</Button></Card>
-    if (!list) return <p role="status">{t("loading")}</p>
+    if (error) return <><CashAccountsHeader /><Card><p className="ui-error" role="alert">{refusalText(t, error.info)}</p>
+        <Button onClick={() => { void mutate() }}>{t("try_again")}</Button></Card></>
+    if (!list) return <><CashAccountsHeader /><p role="status">{t("loading")}</p></>
     return <>
-        <Card actions={<Button variant="primary" onClick={() => open("create")}>{t("cash_account_create")}</Button>}>
+        <CashAccountsHeader action={<Button variant="primary" icon={PlusIcon} onClick={() => open("create")}>{t("cash_account_create")}</Button>} />
+        <Card>
             {list.accounts.length ? <Rows label={t("cash_accounts")}>
                 {list.accounts.map(account => <Row key={account.id} title={<bdi>{account.name}</bdi>}
                     detail={money(account.balance)} tone={account.id === picked ? "selected" : undefined}
@@ -88,9 +95,9 @@ function CashAccountsPanel({ company }: { company: string }) {
             <Rows label={t("advances_history")}>
                 {list.movements.map(entry => <Row key={entry.id} title={<bdi>{entry.title}</bdi>} detail={t(kinds[entry.kind])}
                     note={[
-                        new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt)),
-                        entry.recipientName && t("advances_to_name").replace("{name}", entry.recipientName),
-                        t("advances_recorded_by").replace("{name}", entry.recorderName ?? t("unknown_user")),
+                        new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(entry.createdAt)),
+                        entry.recipientName && t("advances_to_name").replace("{name}", nameIn(locale, { en: entry.recipientName, ar: entry.recipientNameAr })),
+                        t("advances_recorded_by").replace("{name}", nameIn(locale, { en: entry.recorderName ?? "", ar: entry.recorderNameAr }) || t("unknown_user")),
                         t("cash_account_history_balance").replace("{amount}", money(entry.balanceAfter)),
                         entry.reversal && t("cash_account_reversed"),
                         entry.reverses && t("cash_account_reverses_title").replace("{title}", entry.reverses.title),

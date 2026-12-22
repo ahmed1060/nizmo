@@ -11,7 +11,7 @@ import { countedCharges, summaryGroups, type ExpenseStatement, type ExpenseState
 export function ExpenseStatementSheet({ statement }: { statement: ExpenseStatement }) {
     const { t, locale } = useLanguage()
     const digits = locale === 'ar' ? 'ar-EG' : 'en-GB'
-    const dates = new Intl.DateTimeFormat(digits, { dateStyle: 'medium' })
+    const dates = new Intl.DateTimeFormat(digits, { day: 'numeric', month: 'short', year: 'numeric' })
     const amounts = new Intl.NumberFormat(digits, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const day = (iso: string) => dates.format(calendarDay(iso))
     const money = (minor: number) => `${amounts.format(toMajor(minor))} ${t('egp')}`

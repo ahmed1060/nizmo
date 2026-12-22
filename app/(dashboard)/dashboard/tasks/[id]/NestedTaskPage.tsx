@@ -6,7 +6,7 @@ import { CaretDownIcon, CaretUpIcon, PlusIcon } from "@phosphor-icons/react/ssr"
 import { useLanguage } from "@/context/LanguageContext"
 import { useModules } from "@/lib/useModules"
 import { useLive } from "@/components/LiveUpdates"
-import { Button, Card, Dialog, Page, PageHeader, StatusBadge, taskStatusTone } from "@/components/ui"
+import { Button, Card, Details, Dialog, Page, PageHeader, StatusBadge, taskStatusTone } from "@/components/ui"
 import SafeDate from "@/components/SafeDate"
 import { TaskForm } from "@/components/tasks/TaskCreationForm"
 import { isApproved } from "@/lib/rating"
@@ -15,7 +15,7 @@ import { apiErrorText } from "@/lib/api-error-text"
 import { useBusyAction } from "@/lib/useBusyAction"
 import type { TranslationKey } from "@/lib/translations"
 
-type TaskCard = { id: string; title: string; status: string; original: boolean; content: ReactNode }
+type TaskCard = { id: string; title: string; status: string; original: boolean; mine: boolean; content: ReactNode }
 type VisibleOriginal = { id: string; title: string; createdAt: string; finishedAt: string | null }
 
 // The address's #, as a rating notice sets it (lib/notice-target.ts,
@@ -28,8 +28,22 @@ const onHashChange = (changed: () => void) => {
 const hashNow = () => window.location.hash
 const noHash = () => ""
 
-export default function NestedTaskPage({ standalone = false, original, tasks, addTo, mayFinish, approvalsNeeded }: {
+/**
+ * The task being worked on, the only one open as the page opens (the owner's
+ * word, 22 December): the one the address is of, or the viewer's own under
+ * way, then any under way, then the first not approved. None once all are.
+ */
+export function workedOn(tasks: Pick<TaskCard, "id" | "status" | "mine">[], viewed: string | null): string | null {
+    const underWay = tasks.filter(task => task.status === "IN_PROGRESS")
+    const picked = tasks.find(task => task.id === viewed) ?? underWay.find(task => task.mine) ?? underWay[0]
+        ?? tasks.find(task => !isApproved(task.status))
+    return picked?.id ?? null
+}
+
+export default function NestedTaskPage({ standalone = false, viewed = null, original, tasks, addTo, mayFinish, approvalsNeeded }: {
     standalone?: boolean
+    /** The linked task the address is of, unless it's the original's. */
+    viewed?: string | null
     original: VisibleOriginal | null
     tasks: TaskCard[]
     addTo: { id: string; companyId: string; clientId?: string } | null
@@ -41,6 +55,9 @@ export default function NestedTaskPage({ standalone = false, original, tasks, ad
     const router = useRouter()
     const action = useBusyAction()
     const [expanded, setExpanded] = useState<Record<string, { status: string; open: boolean }>>({})
+    // Kept while it isn't approved, so handing it in doesn't fold it away.
+    const [first] = useState(() => workedOn(tasks, viewed))
+    const working = tasks.some(task => task.id === first && (task.id === viewed || !isApproved(task.status))) ? first : workedOn(tasks, viewed)
     const [adding, setAdding] = useState(false)
     const [confirming, setConfirming] = useState(false)
     const [error, setError] = useState("")
@@ -80,21 +97,15 @@ export default function NestedTaskPage({ standalone = false, original, tasks, ad
         } back={{ href: "/dashboard/tasks", label: modules.label("tasks") }} />}
 
         {original && <Card>
-            <div className="ui-details">
-                <div className="ui-detail">
-                    <span>{t("nested_first_created")}</span>
-                    <SafeDate date={original.createdAt} locale={locale} />
-                </div>
-                {original.finishedAt && <div className="ui-detail">
-                    <span>{t("nested_finished_at")}</span>
-                    <SafeDate date={original.finishedAt} locale={locale} />
-                </div>}
-            </div>
+            <Details items={[
+                { label: t("nested_first_created"), value: <SafeDate date={original.createdAt} locale={locale} /> },
+                ...(original.finishedAt ? [{ label: t("nested_finished_at"), value: <SafeDate date={original.finishedAt} locale={locale} /> }] : []),
+            ]} />
         </Card>}
 
         {tasks.map(task => {
             const choice = expanded[task.id]
-            const open = standalone || (choice?.status === task.status ? choice.open : task.id === rated || !isApproved(task.status))
+            const open = standalone || (choice?.status === task.status ? choice.open : task.id === rated || task.id === working)
             const contentId = `nested-task-${task.id}`
             const Arrow = open ? CaretUpIcon : CaretDownIcon
             // Keep the keyed card and its content in place when the first linked task arrives.

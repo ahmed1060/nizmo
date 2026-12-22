@@ -90,11 +90,12 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
+    // Outlined, so Add expense is the page's one filled button (DESIGN.md §2.2).
     // Review for one waiting, Pay back for one approved, View for the rest.
     const open = (r: ExpenseRow) => r.mayPay
-        ? <Button size="sm" variant="primary" onClick={() => setPaying(r)}>{t('expenses_pay_back')}</Button>
+        ? <Button size="sm" onClick={() => setPaying(r)}>{t('expenses_pay_back')}</Button>
         : (
-            <Button size="sm" variant={r.mayDecide ? 'primary' : 'secondary'} onClick={() => setReviewing(r)}>
+            <Button size="sm" onClick={() => setReviewing(r)}>
                 {t(r.mayDecide ? 'expenses_review' : 'expenses_view')}
             </Button>
         )

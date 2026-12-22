@@ -13,6 +13,7 @@ import TaskDetailClient, { TaskNotFound } from "./client"
 import { can } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
 import type { CostRow } from '@/lib/task-costs'
+import { arabicNames } from "@/lib/names/arabic"
 import { RatingService } from '@/lib/services/rating.service'
 
 const taskDetails = {
@@ -105,12 +106,12 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
 
     // Open assigned tasks before rendering so their cards and details use the same status.
     const openedTasks = await Promise.all(visible.map(item => openAssignedTask(item, viewer.id)))
-    return <NestedTaskPage standalone={!grouped} original={grouped && seesOriginal ? {
+    return <NestedTaskPage standalone={!grouped} viewed={params.id === originalId ? null : params.id} original={grouped && seesOriginal ? {
         id: originalId, title: original.title, createdAt: original.createdAt.toISOString(),
         finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
     } : null}
         tasks={openedTasks.map(item => ({
-            id: item.id, title: item.title, status: item.status, original: item.id === originalId,
+            id: item.id, title: item.title, status: item.status, original: item.id === originalId, mine: item.assignees.some(person => person.id === viewer.id),
             content: <TaskOnPage task={item} session={session} now={now} nested={grouped ? {
                 finished: hasFinished,
                 original: item.id === originalId,
@@ -176,6 +177,8 @@ async function TaskOnPage({ task, session, now, nested }: {
     // out of the source.
     const visibleMemberCosts = shapeTask(viewer, { memberCosts: (task as any).memberCosts }).memberCosts
 
+    const authorsInArabic = await arabicNames(prisma, task.companyId, task.costs.map(c => c.authorId))
+
     // totalCost is a Prisma.Decimal (F-07) — Server Components can only pass
     // plain serializable values to Client Components.
     const serializedTask = {
@@ -186,7 +189,7 @@ async function TaskOnPage({ task, session, now, nested }: {
         fees: Number(task.fees),
         expectedCost: Number(task.expectedCost),
         memberCosts: visibleMemberCosts,
-        costs: task.costs.map((c): CostRow => ({ ...c, amount: Number(c.amount), fromAdvance: Number(c.fromAdvance), createdAt: c.createdAt.toISOString() })),
+        costs: task.costs.map((c): CostRow => ({ ...c, authorNameAr: authorsInArabic.get(c.authorId ?? '') ?? null, amount: Number(c.amount), fromAdvance: Number(c.fromAdvance), createdAt: c.createdAt.toISOString() })),
     }
 
     // One of this person's requests for more time on it waits: no asking again meanwhile (§7.34, 34b-2).

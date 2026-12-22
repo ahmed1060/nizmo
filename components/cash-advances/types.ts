@@ -27,6 +27,8 @@ export type AdvanceEntry = {
     photoUrl: string | null
     confirmedAt: string | null
     recordedByName: string | null
+    /** Their name in Arabic now, for an Arabic page. */
+    recordedByNameAr?: string | null
     createdAt: string
     /** A Spent one's task, while it's there (§7.4). */
     task: { id: string; title: string } | null

@@ -12,6 +12,7 @@ import { fetcher } from '@/lib/swr-fetcher'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { clientName } from '@/lib/client-list'
+import { fill } from '@/components/attendance-calendar/fill'
 import { personName } from '@/lib/names'
 import { countOf } from '@/lib/plural'
 import type { TranslationKey } from '@/lib/translations'
@@ -90,6 +91,9 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     // then the newest correction with its reason.
     const underPurpose = (row: ClientExpenseRow) => <>
         {row.details && <div className="ui-item-detail">{row.details}</div>}
+        {(row.recordedBy || row.fromSchedule) && <div className="ui-item-detail"><span>{row.recordedBy
+            ? fill(t('advances_recorded_by'), { name: <bdi>{personName(row.recordedBy, locale)}</bdi> })
+            : t('client_fee_system')}</span></div>}
         {row.lastCorrection && <div className="ui-item-detail">
             {correctionLine(row.lastCorrection, t, money)} <bdi>{row.lastCorrection.reason}</bdi>
         </div>}
@@ -102,9 +106,8 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
             {row.fromSchedule && <StatusBadge tone="neutral">{t('client_fee_badge')}</StatusBadge>}
         </> },
         { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
-        { key: 'recorder', header: t('client_expense_recorded_by'), cell: row => row.recordedBy ? <bdi>{personName(row.recordedBy, locale)}</bdi> : row.fromSchedule ? t('client_fee_system') : '—' },
         { key: 'amount', header: t('client_expense_col_expense'), cell: row => row.fromSchedule ? '—' : money(Number(row.amount)) },
-        { key: 'fee', header: t('client_expense_fee'), cell: row => money(Number(row.fee)) },
+        { key: 'fee', header: t('client_expense_col_fee'), cell: row => money(Number(row.fee)) },
         { key: 'total', header: t('client_expense_charged'), cell: row => money(Number(row.amount) + Number(row.fee)) },
         { key: 'state', header: t('status'), cell: row => <StatusBadge tone={row.collectedAt ? 'good' : row.issuedAt ? 'progress' : row.approvedAt ? 'good' : 'waiting'}>
             {t(row.collectedAt ? 'charges_status_collected' : row.issuedAt ? 'client_expense_issued' : row.approvedAt ? 'client_expense_posted' : 'client_expense_pending')}

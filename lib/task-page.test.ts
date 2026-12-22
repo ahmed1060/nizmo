@@ -78,8 +78,8 @@ describe("a nested task group", () => {
         const html = renderToStaticMarkup(h(Group, {
             original: { id: "original", title: "Prepare filing", createdAt: "2026-12-12T09:00:00Z", finishedAt: null },
             tasks: [
-                { id: "original", title: "Prepare filing", status: "APPROVED", original: true, content: "Original task details" },
-                { id: "follow-up", title: "Collect documents", status: "PENDING_CONFIRMATION", original: false, content: "Follow-up task details" },
+                { id: "original", title: "Prepare filing", status: "APPROVED", original: true, mine: false, content: "Original task details" },
+                { id: "follow-up", title: "Collect documents", status: "PENDING_CONFIRMATION", original: false, mine: false, content: "Follow-up task details" },
             ],
             addTo: null, mayFinish: true, approvalsNeeded: 1,
         }))
@@ -88,6 +88,19 @@ describe("a nested task group", () => {
         expect(html).toContain('id="nested-task-original" hidden=""')
         expect(html).toContain("Follow-up task details")
         expect(html).toMatch(/disabled=""[^>]*>nested_finish_action<\/button>/)
+    })
+})
+
+describe("the linked task open as the page opens", () => {
+    const at = (id: string, status: string, mine = false) => ({ id, status, mine })
+    it("is the one the address is of, then the viewer's own under way, then any under way, then the first not approved", async () => {
+        const { workedOn } = await import("@/app/(dashboard)/dashboard/tasks/[id]/NestedTaskPage")
+        const tasks = [at("a", "PENDING"), at("b", "IN_PROGRESS"), at("c", "IN_PROGRESS", true), at("d", "APPROVED")]
+        expect(workedOn(tasks, "d")).toBe("d")
+        expect(workedOn(tasks, null)).toBe("c")
+        expect(workedOn(tasks.slice(0, 2), null)).toBe("b")
+        expect(workedOn([at("d", "APPROVED"), at("a", "PENDING")], null)).toBe("a")
+        expect(workedOn([at("d", "APPROVED")], null)).toBeNull()
     })
 })
 

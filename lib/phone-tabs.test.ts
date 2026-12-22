@@ -71,7 +71,13 @@ describe("tabs on a phone", () => {
         expect(src).not.toContain("scrollIntoView")
         expect(src).toContain("usePickedInView(list, value)")
         expect(src).toContain("usePickedInView(row, items.find(item => item.current)?.href)")
-        expect(src).toContain('<nav ref={row} aria-label={label} className="ui-tablinks">')
+        expect(src).toContain('<nav ref={row} aria-label={label} className={`ui-tablinks')
+    })
+
+    it("keep each of the Costs tabs' names on one line, in a row that scrolls", () => {
+        expect(readFileSync("components/charges/CostsTabs.tsx", "utf8")).toContain("oneLine")
+        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/\.ui-tablinks-line > \.ui-tab \{\s*max-inline-size: none;\s*white-space: nowrap;/)
+        expect(readFileSync("DESIGN.md", "utf8")).toContain("The Costs tabs keep each name on\n  one line")
     })
 
     it("is what DESIGN.md says", () => {
