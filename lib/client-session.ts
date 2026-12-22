@@ -17,6 +17,7 @@ export const CLIENT_ACCOUNT_ROLE = "CLIENT_ACCOUNT"
 /** The client's area: its pages, and its routes, the only ones a client account reaches. */
 export const CLIENT_AREA = "/portal"
 export const CLIENT_AREA_API = "/api/portal"
+export const PORTAL_SECURITY_PATH = "/portal/security"
 
 type Who = { role?: unknown; preview?: unknown; id?: unknown } | null | undefined
 

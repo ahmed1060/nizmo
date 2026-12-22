@@ -10,6 +10,7 @@ import { VerificationCodeService } from "@/lib/services/verification-code.servic
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
 import { clientAccountToReset, resetClientPassword } from "@/lib/client-password-reset"
+import { sendClientSecurityNotice } from "@/lib/services/client-security-notice.service"
 import { brokenPasswordRules, PASSWORD_RULES_CODE, PASSWORD_RULES_REFUSAL, type PasswordRuleOrCurrent } from "@/lib/password-rules"
 
 /** A new password that breaks a rule, with the rules it broke for the screen to mark. */
@@ -64,6 +65,7 @@ export const POST = withPageLanguage(async (req: NextRequest) => {
             if (clientAccount && await sameAsCurrent(newPassword, clientAccount.password)) return passwordRefused(["notCurrent"])
             if (!(await VerificationCodeService.consume(codeId))) return ApiResponse.refused(400, "Invalid or expired code", "CODE_WRONG")
             if (!clientAccount || !(await resetClientPassword(clientAccount, newPassword))) return ApiResponse.notFound("Account not found")
+            sendClientSecurityNotice(clientAccount, "password", req.url)
             return ApiResponse.success({ reset: true })
         }
         // Not the password the account has now, its code proving it's theirs

@@ -20,11 +20,12 @@ export const CLIENT_PORTAL_CLOSED = "CLIENT_PORTAL_CLOSED"
 /** A client account as its session is checked: who it is, its client and its company, as far as the portal needs. */
 export const CLIENT_SESSION = {
     // keptSession: the session its password was last changed from (PR 335).
-    id: true, name: true, email: true, language: true, sessionVersion: true, keptSession: true, companyId: true, clientId: true,
+    id: true, name: true, email: true, language: true, mfaEnabled: true, sessionVersion: true, keptSession: true, companyId: true, clientId: true,
     client: { select: { id: true, name: true, archivedAt: true } },
     company: {
         select: {
-            name: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
+            // nameAr: its emails name the office in the reader's language.
+            name: true, nameAr: true, clientMfaRequired: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasClientPortal: true } },
             // The furthest-reaching confirmed period, as a person's sign-in reads it.
             payments: { where: { status: "PAID" }, orderBy: { endDate: "desc" }, take: 1, select: { endDate: true, graceExtensionHours: true } },
@@ -33,19 +34,20 @@ export const CLIENT_SESSION = {
 } as const
 
 /** The same at sign-in, with the password to check. Never read after. */
-export const CLIENT_SIGN_IN = { ...CLIENT_SESSION, password: true } as const
+export const CLIENT_SIGN_IN = { ...CLIENT_SESSION, password: true, mfaSecret: true } as const
 
 type ClientAccountRead = {
     id: string
     name: string
     email: string
     language: string
+    mfaEnabled?: boolean
     sessionVersion: number
     keptSession: string | null
     companyId: string
     clientId: string
     client: { id: string; name: string; archivedAt: Date | null }
-    company: PortalCompany & { name: string }
+    company: PortalCompany & { name: string; nameAr?: string | null; clientMfaRequired?: boolean }
 }
 
 /** Whether the office's portal is open to this account's client (§5.3). */
@@ -57,9 +59,9 @@ const languageOf = (kept: string) => (kept === "en" ? "en" : "ar")
 /**
  * Who authorize() gives next-auth for one of a client's people signed in: a
  * client account, for its client and company. Nothing of a person's: no
- * role's grants, package or two-factor.
+ * staff grants or package details.
  */
-export function clientAccountUser(account: ClientAccountRead, remember: boolean) {
+export function clientAccountUser(account: ClientAccountRead, remember: boolean, mfaConfirmedAt?: number) {
     return {
         id: account.id,
         role: CLIENT_ACCOUNT_ROLE,
@@ -72,6 +74,8 @@ export function clientAccountUser(account: ClientAccountRead, remember: boolean)
         language: languageOf(account.language),
         sessionVersion: account.sessionVersion,
         remember,
+        ...(account.mfaEnabled || account.company.clientMfaRequired ? { mfaEnabled: !!account.mfaEnabled, clientMfaRequired: !!account.company.clientMfaRequired } : {}),
+        ...(mfaConfirmedAt ? { clientMfaConfirmedAt: mfaConfirmedAt } : {}),
     }
 }
 
@@ -88,16 +92,19 @@ export function clientToken(user: ClientUser): Partial<JWT> {
         language: user.language,
         sessionVersion: user.sessionVersion,
         checkedAt: Date.now(),
+        mfaEnabled: user.mfaEnabled,
+        clientMfaRequired: user.clientMfaRequired,
+        clientMfaConfirmedAt: user.clientMfaConfirmedAt,
     }
 }
 
 /**
- * The minute's check of a client account's session: whether it stands. It
+ * Recheck a client account's session before granting portal access. It
  * doesn't where the account is removed, the office's portal has closed to
  * its client, or its sessions were ended since, but for the one its password
  * was changed from, which is kept at the version that ended the others
  * (lib/session-kept.ts; PR 335), as a person's is. Where it stands, its
- * client's and company's names are caught up. A check that can't be made
+ * client's and company's names and the person's language are caught up. A check that can't be made
  * throws, and the caller ends the session, as a person's is.
  */
 export async function clientSessionStands(token: JWT, now: Date = new Date()): Promise<boolean> {
@@ -107,9 +114,18 @@ export async function clientSessionStands(token: JWT, now: Date = new Date()): P
     if (account.sessionVersion > Number(token.sessionVersion ?? 0)) {
         if (!isKept(account, token)) return false
         token.sessionVersion = account.sessionVersion
+        delete token.clientMfaConfirmedAt
     }
+    token.mfaEnabled = !!account.mfaEnabled
+    token.clientMfaRequired = !!account.company.clientMfaRequired
+    token.language = languageOf(account.language)
     token.clientName = account.client.name
     token.companyName = account.company.name
     token.checkedAt = now.getTime()
     return true
+}
+
+/** A recovery code belongs to this account and the security state that issued it. */
+export function clientRecoveryScope(account: { id: string; sessionVersion: number }): string {
+    return `client:${account.id}:${account.sessionVersion}`
 }

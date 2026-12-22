@@ -325,6 +325,8 @@ model Company {
   /// updated (CLIENT_PORTAL_PLAN.md §4.4): off to start, changed on the
   /// Client portal tab by whoever holds client_messages.manage.
   taxUpdateEmails      Boolean                   @default(false)
+  /// Whether the company requires two-factor for everyone in its client portal.
+  clientMfaRequired    Boolean                   @default(false)
   /// The letters before the number in a username Nizmo makes up for this
   /// company's people (ds0, ds1…), in lower case; no other company has them
   /// (lib/username.ts). Null for a company added before codes whose people's
@@ -1087,6 +1089,8 @@ model TrustedDevice {
   id           String      @id @default(uuid())
   userId       String?
   superAdminId String?
+  clientAccountId String?
+  clientAccount  ClientAccount? @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
   tokenHash    String      @unique
   label        String?
   createdAt    DateTime    @default(now())
@@ -1098,6 +1102,7 @@ model TrustedDevice {
 
   @@index([userId])
   @@index([superAdminId])
+  @@index([clientAccountId])
 }
 
 model Obligation {
@@ -3915,6 +3920,10 @@ model ClientAccount {
   /// one of the company's people: their name alone is kept.
   addedById      String?
   addedByName    String?
+  mfaEnabled     Boolean   @default(false)
+  /// Encrypted with the same application key as staff authenticator secrets.
+  mfaSecret      String?
+  trustedDevices TrustedDevice[]
   emailNotifications Boolean @default(true)
   notifications Notification[]
   documentReminderEmails DocumentReminderEmail[]

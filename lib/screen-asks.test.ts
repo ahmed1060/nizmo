@@ -554,6 +554,8 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/company-messages/[x]": portal,
             "GET /api/company-messages/emails": portal,
             "PUT /api/company-messages/emails": portal,
+            "GET /api/company-messages/security": portal,
+            "PUT /api/company-messages/security": portal,
             // The Super Admin's tabs: roles, modules, and which tabs the company sees.
             "GET /api/roles": SUPER_ADMINS_TAB,
             "POST /api/roles": SUPER_ADMINS_TAB,
@@ -899,6 +901,7 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/tax-claims": when("tax.view", "const seesTax = features.has('TAX_POSITION') && can('tax.view')", "{seesTax && <TaxPosition"),
             "POST /api/client-accounts": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "DELETE /api/client-accounts/[x]": when("client_accounts.remove", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
+            "DELETE /api/client-accounts/[x]/mfa": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY, "if (!archived && may.invite && person.state === 'active' && person.mfaEnabled)"),
             "POST /api/client-accounts/[x]/invitation": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "GET /api/companies": superAdmin(LOCATION_COMPANY),
             "POST /api/upload": ANYONE,

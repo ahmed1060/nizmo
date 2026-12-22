@@ -41,6 +41,7 @@ const inApp = (path: string) => path.startsWith("/") && !path.startsWith("//") &
  * A notice that names its page itself is followed only to one of the app's.
  */
 export function noticeTarget(n: NoticeForTarget): string | null {
+    if (n.type === "CLIENT_PORTAL_SECURITY") return "/portal/security"
     const related = n.relatedId
     if (!related) return null
     const type = n.type.toUpperCase()

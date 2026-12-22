@@ -173,7 +173,7 @@ describe.skipIf(!ADMIN_URL)("setting a password from an invitation, in Postgres"
         it("works once: the same link again doesn't work", async () => {
             const { token } = await invited("noor")
             await set(token)
-            expect(await why(set(token, "another-password-2"))).toBe("INVITATION_UNKNOWN")
+            expect(await why(set(token, "Another-password-2"))).toBe("INVITATION_UNKNOWN")
             expect(await why(invitations.readInvitation({ token }, NOW))).toBe("INVITATION_UNKNOWN")
         })
 

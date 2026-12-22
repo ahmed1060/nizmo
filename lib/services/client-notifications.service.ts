@@ -153,7 +153,7 @@ export async function sendPortalNoticeEmails(
                 company: { taxUpdateEmails: true },
             },
             // The company's Arabic name too, for those who read Arabic.
-            select: { ...CLIENT_SESSION, company: { select: { ...CLIENT_SESSION.company.select, nameAr: true } } },
+            select: CLIENT_SESSION,
         })
         const batch = people.filter(account => clientPortalOpen(account))
         const sending = Promise.allSettled(batch.map(person => sendPortalNoticeEmail(person, text, origin, brand))).then(results => {
@@ -172,7 +172,7 @@ export async function sendPortalNoticeEmails(
 
 // The caller checks the account's access and email preferences before sending.
 export function sendPortalNoticeEmail(
-    person: { name: string; email: string; language: string; company: { name: string; nameAr?: string | null } },
+    person: { name: string; email: string; language: string; company: { name: string; nameAr: string | null } },
     text: NoticeText,
     origin: string,
     brand: Awaited<ReturnType<typeof defaultBrandColour>>,
@@ -182,7 +182,7 @@ export function sendPortalNoticeEmail(
     const words = language === "ar" ? ar : en
     const subject = renderNotice(text, key => words[key], noticeDate(language), undefined, noticeNumber(language))
     // The office in its reader's language, as everywhere since step 7b.
-    const office = oneLine(nameIn(language, { en: person.company.name, ar: person.company.nameAr ?? null }))
+    const office = oneLine(nameIn(language, { en: person.company.name, ar: person.company.nameAr }))
     const colours = coloursOf(brand)
     const sentBy = words.client_statement_email_sent_by.replace("{office}", () => office)
     return sendOfficeEmail({

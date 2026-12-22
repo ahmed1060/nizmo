@@ -25,7 +25,8 @@ export default async function PortalLayout({ children }: { children: React.React
     const portalViewer = await readPortalPageViewer()
     const preview = portalViewer?.previewId ? portalViewer : null
     const frame = preview ? await portalCompanyFrame(preview.companyId) : await portalFrame(viewer)
-    const showTabs = preview || (frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId))
+    const pendingSetup = !!viewer?.clientMfaRequired && !viewer.mfaEnabled
+    const showTabs = preview || (!pendingSetup && (frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId)))
 
     return (
         <>
@@ -37,7 +38,7 @@ export default async function PortalLayout({ children }: { children: React.React
             <div className="ui-portal">
                 {frame && viewer && (
                     <PortalTopBar notificationAccountId={preview ? `preview:${preview.clientId}:${preview.previewUntil}` : showTabs ? viewer.id : undefined}
-                        preview={!!preview} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '' }} />
+                        preview={!!preview} pendingSetup={pendingSetup} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '' }} />
                 )}
                 {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>

@@ -96,7 +96,10 @@ Written 2026-12-19, against `main` at `618179d` (after #566).
 
 ## Next step
 
-Review plan §7 step 4 (staff preview, PR #571), stacked above documents
-(PR #570).
-After the owner reviews it, branch step 5 (client two-factor) from the
-staff-preview branch.
+Review plan §7 step 5 (client two-factor, [PR #572](https://github.com/ahmed1060/nizmo/pull/572)),
+built on the staff-preview branch (PR #571). The merge order is #568, #569,
+#570, #571, then #572. After the owner reviews step 5, branch step 6 (employee
+mobile number) from the client two-factor branch. The owner confirmed
+that the number is required when creating every employee account, is
+the WhatsApp number, and is read directly from the responsible
+accountant's profile when shown to a client.

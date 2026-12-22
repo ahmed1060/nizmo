@@ -319,6 +319,7 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                 {tab === 'client_portal' && <>
                     <CompanyMessagesCard companyId={companyId} superAdmin={superAdmin} />
                     <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} />
+                    <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} security />
                 </>}
 
                 {/* Replaces the Clients-only rename this screen used to
