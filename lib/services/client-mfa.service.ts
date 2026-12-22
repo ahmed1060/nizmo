@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { isKept, keepAfterChange } from "@/lib/session-kept"
 import { addClientSecurityNotice, sendClientSecurityNotice } from "./client-security-notice.service"
 import { MfaService } from "./mfa.service"
-import { TrustedDeviceService } from "./trusted-device.service"
+import { codeJustTaken, TrustedDeviceService } from "./trusted-device.service"
 import { AuditLogService } from "./audit-log.service"
 
 type Account = Prisma.ClientAccountGetPayload<{ select: typeof CLIENT_SIGN_IN }>
@@ -110,9 +110,7 @@ export async function resetClientMfa(viewer: Viewer, id: string, url: string) {
 
 /** Trust is available only to the session that just passed a second factor. */
 export async function trustClientBrowser(id: string, from: JWT | null, agent: string | null) {
-    const now = Date.now()
-    const confirmed = from?.clientMfaConfirmedAt
-    if (typeof confirmed !== "number" || confirmed > now || now - confirmed > 120_000) return null
+    if (!codeJustTaken(from?.clientMfaConfirmedAt)) return null
     return prisma.$transaction(async tx => {
         const account = await holdAccount(tx, id)
         if (!account.mfaEnabled || !ownsSession(account, from) || account.sessionVersion !== from?.sessionVersion) return null

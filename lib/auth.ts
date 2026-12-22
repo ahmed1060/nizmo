@@ -247,7 +247,7 @@ export const authOptions: NextAuthOptions = {
                         // F-27: before the login is considered complete, not after —
                         // a login that only fails the MFA step must never reach the
                         // LOGIN audit entry below.
-                        await checkMfaChallenge({
+                        const confirmed = await checkMfaChallenge({
                             email: superAdmin.email,
                             mfaEnabled: (superAdmin as any).mfaEnabled || false,
                             mfaSecret: (superAdmin as any).mfaSecret || null,
@@ -284,6 +284,7 @@ export const authOptions: NextAuthOptions = {
                             isProtected: (superAdmin as any).isProtected || false,
                             emailVerified: !!(superAdmin as any).emailVerifiedAt,
                             mfaEnabled: (superAdmin as any).mfaEnabled || false,
+                            ...(confirmed ? { mfaConfirmedAt: Date.now() } : {}),
                             remember
                             // No userStatus/companyBanned — SuperAdmin has neither concept.
                         }
@@ -374,7 +375,7 @@ export const authOptions: NextAuthOptions = {
 
                     // F-27: before the login is considered complete, not after — see
                     // the matching comment in the SuperAdmin branch above.
-                    await checkMfaChallenge({
+                    const confirmed = await checkMfaChallenge({
                         email: validatedUser.email,
                         mfaEnabled: (validatedUser as any).mfaEnabled || false,
                         mfaSecret: (validatedUser as any).mfaSecret || null,
@@ -433,6 +434,7 @@ export const authOptions: NextAuthOptions = {
                         companyBanned: validatedUser.company?.isBanned || false,
                         emailVerified: !!(validatedUser as any).emailVerifiedAt,
                         mfaEnabled: (validatedUser as any).mfaEnabled || false,
+                        ...(confirmed ? { mfaConfirmedAt: Date.now() } : {}),
                         remember
                     }
 
@@ -557,6 +559,9 @@ export const authOptions: NextAuthOptions = {
                 token.isProtected = (user as any).isProtected || false
                 token.emailVerified = (user as any).emailVerified || false
                 token.mfaEnabled = (user as any).mfaEnabled || false
+                // When this sign-in took a code, for trusting the browser right
+                // after it (lib/services/trusted-device.service.ts, PR 581).
+                token.mfaConfirmedAt = user.mfaConfirmedAt
                 token.userStatus = (user as any).userStatus
                 token.companyBanned = (user as any).companyBanned || false
                 // Read live, not hardcoded false — a session created while

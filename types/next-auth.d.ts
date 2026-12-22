@@ -116,6 +116,8 @@ declare module "next-auth" {
         language?: string
         mustChangePassword?: boolean
         employeeMobileMissing?: boolean
+        /** When this sign-in took a two-factor code, in ms: never sent to the page. */
+        mfaConfirmedAt?: number
         theme?: string
         userStatus?: string
         companyBanned?: boolean
@@ -160,6 +162,8 @@ declare module "next-auth/jwt" {
         language?: string
         mustChangePassword?: boolean
         employeeMobileMissing?: boolean
+        /** When this sign-in took a two-factor code, in ms: never sent to the page. */
+        mfaConfirmedAt?: number
         theme?: string
         userStatus?: string
         companyBanned?: boolean

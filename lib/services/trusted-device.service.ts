@@ -1,9 +1,18 @@
 import { randomBytes, createHash } from 'crypto'
+import type { JWT } from 'next-auth/jwt'
 import { prisma } from '@/lib/prisma'
 
 export const TRUSTED_DEVICE_COOKIE = 'mfa_td'
 export const clientTrustedDeviceCookie = (id: string) => `${TRUSTED_DEVICE_COOKIE}_${hashToken(id).slice(0, 24)}`
 const TRUSTED_DEVICE_TTL_DAYS = 30
+
+/** How long after a two-factor code its sign-in may still trust the browser. */
+const TRUST_AFTER_CODE_MS = 2 * 60_000
+
+/** Whether a sign-in's code was taken just now, as trusting the browser needs. */
+export function codeJustTaken(at: unknown, now = Date.now()): boolean {
+    return typeof at === 'number' && at <= now && now - at <= TRUST_AFTER_CODE_MS
+}
 
 function hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex')
@@ -84,6 +93,27 @@ export class TrustedDeviceService {
 
         await prisma.trustedDevice.update({ where: { id: record.id }, data: { lastUsedAt: new Date() } })
         return true
+    }
+
+    /**
+     * Trusts the browser of a member of staff or a Super Admin whose sign-in
+     * took a two-factor code just now, as a client account's does
+     * (client-mfa.service.ts). Null, trusting nothing, for any other session:
+     * one signed in without a code, or a while ago, or before the account's
+     * password changed or its two-factor was turned off. The account is held
+     * meanwhile, so either of those lands before this or ends it (PR 581).
+     */
+    static async trustAfterCode(token: JWT | null, userAgent?: string | null): Promise<string | null> {
+        const id = token?.sub
+        if (!id || !codeJustTaken(token.mfaConfirmedAt)) return null
+        const superAdmin = token.role === 'SUPER_ADMIN'
+        return prisma.$transaction(async tx => {
+            const [account] = superAdmin
+                ? await tx.$queryRaw<{ mfaEnabled: boolean; sessionVersion: number }[]>`SELECT "mfaEnabled", "sessionVersion" FROM "SuperAdmin" WHERE id = ${id} FOR UPDATE`
+                : await tx.$queryRaw<{ mfaEnabled: boolean; sessionVersion: number }[]>`SELECT "mfaEnabled", "sessionVersion" FROM "User" WHERE id = ${id} FOR UPDATE`
+            if (!account?.mfaEnabled || account.sessionVersion !== token.sessionVersion) return null
+            return TrustedDeviceService.issue(superAdmin ? { superAdminId: id } : { userId: id }, userAgent, tx)
+        })
     }
 
     /** Called from a normal authenticated route, right after a login that

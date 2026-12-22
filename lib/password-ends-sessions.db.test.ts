@@ -223,6 +223,30 @@ describe.skipIf(!ADMIN_URL)("a new password, in Postgres", () => {
         })
     })
 
+    // Any session could trust its browser, with no code and at any time (PR 581).
+    it("only a sign-in that took a code just now can trust its browser", async () => {
+        const { TrustedDeviceService } = await import("@/lib/services/trusted-device.service")
+        await db.query(`DELETE FROM "TrustedDevice"`)
+        for (const [id, table] of [["e7", "User"], ["sa1", "SuperAdmin"]]) {
+            const version = async () => (await account(id, table)).sessionVersion as number
+            const token = async (over: object = {}) => ({ sub: id, role: table === "User" ? "EMPLOYEE" : "SUPER_ADMIN", sessionVersion: await version(), mfaConfirmedAt: Date.now(), ...over }) as any
+            const trust = async (over?: object) => TrustedDeviceService.trustAfterCode(await token(over), "Chrome")
+            const count = async () => (await db.query(`SELECT count(*)::int AS n FROM "TrustedDevice" WHERE coalesce("userId", "superAdminId") = $1`, [id])).rows[0].n
+            // Its two-factor is off.
+            expect(await trust(), id).toBeNull()
+            await db.query(`UPDATE "${table}" SET "mfaEnabled" = true WHERE id = $1`, [id])
+            expect(await trust({ mfaConfirmedAt: undefined }), `${id} no code`).toBeNull()
+            expect(await trust({ mfaConfirmedAt: Date.now() - 121_000 }), `${id} a while ago`).toBeNull()
+            expect(await trust({ mfaConfirmedAt: Date.now() + 60_000 }), `${id} not yet`).toBeNull()
+            // Signed in before the password changed.
+            expect(await trust({ sessionVersion: await version() - 1 }), `${id} ended`).toBeNull()
+            expect(await count()).toBe(0)
+            expect(await trust(), id).toEqual(expect.any(String))
+            expect(await count()).toBe(1)
+        }
+        expect(await TrustedDeviceService.trustAfterCode(null)).toBeNull()
+    })
+
     it("leaves the sessions out of what the audit log says changed", async () => {
         const { rows } = await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" IN ('e1', 'e2', 'e3', 'e4', 'sa1')`)
         for (const { details } of rows) {

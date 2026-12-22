@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-22",
+        prs: [581],
+        en: "Trusting a browser for 30 days now needs a two-factor code taken at sign-in within the last two minutes, for a company's people and Super Admins, as for client accounts. The server checks it from the signed session; before, only the sign-in page did. Nothing changes for whoever ticks it at sign-in. No migration.",
+        ar: "أصبح الوثوق بالمتصفح لمدة ٣٠ يومًا يتطلب إدخال رمز المصادقة الثنائية عند تسجيل الدخول خلال آخر دقيقتين، لأشخاص الشركات والمسؤولين العامين، كما هو لحسابات العملاء. ويتحقق الخادم من ذلك من الجلسة الموقّعة، وكانت صفحة تسجيل الدخول وحدها تتحقق منه. ولا يتغير شيء لمن يختار الوثوق عند تسجيل الدخول. ولا ترحيل.",
+    },
+    {
+        on: "2026-12-22",
         prs: [580],
         en: "Trusted browsers end with the password, for a company's people and Super Admins, as they already did for client accounts. Their TrustedDevice rows are revoked in the same write that changes a password, resets a forgotten one, sets or resets someone else's, or turns two-factor off. No migration, and no one signed in now is affected until one of these happens.",
         ar: "تنتهي الثقة بالمتصفحات مع كلمة المرور، لأشخاص الشركات والمسؤولين العامين، كما كانت بالفعل لحسابات العملاء. وتُلغى سجلات TrustedDevice في عملية الحفظ نفسها التي تغيّر كلمة المرور، أو تعيد تعيين كلمة منسية، أو تعيّن كلمة مرور شخص آخر، أو توقف المصادقة الثنائية. ولا ترحيل، ولا يتأثر من سجّل الدخول الآن حتى يحدث أحد هذه الأمور.",
