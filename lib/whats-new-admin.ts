@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-22",
+        prs: [580],
+        en: "Trusted browsers end with the password, for a company's people and Super Admins, as they already did for client accounts. Their TrustedDevice rows are revoked in the same write that changes a password, resets a forgotten one, sets or resets someone else's, or turns two-factor off. No migration, and no one signed in now is affected until one of these happens.",
+        ar: "تنتهي الثقة بالمتصفحات مع كلمة المرور، لأشخاص الشركات والمسؤولين العامين، كما كانت بالفعل لحسابات العملاء. وتُلغى سجلات TrustedDevice في عملية الحفظ نفسها التي تغيّر كلمة المرور، أو تعيد تعيين كلمة منسية، أو تعيّن كلمة مرور شخص آخر، أو توقف المصادقة الثنائية. ولا ترحيل، ولا يتأثر من سجّل الدخول الآن حتى يحدث أحد هذه الأمور.",
+    },
+    {
+        on: "2026-12-22",
         prs: [573],
         en: "Client portal round 2, step 6, the last: a mobile phone number for every employee, in every company, with the client portal or without. It's kept in User.whatsappNumber, so there's no migration and no new permission. A person with none is sent to /add-mobile-number at their next sign-in, after confirming their email and choosing their password; until they add it, their routes answer EMPLOYEE_MOBILE_SETUP_REQUIRED. Sessions already open carry on until then. The profile's number is sent only to its owner and to whoever may edit their profile.",
         ar: "بوابة العملاء، الجولة الثانية، الخطوة السادسة والأخيرة: رقم هاتف محمول لكل موظف في كل شركة، سواء كانت لديها بوابة العملاء أم لا. ويُحفظ في User.whatsappNumber، فلا ترحيل ولا صلاحية جديدة. ومن ليس له رقم يُحوَّل إلى صفحة إضافة رقم الهاتف المحمول عند تسجيل الدخول التالي، بعد تأكيد بريده واختيار كلمة مروره؛ وحتى يضيفه تردّ مساراته بالرمز EMPLOYEE_MOBILE_SETUP_REQUIRED. وتستمر الجلسات المفتوحة بالفعل حتى ذلك الحين. ولا يُرسَل رقم الصفحة الشخصية إلا لصاحبه ولمن يمكنه تعديل صفحته.",

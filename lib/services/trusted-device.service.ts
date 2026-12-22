@@ -55,6 +55,13 @@ function sniffDeviceLabel(userAgent: string | null): string | undefined {
  * password already checked out, so stealing just this cookie is useless
  * without the password too.
  */
+/**
+ * For the write that sets an account's password or turns its two-factor off,
+ * under `trustedDevices`: every browser it trusted stops being, with that
+ * write or not at all, and is asked for a code again (PR 580).
+ */
+export const noBrowserTrusted = () => ({ updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } })
+
 export class TrustedDeviceService {
     /** Read-only — called from authorize(), which can't set response
      * cookies itself. Touches lastUsedAt on a hit; the token in the

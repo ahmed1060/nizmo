@@ -34,10 +34,11 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
  ('e3', 'e3@x', '${theirs}', 'Essam', 'One', 'EMPLOYEE', 2026, 'e3', 'c1'),
  ('e4', 'e4@x', 'p', 'Eid', 'One', 'EMPLOYEE', 2026, 'e4', 'c1'),
  ('e5', 'e5@x', '${theirs}', 'Ezz', 'One', 'EMPLOYEE', 2026, 'e5', 'c1'),
- ('e6', 'e6@x', '${theirs}', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e6', 'c1');
+ ('e6', 'e6@x', '${theirs}', 'Eslam', 'One', 'EMPLOYEE', 2026, 'e6', 'c1'),
+ ('e7', 'e7@x', '${theirs}', 'Eyad', 'One', 'EMPLOYEE', 2026, 'e7', 'c1');
 `
 const SUPER_ADMIN = `INSERT INTO "SuperAdmin"(id, email, username, password, "firstName", "lastName", "updatedAt") VALUES ('sa1', 'sa1@x', 'sa1', '${theirs}', 'Sara', 'Adel', now());`
-const NEW_PASSWORD = "a-new-password-123"
+const NEW_PASSWORD = "A-new-password-123"
 
 const as = (user: Record<string, unknown>) => ({ user: { ...withGrants(user as any), mfaEnabled: true, stepUpAt: Date.now() } }) as any
 const admin = as({ id: "a1", role: "ADMIN", companyId: "c1" })
@@ -66,6 +67,8 @@ describe.skipIf(!ADMIN_URL)("a new password, in Postgres", () => {
             await db.query(sql(m))
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
+        // As people who have chosen their own password: everyone_sets_own_password asked all of them to.
+        await db.query(`UPDATE "User" SET "sessionVersion" = 0, "mustChangePassword" = false`)
         await db.query(SUPER_ADMIN)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Users = (await import("@/lib/services/user.service")).UserService
@@ -90,7 +93,8 @@ describe.skipIf(!ADMIN_URL)("a new password, in Postgres", () => {
     it("an Admin sets on somebody's profile ends all of theirs, and keeps none", async () => {
         // With the Admin's own, which somebody else's asks for (PR 231).
         await Users.update({ id: "e2", password: NEW_PASSWORD, confirmPassword: ADMIN_PASSWORD } as any, admin)
-        expect(await account("e2")).toEqual({ sessionVersion: 1, keptSession: null, mustChangePassword: false })
+        // Temporary, as a password someone else chooses is (LATER_CHANGES_PLAN.md §7.60).
+        expect(await account("e2")).toEqual({ sessionVersion: 1, keptSession: null, mustChangePassword: true })
     })
 
     it("of one's own ends the account's other sessions, and keeps the one it was set from", async () => {
@@ -150,6 +154,73 @@ describe.skipIf(!ADMIN_URL)("a new password, in Postgres", () => {
     it("isn't in a save without one, which ends nothing", async () => {
         await Users.update({ id: "e4", gender: "FEMALE" } as any, admin)
         expect(await account("e4")).toEqual({ sessionVersion: 0, keptSession: null, mustChangePassword: false })
+    })
+
+    // They stayed trusted for the rest of their 30 days, so a browser someone
+    // else had still skipped the code with a new password (PR 580).
+    describe("leaves no browser trusted for two-factor", () => {
+        type Column = "userId" | "superAdminId"
+        const trust = async (id: string, column: Column = "userId") => {
+            await db.query(`DELETE FROM "TrustedDevice"`)
+            for (const owner of [[column, id], ["userId", "a1"]])
+                await db.query(`INSERT INTO "TrustedDevice"(id, "${owner[0]}", "tokenHash", "expiresAt") VALUES (gen_random_uuid(), $1, gen_random_uuid(), now() + interval '30 days')`, [owner[1]])
+        }
+        /** Whose browsers are still trusted: only the other person's, once theirs aren't. */
+        const trusted = async () => (await db.query(`SELECT coalesce("userId", "superAdminId") AS id FROM "TrustedDevice" WHERE "revokedAt" IS NULL ORDER BY 1`)).rows.map(r => r.id)
+        const own = (id: string) => as({ id, role: "EMPLOYEE", companyId: "c1" })
+
+        it("when they change their own", async () => {
+            await trust("e7")
+            await Users.update({ id: "e7", gender: "FEMALE" } as any, admin)
+            expect(await trusted()).toEqual(["a1", "e7"])
+            await Users.update({ id: "e7", password: NEW_PASSWORD, currentPassword: CURRENT } as any, own("e7"), { sid: "mine", sessionVersion: 0 })
+            expect(await trusted()).toEqual(["a1"])
+            // And without a session to keep, which is written another way.
+            await trust("e7")
+            await Users.update({ id: "e7", password: `${NEW_PASSWORD}-2`, currentPassword: NEW_PASSWORD } as any, own("e7"))
+            expect(await trusted()).toEqual(["a1"])
+            const { rows } = await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" = 'e7'`)
+            for (const { details } of rows) expect(details).not.toHaveProperty("trustedDevices")
+        })
+
+        it("when an Admin sets it, or gives a temporary one", async () => {
+            await trust("e7")
+            await Users.update({ id: "e7", password: NEW_PASSWORD, confirmPassword: ADMIN_PASSWORD } as any, admin)
+            expect(await trusted()).toEqual(["a1"])
+            await trust("e7")
+            await Users.resetPassword("e7", admin.user, ADMIN_PASSWORD)
+            expect(await trusted()).toEqual(["a1"])
+        })
+
+        it("when they reset a forgotten one, a person or a Super Admin", async () => {
+            const { POST } = await import("@/app/api/auth/forgot-password/confirm/route")
+            const { createHash } = await import("node:crypto")
+            for (const [id, column] of [["e7", "userId"], ["sa1", "superAdminId"]] as [string, Column][]) {
+                await trust(id, column)
+                await db.query(`INSERT INTO "VerificationCode"(id, email, purpose, "codeHash", "expiresAt") VALUES (gen_random_uuid(), $1, 'PASSWORD_RESET', $2, now() + interval '10 minutes')`, [`${id}@x.co`, createHash("sha256").update("123456").digest("hex")])
+                await db.query(`UPDATE "${column === "userId" ? "User" : "SuperAdmin"}" SET email = $2 WHERE id = $1`, [id, `${id}@x.co`])
+                const res = await POST(new Request("http://localhost/api/auth/forgot-password/confirm", {
+                    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: `${id}@x.co`, code: "123456", newPassword: "Forgotten-one-9" }),
+                }) as any)
+                expect(res.status, id).toBe(200)
+                expect(await trusted(), id).toEqual(["a1"])
+            }
+        })
+
+        it("when a Super Admin changes their own, and when two-factor is turned off", async () => {
+            const { MfaService } = await import("@/lib/services/mfa.service")
+            await trust("sa1", "superAdminId")
+            await Users.update({ id: "sa1", password: NEW_PASSWORD, currentPassword: "Forgotten-one-9" } as any, as({ id: "sa1", role: "SUPER_ADMIN", companyId: null }))
+            expect(await trusted()).toEqual(["a1"])
+            await trust("sa1", "superAdminId")
+            await expect(MfaService.disable({ superAdminId: "sa1" }, "not-theirs")).rejects.toThrow("INVALID_PASSWORD")
+            expect(await trusted()).toEqual(["a1", "sa1"])
+            await MfaService.disable({ superAdminId: "sa1" }, NEW_PASSWORD)
+            expect(await trusted()).toEqual(["a1"])
+            await trust("e7")
+            await MfaService.disable({ userId: "e7" }, "Forgotten-one-9")
+            expect(await trusted()).toEqual(["a1"])
+        })
     })
 
     it("leaves the sessions out of what the audit log says changed", async () => {

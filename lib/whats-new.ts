@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "Changing or resetting your password, or turning two-factor off, now also ends the 30 days of trust you gave any browser. If you use two-factor, you enter a code the next time you sign in, and can trust the browser again.",
+        ar: "تغيير كلمة المرور أو إعادة تعيينها، أو إيقاف المصادقة الثنائية، يُنهي الآن أيضًا الثقة الممنوحة لأي متصفح لمدة ٣٠ يومًا. ومن يستخدم المصادقة الثنائية يُدخل رمزًا عند تسجيل الدخول التالي، ويمكنه الوثوق بالمتصفح مرة أخرى.",
+    },
+    {
+        on: "2026-12-22",
         en: "Every employee now has a mobile phone number. Add employee asks for it, and anyone without one is asked at their next sign-in, before the dashboard opens. It's the number that was called the WhatsApp number: it can be changed from the profile, but no longer removed.",
         ar: "أصبح لكل موظف رقم هاتف محمول. تطلبه صفحة إضافة موظف، ومن ليس له رقم يُطلب منه عند تسجيل الدخول التالي قبل فتح لوحة التحكم. وهو الرقم الذي كان اسمه رقم واتساب: يمكن تغييره من الصفحة الشخصية، ولم يعد من الممكن إزالته.",
     },

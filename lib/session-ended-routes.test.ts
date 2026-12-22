@@ -116,6 +116,6 @@ describe("the pages", () => {
 describe("a password reset", () => {
     it("ends the account's sessions wherever they are, a Super Admin's as well as anyone's", () => {
         const route = source("app/api/auth/forgot-password/confirm/route.ts")
-        expect(route.match(/data: \{ password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: \{ increment: 1 \} \}/g)).toHaveLength(2)
+        expect(route.match(/data: \{ password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: \{ increment: 1 \}, trustedDevices: noBrowserTrusted\(\) \}/g)).toHaveLength(2)
     })
 })

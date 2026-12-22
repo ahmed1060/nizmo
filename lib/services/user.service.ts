@@ -24,6 +24,7 @@ import { assertStepUp, assertRecentStepUp } from "@/lib/step-up"
 import { sessionHasModule } from "@/lib/features/require"
 import { requiredMobileNumber } from "@/lib/employee-mobile"
 import { keepAfterChange } from "@/lib/session-kept"
+import { noBrowserTrusted } from "./trusted-device.service"
 import { confirmOwnPassword, ownPasswordMatches } from "@/lib/own-password"
 import { assertOwnNewPassword } from "@/lib/new-password-check"
 import { ONLINE_WINDOW_MS } from "@/lib/presence"
@@ -39,9 +40,9 @@ const SETTABLE_STATUSES = ["ACTIVE", "OFFLINE", "SUSPENDED"] as const
 /**
  * What an edit writes that the audit log doesn't say changed: a password, and
  * what goes with a new one (the forced change it satisfies, and the sessions
- * it ends and keeps).
+ * it ends and keeps, and the browsers it stops trusting).
  */
-const UNLOGGED = new Set(['password', 'mustChangePassword', 'sessionVersion', 'keptSession'])
+const UNLOGGED = new Set(['password', 'mustChangePassword', 'sessionVersion', 'keptSession', 'trustedDevices'])
 
 /**
  * The session a new password of one's own keeps (lib/session-kept.ts), from
@@ -475,6 +476,8 @@ export class UserService {
             // old password, such as by someone who had learned it, the
             // account stayed signed in there.
             updateData.sessionVersion = { increment: 1 }
+            // Nor does any browser it trusted for two-factor stay trusted (PR 580).
+            updateData.trustedDevices = noBrowserTrusted()
         }
         // Somebody else's password or email, the two ways into their account,
         // need the saver's own password, checked here (PR 231), as a temporary
@@ -1191,7 +1194,7 @@ export class UserService {
         // password is signed out, as the new one is handed over (PR 228).
         await prisma.user.update({
             where: { id: targetUserId },
-            data: { password: hashedPassword, mustChangePassword: true, sessionVersion: { increment: 1 } }
+            data: { password: hashedPassword, mustChangePassword: true, sessionVersion: { increment: 1 }, trustedDevices: noBrowserTrusted() }
         })
 
         return { targetUserId, password: tempPassword }

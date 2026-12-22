@@ -6,6 +6,7 @@ import { resetHeldBack } from "@/lib/password-reset"
 import { RateLimiter, getClientIp, withPageLanguage } from "@/lib/api-utils"
 import { unlockSignIn } from "@/lib/sign-in-lock"
 import { forgotPasswordConfirmSchema } from "@/lib/validations/forgot-password.schema"
+import { noBrowserTrusted } from "@/lib/services/trusted-device.service"
 import { VerificationCodeService } from "@/lib/services/verification-code.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
@@ -81,17 +82,18 @@ export const POST = withPageLanguage(async (req: NextRequest) => {
         const emailVerifiedAt = (account as any).emailVerifiedAt ?? new Date()
         // The account is signed out wherever it's signed in, too, at each
         // session's next check (lib/auth.ts): a session someone opened with
-        // the old password stayed open after a reset.
+        // the old password stayed open after a reset. No browser it trusted
+        // for two-factor stays trusted either (PR 580).
 
         if (superAdmin) {
             await prisma.superAdmin.update({
                 where: { id: account.id },
-                data: { password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: { increment: 1 } },
+                data: { password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: { increment: 1 }, trustedDevices: noBrowserTrusted() },
             })
         } else {
             await prisma.user.update({
                 where: { id: account.id },
-                data: { password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: { increment: 1 } },
+                data: { password: hashed, mustChangePassword: false, emailVerifiedAt, sessionVersion: { increment: 1 }, trustedDevices: noBrowserTrusted() },
             })
         }
 
