@@ -194,6 +194,7 @@ export const PERMISSIONS = {
     "records.view":             { code: 25, module: "RECORDS", scopes: COMPANY },
     "records.contribute":       { code: 26, module: "RECORDS", scopes: COMPANY, implies: ["records.view"] },
     "records.edit":             { code: 27, module: "RECORDS", scopes: COMPANY, implies: ["records.view"] },
+    "records.share":            { code: 124, module: "TAX_POSITION", scopes: COMPANY, implies: ["records.view"] },
     "records.delete":           { code: 28, module: "RECORDS", scopes: COMPANY, implies: ["records.view"], highRisk: CANNOT_BE_UNDONE },
     // These were vendors.*, with the same codes and meaning
     // (CLIENTS_PLAN.md §0.3).
@@ -512,7 +513,9 @@ export type Permission = keyof typeof PERMISSIONS
 // 33: client_statements.approve and client_statements.delete (codes 122 and
 // 123, CLIENT_PORTAL_ROUND_2_PLAN.md §2), which their migration gives the
 // built-in Admin.
-export const CATALOGUE_VERSION = 33
+// 34: records.share (code 124, CLIENT_PORTAL_ROUND_2_PLAN.md §3), which its
+// migration gives every role holding records.edit.
+export const CATALOGUE_VERSION = 34
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

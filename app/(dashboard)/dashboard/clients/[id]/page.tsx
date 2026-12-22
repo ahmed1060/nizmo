@@ -75,7 +75,7 @@ export default function ClientPage() {
     const { mutate } = useSWRConfig()
 
     const { data: clientBody, error: clientError, isLoading: clientLoading, mutate: reloadClient } = useSWR<{ data: Client }>(seesClient ? `/api/clients?id=${encodeURIComponent(id)}` : null, fetcher)
-    const { data: sectionsBody, error: sectionsError, isLoading: sectionsLoading, mutate: reloadSections } = useSWR<{ data: { client: ClientName & { id: string; archived?: boolean }; sections: SectionItem[] } }>(
+    const { data: sectionsBody, error: sectionsError, isLoading: sectionsLoading, mutate: reloadSections } = useSWR<{ data: { client: ClientName & { id: string; archived?: boolean }; sharingEnabled?: boolean; sections: SectionItem[] } }>(
         seesRecords ? `/api/records/sections?clientId=${encodeURIComponent(id)}` : null, fetcher,
     )
     // Its name, for someone who sees its charges and nothing else of it.
@@ -246,7 +246,7 @@ export default function ClientPage() {
                         />
                     </Section>
                     {/* A renamed or deleted section changes the records listed above too. */}
-                    <SectionsCard clientId={id} sections={sections} archived={archived} onChanged={() => {
+                    <SectionsCard clientId={id} clientName={name} sections={sections} archived={archived} sharingEnabled={sectionsBody?.data.sharingEnabled} onChanged={() => {
                         void reloadSections()
                         void mutate(key => Array.isArray(key) && typeof key[0] === 'string' && key[0].startsWith('/api/records?'))
                     }} />

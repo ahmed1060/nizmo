@@ -44,6 +44,12 @@ vi.mock("@/lib/storage", () => ({
     uploadToCloud: async () => { throw new Error("no uploads here") },
 }))
 
+const sendReminderEmail = vi.hoisted(() => vi.fn<typeof import("@/lib/email").sendOfficeEmail>())
+vi.mock("@/lib/email", async importOriginal => ({
+    ...await importOriginal<typeof import("@/lib/email")>(),
+    sendOfficeEmail: sendReminderEmail,
+}))
+
 const PEOPLE = `
 INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
 INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId", "teamLeaderId") VALUES
@@ -147,9 +153,9 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         it("renames the old section's permissions, in roles and templates, and has their holders reload", async () => {
             const { rows } = await db.query(`SELECT r."builtIn", g.permission, r.version FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId" WHERE r."companyId" = 'c1' AND (g.permission IN ('clients.contribute', 'clients.edit', 'clients.delete') OR g.permission LIKE 'records.%') ORDER BY 1, 2`)
             expect(rows.map(r => `${r.builtIn} ${r.permission}`).sort()).toEqual([
-                "ADMIN records.contribute", "ADMIN records.delete", "ADMIN records.edit", "ADMIN records.view",
+                "ADMIN records.contribute", "ADMIN records.delete", "ADMIN records.edit", "ADMIN records.share", "ADMIN records.view",
                 "EMPLOYEE records.contribute", "EMPLOYEE records.view",
-                "TEAM_LEADER records.contribute", "TEAM_LEADER records.edit", "TEAM_LEADER records.view",
+                "TEAM_LEADER records.contribute", "TEAM_LEADER records.edit", "TEAM_LEADER records.share", "TEAM_LEADER records.view",
                 // Clients' own since PR 385, parts of clients.manage, held by the Admin and 0c's role.
                 "ADMIN clients.delete", "ADMIN clients.edit", "null clients.delete", "null clients.edit",
             ].sort())
@@ -1128,4 +1134,318 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             expect((await db.query(`SELECT count(*)::int AS n FROM "User" WHERE id = 'e8'`)).rows[0].n).toBe(0)
         })
     })
+    it("shares current documents with the owning client and revokes their links on hide", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { portalDocuments, portalDocumentFile, setDocumentSectionVisibility } =
+            await import("@/lib/services/portal-documents.service")
+        const { clientNotifications } = await import("@/lib/services/client-notifications.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Documents portal test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        const company = await prisma.company.update({
+            where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() },
+        })
+        const viewer = { id: "documents-viewer", clientId: "docs-client", companyId: company.id }
+        const other = { id: "documents-other", clientId: "docs-other", companyId: company.id }
+        for (const account of [viewer, other]) {
+            await prisma.client.create({
+                data: {
+                    id: account.clientId, name: account.clientId, companyId: company.id,
+                    ownerName: account.id, mobileNumber: "0100", locationName: "Cairo",
+                },
+            })
+            await prisma.clientAccount.create({
+                data: { ...account, name: account.id, email: `${account.id}@example.test`, password: "test", activatedAt: new Date() },
+            })
+        }
+        const section = await Records.createSection(admin, { clientId: viewer.clientId, title: "Documents QA" })
+        const base = { expiryDate: "2026-10-20", reminderDays: 7, sectionId: section.id }
+        const before = file("c1", "docs-original.pdf")
+        const now = file("c1", "docs-current.pdf")
+        expect(await portalDocuments(viewer)).toEqual([])
+        await expect(setDocumentSectionVisibility(employee.user, section.id, true)).rejects.toThrow("RECORD_FORBIDDEN")
+        await expect(setDocumentSectionVisibility(otherAdmin.user, section.id, true)).rejects.toThrow("RECORD_SECTION_NOT_FOUND")
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        const record = await Records.create(admin, { ...base, content: "Commercial register", files: [before] })
+        const first = (await portalDocuments(viewer))?.[0]?.records[0]
+        const firstKey = first!.files[0].href.split("/").at(-1)!
+        expect(first).toEqual({
+            id: record.id, content: "Commercial register", expires: "2026-10-20", expiry: "soon", awaitingIssue: false,
+            files: [{ name: before.name, href: expect.stringMatching(/^\/api\/portal\/documents\//) }],
+        })
+        expect(await portalDocumentFile(viewer, record.id, firstKey)).toEqual(before)
+        expect(await portalDocuments(other)).toEqual([])
+        expect(await portalDocumentFile(other, record.id, firstKey)).toBeNull()
+        await Records.update(admin, { ...base, id: record.id, content: "Commercial register", files: [now], filesBefore: [before.url] })
+        const nextKey = (await portalDocuments(viewer))![0].records[0].files[0].href.split("/").at(-1)!
+        expect(await portalDocumentFile(viewer, record.id, firstKey)).toBeNull()
+        expect(await portalDocumentFile(viewer, record.id, nextKey)).toEqual(now)
+
+        await Records.checkExpiries()
+        await Records.checkExpiries()
+        expect((await clientNotifications(viewer)).map(notice => notice.type).sort()).toEqual(
+            Object.values(documentNotices).map(notice => notice.type).sort(),
+        )
+        expect(await clientNotifications(other)).toEqual([])
+
+        await prisma.company.update({ where: { id: company.id }, data: { packageId: null } })
+        expect(await portalDocuments(viewer)).toBeNull()
+        await expect(setDocumentSectionVisibility(admin.user, section.id, false)).rejects.toThrow("RECORD_SECTION_NOT_FOUND")
+        await prisma.company.update({ where: { id: company.id }, data: { packageId: portal.id } })
+        await setDocumentSectionVisibility(admin.user, section.id, false)
+        expect(await portalDocuments(viewer)).toEqual([])
+        expect(await portalDocumentFile(viewer, record.id, nextKey)).toBeNull()
+    })
+
+    it("reminds the client of a deadline already underway when its section is shared later, without telling the office again", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Late share reminder test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() } })
+        const client = await prisma.client.create({
+            data: { name: "Late share QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Late share QA", email: "late-share@example.test", password: "test", activatedAt: new Date() },
+        })
+        const section = await Records.createSection(admin, { clientId: client.id, title: "Shared late" })
+        const soon = await Records.create(admin, { sectionId: section.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Permit", files: [] })
+        await Records.create(admin, { sectionId: section.id, expiryDate: "2026-12-30", reminderDays: 7, content: "Licence", files: [] })
+        // The office is reminded overnight while the section is hidden; the client isn't.
+        await Records.checkExpiries()
+        const officeReminders = () => prisma.notification.count({ where: { type: "NOTE_REMINDER", relatedId: `/dashboard/records/${soon.id}` } })
+        const before = await officeReminders()
+        expect(before).toBeGreaterThan(0)
+        const expiring = () => prisma.notification.findMany({
+            where: { clientAccountId: viewer.id, type: documentNotices.expiry.type }, select: { messageParams: true },
+        })
+        expect(await expiring()).toEqual([])
+        await setDocumentSectionVisibility(admin.user, section.id, true)
+        const told = await expiring()
+        expect(told).toHaveLength(1)
+        expect(JSON.stringify(told[0].messageParams)).toContain('"n":4')
+        expect(await officeReminders()).toBe(before)
+    })
+
+    it("reminds the client of a deadline already underway when its record moves into a shared section, once", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Late move reminder test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date(), taxUpdateEmails: true } })
+        const client = await prisma.client.create({
+            data: { name: "Late move QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Late move QA", email: "late-move@example.test", password: "test", activatedAt: new Date() },
+        })
+        const hidden = await Records.createSection(admin, { clientId: client.id, title: "Kept hidden" })
+        const shared = await Records.createSection(admin, { clientId: client.id, title: "Shared" })
+        const alsoShared = await Records.createSection(admin, { clientId: client.id, title: "Also shared" })
+        await setDocumentSectionVisibility(admin.user, shared.id, true)
+        await setDocumentSectionVisibility(admin.user, alsoShared.id, true)
+        const deadline = { expiryDate: "2026-10-20", reminderDays: 7, content: "Permit", files: [] }
+        const record = await Records.create(admin, { sectionId: hidden.id, ...deadline })
+        await Records.checkExpiries()
+        const officeReminders = () => prisma.notification.count({ where: { type: "NOTE_REMINDER", relatedId: `/dashboard/records/${record.id}` } })
+        const before = await officeReminders()
+        expect(before).toBeGreaterThan(0)
+        const expiring = () => prisma.notification.count({ where: { clientAccountId: viewer.id, type: documentNotices.expiry.type } })
+        expect(await expiring()).toBe(0)
+        const move = (sectionId: string) => Records.update(admin, { id: record.id, sectionId, ...deadline, filesBefore: [] })
+        await move(shared.id)
+        expect(await expiring()).toBe(1)
+        // From one shared section to another, the client already knew.
+        const owed = () => prisma.documentReminderEmail.findMany({ where: { recordId: record.id }, select: { id: true, sectionId: true, sharedAt: true } })
+        const [queued] = await owed()
+        expect(queued?.sectionId).toBe(shared.id)
+        await move(alsoShared.id)
+        expect(await expiring()).toBe(1)
+        expect(await officeReminders()).toBe(before)
+        // The email still owed follows the record: the same job, now pointing at where the client sees it.
+        const sharedAt = (await prisma.recordSection.findUniqueOrThrow({ where: { id: alsoShared.id } })).sharedWithClientAt
+        expect(await owed()).toEqual([{ id: queued.id, sectionId: alsoShared.id, sharedAt }])
+        // Leave no email owed for the tests that send them.
+        await prisma.documentReminderEmail.deleteMany({ where: { recordId: record.id } })
+    })
+
+    it("reminds the client when their section is shared while the overnight run reminds", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Share during reminders test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date() } })
+        const client = await prisma.client.create({
+            data: { name: "Share race QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Share race QA", email: "share-race@example.test", password: "test", activatedAt: new Date() },
+        })
+        const section = await Records.createSection(admin, { clientId: client.id, title: "Shared mid-run" })
+        await Records.create(admin, { sectionId: section.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Licence", files: [] })
+        const { remindOnSharing } = await import("@/lib/services/portal-documents.service")
+        // A share in progress: the section is updated and its catch-up has run, not yet committed, when the
+        // overnight run reaches the record. The run waits for the share, then reminds the client itself.
+        let finish!: () => void
+        const held = new Promise<void>(resolve => { finish = resolve })
+        let locked!: () => void
+        const sharing = new Promise<void>(resolve => { locked = resolve })
+        const share = prisma.$transaction(async tx => {
+            await tx.recordSection.update({ where: { id: section.id }, data: { sharedWithClientAt: new Date() } })
+            await remindOnSharing(tx, section.id, null)
+            locked()
+            await held
+        })
+        await sharing
+        const run = Records.checkExpiries()
+        await new Promise(resolve => setTimeout(resolve, 500))
+        finish()
+        await share
+        await run
+        expect(await prisma.notification.count({ where: { clientAccountId: viewer.id, type: documentNotices.expiry.type } })).toBe(1)
+        // Leave no email owed for the tests that send them.
+        await prisma.documentReminderEmail.deleteMany({ where: { clientAccountId: viewer.id } })
+    })
+
+    it("sends an owed expiry email whose record moves between shared sections as it's being sent", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { sendDocumentReminderEmails } = await import("@/lib/services/document-reminder-email.service")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Move during send test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date(), taxUpdateEmails: true } })
+        const client = await prisma.client.create({
+            data: { name: "Send race QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Send race QA", email: "send-race@example.test", password: "test", activatedAt: new Date(), language: "en" },
+        })
+        const from = await Records.createSection(admin, { clientId: client.id, title: "From" })
+        const to = await Records.createSection(admin, { clientId: client.id, title: "To" })
+        await setDocumentSectionVisibility(admin.user, from.id, true)
+        await setDocumentSectionVisibility(admin.user, to.id, true)
+        const record = await Records.create(admin, { sectionId: from.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Licence", files: [] })
+        await Records.checkExpiries()
+        const { sharedWithClientAt } = await prisma.recordSection.findUniqueOrThrow({ where: { id: to.id } })
+        // The batch reads the job, then waits to claim it while the record moves, its job with it, as an edit does.
+        let finish!: () => void
+        const held = new Promise<void>(resolve => { finish = resolve })
+        let locked!: () => void
+        const holding = new Promise<void>(resolve => { locked = resolve })
+        const move = prisma.$transaction(async tx => {
+            await tx.clientRecord.update({ where: { id: record.id }, data: { sectionId: to.id } })
+            await tx.documentReminderEmail.updateMany({ where: { recordId: record.id }, data: { sectionId: to.id, sharedAt: sharedWithClientAt! } })
+            locked()
+            await held
+        })
+        await holding
+        sendReminderEmail.mockReset().mockResolvedValue("SENT")
+        try {
+            const sending = sendDocumentReminderEmails("https://nizmo.example.test")
+            await new Promise(resolve => setTimeout(resolve, 500))
+            finish()
+            await move
+            await sending
+            expect(sendReminderEmail.mock.calls.filter(([mail]) => mail.to.address === viewer.email)).toHaveLength(1)
+            expect(await prisma.documentReminderEmail.count({ where: { recordId: record.id } })).toBe(0)
+        } finally {
+            sendReminderEmail.mockReset()
+            await prisma.documentReminderEmail.deleteMany({ where: { recordId: record.id } })
+        }
+    })
+
+    it("retries unfinished expiry emails without repeating the bell or sending stale notices", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { sendDocumentReminderEmails } = await import("@/lib/services/document-reminder-email.service")
+        const { documentNotices } = await import("@/lib/portal-document")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Document reminder email test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({
+            where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date(), taxUpdateEmails: true },
+        })
+        const client = await prisma.client.create({
+            data: { name: "Expiry QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: {
+                clientId: client.id, companyId: "c1", name: "Expiry QA", email: "expiry-qa@example.test",
+                password: "test", activatedAt: new Date(), language: "en",
+            },
+        })
+        const optedOut = await prisma.clientAccount.create({
+            data: {
+                clientId: client.id, companyId: "c1", name: "Expiry Opt Out", email: "expiry-opt-out@example.test",
+                password: "test", activatedAt: new Date(), language: "en",
+            },
+        })
+        const create = async (title: string, expiryDate: string) => {
+            const section = await Records.createSection(admin, { clientId: client.id, title })
+            await setDocumentSectionVisibility(admin.user, section.id, true)
+            return Records.create(admin, {
+                sectionId: section.id, expiryDate, reminderDays: 7, content: "Permit 500 EGP", files: [],
+            })
+        }
+        await create("Expires earlier", "2026-10-18")
+        await create("Retry remains valid", "2026-10-20")
+        const hidden = await create("Will be hidden", "2026-10-20")
+        const renewed = await create("Deadline will change", "2026-10-20")
+        const queue = () => prisma.documentReminderEmail.findMany({
+            where: { clientAccountId: { in: [viewer.id, optedOut.id] } }, select: { recordId: true, claimedAt: true },
+        })
+        await Records.checkExpiries()
+        expect(await queue()).toHaveLength(8)
+        const origin = "https://nizmo.example.test"
+        sendReminderEmail.mockReset()
+        const warn = vi.spyOn(console, "error").mockImplementation(() => {})
+        try {
+            // One failed send and a time-limited run leave committed jobs for a later invocation.
+            sendReminderEmail.mockImplementation(async () => {
+                vi.setSystemTime(new Date("2026-10-16T09:00:10Z"))
+                throw new Error("Temporary mail failure")
+            })
+            await sendDocumentReminderEmails(origin, 5_000)
+            expect(sendReminderEmail.mock.calls.length).toBeGreaterThan(0)
+            expect(await queue()).toHaveLength(8)
+            await setDocumentSectionVisibility(admin.user, hidden.sectionId, false)
+            await Records.update(admin, {
+                id: renewed.id, sectionId: renewed.sectionId, content: "Renewed", files: [], filesBefore: [],
+                expiryDate: "2026-12-01", reminderDays: 7,
+            })
+            await prisma.clientAccount.update({ where: { id: optedOut.id }, data: { emailNotifications: false } })
+            vi.setSystemTime(new Date("2026-10-20T09:00:00Z"))
+            sendReminderEmail.mockReset().mockResolvedValue("SENT")
+            await Promise.all([sendDocumentReminderEmails(origin), sendDocumentReminderEmails(origin)])
+            expect(sendReminderEmail).toHaveBeenCalledTimes(1)
+            expect(sendReminderEmail.mock.calls[0][0]).toMatchObject({
+                subject: "A shared document expires today.",
+                to: { address: viewer.email },
+            })
+            expect(sendReminderEmail.mock.calls[0][0].text).not.toContain("Permit 500 EGP")
+            expect(await queue()).toEqual([])
+            expect(await prisma.notification.count({
+                where: { clientAccountId: viewer.id, type: documentNotices.expiry.type },
+            })).toBe(4)
+        } finally {
+            warn.mockRestore()
+            sendReminderEmail.mockReset()
+        }
+    })
+
 })

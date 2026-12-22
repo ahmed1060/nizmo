@@ -36,7 +36,7 @@ export type RecordItem = {
 }
 
 /** One of a client's sections, with how many records it holds. */
-export type SectionItem = { id: string; title: string; records: number }
+export type SectionItem = { id: string; title: string; records: number; shared?: boolean }
 
 const lang = (locale: string) => (locale === 'ar' ? 'ar-EG' : 'en-GB')
 

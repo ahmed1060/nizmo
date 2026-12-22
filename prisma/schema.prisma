@@ -1252,6 +1252,8 @@ model RecordSection {
   updatedAt      DateTime        @updatedAt
   createdById    String?
   lastEditedById String?
+  sharedWithClientAt DateTime?
+  sharedById      String?
   records        ClientRecord[]
   client         Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   createdBy      User?           @relation("SectionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -1290,6 +1292,7 @@ model ClientRecord {
   /// The files a renewal replaced, kept with it, never removed while it is:
   /// a JSON list as `attachment` holds, each with when it was replaced.
   earlierFiles       String?
+  reminderEmails     DocumentReminderEmail[]
   renewalRequests    TaskRequest[] @relation("RenewalRequests")
   renewalTasks       Task[]        @relation("RenewalTasks")
   createdBy          User?         @relation("CreatedNotes", fields: [createdById], references: [id], onDelete: SetNull)
@@ -3914,6 +3917,7 @@ model ClientAccount {
   addedByName    String?
   emailNotifications Boolean @default(true)
   notifications Notification[]
+  documentReminderEmails DocumentReminderEmail[]
   /// Raised to end its open sessions, as a person's is.
   sessionVersion Int       @default(0)
   /// The session its password was last changed from, kept while the change
@@ -3927,6 +3931,25 @@ model ClientAccount {
 
   @@index([clientId])
   @@index([companyId])
+}
+
+/// A shared record's expiry email awaiting delivery to one portal account.
+model DocumentReminderEmail {
+  id              String        @id @default(uuid())
+  recordId        String
+  clientAccountId String
+  sectionId       String
+  sharedAt        DateTime
+  expiryDate      DateTime
+  reminderDays    Int
+  /// A failed or interrupted send becomes eligible again after its claim expires.
+  claimedAt       DateTime?
+  record          ClientRecord  @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  clientAccount   ClientAccount @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([recordId, clientAccountId])
+  @@index([clientAccountId])
+  @@index([expiryDate, id])
 }
 
 /// One of the client portal's WhatsApp messages as someone changed it

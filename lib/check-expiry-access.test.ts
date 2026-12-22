@@ -8,8 +8,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
  * company starting a job that touches all of them.
  */
 
-const state = { session: null as any, ran: 0 }
+const state = { session: null as any, ran: 0, retryScheduled: 0 }
 
+vi.mock("next/server", async importOriginal => ({
+    ...await importOriginal<typeof import("next/server")>(),
+    after: () => { state.retryScheduled++ },
+}))
+vi.mock("@/lib/services/document-reminder-email.service", () => ({ sendDocumentReminderEmails: vi.fn() }))
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/services/record.service", () => ({ RecordService: { checkExpiries: async () => { state.ran++; return { success: true } } } }))
@@ -21,24 +26,27 @@ async function trigger(headers: Record<string, string> = {}) {
     return GET(new Request("https://nizmo.test/api/records/check-expiry", { headers }))
 }
 
-beforeEach(() => { state.ran = 0; state.session = null; process.env.CRON_SECRET = "s3cret" })
+beforeEach(() => { state.ran = 0; state.retryScheduled = 0; state.session = null; process.env.CRON_SECRET = "s3cret" })
 
 describe("running the record-expiry job", () => {
     it("the cron may", async () => {
         expect((await trigger({ authorization: "Bearer s3cret" })).status).toBe(200)
         expect(state.ran).toBe(1)
+        expect(state.retryScheduled).toBe(1)
     })
 
     it("a Super Admin may, by hand", async () => {
         state.session = { user: { id: "sa", role: "SUPER_ADMIN" } }
         expect((await trigger()).status).toBe(200)
         expect(state.ran).toBe(1)
+        expect(state.retryScheduled).toBe(1)
     })
 
     it("a company Admin may not", async () => {
         state.session = { user: { id: "a", role: "ADMIN", companyId: "c1" } }
         expect((await trigger()).status).toBe(401)
         expect(state.ran).toBe(0)
+        expect(state.retryScheduled).toBe(0)
     })
 
     it("nobody else may", async () => {
@@ -46,5 +54,6 @@ describe("running the record-expiry job", () => {
         expect((await trigger()).status).toBe(401)
         expect((await trigger({ authorization: "Bearer wrong" })).status).toBe(401)
         expect(state.ran).toBe(0)
+        expect(state.retryScheduled).toBe(0)
     })
 })

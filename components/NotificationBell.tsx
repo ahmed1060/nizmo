@@ -10,6 +10,7 @@ import { useLanguage } from "@/context/LanguageContext"
 import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeParam } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
 import { noticeTarget } from "@/lib/notice-target"
+import { isDocumentNotice } from "@/lib/portal-document"
 import { noticeAge, noticeExactTime } from "@/lib/notice-age"
 import { noticeIcon } from "@/lib/notice-icon"
 import { useNow } from "@/lib/useNow"
@@ -94,6 +95,8 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
                 <ul className="ui-notices-list" aria-labelledby={headingId}>
                     {notices.map(n => {
                         const href = noticeTarget(n)
+                        // Fetch fresh sections even when Documents is already open.
+                        const NoticeLink = isDocumentNotice(n.type) ? "a" : Link
                         const unread = !n.read
                         const inside = (
                             <>
@@ -110,7 +113,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
                             <li key={n.id} data-unread={unread || undefined} data-tone={pinned(n) ? 'overdue' : undefined}>
                                 {href
                                     // A middle click opens it too, in a new tab.
-                                    ? <Link href={href} className="ui-notice" onClick={() => onFollow(n)} onAuxClick={e => { if (e.button === 1) onFollow(n) }}>{inside}</Link>
+                                    ? <NoticeLink href={href} className="ui-notice" onClick={() => onFollow(n)} onAuxClick={e => { if (e.button === 1) onFollow(n) }}>{inside}</NoticeLink>
                                     : <div className="ui-notice">{inside}</div>}
                             </li>
                         )

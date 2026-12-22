@@ -1,3 +1,6 @@
+import { after } from "next/server"
+import { appOrigin } from "@/lib/app-origin"
+import { sendDocumentReminderEmails } from "@/lib/services/document-reminder-email.service"
 import { ApiResponse } from "@/lib/api-response"
 import { RecordService } from "@/lib/services/record.service"
 import { getServerSession } from "next-auth"
@@ -27,6 +30,7 @@ export async function GET(req: Request) {
         }
 
         const result = await JobHeartbeatService.run("check-expiry", () => RecordService.checkExpiries())
+        after(() => sendDocumentReminderEmails(appOrigin(req.url)).catch(error => console.error("[document expiry email] job failed", error)))
         return ApiResponse.success(result)
     } catch (error: any) {
         if (isNextInternalError(error)) throw error

@@ -265,6 +265,10 @@ describe("the roles migration seeds the built-in grants", () => {
             // As a later migration rewrote them: clients.manage, which they
             // seeded, and the others split since, as their parts (PR 385).
             const rows = Object.entries(fromSql[role] ?? {}).flatMap(([permission, scope]) => (SPLIT_INTO[permission] ?? [permission]).map(p => ({ permission: p, scope })))
+            const documents = readFileSync("prisma/migrations/20270407000000_client_portal_documents/migration.sql", "utf8")
+            expect(documents).toContain(`SELECT "roleId", 'records.share', 'COMPANY'`)
+            expect(documents).toContain(`WHERE "permission" = 'records.edit'`)
+            if (rows.some(row => row.permission === "records.edit")) rows.push({ permission: "records.share", scope: "COMPANY" })
             expect(grantsFromRows(rows), role).toEqual(now)
         }
     })

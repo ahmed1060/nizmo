@@ -130,6 +130,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "records.view": "COMPANY",
         "records.contribute": "COMPANY",
         "records.edit": "COMPANY",
+        "records.share": "COMPANY",
         "records.delete": "COMPANY",
         "clients.view": "COMPANY",
         // A client's tax position, on its page (CLIENT_PORTAL_PLAN.md §9):
@@ -302,6 +303,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "records.view": "COMPANY",
         "records.contribute": "COMPANY",
         "records.edit": "COMPANY",
+        "records.share": "COMPANY",
         "clients.view": "COMPANY",
         // They create tasks, so they see and add the places tasks happen at
         // (CLIENTS_PLAN.md §2.9). Migration 20261110000000, as locations.add,

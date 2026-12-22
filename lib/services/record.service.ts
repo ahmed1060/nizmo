@@ -1,3 +1,6 @@
+import { hasModule, resolveBundles } from "@/lib/features/bundles"
+import { PACKAGE_FACTS } from "./company-package"
+import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
@@ -525,19 +528,23 @@ export class RecordService {
 
     /** A client's sections, with how many records each holds, and the client's name for the page, in both languages. */
     static async sectionsOf(session: Session, clientId: string) {
-        const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true } })
+        const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true, company: { select: { package: PACKAGE_FACTS } } } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
         allow(session, "records.view", client.companyId, "CLIENT_NOT_FOUND")
+        const sharingEnabled = !!client.company?.package && hasModule(resolveBundles(client.company.package), "TAX_POSITION")
         const sections = await prisma.recordSection.findMany({
             where: { clientId },
-            select: { id: true, title: true, _count: { select: { records: true } } },
+            select: { id: true, title: true, sharedWithClientAt: true, _count: { select: { records: true } } },
             orderBy: { title: "asc" },
         })
         return {
             // Archived, it takes nothing new (CLIENTS_PLAN.md §4.3), as its
             // page says to whoever may add records but not see clients.
             client: { id: client.id, name: client.name, nameAr: client.nameAr, archived: client.archivedAt !== null },
-            sections: sections.map(s => ({ id: s.id, title: s.title, records: s._count.records })),
+            ...(sharingEnabled ? { sharingEnabled } : {}),
+            sections: sections.map(s => ({ id: s.id, title: s.title, records: s._count.records,
+                ...(sharingEnabled ? { shared: !!s.sharedWithClientAt } : {}),
+            })),
         }
     }
 
@@ -690,13 +697,14 @@ export class RecordService {
                     expiryDate: input.expiryDate ? parseExpiryDay(input.expiryDate) : null,
                     reminderDays: input.expiryDate ? input.reminderDays : null,
                 },
-                select: { id: true, sectionId: true },
+                select: { id: true, sectionId: true, section: { select: { sharedWithClientAt: true } } },
             })
             await AuditLogService.log("CREATE_NOTE", "NOTE", record.id, {
                 tx, ...who.audit,
                 details: { sectionId, files: input.files.length, expiryDate: input.expiryDate, contentPreview: snippet(input.content) },
             })
-            return record
+            if (record.section?.sharedWithClientAt) await notifyDocumentChange(tx, sectionId, "record")
+            return { id: record.id, sectionId: record.sectionId }
         })
     }
 
@@ -740,6 +748,8 @@ export class RecordService {
             await claimFiles(tx, input.files.filter(f => !now.has(f.url)), record.companyId)
             // A new date or reminder is a new deadline: its reminders are owed again.
             const datesChanged = (current.expiryDate?.getTime() ?? null) !== (expiryDate?.getTime() ?? null) || current.reminderDays !== reminderDays
+            // Whether the client could already see it, before a move (PR 576).
+            const wasShared = !!(await tx.recordSection.findUnique({ where: { id: current.sectionId }, select: { sharedWithClientAt: true } }))?.sharedWithClientAt
             const row = await tx.clientRecord.update({
                 where: { id: input.id },
                 data: {
@@ -753,14 +763,27 @@ export class RecordService {
                     lastEditedBySuperAdmin: isSuperAdmin(session),
                     lastEditedAt: new Date(),
                 },
-                select: { id: true, sectionId: true },
+                select: { id: true, sectionId: true, section: { select: { sharedWithClientAt: true } } },
             })
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("UPDATE_NOTE", "NOTE", input.id, {
                 tx, ...who.audit,
                 details: { files: input.files.length, expiryDate: input.expiryDate, contentPreview: snippet(input.content) },
             })
-            return { row, before: parseRecordFiles(current.attachment) }
+            if (row.section?.sharedWithClientAt) {
+                if (row.sectionId !== current.sectionId) {
+                    await notifyDocumentChange(tx, row.sectionId, "record")
+                    // Newly visible to the client: a deadline already underway reminds them now.
+                    if (!wasShared) await remindOfMovedRecord(tx, row.id)
+                    // Already visible: an expiry email still owed follows the record, unsent and unrepeated.
+                    else await tx.documentReminderEmail.updateMany({
+                        where: { recordId: row.id },
+                        data: { sectionId: row.sectionId, sharedAt: row.section.sharedWithClientAt },
+                    })
+                }
+                else if (input.files.some(file => !now.has(file.url))) await notifyDocumentChange(tx, row.sectionId, "file")
+            }
+            return { row: { id: row.id, sectionId: row.sectionId }, before: parseRecordFiles(current.attachment) }
         })
         const kept = new Set(input.files.map(f => f.url))
         await removeFiles(before.filter(f => !kept.has(f.url)), record.companyId)
@@ -797,7 +820,7 @@ export class RecordService {
         await claimFiles(tx, input.files, companyId)
         const at = new Date()
         const who = actor(session)
-        await tx.clientRecord.update({
+        const renewed = await tx.clientRecord.update({
             where: { id: recordId },
             data: {
                 attachment: storeRecordFiles(input.files),
@@ -807,7 +830,9 @@ export class RecordService {
                 awaitingIssueAt: null,
                 lastEditedById: who.byUser, lastEditedBySuperAdmin: false, lastEditedAt: at,
             },
+            select: { sectionId: true, section: { select: { sharedWithClientAt: true } } },
         })
+        if (renewed?.section?.sharedWithClientAt && input.files.length) await notifyDocumentChange(tx, renewed.sectionId, "file")
         const { AuditLogService } = await import("./audit-log.service")
         await AuditLogService.log("RENEW_NOTE", "NOTE", recordId, {
             tx, ...who.audit,
@@ -917,7 +942,7 @@ export class RecordService {
     private static async checkExpiriesOn(today: string, section: Prisma.RecordSectionWhereInput) {
         const start = parseExpiryDay(today)!
         const tomorrow = parseExpiryDay(addDays(today, 1))!
-        const include = { section: { select: { clientId: true, client: { select: { name: true } } } } } as const
+        const include = { section: { select: { clientId: true, sharedWithClientAt: true, client: { select: { name: true } } } } } as const
         const link = (id: string) => `/dashboard/records/${id}`
 
         const expiringToday = await prisma.clientRecord.findMany({
@@ -969,6 +994,10 @@ export class RecordService {
                         },
                     })
                 }
+                // Not from the section as read above: the helper reads whether it's shared now. A share in
+                // progress locks the section's records before its catch-up, so it waits for this claim, or
+                // this waits for it (PR 576). No section lock here: deleting one locks it before its records.
+                await addDocumentReminder(tx, record.id, daysBetween(today, expires))
             })
         }
 

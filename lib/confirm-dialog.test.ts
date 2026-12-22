@@ -23,7 +23,8 @@ const ASKED: { file: string; count: number; danger: number }[] = [
     { file: "app/(dashboard)/dashboard/clients/page.tsx", count: 2, danger: 2 },
     // Saving a file that names another company replaces this client's claims with it (PR 316).
     { file: "components/tax/TaxUpload.tsx", count: 1, danger: 1 },
-    { file: "components/records/SectionsCard.tsx", count: 1, danger: 1 },
+    // Sharing is confirmed in the normal style. Only deletion is dangerous.
+    { file: "components/records/SectionsCard.tsx", count: 2, danger: 1 },
     { file: "components/records/RecordsList.tsx", count: 1, danger: 1 },
     // Archiving a location, and deleting one no task has used (LATER_CHANGES_PLAN.md §7.21).
     { file: "components/locations/LocationsList.tsx", count: 2, danger: 1 },

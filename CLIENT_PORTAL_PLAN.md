@@ -1738,8 +1738,6 @@ Portal tabs and account statements are tracked as its first PR.
   in a new tab and hand the rows over, to the same check screen, with no
   key kept in the button. First a test on the portal, as its own security
   settings may stop it.
-- **Documents:** a section of the client's records shared with the
-  client.
 - **Returns and payments:** the mockup's other two pages.
 - **Two-factor sign-in** for client accounts.
 - **See it as the client does:** for the company's people, from the

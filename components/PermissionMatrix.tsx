@@ -56,7 +56,7 @@ export default function PermissionMatrix({ grants, onChange, disabled = false, a
     const features = access ? deserializeAccess(access) : null
     const visiblePermission = (p: Permission) => (
         (!isBuiltInOnly(p) || !!grants[p])
-        && (!p.startsWith('client_statements.') || !features || hasModule(features, 'TAX_POSITION'))
+        && (!(p.startsWith('client_statements.') || p === 'records.share') || !features || hasModule(features, 'TAX_POSITION'))
     )
     const selected = (Object.keys(grants) as Permission[]).filter(visiblePermission).length
     const needed = neededBy(grants)
