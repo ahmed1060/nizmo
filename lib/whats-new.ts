@@ -11,7 +11,12 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
-        on: "2026-12-20",
+        on: "2026-12-22",
+        en: "A client's portal can be seen as the client sees it: See the portal as the client does, on the client's page, opens it in a new tab for up to 30 minutes, with the same tax position, documents and approved statements. Nothing can be changed there. It needs the new permission of the same name, given to every role that can see portal accounts.",
+        ar: "يمكن الآن رؤية بوابة العميل كما يراها هو: يفتحها زر «عرض البوابة كما يراها العميل» في صفحة العميل في تبويب جديد لمدة تصل إلى ٣٠ دقيقة، وفيها الموقف الضريبي والمستندات وكشوف الحساب المعتمدة نفسها. ولا يمكن تغيير أي شيء فيها. وتحتاج إلى الصلاحية الجديدة بالاسم نفسه، وقد أُعطيت لكل دور يرى حسابات البوابة.",
+    },
+    {
+        on: "2026-12-22",
         en: "The client portal has a Documents tab. On a client's page, the client's records sections can now be shown to the client or hidden again: each starts hidden. The client's people see what's shown and can open its files, get a notice in the portal when something is added, and are reminded before a document expires, in the portal and by email. Showing sections needs the new permission Share records with the client, given to every role that can edit records.",
         ar: "أصبح في بوابة العملاء تبويب للمستندات. ومن صفحة العميل يمكن الآن إظهار أقسام سجلاته له أو إخفاؤها مرة أخرى، وكل قسم يبدأ مخفيًا. ويرى أشخاص العميل ما ظهر لهم ويفتحون ملفاته، ويصلهم تنبيه في البوابة عند إضافة شيء، وتذكير قبل انتهاء أي مستند في البوابة وبالبريد. وإظهار الأقسام يحتاج إلى الصلاحية الجديدة «مشاركة السجلات مع العميل»، وقد أُعطيت لكل دور يعدّل السجلات.",
     },

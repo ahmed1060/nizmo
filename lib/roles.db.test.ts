@@ -156,7 +156,7 @@ const withLaterGrants = (rows: { permission: string; scope: string }[]) => {
     const out = rows.some(r => r.permission === "locations.archive") && !rows.some(r => r.permission === "locations.delete")
         ? [...rows, { permission: "locations.delete", scope: "COMPANY" }]
         : [...rows]
-    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"], ["obligations.edit_details", "obligations.edit"], ["clients.pick_accountant", "clients.edit"]]) {
+    for (const [given, holding] of [["tasks.rate", "tasks.review"], ["obligations.rate", "obligations.approve"], ["obligations.move", "obligations.edit"], ["obligations.extend", "obligations.move"], ["tasks.extend", "tasks.edit"], ["obligations.edit_details", "obligations.edit"], ["clients.pick_accountant", "clients.edit"], ["client_portal.preview", "client_accounts.view"]]) {
         const held = out.find(r => r.permission === holding)
         if (held && !out.some(r => r.permission === given)) out.push({ permission: given, scope: held.scope })
     }
@@ -264,6 +264,10 @@ const STATEMENT_PERMISSIONS = "20270405000000_client_portal_statements"
 const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
+// See the portal as the client does (PR 571), given to every role holding
+// client_accounts.view. Not run with the others: that is a part the split
+// (SPLIT_GRANTED) wrote, as Delete locations' is.
+const PORTAL_PREVIEW = "20270408000000_client_portal_preview"
 const fromWith = (name: string, start: string) => sql(name).slice(sql(name).indexOf(start))
 const EXPENSES_GRANTED = "20270210000001_expense_permissions"
 const grantOnly = (name: string) => sql(name).slice(sql(name).indexOf('INSERT INTO "RoleGrant"'))
@@ -1327,6 +1331,29 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             } finally {
                 await db.query(`DELETE FROM "Role" WHERE id IN ('r-edits-cl', 'r-sees-cl')`)
                 await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-edits-cl', 't-sees-cl')`)
+            }
+        })
+        it("See the portal as the client does is given company-wide to every role that sees portal accounts, once, by its migration (PR 571)", async () => {
+            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role"`)).rows.map(r => [r.id, r.version]))
+            const holders = async () => (await db.query(`SELECT "roleId", scope FROM "RoleGrant" WHERE permission = 'client_portal.preview' ORDER BY "roleId"`)).rows
+            try {
+                await db.query(sql(SPLIT_GRANTED))
+                await db.query(sql(PORTAL_PREVIEW))
+                const { rows: seeing } = await db.query(`SELECT "roleId", 'COMPANY' AS scope FROM "RoleGrant" WHERE permission = 'client_accounts.view' ORDER BY "roleId"`)
+                expect(seeing.length).toBeGreaterThan(0)
+                expect(await holders()).toEqual(seeing)
+                await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ('r-sees-pa', 'c1', 'Sees portal accounts', 'EMPLOYEE', now())`)
+                await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ('r-sees-pa', 'client_accounts.view', 'COMPANY')`)
+                const was = await versions()
+                await db.query(sql(PORTAL_PREVIEW))
+                expect(await holders()).toContainEqual({ roleId: "r-sees-pa", scope: "COMPANY" })
+                // Only the role it changed reloads, and run again it changes nothing.
+                const now = await versions()
+                expect(Object.keys(now).filter(id => now[id] !== was[id])).toEqual(["r-sees-pa"])
+                await db.query(sql(PORTAL_PREVIEW))
+                expect(await versions()).toEqual(now)
+            } finally {
+                await db.query(`DELETE FROM "Role" WHERE id = 'r-sees-pa'`)
             }
         })
     })

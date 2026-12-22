@@ -5145,6 +5145,7 @@ export const en = {
         portal_preview_action: "See the portal as the client does",
         portal_preview_note: "Previewing {client}'s portal as their people see it. Read only: nothing can be changed during the preview.",
         portal_preview_failed: "Could not start the preview. Try again.",
+        portal_preview_blocked: "The browser blocked the new tab. Allow pop-ups for this site, then try again.",
         audit_action_START_CLIENT_PORTAL_PREVIEW: "Started client portal preview",
         audit_action_END_CLIENT_PORTAL_PREVIEW: "Ended client portal preview",
         perm_client_statements_approve: "Approve client statements",

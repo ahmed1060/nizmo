@@ -16,7 +16,7 @@ import { RateLimiter, getClientIp } from "./api-utils"
 import { countSignIn, forgetSignIn, giveBackSignIn, holdMessage, lockKeyFor, markWrongSignIn, type Counted } from "./sign-in-lock"
 import { signInWhere } from "./sign-in-account"
 import { isClientAccount } from "./client-session"
-import { CLIENT_PREVIEW_MS } from "./client-portal-preview"
+import { CLIENT_PREVIEW_MS, exitsPreview } from "./client-portal-preview"
 import { CLIENT_PORTAL_CLOSED, CLIENT_SIGN_IN, clientAccountUser, clientPortalOpen, clientSessionStands, clientToken } from "./client-sign-in"
 import { isKept } from "./session-kept"
 import { MfaService } from "./services/mfa.service"
@@ -821,8 +821,10 @@ export const authOptions: NextAuthOptions = {
                     try {
                         const { endClientPortalPreview, startClientPortalPreview } = await import("./services/client-portal-preview.service")
                         if (session.previewClientId === null) {
-                            await endClientPortalPreview(staff, "exit")
-                            token.clientPortalPreview = null
+                            if (exitsPreview(token.clientPortalPreview, session.previewId)) {
+                                await endClientPortalPreview(staff, "exit")
+                                token.clientPortalPreview = null
+                            }
                         } else if (typeof session.previewClientId === 'string') {
                             token.clientPortalPreview = await startClientPortalPreview(staff, session.previewClientId) ?? token.clientPortalPreview
                         }

@@ -6,7 +6,7 @@ import { PortalTopBar } from "@/components/portal/PortalTopBar"
 import { brandStyleSheet } from "@/lib/brand-colour"
 import { portalCompanyFrame, portalFrame } from "@/lib/client-portal-frame"
 import { readPortalPageViewer, readPortalSession } from "@/lib/portal-page-viewer"
-import { ClientPortalPreviewNote } from "@/components/portal/ClientPortalPreview"
+import { ClientPortalPreviewNote } from "@/components/portal/ClientPortalPreviewNote"
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,7 @@ export default async function PortalLayout({ children }: { children: React.React
     const session = await readPortalSession()
     const viewer = session?.user
     const portalViewer = await readPortalPageViewer()
-    const preview = portalViewer?.previewUntil ? portalViewer : null
+    const preview = portalViewer?.previewId ? portalViewer : null
     const frame = preview ? await portalCompanyFrame(preview.companyId) : await portalFrame(viewer)
     const showTabs = preview || (frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId))
 
@@ -42,7 +42,7 @@ export default async function PortalLayout({ children }: { children: React.React
                 {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>
                     <main id="main-content" className="ui-portal-page">
-                        {preview && <ClientPortalPreviewNote clientId={preview.clientId} clientName={preview.clientName} until={preview.previewUntil} />}
+                        {preview && <ClientPortalPreviewNote key={preview.previewId} previewId={preview.previewId} clientId={preview.clientId} clientName={preview.clientName} until={preview.previewUntil} />}
                         {children}
                     </main>
                 </DashboardErrorBoundary>

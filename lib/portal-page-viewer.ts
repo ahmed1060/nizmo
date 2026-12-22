@@ -16,7 +16,7 @@ export const readPortalPageViewer = cache(async () => {
         return preview ? { ...preview, person: "" } : null
     }
     if (!user.companyId || !user.clientId) return null
-    return { id: user.id, companyId: user.companyId, clientId: user.clientId, clientName: user.clientName ?? "", person: user.name ?? "", previewUntil: null }
+    return { id: user.id, companyId: user.companyId, clientId: user.clientId, clientName: user.clientName ?? "", person: user.name ?? "", previewId: null, previewUntil: null }
 })
 
 export async function portalPageViewer() {

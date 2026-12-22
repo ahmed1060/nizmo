@@ -14,7 +14,13 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
-        on: "2026-12-20",
+        on: "2026-12-22",
+        prs: [571],
+        en: "Client portal round 2, step 4: a read-only preview of a client's portal for staff. New permission client_portal.preview (code 125, module TAX_POSITION, company-wide); permission list version 35. Migration 20270408000000_client_portal_preview gives it to every role holding client_accounts.view; a Super Admin always has it. It shows the tax position, shared documents and approved statements without tax.view, records.view or charges.view. The preview is kept in the signed session, one at a time, for 30 minutes; START_CLIENT_PORTAL_PREVIEW and END_CLIENT_PORTAL_PREVIEW go in the audit log, and the nightly prune job ends those nobody closed.",
+        ar: "بوابة العملاء، الجولة الثانية، الخطوة الرابعة: معاينة بوابة العميل للقراءة فقط لأشخاص الشركة. صلاحية جديدة client_portal.preview (رقم ١٢٥، في وحدة TAX_POSITION، على مستوى الشركة)؛ وإصدار قائمة الصلاحيات ٣٥. ويعطيها ترحيل client_portal_preview لكل دور يملك client_accounts.view، ويملكها المسؤول العام دائمًا. وتعرض الموقف الضريبي والمستندات المشتركة وكشوف الحساب المعتمدة دون الحاجة إلى tax.view أو records.view أو charges.view. وتُحفظ المعاينة في الجلسة الموقّعة، واحدة في كل مرة، لمدة ٣٠ دقيقة؛ ويُسجَّل بدؤها وانتهاؤها في سجل التدقيق، وتنهي مهمة التنظيف الليلية ما لم يغلقه أحد.",
+    },
+    {
+        on: "2026-12-22",
         prs: [570],
         en: "Client portal round 2, step 3: documents. New permission records.share (code 124, module TAX_POSITION, company-wide); permission list version 34. Migration 20270407000000_client_portal_documents adds ClientSection.sharedWithClientAt and sharedById and gives records.share to every role holding records.edit; 20270407100000_client_document_email_retries adds DocumentReminderEmail (RLS on) for expiry emails the record expiry job retries. Files reach the portal through a checked route, never a storage link.",
         ar: "بوابة العملاء، الجولة الثانية، الخطوة الثالثة: المستندات. صلاحية جديدة records.share (رقم ١٢٤، في وحدة TAX_POSITION، على مستوى الشركة)؛ وإصدار قائمة الصلاحيات ٣٤. ويضيف ترحيل client_portal_documents إلى ClientSection العمودين sharedWithClientAt وsharedById، ويعطي records.share لكل دور يملك records.edit؛ ويضيف ترحيل client_document_email_retries الجدول DocumentReminderEmail (مع RLS) لبريد انتهاء المستندات الذي تعيد مهمة انتهاء السجلات إرساله. وتصل الملفات إلى البوابة عبر مسار يتحقق من الصلاحية، لا رابط تخزين مباشر.",

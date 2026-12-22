@@ -517,6 +517,8 @@ export type Permission = keyof typeof PERMISSIONS
 // built-in Admin.
 // 34: records.share (code 124, CLIENT_PORTAL_ROUND_2_PLAN.md §3), which its
 // migration gives every role holding records.edit.
+// 35: client_portal.preview (code 125, CLIENT_PORTAL_ROUND_2_PLAN.md §5), which
+// its migration gives every role holding client_accounts.view.
 export const CATALOGUE_VERSION = 35
 
 /**
