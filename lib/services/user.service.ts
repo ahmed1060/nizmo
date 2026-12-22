@@ -22,7 +22,7 @@ import { notifyTeamMoves } from "./team-notify.service"
 import { TeamHandOff, type Rehome } from "./team-handoff.service"
 import { assertStepUp, assertRecentStepUp } from "@/lib/step-up"
 import { sessionHasModule } from "@/lib/features/require"
-import { whatsappNumber as whatsappNumberOf } from "@/lib/whatsapp-number"
+import { requiredMobileNumber } from "@/lib/employee-mobile"
 import { keepAfterChange } from "@/lib/session-kept"
 import { confirmOwnPassword, ownPasswordMatches } from "@/lib/own-password"
 import { assertOwnNewPassword } from "@/lib/new-password-check"
@@ -112,6 +112,9 @@ export class UserService {
         if ((newUserRole === 'ADMIN' || newUserRole === 'SUPER_ADMIN') && userRole !== 'SUPER_ADMIN') {
             throw new Error("ONLY_SUPER_ADMIN_CAN_CREATE_ADMIN")
         }
+
+        const mobile = requiredMobileNumber(input.whatsappNumber)
+        if (!mobile.ok) throw new Error(mobile.code)
 
         // 2. Company Context
         let targetCompanyId = (session.user as any).companyId
@@ -229,7 +232,7 @@ export class UserService {
             // role and roleId together, from the one place that writes them.
             const created = await tx.user.create({
                 data: {
-                    firstName, lastName, email, username: name, password: hashedPassword,
+                    firstName, lastName, email, username: name, password: hashedPassword, whatsappNumber: mobile.number,
                     // The password Add employee sets is temporary, as a reset's
                     // is: they confirm their email, then choose their own, at
                     // their first sign-in (LATER_CHANGES_PLAN.md §7.60).
@@ -305,7 +308,7 @@ export class UserService {
         await AuditLogService.log('CREATE_USER', 'USER', user.id, {
             userId: userRole !== 'SUPER_ADMIN' ? session.user.id : null,
             superAdminId: userRole === 'SUPER_ADMIN' ? session.user.id : null,
-            details: { email: email, role: assignment.role, roleId: assignment.roleId, companyId: targetCompanyId }
+            details: { email: email, role: assignment.role, roleId: assignment.roleId, companyId: targetCompanyId, whatsappNumber: { old: null, new: mobile.number } }
         })
         // What the company saves teaches it (LATER_CHANGES_PLAN.md §3.1, step 3a).
         await learnSpellings(targetCompanyId, ['employee'])
@@ -356,18 +359,12 @@ export class UserService {
         // it; a request naming another one is refused, whoever sends it.
         if (regularUser && companyId !== undefined && (companyId || null) !== regularUser.companyId) throw new Error("COMPANY_CHANGE_FORBIDDEN")
 
-        // Their WhatsApp number, for their clients (CLIENT_PORTAL_PLAN.md §7,
-        // step 9a, PR 340): the client portal's, so never where the company's
-        // package hasn't it, and never a Super Admin's, who answers for no
-        // client. Theirs, or whoever's may edit their profile, as the rest of
-        // it is; a company's Admin's only by them or the Super Admin (§4.2,
-        // rule 7). Kept with its country code (lib/whatsapp-number.ts).
+        // The profile's own number, or edited through the existing employee permission.
         if (typedWhatsApp !== undefined) {
             if (!regularUser) throw new Error("FORBIDDEN")
             if (!isSelf) RoleAssignmentService.onlySuperAdminActsOnAdmins(session.user, regularUser)
-            if (!sessionHasModule(session, "TAX_POSITION")) throw new Error("NOT_IN_PACKAGE")
-            const kept = whatsappNumberOf(typedWhatsApp ?? "")
-            if (!kept.ok) throw new Error("WHATSAPP_NUMBER_INVALID")
+            const kept = requiredMobileNumber(typedWhatsApp)
+            if (!kept.ok) throw new Error(kept.code)
             updateData.whatsappNumber = kept.number
         }
 
@@ -826,6 +823,21 @@ export class UserService {
                 : prisma.superAdmin.update({ where: { id }, data: updateData, select }))
             return { ...updated, role: 'SUPER_ADMIN', status: 'ACTIVE', salary: 0 }
         }
+    }
+
+    /** The sign-in screen may fill a missing number once. A saved profile number wins over a stale screen. */
+    static async setInitialMobile(id: string, number: string) {
+        const { AuditLogService } = await import("./audit-log.service")
+        await prisma.$transaction(async tx => {
+            const { count } = await tx.user.updateMany({
+                where: { id, whatsappNumber: null },
+                data: { whatsappNumber: number },
+            })
+            if (!count) return
+            await AuditLogService.log("UPDATE_USER", "USER", id, {
+                tx, userId: id, details: { whatsappNumber: { old: null, new: number } },
+            })
+        })
     }
 
     static async updateLanguage(userId: string, language: string) {

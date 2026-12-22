@@ -95,7 +95,7 @@ describe.skipIf(!ADMIN_URL)("a company's spellings, in Postgres", () => {
 
     describe("employees' names", () => {
         it("are learned when someone is added in both languages", async () => {
-            await UserService.create({ firstName: "Mostafa", lastName: "Hassan", firstNameAr: "مصطفى", lastNameAr: "حسن", email: "m@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
+            await UserService.create({ whatsappNumber: "01001234567", firstName: "Mostafa", lastName: "Hassan", firstNameAr: "مصطفى", lastNameAr: "حسن", email: "m@x.co", password: "a".repeat(8) } as any, as("a1", "ADMIN"))
             expect(await spellings("c1", "employee")).toEqual([
                 { ar: "حسن", en: "Hassan", uses: 1 },
                 { ar: "مصطفى", en: "Mostafa", uses: 1 },

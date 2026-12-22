@@ -11,6 +11,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { companyOptions } from '@/lib/company-name'
 import { apiErrorText } from '@/lib/api-error-text'
 import { firstError } from '@/lib/form-errors'
+import { EMPLOYEE_MOBILE_MAX } from '@/lib/employee-mobile'
 import { NAME_MAX, PASSWORD_MAX, fieldsInFormOrder, mistakeText, newEmployeeErrors, refusedField, type NewEmployeeField } from '@/lib/new-employee-form'
 import { roleLabel } from '@/lib/role-label'
 import { fetcher } from '@/lib/swr-fetcher'
@@ -43,6 +44,7 @@ export default function NewEmployeePage() {
     const [lastName, setLastName] = useState('')
     const [lastNameAr, setLastNameAr] = useState('')
     const [email, setEmail] = useState('')
+    const [whatsappNumber, setWhatsappNumber] = useState('')
     const [password, setPassword] = useState('')
     const [role, setRole] = useState('EMPLOYEE')
     // Empty: the company's default role (ROLES_PLAN.md §6.4). `role` is the
@@ -100,7 +102,7 @@ export default function NewEmployeePage() {
 
     // Reloading or closing the tab with something typed asks first, as it
     // would lose it; not once it's being sent.
-    const started = !!(firstName || firstNameAr || lastName || lastNameAr || email || password || salary || dayOffCredit !== '0' || roleId || companyId || teamLeaderId || contractStart !== today)
+    const started = !!(firstName || firstNameAr || lastName || lastNameAr || email || whatsappNumber || password || salary || dayOffCredit !== '0' || roleId || companyId || teamLeaderId || contractStart !== today)
     useEffect(() => {
         if (!started || loading) return
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
@@ -136,7 +138,7 @@ export default function NewEmployeePage() {
             return field instanceof HTMLInputElement && field.validity.badInput
         })
         const wrong = newEmployeeErrors({
-            firstName, firstNameAr, lastName, lastNameAr, email, password, company: { needed: isSuperAdmin, id: companyId },
+            firstName, firstNameAr, lastName, lastNameAr, email, whatsappNumber, password, company: { needed: isSuperAdmin, id: companyId },
             salary: { shown: salaryShown, text: salary }, dayOffCredit: { shown: dayOffShown, text: dayOffCredit }, unreadable,
         })
         const startWrong = !startShown ? null
@@ -161,7 +163,7 @@ export default function NewEmployeePage() {
         setLoading(true)
 
         try {
-            const body: Record<string, unknown> = { firstName: firstName.trim(), firstNameAr: firstNameAr.trim(), lastName: lastName.trim(), lastNameAr: lastNameAr.trim(), email: email.trim(), password, role: roleId ? role : 'EMPLOYEE', ...(roleId ? { roleId } : {}) }
+            const body: Record<string, unknown> = { firstName: firstName.trim(), firstNameAr: firstNameAr.trim(), lastName: lastName.trim(), lastNameAr: lastNameAr.trim(), email: email.trim(), whatsappNumber, password, role: roleId ? role : 'EMPLOYEE', ...(roleId ? { roleId } : {}) }
             if (isSuperAdmin && companyId) {
                 body.companyId = companyId
             }
@@ -235,6 +237,11 @@ export default function NewEmployeePage() {
                     <Field label={t('email')} error={fieldErrors.email}>{p => (
                         <TextInput {...p} name="email" type="email" autoComplete="off" spellCheck={false} dir="ltr" value={email} disabled={loading}
                             onChange={e => { setEmail(e.target.value); clear('email') }} />
+                    )}</Field>
+                    <Field label={t('profile_whatsapp_label')} hint={t('profile_whatsapp_hint')} error={fieldErrors.whatsappNumber}>{p => (
+                        <TextInput {...p} name="whatsappNumber" type="tel" inputMode="tel" autoComplete="tel" dir="ltr"
+                            placeholder="01xxxxxxxxx" maxLength={EMPLOYEE_MOBILE_MAX} required value={whatsappNumber} disabled={loading}
+                            onChange={e => { setWhatsappNumber(e.target.value); clear('whatsappNumber') }} />
                     )}</Field>
                     <Field label={t('password')} hint={t('emp_new_password_hint')} error={fieldErrors.password}>{p => (
                         <PasswordInput {...p} name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={password} disabled={loading}

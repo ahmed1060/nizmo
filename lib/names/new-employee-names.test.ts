@@ -30,7 +30,7 @@ beforeEach(() => {
 const post = async (names: Record<string, string | undefined>) => (await import("@/app/api/users/route")).POST(new Request(url("/api/users"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...names, email: "new@example.com", password: "a-long-password-123" }),
+    body: JSON.stringify({ email: "new@example.com", password: "a-long-password-123", whatsappNumber: "01001234567", ...names }),
 }))
 const both = { firstName: "Mostafa", firstNameAr: "مصطفى", lastName: "Hassan", lastNameAr: "حسن" }
 
@@ -38,6 +38,13 @@ describe("someone new, named in both languages", () => {
     it("is added with each name in English and in Arabic", async () => {
         expect((await post(both)).status).toBe(201)
         expect(created[0]).toMatchObject(both)
+    })
+
+    it("requires the employee's mobile number before creating the account", async () => {
+        const response = await post({ ...both, whatsappNumber: undefined })
+        expect(response.status).toBe(400)
+        expect((await response.json()).details.whatsappNumber).toBeDefined()
+        expect(created).toEqual([])
     })
 
     it("is added with each name trimmed, and not with one of spaces alone", async () => {

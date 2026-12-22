@@ -181,7 +181,7 @@ describe.skipIf(!ADMIN_URL)("client accounts, in Postgres", () => {
             const { UserService } = await import("@/lib/services/user.service")
             const { SuperAdminService } = await import("@/lib/services/super-admin.service")
             const hire = { firstName: "New", lastName: "Hire", email: "Ola@Old.co", password: "a-long-password-123", role: "EMPLOYEE" }
-            await expect(UserService.create(hire as any, { user: admin } as any)).rejects.toThrow("USER_ALREADY_EXISTS")
+            await expect(UserService.create({ ...hire, whatsappNumber: "01001234567" } as any, { user: admin } as any)).rejects.toThrow("USER_ALREADY_EXISTS")
             // The Super Admins page answers a unique clash as Email already exists.
             const refusal: any = await SuperAdminService.create({ firstName: "New", lastName: "Admin", email: "OLA@old.co", password: "a-long-password-123" } as any, { user: superAdmin } as any).then(() => null, e => e)
             expect(refusal?.code).toBe("P2002")

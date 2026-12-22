@@ -23,13 +23,14 @@ import VersionLabel from '@/components/VersionLabel'
  * settings has it (decided 2026-11-08): in the corner on a computer, and at
  * the end of the page on a phone.
  */
-export function SignInScreen({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
+export function SignInScreen({ title, subtitle, mark, localLanguage = false, children }: { title: string; subtitle?: ReactNode; mark?: ReactNode; localLanguage?: boolean; children: ReactNode }) {
     const { t } = useLanguage()
     return (
         <div className="ui-signin">
             <main className="ui-signin-main">
                 <div className="ui-panel ui-signin-card">
                     <div className="ui-signin-head">
+                        {mark}
                         <h1 className="ui-page-title">{title}</h1>
                         {subtitle && <p className="ui-page-subtitle">{subtitle}</p>}
                     </div>
@@ -45,7 +46,7 @@ export function SignInScreen({ title, subtitle, children }: { title: string; sub
                 <VersionLabel className="ui-signin-version" />
                 <div className="ui-signin-switches">
                     <ThemeToggleButton variant="inline" />
-                    <LanguageToggleButton />
+                    <LanguageToggleButton localOnly={localLanguage} />
                 </div>
             </footer>
             <SignInSignature />

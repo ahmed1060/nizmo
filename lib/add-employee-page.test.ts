@@ -160,7 +160,7 @@ describe("Add employee", () => {
 describe("its checks", () => {
     it("says what's wrong in the reader's language, under each field, the first one focused", async () => {
         const { newEmployeeErrors } = await import("@/lib/new-employee-form")
-        expect(newEmployeeErrors({ firstName: "", firstNameAr: "", lastName: " ", lastNameAr: "", email: "nope", password: "short", company: { needed: true, id: "" } })).toEqual({
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: "", firstNameAr: "", lastName: " ", lastNameAr: "", email: "nope", password: "short", company: { needed: true, id: "" } })).toEqual({
             firstName: "name_required_en",
             firstNameAr: "name_required_ar",
             lastName: "name_required_en",
@@ -169,14 +169,14 @@ describe("its checks", () => {
             password: "emp_new_password_short",
             companyId: "emp_new_company_required",
         })
-        expect(newEmployeeErrors({ firstName: "Mona", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({})
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: "Mona", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({})
         // Each name needed in both languages, each in its own letters (PR 402).
-        expect(newEmployeeErrors({ firstName: "Mona", firstNameAr: "", lastName: "عادل", lastNameAr: "Adel", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: "Mona", firstNameAr: "", lastName: "عادل", lastNameAr: "Adel", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
             firstNameAr: "name_use_suggestion_ar",
             lastName: "name_not_english",
             lastNameAr: "name_not_arabic",
         })
-        expect(newEmployeeErrors({ firstName: " ", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: " ", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
             firstName: "name_use_suggestion_en",
         })
         // Each says which name it's about: "Enter the first name in Arabic."
@@ -193,10 +193,10 @@ describe("its checks", () => {
         expect(mistakeText(k => en[k], "en", "email", "emp_new_email_invalid")).toBe(en.emp_new_email_invalid)
         expect(readFileSync(PAGE, "utf8").match(/mistakeText\(t, locale, /g)).toHaveLength(2)
         // A suggestion used may be longer than a name may be (Codex, PR 402).
-        expect(newEmployeeErrors({ firstName: "Mohamed Mostafa Abdelrahman Abdallah", firstNameAr: "محمد مصطفى عبد الرحمن عبد الله", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: "Mohamed Mostafa Abdelrahman Abdallah", firstNameAr: "محمد مصطفى عبد الرحمن عبد الله", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
             firstName: "name_too_long",
         })
-        expect(newEmployeeErrors({ firstName: "Mona", firstNameAr: "منى", lastName: "Abdelmoneim Abdelghaffar Elshenawy", lastNameAr: "عبد المنعم عبد الغفار", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
+        expect(newEmployeeErrors({ whatsappNumber: "01001234567", firstName: "Mona", firstNameAr: "منى", lastName: "Abdelmoneim Abdelghaffar Elshenawy", lastNameAr: "عبد المنعم عبد الغفار", email: "mona@example.co.uk", password: "a-long-enough-one", company: { needed: false, id: "" } })).toEqual({
             lastName: "name_too_long",
         })
         const { fieldsInFormOrder } = await import("@/lib/new-employee-form")
@@ -285,15 +285,15 @@ describe("Add employee, found by Codex", () => {
         // "Validation Error".
         const { newEmployeeErrors, refusedField, FIELDS } = await import("@/lib/new-employee-form")
         const ok = { firstName: "Mona", firstNameAr: "منى", lastName: "Adel", lastNameAr: "عادل", email: "mona@example.com", password: "a-long-enough-one", company: { needed: false, id: "" } }
-        expect(newEmployeeErrors({ ...ok, salary: { shown: true, text: "-5" }, dayOffCredit: { shown: true, text: "-1" } }))
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", salary: { shown: true, text: "-5" }, dayOffCredit: { shown: true, text: "-1" } }))
             .toEqual({ salary: "emp_new_salary_invalid", dayOffCredit: "emp_new_day_off_invalid" })
-        expect(newEmployeeErrors({ ...ok, salary: { shown: true, text: "" }, dayOffCredit: { shown: true, text: "2.5" } })).toEqual({})
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", salary: { shown: true, text: "" }, dayOffCredit: { shown: true, text: "2.5" } })).toEqual({})
         // Not asked for, not checked: an Admin has neither.
-        expect(newEmployeeErrors({ ...ok, salary: { shown: false, text: "-5" }, dayOffCredit: { shown: false, text: "-1" } })).toEqual({})
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", salary: { shown: false, text: "-5" }, dayOffCredit: { shown: false, text: "-1" } })).toEqual({})
         // The server's refusal of either, under it too.
         expect(refusedField({ error: "Validation Error", details: { salary: { _errors: ["Too small"] } } })).toEqual({ field: "salary", key: "emp_new_salary_invalid" })
         expect(refusedField({ error: "Validation Error", details: { dayOffCredit: { _errors: ["Too small"] } } })).toEqual({ field: "dayOffCredit", key: "emp_new_day_off_invalid" })
-        expect(FIELDS).toEqual(["firstName", "firstNameAr", "lastName", "lastNameAr", "email", "password", "companyId", "salary", "dayOffCredit"])
+        expect(FIELDS).toEqual(["firstName", "firstNameAr", "lastName", "lastNameAr", "email", "whatsappNumber", "password", "companyId", "salary", "dayOffCredit"])
         for (const key of ["emp_new_salary_invalid", "emp_new_day_off_invalid"] as const) {
             expect(en[key], key).toBeTruthy()
             expect(ar[key], key).toBeTruthy()
@@ -317,15 +317,15 @@ describe("Add employee, a number the browser can't read", () => {
 
     it("says so under its field, before anything is sent", async () => {
         const { newEmployeeErrors } = await import("@/lib/new-employee-form")
-        expect(newEmployeeErrors({ ...ok, ...empty, unreadable: ["salary"] })).toEqual({ salary: "emp_new_salary_invalid" })
-        expect(newEmployeeErrors({ ...ok, ...empty, unreadable: ["dayOffCredit"] })).toEqual({ dayOffCredit: "emp_new_day_off_invalid" })
-        expect(newEmployeeErrors({ ...ok, ...empty, unreadable: ["salary", "dayOffCredit"] }))
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", ...empty, unreadable: ["salary"] })).toEqual({ salary: "emp_new_salary_invalid" })
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", ...empty, unreadable: ["dayOffCredit"] })).toEqual({ dayOffCredit: "emp_new_day_off_invalid" })
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", ...empty, unreadable: ["salary", "dayOffCredit"] }))
             .toEqual({ salary: "emp_new_salary_invalid", dayOffCredit: "emp_new_day_off_invalid" })
         // Left empty, it's still fine: the server counts it as 0.
-        expect(newEmployeeErrors({ ...ok, ...empty, unreadable: [] })).toEqual({})
-        expect(newEmployeeErrors({ ...ok, ...empty })).toEqual({})
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", ...empty, unreadable: [] })).toEqual({})
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", ...empty })).toEqual({})
         // Not asked for, not checked.
-        expect(newEmployeeErrors({ ...ok, salary: { shown: false, text: "" }, dayOffCredit: { shown: false, text: "" }, unreadable: ["salary", "dayOffCredit"] })).toEqual({})
+        expect(newEmployeeErrors({ ...ok, whatsappNumber: "01001234567", salary: { shown: false, text: "" }, dayOffCredit: { shown: false, text: "" }, unreadable: ["salary", "dayOffCredit"] })).toEqual({})
     })
 
     it("asks the fields themselves, as the profile form does", () => {
