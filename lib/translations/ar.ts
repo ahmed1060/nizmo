@@ -1173,6 +1173,7 @@ export const ar = {
         // رقم واتساب الشخص، لعملائه (CLIENT_PORTAL_PLAN.md §7، PR 340).
         employee_mobile_title: "إضافة رقم الهاتف المحمول",
         employee_mobile_note: "يُرجى إضافة رقم الهاتف المحمول للمتابعة. يظهر هذا الرقم لأشخاص العملاء الذين يكون هذا الحساب محاسبهم المسؤول، ويمكن تغييره لاحقًا من الصفحة الشخصية.",
+        employee_mobile_note_no_portal: "يُرجى إضافة رقم الهاتف المحمول للمتابعة. ويمكن تغييره لاحقًا من الصفحة الشخصية.",
         employee_mobile_continue: "حفظ ومتابعة",
         employee_mobile_required: "يُرجى إدخال رقم الهاتف المحمول.",
         profile_whatsapp_title: "التواصل مع العملاء",
@@ -1183,7 +1184,6 @@ export const ar = {
         profile_whatsapp_none: "بدون رقم، لا يظهر لهم زر التواصل.",
         profile_whatsapp_invalid: "يُرجى كتابة رقم مصري يبدأ بـ01، أو الرقم برمز الدولة (+).",
         profile_whatsapp_saved: "حُفظ رقم الهاتف المحمول.",
-        profile_whatsapp_removed: "أُزيل رقم واتساب.",
         profile_whatsapp_failed: "تعذّر حفظ الرقم. يُرجى المحاولة مرة أخرى.",
         // A client's responsible accountant, at the foot of its Tax position (CLIENT_PORTAL_PLAN.md §7, PR 343).
         client_accountant_label: "المحاسب المسؤول",
@@ -1194,7 +1194,7 @@ export const ar = {
         client_accountant_number: "رقم الهاتف المحمول لـ{name}",
         client_accountant_change_number: "يُغيَّر من الصفحة الشخصية",
         client_accountant_none: "لا يوجد محاسب مسؤول لهذا العميل، فلا يمكن لأشخاصه التواصل على واتساب. يُرجى اختيار محاسب مسؤول.",
-        client_accountant_no_number: "لا يوجد رقم واتساب في صفحة {name}، فلا يمكن لأشخاص العميل التواصل.",
+        client_accountant_no_number: "لا يوجد رقم هاتف محمول في صفحة {name}، فلا يمكن لأشخاص العميل التواصل.",
         client_accountant_add_number: "إضافة الرقم",
         client_accountant_ended: "انتهى عقد {name}، فلا يمكن لأشخاص العميل التواصل. يُرجى اختيار محاسب مسؤول آخر.",
         client_accountant_saved: "حُفظ المحاسب المسؤول.",

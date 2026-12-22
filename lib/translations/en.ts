@@ -1244,6 +1244,7 @@ export const en = {
         // A person's WhatsApp number, for their clients (CLIENT_PORTAL_PLAN.md §7, PR 340).
         employee_mobile_title: "Add a mobile phone number",
         employee_mobile_note: "Add a mobile phone number to continue. People at clients you're responsible for can see this number. You can change it later from your profile.",
+        employee_mobile_note_no_portal: "Add a mobile phone number to continue. You can change it later from your profile.",
         employee_mobile_continue: "Save and continue",
         employee_mobile_required: "Enter a mobile phone number.",
         profile_whatsapp_title: "Contacting clients",
@@ -1254,7 +1255,6 @@ export const en = {
         profile_whatsapp_none: "Without a number, they don't see the contact button.",
         profile_whatsapp_invalid: "Type an Egyptian mobile starting 01, or the number with its country code (+).",
         profile_whatsapp_saved: "Mobile phone number saved.",
-        profile_whatsapp_removed: "WhatsApp number removed.",
         profile_whatsapp_failed: "The number couldn't be saved. Try again.",
         // A client's responsible accountant, at the foot of its Tax position (CLIENT_PORTAL_PLAN.md §7, PR 343).
         client_accountant_label: "Responsible accountant",
@@ -1265,7 +1265,7 @@ export const en = {
         client_accountant_number: "{name}'s mobile phone number",
         client_accountant_change_number: "Change it on their profile",
         client_accountant_none: "This client has no responsible accountant, so its people can't contact anyone on WhatsApp. Pick a responsible accountant.",
-        client_accountant_no_number: "There's no WhatsApp number on {name}'s profile, so the client's people can't contact them.",
+        client_accountant_no_number: "There's no mobile phone number on {name}'s profile, so the client's people can't contact them.",
         client_accountant_add_number: "Add the number",
         client_accountant_ended: "{name}'s contract has ended, so the client's people can't contact them. Pick another responsible accountant.",
         client_accountant_saved: "Responsible accountant saved.",

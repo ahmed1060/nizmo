@@ -9,7 +9,7 @@ import { EMPLOYEE_MOBILE_MAX, requiredMobileNumber } from "@/lib/employee-mobile
 import { refreshSession } from "@/lib/refresh-session"
 import { SignInScreen } from "./SignInScreen"
 
-export function EmployeeMobileStep({ company }: { company: { name: string; nameAr?: string | null; logoUrl: string | null } }) {
+export function EmployeeMobileStep({ company, clientsSeeIt }: { clientsSeeIt: boolean; company: { name: string; nameAr?: string | null; logoUrl: string | null } }) {
     const { t, locale } = useLanguage()
     const [value, setValue] = useState("")
     const [error, setError] = useState("")
@@ -47,7 +47,7 @@ export function EmployeeMobileStep({ company }: { company: { name: string; nameA
     }
 
     return (
-        <SignInScreen localLanguage title={t("employee_mobile_title")} subtitle={t("employee_mobile_note")}
+        <SignInScreen localLanguage title={t("employee_mobile_title")} subtitle={t(clientsSeeIt ? "employee_mobile_note" : "employee_mobile_note_no_portal")}
             mark={<CompanyMark name={companyNameIn(locale, company)} logoUrl={company.logoUrl} />}>
             <form className="ui-form ui-signin-form" noValidate onSubmit={submit}>
                 <Field label={t("profile_whatsapp_label")} hint={t("profile_whatsapp_hint")} error={error}>

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "Every employee now has a mobile phone number. Add employee asks for it, and anyone without one is asked at their next sign-in, before the dashboard opens. It's the number that was called the WhatsApp number: it can be changed from the profile, but no longer removed.",
+        ar: "أصبح لكل موظف رقم هاتف محمول. تطلبه صفحة إضافة موظف، ومن ليس له رقم يُطلب منه عند تسجيل الدخول التالي قبل فتح لوحة التحكم. وهو الرقم الذي كان اسمه رقم واتساب: يمكن تغييره من الصفحة الشخصية، ولم يعد من الممكن إزالته.",
+    },
+    {
+        on: "2026-12-22",
         en: "Clients' people can protect their portal account with two-factor sign-in, from Security settings in their account menu: a code from an authenticator app, or one sent by email, with the option to trust a browser for 30 days. The office can require it for all of them, from the Client portal tab in Settings, and remove it for someone who lost their phone. Each of them is told, in the portal and by email, when their password or two-factor changes, or when their account is opened from a new browser.",
         ar: "يمكن الآن لأشخاص العملاء حماية حساباتهم في البوابة بالمصادقة الثنائية، من «إعدادات الأمان» في قائمة الحساب: رمز من تطبيق مصادقة أو رمز يصل بالبريد، مع إمكانية الوثوق بالمتصفح لمدة ٣٠ يومًا. ويمكن للمكتب اشتراطها عليهم جميعًا من تبويب بوابة العملاء في الإعدادات، وإزالتها عمّن فقد هاتفه. ويصل لكل منهم تنبيه في البوابة وبالبريد عند تغيير كلمة المرور أو المصادقة الثنائية، أو عند الدخول إلى حسابه من متصفح جديد.",
     },
