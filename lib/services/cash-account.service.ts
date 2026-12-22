@@ -13,6 +13,8 @@ type Transaction = Prisma.TransactionClient
 type AccountScope = { id: string; companyId: string }
 type Recorder = { id: string; name?: string | null }
 const accountFields = { id: true, name: true, balance: true, companyId: true } as const
+/** What the list says of an account's newest movement. */
+const lastMovement = { kind: true, createdAt: true, recipientId: true, recipientName: true, reverses: { select: { title: true } } } as const
 
 export async function lockCashAccount(tx: Transaction, companyId: string, id: string) {
     await tx.$queryRaw`SELECT id FROM "CashAccount" WHERE id = ${id} AND "companyId" = ${companyId} FOR UPDATE`
@@ -69,7 +71,8 @@ export const CashAccountService = {
         await cashAccountCompany(companyId)
         const [accounts, roles, movements, total] = await Promise.all([
             prisma.cashAccount.findMany({
-                where: { companyId }, select: { ...accountFields, roles: { select: { roleId: true } } }, orderBy: { name: "asc" },
+                where: { companyId }, orderBy: { name: "asc" },
+                select: { ...accountFields, roles: { select: { roleId: true } }, movements: { select: lastMovement, orderBy: { sequence: "desc" }, take: 1 } },
             }),
             prisma.role.findMany({ where: { companyId }, select: { id: true, name: true, builtIn: true }, orderBy: { name: "asc" } }),
             selected ? prisma.cashAccountMovement.findMany({
@@ -78,8 +81,15 @@ export const CashAccountService = {
             }) : [],
             selected ? prisma.cashAccountMovement.count({ where: { accountId: selected, account: { companyId } } }) : 0,
         ])
-        const arabic = await arabicNames(prisma, companyId, movements.flatMap(m => [m.recorderId, m.recipientId]))
-        return { accounts, roles, movements: movements.map(m => ({
+        // An account's own page, for one that isn't this company's or is gone.
+        if (selected && !accounts.some(account => account.id === selected)) throw new Error("CASH_ACCOUNT_NOT_FOUND")
+        const arabic = await arabicNames(prisma, companyId, [
+            ...movements.flatMap(m => [m.recorderId, m.recipientId]), ...accounts.flatMap(a => a.movements.map(m => m.recipientId)),
+        ])
+        const last = accounts.map(({ movements: [newest], ...account }) => ({
+            ...account, last: newest ? { ...newest, recipientNameAr: arabic.get(newest.recipientId ?? "") ?? null } : null,
+        }))
+        return { accounts: last, roles, movements: movements.map(m => ({
             ...m, recorderNameAr: arabic.get(m.recorderId) ?? null, recipientNameAr: arabic.get(m.recipientId ?? "") ?? null,
         })), pages: Math.ceil(total / paging.limit) }
     },

@@ -51,7 +51,9 @@ describe("client expenses as the approved mockup draws them", () => {
     })
 
     it("names the approve button for what it does", () => {
-        expect(tab).toContain("{t('client_expense_approve')}</Button>")
+        // "Approve" on the row, as the mockup of 22 Dec 2026 draws it; its dialog says what it approves.
+        expect(tab).toContain("{t('client_fee_approve')}<span className=\"ui-visually-hidden\"> {row.purpose}</span></Button>")
+        expect(tab).toContain("command === 'approve' ? t('client_expense_approve')")
         expect(tab).not.toContain("t('expenses_approve')")
         expect(en.client_expense_approve).toBe("Approve client charge")
     })
@@ -61,7 +63,7 @@ describe("client expenses as the approved mockup draws them", () => {
         // On a phone too: the card leaves out the purpose column, so it says the
         // same lines under its title (Codex on 628e2d0).
         expect(tab).toContain("<ItemTitle title={<bdi>{row.purpose}</bdi>} />\n            {underPurpose(row)}")
-        expect(tab).toContain("note={<>\n                                    {underPurpose(row)}")
+        expect(tab).toContain("note={<>\n                                    <div>{underPurpose(row)}</div>")
         expect(en.client_expense_corrected_amount).toBe("Corrected: expense changed from {oldAmount} to {amount}.")
         // A correction that changed no money only added the receipt (Codex on 6de8f97).
         expect(tab).toContain(": amount ? 'client_expense_corrected_amount' : 'client_expense_corrected_receipt'")

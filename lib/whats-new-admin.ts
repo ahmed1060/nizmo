@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-22",
+        prs: [584],
+        en: "Client expenses and Cash accounts built to the approved mockups. A cash account now has its own page, /dashboard/cash-advances/accounts/[accountId], behind the same Manage cash accounts permission, and the list's route also sends each account's newest movement. No migration and no new permission.",
+        ar: "بُنيت شاشتا مصروفات العملاء والحسابات النقدية وفق النماذج المعتمدة. وأصبح لكل حساب نقدي صفحة خاصة به تتطلب صلاحية إدارة الحسابات النقدية نفسها، ويُرسل المسار مع القائمة آخر حركة لكل حساب. ولا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-22",
         prs: [583],
         en: "The client portal and the staff client page tidied after a review of what Codex built. A client account's session now also keeps the client's Arabic name, caught up within a minute for those already signed in. Ranges of days are written with plain spaces, so the English statements page is no longer drawn twice. The boxes for a two-factor code lose a dashed frame meant for codes to copy, on every screen that asks for one. No migration and no new permission.",
         ar: "تحسينات على بوابة العملاء وصفحة العميل لدى الموظفين بعد مراجعة ما بناه Codex. وتحفظ جلسة حساب العميل الآن اسم العميل بالعربية أيضًا، ويصل خلال دقيقة إلى من سجّل الدخول من قبل. وتُكتب فترات الأيام بمسافات عادية، فلم تعد صفحة الكشوف بالإنجليزية تُرسم مرتين. وأُزيل من مربعات رمز التحقق إطار متقطع مخصص للرموز المعدّة للنسخ، في كل شاشة تطلب الرمز. ولا ترحيل ولا صلاحية جديدة.",
