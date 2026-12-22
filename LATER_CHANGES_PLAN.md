@@ -13,7 +13,12 @@ Each part is marked:
 - **Open**: a question that needs answering before that part is built.
 - **Moved**: carried to another plan.
 
-Status: **the owner's points of 26 November (§7) decided; the contract
+**Where it stands on 23 December 2026:** each part's heading says its own
+status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
+reviewed again before it's built, and §7.66, a plan waiting for the owner's
+review. The names (§3) are done up to step 8m; what comes after it is there.
+
+Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
 mark, permission and pay (#426, step 3a), what they're not asked for
 (#427, step 3b1), only Admins as owners, given no new work (#428, step
@@ -745,7 +750,7 @@ other filled in when one is typed, if that's possible.
      them; and the person a role request is for. The feed gives each
      name in Arabic too. Who decided a role request is a name written at
      the time, with the last step.
-   - **8m. Payroll and the Costs page's lists (built on #457):**
+   - **8m. Payroll and the Costs page's lists (Done, #459):**
      - the Payroll page: each person's row and what's named for it (their
        lines, their payslip, leaving them out), what changed since the
        last month, who still has days to decide, who couldn't be worked
@@ -1238,7 +1243,7 @@ is next there.
 The rating's look is drawn on the Task rating flow canvas
 (https://claude.ai/artifact/QBRMH1KGp4NagBfHGbfcUp).
 
-### 7.1 Old punches and the policy (Decided)
+### 7.1 Old punches and the policy (Done, #425, merged on 26 November)
 
 Checked read-only on the live database on 26 November:
 
@@ -1281,7 +1286,7 @@ Checked read-only on the live database on 26 November:
   out, as the month's days stay as they were paid. A company without
   attendance is refused too. Each is said in a message.
 
-### 7.2 The contract start date (Decided)
+### 7.2 The contract start date (Done, #425, merged on 26 November)
 
 - **On Add employee:** the contract start date, today unless changed. It
   may be earlier, or later: someone who signs today and starts on
@@ -1338,7 +1343,7 @@ too.
   sees their profile, and on one's own. When the account was made, for
   the Super Admin only, from when their hiring was recorded.
 
-### 7.3 Owners (Decided)
+### 7.3 Owners (Done, #426 to #429, merged on 26 November)
 
 - **An Owner switch** on an employee's page, set by the Super Admin or
   the company's Admin, and logged. Its own permission, Set owners, that
@@ -1472,7 +1477,7 @@ In three PRs, each whole on its own:
     still missing a language. All users, the Super Admin's list of
     everyone, keeps them.
 
-### 7.4 Limits on requests (Decided)
+### 7.4 Limits on requests (Done, #431, #433 and #434, merged on 27 November)
 
 - **Day off:**
   - "Today" is the company's, in its time zone, not UTC's.
@@ -1580,7 +1585,7 @@ In three PRs, each whole on its own:
       for missions, while that's ticked; unticked, what was there is kept.
       The card says it under the missions' line.
 
-### 7.5 Salary advances (Decided)
+### 7.5 Salary advances (Done, #444, #445, #449 and #452 to #455, merged 28 to 29 November)
 
 - **Two names:** today's Cash advances, money given to spend and return,
   become Custody in English, as they're العُهد in Arabic. The new one is
@@ -1922,7 +1927,7 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
        their salary advances: one changed meanwhile is refused, and the
        settlement worked out again.
 
-### 7.6 Rating finished work (Decided)
+### 7.6 Rating finished work (Done, #457, merged on 29 November)
 
 - **Points come from the rating.** A task's or an obligation's points are
   no longer set when it's made. When the work is done, each person on it
@@ -2042,7 +2047,7 @@ Built in steps, each a PR or more, the screens' DESIGN.md entries first:
       asked for just before the 06:00 UTC run went out a minute later; now
       only those asked for on an earlier day, the company's day, are sent.
 
-### 7.7 Obligations with a client (Decided)
+### 7.7 Obligations with a client (Done, #435 and #436, merged on 27 November)
 
 - An obligation may have a client, picked as a task's is. Each time a
   repeating one comes round, it keeps the client.
@@ -2130,7 +2135,7 @@ and 33d (§7.33), then §7.34, then §7.24, then the other open items (§7.30,
 (§7.38), then rating optional (§7.36) and back to In progress (§7.37), and
 §7.35 last, reviewed again first.
 
-### 7.9 Open
+### 7.9 Open (Answered on 27 November. Done, #445 and #449, with §7.5)
 
 1. **The law's limit on installments:** Labour Law 14 of 2025 lets an
    employer take at most 10% of the wage a month to repay a loan, with no
@@ -2145,7 +2150,7 @@ and 33d (§7.33), then §7.34, then §7.24, then the other open items (§7.30,
    payroll; and at a contract's end the settlement asks whether to take
    what's left or keep the installments going.
 
-### 7.10 Payday and the attendance period (Decided)
+### 7.10 Payday and the attendance period (Done, #430, merged on 27 November)
 
 Talked through with the owner on 2026-11-27, from a question about
 approving a month early, and decided the same day.
@@ -2409,7 +2414,7 @@ approving a month early, and decided the same day.
   refusals under their field, with the focus there; the payslip's
   attendance line.
 
-### 7.11 Clearer words on Exceptions (Decided)
+### 7.11 Clearer words on Exceptions (Done, #430, merged on 27 November)
 
 Asked on 2026-11-27: Attendance's Exceptions tab names its two decisions
 "Excuse" and "Accept", which don't say what they do. In Arabic both start
@@ -2444,7 +2449,7 @@ with قبول: «قبول العذر» and «قبول».
     أو الخصم حسب السياسة».
 - **Words and their tests only,** before 10a, in the same PR (§7.8).
 
-### 7.12 Payroll deductions (Decided)
+### 7.12 Payroll deductions (Done, #440, #442, #456 and #491, merged 28 November to 10 December)
 
 Talked through with the owner on 2026-11-27, from the law's limit on
 installments (§7.9).
@@ -2594,7 +2599,7 @@ installments (§7.9).
      - **Settlements already made stay as they are.** None had been made
        in production by 29 November, and no company had a deduction set.
 
-### 7.13 A salary change's payroll (Decided)
+### 7.13 A salary change's payroll (Done, #437, merged on 27 November)
 
 Found on 2026-11-27 from a November payslip whose salary was split at day
 22 into the salary and 0.
@@ -2632,7 +2637,7 @@ Found on 2026-11-27 from a November payslip whose salary was split at day
    Recalculate on the Payroll page, before approving it (said on 29
    November).
 
-### 7.14 Handing an obligation in (Decided)
+### 7.14 Handing an obligation in (Done, #438, merged on 27 November)
 
 Found on 2026-11-27 from an obligation's page that a Team Leader was
 assigned to: it had no Your submission, so they couldn't hand it in.
@@ -2648,7 +2653,7 @@ assigned to: it had no Your submission, so they couldn't hand it in.
      decides obligations company-wide still doesn't decide their own.
 3. One PR, after #437: #438, merged on 27 November.
 
-### 7.15 Who approves what (Decided)
+### 7.15 Who approves what (Done, #439, merged on 27 November)
 
 On 2026-11-27 the owner asked for a permission to review and approve tasks
 and one for obligations, and to go over anything approved or accepted
@@ -2684,7 +2689,7 @@ without its own.
    - Not one of the permissions an access review asks about: those stay
      salaries, payroll approval and role assignment.
 
-### 7.16 A Team Leader's obligations (Decided)
+### 7.16 A Team Leader's obligations (Done, #441, merged on 28 November)
 
 On 2026-11-28 the owner asked for the Obligations list to be as the Tasks
 list is for a Team Leader: My obligations, and their team's.
@@ -2709,7 +2714,7 @@ list is for a Team Leader: My obligations, and their team's.
    wrong for those.
 6. One PR, after #440: #441, merged on 28 November.
 
-### 7.17 A Team Leader's task notifications (Decided)
+### 7.17 A Team Leader's task notifications (Done, #443, merged on 28 November)
 
 On 2026-11-28 the owner asked for the gap §7.16 left to be fixed: a
 notification about a team member's task opened My tasks, where the task
@@ -2780,7 +2785,7 @@ the days from the 20th were measured as they should be.
      the default starts on the month's first day too.
 3. One PR, after #446: #447.
 
-### 7.20 Permission hours' calendar offers only what may be asked for (Decided)
+### 7.20 Permission hours' calendar offers only what may be asked for (Done, #448, merged on 28 November)
 
 The owner, 28 November: "We agreed before that we can make a request
 since the first day of the payroll and now I can select a past date but
@@ -2840,7 +2845,7 @@ when I continue I get a block so make a full check on it."
      month ahead", in both languages.
 - One PR, before salary advances' step 3a: #448. Step 3a becomes #449.
 
-### 7.21 Deleting a location (Decided)
+### 7.21 Deleting a location (Done, #450, merged on 28 November)
 
 The owner, 28 November, showing two shared locations on the Locations
 page: "I want to add option delete for this location". Today a location
@@ -2877,7 +2882,7 @@ can only be archived.
    one. Each deletion is in the audit log, with the location as it was.
 5. One PR: #450.
 
-### 7.22 A location's check radius, only in its own form (Decided)
+### 7.22 A location's check radius, only in its own form (Done, #450, merged on 28 November)
 
 The owner, 28 November, on the Super Admin's Location verification (30
 m) beside a location's "100 m": the Locations page said "70 m
@@ -2904,7 +2909,7 @@ or editing the location", showing the Edit location form.
    setting itself.
 4. With §7.21, in #450.
 
-### 7.23 Exit preview that always ends (Decided)
+### 7.23 Exit preview that always ends (Done, #451, merged on 28 November)
 
 The owner, 28 November: "some times when I preview a role I get stuck
 like this that I can not exit the preview", and, once the cause was
@@ -2951,7 +2956,7 @@ the 24 previews started since 28 September were ended with the button.
    end it, nothing changes: the page stays, and so does every question.
 7. One PR, after #450.
 
-### 7.24 A task's check-in as the day's first fingerprint (Decided)
+### 7.24 A task's check-in as the day's first fingerprint (Done, #484, #487 and #509, merged 5 to 10 December)
 
 The owner, 28 November, brainstorming: "For locations sent in the tasks
 when a user check in, if the location is auto marked correct, I want to
@@ -3166,7 +3171,7 @@ pass until then.
   and preview. CI, Codex review and Vercel review precede owner approval to
   merge.
 
-### 7.25 A cost with no task (Approved)
+### 7.25 A cost with no task (Done, #460 to #462, #465, #512 and #513, merged 30 November to 10 December)
 
 The owner, 29 November, brainstorming: "i want to add a feature that a
 user can add a cost that is not connected to any client with a button in
@@ -3345,7 +3350,7 @@ database; it was read only, to find this.
 Built-in roles see what they did. Tests in `lib/home-by-package.test.ts`;
 7 controls.
 
-### 7.27 The version label (Decided)
+### 7.27 The version label (Done, #463, merged on 30 November)
 
 The owner, 30 November: "lets show the named release for the client but as
 (Version 1, version 1.56 and so on) knowing that we currently are in v1 and
@@ -3392,7 +3397,7 @@ and the code, nothing about any company, so it needs no permission.
 side bar and on the sign-in page, its tip and its dialog, and What's new
 with this week's changes.
 
-### 7.28 Task costs: up to 10,000,000 at once (Decided)
+### 7.28 Task costs: up to 10,000,000 at once (Done, #464, merged on 30 November)
 
 The owner, 30 November, with a screenshot of a task being handed in with
 a cost of 10,050 EGP refused: "I want to increase the cost number that can
@@ -3405,7 +3410,7 @@ no migration. Expenses keep their own limit, what the column holds.
 **Steps:** one PR, with a test that a total of 10,000,000 is taken and one
 over it is refused.
 
-### 7.29 The server's refusals in the page's language (Decided)
+### 7.29 The server's refusals in the page's language (Done, #467 and #468, merged on 3 December)
 
 Found on 1 December, building expenses (#465): when the server refuses
 something, the message it sends is in English, so an Arabic page shows an
@@ -3462,7 +3467,7 @@ wrap and people reach (setting a password from an invitation, forgetting
 one) answer through the same function. The overnight jobs, the health check
 and the agents' routes stay in English: no page reads them.
 
-### 7.30 The home page with no one signed in (Decided)
+### 7.30 The home page with no one signed in (Done, #488, merged on 10 December)
 
 Found on 1 December, in the live site's errors: since 26 November, about
 once a day, the home page fails reading the signed-in person's day-off
@@ -3480,7 +3485,7 @@ require a user ID before loading data. They send an ended session to
 The route still sends a valid session back to the dashboard. Tests cover
 no session, a partial session without a user ID, and valid sessions.
 
-### 7.31 No connection, said (Decided)
+### 7.31 No connection, said (Done, #489, #510 and #545, merged 10 to 14 December)
 
 The owner, 2 December: "I want when the website is offline and a user
 attempt to make an action to show for his that there is no connection".
@@ -3521,7 +3526,7 @@ action buttons and form submit buttons are greyed out with the same icon, and
 the page's actions say they need an internet connection. The toasts stay as
 they were: one message per failure.
 
-### 7.32 Editing an obligation (Decided)
+### 7.32 Editing an obligation (Done, #511, merged on 10 December)
 
 The owner, 2 December: "I want to be able to edit an obligation", with a
 permission of its own. Today an obligation's title, description, deadline,
@@ -3557,7 +3562,7 @@ overnight job and the workflow that marks an owner check the saved schedule
 and whether a repeat already exists under the obligation's lock. Marking
 an owner releases its locks and retries if the obligation is busy.
 
-### 7.33 Obligations, reviewed (Decided)
+### 7.33 Obligations, reviewed (Done, #466 and #469 to #475, merged 3 to 4 December)
 
 The owner asked on 2 December for a full review of the obligations
 workflow, with "the notification system is not applied to it and the live
@@ -3784,7 +3789,7 @@ the flows on a scratch database with made-up people, and the web audit:
    - The page reads it beside the comments, and the card lists both,
      newest first; a history line has no Delete.
 
-### 7.34 Extending a deadline (Decided)
+### 7.34 Extending a deadline (Done, #477 to #482, merged 4 to 5 December)
 
 The owner, 2 December: a button, for tasks and obligations, shown once the
 deadline is reached, to extend it, and an obligation's extension "do not
@@ -4066,7 +4071,7 @@ all. The fix: the server never takes a location's word for itself.
   with coordinates and no proof, one with another task's challenge, one
   replayed, and one with a mocked location.
 
-### 7.36 Rating optional (Decided)
+### 7.36 Rating optional (Done, #515, merged on 10 December)
 
 The owner, 3 December: "in the company settings for the review of the task
 that i can be optional so the task can be marked completed and until it is
@@ -4117,7 +4122,7 @@ month. Tasks already approved while optional keep that choice through payment
 after the switch is turned off. Both switches and the conversion run in the
 same transaction. See DESIGN.md for the controls and notices.
 
-### 7.37 Back to In progress (Decided)
+### 7.37 Back to In progress (Done, #518 and #537, merged 10 to 13 December)
 
 The owner, 3 December: "a permission to allow a user to move the task or
 the obligation status to in progress again".
@@ -4144,7 +4149,7 @@ the people on it told.
 - **Attendance:** a task check-in that counted as a fingerprint (§7.24)
   stays; it was where the person was.
 
-#### Deadline rules for Return to In progress (Approved, updated 12 December)
+#### Deadline rules for Return to In progress (Updated 12 December. Done, #537, merged on 13 December)
 
 The owner approved this update to PR #496 on 7 December. Use its existing
 task and obligation permissions with team or company scope.
@@ -4176,7 +4181,7 @@ task and obligation permissions with team or company scope.
   values when the return sets a new one. Preserve existing attendance punches
   and recurring obligation links.
 
-### 7.38 Employee appraisal, a performance score (Decided)
+### 7.38 Employee appraisal, a performance score (Done, #514 and #535, merged 10 to 12 December)
 
 The owner, 3 December: "each employee gets (the tasks and obligations that
 are reviewed points / total number of them * 10) * 100 and that number
@@ -4254,7 +4259,7 @@ month. Unrated completed work has its own count. The Employees list sorts
 all matching people before paging. The company-wide sharing setting is
 effective only while Employee appraisal is on.
 
-### 7.39 A daily series that fell behind (Decided)
+### 7.39 A daily series that fell behind (Done, #476, merged on 4 December)
 
 The owner, 4 December, from the morning check: the overnight run makes one
 next repeat per series a night, at the last one's deadline. A daily series
@@ -4275,7 +4280,7 @@ today.
    `makeRepeat`; marking someone an owner (§7.3) is unchanged.
 5. **Order:** next, before §7.34, since it affects live series now.
 
-### 7.43 Picking a client's accountant, a permission of its own (Decided)
+### 7.43 Picking a client's accountant, a permission of its own (Done, #534, merged on 12 December)
 
 The owner, 10 December: "Edit clients and pick their accountant" is two
 permissions. Today the picker sits inside the client's Tax position card,
@@ -4303,7 +4308,7 @@ Edit clients without it can edit a client but never sees the picker.
 5. **Words.** Both in English and Arabic, in sentence case, on the Roles
    screen and in the access report.
 6. **Order:** after the Codex PRs now open are reviewed.
-### 7.40 Summary cards for My Costs → Task Costs (Approved)
+### 7.40 Summary cards for My Costs → Task Costs (Done, #519, merged on 10 December)
 
 On 7 December, the owner shared two photos of My Costs. Expenses shows two
 summary cards above its list. Task Costs shows the individual entries and
@@ -4323,7 +4328,7 @@ so employees can see what they are still owed at a glance.
 
 Deliver in a separate preview PR.
 
-### 7.41 Changing the attendance policy while its payroll is open (Decided)
+### 7.41 Changing the attendance policy while its payroll is open (Done, #521, merged on 10 December)
 
 On 10 December, after reviewing #498, the owner set the rule: **the change
 saved last wins from its date on.** Saving a policy change from a date
@@ -4352,7 +4357,7 @@ stay.
 
 Delivered with #498's work in my own PR.
 
-### 7.44 What's new in two versions (Decided)
+### 7.44 What's new in two versions (Done, #520, merged on 10 December)
 
 The owner, 10 December: "i want 2 versions of what is new - 1 for the
 superadmins and the other for the ends users", and "i do not want to mention
@@ -4377,7 +4382,7 @@ the multitenant details to the end users like it appears now".
   both, and each review checks for it. The Super Admin's entries are filled
   in from 30 November.
 
-### 7.42 Paying back Employee Costs and Expenses (Approved)
+### 7.42 Paying back Employee Costs and Expenses (Done, #522 to #524, #526 and #536, merged 10 to 14 December)
 
 On 7 December, the owner asked to replace **Mark all as paid** on Employee
 Costs with **Pay back**, add **Pay back** beside each cost, offer custody
@@ -4484,7 +4489,7 @@ for a task or a client; that money is returned or moved first. What's
 already held keeps working as it does: spent on the task's costs, moved
 with a copied task, returned.
 
-### 7.45 Record expiry on Home (Decided)
+### 7.45 Record expiry on Home (Done, #527, merged on 11 December)
 
 Built by Codex in #502, which named it §7.43 by mistake (§7.43 is the
 client-permission split); the owner asked for the fixes on 11 December.
@@ -4504,7 +4509,7 @@ client-permission split); the owner asked for the fixes on 11 December.
   the date, never joined to it with " · ".
 - No database change.
 
-### 7.46 Client expenses billed on a client's statement (Decided)
+### 7.46 Client expenses billed on a client's statement (Done, #528 and #543, merged 11 to 14 December)
 
 Built by Codex in #503; the owner asked for the fixes on 11 December.
 
@@ -4528,7 +4533,7 @@ Built by Codex in #503; the owner asked for the fixes on 11 December.
 - **Mockup:** the Client expenses tab and issuing a statement were built
   without one; they're on the list for the mockup review after the plan.
 
-### 7.47 Bonuses and deductions in a fixed EGP amount (Decided)
+### 7.47 Bonuses and deductions in a fixed EGP amount (Done, #529, merged on 11 December)
 
 Built by Codex in #504; the owner asked for the fixes on 11 December.
 
@@ -4548,7 +4553,7 @@ Built by Codex in #504; the owner asked for the fixes on 11 December.
   days or EGP: the owner asked for it on 11 December, in its own PR after
   this one.
 
-### 7.48 A final settlement takes the month's bonuses and deductions (Decided)
+### 7.48 A final settlement takes the month's bonuses and deductions (Done, #530, merged on 11 December)
 
 Asked for by the owner on 11 December, after #504 (§7.47).
 
@@ -4569,7 +4574,7 @@ Asked for by the owner on 11 December, after #504 (§7.47).
   ending is refused and End contract works it out again, as for payroll
   deductions.
 
-### 7.49 Month and year shortcuts in the date picker (Decided)
+### 7.49 Month and year shortcuts in the date picker (Done, #531, merged on 11 December)
 
 Built by Codex in #505; the owner asked for the fixes on 11 December.
 
@@ -4586,7 +4591,7 @@ Built by Codex in #505; the owner asked for the fixes on 11 December.
 - **Mockup:** built without one; it's on the list for the mockup review
   after the plan.
 
-### 7.50 Task requests in place of General requests (Decided)
+### 7.50 Task requests in place of General requests (Done, #532, #544 and #549, merged 11 to 17 December)
 
 The owner's call on 11 December, reviewing PR 506 (Codex): General requests
 had been sent once and weren't used, so new ones are closed and a request for
@@ -4619,7 +4624,7 @@ a task takes their place. Existing General requests stay readable.
   that no task will come of, with a reason; the person who asked is told, and
   no task can be made from it after.
 
-### 7.51 Cash accounts and Hold custody (Decided)
+### 7.51 Cash accounts and Hold custody (Done, #533, merged on 11 December)
 
 The owner's call on 11 December, reviewing PR 507 (Codex), with the mockup
 approved the same day: custody is paid from somewhere, and only people whose
@@ -4651,7 +4656,7 @@ role may hold custody are given it.
   accounts go to the built-in Admin role only, for the whole company; the
   owner gives them to any other role in the role editor.
 
-### 7.52 Individual submissions and selected resubmissions (Approved, 12 December)
+### 7.52 Individual submissions and selected resubmissions (Approved 12 December. Done, #538, #542 and #546, merged 13 to 17 December)
 
 - **First hand-in.** Every current task or obligation assignee submits their
   own part. Files and notes are optional and stay attributed to the person
@@ -4699,7 +4704,7 @@ role may hold custody are given it.
   Edit task stays in the header beside Request resubmission while a round
   is open.
 
-### 7.53 Nested tasks on one page (Approved, 12 December)
+### 7.53 Nested tasks on one page (Approved 12 December. Done, #539, #540 and #546, merged 13 to 17 December)
 
 - **Start with an existing task.** Add task opens the usual task creation
   fields below the task cards. Saving the first additional task creates the
@@ -4733,7 +4738,7 @@ role may hold custody are given it.
   a stale finish, and repeated finish requests. Deliver in a separate PR
   following #538.
 
-#### Tasks list follow-up (Approved, 13 December)
+#### Tasks list follow-up (Approved 13 December. Done, #540, merged on 13 December)
 
 - Show one expandable list item for a nested group, including on mobile.
   Use the actual preview's Tasks page as the visual reference. Mark the group
@@ -4746,7 +4751,7 @@ role may hold custody are given it.
 - Apply task filters within the viewer's scope, group matching tasks before
   pagination, and only show details for members the viewer can see.
 
-### 7.54 Backups from an encrypted Drive mirror (Decided, 14 December)
+### 7.54 Backups from an encrypted Drive mirror (Done, #541, merged on 14 December)
 
 Supabase egress went past the free plan's 5 GB in the cycle from 22 November
 to 22 December because every backup run downloaded the whole app-assets
@@ -4790,7 +4795,7 @@ bucket (about 585 MB) onto a fresh runner. The owner agreed this layout on
   days, a weekly and a manual copy, restores of each, a run that stopped
   halfway, and the prune).
 
-### 7.55 Requests and Task requests in the side bar (Approved, 14 December)
+### 7.55 Requests and Task requests in the side bar (Done, #547 and #555, merged on 17 December)
 
 The owner asked on 14 December for Task requests to sit under Requests in
 the side bar, as one list with the filters the other pages have, with the
@@ -4816,7 +4821,7 @@ told it's waiting. The mockup is page 7LNsohnhmyYtoRLwpaTMjz.
   asker's team leader, where their role reviews a team's, as an ordinary
   request does (`TASK_REQUEST_NEW`, opening the request). Not the asker.
 
-### 7.56 No Rate later on the rating card (Decided, 14 December)
+### 7.56 No Rate later on the rating card (Done, #548, merged on 17 December)
 
 The owner asked, on 14 December, for the «التقييم لاحقًا» (Rate later)
 button to go from the rating card at the top of a task's or an
@@ -4837,7 +4842,7 @@ obligation's page.
   change with a migration.
 - **Not touched:** the company's Rating optional settings (§7.36).
 
-### 7.57 Excluding someone's work from rating (Approved, 14 December)
+### 7.57 Excluding someone's work from rating (Done, #550, merged on 17 December)
 
 The owner approved the mockup "Nizmo: استبعاد التقييم" on 14 December, after
 its reason field and its Rate later button were taken out, and asked for it
@@ -4866,7 +4871,7 @@ to be built.
 - **Not changed.** The company's "Rating is optional" setting, and the Tasks
   list, which shows no scores.
 
-### 7.58 A code in six boxes (Approved, 14 December)
+### 7.58 A code in six boxes (Done, #551, merged on 17 December)
 
 The owner approved the mockup on 14 December (canvas
 BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
@@ -4894,7 +4899,7 @@ BNsWdMsm3WLymG9dEev9Tx) and asked for it on every code Nizmo asks for.
   Remember this device, Email me a code instead and the other ways on stay
   where they were.
 
-### 7.59 Roles and access out of the app, and the side bar's foot (Decided, 14 December)
+### 7.59 Roles and access out of the app, and the side bar's foot (Done, #552, merged on 17 December)
 
 The owner sets each client company's roles with it when the contract
 starts, and anything after that comes to the owner by mail or phone, so
@@ -4944,7 +4949,7 @@ needed.
   lists; About Nizmo, under it, holds What's new, the privacy policy and
   the terms, with the version at its end (`DESIGN.md` §5.1).
 
-### 7.60 Password rules and the first sign-in (Approved, 15 December)
+### 7.60 Password rules and the first sign-in (Done, #554, merged on 18 December)
 
 The owner approved the plan and its mockup on 15 December (canvas
 JS3QuNtiHwaKyjMwCpGTzd).
@@ -4976,7 +4981,7 @@ JS3QuNtiHwaKyjMwCpGTzd).
   Super Admin is asked too. A client's people aren't asked: their next
   password follows the rules.
 
-### 7.61 Recurring client fees (Decided, 17 December)
+### 7.61 Recurring client fees (Done, #557, merged on 17 December)
 
 The owner decided every part on 17 December, on a call, with the plan and
 its mockup (canvas QNBiFTAsg4fnNuPDvSyHJa). A fee the office charges a
@@ -5022,7 +5027,7 @@ by itself after that.
 - **The record.** Making, approving, rejecting, editing, pausing, resuming
   and stopping a schedule, and each fee posted, go in the audit log.
 
-### 7.62 Renewing an expired record (Decided, 17 December)
+### 7.62 Renewing an expired record (Done, #558, merged on 17 December)
 
 The owner decided every part on 17 December, on a call, with the plan and
 its mockup (canvas SpZauxfW2XyZffptoMaFYN).
@@ -6585,5 +6590,7 @@ review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 - **2026-12-22:** Client expenses and Cash accounts built to their mockups (the owner's word, "i approve the mockups", canvas QZxLAmwuEBuvi8VcVpQSZ6). Client expenses: five columns, the client and who recorded it under the cost name, the expense and the fee under the total, Approve on the row and the rest in its menu. Cash accounts (§7.48): a table of name, balance and last movement; each account on its own page, with its balance, Add funds, Adjust balance, Roles with access, and a table of its movements with the balance after each and the day, no longer the time.
 - **2026-12-23:** At the owner's word, this log caught up with what was merged
   from 22 November and wasn't here, each entry at its own date, with §7.63
-  to §7.65 (dates are Cairo's). §7.66 added: delete, the audit log, rollback
+  to §7.65 (dates are Cairo's). The headings of 57 older parts of §7 said
+  Decided, Approved or Open though merged; each was checked against its PRs
+  and now says Done with them. §7.66 added: delete, the audit log, rollback
   and the client page, a plan waiting for the owner's review, nothing built.
