@@ -5056,6 +5056,110 @@ its mockup (canvas SpZauxfW2XyZffptoMaFYN).
   the file kept as above.
 - **Permissions.** Adding and editing records stay one permission.
 
+### 7.63 Moving a task to other people in place (Done, #561 to #563, merged on 17 and 18 December)
+
+A transfer moves the same task, where it used to send the original for
+review and make a copy. Built in three PRs.
+
+- **The task (#561).** Costs, check-ins, files and comments stay on it under
+  whoever made them, and its log says who moved it, from whom, to whom, with
+  an optional reason. People taken off are kept as former assignees. A task
+  past its deadline needs more days, given in the transfer dialog. An empty
+  transfer is refused, only a pending or in-progress task can be moved, and
+  only people at work can be added.
+- **A removed person's part (#562).** Each person taken off hands in their
+  own part. Whoever may review their work approves it, which makes their
+  costs payable, returns it with a reason, or closes it for them. The task's
+  approval waits for any part with costs still to pay.
+- **The screens (#563).** Someone taken off sees the task read-only with a
+  Your part card, and the reviewer a Former assignees card. Task costs are
+  paid only from Employee costs on the Costs page, no longer from inside the
+  task.
+
+### 7.64 Notices, lists and the Costs page (Done, merged on 17 and 18 December)
+
+- **Notices (#553).** A task's notice opens the task itself, and a rating's
+  opens its rating card. New notices: approved or rejected, handed in to its
+  reviewers, waiting for a rating, a lateness deduction, and deleted.
+- **Requests page (#555).** Its Task requests button goes, as the side bar
+  has the page (§7.55).
+- **Corrections history (#559).** The history of a client expense's
+  corrections has a Close button.
+- **Page numbers (#560).** The three dots in every list's pager open a box
+  to type a page number.
+- **Paid costs (#564).** Employee costs keeps paid task costs after what's
+  still due, marked Paid with how and when, or Scheduled.
+- **Client expenses (#565).** The same filter bar as the other Costs tabs,
+  with a search.
+- **Filters (#566).** The filters with many options have a search box, on the
+  list the owner approved on 18 December.
+
+### 7.65 Client portal round 2 (Done, #574 to #579, merged on 20 and 22 December)
+
+Its plan, decisions and own change log are in
+`CLIENT_PORTAL_ROUND_2_PLAN.md` (#567, merged on 19 December). Codex built
+its six steps in #568 to #573, and each was merged with its review's fixes:
+statements (#574), notifications (#575), documents (#576), seeing the portal
+as the client does (#577), two-factor for the clients' people (#578) and a
+mobile number for every employee (#579).
+
+### 7.66 Delete, the audit log, rollback and the client page (Proposed, waiting for the owner's review)
+
+**Status: a plan only. Nothing is built.** The owner decided the points
+below on a call on 23 December; the plan as a whole waits for the owner's
+review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
+
+**Decided:**
+
+| Point | The owner's answer |
+|---|---|
+| An employee deleting their own expense before approval | No permission needed |
+| Whoever recorded a client expense deleting it before approval | No permission needed |
+| Deleting someone else's entry before approval, client expenses included | A new permission, given to whoever the owner picks |
+| After approval | Nobody deletes. A Super Admin rolls it back to Pending approval, then it's deleted as usual |
+| Every rollback | A message saying what will happen, a written reason, and a two-factor code |
+| How long the audit log is kept | 90 days for everything, money included |
+| A recycle bin | Not in this plan |
+| Lists on a client's page | 5 to a page |
+| Deleting an employee for good | Super Admin only |
+
+- **Delete.** Withdraw becomes Delete on every screen, after a confirmation.
+  The new permission is one, for the whole company, given to no role by
+  itself, and never allows a rollback. A rejected expense is deleted only
+  after its rejection is rolled back. A recurring fee is deleted with the
+  permission, before approval and before it posts anything. A task's cost is
+  still deleted from its task, while the task is in progress.
+- **The audit log.** Each act writes one line with its company, who did it,
+  the values before and after, what it's linked to, and whether it can be
+  rolled back. The acts missing today are added, money, contracts and
+  requests first, and a test stops a PR that adds an act without a line.
+- **Rollback.** A button on the act's own line in the audit log, for the
+  Super Admin only, closed with its reason where it can't be done. The
+  server checks the state again and does it all at once, or refuses if the
+  item has changed since. The rollback gets a line of its own, linked to the
+  first. Money goes back as a reversing movement, never by erasing one. It
+  can be done for 90 days from the act, and closes earlier once a payroll is
+  approved or a statement issued. Approving a payroll, ending a contract and
+  deleting can't be rolled back.
+- **A client's page.** Tax position, portal accounts, locations, charges,
+  records and sections show 5 to a page, and issued statements too, inside
+  the account statement. The same lists' own pages don't change.
+
+**Order,** one PR at a time, each merged at the owner's word:
+
+| PR | What | Database |
+|---|---|---|
+| 1 | Deleting an employee for good, Super Admin only | None |
+| 2 | A client's page, 5 to a page | None |
+| 3 | Delete before approval, and its permission | None |
+| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes |
+| 5 | Lines for money, contracts and requests | None |
+| 6 | Lines for the rest, and the test | None |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected |
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6389,6 +6493,11 @@ its mockup (canvas SpZauxfW2XyZffptoMaFYN).
 - **2026-12-05:** The bell wrote a date in a notification's words with Latin digits in Arabic («في 5‏/12‏/2026»), as `toLocaleDateString("ar")` does. It now writes it as the phone's notice does (`lib/services/push.service.ts`), with `ar-EG` and `en-GB`, through one helper in `lib/notice.ts` the two share. Its own small PR, before §7.24.
 - **2026-12-05:** §7.24's 24a planned in detail: the `TASK` punch source, `AttendancePunch.taskId` and `Company.taskCheckInsCount`; a location stamped as it's sent while the switch is on; one sync step in the same transaction wherever a task's locations change; task punches left out on a rest day, a holiday, leave or a mission; the switch's card and the punch list's From.
 - **2026-12-05:** §7.24's 24a, after Codex's first review on #484: a bulk import takes only a task's title, description and attachments from the request, never its comments (a location stamped to count could otherwise be imported and become a punch); and a punch already there is locked and read again on the day it's stored on, not the day its location reads in the company's time zone now.
+- **2026-12-05:** CI's type check gets 4 GB of memory, after it ran out on
+  main (#485, merged). Entry added on 23 December.
+- **2026-12-06:** Email can be tested away from production: caught locally by
+  Mailpit, and from a preview through its own SMTP settings; production
+  keeps Gmail (#486, merged). Entry added on 23 December.
 - **2026-12-10:** §7.43 added: "Edit clients and pick their accountant" split into Edit clients and a new Pick a client's responsible accountant, granted on the day to every role that edits clients, and the picker shown to whoever holds it, outside the tax position (the owner, after a role with Edit clients but not See the tax position found no picker).
 - **2026-12-10:** §7.24's 24b, after reviewing #487 (the owner asked for all four): the notice's time in Arabic digits in Arabic, as its date is; the task's title in quotes in English, as the other task notices write it; a final settlement waits on a task check-in still waiting for its reviewer, as payroll does; and the Payroll page finds those check-ins through an index on a task's comments, only among tasks holding a stamped location, so it doesn't read every task's comments each time it opens.
 - **2026-12-10:** §7.31, after reviewing #489 (the owner asked for both): a save stopped offline shows one error, the connection toast, and not the screen's own "Something went wrong" beside it, whichever comes first within two seconds; and the new English words write their apostrophes straight, as the rest of the file does.
@@ -6443,8 +6552,38 @@ its mockup (canvas SpZauxfW2XyZffptoMaFYN).
 - **2026-12-14:** §7.58 built to the approved mockup: every code in six boxes, sent by itself once the sixth digit is in, the button kept, with small motion; a new password's code waits for its button.
 - **2026-12-15:** §7.60, password rules and the first sign-in, built on the owner's approval: the rules wherever a person chooses their own password, the list under it, the email before the password at the first sign-in, Change password in Security settings, and everyone asked once.
 - **2026-12-17:** §7.61 and §7.62 added (the owner decided both on a call, with their plans and mockups): recurring client fees, with Approve recurring fees (`client_fees.approve`, code 121), and renewing an expired record through a task request linked to it, with any task request approved at once when its sender may approve it.
+- **2026-12-17:** Merged, in this order, the work of 14 and 15 December
+  above: the hand-in and nested task screens (§7.52, §7.53, #546), no Rate
+  later (§7.56, #548), empty amounts at the start (§7.50, #549), Exclude
+  rating (§7.57, #550), Requests and Task requests in the side bar (§7.55,
+  #547), codes in six boxes (§7.58, #551), and Roles and access out of the
+  app with the side bar's foot (§7.59, #552). Entry added on 23 December.
+- **2026-12-17:** Merged, in this order: notices that open the task itself
+  (#553), the Task requests button off the Requests page (#555), the plan of
+  §7.61 and §7.62 (#556), recurring client fees (§7.61, #557), Close on the
+  corrections history (#559), typing a page number in the pager (#560),
+  renewing an expired record, with task requests approved at once (§7.62,
+  #558), and moving a task in place, part 1 (§7.63, #561). §7.64 has the
+  small ones. Entry added on 23 December.
+- **2026-12-18:** Merged, in this order: password rules and the first sign-in
+  (§7.60, #554), moving a task in place, parts 2 and 3 (§7.63, #562, #563),
+  paid task costs kept on Employee costs (#564), Client expenses' filter bar
+  (#565), and a search box in the filters with many options (#566), all
+  three in §7.64. Entry added on 23 December.
+- **2026-12-19:** Client portal round 2's plan and handoff merged (§7.65,
+  #567). Entry added on 23 December.
+- **2026-12-20:** Client portal round 2, steps 1 and 2 merged: statements
+  (#574) and notifications (#575). Entry added on 23 December.
+- **2026-12-22:** Client portal round 2, steps 3 to 6 merged: documents
+  (#576), seeing the portal as the client does (#577), two-factor for the
+  clients' people (#578) and a mobile number for every employee (#579), so
+  the round is done (§7.65). Entry added on 23 December.
 - **2026-12-22:** Trusted browsers end with the password (the owner's word, "Start the fix"): a member of staff or a Super Admin who changes or resets their password, has it set or reset by someone else, or turns two-factor off, no longer keeps any browser trusted for two-factor, as client accounts already didn't (PR 578). They're asked for a code at their next sign-in and can trust the browser again.
 - **2026-12-22:** Trusting a browser needs a code just taken (the owner's word, "Fix the trust gap"): the server trusted the browser of any member of staff or Super Admin signed in, whenever it was asked, and only the sign-in page asked for a code first. It now needs a two-factor code taken at that sign-in within the last two minutes, as client accounts' does (PR 581).
 - **2026-12-22:** Staff screens tidied (the owner's word, "start both PRs and show me the mockups and add the enhancements", on the review of the screens Codex built): Client expenses, Cash accounts, Expenses, task requests, nested tasks and task costs, with three enhancements: the Costs tabs keep each name on one line on phones, the Expenses list's row buttons are outlined, and a nested task opens with only the task being worked on (PR 582). The client portal and the staff client page follow in their own PR. Two layouts wait for the owner on their mockups: Client expenses' columns and "…" menu, and Cash accounts as a table with a page for each account.
 - **2026-12-22:** The client portal tidied (the owner's word, "start both PRs and show me the mockups and add the enhancements", on the same review): the client's name in the page's language across the portal and in the staff preview's note; a document's or a section's title on the page's own side whatever language it's in; "3 statements" in place of a bare 3, on the staff card too; "No records yet" in a shared section with none; a statement's period on one line, with the staff table's issuer and approval date under their neighbours so it fits; a way back from Security settings, and whose they are; the code's boxes under their label's start in Arabic, without the dashed frame of a code to copy; the bell's count grown away from the bell; the line over the client's people says what they now see. Ranges of days are written with plain spaces, since the server and the browser spaced the dash differently and the English statements page was drawn twice.
 - **2026-12-22:** Client expenses and Cash accounts built to their mockups (the owner's word, "i approve the mockups", canvas QZxLAmwuEBuvi8VcVpQSZ6). Client expenses: five columns, the client and who recorded it under the cost name, the expense and the fee under the total, Approve on the row and the rest in its menu. Cash accounts (§7.48): a table of name, balance and last movement; each account on its own page, with its balance, Add funds, Adjust balance, Roles with access, and a table of its movements with the balance after each and the day, no longer the time.
+- **2026-12-23:** At the owner's word, this log caught up with what was merged
+  from 22 November and wasn't here, each entry at its own date, with §7.63
+  to §7.65 (dates are Cairo's). §7.66 added: delete, the audit log, rollback
+  and the client page, a plan waiting for the owner's review, nothing built.
