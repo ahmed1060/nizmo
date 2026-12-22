@@ -481,6 +481,7 @@ export const authOptions: NextAuthOptions = {
                 // One of a client's people's (CLIENT_PORTAL_PLAN.md §5.3): their client.
                 session.user.clientId = token.clientId ?? null
                 session.user.clientName = token.clientName ?? null
+                session.user.clientNameAr = token.clientNameAr ?? null
                 session.user.clientPortalPreview = token.clientPortalPreview ?? null
                 session.user.username = token.username as string
                 session.user.language = token.language as string

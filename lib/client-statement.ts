@@ -1,6 +1,6 @@
 import { calendarDay } from "@/lib/calendar-day"
 import { parseDay } from "@/lib/day-range"
-import { dayIso } from "@/lib/calendar-text"
+import { dayIso, rangeIn } from "@/lib/calendar-text"
 import { cents } from "@/lib/task-costs"
 import type { StatusTone } from "@/components/ui/StatusBadge"
 
@@ -103,8 +103,8 @@ export type IssuedStatementRow = {
 }
 
 export function statementPeriodLabel(row: IssuedStatementRow, locale: string) {
-    const format = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" })
-    return format.formatRange(calendarDay(row.period.from), calendarDay(row.period.to))
+    const format = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" })
+    return rangeIn(format, calendarDay(row.period.from), calendarDay(row.period.to))
 }
 
 export type StaffStatementRow = IssuedStatementRow & {

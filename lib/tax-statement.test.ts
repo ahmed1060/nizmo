@@ -183,11 +183,11 @@ describe("its title, which names the PDF", () => {
 
     it("comes with the page from the server, in the page's language, as Next.js sends a page's title after it", async () => {
         const { generateMetadata } = await import("@/app/(portal)/portal/statement/page")
-        state.session = { user: { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Al Noor Trading" } }
+        state.session = { user: { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Al Noor Trading", clientNameAr: "النور للتجارة" } }
         state.position = POSITION
         expect(await generateMetadata()).toEqual({ title: "Al Noor Trading, tax position statement, 16 Nov 2026" })
         state.cookie = "ar"
-        expect(await generateMetadata()).toEqual({ title: "Al Noor Trading، كشف الموقف الضريبي، ١٦ نوفمبر ٢٠٢٦" })
+        expect(await generateMetadata()).toEqual({ title: "النور للتجارة، كشف الموقف الضريبي، ١٦ نوفمبر ٢٠٢٦" })
         // The cookie's language first, else the browser's, as the page's own.
         state.cookie = undefined
         state.acceptLanguage = "ar-EG,ar;q=0.9"
@@ -213,7 +213,7 @@ describe("its title, which names the PDF", () => {
 })
 
 describe("what the page at /portal/statement is given", () => {
-    const user = { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Al Noor Trading", name: "Mona Adel" }
+    const user = { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Al Noor Trading", clientNameAr: "النور للتجارة", name: "Mona Adel" }
 
     it("the session's client's position, with the accountant its page names, the company's name and logo, and the signature as System settings has it", async () => {
         state.session = { user }
@@ -231,6 +231,7 @@ describe("what the page at /portal/statement is given", () => {
             statement: {
                 company: { name: "Nile Accounts", logoUrl: "https://example.com/logo.png" },
                 client: "Al Noor Trading",
+                clientAr: "النور للتجارة",
                 // The name alone: the number isn't the statement's.
                 accountant: "Karim Saeed",
                 position: POSITION,

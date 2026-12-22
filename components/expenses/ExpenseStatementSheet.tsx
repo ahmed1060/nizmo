@@ -3,6 +3,7 @@
 import { Details, DocGroup, DocNote, DocTable, DocTotal, DocumentSheet, type DocColumn } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { calendarDay } from '@/lib/calendar-day'
+import { rangeIn } from '@/lib/calendar-text'
 import { companyNameIn } from '@/lib/company-name'
 import { STATUS_KEYS } from '@/lib/expenses'
 import { toMajor } from '@/lib/payroll'
@@ -32,7 +33,7 @@ export function ExpenseStatementSheet({ statement }: { statement: ExpenseStateme
 
     return <DocumentSheet title={t('expense_statement_title')} company={{ name: companyNameIn(locale, statement.company), logoUrl: statement.company.logoUrl }}>
         <Details items={[
-            { label: t('doc_period'), value: dates.formatRange(calendarDay(period.from), calendarDay(period.to)) },
+            { label: t('doc_period'), value: rangeIn(dates, calendarDay(period.from), calendarDay(period.to)) },
             { label: t('statement_issued_on'), value: day(statement.issuedOn) },
             { label: t('expense_statement_scope'), value: scope },
         ]} />

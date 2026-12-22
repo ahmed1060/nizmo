@@ -133,7 +133,7 @@ it("keeps the WhatsApp actions visible and disabled in the staff preview", () =>
 
 describe("what the page is given", () => {
     it("the session's client's position, read with the session's company and client, never the address's", async () => {
-        state.session = { user: { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Nile Trading", name: "Mona Fouad" } }
+        state.session = { user: { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Nile Trading", clientNameAr: "النيل للتجارة", name: "Mona Fouad" } }
         state.position = POSITION
         state.accountant = { name: "Tamer Saleh", whatsappNumber: "+201001234567" }
         const { default: PortalPage } = await import("@/app/(portal)/portal/page")
@@ -144,7 +144,7 @@ describe("what the page is given", () => {
         // And the messages, the session's company's (PR 346).
         expect(state.messagesRead).toEqual(["co-1"])
         expect(page.type).toBe(PortalHome)
-        expect(page.props).toEqual({ client: "Nile Trading", person: "Mona Fouad", position: POSITION, accountant: { name: "Tamer Saleh", whatsappNumber: "+201001234567" }, messages: OURS, readOnly: false })
+        expect(page.props).toEqual({ client: "Nile Trading", clientAr: "النيل للتجارة", person: "Mona Fouad", position: POSITION, accountant: { name: "Tamer Saleh", whatsappNumber: "+201001234567" }, messages: OURS, readOnly: false })
         expect(readFileSync("app/(portal)/portal/page.tsx", "utf8")).not.toMatch(/params|searchParams/)
     })
 

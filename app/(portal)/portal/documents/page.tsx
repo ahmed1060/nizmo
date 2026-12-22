@@ -15,5 +15,5 @@ export default async function PortalDocumentsPage({ searchParams }: {
     const [accountant, messages] = await Promise.all([portalAccountant(clientId), clientMessages(companyId)])
     const { section } = await searchParams
     const focusSection = typeof section === "string" ? section : undefined
-    return <PortalDocuments sections={sections} focusSection={focusSection} client={viewer.clientName} person={viewer.person} readOnly={!!viewer.previewUntil} accountant={accountant} messages={messages} />
+    return <PortalDocuments sections={sections} focusSection={focusSection} client={viewer.clientName} clientAr={viewer.clientNameAr} person={viewer.person} readOnly={!!viewer.previewUntil} accountant={accountant} messages={messages} />
 }

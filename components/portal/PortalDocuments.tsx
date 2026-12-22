@@ -13,16 +13,19 @@ import { documentSectionAnchor, type PortalDocumentSection } from '@/lib/portal-
 import type { PortalAccountant } from '@/lib/client-accountant'
 import type { ClientMessages } from '@/lib/client-message-template'
 
-export function PortalDocuments({ sections, focusSection, client, person, accountant, messages, readOnly = false }: {
+export function PortalDocuments({ sections, focusSection, client: clientEn, clientAr, person, accountant, messages, readOnly = false }: {
     sections: PortalDocumentSection[]
     focusSection?: string
     client: string
+    /** Its name in Arabic, where it has one, for the page's language. */
+    clientAr?: string | null
     person: string
     accountant: PortalAccountant
     messages: ClientMessages
     readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
+    const client = nameIn(locale, { en: clientEn, ar: clientAr })
     const [contact, setContact] = useState(false)
     useEffect(() => {
         if (focusSection) document.getElementById(documentSectionAnchor(focusSection))?.scrollIntoView()
@@ -40,17 +43,17 @@ export function PortalDocuments({ sections, focusSection, client, person, accoun
             {sections.length === 0 && <Card><EmptyState icon={FolderIcon} title={t('portal_documents_empty')} /></Card>}
             {sections.map(section => (
                 <div id={documentSectionAnchor(section.id)} key={section.id} className="ui-portal-document-section">
-                    <Card title={<bdi>{section.title}</bdi>} subtitle={countOf(t, locale, section.records.length, 'records')}>
-                        <ul className="ui-rows ui-rows-flush" aria-label={section.title}>
+                    <Card title={<bdi>{section.title}</bdi>} subtitle={section.records.length > 0 ? countOf(t, locale, section.records.length, 'records') : t('records_none')}>
+                        {section.records.length > 0 && <ul className="ui-rows ui-rows-flush" aria-label={section.title}>
                             {section.records.map(record => (
                                 <li key={record.id}>
                                     <div className="ui-row">
                                         <div className="ui-row-main">
-                                            <div className="ui-item-title ui-prose" dir="auto">{record.content}</div>
+                                            <div className="ui-item-title ui-prose"><bdi>{record.content}</bdi></div>
                                             <div className="ui-item-detail">{record.expires
                                                 ? t('portal_document_expires_on').replace('{date}', formatDay(record.expires, locale))
                                                 : t('portal_document_no_expiry')}</div>
-                                            {record.files.length > 0 && <div className="ui-files">
+                                            {record.files.length > 0 && <div className="ui-files ui-document-files">
                                                 {record.files.map(file => <FileChip key={file.href} href={file.href} name={file.name} />)}
                                             </div>}
                                         </div>
@@ -62,7 +65,7 @@ export function PortalDocuments({ sections, focusSection, client, person, accoun
                                     </div>
                                 </li>
                             ))}
-                        </ul>
+                        </ul>}
                     </Card>
                 </div>
             ))}

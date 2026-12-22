@@ -11,5 +11,5 @@ export default async function PortalStatementsPage() {
     const rows = await portalIssuedStatements(viewer)
     if (!rows) notFound()
     const [accountant, messages] = await Promise.all([portalAccountant(clientId), clientMessages(companyId)])
-    return <PortalStatements rows={rows} client={viewer.clientName} person={viewer.person} readOnly={!!viewer.previewUntil} accountant={accountant} messages={messages} />
+    return <PortalStatements rows={rows} client={viewer.clientName} clientAr={viewer.clientNameAr} person={viewer.person} readOnly={!!viewer.previewUntil} accountant={accountant} messages={messages} />
 }

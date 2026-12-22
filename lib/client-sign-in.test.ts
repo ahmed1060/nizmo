@@ -46,7 +46,7 @@ const company = (over: Record<string, unknown> = {}) => ({
 const account = (over: Account = {}): Account => ({
     id: "acct-1", companyId: "co-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example", password: HASH,
     language: "ar", sessionVersion: 1,
-    client: { id: "client-1", name: "Nile Trading", archivedAt: null },
+    client: { id: "client-1", name: "Nile Trading", nameAr: "النيل للتجارة", archivedAt: null },
     company: company(),
     ...over,
 })
@@ -334,7 +334,7 @@ describe("a client account's session", () => {
 
     it("and the session gives the person, the client and the language", async () => {
         const s = await session(await signedIn())
-        expect(s.user).toMatchObject({ id: "acct-1", role: "CLIENT_ACCOUNT", name: "Maha Adel", email: "maha@client.example", clientId: "client-1", clientName: "Nile Trading", companyId: "co-1", language: "ar" })
+        expect(s.user).toMatchObject({ id: "acct-1", role: "CLIENT_ACCOUNT", name: "Maha Adel", email: "maha@client.example", clientId: "client-1", clientName: "Nile Trading", clientNameAr: "النيل للتجارة", companyId: "co-1", language: "ar" })
     })
 
     it("rechecks the portal policy immediately without loading staff grants", async () => {
@@ -354,9 +354,10 @@ describe("a client account's session", () => {
     it("after the minute, an account still open is kept, its names caught up", async () => {
         const token = await signedIn()
         db.accounts["acct-1"].client.name = "Nile Trading Co."
+        db.accounts["acct-1"].client.nameAr = "شركة النيل للتجارة"
         db.accounts["acct-1"].company.name = "Office One Ltd"
         const checked = await jwt({ token: due(token) })
-        expect(checked).toMatchObject({ sub: "acct-1", role: "CLIENT_ACCOUNT", clientName: "Nile Trading Co.", companyName: "Office One Ltd" })
+        expect(checked).toMatchObject({ sub: "acct-1", role: "CLIENT_ACCOUNT", clientName: "Nile Trading Co.", clientNameAr: "شركة النيل للتجارة", companyName: "Office One Ltd" })
         expect(checked.checkedAt).toBeGreaterThan(Date.now() - 5_000)
     })
 

@@ -48,8 +48,10 @@ export function askingOf(t: Words, locale: string, messages: ClientMessages, pag
         : { title: t('portal_contact_accountant'), message: contactMessage(locale, messages.contact[language], page) }
 }
 
-export function PortalHome({ client, person, position, accountant, messages, readOnly = false }: {
+export function PortalHome({ client: clientEn, clientAr, person, position, accountant, messages, readOnly = false }: {
     client: string
+    /** Its name in Arabic, where it has one, for the page's language. */
+    clientAr?: string | null
     /** The client account's own name, which the message is from. */
     person: string
     position: PortalTaxPosition
@@ -60,6 +62,7 @@ export function PortalHome({ client, person, position, accountant, messages, rea
     readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
+    const client = nameIn(locale, { en: clientEn, ar: clientAr })
     const [contacting, setContacting] = useState(false)
     // What it was opened from: the header (null) or a claim. Kept while it
     // closes, so its words don't change as it goes.

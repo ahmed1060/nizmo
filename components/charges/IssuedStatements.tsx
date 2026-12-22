@@ -4,10 +4,11 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, DataList, ListCard, Dialog, RowMenu, StatusBadge, type Column } from '@/components/ui'
+import { Button, Card, DataList, ListCard, Dialog, Field, RowMenu, StatusBadge, TextArea, type Column } from '@/components/ui'
 import { formatDay } from '@/components/records/types'
 import { statementPeriodLabel, type StaffStatementRow, type StatementDecision } from '@/lib/client-statement'
 import { nameIn } from '@/lib/names'
+import { countOf } from '@/lib/plural'
 import { apiErrorText } from '@/lib/api-error-text'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useBusyAction } from '@/lib/useBusyAction'
@@ -57,14 +58,23 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
             {items.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', title(row))} tooltip={t('portal_statement_more')} items={items} />}
         </div>
     }
+    const issuer = (row: StaffStatementRow) => row.issuer ? <bdi>{nameIn(locale, { en: row.issuer.name, ar: row.issuer.nameAr })}</bdi> : t('portal_statement_unknown_issuer')
+    const state = (row: StaffStatementRow) => <StatusBadge tone={row.approvedOn ? 'good' : 'waiting'}>{t(row.approvedOn ? 'portal_statement_approved' : 'portal_statement_waiting')}</StatusBadge>
+    // A phone's card, each on a line of its own with its name.
+    const lines = (row: StaffStatementRow) => [
+        { key: 'period', name: t('doc_period'), value: statementPeriodLabel(row, locale) },
+        { key: 'type', name: t('portal_statement_kind'), value: receiptLabel(row) },
+        { key: 'issued', name: t('statement_issued_on'), value: formatDay(row.issuedOn, locale) },
+        { key: 'issuer', name: t('portal_statement_issuer'), value: issuer(row) },
+        ...(row.approvedOn ? [{ key: 'approved', name: t('portal_statement_approved_on'), value: formatDay(row.approvedOn, locale) }] : []),
+    ]
+    // Who issued it is under the day it was, and the day it was approved under its status, so the table fits beside the side bar.
     const columns: Column<StaffStatementRow>[] = [
-        { key: 'number', header: t('portal_statement_heading'), cell: title },
-        { key: 'period', header: t('doc_period'), cell: row => statementPeriodLabel(row, locale) },
+        { key: 'number', header: t('portal_statement_heading'), cell: row => <span className="ui-nowrap">{title(row)}</span> },
+        { key: 'period', header: t('doc_period'), cell: row => <span className="ui-nowrap">{statementPeriodLabel(row, locale)}</span> },
         { key: 'type', header: t('portal_statement_kind'), cell: row => <StatusBadge tone="neutral">{receiptLabel(row)}</StatusBadge> },
-        { key: 'issued', header: t('statement_issued_on'), cell: row => formatDay(row.issuedOn, locale) },
-        { key: 'issuer', header: t('portal_statement_issuer'), cell: row => row.issuer ? <bdi>{nameIn(locale, { en: row.issuer.name, ar: row.issuer.nameAr })}</bdi> : t('portal_statement_unknown_issuer') },
-        { key: 'state', header: t('charges_col_status'), cell: row => <StatusBadge tone={row.approvedOn ? 'good' : 'waiting'}>{t(row.approvedOn ? 'portal_statement_approved' : 'portal_statement_waiting')}</StatusBadge> },
-        { key: 'approved', header: t('portal_statement_approved_on'), cell: row => row.approvedOn ? formatDay(row.approvedOn, locale) : '—' },
+        { key: 'issued', header: t('statement_issued_on'), cell: row => <><span className="ui-nowrap">{formatDay(row.issuedOn, locale)}</span><div className="ui-item-detail">{issuer(row)}</div></> },
+        { key: 'state', header: t('charges_col_status'), cell: row => <>{state(row)}{row.approvedOn && <div className="ui-item-detail ui-nowrap">{formatDay(row.approvedOn, locale)}</div>}</> },
         { key: 'actions', header: t('portal_statement_more'), hideHeader: true, align: 'end', cell: actions },
     ]
     const submit = () => {
@@ -92,13 +102,13 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
     if (data?.data === null || (!enabled && !data?.data)) return null
     const heading = t('portal_statement_issued')
     return (
-        <Card title={heading} subtitle={t('portal_statement_issued_hint')} className="ui-doc-screen-only">
+        <Card title={heading} subtitle={rows.length > 0 ? `${countOf(t, locale, rows.length, 'statements')}. ${t('portal_statement_issued_hint')}` : t('portal_statement_issued_hint')} className="ui-doc-screen-only">
             {error ? <Button size="sm" onClick={() => { void mutate() }}>{t('try_again')}</Button> : data
                 ? <DataList caption={heading} columns={columns} rows={rows} rowKey={row => row.id} card={row => (
                     <ListCard title={title(row)}
-                        status={<StatusBadge tone={row.approvedOn ? 'good' : 'waiting'}>{t(row.approvedOn ? 'portal_statement_approved' : 'portal_statement_waiting')}</StatusBadge>}
-                        note={columns.filter(column => !['number', 'state', 'actions'].includes(column.key)).map(column => (
-                            <div className="ui-meta" key={column.key}>{column.header}: {column.cell(row)}</div>
+                        status={state(row)}
+                        note={lines(row).map(line => (
+                            <div className="ui-meta" key={line.key}>{line.name}: {line.value}</div>
                         ))}
                         foot={actions(row)} />
                 )} />
@@ -111,9 +121,9 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
                 <p>{t(confirmations[confirm.decision])
                     .replace('{n}', number(confirm.row)).replace('{period}', statementPeriodLabel(confirm.row, locale))
                     .replace('{receipts}', receiptLabel(confirm.row)).replace('{client}', client ? nameIn(locale, { en: client.name, ar: client.nameAr }) : '')}</p>
-                {confirm.decision !== 'approve' && <label className="ui-field">{t('portal_statement_reason')}
-                    <textarea className="ui-input ui-textarea" maxLength={EXPENSE_REASON_MAX} required value={reason} onChange={event => setReason(event.target.value)} />
-                </label>}
+                {confirm.decision !== 'approve' && <Field label={t('portal_statement_reason')}>{p => (
+                    <TextArea {...p} maxLength={EXPENSE_REASON_MAX} required value={reason} onChange={event => setReason(event.target.value)} />
+                )}</Field>}
             </Dialog>}
         </Card>
     )

@@ -21,7 +21,7 @@ export const CLIENT_PORTAL_CLOSED = "CLIENT_PORTAL_CLOSED"
 export const CLIENT_SESSION = {
     // keptSession: the session its password was last changed from (PR 335).
     id: true, name: true, email: true, language: true, mfaEnabled: true, sessionVersion: true, keptSession: true, companyId: true, clientId: true,
-    client: { select: { id: true, name: true, archivedAt: true } },
+    client: { select: { id: true, name: true, nameAr: true, archivedAt: true } },
     company: {
         select: {
             // nameAr: its emails name the office in the reader's language.
@@ -46,7 +46,7 @@ type ClientAccountRead = {
     keptSession: string | null
     companyId: string
     clientId: string
-    client: { id: string; name: string; archivedAt: Date | null }
+    client: { id: string; name: string; nameAr?: string | null; archivedAt: Date | null }
     company: PortalCompany & { name: string; nameAr?: string | null; clientMfaRequired?: boolean }
 }
 
@@ -69,6 +69,8 @@ export function clientAccountUser(account: ClientAccountRead, remember: boolean,
         email: account.email,
         clientId: account.clientId,
         clientName: account.client.name,
+        // For the page's language, as every other name in the area.
+        clientNameAr: account.client.nameAr ?? null,
         companyId: account.companyId,
         companyName: account.company.name,
         language: languageOf(account.language),
@@ -87,6 +89,7 @@ export function clientToken(user: ClientUser): Partial<JWT> {
         role: CLIENT_ACCOUNT_ROLE,
         clientId: user.clientId,
         clientName: user.clientName,
+        clientNameAr: user.clientNameAr,
         companyId: user.companyId,
         companyName: user.companyName,
         language: user.language,
@@ -120,6 +123,7 @@ export async function clientSessionStands(token: JWT, now: Date = new Date()): P
     token.clientMfaRequired = !!account.company.clientMfaRequired
     token.language = languageOf(account.language)
     token.clientName = account.client.name
+    token.clientNameAr = account.client.nameAr ?? null
     token.companyName = account.company.name
     token.checkedAt = now.getTime()
     return true
