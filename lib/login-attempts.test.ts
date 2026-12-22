@@ -14,6 +14,7 @@ import bcrypt from "bcryptjs"
 const db = {
     superAdmins: {} as Record<string, any>,
     users: {} as Record<string, any>,
+    trusted: false,
     failLogin: false,
     limits: {} as Record<string, { count: number; resetAt: Date; run?: string | null }>,
     gate: null as Promise<void> | null,
@@ -100,7 +101,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded
 vi.mock("@/lib/services/mfa.service", () => ({
     MfaService: { verifyStoredCode: async (_secret: string, code: string) => code === "123456" },
 }))
-vi.mock("@/lib/services/trusted-device.service", () => ({ TrustedDeviceService: { isTrusted: async () => false } }))
+vi.mock("@/lib/services/trusted-device.service", () => ({ TrustedDeviceService: { isTrusted: async () => db.trusted } }))
 vi.mock("@/lib/services/audit-log.service", () => ({
     AuditLogService: {
         log: async (action: string) => {
@@ -144,6 +145,7 @@ beforeEach(() => {
     failures.length = 0
     db.limits = {}
     db.gate = null
+    db.trusted = false
     db.failLogin = false
     db.ip = "203.0.113.7"
     db.superAdmins = {
@@ -313,6 +315,22 @@ describe("signing in, a pause after five wrong tries and a lock after ten", () =
         later(15 * 60_000 + 1000)
         await wrong(4)
         expect(db.limits["login:account:sa"].count).toBe(4)
+    })
+})
+
+// What lets it trust the browser right after (PR 581).
+describe("a sign-in that took a two-factor code says when", () => {
+    it("a Super Admin's and a person's, from the app or by email; never one that wasn't asked", async () => {
+        const at = Date.now()
+        Object.assign(db.users.held, { status: "ACTIVE", mfaEnabled: true, mfaSecret: "stored" })
+        for (const who of [{ email, password }, { email: "held@example.test", password }]) {
+            expect((await authorize({ ...who, mfaCode: "123456" })).mfaConfirmedAt, who.email).toBe(at)
+            db.trusted = true
+            expect(await authorize(who), who.email).not.toHaveProperty("mfaConfirmedAt")
+            db.trusted = false
+        }
+        expect((await authorize({ email, password, mfaRecoveryCode: "654321" })).mfaConfirmedAt).toBe(at)
+        expect(await authorize({ email: "colleague@example.test", password })).not.toHaveProperty("mfaConfirmedAt")
     })
 })
 

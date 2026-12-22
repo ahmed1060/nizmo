@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server"
+import { getToken } from "next-auth/jwt"
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { TrustedDeviceService, TRUSTED_DEVICE_COOKIE } from "@/lib/services/trusted-device.service"
@@ -7,12 +9,12 @@ import { TrustedDeviceService, TRUSTED_DEVICE_COOKIE } from "@/lib/services/trus
 // checked. authorize() itself can't set response cookies (it only
 // returns a user object or throws), so issuing the cookie has to happen
 // here, in a normal route handler with a real Response to attach it to.
-export const POST = withStandardHandler(async (req, session) => {
-    const isSuperAdmin = session.user.role === 'SUPER_ADMIN'
-    const token = await TrustedDeviceService.issue(
-        isSuperAdmin ? { superAdminId: session.user.id } : { userId: session.user.id },
-        req.headers.get('user-agent')
-    )
+// That the sign-in took a code, and just now, is checked here too, from the
+// signed session: anyone signed in could trust their browser without one (PR 581).
+export const POST = withStandardHandler(async (req) => {
+    const session = await getToken({ req: req as NextRequest, secret: process.env.NEXTAUTH_SECRET })
+    const token = await TrustedDeviceService.trustAfterCode(session, req.headers.get('user-agent'))
+    if (!token) return ApiResponse.forbidden()
 
     const response = ApiResponse.success({ trusted: true })
     response.cookies.set(TRUSTED_DEVICE_COOKIE, token, {
@@ -23,4 +25,4 @@ export const POST = withStandardHandler(async (req, session) => {
         maxAge: 30 * 24 * 60 * 60,
     })
     return response
-}, { allowEmployeeMobileSetup: true })
+}, { allowEmployeeMobileSetup: true, rateLimit: { maxRequests: 5, windowMs: 120_000, key: "mfa-trust" } })
