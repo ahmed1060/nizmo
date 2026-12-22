@@ -460,6 +460,15 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
         },
     },
+    // One account's own page, from the list.
+    "cash-advances/accounts/[accountId]": {
+        opens: ["cash_accounts.manage"],
+        asks: {
+            "GET /api/cash-advances/accounts": needs("cash_accounts.manage"),
+            "POST /api/cash-advances/accounts": needs("cash_accounts.manage"),
+            "GET /api/realtime/token": ANYONE,
+        },
+    },
     "cash-advances/[userId]": {
         // Someone's cash advance, from Costs; one's own is cash-advances/mine.
         opens: ["cash_advances.view"],

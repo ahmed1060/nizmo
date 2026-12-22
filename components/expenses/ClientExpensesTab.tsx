@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { CircleDashedIcon, PlusIcon, ReceiptIcon } from '@phosphor-icons/react/ssr'
+import {
+    ArrowUUpLeftIcon, CheckCircleIcon, CircleDashedIcon, ClockCounterClockwiseIcon, FileTextIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PlusIcon, ReceiptIcon,
+} from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
@@ -20,7 +22,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
-import { Button, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column } from '@/components/ui'
+import { Button, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
@@ -87,44 +89,60 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const { fees, reload: reloadFees } = useClientFees(keepsFees, companyId, superAdmin)
     const money = moneyIn(locale, t('egp'))
     const refresh = () => { void mutate(); reloadFees() }
-    // Under what it was for, in the table and on a phone's card alike: its details,
-    // then the newest correction with its reason.
+    // Under what it was for, in the table and on a phone's card alike: whose it is, its
+    // details, who recorded it, then the newest correction with its reason.
     const underPurpose = (row: ClientExpenseRow) => <>
+        <div className="ui-item-detail"><bdi>{clientName(row.client, locale)}</bdi></div>
         {row.details && <div className="ui-item-detail">{row.details}</div>}
-        {(row.recordedBy || row.fromSchedule) && <div className="ui-item-detail"><span>{row.recordedBy
-            ? fill(t('advances_recorded_by'), { name: <bdi>{personName(row.recordedBy, locale)}</bdi> })
-            : t('client_fee_system')}</span></div>}
+        {row.fromSchedule && <div className="ui-item-detail">{t('client_fee_badge')}</div>}
+        {row.recordedBy && <div className="ui-item-detail"><span>{fill(t('advances_recorded_by'), { name: <bdi>{personName(row.recordedBy, locale)}</bdi> })}</span></div>}
         {row.lastCorrection && <div className="ui-item-detail">
             {correctionLine(row.lastCorrection, t, money)} <bdi>{row.lastCorrection.reason}</bdi>
         </div>}
     </>
+    const plain = (amount: string) => Number(amount).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const charged = (row: ClientExpenseRow) => <span className="ui-nowrap">{money(Number(row.amount) + Number(row.fee))}</span>
+    const state = (row: ClientExpenseRow) => <StatusBadge tone={row.collectedAt ? 'good' : row.issuedAt ? 'progress' : row.approvedAt ? 'good' : 'waiting'}>
+        {t(row.collectedAt ? 'charges_status_collected' : row.issuedAt ? 'client_expense_issued' : row.approvedAt ? 'client_expense_posted' : 'client_expense_pending')}
+    </StatusBadge>
+    // Approving is the one button on a row; the rest are in its menu, so every row fits.
+    const menu = (row: ClientExpenseRow): MenuItem[] => {
+        const statement = row.statement
+        const receipt = row.receiptUrl
+        return [
+            ...(statement ? [{ key: 'statement', icon: FileTextIcon, label: t('client_expense_on_statement').replace('{n}', statement.number.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')),
+                href: `/dashboard/clients/${encodeURIComponent(row.client.id)}/statement?${new URLSearchParams({ issued: statement.id })}` }] : []),
+            ...(receipt ? [{ key: 'receipt', icon: PaperclipIcon, label: t('expenses_receipt'), onSelect: () => { window.open(receipt, '_blank', 'noopener,noreferrer') } }] : []),
+            ...(row.mayEdit ? [{ key: 'edit', icon: PencilSimpleIcon, label: t('edit'), onSelect: () => setForm(row) }] : []),
+            ...(row.mayCorrect ? [{ key: 'correct', icon: NotePencilIcon, label: t('client_expense_correct'), onSelect: () => setDecision({ row, command: 'correct' }) }] : []),
+            ...(row.mayCollect ? [{ key: 'collect', icon: row.collectedAt ? ArrowUUpLeftIcon : CheckCircleIcon, label: t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected'),
+                onSelect: () => setDecision({ row, command: row.collectedAt ? 'uncollect' : 'collect' }) }] : []),
+            ...(row.maySeeHistory ? [{ key: 'history', icon: ClockCounterClockwiseIcon, label: t('history'), onSelect: () => setHistory(row) }] : []),
+        ]
+    }
+    const actions = (row: ClientExpenseRow) => {
+        const items = menu(row)
+        if (!row.mayApprove && !items.length) return null
+        return <div className="ui-row-actions">
+            {row.mayApprove && <Button size="sm" onClick={() => setDecision({ row, command: 'approve' })}>{t('client_fee_approve')}<span className="ui-visually-hidden"> {row.purpose}</span></Button>}
+            {items.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', row.purpose)} tooltip={t('ui_more_actions')} items={items} />}
+        </div>
+    }
     const columns: Column<ClientExpenseRow>[] = [
-        { key: 'date', header: t('expenses_date'), cell: row => dayLabel(row.spentOn, locale) },
+        { key: 'date', header: t('expenses_date'), cell: row => <span className="ui-nowrap">{dayLabel(row.spentOn, locale)}</span> },
         { key: 'purpose', header: t('expenses_purpose'), cell: row => <>
             <ItemTitle title={<bdi>{row.purpose}</bdi>} />
             {underPurpose(row)}
-            {row.fromSchedule && <StatusBadge tone="neutral">{t('client_fee_badge')}</StatusBadge>}
         </> },
-        { key: 'client', header: t('statement_client'), cell: row => <bdi>{clientName(row.client, locale)}</bdi> },
-        { key: 'amount', header: t('client_expense_col_expense'), cell: row => row.fromSchedule ? '—' : money(Number(row.amount)) },
-        { key: 'fee', header: t('client_expense_col_fee'), cell: row => money(Number(row.fee)) },
-        { key: 'total', header: t('client_expense_charged'), cell: row => money(Number(row.amount) + Number(row.fee)) },
-        { key: 'state', header: t('status'), cell: row => <StatusBadge tone={row.collectedAt ? 'good' : row.issuedAt ? 'progress' : row.approvedAt ? 'good' : 'waiting'}>
-            {t(row.collectedAt ? 'charges_status_collected' : row.issuedAt ? 'client_expense_issued' : row.approvedAt ? 'client_expense_posted' : 'client_expense_pending')}
-        </StatusBadge> },
-        { key: 'actions', header: t('audit_actions'), cell: row => <div className="ui-card-actions">
-            {row.statement && <Link href={`/dashboard/clients/${encodeURIComponent(row.client.id)}/statement?${new URLSearchParams({ issued: row.statement.id })}`}>
-                {t('client_expense_on_statement').replace('{n}', row.statement.number.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))}
-            </Link>}
-            {row.receiptUrl && <a href={row.receiptUrl} target="_blank" rel="noreferrer">{t('expenses_receipt')}</a>}
-            {row.mayEdit && <Button size="sm" onClick={() => setForm(row)}>{t('edit')}</Button>}
-            {row.mayApprove && <Button size="sm" variant="primary" onClick={() => setDecision({ row, command: 'approve' })}>{t('client_expense_approve')}</Button>}
-            {row.mayCorrect && <Button size="sm" onClick={() => setDecision({ row, command: 'correct' })}>{t('client_expense_correct')}</Button>}
-            {row.mayCollect && <Button size="sm" onClick={() => setDecision({ row, command: row.collectedAt ? 'uncollect' : 'collect' })}>
-                {t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected')}
-            </Button>}
-            {row.maySeeHistory && <Button size="sm" onClick={() => setHistory(row)}>{t('history')}</Button>}
-        </div> },
+        { key: 'total', header: t('client_expense_charged'), cell: row => <>
+            {charged(row)}
+            {row.fromSchedule ? <div className="ui-item-detail">{t('client_expense_fee_only')}</div> : <>
+                <div className="ui-item-detail ui-nowrap">{t('client_expense_part_expense').replace('{amount}', plain(row.amount))}</div>
+                <div className="ui-item-detail ui-nowrap">{t('client_expense_part_fee').replace('{amount}', plain(row.fee))}</div>
+            </>}
+        </> },
+        { key: 'state', header: t('status'), cell: state },
+        { key: 'actions', header: t('audit_actions'), hideHeader: true, align: 'end', cell: actions },
     ]
 
     return <Page>
@@ -162,12 +180,17 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                         : list.rows.length
                             ? <DataList caption={t('client_expenses_title')} rows={list.rows} rowKey={row => row.id} columns={columns}
                                 tone={row => row.id === expenseId ? 'selected' : undefined}
-                                card={row => <ListCard title={<bdi>{row.purpose}</bdi>} note={<>
-                                    {underPurpose(row)}
-                                    {columns.filter(column => column.key !== 'purpose' && column.key !== 'actions').map(column => (
-                                        <div key={column.key}><span className="ui-hint">{column.header} </span>{column.cell(row)}</div>
-                                    ))}
-                                </>} foot={columns.at(-1)?.cell(row)} />} />
+                                card={row => <ListCard title={<bdi>{row.purpose}</bdi>} status={state(row)} note={<>
+                                    <div>{underPurpose(row)}</div>
+                                    <div className="ui-list-card-top">
+                                        <div>
+                                            {charged(row)}
+                                            <div className="ui-item-detail">{row.fromSchedule ? t('client_expense_fee_only')
+                                                : t('client_expense_parts').replace('{expense}', plain(row.amount)).replace('{fee}', plain(row.fee))}</div>
+                                        </div>
+                                        <span className="ui-hint ui-nowrap">{dayLabel(row.spentOn, locale)}</span>
+                                    </div>
+                                </>} foot={actions(row)} />} />
                             : filtered
                                 ? <EmptyState icon={ReceiptIcon} title={t('client_expenses_none_found')} action={<Button variant="quiet" onClick={reset}>{t('ui_reset_filters')}</Button>} />
                                 : <EmptyState icon={ReceiptIcon} title={t('client_expenses_empty')} />}

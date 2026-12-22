@@ -4563,6 +4563,43 @@ a.ui-row:focus-visible {
   color: var(--problem-text);
 }
 
+/* A cash account's balance on its own page, with what's done to it at the
+   end; under it, the main one first, on a phone (LATER_CHANGES_PLAN.md §7.48). */
+.ui-account-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.ui-account-summary p {
+  margin: 0;
+}
+.ui-account-balance {
+  font-size: var(--text-3xl);
+  line-height: var(--leading-3xl);
+  font-weight: 600;
+}
+.ui-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row-reverse;
+  gap: var(--space-2);
+}
+@media (max-width: 767px) {
+  .ui-account-actions {
+    flex-direction: row;
+    inline-size: 100%;
+  }
+  .ui-account-actions > * {
+    flex: 1 1 auto;
+  }
+  .ui-account-actions > :first-child {
+    flex-basis: 100%;
+  }
+}
+
 /* An item's actions at the end of its row: a button and its row menu. */
 .ui-row-actions {
   display: inline-flex;

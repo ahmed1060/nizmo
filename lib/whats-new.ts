@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "Client expenses and Cash accounts have a clearer layout. Each client expense shows its total with the expense and fee under it, and everything except Approve is in the row's menu. Cash accounts are listed with their balance and last movement, and each opens on its own page, with its movements and the balance after each one.",
+        ar: "أصبحت مصروفات العملاء والحسابات النقدية أوضح. يظهر إجمالي كل مصروف وتحته المصروف والأتعاب، وكل الإجراءات عدا الاعتماد في قائمة الصف. وتُعرض الحسابات النقدية بأرصدتها وآخر حركة لكل منها، ويُفتح كل حساب في صفحة خاصة به حركاتُه والرصيد بعد كل حركة.",
+    },
+    {
+        on: "2026-12-22",
         en: "The client portal reads better: a client's Arabic name on Arabic pages, titles in line with their dates, a clear note in a section with no records yet, and a way back from Security settings. A client's issued statements now fit their table, with a count.",
         ar: "تحسينات على بوابة العملاء: اسم العميل بالعربية في الصفحات العربية، والعناوين بمحاذاة تواريخها، وتوضيح في كل قسم لا يضم سجلات بعد، ورابط للرجوع من إعدادات الأمان. وأصبح جدول الكشوف الصادرة للعميل يتسع لكل أعمدته، مع عدد الكشوف.",
     },

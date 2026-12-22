@@ -110,6 +110,12 @@ describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
         expect(ledger.movements.map(row => [row.kind, Number(row.balanceAfter)])).toEqual([
             ["REVERSAL", 200], ["CUSTODY", -100], ["OPENING", 200],
         ])
+        // The list says each account's newest movement, without asking for its history.
+        const { accounts: listed, movements } = await accounts.read(manager.user, "one", null, page)
+        expect(movements).toEqual([])
+        expect(listed.find(row => row.id === account.id)?.last).toMatchObject({ kind: "REVERSAL" })
+        // Its own page, for an account of another company or one that's gone.
+        await expect(accounts.read(manager.user, "one", "not-an-account", page)).rejects.toThrow("CASH_ACCOUNT_NOT_FOUND")
         await expect(custody.confirm(actor("receiver", {}), first.entry.id)).rejects.toThrow("CASH_ADVANCE_NOT_FOUND")
     })
 
