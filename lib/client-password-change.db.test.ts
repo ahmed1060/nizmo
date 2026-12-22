@@ -147,6 +147,22 @@ describe.skipIf(!ADMIN_URL)("Change password for a client's person, in Postgres"
         expect(await stands({ sub: p.id, sid: "sid-b", sessionVersion: 2 } as any)).toBe(false)
     })
 
+    it("a forgotten password reset leaves no browser trusted, keeps no session, and tells them, or does none of it (PR 578)", async () => {
+        const { resetClientPassword } = await import("@/lib/client-password-reset")
+        const p = await person(2)
+        await db.query(`UPDATE "ClientAccount" SET "keptSession" = '2:sid-a' WHERE id = $1`, [p.id])
+        await db.query(`INSERT INTO "TrustedDevice"(id, "clientAccountId", "tokenHash", "expiresAt") VALUES ($1, $2, $1, now() + interval '30 days')`, [`td-${p.id}`, p.id])
+        const told = async (id: string) => (await db.query('SELECT "messageKey" FROM "Notification" WHERE "clientAccountId" = $1', [id])).rows
+        expect(await resetClientPassword({ ...p, clientId: "noor" }, NEW)).toBe(true)
+        expect(bcrypt.compareSync(NEW, (await row(p.id)).password)).toBe(true)
+        expect(await stands({ sub: p.id, sid: "sid-a", sessionVersion: 2 } as any)).toBe(false)
+        expect((await db.query('SELECT count(*)::int AS n FROM "TrustedDevice" WHERE "clientAccountId" = $1 AND "revokedAt" IS NULL', [p.id])).rows).toEqual([{ n: 0 }])
+        expect(await told(p.id)).toEqual([{ messageKey: "notice_portal_security_password" }])
+        const invited = await person(0, null)
+        expect(await resetClientPassword({ ...invited, clientId: "noor" }, NEW)).toBe(false)
+        expect(await told(invited.id)).toEqual([])
+    })
+
     it("is in the audit log under the client, naming the person, by none of the company's people", async () => {
         const p = await person()
         await change(p.id, { sid: "sid-a", sessionVersion: 0 }, sent(CURRENT))

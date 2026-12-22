@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import bcrypt from "bcryptjs"
 
+vi.mock("next/server", async importOriginal => ({ ...(await importOriginal<typeof import("next/server")>()), after: (run: () => Promise<void>) => { db.later.push(run) } }))
+vi.mock("@/lib/page-brand-colour", () => ({ defaultBrandColour: async () => null }))
+vi.mock("@/lib/email", () => ({ sendOfficeEmail: async (mail: any) => { db.mails.push(mail); return "SENT" } }))
+
 /**
  * Forgot your password for one of a client's people (CLIENT_PORTAL_PLAN.md
  * §5.3, §12 step 7c; PR 333), through the two routes the sign-in page's
@@ -16,6 +20,10 @@ const db = {
     issued: [] as { email: string; purpose: string; owner: unknown }[],
     codes: {} as Record<string, string>,
     cleared: [] as string[],
+    later: [] as (() => Promise<void>)[],
+    mails: [] as { to: { address: string }; subject: string }[],
+    notices: [] as any[],
+    untrusted: [] as string[],
     audits: [] as { action: string; entityType: string; entityId: string; options: any }[],
     accountReads: 0,
     // Run once the account has been read: what changes between finding it and saving.
@@ -24,6 +32,7 @@ const db = {
 const account = (over: Account = {}): Account => ({
     id: "acct-1", companyId: "co-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example",
     password: bcrypt.hashSync("Old-password-1x", 4), activatedAt: new Date("2026-11-01"), sessionVersion: 3,
+    language: "en", company: { name: "An Office", nameAr: null },
     ...over,
 })
 
@@ -34,6 +43,9 @@ function picked(row: any, select: any): any {
 
 vi.mock("@/lib/prisma", () => ({
     prisma: {
+        async $transaction(run: any) { return run(this) },
+        trustedDevice: { updateMany: async ({ where }: any) => { db.untrusted.push(where.clientAccountId) } },
+        notification: { create: async ({ data }: any) => { db.notices.push(data) } },
         superAdmin: { findUnique: async () => null, update: async () => ({}) },
         user: {
             findUnique: async ({ where }: any) => Object.values(db.users).find((u: any) => u.email === where.email) ?? null,
@@ -92,6 +104,10 @@ beforeEach(() => {
     db.codes = {}
     db.cleared = []
     db.audits = []
+    db.later = []
+    db.mails = []
+    db.notices = []
+    db.untrusted = []
     db.accountReads = 0
     db.afterRead = null
 })
@@ -142,6 +158,17 @@ describe("a new password with the code", () => {
         expect(db.audits[0].options.details).toEqual({ person: "Maha Adel", email: "maha@client.example" })
         expect(db.audits[0].options.userId ?? null).toBeNull()
         expect(db.audits[0].options.superAdminId ?? null).toBeNull()
+    })
+
+    it("tells them in the portal and by email, and leaves no browser trusted, as changing it in the portal does (PR 578)", async () => {
+        await call(request, { email: "maha@client.example" })
+        await call(confirm, { email: "maha@client.example", code: "000000", newPassword: NEW })
+        expect([db.notices, db.untrusted, db.later]).toEqual([[], [], []])
+        await call(confirm, { email: "maha@client.example", code: "123456", newPassword: NEW })
+        expect(db.untrusted).toEqual(["acct-1"])
+        expect(db.notices).toEqual([expect.objectContaining({ clientAccountId: "acct-1", type: "CLIENT_PORTAL_SECURITY", messageKey: "notice_portal_security_password" })])
+        for (const run of db.later) await run()
+        expect(db.mails).toEqual([expect.objectContaining({ to: { name: "Maha Adel", address: "maha@client.example" }, subject: "Your password has been changed." })])
     })
 
     it("a wrong code changes nothing", async () => {
@@ -201,7 +228,7 @@ describe("a new password with the code", () => {
 })
 
 describe("the save itself", () => {
-    const found = { id: "acct-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example", activatedAt: new Date("2026-11-01"), password: null }
+    const found = { id: "acct-1", clientId: "client-1", name: "Maha Adel", email: "maha@client.example", activatedAt: new Date("2026-11-01") }
 
     it("holds to an account still active, in case it changed after it was found: nothing set, nothing written", async () => {
         const { resetClientPassword } = await import("./client-password-reset")
