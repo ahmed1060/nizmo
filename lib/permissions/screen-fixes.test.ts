@@ -120,7 +120,7 @@ describe("record screens offer only what the server allows", () => {
     it("on a client's page, says when its sections didn't load, rather than showing none and starting a first one", () => {
         const CLIENT = source("app/(dashboard)/dashboard/clients/[id]/page.tsx")
         expect(CLIENT).toContain("const sectionsFailed = seesRecords && !sectionsBody")
-        expect(CLIENT).toContain(": seesRecords && !sectionsFailed && can('records.contribute') && <Button")
+        expect(CLIENT).toContain("{seesRecords && !sectionsFailed && can('records.contribute') && <Button")
         expect(CLIENT).toContain("{sectionsFailed && (")
         expect(CLIENT).toContain("title={t('records_load_failed')} action={<Button onClick={() => { void reloadSections() }}>{t('try_again')}</Button>}")
         expect(CLIENT).toContain("{seesRecords && !sectionsFailed && (")

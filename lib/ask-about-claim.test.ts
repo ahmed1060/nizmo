@@ -177,7 +177,7 @@ describe("what the dialog opens with", () => {
 
     it("a claim's button says which claim, with the name the page gives its item; the header's says none", () => {
         const home = source("components/portal/PortalHome.tsx")
-        expect(home).toContain("<PortalClaims items={position.items} totals={totals} onAsk={reachable ? open : undefined} />")
+        expect(home).toContain("<PortalClaims items={position.items} totals={totals} onAsk={reachable ? open : undefined} askDisabled={readOnly} />")
         expect(home).toMatch(/onClick=\{\(\) => open\(null\)\}/)
         expect(home).toMatch(/\{\.\.\.askingOf\(t, locale, messages, \{ person, client, asOf \}, about\)\}/)
         const claims = source("components/portal/PortalClaims.tsx")
@@ -189,7 +189,7 @@ describe("what the dialog opens with", () => {
 
     it("keeps what it was opened from while it closes, so its words don't change as it goes", () => {
         const home = source("components/portal/PortalHome.tsx")
-        expect(home).toMatch(/const open = \(from: ClaimAsked \| null\) => \{\s*setAbout\(from\)\s*setContacting\(true\)\s*\}/)
+        expect(home).toMatch(/const open = \(from: ClaimAsked \| null\) => \{\s*if \(readOnly\) return\s*setAbout\(from\)\s*setContacting\(true\)\s*\}/)
         expect(home).toMatch(/onClose=\{\(\) => setContacting\(false\)\}/)
     })
 })

@@ -12,6 +12,7 @@ import LocationsList from '@/components/locations/LocationsList'
 import ChargesList from '@/components/charges/ChargesList'
 import TaxPosition from '@/components/tax/TaxPosition'
 import { AccountantCard } from '@/components/tax/ResponsibleAccountant'
+import { OpenClientPortalPreview } from '@/components/portal/OpenClientPortalPreview'
 import ClientPeople from '@/components/client-accounts/ClientPeople'
 import RecordsList from '@/components/records/RecordsList'
 import SectionsCard from '@/components/records/SectionsCard'
@@ -37,6 +38,7 @@ type Client = {
     locations: { id: string; name: string; latitude: number | null; longitude: number | null }[]
     /** Archived, as it had tasks or records when it was deleted (CLIENTS_PLAN.md §4.3). */
     archivedAt?: string | null
+    previewAvailable?: boolean
 }
 
 /**
@@ -67,6 +69,7 @@ export default function ClientPage() {
     const features = useFeatures()
     const seesTax = features.has('TAX_POSITION') && can('tax.view')
     // Its people who sign in to the client portal, for whoever may manage them (PR 326).
+    const canPreview = can('client_portal.preview')
     const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')
     const [adding, setAdding] = useState(false)
     const [addingLocation, setAddingLocation] = useState(false)
@@ -166,7 +169,10 @@ export default function ClientPage() {
                 // Archived, it takes nothing new (CLIENTS_PLAN.md §4.3): Restore, for whoever may delete, as it undoes archiving.
                 action={archived
                     ? can('clients.delete') && <Button variant="primary" icon={ArrowCounterClockwiseIcon} busy={restoring} onClick={() => { void restore() }}>{t('clients_restore')}</Button>
-                    : seesRecords && !sectionsFailed && can('records.contribute') && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('records_add')}</Button>}
+                    : <>
+                        {canPreview && client?.previewAvailable && <OpenClientPortalPreview clientId={id} />}
+                        {seesRecords && !sectionsFailed && can('records.contribute') && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('records_add')}</Button>}
+                    </>}
             />
 
             {client && (

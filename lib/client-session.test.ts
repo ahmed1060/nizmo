@@ -12,7 +12,7 @@ import { withGrants } from "./permissions/test-actors"
  * tests make one by hand.
  */
 
-const state = { session: null as any, logged: [] as any[], audits: [] as any[] }
+const state = { session: null as any, logged: [] as any[], audits: [] as any[], preview: null as any }
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/prisma", () => ({ prisma: { auditLog: { create: async (a: any) => { state.audits.push(a.data); return {} } } } }))
@@ -21,6 +21,10 @@ vi.mock("@/lib/services/audit-log.service", () => ({
         logSystemError: async (a: any) => { state.logged.push(a); return "REF1" },
         friendlyErrorMessage: (ref: string) => `Something went wrong (${ref}).`,
     },
+}))
+
+vi.mock("@/lib/services/client-portal-preview.service", () => ({
+    readClientPortalPreview: async () => state.preview,
 }))
 
 const CLIENT = { id: "acct-1", role: "CLIENT_ACCOUNT", clientId: "client-1", companyId: "c1" }
@@ -64,6 +68,13 @@ describe("where the proxy sends a signed-in browser", () => {
             for (const p of ["/portal", "/portal/statement"]) expect(proxyRedirect(token, p), p).toBe("/dashboard")
             for (const p of ["/dashboard", "/dashboard/clients", "/privacy"]) expect(proxyRedirect(token, p), p).toBeNull()
         }
+    })
+
+    it("lets a staff preview reach the read-only portal pages and keeps account pages client-only", async () => {
+        const { proxyRedirect } = await import("./client-session")
+        const token = { sub: PERSON.id, role: PERSON.role, clientPortalPreview: { auditId: "start", clientId: "client-1", companyId: "c1", startedAt: Date.now() } }
+        for (const path of ["/portal", "/portal/statement", "/portal/documents", "/portal/statements", "/portal/statements/one"]) expect(proxyRedirect(token, path)).toBeNull()
+        for (const path of ["/portal/password", "/portal/notification-preferences", "/portal/security"]) expect(proxyRedirect(token, path)).toBe("/dashboard")
     })
 
     it("no one signed in, or a session the server ended: nothing here, as before", async () => {
@@ -118,6 +129,27 @@ describe("the routes", () => {
             state.session = { user }
             const res = await route(new Request("https://nizmo.test/api/portal/tax-position"))
             expect(res.status, user.role).toBe(403)
+        }
+    })
+
+    it("passes a verified preview separately from the staff identity and refuses writes", async () => {
+        const { withStandardHandler } = await import("@/lib/api-utils")
+        const { NextResponse } = await import("next/server")
+        const result = vi.fn(async (_req, { user, portalPreview }) => NextResponse.json({ id: user.id, clientId: portalPreview?.clientId }))
+        const read = withStandardHandler(result, { clientArea: true, portalPreviewRead: true })
+        const ordinary = withStandardHandler(result, { clientArea: true })
+        const url = "https://nizmo.test/api/portal/notifications"
+        state.session = { user: PERSON }
+        state.preview = null
+        expect((await read(new Request(url))).status).toBe(403)
+        state.preview = { clientId: "client-1", companyId: "c1" }
+        try {
+            expect(await (await read(new Request(url))).json()).toEqual({ id: PERSON.id, clientId: "client-1" })
+            expect((await read(new Request(url, { method: "PATCH" }))).status).toBe(403)
+            expect((await ordinary(new Request(url))).status).toBe(403)
+            expect(result).toHaveBeenCalledTimes(1)
+        } finally {
+            state.preview = null
         }
     })
 

@@ -269,6 +269,10 @@ describe("the roles migration seeds the built-in grants", () => {
             expect(documents).toContain(`SELECT "roleId", 'records.share', 'COMPANY'`)
             expect(documents).toContain(`WHERE "permission" = 'records.edit'`)
             if (rows.some(row => row.permission === "records.edit")) rows.push({ permission: "records.share", scope: "COMPANY" })
+            const preview = readFileSync("prisma/migrations/20270408000000_client_portal_preview/migration.sql", "utf8")
+            expect(preview).toContain(`SELECT "roleId", 'client_portal.preview', 'COMPANY'`)
+            expect(preview).toContain(`WHERE "permission" = 'client_accounts.view'`)
+            if (rows.some(row => row.permission === "client_accounts.view")) rows.push({ permission: "client_portal.preview", scope: "COMPANY" })
             expect(grantsFromRows(rows), role).toEqual(now)
         }
     })

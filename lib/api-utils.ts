@@ -51,6 +51,8 @@ type HandlerOptions = {
      * session, and only that. Every other route refuses one.
      */
     clientArea?: true
+    /** This client route also takes a verified staff preview for GET and HEAD. */
+    portalPreviewRead?: true
 }
 
 /**
@@ -205,8 +207,14 @@ export function withStandardHandler(
             // routes alone, and they take nothing else (CLIENT_PORTAL_PLAN.md
             // §5.3, §12 step 7a): checked before anything else runs, the
             // heartbeat included.
-            if (isClientAccount(session.user as any) !== !!options.clientArea) {
-                return ApiResponse.forbidden()
+            let portalPreview: import("./services/client-portal-preview.service").PortalPreviewScope | null = null
+            if (isClientAccount(session.user) !== !!options.clientArea) {
+                if (!options.clientArea || !options.portalPreviewRead || (req.method !== "GET" && req.method !== "HEAD")) {
+                    return ApiResponse.forbidden()
+                }
+                const { readClientPortalPreview } = await import("./services/client-portal-preview.service")
+                portalPreview = await readClientPortalPreview(session.user)
+                if (!portalPreview) return ApiResponse.forbidden()
             }
 
             // Rate Limiting
@@ -367,7 +375,7 @@ export function withStandardHandler(
                 ? { ...context, params: await context.params }
                 : context
 
-            const response = await handler(req, session, body, resolvedContext)
+            const response = await handler(req, portalPreview ? { ...session, portalPreview } : session, body, resolvedContext)
 
             // Audit Logging (only if successful and configured)
             if (options.audit && response.ok) {

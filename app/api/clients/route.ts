@@ -5,6 +5,7 @@ import { createClientSchema, updateClientSchema } from "@/lib/validations/client
 import { ClientService } from "@/lib/services/client.service"
 import { can } from "@/lib/permissions/can"
 import { sessionHasModule } from "@/lib/features/require"
+import { clientPortalPreviewAvailable } from "@/lib/services/client-portal-preview.service"
 import { taxFiguresOld } from "@/lib/services/tax-claim.service"
 
 // Each client's HQ (CLIENTS_PLAN.md §2.2), for its details and its form.
@@ -29,7 +30,8 @@ export const GET = withStandardHandler(async (req, session) => {
         const client = await prisma.client.findUnique({ where: { id: clientId }, include: { locations: HQ } })
         if (!client) return ApiResponse.notFound("Client not found")
         if (!can(session.user, "clients.view", { companyId: client.companyId })) return ApiResponse.forbidden()
-        return ApiResponse.success(client)
+        const previewAvailable = await clientPortalPreviewAvailable(session.user, client.id)
+        return ApiResponse.success(previewAvailable ? { ...client, previewAvailable } : client)
     }
 
     let companyId: string | undefined

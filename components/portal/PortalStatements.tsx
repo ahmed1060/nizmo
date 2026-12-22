@@ -13,12 +13,13 @@ import type { PortalAccountant } from '@/lib/client-accountant'
 import type { ClientMessages } from '@/lib/client-message-template'
 import { statementPeriodLabel, type IssuedStatementRow, type Statement, type StatementView } from '@/lib/client-statement'
 
-export function PortalStatements({ rows, client, person, accountant, messages }: {
+export function PortalStatements({ rows, client, person, accountant, messages, readOnly = false }: {
     rows: IssuedStatementRow[]
     client: string
     person: string
     accountant: PortalAccountant
     messages: ClientMessages
+    readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
     const [contact, setContact] = useState(false)
@@ -49,7 +50,7 @@ export function PortalStatements({ rows, client, person, accountant, messages }:
     return (
         <Page>
             <PageHeader overline={client} title={t('portal_statements')} subtitle={t('portal_statements_intro')}
-                action={reachable && <Button variant="primary" icon={ChatIcon} aria-haspopup="dialog" onClick={() => setContact(true)}>{t('portal_contact_accountant')}</Button>} />
+                action={reachable && <Button variant="primary" icon={ChatIcon} disabled={readOnly} aria-haspopup="dialog" onClick={() => setContact(true)}>{t('portal_contact_accountant')}</Button>} />
             <Card title={heading} subtitle={number(rows.length)}>
                 <DataList caption={heading} columns={columns} rows={rows} rowKey={row => row.id} card={row => (
                     <ListCard title={t('portal_statement_number').replace('{n}', number(row.number))}
@@ -60,7 +61,7 @@ export function PortalStatements({ rows, client, person, accountant, messages }:
                         foot={actions(row)} />
                 )} />
             </Card>
-            {reachable && <ContactWhatsApp open={contact} onClose={() => setContact(false)} accountant={reachable} client={client}
+            {reachable && !readOnly && <ContactWhatsApp open={contact} onClose={() => setContact(false)} accountant={reachable} client={client}
                 {...askingOf(t, locale, messages, { person, client, asOf: null }, null)} />}
         </Page>
     )

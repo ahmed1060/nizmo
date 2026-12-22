@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/Blocks';
 interface LanguageContextType {
     locale: Locale;
     /** Pick a language. A no-op when it is already the current one. */
-    setLanguage: (next: Locale) => void;
+    setLanguage: (next: Locale, localOnly?: boolean) => void;
     toggleLanguage: () => void;
     /** True while a switch is in flight — the dictionary for the target locale
      *  may still be loading, and the provider is holding a full-page overlay
@@ -77,7 +77,7 @@ export function LanguageProvider({ children, initialLocale, initialDict }: { chi
     // Takes the locale to move to rather than flipping, because the control
     // that calls it is a two-option picker: clicking the half you are already
     // on should do nothing, not swap you to the other one.
-    const setLanguage = async (newLocale: Locale) => {
+    const setLanguage = async (newLocale: Locale, localOnly = false) => {
         if (newLocale === locale || isChangingLocale) return;
         setIsChangingLocale(true);
 
@@ -105,7 +105,7 @@ export function LanguageProvider({ children, initialLocale, initialDict }: { chi
             // keeps theirs through the client's area's own route, as every
             // other route refuses their session (CLIENT_PORTAL_PLAN.md §5.2,
             // §5.3; PR 334).
-            if (status === 'authenticated') {
+            if (status === 'authenticated' && !localOnly) {
                 const saveTo = isClientAccount(session?.user) ? '/api/portal/language' : '/api/user/language';
                 Promise.all([
                     fetch(saveTo, {

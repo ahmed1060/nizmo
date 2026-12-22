@@ -13,13 +13,14 @@ import { documentSectionAnchor, type PortalDocumentSection } from '@/lib/portal-
 import type { PortalAccountant } from '@/lib/client-accountant'
 import type { ClientMessages } from '@/lib/client-message-template'
 
-export function PortalDocuments({ sections, focusSection, client, person, accountant, messages }: {
+export function PortalDocuments({ sections, focusSection, client, person, accountant, messages, readOnly = false }: {
     sections: PortalDocumentSection[]
     focusSection?: string
     client: string
     person: string
     accountant: PortalAccountant
     messages: ClientMessages
+    readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
     const [contact, setContact] = useState(false)
@@ -35,7 +36,7 @@ export function PortalDocuments({ sections, focusSection, client, person, accoun
         <Page>
             <PageHeader overline={client} title={t('portal_documents')}
                 subtitle={accountantName && t('portal_documents_accountant').replace('{name}', () => accountantName)}
-                action={reachable && <Button variant="primary" icon={ChatIcon} aria-haspopup="dialog" onClick={() => setContact(true)}>{t('portal_contact_accountant')}</Button>} />
+                action={reachable && <Button variant="primary" icon={ChatIcon} disabled={readOnly} aria-haspopup="dialog" onClick={() => setContact(true)}>{t('portal_contact_accountant')}</Button>} />
             {sections.length === 0 && <Card><EmptyState icon={FolderIcon} title={t('portal_documents_empty')} /></Card>}
             {sections.map(section => (
                 <div id={documentSectionAnchor(section.id)} key={section.id} className="ui-portal-document-section">
@@ -65,7 +66,7 @@ export function PortalDocuments({ sections, focusSection, client, person, accoun
                     </Card>
                 </div>
             ))}
-            {reachable && <ContactWhatsApp open={contact} onClose={() => setContact(false)} accountant={reachable} client={client}
+            {reachable && !readOnly && <ContactWhatsApp open={contact} onClose={() => setContact(false)} accountant={reachable} client={client}
                 {...askingOf(t, locale, messages, { person, client, asOf: null }, null)} />}
         </Page>
     )

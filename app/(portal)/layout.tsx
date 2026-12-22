@@ -1,12 +1,12 @@
-import { getServerSession } from "next-auth"
 import DashboardErrorBoundary from "@/components/DashboardErrorBoundary"
 import { PortalTabs } from "@/components/portal/PortalTabs"
 import { statementsEnabled } from "@/lib/services/client-statement.service"
 import { prisma } from "@/lib/prisma"
 import { PortalTopBar } from "@/components/portal/PortalTopBar"
-import { authOptions } from "@/lib/auth"
 import { brandStyleSheet } from "@/lib/brand-colour"
-import { portalFrame } from "@/lib/client-portal-frame"
+import { portalCompanyFrame, portalFrame } from "@/lib/client-portal-frame"
+import { readPortalPageViewer, readPortalSession } from "@/lib/portal-page-viewer"
+import { ClientPortalPreviewNote } from "@/components/portal/ClientPortalPreviewNote"
 
 export const dynamic = 'force-dynamic'
 
@@ -20,11 +20,12 @@ export const dynamic = 'force-dynamic'
  * sends on anyone else who gets here, so they're drawn no top bar.
  */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-    const session = await getServerSession(authOptions)
+    const session = await readPortalSession()
     const viewer = session?.user
-    const frame = await portalFrame(viewer)
-
-    const showTabs = frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId)
+    const portalViewer = await readPortalPageViewer()
+    const preview = portalViewer?.previewId ? portalViewer : null
+    const frame = preview ? await portalCompanyFrame(preview.companyId) : await portalFrame(viewer)
+    const showTabs = preview || (frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId))
 
     return (
         <>
@@ -35,11 +36,15 @@ export default async function PortalLayout({ children }: { children: React.React
             {frame?.brand && <style id="company-brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(frame.brand) }} />}
             <div className="ui-portal">
                 {frame && viewer && (
-                    <PortalTopBar notificationAccountId={showTabs ? viewer.id : undefined} company={frame.company} person={{ name: viewer.name ?? '', client: viewer.clientName ?? '' }} />
+                    <PortalTopBar notificationAccountId={preview ? `preview:${preview.clientId}:${preview.previewUntil}` : showTabs ? viewer.id : undefined}
+                        preview={!!preview} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '' }} />
                 )}
                 {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>
-                    <main id="main-content" className="ui-portal-page">{children}</main>
+                    <main id="main-content" className="ui-portal-page">
+                        {preview && <ClientPortalPreviewNote key={preview.previewId} previewId={preview.previewId} clientId={preview.clientId} clientName={preview.clientName} until={preview.previewUntil} />}
+                        {children}
+                    </main>
                 </DashboardErrorBoundary>
             </div>
         </>

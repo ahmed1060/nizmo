@@ -22,11 +22,12 @@ import type { TranslationKey } from '@/lib/translations'
  * Both are drawn and the page's width shows one, as a DataList does; which
  * items are open is one choice for both.
  */
-export function PortalClaims({ items, totals, onAsk }: {
+export function PortalClaims({ items, totals, onAsk, askDisabled = false }: {
     items: ItemGroup[]
     totals: PortalTaxPosition['totals']
     /** Where Contact the accountant is there: what a claim's Ask about this claim opens. */
     onAsk?: (asked: ClaimAsked) => void
+    askDisabled?: boolean
 }) {
     const { t, locale } = useLanguage()
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
@@ -58,6 +59,7 @@ export function PortalClaims({ items, totals, onAsk }: {
                 label={t('portal_claim_ask').replace('{number}', c.claimNumber)}
                 tip={t('portal_claim_ask_tip')}
                 aria-haspopup="dialog"
+                disabled={askDisabled}
                 onClick={() => onAsk({ claim: c, item: item.item })}
             />
         </span>

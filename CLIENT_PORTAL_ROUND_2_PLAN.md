@@ -368,7 +368,8 @@ On top, the existing `PageNote` in the waiting tone: «معاينة بوابة
   role preview. The WhatsApp button shows but opens nothing; the account
   menu, change password and security don't show.
 - Unapproved statements don't show. The bell shows the client's
-  notifications, read only.
+  shared notifications, once per event. It has no unread count or personal
+  security alerts. The owner approved this whole-client view.
 - Start and end are written to the audit log with the staff member and the
   client.
 - Ends after 30 minutes, at `إنهاء المعاينة`, or at sign-out; a new one can
@@ -379,7 +380,8 @@ On top, the existing `PageNote` in the waiting tone: «معاينة بوابة
 ### Data and permissions
 
 - No new table: the preview lives in the staff member's signed session,
-  like the role preview, with the client and its start time.
+  like the role preview, with the client and its start time. Existing
+  audit entries track starts and ends, including unattended timeouts.
 - New **عرض البوابة كما يراها العميل** `client_portal.preview`, company
   scope, given at migration to roles that hold `client_accounts.view`;
   Super Admin always (Decision 6).
@@ -475,6 +477,8 @@ own yes.
    notifications branch and is third in the merge order.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
+   [PR #571](https://github.com/ahmed1060/nizmo/pull/571) targets the
+   documents branch and is fourth in the merge order.
 5. **Two-factor for the client's people:** the security page, the sign-in
    code step, the company setting, removing from portal accounts, security
    alerts, and the new-device email.
@@ -509,6 +513,10 @@ two-factor and see-it-as-the-client are listed today.
 
 ## Change log
 
+- Implemented step 4 on the staff-preview branch above PR #570. The
+  owner approved a whole-client bell with shared events shown once.
+  Private alerts and read status are excluded. The portal remains
+  read-only, and staff previews expire after 30 minutes.
 - Reviewed PR #570. Document alerts reload the page and open the relevant
   section. The owner approved tracking pending document expiry emails in
   the database. The expiry job retries unfinished emails while the record
@@ -545,3 +553,4 @@ two-factor and see-it-as-the-client are listed today.
 - **2026-12-20:** Codex's fourth finding on PR 576: a section shared while the overnight run was reminding its record reminded the client of nothing, since the run decided from the section as it read it before, and sharing's catch-up skips records not yet marked reminded. The run now reads the section again under a lock that waits for a share in progress, so the client is reminded exactly once, by the run or by the share.
 - **2026-12-22:** Codex's fifth finding on PR 576: the overnight run held a record and then waited on its section, while deleting a section holds the section and then its records, so the two could deadlock. The run no longer locks the section: sharing now locks the section's records, after the section as deleting does, before its catch-up, so the run and a share still wait for each other and the client is reminded once.
 - **2026-12-22:** Codex's sixth finding on PR 576: an owed expiry email was dropped when its record moved between two shared sections just as the email was being sent, since the sender checked the record against the queued email as read earlier. It now holds the record and checks the queued email as it is at that moment.
+- **2026-12-22:** Review of PR 571: a session keeps one preview at a time, so a tab showing an earlier one drew the next client's pages under its own client's name. Starting or ending a preview now sends the other preview tabs back to their client's page, a tab come back to checks that its preview is still the session's, and Exit preview ends only the one its tab shows. A blocked pop-up says how to allow it, and the Arabic note names the client's people.

@@ -58,7 +58,7 @@ const readIn = (current: NoticeList | undefined, pick: (n: Notice) => boolean) =
  * unread, and with an overdue row's look while it's one to deal with now.
  * Not a dialog: its button and links are Tab's, and the bell closes it.
  */
-export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkAll, onRetry, headingRef }: {
+export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkAll, onRetry, headingRef, readOnly = false }: {
     id: string
     notices: Notice[]
     status: 'loading' | 'failed' | 'ready'
@@ -67,6 +67,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     onMarkAll: () => void
     onRetry: () => void
     headingRef?: RefObject<HTMLHeadingElement | null>
+    readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
     const headingId = `${id}-title`
@@ -76,7 +77,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
         if (!n.messageKey || !t(n.messageKey as TranslationKey)) return n.message
         return renderNotice({ key: n.messageKey as TranslationKey, params: n.messageParams ?? {} }, t, noticeDate(locale), noticeTime(locale), noticeNumber(locale))
     }
-    const canMarkAll = notices.some(n => !n.read && !pinned(n))
+    const canMarkAll = !readOnly && notices.some(n => !n.read && !pinned(n))
 
     return (
         <div id={id} className="ui-notices">
@@ -97,7 +98,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
                         const href = noticeTarget(n)
                         // Fetch fresh sections even when Documents is already open.
                         const NoticeLink = isDocumentNotice(n.type) ? "a" : Link
-                        const unread = !n.read
+                        const unread = !readOnly && !n.read
                         const inside = (
                             <>
                                 <span className="ui-notice-icon" aria-hidden="true"><Icon icon={noticeIcon(n.type)} size={16} /></span>
@@ -124,7 +125,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     )
 }
 
-export default function NotificationBell({ initialUnreadCount = 0, portalAccountId }: { initialUnreadCount?: number; portalAccountId?: string }) {
+export default function NotificationBell({ initialUnreadCount = 0, portalAccountId, readOnly = false }: { initialUnreadCount?: number; portalAccountId?: string; readOnly?: boolean }) {
     const [isOpen, setIsOpen] = useState(false)
     const box = useRef<HTMLDivElement>(null)
     const bellRef = useRef<HTMLButtonElement>(null)
@@ -145,7 +146,7 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
     useLive(portal ? [] : 'notices', () => { void mutate() })
     const notices: Notice[] = data?.data || NO_NOTICES
     // The server-rendered count stands in until the first answer arrives.
-    const unreadCount = data ? notices.filter(n => !n.read).length : initialUnreadCount
+    const unreadCount = readOnly ? 0 : data ? notices.filter(n => !n.read).length : initialUnreadCount
     // It grows a little as it rises (DESIGN.md §8; REALTIME_PLAN.md, part 5),
     // drawn again for each rise: not from the server's count to the first
     // answer, as the page opens, and not as it falls.
@@ -164,7 +165,7 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
     // which puts back what it has if that fails.
     const follow = (n: Notice) => {
         setIsOpen(false)
-        if (n.read || pinned(n)) return
+        if (n.read || pinned(n) || readOnly) return
         mutate(current => readIn(current, x => x.id === n.id), { revalidate: false })
         fetch(`${endpoint}/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true }).then(r => { if (!r.ok) mutate() }, () => mutate())
     }
@@ -206,7 +207,7 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
             </button>
             {isOpen && (
                 <NotificationsPanel id={panelId} notices={notices} status={data ? 'ready' : error ? 'failed' : 'loading'} now={now}
-                    onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} />
+                    onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} readOnly={readOnly} />
             )}
         </div>
     )

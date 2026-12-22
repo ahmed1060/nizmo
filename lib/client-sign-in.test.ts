@@ -400,10 +400,12 @@ describe("the client's area's first page", () => {
 
     it("reads the client from the session, never the address, and sends anyone else on", () => {
         const src = readFileSync("app/(portal)/portal/page.tsx", "utf8")
-        expect(src).toContain("getServerSession(authOptions)")
-        expect(src).toContain("redirect(SESSION_ENDED_PATH)")
-        expect(src).toMatch(/if \(!isClientAccount\(session\.user\)\) redirect\(['"]\/dashboard['"]\)/)
-        expect(src).toContain("session.user.clientName")
+        const viewer = readFileSync("lib/portal-page-viewer.ts", "utf8")
+        expect(src).toContain("await portalPageViewer()")
+        expect(src).toContain("viewer.clientName")
+        expect(viewer).toContain("getServerSession(authOptions)")
+        expect(viewer).toContain("await readClientPortalPreview(user)")
+        expect(viewer).toContain('redirect(user?.id && !isClientAccount(user) ? "/dashboard" : SESSION_ENDED_PATH)')
         expect(src).not.toMatch(/params|searchParams/)
     })
 

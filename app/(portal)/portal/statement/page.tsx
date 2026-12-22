@@ -1,11 +1,9 @@
+import { portalPageViewer, readPortalPageViewer } from "@/lib/portal-page-viewer"
 import { cache } from "react"
 import type { Metadata } from "next"
-import { getServerSession } from "next-auth"
 import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
-import { authOptions } from "@/lib/auth"
-import { isClientAccount } from "@/lib/client-session"
-import { portalFrame } from "@/lib/client-portal-frame"
+import { portalCompanyFrame } from "@/lib/client-portal-frame"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import { portalTaxPosition } from "@/lib/services/tax-claim.service"
 import { portalAccountant } from "@/lib/services/client-accountant.service"
@@ -29,23 +27,18 @@ export const dynamic = 'force-dynamic'
  * logo, and the signature as System settings has it.
  */
 export default async function PortalStatementPage() {
-    const session = await getServerSession(authOptions)
-    // As on the area's page: only a session the server has ended gets here without one.
-    if (!session) redirect(SESSION_ENDED_PATH)
-    if (!isClientAccount(session.user)) redirect('/dashboard')
-
-    const { companyId, clientId } = session.user
-    if (!companyId || !clientId) redirect(SESSION_ENDED_PATH)
+    const viewer = await portalPageViewer()
+    const { companyId, clientId } = viewer
     const position = await read(companyId, clientId)
     // A client deleted since the session's last check has ended it already.
-    if (!position) redirect(SESSION_ENDED_PATH)
-    const [accountant, frame, settings] = await Promise.all([portalAccountant(clientId), portalFrame(session.user), pageSystemSettings()])
+    if (!position) redirect(viewer.previewUntil ? "/dashboard" : SESSION_ENDED_PATH)
+    const [accountant, frame, settings] = await Promise.all([portalAccountant(clientId), portalCompanyFrame(companyId), pageSystemSettings()])
 
     return (
         <TaxStatementPage
             statement={{
                 company: frame?.company ?? { name: '', logoUrl: null },
-                client: session.user.clientName ?? '',
+                client: viewer.clientName,
                 accountant: accountant?.name ?? null,
                 // In the page's language (PR 418). The client's name is the
                 // session's, as the area's frame has it.
@@ -67,15 +60,14 @@ export default async function PortalStatementPage() {
  * before the first upload, or for anyone but the client's people.
  */
 export async function generateMetadata(): Promise<Metadata> {
-    const session = await getServerSession(authOptions)
-    if (!session || !isClientAccount(session.user)) return {}
-    const { companyId, clientId } = session.user
-    if (!companyId || !clientId) return {}
+    const viewer = await readPortalPageViewer()
+    if (!viewer) return {}
+    const { companyId, clientId } = viewer
     const position = await read(companyId, clientId).catch(() => null)
     if (!position?.asOf) return {}
     const locale = resolveLocale((await cookies()).get('NEXT_LOCALE')?.value, (await headers()).get('accept-language'))
     const words = locale === 'ar' ? ar : en
-    return { title: statementTitle(words.tax_statement_file, session.user.clientName ?? '', formatDay(position.asOf, locale)) }
+    return { title: statementTitle(words.tax_statement_file, viewer.clientName, formatDay(position.asOf, locale)) }
 }
 
 // Once for the page and its title, in one request.

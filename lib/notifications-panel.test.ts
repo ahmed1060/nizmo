@@ -211,6 +211,14 @@ describe("the panel", () => {
         expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) ? "a" : Link')
     })
 
+    it("does not expose read status or marking controls in a client preview", async () => {
+        const html = await panel({ readOnly: true, notices: [notice()] })
+        expect(html).toContain("A task for you")
+        expect(html).not.toContain("Mark all as read")
+        expect(html).not.toContain("data-unread")
+        expect(html).not.toContain("ui-notice-dot")
+    })
+
     it("tints an unread one, with a dot, and a screen reader hears Unread before it", async () => {
         const html = await panel({ notices: [notice()] })
         expect(html).toMatch(/<li data-unread="true"><a class="ui-notice" href="\/dashboard\/tasks\/t1"><span class="ui-notice-icon" aria-hidden="true">[\s\S]*?<\/span><span class="ui-notice-main"><span class="ui-visually-hidden">Unread, <\/span><span class="ui-notice-text">A task for you<\/span>[\s\S]*?<\/span><span class="ui-notice-dot" aria-hidden="true"><\/span><\/a><\/li>/)
@@ -260,7 +268,7 @@ describe("the bell", () => {
 
     it("reads one that's followed, at once on screen and on the server, but not one to deal with now", () => {
         const src = source()
-        expect(src).toMatch(/const follow = \(n: Notice\) => \{\s*setIsOpen\(false\)\s*if \(n\.read \|\| pinned\(n\)\) return/)
+        expect(src).toMatch(/const follow = \(n: Notice\) => \{\s*setIsOpen\(false\)\s*if \(n\.read \|\| pinned\(n\) \|\| readOnly\) return/)
         expect(src).toContain("mutate(current => readIn(current, x => x.id === n.id), { revalidate: false })")
         expect(src).toContain("fetch(`${endpoint}/${encodeURIComponent(n.id)}`, { method: 'PATCH', keepalive: true })")
     })

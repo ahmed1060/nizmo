@@ -16,6 +16,7 @@ import { RateLimiter, getClientIp } from "./api-utils"
 import { countSignIn, forgetSignIn, giveBackSignIn, holdMessage, lockKeyFor, markWrongSignIn, type Counted } from "./sign-in-lock"
 import { signInWhere } from "./sign-in-account"
 import { isClientAccount } from "./client-session"
+import { CLIENT_PREVIEW_MS, exitsPreview } from "./client-portal-preview"
 import { CLIENT_PORTAL_CLOSED, CLIENT_SIGN_IN, clientAccountUser, clientPortalOpen, clientSessionStands, clientToken } from "./client-sign-in"
 import { isKept } from "./session-kept"
 import { MfaService } from "./services/mfa.service"
@@ -456,6 +457,7 @@ export const authOptions: NextAuthOptions = {
                 // One of a client's people's (CLIENT_PORTAL_PLAN.md §5.3): their client.
                 session.user.clientId = token.clientId ?? null
                 session.user.clientName = token.clientName ?? null
+                session.user.clientPortalPreview = token.clientPortalPreview ?? null
                 session.user.username = token.username as string
                 session.user.language = token.language as string
                 session.user.theme = token.theme as string | undefined
@@ -807,6 +809,31 @@ export const authOptions: NextAuthOptions = {
                 }
             }
 
+            if (token.sub && !isClientAccount(token)) {
+                const staff = { ...token, id: token.sub, role: token.role as string | undefined }
+                if (token.clientPortalPreview && Date.now() >= token.clientPortalPreview.startedAt + CLIENT_PREVIEW_MS) {
+                    const { endClientPortalPreview } = await import("./services/client-portal-preview.service")
+                    token.clientPortalPreview = null
+                    await endClientPortalPreview(staff, "expired").catch(error => console.error("[AUTH] Client preview expiry audit failed", error))
+                    staff.clientPortalPreview = null
+                }
+                if (trigger === 'update' && session && 'previewClientId' in session) {
+                    try {
+                        const { endClientPortalPreview, startClientPortalPreview } = await import("./services/client-portal-preview.service")
+                        if (session.previewClientId === null) {
+                            if (exitsPreview(token.clientPortalPreview, session.previewId)) {
+                                await endClientPortalPreview(staff, "exit")
+                                token.clientPortalPreview = null
+                            }
+                        } else if (typeof session.previewClientId === 'string') {
+                            token.clientPortalPreview = await startClientPortalPreview(staff, session.previewClientId) ?? token.clientPortalPreview
+                        }
+                    } catch (error) {
+                        console.error("[AUTH] Client preview update failed", error)
+                    }
+                }
+            }
+
             // A preview nobody ended ends by itself.
             if (token.preview && Date.now() - token.preview.startedAt > PREVIEW_LASTS_MS) token.preview = null
 
@@ -826,6 +853,11 @@ export const authOptions: NextAuthOptions = {
                 if (typeof session.previewRoleId === 'string') {
                     try {
                         token.preview = await RoleService.previewOf(session.previewRoleId)
+                        if (token.clientPortalPreview) {
+                            const { endClientPortalPreview } = await import("./services/client-portal-preview.service")
+                            await endClientPortalPreview({ ...token, id: token.sub, role: "SUPER_ADMIN" }, "replaced")
+                            token.clientPortalPreview = null
+                        }
                         await AuditLogService.log('START_ROLE_PREVIEW', 'ROLE', token.preview.roleId, {
                             superAdminId: token.sub,
                             details: { companyId: token.preview.companyId, roleName: token.preview.roleName },
@@ -912,6 +944,11 @@ export const authOptions: NextAuthOptions = {
         // reports are refused after, which left the person online for 32
         // minutes (Codex on #262). Never in the way of signing out.
         async signOut({ token }) {
+            if (token?.sub && token.clientPortalPreview && !isClientAccount(token)) {
+                const { endClientPortalPreview } = await import("./services/client-portal-preview.service")
+                await endClientPortalPreview({ ...token, id: token.sub, role: token.role as string | undefined }, "sign-out")
+                    .catch(error => console.error("[AUTH] Client preview sign-out audit failed", error))
+            }
             // A client account has no tabs of a person's (PR 332).
             if (!token?.sub || typeof token.sid !== 'string' || !token.sid || token.role === 'SUPER_ADMIN' || isClientAccount(token)) return
             try {

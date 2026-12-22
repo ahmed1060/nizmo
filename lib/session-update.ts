@@ -13,7 +13,7 @@
  */
 
 /** The session as the server sends it back: only what's read here. */
-export type SessionAnswer = { user?: { preview?: unknown } }
+export type SessionAnswer = { user?: { preview?: unknown; clientPortalPreview?: { auditId: string; clientId: string } | null } }
 
 export async function postSessionUpdate(data: Record<string, unknown>, send: typeof fetch = (input, init) => fetch(input, init)): Promise<SessionAnswer | null> {
     try {

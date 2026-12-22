@@ -1448,4 +1448,72 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         }
     })
 
+    it("scopes a staff portal preview to shared records and notifications, and audits how it ends", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { startClientPortalPreview, readClientPortalPreview, endClientPortalPreview, sweepClientPortalPreviews } =
+            await import("@/lib/services/client-portal-preview.service")
+        const { portalDocuments, setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { previewClientNotifications } = await import("@/lib/services/client-notifications.service")
+        const { CLIENT_PREVIEW_MS } = await import("@/lib/client-portal-preview")
+        const { rows: [{ now }] } = await db.query(`SELECT now() AS now`)
+        vi.setSystemTime(now)
+        const portal = await prisma.package.create({
+            data: { name: "Staff Preview QA", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: now } })
+        const client = await prisma.client.create({
+            data: { name: "Preview QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const person = (who: typeof admin.user) => ({ ...who, emailVerified: true })
+        expect(await startClientPortalPreview(person(employee.user), client.id)).toBeNull()
+        expect(await startClientPortalPreview(person(otherAdmin.user), client.id)).toBeNull()
+        expect(await startClientPortalPreview({ ...person(admin.user), mustChangePassword: true }, client.id)).toBeNull()
+        expect(await startClientPortalPreview({ ...person(admin.user), userStatus: "ARCHIVED" }, client.id)).toBeNull()
+
+        const saPreview = await startClientPortalPreview(person(superAdmin.user), client.id)
+        expect(saPreview?.companyId).toBe("c1")
+        await endClientPortalPreview({ ...person(superAdmin.user), clientPortalPreview: saPreview }, "sign-out")
+        expect(await readClientPortalPreview({ ...person(superAdmin.user), clientPortalPreview: saPreview })).toBeNull()
+
+        const signed = await startClientPortalPreview(person(admin.user), client.id)
+        const staff = { ...person(admin.user), clientPortalPreview: signed }
+        const scope = await readClientPortalPreview(staff)
+        expect(await readClientPortalPreview({ ...staff, userStatus: "ARCHIVED" })).toBeNull()
+        expect(await readClientPortalPreview({ ...staff, companyBanned: true })).toBeNull()
+        expect(scope).toMatchObject({ clientId: client.id, companyId: "c1", clientName: client.name })
+        expect(await portalDocuments(scope!)).toEqual([])
+        expect(await previewClientNotifications(scope!)).toEqual([])
+
+        const accounts = await Promise.all(["first", "second"].map(name => prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name, email: `preview-${name}@example.test`, password: "test", activatedAt: now },
+        })))
+        const shared = await Records.createSection(admin, { clientId: client.id, title: "Shared in Preview" })
+        await Records.createSection(admin, { clientId: client.id, title: "Private in Preview" })
+        await setDocumentSectionVisibility(admin.user, shared.id, true)
+        await prisma.notification.create({
+            data: { clientAccountId: accounts[0].id, type: "CLIENT_SECURITY", message: "Private security event" },
+        })
+        expect((await portalDocuments(scope!))?.map(section => section.title)).toEqual(["Shared in Preview"])
+        const notices = await previewClientNotifications(scope!)
+        expect(notices).toHaveLength(1)
+        expect(notices[0]).toMatchObject({ read: true, relatedId: shared.id })
+        expect(await prisma.notification.count({ where: { clientAccountId: { in: accounts.map(a => a.id) }, read: false } })).toBe(3)
+
+        vi.setSystemTime(new Date(signed!.startedAt + CLIENT_PREVIEW_MS))
+        expect(await readClientPortalPreview(staff)).toBeNull()
+        await sweepClientPortalPreviews()
+        await sweepClientPortalPreviews()
+
+        const logs = await prisma.auditLog.findMany({
+            where: { entityId: client.id, action: { in: ["START_CLIENT_PORTAL_PREVIEW", "END_CLIENT_PORTAL_PREVIEW"] } },
+        })
+        expect(logs).toHaveLength(4)
+        expect(logs).toContainEqual(expect.objectContaining({
+            action: "END_CLIENT_PORTAL_PREVIEW", userId: "a1", details: expect.objectContaining({ reason: "expired" }),
+        }))
+        expect(logs).toContainEqual(expect.objectContaining({
+            action: "END_CLIENT_PORTAL_PREVIEW", superAdminId: "sa1", details: expect.objectContaining({ reason: "sign-out" }),
+        }))
+    })
+
 })
