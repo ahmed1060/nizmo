@@ -368,7 +368,8 @@ On top, the existing `PageNote` in the waiting tone: «معاينة بوابة
   role preview. The WhatsApp button shows but opens nothing; the account
   menu, change password and security don't show.
 - Unapproved statements don't show. The bell shows the client's
-  notifications, read only.
+  shared notifications, once per event. It has no unread count or personal
+  security alerts. The owner approved this whole-client view.
 - Start and end are written to the audit log with the staff member and the
   client.
 - Ends after 30 minutes, at `إنهاء المعاينة`, or at sign-out; a new one can
@@ -379,7 +380,8 @@ On top, the existing `PageNote` in the waiting tone: «معاينة بوابة
 ### Data and permissions
 
 - No new table: the preview lives in the staff member's signed session,
-  like the role preview, with the client and its start time.
+  like the role preview, with the client and its start time. Existing
+  audit entries track starts and ends, including unattended timeouts.
 - New **عرض البوابة كما يراها العميل** `client_portal.preview`, company
   scope, given at migration to roles that hold `client_accounts.view`;
   Super Admin always (Decision 6).
@@ -475,6 +477,8 @@ own yes.
    notifications branch and is third in the merge order.
 4. **See it as the client does:** after the tabs and bell exist, so all can
    be previewed. The permission, the preview note, refusing writes.
+   [PR #571](https://github.com/ahmed1060/nizmo/pull/571) targets the
+   documents branch and is fourth in the merge order.
 5. **Two-factor for the client's people:** the security page, the sign-in
    code step, the company setting, removing from portal accounts, security
    alerts, and the new-device email.
@@ -509,6 +513,10 @@ two-factor and see-it-as-the-client are listed today.
 
 ## Change log
 
+- Implemented step 4 on the staff-preview branch above PR #570. The
+  owner approved a whole-client bell with shared events shown once.
+  Private alerts and read status are excluded. The portal remains
+  read-only, and staff previews expire after 30 minutes.
 - Reviewed PR #570. Document alerts reload the page and open the relevant
   section. The owner approved tracking pending document expiry emails in
   the database. The expiry job retries unfinished emails while the record

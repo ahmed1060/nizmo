@@ -12,6 +12,7 @@ declare module "next-auth" {
             grants?: string
             // The Super Admin previewing a role (ROLES_PLAN.md §6.6): the
             // session presents that role, and every write is refused.
+            clientPortalPreview?: import("@/lib/client-portal-preview").ClientPortalPreview | null
             preview?: { roleId: string; roleName: string; roleBuiltIn?: string | null; companyId: string; companyName: string; companyNameAr?: string | null } | null
             // When this session last entered a step-up code (ROLES_PLAN.md
             // §6.15), in ms; set only by the jwt() callback after checking it.
@@ -136,6 +137,7 @@ declare module "next-auth/jwt" {
         catalogue?: number
         /** An acting role is over and `grants` are those of the role returned to (§6.13). */
         actingEnded?: true
+        clientPortalPreview?: import("@/lib/client-portal-preview").ClientPortalPreview | null
         preview?: import("@/lib/services/role.service").RolePreview | null
         stepUpAt?: number | null
         /** When step-up codes are checked again, after too many (PR 267), in ms; a code checked clears it. */

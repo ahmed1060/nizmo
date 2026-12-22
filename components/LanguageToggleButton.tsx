@@ -6,6 +6,7 @@ import type { Locale } from '@/lib/translations';
 
 interface LanguageToggleButtonProps {
     onAction?: () => void;
+    localOnly?: boolean;
 }
 
 /**
@@ -29,11 +30,11 @@ const OPTIONS: SegmentedOption<Locale>[] = [
     { value: 'ar', label: 'العربية', short: 'ع', lang: 'ar' },
 ];
 
-export default function LanguageToggleButton({ onAction }: LanguageToggleButtonProps) {
+export default function LanguageToggleButton({ onAction, localOnly }: LanguageToggleButtonProps) {
     const { locale, setLanguage, isChangingLocale, t } = useLanguage();
 
     const handleChange = (next: Locale) => {
-        setLanguage(next);
+        setLanguage(next, localOnly);
         if (onAction) onAction();
     };
 

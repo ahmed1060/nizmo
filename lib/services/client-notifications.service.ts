@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { CLIENT_SESSION, clientPortalOpen } from "@/lib/client-sign-in"
+import { documentNotices } from "@/lib/portal-document"
+import type { PortalPreviewScope } from "./client-portal-preview.service"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
 import { noticeRow } from "@/lib/notice-row"
 import { noticeDate, noticeNumber, renderNotice, type NoticeText } from "@/lib/notice"
@@ -39,6 +42,26 @@ export async function clientNotifications(viewer: ClientNoticeViewer) {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     })
     return rows.map(row => ({ ...row, userId: null, superAdminId: null }))
+}
+
+/** Shared events only. Current copies carry the same event ID in their params.
+ * Older copies share their message and the transaction's database timestamp.
+ */
+export async function previewClientNotifications({ clientId, companyId }: PortalPreviewScope) {
+    const types = [CLIENT_STATEMENT_APPROVED, ...Object.values(documentNotices).map(event => event.type)]
+    const rows = await prisma.$queryRaw<{
+        id: string; type: string; message: string; messageKey: string | null; messageParams: unknown;
+        relatedId: string | null; createdAt: Date
+    }[]>`
+        SELECT min(n.id) AS id, n.type, n.message, n."messageKey", n."messageParams", n."relatedId", n."createdAt"
+        FROM "Notification" n
+        JOIN "ClientAccount" a ON a.id = n."clientAccountId"
+        WHERE a."clientId" = ${clientId} AND a."companyId" = ${companyId}
+          AND n.type = ANY(${types}::text[])
+        GROUP BY n.type, n.message, n."messageKey", n."messageParams", n."relatedId", n."createdAt"
+        ORDER BY n."createdAt" DESC, id DESC
+    `
+    return rows.map(row => ({ ...row, read: true, priority: "NORMAL", userId: null, superAdminId: null }))
 }
 
 export async function readClientNotifications(viewer: ClientNoticeViewer, id?: string) {
@@ -81,7 +104,7 @@ export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { cl
         select: { id: true },
     })
     if (people.length) {
-        const row = noticeRow(notice)
+        const row = noticeRow({ ...notice, params: { ...notice.params, sharedEventId: randomUUID() } })
         await tx.notification.createMany({ data: people.map(({ id }) => ({ ...row, clientAccountId: id, type, relatedId })) })
     }
     return people.map(({ id }) => id)

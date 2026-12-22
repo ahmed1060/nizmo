@@ -60,10 +60,11 @@ export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut, 
  * and the switch and the account button are as on the company's top bar
  * (components/ui/ui.css).
  */
-export function PortalTopBar({ company, person, notificationAccountId }: {
+export function PortalTopBar({ company, person, notificationAccountId, preview = false }: {
     company: { name: string; nameAr?: string | null; logoUrl: string | null }
     person: PortalPerson
     notificationAccountId?: string
+    preview?: boolean
 }) {
     const router = useRouter()
     // The company's name in the page's language (PR 409).
@@ -100,17 +101,17 @@ export function PortalTopBar({ company, person, notificationAccountId }: {
             </span>
             <span className="ui-topbar-spacer" />
             <ConnectionBadge />
-            <LanguageToggleButton />
-            {notificationAccountId && <NotificationBell key={notificationAccountId} portalAccountId={notificationAccountId} />}
+            <LanguageToggleButton localOnly={preview} />
+            {notificationAccountId && <NotificationBell key={notificationAccountId} portalAccountId={notificationAccountId} readOnly={preview} />}
             {/* Escape closes the menu from anywhere in it, the button included,
                 and Tab past its last control closes it too, as the company's
                 people's does. */}
-            <div ref={box} className="ui-account"
+            {!preview && <div ref={box} className="ui-account"
                 onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }}
                 onBlur={e => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
                 <AccountButton person={who} open={open} menuId={menuId} onToggle={() => setOpen(was => !was)} buttonRef={button} />
                 {open && <PortalAccountMenu id={menuId} person={person} onClose={() => setOpen(false)} onSignOut={leave} signingOut={leaving} notificationsEnabled={!!notificationAccountId} />}
-            </div>
+            </div>}
         </header>
     )
 }

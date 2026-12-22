@@ -121,6 +121,16 @@ beforeEach(() => {
     state.messagesRead = []
 })
 
+it("keeps the WhatsApp actions visible and disabled in the staff preview", () => {
+    const html = renderToStaticMarkup(h(PortalHome, {
+        client: "Nile Trading", person: "", position: POSITION,
+        accountant: { name: "Tamer Saleh", whatsappNumber: "+201001234567", nameAr: null },
+        messages: NIZMO_MESSAGES, readOnly: true,
+    }))
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Contact the accountant<\/button>/)
+    expect(html).toMatch(/<button[^>]*ui-claim-ask[^>]*disabled=""/)
+})
+
 describe("what the page is given", () => {
     it("the session's client's position, read with the session's company and client, never the address's", async () => {
         state.session = { user: { id: "acct-1", role: "CLIENT_ACCOUNT", companyId: "co-1", clientId: "client-1", clientName: "Nile Trading", name: "Mona Fouad" } }
@@ -134,7 +144,7 @@ describe("what the page is given", () => {
         // And the messages, the session's company's (PR 346).
         expect(state.messagesRead).toEqual(["co-1"])
         expect(page.type).toBe(PortalHome)
-        expect(page.props).toEqual({ client: "Nile Trading", person: "Mona Fouad", position: POSITION, accountant: { name: "Tamer Saleh", whatsappNumber: "+201001234567" }, messages: OURS })
+        expect(page.props).toEqual({ client: "Nile Trading", person: "Mona Fouad", position: POSITION, accountant: { name: "Tamer Saleh", whatsappNumber: "+201001234567" }, messages: OURS, readOnly: false })
         expect(readFileSync("app/(portal)/portal/page.tsx", "utf8")).not.toMatch(/params|searchParams/)
     })
 

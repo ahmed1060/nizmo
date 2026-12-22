@@ -291,6 +291,8 @@ export const PERMISSIONS = {
     // charges opens (issued-statement.service.ts).
     "client_statements.approve": { code: 122, module: "TAX_POSITION", scopes: COMPANY, builtInOnly: true, requires: ["charges.view"] },
     "client_statements.delete":  { code: 123, module: "TAX_POSITION", scopes: COMPANY, requires: ["charges.view"] },
+    // The read-only preview opens from the client's page.
+    "client_portal.preview":    { code: 125, module: "TAX_POSITION", scopes: COMPANY, implies: ["clients.view"] },
 
     // --- Day off -----------------------------------------------------------
     "dayoff.view":              { code: 32, module: "DAY_OFF", scopes: TEAM_OR_COMPANY },
@@ -515,7 +517,7 @@ export type Permission = keyof typeof PERMISSIONS
 // built-in Admin.
 // 34: records.share (code 124, CLIENT_PORTAL_ROUND_2_PLAN.md §3), which its
 // migration gives every role holding records.edit.
-export const CATALOGUE_VERSION = 34
+export const CATALOGUE_VERSION = 35
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

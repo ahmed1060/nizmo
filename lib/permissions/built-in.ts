@@ -150,6 +150,7 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // client_accounts.manage since PR 381, read as these three until the
         // grant for them.
         "client_accounts.view": "COMPANY",
+        "client_portal.preview": "COMPANY",
         "client_accounts.invite": "COMPANY",
         "client_statements.approve": "COMPANY",
         "client_statements.delete": "COMPANY",

@@ -48,7 +48,7 @@ export function askingOf(t: Words, locale: string, messages: ClientMessages, pag
         : { title: t('portal_contact_accountant'), message: contactMessage(locale, messages.contact[language], page) }
 }
 
-export function PortalHome({ client, person, position, accountant, messages }: {
+export function PortalHome({ client, person, position, accountant, messages, readOnly = false }: {
     client: string
     /** The client account's own name, which the message is from. */
     person: string
@@ -57,6 +57,7 @@ export function PortalHome({ client, person, position, accountant, messages }: {
     accountant: PortalAccountant
     /** The texts its messages are filled from (lib/client-message-template.ts). */
     messages: ClientMessages
+    readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
     const [contacting, setContacting] = useState(false)
@@ -64,6 +65,7 @@ export function PortalHome({ client, person, position, accountant, messages }: {
     // closes, so its words don't change as it goes.
     const [about, setAbout] = useState<ClaimAsked | null>(null)
     const open = (from: ClaimAsked | null) => {
+        if (readOnly) return
         setAbout(from)
         setContacting(true)
     }
@@ -88,14 +90,14 @@ export function PortalHome({ client, person, position, accountant, messages }: {
             subtitle={subtitle}
             action={reachable || asOf ? (
                 <>
-                    {reachable && <Button variant="primary" icon={ChatIcon} aria-haspopup="dialog" onClick={() => open(null)}>{t('portal_contact_accountant')}</Button>}
+                    {reachable && <Button variant="primary" icon={ChatIcon} disabled={readOnly} aria-haspopup="dialog" onClick={() => open(null)}>{t('portal_contact_accountant')}</Button>}
                     {/* Once there's something to put on it (step 12a; PR 352): the statement, in a tab of its own. */}
                     {asOf && <ButtonExternal icon={FileArrowDownIcon} href="/portal/statement">{t('tax_statement_download')}</ButtonExternal>}
                 </>
             ) : undefined}
         />
     )
-    const contact = reachable && (
+    const contact = reachable && !readOnly && (
         <ContactWhatsApp
             open={contacting}
             onClose={() => setContacting(false)}
@@ -181,7 +183,7 @@ export function PortalHome({ client, person, position, accountant, messages }: {
                     }))} />
                 </Card>
             </Columns>
-            <PortalClaims items={position.items} totals={totals} onAsk={reachable ? open : undefined} />
+            <PortalClaims items={position.items} totals={totals} onAsk={reachable ? open : undefined} askDisabled={readOnly} />
             {/* Where there's a button on each claim, the note points to it: in its row on computers, its card on phones, as the mockup says. */}
             <p className="ui-portal-note">
                 {reachable ? (

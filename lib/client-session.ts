@@ -1,3 +1,5 @@
+import { isPortalPreviewPage, type ClientPortalPreview } from "./client-portal-preview"
+
 /**
  * A client account's session, and the client's area it's kept in
  * (CLIENT_PORTAL_PLAN.md §5.3, §12 step 7a; PR 331).
@@ -31,7 +33,7 @@ export const inClientAreaApi = (pathname: string): boolean => under(pathname, CL
  * people, or a Super Admin, from the client's area to the dashboard. Pages
  * open to anyone, as the legal pages and the invitation's, stay open.
  */
-export function proxyRedirect(token: { sub?: unknown; role?: unknown } | null | undefined, pathname: string): string | null {
+export function proxyRedirect(token: { sub?: unknown; role?: unknown; clientPortalPreview?: ClientPortalPreview | null } | null | undefined, pathname: string): string | null {
     // Nobody in it: not signed in, or a session the server ended.
     if (!token?.sub) return null
     if (isClientAccount(token)) {
@@ -39,6 +41,7 @@ export function proxyRedirect(token: { sub?: unknown; role?: unknown } | null | 
         if (pathname === "/" || pathname === "/login" || under(pathname, "/dashboard")) return CLIENT_AREA
         return null
     }
+    if (token.clientPortalPreview && isPortalPreviewPage(pathname)) return null
     return inClientArea(pathname) ? "/dashboard" : null
 }
 

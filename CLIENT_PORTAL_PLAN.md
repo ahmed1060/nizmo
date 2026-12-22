@@ -1740,8 +1740,6 @@ Portal tabs and account statements are tracked as its first PR.
   settings may stop it.
 - **Returns and payments:** the mockup's other two pages.
 - **Two-factor sign-in** for client accounts.
-- **See it as the client does:** for the company's people, from the
-  client's page.
 - **Undo the last upload** (proposed, 2026-11-17): Nizmo keeps the claims
   the last upload replaced, and Undo puts them back, while no newer
   upload has followed.

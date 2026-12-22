@@ -21,13 +21,17 @@ type Viewer = { role?: unknown; companyId?: string | null } | null | undefined
 /** The frame for one of a client's people's session; null for anyone else, with nothing read. */
 export async function portalFrame(viewer: Viewer): Promise<PortalFrame | null> {
     if (!isClientAccount(viewer) || !viewer?.companyId) return null
+    return portalCompanyFrame(viewer.companyId)
+}
+
+export async function portalCompanyFrame(companyId: string): Promise<PortalFrame | null> {
     const company = await prisma.company.findUnique({
-        where: { id: viewer.companyId },
+        where: { id: companyId },
         select: { name: true, nameAr: true, logoUrl: true, brandColour: true },
     })
     if (!company) return null
     return {
         company: { name: company.name, nameAr: company.nameAr, logoUrl: company.logoUrl },
-        brand: ownColour({ role: viewer.role as string, companyId: viewer.companyId }, company.brandColour),
+        brand: ownColour({ role: "CLIENT_ACCOUNT", companyId }, company.brandColour),
     }
 }

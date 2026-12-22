@@ -62,7 +62,7 @@ describe("client_accounts.manage (§9)", () => {
     })
 
     it("is under Client portal in the permission matrix as its parts, after the tax position's, each named in both languages", () => {
-        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", ...PARTS, "client_messages.manage", "client_statements.approve", "client_statements.delete"])
+        expect(PERMISSION_GROUPS.find(g => g.key === "client_portal")?.permissions).toEqual(["tax.view", "tax.manage", ...PARTS, "client_messages.manage", "client_statements.approve", "client_statements.delete", "client_portal.preview"])
         for (const p of [PERMISSION, ...PARTS]) for (const words of [en, ar] as Record<string, string>[]) expect(words[permissionLabelKey(p as never)], p).toBeTruthy()
         // Kept for what the audit log says of roles saved before the split.
         expect((en as Record<string, string>)[permissionLabelKey(PERMISSION as never)]).toBe("Manage who signs in for a client")

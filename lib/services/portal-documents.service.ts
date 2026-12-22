@@ -9,6 +9,7 @@ import { ownFilePath, parseRecordFiles } from "@/lib/record-files"
 import { daysParam, documentNotices, type PortalDocumentSection } from "@/lib/portal-document"
 import { statementsEnabled } from "./client-statement.service"
 import { addPortalNotices, portalAccount, type ClientNoticeViewer } from "./client-notifications.service"
+import { isPortalPreviewScope } from "./client-portal-preview.service"
 import { AuditLogService } from "./audit-log.service"
 
 const fileKey = (url: string) => createHash("sha256").update(url).digest("hex")
@@ -22,7 +23,7 @@ const sharedSections = (clientId: string, companyId: string): Prisma.RecordSecti
 })
 
 export async function portalDocuments(viewer: ClientNoticeViewer): Promise<PortalDocumentSection[] | null> {
-    const account = await portalAccount(viewer)
+    const account = isPortalPreviewScope(viewer) ? viewer : await portalAccount(viewer)
     if (!account) return null
     const { clientId, companyId } = account
     const [sections, company] = await Promise.all([
@@ -57,7 +58,7 @@ export async function portalDocuments(viewer: ClientNoticeViewer): Promise<Porta
 
 export async function portalDocumentFile(viewer: ClientNoticeViewer, recordId: string, key: string) {
     if (!/^[a-f0-9]{64}$/.test(key)) return null
-    const account = await portalAccount(viewer)
+    const account = isPortalPreviewScope(viewer) ? viewer : await portalAccount(viewer)
     if (!account) return null
     const { clientId, companyId } = account
     const record = await prisma.clientRecord.findFirst({
