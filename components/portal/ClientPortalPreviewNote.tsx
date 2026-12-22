@@ -6,11 +6,12 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { postSessionUpdate } from '@/lib/session-update'
 import { replacePage } from '@/lib/replace-page'
+import { nameIn } from '@/lib/names'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { announcePreview, watchPreview } from '@/lib/client-portal-preview'
 
-export function ClientPortalPreviewNote({ previewId, clientId, clientName, until }: { previewId: string; clientId: string; clientName: string; until: number }) {
-    const { t } = useLanguage()
+export function ClientPortalPreviewNote({ previewId, clientId, clientName, clientNameAr, until }: { previewId: string; clientId: string; clientName: string; clientNameAr?: string | null; until: number }) {
+    const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const [leaving, setLeaving] = useState(false)
     const destination = `/dashboard/clients/${encodeURIComponent(clientId)}`
@@ -55,7 +56,7 @@ export function ClientPortalPreviewNote({ previewId, clientId, clientName, until
     return (
         <div className="ui-doc-screen-only">
             <PageNote tone="waiting" action={<Button busy={leaving} onClick={exit}>{t('preview_exit')}</Button>}>
-                {t('portal_preview_note').replace('{client}', () => clientName)}
+                {t('portal_preview_note').replace('{client}', () => nameIn(locale, { en: clientName, ar: clientNameAr }))}
             </PageNote>
         </div>
     )

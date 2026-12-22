@@ -33,6 +33,7 @@ declare module "next-auth" {
             // the company's people and Super Admins.
             clientId?: string | null
             clientName?: string | null
+            clientNameAr?: string | null
             image?: string | null
             picture?: string | null
             username: string
@@ -110,6 +111,7 @@ declare module "next-auth" {
         companyNameAr?: string | null
         clientId?: string | null
         clientName?: string | null
+        clientNameAr?: string | null
         image?: string | null
         picture?: string | null
         username?: string
@@ -156,6 +158,7 @@ declare module "next-auth/jwt" {
         companyNameAr?: string | null
         clientId?: string | null
         clientName?: string | null
+        clientNameAr?: string | null
         image?: string | null
         picture?: string | null
         username?: string

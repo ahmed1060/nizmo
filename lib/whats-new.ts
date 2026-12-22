@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-22",
+        en: "The client portal reads better: a client's Arabic name on Arabic pages, titles in line with their dates, a clear note in a section with no records yet, and a way back from Security settings. A client's issued statements now fit their table, with a count.",
+        ar: "تحسينات على بوابة العملاء: اسم العميل بالعربية في الصفحات العربية، والعناوين بمحاذاة تواريخها، وتوضيح في كل قسم لا يضم سجلات بعد، ورابط للرجوع من إعدادات الأمان. وأصبح جدول الكشوف الصادرة للعميل يتسع لكل أعمدته، مع عدد الكشوف.",
+    },
+    {
+        on: "2026-12-22",
         en: "Costs, cash accounts, task requests and nested tasks are easier to read. Every row button in Client expenses now fits, the Costs tabs keep each name on one line on phones, and New cash account sits beside the page's title. A nested task opens with only the task being worked on, and says when it finished only once it has. On Arabic pages, whoever added a cost, or recorded custody or a cash account movement, is shown by their Arabic name.",
         ar: "أصبحت التكاليف والحسابات النقدية وطلبات المهام والمهام المتداخلة أسهل في القراءة. تظهر الآن كل أزرار الصفوف في مصروفات العملاء كاملة، ويبقى اسم كل تبويب من تبويبات التكاليف في سطر واحد على الهاتف، وأصبح زر إضافة حساب نقدي بجوار عنوان الصفحة. وتُفتح المهمة المتداخلة على المهمة الجاري العمل عليها فقط، ولا يظهر تاريخ انتهائها إلا بعد أن تنتهي. وفي الصفحات العربية يظهر بالاسم العربي من أضاف التكلفة أو سجّل العهدة أو حركة الحساب النقدي.",
     },

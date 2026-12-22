@@ -6,6 +6,7 @@ import { ar } from "./translations/ar"
 import { en } from "./translations/en"
 import { moduleForApiPath } from "./features/routes"
 import { KNOWN_REFUSALS } from "./api-errors"
+import { rangeIn } from "@/lib/calendar-text"
 import { calendarDay } from "./calendar-day"
 import {
     STATEMENT_MAX_CHARGES, byCostName, costNameKey, isPdfReceipt, lastMonth, numberReceipts, statementHref, statementNote, statementPeriod, statementTotals,
@@ -43,7 +44,7 @@ const sentence = (template: string, values: Record<string, string>) =>
 // versions: CI's Node 24 spaces the dash, "1 – 31 October 2026", where Node 22
 // writes "1–31 October 2026", and Chromium puts a comma before an Arabic year.
 const periodText = (locale: "en" | "ar", from: string, to: string) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).formatRange(calendarDay(from), calendarDay(to))
+    rangeIn(new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), calendarDay(from), calendarDay(to))
 
 const RECEIPTS = "https://p.supabase.co/storage/v1/object/public/app-assets/c1/receipts"
 const charge = (over: Partial<StatementCharge>): StatementCharge => ({

@@ -246,7 +246,7 @@ describe("the bell", () => {
         expect(opener).not.toMatch(EMOJI)
         expect(opener).not.toContain("--danger-fill")
         const count = rule(".ui-topbar-count")
-        for (const part of ["position: absolute;", "inset-inline-end: 4px;", "min-inline-size: 18px;", "block-size: 18px;", "border-radius: var(--radius-pill);", "background: var(--brand);", "color: var(--on-brand);", "font-size: var(--text-xs);", "font-variant-numeric: tabular-nums;"]) expect(count, part).toContain(part)
+        for (const part of ["position: absolute;", "inset-inline-start: 22px;", "min-inline-size: 18px;", "block-size: 18px;", "border-radius: var(--radius-pill);", "background: var(--brand);", "color: var(--on-brand);", "font-size: var(--text-xs);", "font-variant-numeric: tabular-nums;"]) expect(count, part).toContain(part)
     })
 })
 

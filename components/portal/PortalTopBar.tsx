@@ -13,9 +13,10 @@ import ConnectionBadge from '@/components/ConnectionBadge'
 import LanguageToggleButton from '@/components/LanguageToggleButton'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
+import { nameIn } from '@/lib/names'
 
-/** One of a client's people, as the top bar names them: their name, and their client's. */
-export type PortalPerson = { name: string; client: string }
+/** One of a client's people, as the top bar names them: their name, and their client's, in Arabic too where it has one. */
+export type PortalPerson = { name: string; client: string; clientAr?: string | null }
 
 /**
  * The account menu (DESIGN.md §5.5): the person at its top, with their
@@ -32,14 +33,14 @@ export function PortalAccountMenu({ id, person, onClose, onSignOut, signingOut, 
     notificationsEnabled?: boolean
     pendingSetup?: boolean
 }) {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     return (
         <div id={id} className="ui-account-menu">
             <div className="ui-account-head">
                 <Avatar name={person.name} src={null} size={40} />
                 <span className="ui-account-who">
                     <span className="ui-account-name"><bdi>{person.name}</bdi></span>
-                    <span className="ui-account-role"><bdi>{person.client}</bdi></span>
+                    <span className="ui-account-role"><bdi>{nameIn(locale, { en: person.client, ar: person.clientAr })}</bdi></span>
                 </span>
             </div>
             <div className="ui-menu-rule" />
@@ -82,7 +83,7 @@ export function PortalTopBar({ company, person, notificationAccountId, preview =
     const button = useRef<HTMLButtonElement>(null)
     const menuId = useId()
     // The account button is named with the person's client where a person's is with their role.
-    const who: AccountPerson = { id: '', name: person.name, role: person.client, companyName: null, photo: null }
+    const who: AccountPerson = { id: '', name: person.name, role: nameIn(locale, { en: person.client, ar: person.clientAr }), companyName: null, photo: null }
 
     // As the company's people's account menu signs out (components/DashboardHeader.tsx).
     const leave = async () => {

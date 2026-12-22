@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { FolderIcon, FolderPlusIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr'
+import { EyeIcon, EyeSlashIcon, FolderIcon, FolderPlusIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, Card, ConfirmDialog, StatusBadge, Dialog, EmptyState, Field, RowMenu, TextInput, type MenuItem } from '@/components/ui'
@@ -104,7 +104,7 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
 
     const menu = (s: SectionItem): MenuItem[] => [
         ...(canShare && (!archived || s.shared) ? [{
-            key: 'visibility', label: t(s.shared ? 'portal_section_hide' : 'portal_section_show'), disabled: visibilityBusy,
+            key: 'visibility', label: t(s.shared ? 'portal_section_hide' : 'portal_section_show'), disabled: visibilityBusy, icon: s.shared ? EyeSlashIcon : EyeIcon,
             onSelect: () => { if (s.shared) void setVisibility(s, false); else setSharing(s) },
         }] : []),
         ...(canRename ? [{ key: 'rename', label: t('records_rename_section'), icon: PencilSimpleIcon, onSelect: () => open(s.id, s.title) }] : []),
@@ -125,7 +125,7 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
                             return (
                                 <li key={s.id}>
                                     <div className="ui-row">
-                                        <span className="ui-row-main"><bdi className="ui-item-title">{s.title}</bdi></span>
+                                        <span className="ui-row-main"><span className="ui-item-title"><bdi>{s.title}</bdi></span></span>
                                         <span className="ui-row-end">
                                             <span className="ui-chip">{countOf(t, locale, s.records, 'records')}</span>
                                             {sharingEnabled && s.shared && <StatusBadge tone="good">{t('portal_section_visible')}</StatusBadge>}

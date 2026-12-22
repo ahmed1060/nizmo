@@ -242,7 +242,7 @@ export function CodeBoxes({ value, onChange, field, name, autoFocus = false, aut
     }
 
     return (
-        <div className="ui-code">
+        <div className="ui-code-entry">
             <div ref={row} dir="ltr" className={cx('ui-code-row', checking && 'is-checking', verified && 'is-verified', seen.shakes > 0 && `ui-code-shake-${seen.shakes % 2}`)}
                 aria-busy={checking || undefined}>
                 {cells.map((digit, i) => (

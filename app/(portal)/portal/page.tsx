@@ -28,7 +28,7 @@ export default async function PortalPage() {
     if (!position || !clientId || !companyId) redirect(viewer.previewUntil ? "/dashboard" : SESSION_ENDED_PATH)
     const [accountant, messages] = await Promise.all([portalAccountant(clientId), clientMessages(companyId)])
 
-    return <PortalHome client={viewer.clientName} person={viewer.person} readOnly={!!viewer.previewUntil} position={position} accountant={accountant} messages={messages} />
+    return <PortalHome client={viewer.clientName} clientAr={viewer.clientNameAr} person={viewer.person} readOnly={!!viewer.previewUntil} position={position} accountant={accountant} messages={messages} />
 }
 
 async function read(companyId: string | null | undefined, clientId: string | null | undefined) {

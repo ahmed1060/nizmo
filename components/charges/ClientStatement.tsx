@@ -7,6 +7,7 @@ import { clientName, ownerName } from '@/lib/client-list'
 import { Details, DocGroup, DocLine, DocNote, DocTable, DocTotal, DocumentSheet, FileChip, type DocColumn } from '@/components/ui'
 import { fill } from '@/components/attendance-calendar/fill'
 import { calendarDay } from '@/lib/calendar-day'
+import { rangeIn } from '@/lib/calendar-text'
 import { countOf } from '@/lib/plural'
 import { receiptsByName, statementNote, type Statement, type StatementCharge, type StatementName, type StatementView } from '@/lib/client-statement'
 
@@ -37,7 +38,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every', portal
     const long = new Intl.DateTimeFormat(intl(locale), { day: 'numeric', month: 'long', year: 'numeric' })
     const day = (iso: string) => (oneYear && iso.slice(0, 4) === year ? short : shortWithYear).format(calendarDay(iso))
     const longDay = (iso: string) => long.format(calendarDay(iso))
-    const range = period.from === period.to ? longDay(period.from) : long.formatRange(calendarDay(period.from), calendarDay(period.to))
+    const range = period.from === period.to ? longDay(period.from) : rangeIn(long, calendarDay(period.from), calendarDay(period.to))
 
     const what = (c: StatementCharge) => c.description || t('no_description')
     const source = (c: StatementCharge) => c.clientExpense

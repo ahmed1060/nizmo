@@ -1480,7 +1480,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         const scope = await readClientPortalPreview(staff)
         expect(await readClientPortalPreview({ ...staff, userStatus: "ARCHIVED" })).toBeNull()
         expect(await readClientPortalPreview({ ...staff, companyBanned: true })).toBeNull()
-        expect(scope).toMatchObject({ clientId: client.id, companyId: "c1", clientName: client.name })
+        expect(scope).toMatchObject({ clientId: client.id, companyId: "c1", clientName: client.name, clientNameAr: client.nameAr })
         expect(await portalDocuments(scope!)).toEqual([])
         expect(await previewClientNotifications(scope!)).toEqual([])
 

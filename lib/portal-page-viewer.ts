@@ -17,7 +17,7 @@ export const readPortalPageViewer = cache(async () => {
     }
     if (user.clientMfaRequired && !user.mfaEnabled) return null
     if (!user.companyId || !user.clientId) return null
-    return { id: user.id, companyId: user.companyId, clientId: user.clientId, clientName: user.clientName ?? "", person: user.name ?? "", previewId: null, previewUntil: null }
+    return { id: user.id, companyId: user.companyId, clientId: user.clientId, clientName: user.clientName ?? "", clientNameAr: user.clientNameAr ?? null, person: user.name ?? "", previewId: null, previewUntil: null }
 })
 
 export async function portalPageViewer() {

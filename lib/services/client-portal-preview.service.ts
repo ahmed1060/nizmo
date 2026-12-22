@@ -65,6 +65,7 @@ export type PortalPreviewScope = {
     clientId: string
     companyId: string
     clientName: string
+    clientNameAr: string | null
     previewId: string
     previewUntil: number
 }
@@ -82,7 +83,7 @@ export async function readClientPortalPreview(viewer: ClientPortalPreviewViewer)
         prisma.auditLog.findUnique({ where: { id: endId(preview.auditId) }, select: { id: true } }),
     ])
     if (!client || client.companyId !== preview.companyId || end || Date.now() >= preview.startedAt + CLIENT_PREVIEW_MS) return null
-    return { [verified]: true, id: viewer.id, clientId: client.id, companyId: client.companyId, clientName: client.name, previewId: preview.auditId, previewUntil: preview.startedAt + CLIENT_PREVIEW_MS }
+    return { [verified]: true, id: viewer.id, clientId: client.id, companyId: client.companyId, clientName: client.name, clientNameAr: client.nameAr, previewId: preview.auditId, previewUntil: preview.startedAt + CLIENT_PREVIEW_MS }
 }
 
 /** Record a timed-out preview even if the staff member never returns to the browser. */

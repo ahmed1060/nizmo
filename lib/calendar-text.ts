@@ -46,6 +46,15 @@ export function dayWithWeekday(value: string, locale: Lang): string {
 }
 
 /**
+ * Two days as one range, "1 – 30 Nov 2026", with plain spaces. The server and
+ * the browser put different thin spaces round the dash, so a page drawn on
+ * the server came out different in the browser, which drew it again.
+ */
+export function rangeIn(format: Intl.DateTimeFormat, from: Date, to: Date): string {
+    return format.formatRange(from, to).replace(/[\u2009\u202f\u00a0]/g, " ")
+}
+
+/**
  * A range as Intl joins it ("6–10 Nov 2026", "28 Oct – 3 Nov 2026"), a range
  * of one day as that day, and one with an end only as From or Until that day.
  * An end that names no day counts as none. Null with neither end, for the
@@ -57,7 +66,7 @@ export function rangeText(from: string, to: string, locale: Lang, words: { from:
         // Intl writes "10–6 Nov 2026" for one the wrong way round, as an address can hold it.
         const [first, last] = start <= end ? [start, end] : [end, start]
         if (first === last) return dayText(first, locale)
-        return dayFormat(locale).formatRange(calendarDay(first), calendarDay(last))
+        return rangeIn(dayFormat(locale), calendarDay(first), calendarDay(last))
     }
     if (start) return words.from.replace("{date}", dayText(start, locale))
     if (end) return words.until.replace("{date}", dayText(end, locale))

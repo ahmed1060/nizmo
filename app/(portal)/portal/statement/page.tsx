@@ -11,6 +11,7 @@ import { pageSystemSettings } from "@/lib/services/system-settings.service"
 import { TaxStatementPage } from "@/components/tax/TaxStatement"
 import { formatDay } from "@/components/records/types"
 import { resolveLocale } from "@/lib/locale"
+import { nameIn } from "@/lib/names"
 import { statementTitle } from "@/lib/tax-statement"
 import { ar } from "@/lib/translations/ar"
 import { en } from "@/lib/translations/en"
@@ -39,9 +40,10 @@ export default async function PortalStatementPage() {
             statement={{
                 company: frame?.company ?? { name: '', logoUrl: null },
                 client: viewer.clientName,
+                clientAr: viewer.clientNameAr,
                 accountant: accountant?.name ?? null,
-                // In the page's language (PR 418). The client's name is the
-                // session's, as the area's frame has it.
+                // In the page's language (PR 418), as the client's, which is
+                // the session's.
                 accountantAr: accountant?.nameAr,
                 position,
                 signature: { show: settings.showPoweredBy, name: settings.poweredByName },
@@ -67,7 +69,7 @@ export async function generateMetadata(): Promise<Metadata> {
     if (!position?.asOf) return {}
     const locale = resolveLocale((await cookies()).get('NEXT_LOCALE')?.value, (await headers()).get('accept-language'))
     const words = locale === 'ar' ? ar : en
-    return { title: statementTitle(words.tax_statement_file, viewer.clientName, formatDay(position.asOf, locale)) }
+    return { title: statementTitle(words.tax_statement_file, nameIn(locale, { en: viewer.clientName, ar: viewer.clientNameAr }), formatDay(position.asOf, locale)) }
 }
 
 // Once for the page and its title, in one request.

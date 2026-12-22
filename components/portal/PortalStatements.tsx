@@ -9,19 +9,23 @@ import { StatementSheet } from '@/components/charges/ClientStatement'
 import { useLanguage } from '@/context/LanguageContext'
 import { formatDay } from '@/components/records/types'
 import { nameIn } from '@/lib/names'
+import { countOf } from '@/lib/plural'
 import type { PortalAccountant } from '@/lib/client-accountant'
 import type { ClientMessages } from '@/lib/client-message-template'
 import { statementPeriodLabel, type IssuedStatementRow, type Statement, type StatementView } from '@/lib/client-statement'
 
-export function PortalStatements({ rows, client, person, accountant, messages, readOnly = false }: {
+export function PortalStatements({ rows, client: clientEn, clientAr, person, accountant, messages, readOnly = false }: {
     rows: IssuedStatementRow[]
     client: string
+    /** Its name in Arabic, where it has one, for the page's language. */
+    clientAr?: string | null
     person: string
     accountant: PortalAccountant
     messages: ClientMessages
     readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
+    const client = nameIn(locale, { en: clientEn, ar: clientAr })
     const [contact, setContact] = useState(false)
     const heading = t('portal_statements_approved')
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
@@ -37,10 +41,12 @@ export function PortalStatements({ rows, client, person, accountant, messages, r
             <ButtonExternal size="sm" variant="quiet" href={`${url}?print=1`}>{t('portal_statement_download')}</ButtonExternal>
         </div>
     }
+    const title = (row: IssuedStatementRow) => t('portal_statement_number').replace('{n}', number(row.number))
+    const kind = (row: IssuedStatementRow) => t(row.withReceipts ? 'statement_with_receipts' : 'portal_statement_without_receipts')
+    // With receipts or without is under the statement's number, so the table fits its card in English too.
     const columns: Column<IssuedStatementRow>[] = [
-        { key: 'number', header: t('portal_statement_heading'), cell: row => t('portal_statement_number').replace('{n}', number(row.number)) },
-        { key: 'period', header: t('doc_period'), cell: row => statementPeriodLabel(row, locale) },
-        { key: 'type', header: t('portal_statement_kind'), cell: row => <StatusBadge tone="neutral">{t(row.withReceipts ? 'statement_with_receipts' : 'portal_statement_without_receipts')}</StatusBadge> },
+        { key: 'number', header: t('portal_statement_heading'), cell: row => <><span className="ui-nowrap">{title(row)}</span><div className="ui-item-detail ui-nowrap">{kind(row)}</div></> },
+        { key: 'period', header: t('doc_period'), cell: row => <span className="ui-nowrap">{statementPeriodLabel(row, locale)}</span> },
         { key: 'date', header: t('portal_statement_approved_on'), cell: row => row.approvedOn && formatDay(row.approvedOn, locale) },
         { key: 'charged', header: t('statement_charged'), cell: row => money(row.totals.charged), align: 'end' },
         { key: 'due', header: t('statement_due'), cell: row => money(row.totals.stillDue), align: 'end' },
@@ -51,10 +57,10 @@ export function PortalStatements({ rows, client, person, accountant, messages, r
         <Page>
             <PageHeader overline={client} title={t('portal_statements')} subtitle={t('portal_statements_intro')}
                 action={reachable && <Button variant="primary" icon={ChatIcon} disabled={readOnly} aria-haspopup="dialog" onClick={() => setContact(true)}>{t('portal_contact_accountant')}</Button>} />
-            <Card title={heading} subtitle={number(rows.length)}>
+            <Card title={heading} subtitle={countOf(t, locale, rows.length, 'statements')}>
                 <DataList caption={heading} columns={columns} rows={rows} rowKey={row => row.id} card={row => (
-                    <ListCard title={t('portal_statement_number').replace('{n}', number(row.number))}
-                        status={<StatusBadge tone="neutral">{t(row.withReceipts ? 'statement_with_receipts' : 'portal_statement_without_receipts')}</StatusBadge>}
+                    <ListCard title={title(row)}
+                        status={<StatusBadge tone="neutral">{kind(row)}</StatusBadge>}
                         note={columns.filter(column => ['period', 'date', 'charged', 'due'].includes(column.key)).map(column => (
                             <div className="ui-meta" key={column.key}>{column.header}: {column.cell(row)}</div>
                         ))}

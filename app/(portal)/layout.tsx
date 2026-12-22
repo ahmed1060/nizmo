@@ -38,12 +38,12 @@ export default async function PortalLayout({ children }: { children: React.React
             <div className="ui-portal">
                 {frame && viewer && (
                     <PortalTopBar notificationAccountId={preview ? `preview:${preview.clientId}:${preview.previewUntil}` : showTabs ? viewer.id : undefined}
-                        preview={!!preview} pendingSetup={pendingSetup} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '' }} />
+                        preview={!!preview} pendingSetup={pendingSetup} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '', clientAr: preview ? preview.clientNameAr : viewer.clientNameAr }} />
                 )}
                 {showTabs && <PortalTabs />}
                 <DashboardErrorBoundary standalone>
                     <main id="main-content" className="ui-portal-page">
-                        {preview && <ClientPortalPreviewNote key={preview.previewId} previewId={preview.previewId} clientId={preview.clientId} clientName={preview.clientName} until={preview.previewUntil} />}
+                        {preview && <ClientPortalPreviewNote key={preview.previewId} previewId={preview.previewId} clientId={preview.clientId} clientName={preview.clientName} clientNameAr={preview.clientNameAr} until={preview.previewUntil} />}
                         {children}
                     </main>
                 </DashboardErrorBoundary>

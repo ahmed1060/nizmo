@@ -2165,6 +2165,10 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* Under a document's date line in the client's area. */
+.ui-document-files {
+  margin-block-start: var(--space-2);
+}
 .ui-file {
   display: inline-flex;
   align-items: center;
@@ -6814,11 +6818,12 @@ a.ui-donut-row:focus-visible {
   inline-size: 20px;
   block-size: 20px;
 }
-/* How many notifications are unread, at the bell's top end corner. */
+/* How many notifications are unread, at the bell's top end corner. Held by
+   its start, so more digits grow away from the bell, not over it. */
 .ui-topbar-count {
   position: absolute;
   inset-block-start: 5px;
-  inset-inline-end: 4px;
+  inset-inline-start: 22px;
   box-sizing: border-box;
   min-inline-size: 18px;
   block-size: 18px;
@@ -8028,12 +8033,15 @@ a.ui-notice:focus-visible {
    wrong code shakes the row; a right one turns them green. Each is short and
    small (§8), and "reduce motion" keeps only the colours (at the end, with
    the rest of the motion). */
-.ui-code {
+.ui-code-entry {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 .ui-code-row {
+  /* Under its label's start, though its digits run left to right. */
+  align-self: flex-start;
+  max-inline-size: 100%;
   display: flex;
   gap: var(--space-2);
 }
