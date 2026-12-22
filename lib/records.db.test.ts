@@ -1295,13 +1295,16 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         })
         const section = await Records.createSection(admin, { clientId: client.id, title: "Shared mid-run" })
         await Records.create(admin, { sectionId: section.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Licence", files: [] })
-        // A share in progress: the section is updated, not yet committed, when the overnight run reaches the record.
+        const { remindOnSharing } = await import("@/lib/services/portal-documents.service")
+        // A share in progress: the section is updated and its catch-up has run, not yet committed, when the
+        // overnight run reaches the record. The run waits for the share, then reminds the client itself.
         let finish!: () => void
         const held = new Promise<void>(resolve => { finish = resolve })
         let locked!: () => void
         const sharing = new Promise<void>(resolve => { locked = resolve })
         const share = prisma.$transaction(async tx => {
             await tx.recordSection.update({ where: { id: section.id }, data: { sharedWithClientAt: new Date() } })
+            await remindOnSharing(tx, section.id, null)
             locked()
             await held
         })

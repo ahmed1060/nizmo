@@ -94,7 +94,7 @@ export async function setDocumentSectionVisibility(actor: Actor & { id: string }
         if (shared) {
             const { type, key } = documentNotices.shared
             await addPortalNotices(tx, { clientId: section.clientId, companyId }, type, sectionId, { key, params: { section: section.title } })
-            await remindOfDeadlinesUnderway(tx, { sectionId }, section.client.company.timezone)
+            await remindOnSharing(tx, sectionId, section.client.company.timezone)
         }
         await AuditLogService.log(shared ? "SHARE_RECORD_SECTION" : "HIDE_RECORD_SECTION", "SECTION", sectionId, {
             tx, ...(actor.role === "SUPER_ADMIN" ? { superAdminId: actor.id } : { userId: actor.id }),
@@ -135,6 +135,16 @@ async function remindOfDeadlinesUnderway(tx: Prisma.TransactionClient, which: { 
         if (today < addDays(expires, -record.reminderDays!)) continue
         await addDocumentReminder(tx, record.id, daysBetween(today, expires))
     }
+}
+
+/**
+ * The catch-up when a section is shared. Its records are locked first, after the section as when one is
+ * deleted, so the overnight run reminding one of them finishes before this reads it, or waits for this
+ * share to land and reminds the client itself: either way once (PR 576).
+ */
+export async function remindOnSharing(tx: Prisma.TransactionClient, sectionId: string, timeZone: string | null) {
+    await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE "sectionId" = ${sectionId} ORDER BY id FOR NO KEY UPDATE`
+    await remindOfDeadlinesUnderway(tx, { sectionId }, timeZone)
 }
 
 /** A record moved from a hidden section into a shared one: its deadline, if already underway, reminds the client now. */
