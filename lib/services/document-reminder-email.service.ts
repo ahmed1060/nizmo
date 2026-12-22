@@ -27,28 +27,38 @@ async function deliver(
     })
     if (!count) return
 
-    const current = await prisma.documentReminderEmail.findFirst({
-        where: {
-            id: job.id, claimedAt,
-            record: {
-                expiryDate: job.expiryDate, reminderDays: job.reminderDays, sectionId: job.sectionId,
-                section: { sharedWithClientAt: job.sharedAt, client: { archivedAt: null } },
+    // Checked as it's queued now, not as the batch read it: a move between shared sections carries
+    // it along (RecordService.update). The record is held meanwhile, so none lands between the two (PR 576).
+    const current = await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE id = ${job.recordId} FOR SHARE`
+        const queued = await tx.documentReminderEmail.findFirst({
+            where: { id: job.id, claimedAt },
+            select: { expiryDate: true, reminderDays: true, sectionId: true, sharedAt: true },
+        })
+        return queued && tx.documentReminderEmail.findFirst({
+            where: {
+                id: job.id, claimedAt,
+                record: {
+                    expiryDate: queued.expiryDate, reminderDays: queued.reminderDays, sectionId: queued.sectionId,
+                    section: { sharedWithClientAt: queued.sharedAt, client: { archivedAt: null } },
+                },
+                clientAccount: { activatedAt: { not: null }, emailNotifications: true, company: { taxUpdateEmails: true } },
             },
-            clientAccount: { activatedAt: { not: null }, emailNotifications: true, company: { taxUpdateEmails: true } },
-        },
-        select: {
-            // The company's Arabic name too, for those who read Arabic.
-            clientAccount: { select: { ...CLIENT_SESSION, company: { select: { ...CLIENT_SESSION.company.select, nameAr: true } } } },
-            record: { select: { section: { select: {
-                client: { select: { id: true, companyId: true, company: { select: { timezone: true } } } },
-            } } } },
-        },
+            select: {
+                expiryDate: true,
+                // The company's Arabic name too, for those who read Arabic.
+                clientAccount: { select: { ...CLIENT_SESSION, company: { select: { ...CLIENT_SESSION.company.select, nameAr: true } } } },
+                record: { select: { section: { select: {
+                    client: { select: { id: true, companyId: true, company: { select: { timezone: true } } } },
+                } } } },
+            },
+        })
     })
     const person = current?.clientAccount
     const client = current?.record.section.client
-    if (person && client && person.clientId === client.id && person.companyId === client.companyId && clientPortalOpen(person)) {
+    if (current && person && client && person.clientId === client.id && person.companyId === client.companyId && clientPortalOpen(person)) {
         const today = calendarDateStr(new Date(), resolveTimeZone(client.company.timezone))
-        const days = daysBetween(today, expiryDay(job.expiryDate))
+        const days = daysBetween(today, expiryDay(current.expiryDate))
         if (days >= 0) {
             if (Date.now() >= sendBy) return
             // Keep record text out of email. Recalculate the days for a later retry.

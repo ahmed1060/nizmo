@@ -1319,6 +1319,55 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         await prisma.documentReminderEmail.deleteMany({ where: { clientAccountId: viewer.id } })
     })
 
+    it("sends an owed expiry email whose record moves between shared sections as it's being sent", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
+        const { sendDocumentReminderEmails } = await import("@/lib/services/document-reminder-email.service")
+        vi.setSystemTime(new Date("2026-10-16T09:00:00Z"))
+        const portal = await prisma.package.create({
+            data: { name: "Move during send test", hasCompanyManagement: true, hasClientPortal: true },
+        })
+        await prisma.company.update({ where: { id: "c1" }, data: { packageId: portal.id, createdAt: new Date(), taxUpdateEmails: true } })
+        const client = await prisma.client.create({
+            data: { name: "Send race QA", companyId: "c1", ownerName: "QA", mobileNumber: "0100", locationName: "Cairo" },
+        })
+        const viewer = await prisma.clientAccount.create({
+            data: { clientId: client.id, companyId: "c1", name: "Send race QA", email: "send-race@example.test", password: "test", activatedAt: new Date(), language: "en" },
+        })
+        const from = await Records.createSection(admin, { clientId: client.id, title: "From" })
+        const to = await Records.createSection(admin, { clientId: client.id, title: "To" })
+        await setDocumentSectionVisibility(admin.user, from.id, true)
+        await setDocumentSectionVisibility(admin.user, to.id, true)
+        const record = await Records.create(admin, { sectionId: from.id, expiryDate: "2026-10-20", reminderDays: 7, content: "Licence", files: [] })
+        await Records.checkExpiries()
+        const { sharedWithClientAt } = await prisma.recordSection.findUniqueOrThrow({ where: { id: to.id } })
+        // The batch reads the job, then waits to claim it while the record moves, its job with it, as an edit does.
+        let finish!: () => void
+        const held = new Promise<void>(resolve => { finish = resolve })
+        let locked!: () => void
+        const holding = new Promise<void>(resolve => { locked = resolve })
+        const move = prisma.$transaction(async tx => {
+            await tx.clientRecord.update({ where: { id: record.id }, data: { sectionId: to.id } })
+            await tx.documentReminderEmail.updateMany({ where: { recordId: record.id }, data: { sectionId: to.id, sharedAt: sharedWithClientAt! } })
+            locked()
+            await held
+        })
+        await holding
+        sendReminderEmail.mockReset().mockResolvedValue("SENT")
+        try {
+            const sending = sendDocumentReminderEmails("https://nizmo.example.test")
+            await new Promise(resolve => setTimeout(resolve, 500))
+            finish()
+            await move
+            await sending
+            expect(sendReminderEmail.mock.calls.filter(([mail]) => mail.to.address === viewer.email)).toHaveLength(1)
+            expect(await prisma.documentReminderEmail.count({ where: { recordId: record.id } })).toBe(0)
+        } finally {
+            sendReminderEmail.mockReset()
+            await prisma.documentReminderEmail.deleteMany({ where: { recordId: record.id } })
+        }
+    })
+
     it("retries unfinished expiry emails without repeating the bell or sending stale notices", async () => {
         const { prisma } = await import("@/lib/prisma")
         const { setDocumentSectionVisibility } = await import("@/lib/services/portal-documents.service")
