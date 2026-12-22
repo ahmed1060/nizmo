@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt"
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { CLIENT_PASSWORD_TRIES, changeClientPassword } from "@/lib/client-password-change"
+import { sendClientSecurityNotice } from "@/lib/services/client-security-notice.service"
 import { CURRENT_PASSWORD_WRONG } from "@/lib/own-password"
 
 /**
@@ -15,7 +16,8 @@ import { CURRENT_PASSWORD_WRONG } from "@/lib/own-password"
 export const POST = withStandardHandler(async (req, session, json) => {
     const from = await getToken({ req: req as NextRequest, secret: process.env.NEXTAUTH_SECRET })
     try {
-        await changeClientPassword(session.user.id, from, json)
+        const person = await changeClientPassword(session.user.id, from, json)
+        sendClientSecurityNotice(person, "password", req.url)
     } catch (error) {
         const code = error instanceof Error ? error.message : ""
         // With their codes, which the page says in the reader's language.

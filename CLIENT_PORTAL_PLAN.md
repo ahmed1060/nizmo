@@ -701,7 +701,7 @@ calls the routes yet: the section on a client's page is step 6c.
 
   Signing in then says the office's portal isn't open to them now, and
   to contact the office.
-- Two-factor sign-in isn't asked of them for now (§13).
+- Two-factor sign-in is optional unless the company requires it (Round 2, §4).
 - **The client's area is at `/portal`** (chosen in building, 2026-11-19,
   and easy to change), its routes under `/api/portal`. Step 7 is built
   in four (§12), the guard that keeps a client account out of the
@@ -729,7 +729,7 @@ position comes there next:
 - **Signed in:** when is kept as the account's last sign-in, shown on
   People who can sign in. The session says it's a client account's, for
   its client and company, with the person's name, email and language; it
-  holds no permissions, and two-factor isn't asked (§13).
+  holds no staff permissions. Two-factor follows the account and company settings (Round 2, §4).
 - **An open session ends** within a minute (the check a person's session
   has) where the portal closes for any reason above, the account is
   removed, or its sessions are ended, as a new password from Forgot
@@ -1739,7 +1739,6 @@ Portal tabs and account statements are tracked as its first PR.
   key kept in the button. First a test on the portal, as its own security
   settings may stop it.
 - **Returns and payments:** the mockup's other two pages.
-- **Two-factor sign-in** for client accounts.
 - **Undo the last upload** (proposed, 2026-11-17): Nizmo keeps the claims
   the last upload replaced, and Undo puts them back, while no newer
   upload has followed.

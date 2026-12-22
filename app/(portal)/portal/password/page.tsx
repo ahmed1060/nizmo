@@ -1,7 +1,6 @@
-import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
-import { authOptions } from "@/lib/auth"
-import { isClientAccount } from "@/lib/client-session"
+import { readPortalSession } from "@/lib/portal-page-viewer"
+import { isClientAccount, PORTAL_SECURITY_PATH } from "@/lib/client-session"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import { PortalPassword } from "@/components/portal/PortalPassword"
 
@@ -13,11 +12,12 @@ export const dynamic = 'force-dynamic'
  * session's, never the address's.
  */
 export default async function PortalPasswordPage() {
-    const session = await getServerSession(authOptions)
+    const session = await readPortalSession()
     // As the area's first page (../page.tsx): an ended session to sign in,
     // and the company's people and Super Admins on to their own app.
     if (!session) redirect(SESSION_ENDED_PATH)
     if (!isClientAccount(session.user)) redirect('/dashboard')
+    if (session.user.clientMfaRequired && !session.user.mfaEnabled) redirect(PORTAL_SECURITY_PATH)
 
     return <PortalPassword />
 }

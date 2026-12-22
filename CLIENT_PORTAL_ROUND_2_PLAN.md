@@ -337,7 +337,12 @@ The same as staff, nothing new invented.
   written to the audit log (Decision 5).
 - Changing the password or turning two-factor off signs other sessions out,
   as today.
-- Sign-in from a new device sends that person an email (new, see §3).
+- Sign-in from a new browser sends that person a private bell alert and
+  email: «تم تسجيل الدخول إلى حسابك من جهاز جديد.» This includes the first
+  successful sign-in. Each account is recognized separately in the browser
+  while its recognition cookie is present. Clearing cookies or using a
+  private window can cause a new alert. Recognition is independent of the
+  30-day two-factor trust setting.
 
 ### Data and permissions
 
@@ -482,11 +487,13 @@ own yes.
 5. **Two-factor for the client's people:** the security page, the sign-in
    code step, the company setting, removing from portal accounts, security
    alerts, and the new-device email.
+   [PR #572](https://github.com/ahmed1060/nizmo/pull/572) targets the
+   staff-preview branch and is fifth in the merge order.
 6. **Mobile number for every employee:** the sign-in screen, the label on
    the profile and the client's page.
 
-Each PR also updates `CLIENT_PORTAL_PLAN.md` §13 (Later), where documents,
-two-factor and see-it-as-the-client are listed today.
+Each PR updates `CLIENT_PORTAL_PLAN.md` §13 (Later) when it implements
+a feature listed there.
 
 ---
 
@@ -512,6 +519,11 @@ two-factor and see-it-as-the-client are listed today.
 ---
 
 ## Change log
+
+- Implemented step 5 above PR #571. The owner confirmed that browser
+  recognition is per account and separate from the 30-day two-factor
+  trust. Client security alerts are private and reach the account even
+  when notification emails are off.
 
 - Implemented step 4 on the staff-preview branch above PR #570. The
   owner approved a whole-client bell with shared events shown once.

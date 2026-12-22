@@ -60,7 +60,7 @@ export const AUDIT_ACTIONS = [
     // One of a client's people signing in, and a wrong password (CLIENT_PORTAL_PLAN.md §5.3, PR 332).
     "CLIENT_SIGN_IN", "CLIENT_SIGN_IN_FAILURE",
     // One of a client's people changing their password in the client's area (CLIENT_PORTAL_PLAN.md §5.3, PR 335).
-    "CLIENT_PASSWORD_CHANGE",
+    "CLIENT_PASSWORD_CHANGE", "CLIENT_MFA_RESET", "CLIENT_MFA_POLICY",
     "ADD_LIST_NAME", "RENAME_LIST_NAME", "MERGE_LIST_NAMES", "ARCHIVE_LIST_NAME", "RESTORE_LIST_NAME",
     "SET_SERVICE_FEE", "SET_NOT_CHARGED", "COLLECT_CHARGES", "UNCOLLECT_CHARGE",
     "CASH_ACCOUNT_ACCESS",

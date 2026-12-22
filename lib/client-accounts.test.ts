@@ -301,7 +301,7 @@ describe("the migration", () => {
         expect(sql()).toContain('ALTER TABLE "ClientAccount" ENABLE ROW LEVEL SECURITY;')
     })
 
-    it("is the schema's model, with nothing of a person's that a client account hasn't", () => {
+    it("keeps client credentials and excludes staff-only fields", () => {
         const model = schema().slice(schema().indexOf("model ClientAccount {"))
         const body = model.slice(0, model.indexOf("\n}"))
         for (const field of ["companyId", "clientId", "name", "email", "password", "invitedAt", "activatedAt", "lastSignInAt", "addedById", "addedByName", "sessionVersion"]) {
@@ -309,6 +309,8 @@ describe("the migration", () => {
         }
         expect(body).toMatch(/\n  email\s+String\s+@unique/)
         expect(body).toMatch(/\n  password\s+String\?/)
-        for (const never of ["role", "salary", "username", "teamLeaderId", "mfa"]) expect(body, never).not.toMatch(new RegExp(`\\n  ${never}`))
+        expect(body).toMatch(/\n  mfaEnabled\s+Boolean\s+@default\(false\)/)
+        expect(body).toMatch(/\n  mfaSecret\s+String\?/)
+        for (const never of ["role", "salary", "username", "teamLeaderId"]) expect(body, never).not.toMatch(new RegExp(`\\n  ${never}`))
     })
 })

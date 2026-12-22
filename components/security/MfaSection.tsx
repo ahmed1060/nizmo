@@ -37,15 +37,15 @@ type TrustedDevice = {
 // their words typed into the page in both languages.
 
 /** Whether two-factor authentication is on, setting it up, and turning it off. */
-export function TwoFactorCard() {
+export function TwoFactorCard({ portal }: { portal?: { enabled: boolean; required: boolean; onChanged: () => void } } = {}) {
     const { t } = useLanguage()
     // From the layout on the first paint, as the email card's.
     const viewer = useViewer()
     const { update } = useSession()
     const { showToast } = useToast()
 
-    const on = !!viewer?.mfaEnabled
-    const isProtectedActor = viewer?.role === 'SUPER_ADMIN' && !!viewer?.isProtected
+    const on = portal?.enabled ?? !!viewer?.mfaEnabled
+    const isProtectedActor = portal?.required ?? (viewer?.role === 'SUPER_ADMIN' && !!viewer?.isProtected)
 
     const [starting, setStarting] = useState(false)
     const [startError, setStartError] = useState('')
@@ -63,7 +63,7 @@ export function TwoFactorCard() {
         setStartError('')
         setStarting(true)
         try {
-            const res = await fetch('/api/account/mfa/enroll', { method: 'POST' })
+            const res = await fetch(portal ? '/api/portal/mfa/enroll' : '/api/account/mfa/enroll', { method: 'POST' })
             const text = await res.text()
             if (!res.ok) {
                 setStartError(apiErrorText(text, t('error_generic')))
@@ -91,7 +91,7 @@ export function TwoFactorCard() {
         setCodeErr(undefined)
         setConfirming(true)
         try {
-            const res = await fetch('/api/account/mfa/confirm', {
+            const res = await fetch(portal ? '/api/portal/mfa/confirm' : '/api/account/mfa/confirm', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ secret: enrolment.secret, code: code.trim() }),
@@ -109,6 +109,7 @@ export function TwoFactorCard() {
             setEnrolment(null)
             setVerified(false)
             setCode('')
+            portal?.onChanged()
         } catch {
             setVerified(false)
             setCodeErr(t('error_generic'))
@@ -166,13 +167,13 @@ export function TwoFactorCard() {
                     </div>
                 </>
             )}
-            {turningOff && <TurnOffDialog onClose={() => setTurningOff(false)} />}
+            {turningOff && <TurnOffDialog portal={!!portal} onChanged={portal?.onChanged} onClose={() => setTurningOff(false)} />}
         </Card>
     )
 }
 
 /** Turning two-factor authentication off: the password, asked in a dialog, and the danger button. */
-function TurnOffDialog({ onClose }: { onClose: () => void }) {
+function TurnOffDialog({ onClose, portal, onChanged }: { onClose: () => void; portal: boolean; onChanged?: () => void }) {
     const { t } = useLanguage()
     const { update } = useSession()
     const { showToast } = useToast()
@@ -193,7 +194,7 @@ function TurnOffDialog({ onClose }: { onClose: () => void }) {
         setError(undefined)
         setBusy(true)
         try {
-            const res = await fetch('/api/account/mfa/disable', {
+            const res = await fetch(portal ? '/api/portal/mfa/disable' : '/api/account/mfa/disable', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password }),
@@ -206,6 +207,7 @@ function TurnOffDialog({ onClose }: { onClose: () => void }) {
             }
             await update({ mfaEnabled: false })
             showToast(t('security_mfa_off_done'), 'success')
+            onChanged?.()
             onClose()
         } catch {
             setError(t('error_generic'))
@@ -236,9 +238,9 @@ function TurnOffDialog({ onClose }: { onClose: () => void }) {
  * The devices that skip the code for 30 days, a list under its own heading,
  * each removed only once it's asked (F-27, Phase 6).
  */
-export function TrustedDevices() {
+export function TrustedDevices({ portal = false }: { portal?: boolean } = {}) {
     const { t, locale } = useLanguage()
-    const { data, error, isValidating, mutate } = useSWR<{ data: { devices: TrustedDevice[] } }>('/api/account/mfa/trusted-devices', fetcher)
+    const { data, error, isValidating, mutate } = useSWR<{ data: { devices: TrustedDevice[] } }>(portal ? '/api/portal/mfa/trusted-devices' : '/api/account/mfa/trusted-devices', fetcher)
     const devices = data?.data?.devices
     const [removing, setRemoving] = useState<{ device: TrustedDevice } | { all: true } | null>(null)
 
@@ -281,7 +283,7 @@ export function TrustedDevices() {
                     title={'all' in removing ? t('security_devices_remove_all_title') : t('security_device_remove_title').replace('{device}', nameOf(removing.device))}
                     body={'all' in removing ? t('security_devices_remove_all_body') : t('security_device_remove_body')}
                     confirmLabel={'all' in removing ? t('security_devices_remove_all') : t('remove')}
-                    url={'all' in removing ? '/api/account/mfa/trusted-devices/revoke-all' : `/api/account/mfa/trusted-devices/${removing.device.id}`}
+                    url={`/api/${portal ? 'portal' : 'account'}/mfa/trusted-devices/${'all' in removing ? 'revoke-all' : removing.device.id}`}
                     method={'all' in removing ? 'POST' : 'DELETE'}
                     onDone={() => { setRemoving(null); void mutate() }}
                     onCancel={() => setRemoving(null)} />

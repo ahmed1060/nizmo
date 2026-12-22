@@ -17,7 +17,7 @@ import { countSignIn, forgetSignIn, giveBackSignIn, holdMessage, lockKeyFor, mar
 import { signInWhere } from "./sign-in-account"
 import { isClientAccount } from "./client-session"
 import { CLIENT_PREVIEW_MS, exitsPreview } from "./client-portal-preview"
-import { CLIENT_PORTAL_CLOSED, CLIENT_SIGN_IN, clientAccountUser, clientPortalOpen, clientSessionStands, clientToken } from "./client-sign-in"
+import { CLIENT_PORTAL_CLOSED, CLIENT_SIGN_IN, clientAccountUser, clientPortalOpen, clientRecoveryScope, clientSessionStands, clientToken } from "./client-sign-in"
 import { isKept } from "./session-kept"
 import { MfaService } from "./services/mfa.service"
 import { VerificationCodeService } from "./services/verification-code.service"
@@ -53,25 +53,29 @@ async function checkMfaChallenge(params: {
     email: string
     mfaEnabled: boolean
     mfaSecret: string | null
-    owner: { userId?: string; superAdminId?: string }
+    owner: { userId?: string; superAdminId?: string; clientAccountId?: string }
+    recoveryScope?: string
     mfaCode?: string
     mfaRecoveryCode?: string
     cookieHeader: string | null
-}): Promise<void> {
-    if (!params.mfaEnabled) return
+}): Promise<boolean> {
+    if (!params.mfaEnabled) return false
 
-    if (await TrustedDeviceService.isTrusted(params.cookieHeader, params.owner)) return
+    if (await TrustedDeviceService.isTrusted(params.cookieHeader, params.owner)) return false
 
     if (params.mfaRecoveryCode) {
-        const ok = await VerificationCodeService.verify(params.email, 'MFA_RECOVERY', params.mfaRecoveryCode)
+        const args = [params.email, 'MFA_RECOVERY', params.mfaRecoveryCode] as const
+        const ok = params.recoveryScope
+            ? await VerificationCodeService.verify(...args, params.recoveryScope)
+            : await VerificationCodeService.verify(...args)
         if (!ok) throw new Error('INVALID_MFA_CODE')
-        return
+        return true
     }
 
     if (params.mfaCode) {
         const ok = params.mfaSecret ? await MfaService.verifyStoredCode(params.mfaSecret, params.mfaCode) : false
         if (!ok) throw new Error('INVALID_MFA_CODE')
-        return
+        return true
     }
 
     throw new Error('MFA_REQUIRED')
@@ -294,6 +298,17 @@ export const authOptions: NextAuthOptions = {
                         }
                         if (!clientPortalOpen(clientAccount)) throw new Error(CLIENT_PORTAL_CLOSED)
 
+                        const confirmed = await checkMfaChallenge({
+                            email: clientAccount.email,
+                            mfaEnabled: clientAccount.mfaEnabled,
+                            mfaSecret: clientAccount.mfaSecret,
+                            owner: { clientAccountId: clientAccount.id },
+                            recoveryScope: clientRecoveryScope(clientAccount),
+                            mfaCode: credentials.mfaCode,
+                            mfaRecoveryCode: credentials.mfaRecoveryCode,
+                            cookieHeader,
+                        })
+
                         // Shown on People who can sign in (§5.2).
                         try {
                             await prisma.clientAccount.update({ where: { id: clientAccount.id }, data: { lastSignInAt: new Date() } })
@@ -304,7 +319,13 @@ export const authOptions: NextAuthOptions = {
                         await AuditLogService.log('CLIENT_SIGN_IN', 'VENDOR', clientAccount.clientId, {
                             details: { person: clientAccount.name, email: clientAccount.email }
                         })
-                        return clientAccountUser(clientAccount, remember) as any
+                        try {
+                            const { recognizeClientBrowser } = await import("./client-browser-recognition")
+                            await recognizeClientBrowser(clientAccount)
+                        } catch (error) {
+                            console.error("[AUTH_CLIENT_BROWSER_ALERT]", error)
+                        }
+                        return clientAccountUser(clientAccount, remember, confirmed ? Date.now() : undefined) as any
                     }
 
                     // user is guaranteed set here: isValid was only true because
@@ -465,6 +486,7 @@ export const authOptions: NextAuthOptions = {
                 session.user.isProtected = !!token.isProtected
                 session.user.emailVerified = !!token.emailVerified
                 session.user.mfaEnabled = !!token.mfaEnabled
+                session.user.clientMfaRequired = !!token.clientMfaRequired
                 session.user.userStatus = token.userStatus as string | undefined
                 session.user.companyBanned = !!token.companyBanned
                 session.user.maintenanceMode = !!token.maintenanceMode
@@ -620,12 +642,10 @@ export const authOptions: NextAuthOptions = {
                 }
             }
 
-            // A client account's session has its own check, on the same
-            // minute (CLIENT_PORTAL_PLAN.md §5.3, PR 332): it ends where the
-            // account is removed, the office's portal has closed to its
-            // client, or its sessions were ended, and where the check
-            // can't be made, as below.
-            if (token.sub && !user && isClientAccount(token) && Date.now() - (token.checkedAt || 0) > 60_000) {
+            // Re-read the portal policy and session version before giving a
+            // client request access to data. Enrollment and staff resets can
+            // change access while another browser holds a valid JWT.
+            if (token.sub && !user && isClientAccount(token)) {
                 try {
                     if (!(await clientSessionStands(token))) {
                         console.log(`[AUTH] REVOKING session for client account ${token.sub}`)
@@ -635,6 +655,7 @@ export const authOptions: NextAuthOptions = {
                     console.error("[AUTH] Client account check failed — revoking session", e)
                     return {} as any
                 }
+                return token
             }
 
             if (token.sub && !user && !isClientAccount(token)) {

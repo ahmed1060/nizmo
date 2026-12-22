@@ -11,8 +11,8 @@ const REQUEST_WINDOW_MS = 15 * 60 * 1000
 // A 6-digit code doesn't need bcrypt's cost factor — the real defenses
 // against guessing are MAX_ATTEMPTS and the short expiry below, not hash
 // cost. SHA-256 just keeps a DB dump from handing out working codes.
-function hashCode(code: string): string {
-    return createHash('sha256').update(code).digest('hex')
+function hashCode(code: string, scope?: string): string {
+    return createHash('sha256').update(scope ? JSON.stringify([scope, code]) : code).digest('hex')
 }
 
 function generateCode(): string {
@@ -36,7 +36,7 @@ export class VerificationCodeService {
      * control hits the same limit a legitimate repeated request would,
      * and nothing here reveals whether that email even has an account.
      */
-    static async issue(email: string, purpose: VerificationEmailPurpose, owner: Owner = {}): Promise<void> {
+    static async issue(email: string, purpose: VerificationEmailPurpose, owner: Owner = {}, scope?: string): Promise<void> {
         const normalizedEmail = email.toLowerCase().trim()
 
         const { limited } = await RateLimiter.getLimitData(`verify-code:${purpose}:${normalizedEmail}`, REQUEST_LIMIT, REQUEST_WINDOW_MS)
@@ -51,7 +51,7 @@ export class VerificationCodeService {
             data: {
                 email: normalizedEmail,
                 purpose,
-                codeHash: hashCode(code),
+                codeHash: hashCode(code, scope),
                 expiresAt,
                 userId: owner.userId,
                 superAdminId: owner.superAdminId,
@@ -68,8 +68,8 @@ export class VerificationCodeService {
      * fresh one rather than unlimited guessing); a correct one consumes
      * it — either way, that code row can never succeed twice.
      */
-    static async verify(email: string, purpose: VerificationEmailPurpose, code: string): Promise<boolean> {
-        const id = await VerificationCodeService.check(email, purpose, code)
+    static async verify(email: string, purpose: VerificationEmailPurpose, code: string, scope?: string): Promise<boolean> {
+        const id = await VerificationCodeService.check(email, purpose, code, scope)
         return id !== null && await VerificationCodeService.consume(id)
     }
 
@@ -80,7 +80,7 @@ export class VerificationCodeService {
      * with a right code, such as a new password that is the current one
      * (LATER_CHANGES_PLAN.md §7.60), so a right code isn't spent on a refusal.
      */
-    static async check(email: string, purpose: VerificationEmailPurpose, code: string): Promise<string | null> {
+    static async check(email: string, purpose: VerificationEmailPurpose, code: string, scope?: string): Promise<string | null> {
         const normalizedEmail = email.toLowerCase().trim()
 
         const record = await prisma.verificationCode.findFirst({
@@ -95,7 +95,7 @@ export class VerificationCodeService {
 
         if (!record || record.attempts >= MAX_ATTEMPTS) return null
 
-        const isValid = record.codeHash === hashCode(code.trim())
+        const isValid = record.codeHash === hashCode(code.trim(), scope)
 
         if (!isValid) {
             await prisma.verificationCode.update({

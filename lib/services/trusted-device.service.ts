@@ -2,6 +2,7 @@ import { randomBytes, createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 
 export const TRUSTED_DEVICE_COOKIE = 'mfa_td'
+export const clientTrustedDeviceCookie = (id: string) => `${TRUSTED_DEVICE_COOKIE}_${hashToken(id).slice(0, 24)}`
 const TRUSTED_DEVICE_TTL_DAYS = 30
 
 function hashToken(token: string): string {
@@ -19,13 +20,13 @@ function readCookie(header: string | null | undefined, name: string): string | u
         const idx = part.indexOf('=')
         if (idx === -1) continue
         if (part.slice(0, idx).trim() === name) {
-            return decodeURIComponent(part.slice(idx + 1).trim())
+            try { return decodeURIComponent(part.slice(idx + 1).trim()) } catch { return undefined }
         }
     }
     return undefined
 }
 
-type Owner = { userId?: string; superAdminId?: string }
+type Owner = { userId?: string; superAdminId?: string; clientAccountId?: string }
 
 // A light heuristic, not a UA-parsing library — just enough to tell two
 // entries in the trusted-devices list apart at a glance ("Chrome on
@@ -59,7 +60,7 @@ export class TrustedDeviceService {
      * cookies itself. Touches lastUsedAt on a hit; the token in the
      * cookie is never persisted anywhere, only its hash. */
     static async isTrusted(cookieHeader: string | null | undefined, owner: Owner): Promise<boolean> {
-        const token = readCookie(cookieHeader, TRUSTED_DEVICE_COOKIE)
+        const token = readCookie(cookieHeader, owner.clientAccountId ? clientTrustedDeviceCookie(owner.clientAccountId) : TRUSTED_DEVICE_COOKIE)
         if (!token) return false
 
         const record = await prisma.trustedDevice.findFirst({
@@ -69,6 +70,7 @@ export class TrustedDeviceService {
                 expiresAt: { gt: new Date() },
                 userId: owner.userId ?? undefined,
                 superAdminId: owner.superAdminId ?? undefined,
+                clientAccountId: owner.clientAccountId ?? undefined,
             }
         })
         if (!record) return false
@@ -81,17 +83,18 @@ export class TrustedDeviceService {
      * actually completed an MFA challenge, when the user checked "remember
      * this device". Returns the raw token — the caller is the one that can
      * actually set the response cookie. */
-    static async issue(owner: Owner, userAgent?: string | null): Promise<string> {
+    static async issue(owner: Owner, userAgent?: string | null, db: Pick<typeof prisma, "trustedDevice"> = prisma): Promise<string> {
         const token = randomBytes(32).toString('base64url')
         const expiresAt = new Date(Date.now() + TRUSTED_DEVICE_TTL_DAYS * 24 * 60 * 60 * 1000)
 
-        await prisma.trustedDevice.create({
+        await db.trustedDevice.create({
             data: {
                 tokenHash: hashToken(token),
                 expiresAt,
                 label: sniffDeviceLabel(userAgent ?? null),
                 userId: owner.userId,
                 superAdminId: owner.superAdminId,
+                clientAccountId: owner.clientAccountId,
             }
         })
 

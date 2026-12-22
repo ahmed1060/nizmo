@@ -4,6 +4,7 @@ import { PASSWORD_MAX } from "@/lib/new-employee-form"
 import { assertOwnNewPassword } from "@/lib/new-password-check"
 import { brokenPasswordRules, PasswordRulesError, type PasswordRule } from "@/lib/password-rules"
 import { ownPasswordMatches } from "@/lib/own-password"
+import { addClientSecurityNotice } from "@/lib/services/client-security-notice.service"
 import { keepAfterChange } from "@/lib/session-kept"
 
 /**
@@ -12,7 +13,7 @@ import { keepAfterChange } from "@/lib/session-kept"
  * people changes their own (UserService.update, PR 228 and PR 229): the
  * current password checked by the server, its wrong tries counted with the
  * five in fifteen minutes a person's own password has (lib/own-password.ts);
- * the new one ending the account's other sessions at their next check
+ * the new one ending the account's other sessions at their next portal request
  * (lib/client-sign-in.ts), and keeping the one it was changed from.
  */
 
@@ -47,12 +48,12 @@ const SENT_REFUSALS = { current: "CURRENT_PASSWORD_MISSING", long: "NEW_PASSWORD
  * OWN_PASSWORD_TRIES once its wrong tries are used up; CLIENT_ACCOUNT_GONE
  * where the account was removed, or has no password to change.
  */
-export async function changeClientPassword(accountId: string, from: { sid?: unknown; sessionVersion?: unknown } | null, body: unknown): Promise<void> {
+export async function changeClientPassword(accountId: string, from: { sid?: unknown; sessionVersion?: unknown } | null, body: unknown) {
     const sent = sentPasswordChange(body)
     if ("problem" in sent) throw sent.problem === "rules" ? new PasswordRulesError(sent.rules) : new Error(SENT_REFUSALS[sent.problem])
     const account = await prisma.clientAccount.findUnique({
         where: { id: accountId },
-        select: { password: true, clientId: true, name: true, email: true, client: { select: { name: true } } },
+        select: { password: true, clientId: true, name: true, email: true, language: true, company: { select: { name: true } }, client: { select: { name: true } } },
     })
     if (!account?.password) throw new Error("CLIENT_ACCOUNT_GONE")
     if (!(await ownPasswordMatches(accountId, account.password, sent.current))) throw new Error("CURRENT_PASSWORD_WRONG")
@@ -81,10 +82,13 @@ export async function changeClientPassword(accountId: string, from: { sid?: unkn
             where: { id: accountId },
             data: { password: hashed, sessionVersion: { increment: 1 }, keptSession: kept },
         })
+        await tx.trustedDevice.updateMany({ where: { clientAccountId: accountId, revokedAt: null }, data: { revokedAt: new Date() } })
+        await addClientSecurityNotice(tx, accountId, "password")
         // Under its client, as their sign-ins are (PR 332): it's no one of the company's people.
         await AuditLogService.log("CLIENT_PASSWORD_CHANGE", "VENDOR", account.clientId, {
             tx,
             details: { name: account.client.name, person: account.name, email: account.email, account: accountId },
         })
     }, { maxWait: 10_000, timeout: 20_000 })
+    return { id: accountId, name: account.name, email: account.email, language: account.language, company: account.company }
 }

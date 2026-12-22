@@ -116,7 +116,8 @@ export default function LoginPage() {
             // Best-effort — a failed trust-device call just means being
             // asked for a code again next time, not a login failure.
             try {
-                await fetch('/api/account/mfa/trust-device', { method: 'POST' })
+                const response = await fetch('/api/account/mfa/trust-device', { method: 'POST' })
+                if (response.status === 403) await fetch('/api/portal/mfa/trust-device', { method: 'POST' })
             } catch { /* non-fatal */ }
         }
         router.push('/dashboard')

@@ -51,6 +51,7 @@ type HandlerOptions = {
      * session, and only that. Every other route refuses one.
      */
     clientArea?: true
+    allowClientMfaSetup?: true
     /** This client route also takes a verified staff preview for GET and HEAD. */
     portalPreviewRead?: true
 }
@@ -215,6 +216,10 @@ export function withStandardHandler(
                 const { readClientPortalPreview } = await import("./services/client-portal-preview.service")
                 portalPreview = await readClientPortalPreview(session.user)
                 if (!portalPreview) return ApiResponse.forbidden()
+            }
+
+            if (options.clientArea && !options.allowClientMfaSetup && session.user.clientMfaRequired && !session.user.mfaEnabled) {
+                throw new Error("CLIENT_MFA_REQUIRED")
             }
 
             // Rate Limiting

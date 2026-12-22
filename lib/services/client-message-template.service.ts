@@ -317,3 +317,25 @@ export async function setTaxUpdateEmails(by: Actor, companyId: string, on: boole
     })
     return on
 }
+
+export async function clientMfaRequired(companyId: string): Promise<boolean> {
+    const company = await portalCompany(companyId)
+    const row = await prisma.company.findUniqueOrThrow({ where: { id: company.id }, select: { clientMfaRequired: true } })
+    return row.clientMfaRequired
+}
+
+export async function setClientMfaRequired(by: Actor, companyId: string, on: boolean): Promise<boolean> {
+    const company = await portalCompany(companyId)
+    await prisma.$transaction(async tx => {
+        const { count } = await tx.company.updateMany({
+            where: { id: company.id, clientMfaRequired: !on },
+            data: { clientMfaRequired: on },
+        })
+        if (count) {
+            await AuditLogService.log("CLIENT_MFA_POLICY", "COMPANY", company.id, {
+                tx, ...loggedBy(by), details: { clientMfaRequired: { old: !on, new: on } },
+            })
+        }
+    })
+    return on
+}
