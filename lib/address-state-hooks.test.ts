@@ -138,7 +138,7 @@ describe("a list and the company in view", () => {
         // As the company picked before arrives, once the page is loaded.
         if (arrives && company !== arrives) setCompany(arrives)
         useCompanyChange(company, () => setAsked(1))
-        useEffect(() => { pick = setCompany; page = asked })
+        useEffect(() => { pick = setCompany; page = asked }, [asked])
         return arrives ? h("span", null, `${company} page ${asked}`) : null
     }
 

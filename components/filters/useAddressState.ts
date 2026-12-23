@@ -21,7 +21,8 @@ type Next<T> = T | ((was: T) => T)
  */
 export function useAddressState<T extends string>(key: string, initial: T, allowed?: (raw: string) => boolean): [T, (next: Next<T>) => void] {
     const address = useSearchParams()
-    const raw = address.get(key) ?? ''
+    // None outside Next's router, as in a test that draws a list alone: what the list opens on.
+    const raw = address?.get(key) ?? ''
     const [held, setHeld] = useState<Held>(() => ({ value: readFrom(raw, initial, allowed), sent: [], here: false }))
     useAdjustOnChange([raw], () => setHeld(was => landed(was, raw, initial, allowed)))
     const wanted = written(held.value, initial)
