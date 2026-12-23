@@ -118,8 +118,9 @@ const shown = (work: Work, will: RollbackWill) => {
     }
 }
 
-/** Every entry that decided one of these, as its latest is found by. */
 const isReview = (entry: Entry) => !!reviewOf(entry)
+/** An obligation's status changed, whatever else was with it, or it was returned: an earlier review isn't its latest any more (Codex on PR 598). */
+const movedOn = (entry: Entry) => entry.action === "REVERT_OBLIGATION" || "status" in detailsOf(entry)
 
 /** What's left out of a review's own entry: whether its task's costs were paid, or the tasks it's with are finished. */
 async function taskClosed(db: Db, review: Review, task: Task): Promise<RollbackClosed | null> {
@@ -170,7 +171,7 @@ export const OBLIGATIONS: RollbackKind<Obligation> = {
     async read(db, entries) {
         const [rows, reviews, ratings] = await Promise.all([
             db.obligation.findMany({ where: { id: { in: itemsOf(entries) } }, select: WORK }),
-            latestOf(db, itemsOf(entries, "UPDATE_OBLIGATION"), ["UPDATE_OBLIGATION"], isReview),
+            latestOf(db, itemsOf(entries, "UPDATE_OBLIGATION"), ["UPDATE_OBLIGATION", "REVERT_OBLIGATION"], movedOn),
             latestOf(db, itemsOf(entries, "RATE_OBLIGATION"), ["RATE_OBLIGATION"]),
         ])
         const byId = new Map(rows.map(o => [o.id, o])), given = await givenSince(db, entries, byId)

@@ -136,11 +136,16 @@ const adjustmentId = (entry: Entry): string | null => {
 
 /**
  * The month a final settlement paid. The last working day is kept as its last
- * instant where the company was then, so it's read from that midnight, the
- * nearest one, and not by the company's time zone, which may have changed
- * since (Codex on PR 598).
+ * instant where the company was then, and its time zone may have changed
+ * since, so the day is read from what that midnight was in UTC (Codex on PR
+ * 598): up to 12:00 it's the end of the day before, west of UTC, and from
+ * 10:00 that of its own day, as far as UTC+14. Between them it may be either,
+ * and both months count as paid.
  */
-export const settledMonthOf = (lastWorkingDay: Date) => dayOf(new Date(lastWorkingDay.getTime() + 1 - 12 * 3_600_000)).slice(0, 7)
+export function settledMonthsOf(lastWorkingDay: Date): string[] {
+    const end = lastWorkingDay.getTime() + 1, hour = (end % 86_400_000) / 3_600_000
+    return [...(hour <= 12 ? [end - 86_400_000] : []), ...(hour >= 10 ? [end] : [])].map(at => dayOf(new Date(at)).slice(0, 7))
+}
 
 /** A bonus or a deduction added by hand comes off its month's salary, while that month isn't paid. */
 export const ADJUSTMENTS: RollbackKind<Adjustment> = {
@@ -158,14 +163,14 @@ export const ADJUSTMENTS: RollbackKind<Adjustment> = {
         ])
         const paid = new Set(runs.map(r => `${r.companyId}:${monthKeyOf(r.year, r.month)}`))
         // A final settlement made since took the leaving month's as they were.
-        const settled = settlements.map(s => ({ ...s, month: settledMonthOf(s.lastWorkingDay) }))
+        const settled = settlements.map(s => ({ ...s, months: settledMonthsOf(s.lastWorkingDay) }))
         const byId = new Map(rows.map(a => [a.id, a]))
         return entry => {
             const row = byId.get(adjustmentId(entry) ?? "")
             if (!row || row.userId !== entry.entityId) return closed("GONE")
             const month = monthKeyOf(row.year, row.month)
             const why = row.status !== "ACTIVE" ? "CHANGED"
-                : paid.has(`${row.user.companyId}:${month}`) || settled.some(s => s.userId === row.userId && s.month === month && s.createdAt >= row.createdAt) ? "MONTH_PAID" : null
+                : paid.has(`${row.user.companyId}:${month}`) || settled.some(s => s.userId === row.userId && s.months.includes(month) && s.createdAt >= row.createdAt) ? "MONTH_PAID" : null
             const amount = Number(row.amount)
             return {
                 row, why,

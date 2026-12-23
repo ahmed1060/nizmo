@@ -280,6 +280,21 @@ describe("a review", () => {
         expect(state.written[0]).toEqual({ on: "obligation", ids: ["w1"], data: { status: "PENDING_CONFIRMATION", lastStatusUpdateBy: "SUPER_ADMIN Super Admin", ratingDue: false, completedUnratedAt: null } })
     })
 
+    it("of an obligation isn't the latest once it was returned, or decided again with something else", async () => {
+        state.rows = { obligation: [work()] }
+        const status = { from: "PENDING_CONFIRMATION", to: "AWAITING_RATING" }
+        state.logs = [
+            log("l1", "UPDATE_OBLIGATION", "w1", { status }),
+            log("l2", "UPDATE_OBLIGATION", "w1", { attachmentsAdded: ["a.pdf"] }, { createdAt: later }),
+        ]
+        expect(await standing("l1")).toEqual({ state: "open" })
+        state.logs[1].details = { status, attachmentsAdded: ["a.pdf"] }
+        await closedAs("l1", "CHANGED")
+        expect(await standing("l2")).toBeUndefined()
+        state.logs[1] = log("l2", "REVERT_OBLIGATION", "w1", { newStatus: "IN_PROGRESS" }, { createdAt: later })
+        await closedAs("l1", "CHANGED")
+    })
+
     it("rejecting an obligation takes its reason away", async () => {
         state.rows = { obligation: [work({ status: "REJECTED", ratingDue: false, assigneeHandIns: requestAssigneeHandIns(handedIn, ["e1"]) })] }
         state.logs = [log("l1", "UPDATE_OBLIGATION", "w1", { status: { from: "PENDING_CONFIRMATION", to: "REJECTED" }, rejectionReason: "Blurred" })]
@@ -335,10 +350,12 @@ describe("a bonus or a deduction", () => {
     })
 
     it("is in the month a settlement paid, wherever the company was then", async () => {
-        const { settledMonthOf } = await import("./services/rollback-money")
+        const { settledMonthsOf } = await import("./services/rollback-money")
         // The end of 31 October in Cairo, in Dubai, in London and in New York.
-        for (const end of ["2026-10-31T21:59:59.999Z", "2026-10-31T19:59:59.999Z", "2026-10-31T23:59:59.999Z", "2026-11-01T03:59:59.999Z"]) expect(settledMonthOf(new Date(end)), end).toBe("2026-10")
-        expect(settledMonthOf(new Date("2026-11-01T21:59:59.999Z"))).toBe("2026-11")
+        for (const end of ["2026-10-31T21:59:59.999Z", "2026-10-31T19:59:59.999Z", "2026-10-31T23:59:59.999Z", "2026-11-01T03:59:59.999Z"]) expect(settledMonthsOf(new Date(end)), end).toEqual(["2026-10"])
+        expect(settledMonthsOf(new Date("2026-11-01T21:59:59.999Z"))).toEqual(["2026-11"])
+        // 1 October in Kiritimati, or 30 September in Honolulu: either may be the one.
+        expect(settledMonthsOf(new Date("2026-10-01T09:59:59.999Z"))).toEqual(["2026-09", "2026-10"])
     })
 
     it("doesn't once its payroll is approved, a final settlement counted it, or it was undone", async () => {
