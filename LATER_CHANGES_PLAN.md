@@ -16,8 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.69 and §7.70, built and waiting for the owner's word to
-merge.
+being built, and §7.70, built and waiting for the owner's word to merge.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5235,7 +5234,7 @@ of January's.
   id. Lines saved before read right too.
 - No migration, and no new permission.
 
-### 7.69 Whether a suspension's days are deducted, asked as it's lifted (Decided on 23 December, built, #591)
+### 7.69 Whether a suspension's days are deducted, asked as it's lifted (Done, #591, merged on 23 December)
 
 Asked for by the owner on a call on 23 December: payroll counted a
 suspension's days as undecided and paid them, and nothing in Nizmo ever asked
@@ -6764,7 +6763,7 @@ settlement or in any month.
   (#591), at the owner's word: lifting a suspension asks whether its days are
   deducted from the salary or paid, and payroll follows it. A day that's also
   leave taken out of salary comes out once. No migration.
-- **2026-12-23:** §7.70 added and built (#592), at the owner's word: a
-  contract that ends during leave taken out of salary no longer has the days
-  after the last working day deducted, in the settlement or in a later month.
-  No migration.
+- **2026-12-23:** #591 merged, on the owner's word. §7.70 added and built
+  (#592), at the owner's word: a contract that ends during leave taken out of
+  salary no longer has the days after the last working day deducted, in the
+  settlement or in a later month. No migration.
