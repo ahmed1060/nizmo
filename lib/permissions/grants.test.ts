@@ -111,7 +111,8 @@ describe("grants in the token", () => {
         // 550 with Create and Approve task requests (§7.50);
         // 570 with the cash accounts and Hold custody (§7.51).
         // 580 with statement approval and deletion (Client portal round 2).
-        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(590)
+        // 592 with costs.delete_waiting (LATER_CHANGES_PLAN.md §7.66).
+        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(592)
         expect(encodeGrants({ "employees.view": "COMPANY", "tasks.view": "TEAM" })).toBe("1.3,15.2")
     })
 

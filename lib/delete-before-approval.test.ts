@@ -236,7 +236,7 @@ describe("a recurring fee", () => {
         expect(await removeFee(SUPER)).toBe("CLIENT_FEE_POSTED")
         state.posted = 0
         expect(await removeFee(SUPER, LATER)).toBe("CLIENT_FEE_CHANGED")
-        expect(await removeFee(SUPER, undefined)).toBe("CLIENT_FEE_CHANGED")
+        expect(await removeFee(SUPER, null)).toBe("CLIENT_FEE_CHANGED")
         expect(state.fee).not.toBeNull()
     })
 })
