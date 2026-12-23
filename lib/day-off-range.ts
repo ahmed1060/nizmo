@@ -26,8 +26,11 @@ export function workDays(date: string, endDate?: string | null): number {
 
 /** Those work days themselves, "YYYY-MM-DD", in order. */
 export function workDates(date: string, endDate?: string | null): string[] {
-    return allDates(date, endDate).filter(d => new Date(`${d}T00:00:00.000Z`).getUTCDay() !== 5)
+    return allDates(date, endDate).filter(d => !isFriday(d))
 }
+
+/** Whether a day, "YYYY-MM-DD", is a Friday, the one leave doesn't count. */
+export const isFriday = (date: string): boolean => new Date(`${date}T00:00:00.000Z`).getUTCDay() === 5
 
 /** Every day a request covers, first to last, Fridays too. */
 export function allDates(date: string, endDate?: string | null): string[] {

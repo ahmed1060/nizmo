@@ -101,7 +101,7 @@ describe("where they show", () => {
     const read = (path: string) => stripComments(readFileSync(path, "utf8"))
     it("the payslip is sent each leave line's days, and no request id in its words", () => {
         const route = read("app/api/payslips/[id]/route.ts")
-        expect(route).toContain("leave: l.source === \"DAY_OFF\" ? leaveOf(l.sourceId, year, month) : null,")
+        expect(route).toContain("leave: l.source === \"DAY_OFF\" ? leaveOf({ sourceId: l.sourceId, year, month, amount: 0 }).leave : null,")
         expect(route).toContain("label: l.source === \"DAY_OFF\" ? withoutRequestId(l.label) : l.label,")
         expect(read("app/(dashboard)/dashboard/employees/[id]/history/Adjustments.tsx")).toContain("adjustmentReason(adj, t, locale)")
         expect(read("app/api/users/[id]/employment/route.ts")).toContain("...(a.leave ? { leave: a.leave } : {})")

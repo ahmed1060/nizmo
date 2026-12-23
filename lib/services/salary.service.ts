@@ -193,23 +193,6 @@ export class SalaryService {
     }
 
     /**
-     * Moves a deduction in days, whole, to another month, both months'
-     * totals with it (LATER_CHANGES_PLAN.md §7.68). The caller holds both
-     * months' locks.
-     */
-    static async moveDeduction(
-        input: { id: string; userId: string; days: number; from: { year: number; month: number }; to: { year: number; month: number } },
-        tx: Prisma.TransactionClient,
-    ) {
-        const { userId, days } = input
-        const [from, to] = [input.from, input.to].map(({ year, month }) => ({ year, month }))
-        await this.ensureRecordExists(userId, to.month, to.year, await this.baseSalaryFor(userId, to.month, to.year), tx)
-        await tx.salaryRecord.updateMany({ where: { userId, ...from }, data: { deductions: { increment: -days } } })
-        await tx.salaryRecord.updateMany({ where: { userId, ...to }, data: { deductions: { increment: days } } })
-        await tx.salaryAdjustment.update({ where: { id: input.id }, data: to })
-    }
-
-    /**
      * The calendar this person's months are measured in.
      *
      * Their company's, falling back to the platform default and then to the

@@ -159,6 +159,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Invalid language": "لغة غير صالحة.",
     "Invalid name suggestion": "اقتراح الاسم غير صالح.",
     "Invalid number of days": "عدد الأيام غير صحيح.",
+    "A final settlement has already taken this leave": "خُصمت هذه الإجازة بالفعل ضمن التسوية النهائية.",
     "Invalid or expired code": "الرمز غير صالح أو انتهت صلاحيته.",
     "Invalid status": "حالة غير صالحة.",
     "Invalid theme": "مظهر غير صالح.",

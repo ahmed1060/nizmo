@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.69, built and waiting for the owner's word to merge.
+being built, and §7.70, built and waiting for the owner's word to merge.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5222,9 +5222,8 @@ of January's.
   approved month took stays, and the open months take the difference; fewer
   days than it took is refused. A month's part undone by hand stays undone.
 - **A final settlement** also takes the days up to the last working day of
-  leave that's deducted in a later month, and they're deducted in the leaving
-  month from then on, so someone taken back on doesn't have them twice.
-  Changing the leave's days later leaves what the settlement took as it was.
+  leave that's deducted in a later month, so someone taken back on doesn't
+  have them twice (how, since §7.70, is there).
 - **The Salary tab** can show a coming month that leave is already deducted
   from. Its record doesn't stop the months before it being filled in.
 - **Payslip lines Nizmo names itself** are in the page's language, on the
@@ -5235,7 +5234,7 @@ of January's.
   id. Lines saved before read right too.
 - No migration, and no new permission.
 
-### 7.69 Whether a suspension's days are deducted, asked as it's lifted (Decided on 23 December, built, #591)
+### 7.69 Whether a suspension's days are deducted, asked as it's lifted (Done, #591, merged on 23 December)
 
 Asked for by the owner on a call on 23 December: payroll counted a
 suspension's days as undecided and paid them, and nothing in Nizmo ever asked
@@ -5271,6 +5270,37 @@ afterwards.
 
 No migration and no new permission: the decision's column was there
 (`EmploymentEvent.deductSuspension`).
+
+### 7.70 A contract that ends during leave taken out of salary (Decided on 23 December, built, #592)
+
+Found while building §7.68, and older than it: a contract that ended during
+leave taken out of salary still had the rest of the leave deducted, by the
+final settlement, or by a later month's payslip for someone taken back on.
+Leave from the 20th to the 31st with the 22nd as the last working day took
+eleven days, not three.
+
+**Decided:** days after the last working day aren't deducted, in the
+settlement or in any month.
+
+- **What a month takes** of leave is only its days while they're employed, as
+  the salary pays only those. It's read from the contract as it stands, on the
+  payslip and in a final settlement, however the contract ended.
+- **The deduction itself stays as it was approved**, so nothing has to be put
+  back when someone's taken back on: the leave is deducted again from the day
+  they're back, and never for the days between. There's no other way to undo
+  an end of contract.
+- **What a settlement took of a later month's leave** (§7.68) is left out of
+  that month's payslip by its days, in place of moving the deduction to the
+  leaving month. Each day always has the same part, so the two add up.
+- **A paid payslip** that took the leave whole has the days after the last
+  working day given back in the settlement, and a debt its deduction made is
+  given back in full.
+- **A payslip already approved** keeps saying the days it took.
+- **Changing the number of days** of leave a settlement has taken is refused,
+  as the settlement's statement has them. No screen offers it for leave taken
+  out of salary.
+- **The Salary tab** lists the deduction as it was approved.
+- No migration, and no new permission.
 
 ## Not here
 
@@ -6733,3 +6763,7 @@ No migration and no new permission: the decision's column was there
   (#591), at the owner's word: lifting a suspension asks whether its days are
   deducted from the salary or paid, and payroll follows it. A day that's also
   leave taken out of salary comes out once. No migration.
+- **2026-12-23:** #591 merged, on the owner's word. §7.70 added and built
+  (#592), at the owner's word: a contract that ends during leave taken out of
+  salary no longer has the days after the last working day deducted, in the
+  settlement or in a later month. No migration.

@@ -1,4 +1,4 @@
-import { calendarParts, startOfMonthIn, startOfDayIn, DEFAULT_TIME_ZONE } from "./time"
+import { calendarDateStr, calendarParts, startOfMonthIn, startOfDayIn, DEFAULT_TIME_ZONE } from "./time"
 import {
     daysInMonth,
     splitMonth,
@@ -137,6 +137,20 @@ export function employmentSpans(events: EmploymentEventRow[]): Span[] {
         merged.push({ ...span })
     }
     return merged
+}
+
+/**
+ * Whether somebody was employed on a date, "YYYY-MM-DD" in the company's
+ * calendar, for any of it, as a payslip's paid days are counted
+ * (employedDays).
+ */
+export function employedDateReader(events: EmploymentEventRow[], timeZone: string = DEFAULT_TIME_ZONE): (date: string) => boolean {
+    const spans = employmentSpans(events).map(s => ({
+        from: calendarDateStr(s.from, timeZone),
+        // It ends before `to`, so on the date of the instant before it.
+        to: s.to && calendarDateStr(new Date(s.to.getTime() - 1), timeZone),
+    }))
+    return date => spans.some(s => s.from <= date && (s.to === null || date <= s.to))
 }
 
 /**
@@ -378,6 +392,11 @@ export type SettlementAdjustmentInput = {
     reason?: string | null
     /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan
+    /**
+     * What the month's payslip takes of it, where that isn't `days`: leave
+     * that goes on after the last working day, which it had in full (§7.70).
+     */
+    payslipDays?: number
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
 /** One of them as the settlement takes it. */
@@ -531,7 +550,11 @@ export function previewSettlement(input: {
     // A paid payslip that went below nothing carried the rest as a debt, which stands. As far as the month's
     // deductions made it, it's given back here, or they'd be owed twice (Codex review on PR 530). A carry from
     // anything the settlement doesn't count is left as it was.
-    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -adjustmentsMinor))
+    const byPayslip = (input.owner ? [] : input.adjustments ?? []).reduce((sum, a) => {
+        const amount = a.days === undefined ? a.fixedMinor : valueDayQuantity(year, month, a.payslipDays ?? a.days, dayRate)
+        return sum + (a.type === "BONUS" ? amount : -amount)
+    }, 0)
+    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -byPayslip))
     // A fixed amount for the days worked out of the month's days, as the salary is. None from an owner's month,
     // with no pay to take them from.
     const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"
