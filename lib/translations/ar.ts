@@ -695,7 +695,7 @@ export const ar = {
         rollback_will_GIVE_CASH_ADVANCE: "سيُخصم المبلغ من عهدة {name} بحركة تصحيح. وإذا صُرف من حساب نقدي أو من عهدة شخص آخر، يعود إليها.",
         rollback_will_RETURN_CASH_ADVANCE: "سيعود المبلغ إلى عهدة {name} بحركة تصحيح، كأنه لم يُردّ.",
         rollback_will_CORRECT_CASH_ADVANCE: "سيُسجّل تصحيح آخر على عهدة {name} بعكس هذا التصحيح.",
-        rollback_will_SETTLE_CASH_ADVANCE: "ستُسجّل حركة تصحيح وينخفض رصيد عهدة {name} بالمبلغ مرة أخرى، لتعود الشركة مدينة به إلى {name}.",
+        rollback_will_SETTLE_CASH_ADVANCE: "ستُسجّل حركة تصحيح وينخفض رصيد عهدة {name} بالمبلغ مرة أخرى، لتعود الشركة مدينة به.",
         rollback_will_MOVE_CASH_ADVANCE: "سيخرج المبلغ من الرصيد الجاري لدى {name}، ويعود مخصصًا للمهمة أو العميل الذي كان له.",
         rollback_will_TOP_UP_CASH_ACCOUNT: "سيُخصم المبلغ من {name} بحركة عكسية. قد يصبح رصيد الحساب أقل من الصفر.",
         rollback_will_ADJUST_CASH_ACCOUNT: "ستُسجّل على {name} حركة تعكس هذه التسوية. قد يصبح رصيد الحساب أقل من الصفر.",
