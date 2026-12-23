@@ -133,7 +133,7 @@ export const CashAccountService = {
                 await tx.cashAccountRole.deleteMany({ where: { accountId: account.id } })
                 await tx.cashAccountRole.createMany({ data: roleIds.map(roleId => ({ roleId, accountId: account.id })) })
                 await tx.auditLog.create({ data: {
-                    action: "CASH_ACCOUNT_ACCESS", entityType: "CASH_ACCOUNT", entityId: account.id,
+                    action: "CASH_ACCOUNT_ACCESS", entityType: "CASH_ACCOUNT", entityId: account.id, companyId,
                     ...(user.role === "SUPER_ADMIN" ? { superAdminId: user.id } : { userId: user.id }),
                     details: { companyId, roleIds },
                 } })

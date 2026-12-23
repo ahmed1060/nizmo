@@ -8,6 +8,9 @@
  * not bundle a language it is not showing (lib/translations/index.ts).
  */
 
+/** How long an entry is kept, in days, money's included (LATER_CHANGES_PLAN.md §7.66): never pruned sooner, whoever asks. */
+export const AUDIT_LOG_DAYS = 90
+
 /** Filter by kind of action: every action whose code starts with it (AuditLogService.getMany). */
 export const AUDIT_ACTION_GROUPS = ["CREATE", "UPDATE", "DELETE", "SYSTEM"] as const
 

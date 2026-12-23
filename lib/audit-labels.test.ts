@@ -70,6 +70,8 @@ function written() {
                     codes(node.arguments[1], entities)
                     fields(property(node.arguments[3], "details"), details)
                 }
+                // An act's values before and after it (lib/audit-changes.ts).
+                if (callee === "changesOf") node.arguments.forEach(side => fields(side, details))
                 if (callee === "audit") codes(node.arguments[0], actions)
                 if (/undoAdjustment$/.test(callee)) codes(node.arguments[4], actions)
                 if (/auditLog\.create$/.test(callee)) {

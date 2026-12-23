@@ -173,6 +173,7 @@ export class ClientService {
                 const result = await tx.client.delete({ where: { id } })
                 await AuditLogService.log('DELETE_VENDOR', 'VENDOR', id, {
                     tx,
+                    companyId: client.companyId,
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                     // How many claims went with it, and how many of its people.
@@ -202,6 +203,7 @@ export class ClientService {
 
             await AuditLogService.log('DELETE_VENDOR', 'VENDOR', id, {
                 tx,
+                companyId: client.companyId,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                 details: { name: client.name }

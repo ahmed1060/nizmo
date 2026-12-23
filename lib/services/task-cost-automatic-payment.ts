@@ -101,7 +101,7 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
         }
         await tx.auditLog.create({
             data: {
-                action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: ledger.id,
+                action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: ledger.id, companyId,
                 userId: recordedBy, superAdminId: recordedBy ? null : reviewedBy.id,
                 details: { companyId, taskId: id, costId: cost.id, forUserId: payable.userId, amount, way, automatic: true },
             },

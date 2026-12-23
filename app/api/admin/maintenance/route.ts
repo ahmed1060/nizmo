@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
                 })
                 break
             case 'PRUNE_LOGS':
-                result = await MaintenanceService.pruneOldLogs(params?.retentionDays || 90)
+                result = await MaintenanceService.pruneOldLogs(params?.retentionDays)
                 break
             case 'PRUNE_NOTIFICATIONS':
                 result = await MaintenanceService.pruneOldNotifications(params?.retentionDays || 30)

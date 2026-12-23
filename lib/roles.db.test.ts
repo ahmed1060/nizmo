@@ -264,6 +264,8 @@ const STATEMENT_PERMISSIONS = "20270405000000_client_portal_statements"
 const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 // Company.clientMfaRequired, which every read of a company's whole row now carries (PR 572).
 const CLIENT_TWO_FACTOR = "20270409000000_client_portal_two_factor"
+// The company an audit entry names, which every act on a role is logged with (§7.66, PR 4).
+const AUDIT_LOG_BASE = "20270410000000_audit_log_base"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
 // See the portal as the client does (PR 571), given to every role holding
@@ -386,6 +388,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(CLIENT_NOTIFICATIONS))
         await db.query(sql(RECORD_SHARING))
         await db.query(sql(CLIENT_TWO_FACTOR))
+        await db.query(sql(AUDIT_LOG_BASE))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

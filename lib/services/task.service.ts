@@ -43,6 +43,7 @@ import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { RecordService } from "./record.service"
 import { renewalChoiceSchema, type RenewalChoice } from "../validations/record.schema"
 import { LOCK_WAIT } from "./attendance-lock"
+import { onlyOne } from "./audit-company"
 import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
 
 /**
@@ -1430,6 +1431,7 @@ export class TaskService {
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('DELETE_TASK', 'TASK', id, {
                 tx,
+                companyId: task.companyId,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                 details: {
@@ -1681,6 +1683,7 @@ export class TaskService {
                     action: 'UPDATE_PAYMENT_STATUS',
                     entityType: 'TASK',
                     entityId: id,
+                    companyId: task.companyId,
                     userId: userRole === 'SUPER_ADMIN' ? null : userId,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                     details: { paymentStatus: updateData.paymentStatus || updatedTaskRecord.paymentStatus, targetUserId, taskStatus: updateData.status || updatedTaskRecord.status }
@@ -1826,6 +1829,7 @@ export class TaskService {
                     action: 'DELETE_TASK_ITEM',
                     entityType: 'TASK',
                     entityId: id,
+                    companyId: updated.companyId,
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                     details: { type, itemId }
@@ -2014,6 +2018,7 @@ export class TaskService {
                     action: 'BULK_CREATE_TASKS',
                     entityType: 'TASK',
                     entityId: 'BATCH',
+                    companyId: onlyOne(results.map(t => t.companyId)),
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                     details: { count: results.length, taskTitles: results.map(t => t.title) }
@@ -2152,6 +2157,7 @@ export class TaskService {
                     action: 'BULK_UPDATE_PAYMENT_STATUS',
                     entityType: 'TASK',
                     entityId: 'BULK',
+                    companyId: onlyOne(companies),
                     userId: userRole === 'SUPER_ADMIN' ? null : userId,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                     details: { taskIds, count, paymentStatus: 'PAID', ...(memberId && { targetUserId: memberId }) }

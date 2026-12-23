@@ -20,6 +20,7 @@ import { toMinor } from "@/lib/payroll"
 import { EXPENSE_STATEMENT_LIMIT, expenseStatementGroups, type ExpenseStatement } from "@/lib/expense-statement"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
+import { changesOf } from "@/lib/audit-changes"
 import { assertStepUp } from "@/lib/step-up"
 import { CashAdvanceService } from "./cash-advance.service"
 import { companyHasModule } from "./company-package"
@@ -201,7 +202,7 @@ export class ExpenseService {
 
     /** The expense, for whoever added it, while it may be theirs to change; not found to anyone else. */
     private static async ownWaiting(db: Db, id: string, actor: ExpenseActor) {
-        const r = await db.expense.findFirst({ where: { id, taskCostId: null }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, updatedAt: true, nameEntryId: true } })
+        const r = await db.expense.findFirst({ where: { id, taskCostId: null }, select: { id: true, companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, spentOn: true, purpose: true, details: true, updatedAt: true, nameEntryId: true } })
         if (!r || !r.addedById || r.addedById !== personId(actor)) throw new Error("EXPENSE_NOT_FOUND")
         if (!mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)) throw new Error("EXPENSE_ALREADY_DECIDED")
         return r
@@ -231,7 +232,11 @@ export class ExpenseService {
             if (count === 0) throw await this.whyNot(tx, id)
             await AuditLogService.log("UPDATE_EXPENSE", "EXPENSE", id, {
                 tx, ...auditActor(actor),
-                details: { companyId: before.companyId, forUserId: before.userId, from: before.amount.toFixed(2), amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, details: next.details, hasAttachment: !!next.receiptUrl },
+                ...changesOf(
+                    { amount: before.amount.toFixed(2), date: before.spentOn.toISOString().slice(0, 10), purpose: before.purpose, details: before.details, hasAttachment: !!before.receiptUrl },
+                    { amount: next.amount.toFixed(2), date: next.spentOn, purpose: next.purpose, details: next.details, hasAttachment: !!next.receiptUrl },
+                ),
+                details: { companyId: before.companyId, forUserId: before.userId, ...(before.receiptUrl && next.receiptUrl && before.receiptUrl !== next.receiptUrl && { attachmentReplaced: true }) },
             })
         })
         // The receipt it no longer has goes from storage.

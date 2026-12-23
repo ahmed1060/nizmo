@@ -44,7 +44,7 @@ function endEntry(preview: ClientPortalPreview, actor: ReturnType<typeof loggedA
     const endedAt = new Date(Math.min(now, expiry))
     return {
         id: endId(preview.auditId), action: "END_CLIENT_PORTAL_PREVIEW", entityType: "CLIENT",
-        entityId: preview.clientId, ...actor,
+        entityId: preview.clientId, companyId: preview.companyId, ...actor,
         details: { companyId: preview.companyId, startedAt: new Date(preview.startedAt).toISOString(), endedAt: endedAt.toISOString(), reason: now >= expiry ? "expired" : reason },
     }
 }

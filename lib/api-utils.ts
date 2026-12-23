@@ -9,6 +9,7 @@ import { BUNDLE_NAMES, moduleForApiPath, requireFeature } from "@/lib/features"
 import { employeeMobileSetupPending } from "@/lib/employee-mobile"
 import { accountRefusal } from "@/lib/account-refusal"
 import { AuditLogService } from "./services/audit-log.service"
+import { companyOfEntry } from "./services/audit-company"
 import { isNextInternalError } from "./next-internal-error"
 import * as Sentry from "@sentry/nextjs"
 import { can } from "@/lib/permissions/can"
@@ -407,11 +408,14 @@ export function withStandardHandler(
                 // confirming a temporary one was kept as typed (lib/redact.ts).
                 const sanitizedBody = redactSecrets(body)
 
+                const on = { entityType: options.audit.entityType, entityId: (entityId as unknown as string) || 'N/A' }
+
                 await prisma.auditLog.create({
                     data: {
                         action: options.audit.action,
-                        entityType: options.audit.entityType,
-                        entityId: (entityId as unknown as string) || 'N/A',
+                        ...on,
+                        // Someone of a company acts only in theirs; a Super Admin's act is its item's company's.
+                        companyId: named.userId ? session.user.companyId : await companyOfEntry(prisma, { ...on, details: sanitizedBody }),
                         ...named,
                         details: sanitizedBody ?? undefined
                     }

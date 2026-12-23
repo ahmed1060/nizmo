@@ -1041,6 +1041,19 @@ model AuditLog {
   superAdminId String?
   // F-12: Json, not String — see the note on Task.attachments above.
   details      Json?
+  /// The company the entry is about, whoever did it (LATER_CHANGES_PLAN.md
+  /// §7.66). Not a relation: the entry outlives a company that's deleted.
+  /// Empty on entries from before it, and on what is no company's.
+  companyId    String?
+  /// What the act changed, as it was and as it is: only the fields that
+  /// changed (lib/audit-changes.ts).
+  before       Json?
+  after        Json?
+  /// What else the act wrote or changed: [{ type, id }], for undoing it whole.
+  links        Json?
+  /// On a rollback's own entry, the one it undid: unique, so none is undone
+  /// twice. Not a relation: the one it undid is pruned first.
+  rollbackOfId String?     @unique
   createdAt    DateTime    @default(now())
   superAdmin   SuperAdmin? @relation(fields: [superAdminId], references: [id], onDelete: SetNull)
   user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -1052,6 +1065,7 @@ model AuditLog {
   // F-26: the audit log page's default view is newest-first, filterable by
   // action — the two are always sorted/filtered together there.
   @@index([createdAt, action])
+  @@index([companyId, createdAt])
 }
 
 // F-27: short-lived one-time codes emailed to prove control of an inbox —

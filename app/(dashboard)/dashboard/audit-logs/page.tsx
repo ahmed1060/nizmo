@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, type ReactNode } from 'react'
 import useSWR from 'swr'
-import { HourglassIcon, LightningIcon, MagnifyingGlassIcon, ScrollIcon, ShapesIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { BuildingsIcon, HourglassIcon, LightningIcon, MagnifyingGlassIcon, ScrollIcon, ShapesIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
@@ -14,7 +14,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_ENTITY_TYPES } from '@/lib/audit-codes'
-import { changeArrow, describeDetails, type DetailLine } from '@/lib/audit-details'
+import { changeArrow, describeEntry, type DetailLine } from '@/lib/audit-details'
 import { countOf } from '@/lib/plural'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -39,6 +39,11 @@ type AuditLog = {
     superAdminId: string | null
     // Json on the backend (F-12), read by lib/audit-details.ts.
     details: unknown
+    // What the act changed, on entries since they were kept (lib/audit-changes.ts).
+    before?: unknown
+    after?: unknown
+    // The company it's about, or none.
+    company?: { name: string; nameAr?: string | null } | null
     createdAt: string
     user?: { firstName: string; lastName: string; email: string; role: string } | null
     superAdmin?: { firstName: string; lastName: string; email: string } | null
@@ -123,6 +128,8 @@ export default function AuditLogsPage() {
     const by = (log: AuditLog) => log.superAdmin ? { name: nameOf(log.superAdmin), as: t('role_super_admin') }
         : log.user ? { name: nameOf(log.user), as: t(`audit_value_${log.user.role}` as TranslationKey) || log.user.role }
             : { name: t('audit_by_system'), as: t('audit_by_automated') }
+    // The company it's about, said where the list is every company's; the top bar says it otherwise.
+    const companyOf = (log: AuditLog) => !selectedCompanyId && log.company ? companyNameIn(locale, log.company) : null
     // What changed, in the reader's words (lib/audit-details.ts); the stored details aren't changed.
     const lines = (items: DetailLine[]): ReactNode => (
         <ul className="ui-report">
@@ -140,7 +147,7 @@ export default function AuditLogsPage() {
     )
     // The first few, and the rest, such as an error's stack trace, behind Show more.
     const details = (log: AuditLog): ReactNode => {
-        const all = describeDetails(log.details, { t, locale })
+        const all = describeEntry(log, { t, locale })
         if (all.length === 0) return null
         // The first few short ones, in the order they're kept; Postgres keeps
         // shorter names first, so an error's stack trace came before its
@@ -169,6 +176,7 @@ export default function AuditLogsPage() {
         { key: 'when', header: t('audit_when'), cell: when },
         { key: 'action', header: t('audit_what'), cell: action },
         { key: 'item', header: t('audit_item'), cell: log => <ItemTitle title={label('audit_entity_', log.entityType)} detail={itemId(log)} /> },
+        ...(selectedCompanyId ? [] : [{ key: 'company', header: t('clients_col_company'), cell: (log: AuditLog) => <bdi>{companyOf(log) ?? '—'}</bdi> }]),
         // A name on one line, where "Super Admin" broke onto two (found in the browser).
         { key: 'by', header: t('audit_by'), cell: log => <ItemTitle title={<span className="ui-nowrap">{by(log).name}</span>} detail={by(log).as} /> },
         { key: 'details', header: t('details'), cell: details },
@@ -202,6 +210,7 @@ export default function AuditLogsPage() {
                         title={label('audit_action_', log.action)}
                         details={[
                             { icon: ShapesIcon, text: <span>{label('audit_entity_', log.entityType)}{t('list_separator')}{itemId(log)}</span> },
+                            ...(companyOf(log) ? [{ icon: BuildingsIcon, text: <bdi>{companyOf(log)}</bdi> }] : []),
                             { icon: UserIcon, text: `${by(log).name}${t('list_separator')}${by(log).as}` },
                             { icon: LightningIcon, text: when(log) },
                         ]}
