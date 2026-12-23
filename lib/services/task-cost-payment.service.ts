@@ -157,7 +157,7 @@ export async function recordTaskCostsPayment(
                 }
                 await tx.auditLog.create({
                     data: {
-                        action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: expenseId,
+                        action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: expenseId, companyId,
                         userId: personId, superAdminId: personId ? null : payer.id,
                         details: {
                             companyId, taskId: task.id, costId: cost.id, forUserId: item.userId, amount, way: method.way,

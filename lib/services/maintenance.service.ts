@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { supabase } from "@/lib/storage"
+import { AUDIT_LOG_DAYS } from "@/lib/audit-codes"
 import { decideCleanup } from "@/lib/orphan-guard"
 import { RESERVED_PATHS, extractBucketPaths, isSweepable } from "@/lib/bucket-refs"
 import { reminderType, waitingType } from "@/lib/services/work-notices"
@@ -356,9 +357,12 @@ export class MaintenanceService {
     }
 
     /**
-     * Prune old audit logs based on retention policy.
+     * Prune old audit logs based on retention policy: never one younger than
+     * the 90 days the log is kept, whatever number is asked for, as an act can
+     * be rolled back for as long (LATER_CHANGES_PLAN.md §7.66).
      */
-    static async pruneOldLogs(retentionDays: number = 90) {
+    static async pruneOldLogs(askedDays: number = AUDIT_LOG_DAYS) {
+        const retentionDays = Math.max(AUDIT_LOG_DAYS, askedDays)
         const threshold = new Date()
         threshold.setDate(threshold.getDate() - retentionDays)
 

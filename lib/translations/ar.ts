@@ -6027,6 +6027,7 @@ export const ar = {
         audit_field_assigneeCount: "عدد المكلّفين",
         audit_field_assigneeIds: "معرّفات المكلّفين",
         audit_field_attachment: "المرفق",
+        audit_field_attachmentReplaced: "استُبدل المرفق",
         audit_field_attachments: "المرفقات",
         audit_field_adminSettingsEnabled: "تدير الشركة إعداداتها بنفسها",
         audit_field_adminSettingsTabs: "تبويبات الإعدادات المعروضة للشركة",

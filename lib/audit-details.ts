@@ -135,3 +135,19 @@ export function describeDetails(details: unknown, reader: Reader): DetailLine[] 
             return { label, value: describeValue(v, key, reader) }
         })
 }
+
+/**
+ * A whole entry: what the act changed first, each field "before → after" from
+ * the entry's own two columns (LATER_CHANGES_PLAN.md §7.66), then the rest of
+ * what it kept. Something added or deleted has one side alone, so its values
+ * read as they were or are. An entry from before those columns has its
+ * details only, as it always read.
+ */
+export function describeEntry(entry: { details: unknown; before?: unknown; after?: unknown }, reader: Reader): DetailLine[] {
+    const was = isObject(entry.before) ? entry.before : null, is = isObject(entry.after) ? entry.after : null
+    const values = was && is
+        ? [...new Set([...Object.keys(was), ...Object.keys(is)])].map(field =>
+            changeLine(fieldLabel(field, reader.t), describeValue(was[field], field, reader), describeValue(is[field], field, reader), reader.locale))
+        : describeDetails(was ?? is, reader)
+    return [...values, ...describeDetails(entry.details, reader)]
+}

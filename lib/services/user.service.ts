@@ -1322,6 +1322,7 @@ export class UserService {
         // Audit Log (Centralized)
         const { AuditLogService } = await import("./audit-log.service")
         await AuditLogService.log('DELETE_USER', 'USER', id, {
+            companyId: user.companyId,
             userId: requesterRole !== 'SUPER_ADMIN' ? currentUserId : null,
             superAdminId: requesterRole === 'SUPER_ADMIN' ? currentUserId : null,
             details: { isPermanent }

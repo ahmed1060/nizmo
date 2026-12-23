@@ -628,7 +628,7 @@ export class RecordService {
             const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true, earlierFiles: true } })
             await tx.recordSection.delete({ where: { id } })
             const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
+            await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, companyId: section.companyId, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
             return records
         })
         // With the files renewals replaced (§7.62; Codex on PR 558).
@@ -871,7 +871,7 @@ export class RecordService {
             const earlier = parseEarlierFiles(gone.earlierFiles)
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("DELETE_NOTE", "NOTE", id, {
-                tx, ...who.audit,
+                tx, companyId: record.companyId, ...who.audit,
                 details: { sectionId: gone.sectionId, contentPreview: snippet(gone.content), files: files.length },
             })
             return [...files, ...earlier]

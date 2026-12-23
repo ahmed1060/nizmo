@@ -162,7 +162,7 @@ export class ListService {
                 data: { companyId, kind, name, createdById: isSuperAdmin(session) ? null : session.user.id },
                 select: { id: true, name: true },
             })
-            await tx.auditLog.create({ data: { action: "ADD_LIST_NAME", entityType: "LIST_ENTRY", entityId: added.id, ...audit(session), details: { kind, name } } })
+            await tx.auditLog.create({ data: { action: "ADD_LIST_NAME", entityType: "LIST_ENTRY", entityId: added.id, companyId, ...audit(session), details: { kind, name } } })
             return added
         })
     }
@@ -177,7 +177,7 @@ export class ListService {
             await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`list:${entry.companyId}:${entry.kind}:${name.toLowerCase()}`}))::text`
             if (await sameName(tx, entry.companyId, entry.kind, name, entry.id)) throw new Error("LIST_NAME_TAKEN")
             const renamed = await tx.listEntry.update({ where: { id: entry.id }, data: { name }, select: { id: true, name: true } })
-            await tx.auditLog.create({ data: { action: "RENAME_LIST_NAME", entityType: "LIST_ENTRY", entityId: entry.id, ...audit(session), details: { name: { old: entry.name, new: name } } } })
+            await tx.auditLog.create({ data: { action: "RENAME_LIST_NAME", entityType: "LIST_ENTRY", entityId: entry.id, companyId: entry.companyId, ...audit(session), details: { name: { old: entry.name, new: name } } } })
             return renamed
         })
     }
@@ -205,7 +205,7 @@ export class ListService {
             // Recurring fees keep following the name, so the additions still to come group with those already added.
             const clientFees = await tx.clientFeeSchedule.updateMany({ where: { nameEntryId: from.id }, data: { nameEntryId: into.id } })
             await tx.listEntry.delete({ where: { id: from.id } })
-            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count + clientExpenses.count + clientFees.count } } })
+            await tx.auditLog.create({ data: { action: "MERGE_LIST_NAMES", entityType: "LIST_ENTRY", entityId: into.id, companyId: into.companyId, ...audit(session), details: { name: from.name, into: into.name, uses: tasks.count + costs.count + expenses.count + clientExpenses.count + clientFees.count } } })
             return { id: into.id, name: into.name }
         })
     }
@@ -217,7 +217,7 @@ export class ListService {
             allow(session, "lists.archive", entry.companyId)
             if ((entry.archivedAt !== null) === input.archived) return { id: entry.id, name: entry.name, archived: input.archived }
             await tx.listEntry.update({ where: { id: entry.id }, data: { archivedAt: input.archived ? new Date() : null } })
-            await tx.auditLog.create({ data: { action: input.archived ? "ARCHIVE_LIST_NAME" : "RESTORE_LIST_NAME", entityType: "LIST_ENTRY", entityId: entry.id, ...audit(session), details: { name: entry.name } } })
+            await tx.auditLog.create({ data: { action: input.archived ? "ARCHIVE_LIST_NAME" : "RESTORE_LIST_NAME", entityType: "LIST_ENTRY", entityId: entry.id, companyId: entry.companyId, ...audit(session), details: { name: entry.name } } })
             return { id: entry.id, name: entry.name, archived: input.archived }
         })
     }

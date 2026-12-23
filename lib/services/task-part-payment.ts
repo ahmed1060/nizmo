@@ -47,7 +47,7 @@ export async function payPartCosts(tx: Prisma.TransactionClient, id: string, per
         })
         await tx.auditLog.create({
             data: {
-                action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: ledger.id,
+                action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: ledger.id, companyId,
                 userId: recordedBy, superAdminId: recordedBy ? null : payer.id,
                 details: { companyId, taskId: id, costId: cost.id, forUserId: personId, amount, way: "CASH" },
             },

@@ -6055,6 +6055,7 @@ export const en = {
         audit_field_assigneeCount: "Assignees",
         audit_field_assigneeIds: "Assignee IDs",
         audit_field_attachment: "Attachment",
+        audit_field_attachmentReplaced: "Attachment replaced",
         audit_field_attachments: "Attachments",
         audit_field_adminSettingsEnabled: "Company manages its own settings",
         audit_field_adminSettingsTabs: "Settings tabs shown to the company",

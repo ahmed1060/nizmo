@@ -2,12 +2,21 @@ import { randomBytes } from "crypto"
 import { prisma } from "@/lib/prisma"
 import { dayRange } from "@/lib/day-range"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
+import type { AuditChanges } from "@/lib/audit-changes"
+import { companyOfEntry } from "./audit-company"
 
-export interface AuditLogOptions {
+export interface AuditLogOptions extends AuditChanges {
     tx?: any
     userId?: string | null
     superAdminId?: string | null
+    /**
+     * The company it's about: named where the item is gone by now, as on
+     * deleting it, and found otherwise (./audit-company.ts).
+     */
+    companyId?: string | null
     details?: any
+    /** What else the act wrote or changed, for undoing it whole. */
+    links?: { type: string; id: string }[]
 }
 
 export class AuditLogService {
@@ -66,6 +75,9 @@ export class AuditLogService {
 
     static async log(action: string, entityType: string, entityId: string, options: AuditLogOptions = {}) {
         const prismaClient = options.tx || prisma
+        const companyId = options.companyId !== undefined
+            ? options.companyId
+            : await companyOfEntry(prismaClient, { entityType, entityId, userId: options.userId, details: options.details })
         return await prismaClient.auditLog.create({
             data: {
                 action,
@@ -73,7 +85,12 @@ export class AuditLogService {
                 entityId,
                 userId: options.userId || null,
                 superAdminId: options.superAdminId || null,
-                details: options.details ?? undefined
+                companyId,
+                details: options.details ?? undefined,
+                // changesOf's (lib/audit-changes.ts), empty where the act changed no fields.
+                before: options.before,
+                after: options.after,
+                links: options.links
             }
         })
     }
@@ -122,7 +139,10 @@ export class AuditLogService {
         }
 
         if (filters.companyId) {
-            where.user = { companyId: filters.companyId }
+            // The company an entry names, whoever did it. One from before
+            // entries named it (LATER_CHANGES_PLAN.md §7.66) is found as it
+            // was, by who did it, until it's pruned. Beside the OR above.
+            where.AND = [{ OR: [{ companyId: filters.companyId }, { companyId: null, user: { companyId: filters.companyId } }] }]
         }
 
         const [logs, total] = await Promise.all([
@@ -137,7 +157,8 @@ export class AuditLogService {
                             firstName: true,
                             lastName: true,
                             email: true,
-                            role: true
+                            role: true,
+                            companyId: true
                         }
                     },
                     superAdmin: {
@@ -152,8 +173,15 @@ export class AuditLogService {
             prisma.auditLog.count({ where })
         ])
 
+        // Each entry's company by name, for a list of every company's: the one
+        // it names, or on an older one that of whoever did it.
+        const companyOf = (log: { companyId: string | null; user: { companyId: string | null } | null }) => log.companyId ?? log.user?.companyId ?? null
+        const ids = [...new Set(logs.flatMap(log => companyOf(log) ?? []))]
+        const companies = ids.length ? await prisma.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, nameAr: true } }) : []
+        const byId = new Map(companies.map(company => [company.id, company]))
+
         return {
-            logs,
+            logs: logs.map(log => ({ ...log, company: byId.get(companyOf(log) ?? "") ?? null })),
             total
         }
     }

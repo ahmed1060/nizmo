@@ -209,6 +209,7 @@ export class RequestService {
         // Audit Log (Centralized)
         const { AuditLogService } = await import("./audit-log.service")
         await AuditLogService.log('DELETE_REQUEST', 'REQUEST', id, {
+            companyId: request.companyId,
             userId: userRole !== 'SUPER_ADMIN' ? userId : null,
             superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
             details: { title: request.title, status: request.status }

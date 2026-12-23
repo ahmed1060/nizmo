@@ -757,6 +757,7 @@ export class ObligationService {
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log('DELETE_OBLIGATION', 'OBLIGATION', id, {
                 tx,
+                companyId: obligation.companyId,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
                 details: { status: obligation.status, title: (obligation as any).title }

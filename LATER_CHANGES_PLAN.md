@@ -14,9 +14,9 @@ Each part is marked:
 - **Moved**: carried to another plan.
 
 **Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
-reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.71, built and waiting for the owner's word to merge.
+status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
+reviewed again before it's built, and §7.66, confirmed on 23 December and
+being built.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5160,14 +5160,38 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 |---|---|---|---|
 | 1 | Deleting an employee for good, Super Admin only | None | Done, #586 (23 December) |
 | 2 | A client's page, 5 to a page | None | Done, #587 (23 December) |
-| 3 | Delete before approval, and its permission | None | Built, #588 |
-| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Not started |
+| 3 | Delete before approval, and its permission | None | Done, #588 (23 December) |
+| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Built, #594, waiting for that yes |
 | 5 | Lines for money, contracts and requests | None | Not started |
 | 6 | Lines for the rest, and the test | None | Not started |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Not started |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
+
+**PR 4, as built:**
+
+- **The database:** five empty columns on the audit log and two indexes, the
+  only change the whole plan needs: the company an entry is about, the values
+  before and after, what it's linked to, and the entry a rollback undid. No
+  entry there changes. It runs on production as the PR is merged.
+- **The company** is on every entry: named by the act, or found by what it's
+  on, then by who did it (`lib/services/audit-company.ts`). So the filter
+  finds a Super Admin's acts and the system's with the company they were on.
+  Entries from before it are still found by who did them, until they're
+  pruned. A test stops an entry written without one.
+- **The page** says each entry's company while the list is every company's.
+- **Before and after:** `changesOf` keeps only the fields that changed, and
+  the page reads each as "before → after". Changing an expense is the first
+  act that uses it; the rest come with PRs 5 and 6.
+- **90 days:** nothing prunes an entry sooner, whatever number it's asked for.
+- **Whether an act can be rolled back** isn't kept on its entry: it's worked
+  out from the act and how its item stands, as PR 7 shows the button.
+
+**Found while building it,** from the changes merged on 23 December, for PR 5:
+approving leave taken out of salary doesn't say how many of its days each
+month took (§7.68), and deciding a month's suspended days doesn't say what was
+decided before (§7.71). Ending a contract still has no entry of its own.
 
 ### 7.67 Coming back to a list as it was left (Done, #589, merged on 23 December)
 
@@ -5301,7 +5325,7 @@ settlement or in any month.
 - **The Salary tab** lists the deduction as it was approved.
 - No migration, and no new permission.
 
-### 7.71 Suspended days decided on the Payroll page, before a month is approved (Decided on 23 December, built, #593)
+### 7.71 Suspended days decided on the Payroll page, before a month is approved (Done, #593, merged on 23 December)
 
 Asked for by the owner on a call on 23 December, after §7.69: someone can stay
 suspended past the end of a month, and nothing let their days be deducted
@@ -6814,3 +6838,8 @@ No migration: the decision's column was there.
 - **2026-12-23:** #592 merged, on the owner's word. §7.71 added and built
   (#593), at the owner's word: suspended days are decided on the Payroll page,
   for that month only, and a month isn't approved until they are. No migration.
+- **2026-12-23:** #593 merged, on the owner's word, and #588 before it. §7.66's
+  PR 4 built (#594): every audit log entry names the company it's about, so
+  the company filter finds a Super Admin's acts too, and can keep the values
+  before and after. One migration, five empty columns, which waits for the
+  owner's own yes.

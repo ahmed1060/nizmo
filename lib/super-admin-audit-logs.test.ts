@@ -175,6 +175,25 @@ describe("the Audit logs page", () => {
         expect(html).toContain(`${en.audit_field_route}: </span><span class="ui-report-value">/api/tasks</span>`)
     })
 
+    // Whoever did it, an entry is its item's company's (LATER_CHANGES_PLAN.md §7.66, PR 4).
+    it("says whose company an entry is about where the list is every company's, and not where one is picked", async () => {
+        const rows = listed([entry({ company: { name: "Delta Sites", nameAr: "دلتا للمواقع" } }), entry({ id: "a2", company: null })])
+        const all = await render({ ...people, [LIST]: rows })
+        expect(all).toContain(`<th scope="col">${en.clients_col_company}</th>`)
+        // In the table and on its card, and a dash in the table alone for one that's no company's.
+        expect(all.match(/<bdi>Delta Sites<\/bdi>/g)).toHaveLength(2)
+        expect(all.match(/<bdi>—<\/bdi>/g)).toHaveLength(1)
+        expect(await render({ ...people, [LIST]: rows }, { locale: "ar" })).toContain("<bdi>دلتا للمواقع</bdi>")
+        const one = await render({ ...people, ["/api/admin/audit-logs?page=1&limit=20&companyId=c1"]: rows }, { company: "c1" })
+        expect(one).not.toContain(`<th scope="col">${en.clients_col_company}</th>`)
+        expect(one).not.toContain("<bdi>Delta Sites</bdi>")
+    })
+
+    it("reads what an act changed from the entry's own before and after", async () => {
+        const html = await render({ ...people, [LIST]: listed([entry({ action: "UPDATE_EXPENSE", entityType: "EXPENSE", details: null, before: { amount: "180.00" }, after: { amount: "95.00" } })]) })
+        expect(html).toContain(`${en.audit_field_amount}: </span><span class="ui-report-value"><bdi>180.00</bdi> → <bdi>95.00</bdi></span>`)
+    })
+
     // Its type, the comma and its ID were each a place of their own in the
     // card's line, and the comma fell under the type on a phone in Arabic
     // (found in the browser, PR 234): one piece of text, as every card's.

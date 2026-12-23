@@ -287,7 +287,7 @@ async function movedToRunning(tx: Prisma.TransactionClient, companyId: string, u
     const superAdmin = by.role === "SUPER_ADMIN"
     await tx.auditLog.create({
         data: {
-            action: "MOVE_CASH_ADVANCE", entityType: "USER", entityId: userId,
+            action: "MOVE_CASH_ADVANCE", entityType: "USER", entityId: userId, companyId,
             userId: superAdmin ? null : by.id, superAdminId: superAdmin ? by.id : null,
             details: { amount, because, ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
         },
@@ -530,7 +530,7 @@ export class CashAdvanceService {
                 await tx.auditLog.create({
                     data: {
                         action: { GIVEN: "GIVE_CASH_ADVANCE", RETURNED: "RETURN_CASH_ADVANCE", CORRECTION: "CORRECT_CASH_ADVANCE", SETTLED: "SETTLE_CASH_ADVANCE" }[kind],
-                        entityType: "USER", entityId: person.id,
+                        entityType: "USER", entityId: person.id, companyId,
                         userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null,
                         details: { entryId: entry.id, amount, date, balance: after, ...(account && { accountId: account.id }), ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
                     },
@@ -567,7 +567,7 @@ export class CashAdvanceService {
             const done = await tx.cashAdvanceEntry.updateMany({ where: { id: entry.id, confirmedAt: null, fundingReversedAt: null }, data: { confirmedAt } })
             if (done.count === 0) throw new Error("CASH_ADVANCE_ALREADY_CONFIRMED")
             await tx.auditLog.create({
-                data: { action: "CONFIRM_CASH_ADVANCE", entityType: "USER", entityId: entry.userId, userId: session.user.id, details: { entryId: entry.id, amount: Number(entry.amount) } },
+                data: { action: "CONFIRM_CASH_ADVANCE", entityType: "USER", entityId: entry.userId, companyId: entry.companyId, userId: session.user.id, details: { entryId: entry.id, amount: Number(entry.amount) } },
             })
             return { id: entry.id, confirmedAt }
         })
@@ -972,7 +972,7 @@ export class CashAdvanceService {
         const entry = { companyId, kind: "TRANSFERRED" as const, date, recordedById: by.id, recordedByName: by.name ?? null }
         const log = (fromUserId: string, toUserId: string, amount: number) => tx.auditLog.create({
             data: {
-                action: "TRANSFER_CASH_ADVANCE", entityType: "USER", entityId: toUserId,
+                action: "TRANSFER_CASH_ADVANCE", entityType: "USER", entityId: toUserId, companyId,
                 userId: superAdmin ? null : by.id, superAdminId: superAdmin ? by.id : null,
                 details: { amount, taskId, fromUserId, toUserId },
             },
@@ -1154,7 +1154,7 @@ export class CashAdvanceService {
         })
         await tx.auditLog.create({
             data: {
-                action: "SETTLE_CASH_ADVANCE", entityType: "USER", entityId: userId,
+                action: "SETTLE_CASH_ADVANCE", entityType: "USER", entityId: userId, companyId,
                 userId: by.superAdmin ? null : by.id, superAdminId: by.superAdmin ? by.id : null,
                 details: { entryId: entry.id, amount: cents(owed), date, balance: 0, runningBefore: -cents(owed), runningAfter: 0, settlementId },
             },

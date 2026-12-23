@@ -169,10 +169,10 @@ export class ChargeService {
         return cost
     }
 
-    private static audit(tx: Prisma.TransactionClient, session: Session, action: string, entity: { type: "TASK" | "CLIENT"; id: string }, details: Record<string, unknown>) {
+    private static audit(tx: Prisma.TransactionClient, session: Session, action: string, entity: { type: "TASK" | "CLIENT"; id: string; companyId: string | null }, details: Record<string, unknown>) {
         const superAdmin = session.user.role === "SUPER_ADMIN"
         return tx.auditLog.create({
-            data: { action, entityType: entity.type, entityId: entity.id, userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null, details: details as Prisma.InputJsonValue },
+            data: { action, entityType: entity.type, entityId: entity.id, companyId: entity.companyId, userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null, details: details as Prisma.InputJsonValue },
         })
     }
 
@@ -197,7 +197,7 @@ export class ChargeService {
             if (fee === null || fee < 0 || fee > SERVICE_FEE_MAX) throw new Error("CHARGE_FEE_INVALID")
             const before = Number(cost.serviceFee)
             const saved = await tx.taskCost.update({ where: { id: cost.id }, data: { serviceFee: fee }, select: { id: true, serviceFee: true } })
-            await ChargeService.audit(tx, session, "SET_SERVICE_FEE", { type: "TASK", id: cost.taskId }, { costId: cost.id, from: before, to: fee })
+            await ChargeService.audit(tx, session, "SET_SERVICE_FEE", { type: "TASK", id: cost.taskId, companyId: cost.task.companyId }, { costId: cost.id, from: before, to: fee })
             return { id: saved.id, serviceFee: Number(saved.serviceFee), total: cents(paid + Number(saved.serviceFee)) }
         })
     }
@@ -208,7 +208,7 @@ export class ChargeService {
         return prisma.$transaction(async tx => {
             const cost = await ChargeService.open(tx, session, costId)
             const saved = await tx.taskCost.update({ where: { id: cost.id }, data: { notCharged }, select: { id: true, notCharged: true } })
-            if (cost.notCharged !== notCharged) await ChargeService.audit(tx, session, "SET_NOT_CHARGED", { type: "TASK", id: cost.taskId }, { costId: cost.id, notCharged })
+            if (cost.notCharged !== notCharged) await ChargeService.audit(tx, session, "SET_NOT_CHARGED", { type: "TASK", id: cost.taskId, companyId: cost.task.companyId }, { costId: cost.id, notCharged })
             return saved
         })
     }
@@ -242,7 +242,8 @@ export class ChargeService {
                 data: { collectedAt: new Date(), collectedById: session.user.id },
             })
             if (done.count !== listed.count) throw new Error("CHARGE_LIST_CHANGED")
-            await ChargeService.audit(tx, session, "COLLECT_CHARGES", { type: "CLIENT", id: filters.clientId! }, { count: listed.count, amount: listed.amount, costIds: listed.ids })
+            const client = await tx.client.findUnique({ where: { id: filters.clientId! }, select: { companyId: true } })
+            await ChargeService.audit(tx, session, "COLLECT_CHARGES", { type: "CLIENT", id: filters.clientId!, companyId: client?.companyId ?? null }, { count: listed.count, amount: listed.amount, costIds: listed.ids })
             return { count: listed.count, amount: listed.amount }
         })
     }
@@ -258,7 +259,7 @@ export class ChargeService {
             const cost = await ChargeService.held(tx, session, costId, "charges.collect")
             if (!cost.collectedAt) throw new Error("CHARGE_NOT_COLLECTED")
             const saved = await tx.taskCost.update({ where: { id: cost.id }, data: { collectedAt: null, collectedById: null }, select: { id: true, collectedAt: true } })
-            await ChargeService.audit(tx, session, "UNCOLLECT_CHARGE", { type: "TASK", id: cost.taskId }, { costId: cost.id, collectedAt: cost.collectedAt.toISOString() })
+            await ChargeService.audit(tx, session, "UNCOLLECT_CHARGE", { type: "TASK", id: cost.taskId, companyId: cost.task.companyId }, { costId: cost.id, collectedAt: cost.collectedAt.toISOString() })
             return saved
         })
     }

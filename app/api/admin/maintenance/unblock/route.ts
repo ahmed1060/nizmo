@@ -36,6 +36,8 @@ export const POST = withStandardHandler(
                 entityType: 'SYSTEM',
                 entityId: identifier,
                 superAdminId: session.user.id,
+                // A request counter's key is no company's.
+                companyId: null,
                 details: { identifier, type }
             }
         })
