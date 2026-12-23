@@ -315,6 +315,9 @@ export default function PayrollRegisterPage() {
                 await load()
                 return 'settle'
             }
+            // Suspended days nobody decided, found after the register was read:
+            // read again, it has the card that decides them (§7.71).
+            if (body?.details?.code === 'SUSPENSION_UNDECIDED') void load()
             // The refusal names the people it is about, and saying which ones
             // is the difference between a message somebody can act on and one
             // that sends them through a list of fifty.

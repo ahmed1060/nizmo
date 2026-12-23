@@ -316,6 +316,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "The cost must be a positive number": "يجب أن تكون التكلفة عددًا موجبًا.",
     "The file is larger than 5 MB. Split it by month.": "الملف أكبر من ٥ MB. يُرجى تقسيمه حسب الشهر.",
     "The last working day isn't over yet": "لم ينتهِ آخر يوم عمل بعد.",
+    "The days they're paid for changed while this was worked out. Try again.": "تغيّرت الأيام المدفوعة أثناء حساب التسوية. يُرجى المحاولة مرة أخرى.",
     "The payroll deductions changed while this was worked out. Try again.": "تغيّرت خصومات الرواتب أثناء حساب هذا. يُرجى المحاولة مرة أخرى.",
     "Their pending expenses must be decided before ending the contract.": "يجب اتخاذ قرار بشأن المصروفات المعلّقة قبل إنهاء العقد.",
     "Their bonuses or deductions for the month changed while this was worked out. Try again.": "تغيّرت مكافآت الشهر أو خصوماته أثناء حساب التسوية. يُرجى المحاولة مرة أخرى.",

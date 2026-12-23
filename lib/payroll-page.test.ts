@@ -472,7 +472,7 @@ describe("attendance changed after a month was approved", () => {
 describe("a confirmation is for the register it was opened on", () => {
     const PAGE = readFileSync("app/(dashboard)/dashboard/payroll/page.tsx", "utf8")
 
-    it("closes, and the acknowledgement clears, when the company or month changes under it", () => {
+    it("closes, and a decision being made, when the company or month changes under it", () => {
         // Review on PR 144: the company in view follows the top bar in every
         // tab, so a Super Admin who opened Approve for one company and
         // switched in another tab would have approved the other's register,
@@ -480,7 +480,7 @@ describe("a confirmation is for the register it was opened on", () => {
         // with the old one's dialog open.
         expect(PAGE).toContain("const scope = `${companyId}/${year}/${month}`")
         // A refusal's days to settle are forgotten with them (PR 276).
-        expect(PAGE).toMatch(/if \(scope !== scopeShown\) \{\s*setScopeShown\(scope\)\s*setConfirming\(null\)\s*setAcknowledged\(false\)\s*setRefused\(null\)\s*\}/)
+        expect(PAGE).toMatch(/if \(scope !== scopeShown\) \{\s*setScopeShown\(scope\)\s*setConfirming\(null\)\s*setDeciding\(null\)\s*setRefused\(null\)\s*\}/)
     })
 })
 

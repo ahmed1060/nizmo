@@ -5290,7 +5290,8 @@ without lifting the suspension.
 **Built:**
 
 - **Who decides:** whoever may save the month's draft or approve it. No new
-  permission.
+  permission. By the permission to approve alone, it asks for the code that
+  approving asks for.
 - **Which suspensions:** one still on, one lifted with no answer, and one a
   contract's end closed. Where some of a person's days in the month are
   undecided, the decision covers those; once all are decided, Change covers
@@ -5305,6 +5306,8 @@ without lifting the suspension.
   suspended while it's being approved holds it as well.
 - **A contract's final settlement** already took the suspended days up to its
   last working day, so the month isn't held by them and nothing decides them.
+  Ending a contract reads the days it pays again under the same locks, and
+  isn't recorded with days that were decided since End contract showed them.
 - **How it's kept:** a row of its own on the employment record, of the type
   that suspends but with an answer, dated in the month it's for. Whatever
   reads who is suspended leaves it out. It took the place of splitting the

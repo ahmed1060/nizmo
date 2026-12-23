@@ -58,6 +58,8 @@ export function SuspendedDaysDialog({ person, year, month, companyId, onClose, o
                 setError(t('suspension_pay_changed'))
                 return
             }
+            // The code it asked for wasn't given, and the prompt said so: nothing is saved, and it's still here.
+            if (body?.code === 'STEP_UP_REQUIRED' || body?.code === 'MFA_ENROL_REQUIRED') return
             showToast(res.ok ? t('suspended_days_saved') : (body?.error || t('error_generic')), res.ok ? 'success' : 'error')
             onDone()
         } catch {

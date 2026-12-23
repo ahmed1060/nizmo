@@ -2,14 +2,16 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { resolvePayrollScope, payrollScopeRefusal } from "@/lib/payroll-scope"
 import { can } from "@/lib/permissions/can"
+import { assertStepUp } from "@/lib/step-up"
 import { EmploymentService } from "@/lib/services/employment.service"
 import { suspendedDaysSchema } from "@/lib/validations/user.schema"
 
 /**
  * Whether one person's suspended days in a month come out of pay, decided on
  * the Payroll page (LATER_CHANGES_PLAN.md §7.71), for that month alone. For
- * whoever saves its draft or approves it, as approving waits for it. Refused
- * once the month's payroll is approved.
+ * whoever saves its draft or approves it, as approving waits for it: by the
+ * second, a high-risk one, with the code approving asks for. Refused once the
+ * month's payroll is approved.
  */
 export const POST = withStandardHandler(async (_req, session, json, { params }) => {
     const permission = can(session.user, "payroll.prepare") ? "payroll.prepare" : "payroll.approve"
@@ -17,6 +19,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
     if (!scope.ok) return payrollScopeRefusal(scope)
     const input = suspendedDaysSchema.safeParse(json)
     if (!input.success) return ApiResponse.badRequest("Validation Error", input.error.format())
+    if (permission === "payroll.approve") await assertStepUp(session, "payroll.approve")
 
     const { userId, deduct, days } = input.data
     try {

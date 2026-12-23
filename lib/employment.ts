@@ -467,6 +467,22 @@ export interface SettlementPreview {
 }
 
 /**
+ * The days of the leaving month that ending a contract on a given date pays:
+ * the last working day's month, without the suspended days taken out of pay.
+ */
+export function leavingWindows(history: EmploymentEventRow[], endsAt: Date, timeZone: string = DEFAULT_TIME_ZONE): DayRange[] {
+    const { year, month } = calendarParts(new Date(endsAt.getTime() - 1), timeZone)
+    // The proposed end, applied on top of the real history. Dated to win any
+    // tie on its own instant: the preview is answering "what if we end it
+    // here", so nothing recorded earlier for the same instant should undo it.
+    const events: EmploymentEventRow[] = [
+        ...history,
+        { type: "CONTRACT_ENDED", effectiveFrom: endsAt, createdAt: new Date(8.64e15) },
+    ]
+    return payableWindows(timelineForMonth(events, year, month, timeZone))
+}
+
+/**
  * What ending a contract on a given date would settle at.
  *
  * The sign is the whole point, and it turns on one thing: whether the month's
@@ -527,17 +543,7 @@ export function previewSettlement(input: {
     // The last working day's month: endsAt is the day after, which for a month's last day is the next month's
     // first, and settled as that month it earned nothing (LATER_CHANGES_PLAN.md §7.42).
     const { year, month } = calendarParts(new Date(input.endsAt.getTime() - 1), timeZone)
-
-    // The proposed end, applied on top of the real history. Dated to win any
-    // tie on its own instant: the preview is answering "what if we end it
-    // here", so nothing recorded earlier for the same instant should undo it.
-    const events: EmploymentEventRow[] = [
-        ...input.events,
-        { type: "CONTRACT_ENDED", effectiveFrom: input.endsAt, createdAt: new Date(8.64e15) },
-    ]
-
-    const timeline = timelineForMonth(events, year, month, timeZone)
-    const windows = payableWindows(timeline)
+    const windows = leavingWindows(input.events, input.endsAt, timeZone)
 
     let earnedMinor = 0
     let daysWorked = 0

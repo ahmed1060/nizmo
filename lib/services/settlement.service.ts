@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { EXPENSE_SOURCE, salaryPaidOf } from "@/lib/expense-payslip"
 import type { Prisma } from "@prisma/client"
-import { previewSettlement, endOfContractInstant, type SettlementAdjustmentInput } from "@/lib/employment"
+import { previewSettlement, endOfContractInstant, leavingWindows, type SettlementAdjustmentInput } from "@/lib/employment"
 import { toMajor, toMinor, valueDaysIn } from "@/lib/payroll"
 import { planFinalRecovery, type RecoverableDebt } from "@/lib/debt-recovery"
 import { calendarDateStr, calendarParts, startOfDayIn } from "@/lib/time"
@@ -323,6 +323,8 @@ export class SettlementService {
             custodyOwedMinor,
             /** The month's bonuses and deductions as they were read, to read again as it's ended (§7.47). */
             adjustmentInputs: adjustments,
+            /** The days it pays as they were read, to read again as it's ended (§7.71). */
+            paidWindows: leavingWindows(events, endsAt, timeZone),
             expenseSnapshot: expenses?.snapshot ?? "",
             waitingExpenses: expenses?.waiting ?? 0,
             // The leaving month and its close, and the days it counts after it, frozen
@@ -489,6 +491,8 @@ export class SettlementService {
          * showed them, bonuses less deductions, in minor units (§7.47).
          */
         adjustmentsShown?: number | null
+        /** The days worked as End contract showed them, without suspended days taken out of pay (§7.71). */
+        daysWorkedShown?: number | null
     }) {
         // Their days after the leaving month's payroll closed, measured first, as
         // the nightly job would: the last of them may be yesterday, not yet
@@ -565,6 +569,15 @@ export class SettlementService {
                 // And as End contract showed them: worked out afresh here, a change since would otherwise end it
                 // with figures nobody saw.
                 if ((input.payrollDeductionsShown ?? 0) !== preview.payrollDeductionsMinor) throw new Error("PAYROLL_DEDUCTIONS_CHANGED")
+
+                // The days it pays read again under the months' locks, which deciding someone's suspended days takes
+                // (§7.71): decided while this was worked out, or since End contract showed them, it's worked out
+                // again. An owner's month pays none.
+                if (preview.paidSource !== "OWNER") {
+                    const windows = leavingWindows(await EmploymentService.history(input.userId, tx), preview.endsAt, preview.timeZone)
+                    if (JSON.stringify(windows) !== JSON.stringify(preview.paidWindows)) throw new Error("SETTLEMENT_DAYS_CHANGED")
+                    if (input.daysWorkedShown != null && input.daysWorkedShown !== preview.daysWorked) throw new Error("SETTLEMENT_DAYS_CHANGED")
+                }
 
                 // The month's bonuses and deductions read again under the months' locks, which adding one takes
                 // (§7.47): one added or cancelled while this was worked out, it's worked out again, and as End
