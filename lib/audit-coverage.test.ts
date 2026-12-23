@@ -103,8 +103,8 @@ function read(file: string) {
     const imported = new Map<string, { module: string; name: string }>()
     const findImports = (node: ts.Node) => {
         if (ts.isImportDeclaration(node) && node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
-            const module = moduleName((node.moduleSpecifier as ts.StringLiteral).text)
-            for (const e of node.importClause.namedBindings.elements) imported.set(e.name.text, { module, name: (e.propertyName ?? e.name).text })
+            const from = moduleName((node.moduleSpecifier as ts.StringLiteral).text)
+            for (const e of node.importClause.namedBindings.elements) imported.set(e.name.text, { module: from, name: (e.propertyName ?? e.name).text })
         }
         if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer) {
             const from = /import\(["']([^"']+)["']\)/.exec(node.initializer.getText(source))
@@ -152,8 +152,8 @@ for (const file of [...files("lib"), ...files("app"), ...files("components")]) r
 // A page's own functions are used by the name of its file.
 for (const unit of units.values()) unit.uses = new Set([...unit.uses].flatMap(use => {
     const file = / /.test(unit.key) ? unit.key.slice(0, unit.key.lastIndexOf(" ")) : null
-    const [module, name] = use.split(":")
-    return file && name && module === moduleName(file) ? [use, `${file} ${name}`] : [use]
+    const [from, name] = use.split(":")
+    return file && name && from === moduleName(file) ? [use, `${file} ${name}`] : [use]
 }))
 
 const callers = new Map<string, string[]>()
