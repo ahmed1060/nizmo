@@ -24,9 +24,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
     // A high-risk action: confirmed with a code within the hour (ROLES_PLAN.md §6.15).
     await assertStepUp(session, "payroll.approve")
 
-    const result = await PayrollRunService.approve(scope.companyId, scope.year, scope.month, session, {
-        acknowledgePending: json?.acknowledgePending === true,
-    })
+    const result = await PayrollRunService.approve(scope.companyId, scope.year, scope.month, session)
 
     if ('refusal' in result) {
         // badRequest carries details; error() does not. The names matter: a

@@ -26,6 +26,8 @@ const db = {
     notified: [] as any[],
     transactions: 0,
     candidates: [] as any[],
+    // Their employment record, read again for the days the settlement pays (§7.71).
+    events: [] as any[],
 }
 
 const userModel = (inTx: boolean) => ({
@@ -57,7 +59,7 @@ vi.mock("@/lib/prisma", () => ({
             return fn({
                 user: userModel(true),
                 auditLog: { create: async ({ data }: any) => { db.audited = data; return { id: "a-1" } } },
-                employmentEvent: { create: async ({ data }: any) => ({ id: "ev-1", ...data }) },
+                employmentEvent: { create: async ({ data }: any) => ({ id: "ev-1", ...data }), findMany: async () => db.events },
                 finalSettlement: { create: async ({ data }: any) => { db.settled = true; return { id: "st-1", ...data } } },
                 debt: { findUnique: async () => null, update: async () => ({}), create: async () => ({ id: "d-1" }) },
                 // Their cash advance, held while it's read (CLIENTS_PLAN.md §7.3),
@@ -87,6 +89,8 @@ const preview = {
     // No bonuses or deductions for the month (§7.48).
     adjustments: [], adjustmentInputs: [], adjustmentsMinor: 0,
     waitingExpenses: 0, expenseReimbursementMinor: 0, expenseSnapshot: "",
+    // And no days, with nobody hired in the stand-in (§7.71).
+    paidWindows: [], daysWorked: 0,
 }
 // Where the company's package has no Payroll: no settlement to work out (DESIGN.md §5.5, Dialog).
 const withoutPayroll = { settles: false, endsAt: PAST, timeZone: "Africa/Cairo", cashAdvanceHeldMinor: 50_000 }
@@ -115,6 +119,36 @@ beforeEach(() => {
     db.notified = []
     db.transactions = 0
     db.candidates = []
+    db.events = []
+})
+
+describe("suspended days decided while a contract is being ended (LATER_CHANGES_PLAN.md §7.71)", () => {
+    const row = (type: string, on: string, deductSuspension: boolean | null = null) => ({ type, effectiveFrom: new Date(`${on}T00:00:00+02:00`), deductSuspension, reason: null, createdAt: new Date(`${on}T00:00:00+02:00`) })
+    // Suspended from the 10th to the 19th, lifted with its days paid: all of December, as the preview read it.
+    const record = [row("HIRED", "2025-01-01"), row("SUSPENDED", "2025-12-10"), row("UNSUSPENDED", "2025-12-20", false)]
+    const worked = { ...preview, endsAt: new Date("2026-01-01T00:00:00+02:00"), timeZone: "Africa/Cairo", paidWindows: [{ fromDay: 1, toDay: 31 }], daysWorked: 31 }
+    const decided = { ...row("SUSPENDED", "2025-12-10", true), createdAt: new Date("2025-12-31T00:00:00Z") }
+
+    it("end it where nothing changed", async () => {
+        db.events = record
+        await end(undefined, { daysWorkedShown: 31 }, worked)
+        expect(db.settled).toBe(true)
+    })
+
+    it("refuse it where they were decided since it was worked out, so it never pays days that were deducted", async () => {
+        db.events = [...record, decided]
+        await expect(end(undefined, { daysWorkedShown: 31 }, worked)).rejects.toThrow("SETTLEMENT_DAYS_CHANGED")
+        expect(db.settled).toBe(false)
+    })
+
+    it("refuse it where they were decided since End contract showed the days", async () => {
+        db.events = [...record, decided]
+        const now = { ...worked, paidWindows: [{ fromDay: 1, toDay: 9 }, { fromDay: 20, toDay: 31 }], daysWorked: 21 }
+        await expect(end(undefined, { daysWorkedShown: 31 }, now)).rejects.toThrow("SETTLEMENT_DAYS_CHANGED")
+        expect(db.settled).toBe(false)
+        await end(undefined, { daysWorkedShown: 21 }, now)
+        expect(db.settled).toBe(true)
+    })
 })
 
 describe("ending a leader's contract", () => {

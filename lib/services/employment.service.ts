@@ -18,10 +18,10 @@ import { calendarParts } from "@/lib/time"
 import { RoleAssignmentService } from "./role-assignment.service"
 import { CashAdvanceService } from "./cash-advance.service"
 import { companyHasModule } from "./company-package"
-import { lockMonths } from "./attendance-lock"
+import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { resolveTimeZone } from "@/lib/timezone"
 import { monthKeyOf } from "@/lib/payroll-period"
-import { deductedFrom, openSuspensionMonths, suspensionQuestion, type SuspensionAnswer, type SuspensionQuestion } from "@/lib/suspension-pay"
+import { approvedUndecided, openSuspensionMonths, suspendedMonth, suspensionQuestion, type SuspensionAnswer, type SuspensionQuestion } from "@/lib/suspension-pay"
 
 /**
  * The one writer for what happened to somebody's employment.
@@ -64,6 +64,13 @@ export class SuspensionPayUnanswered extends Error {
 export class SuspensionOver extends Error {
     constructor() {
         super("SUSPENSION_OVER")
+    }
+}
+
+/** A month's suspended days decided for another number of them than there is now: it carries how many. */
+export class SuspendedDaysChanged extends Error {
+    constructor(readonly days: number) {
+        super("SUSPENDED_DAYS_CHANGED")
     }
 }
 
@@ -200,7 +207,7 @@ export class EmploymentService {
         return {
             now,
             question: suspensionQuestion(events, now, approvedThrough, timeZone),
-            splitAt: deductedFrom(events, now, approvedThrough, timeZone),
+            keptPaid: approvedUndecided(events, now, approvedThrough, timeZone),
         }
     }
 
@@ -217,9 +224,9 @@ export class EmploymentService {
      *
      * Read again under the months' locks: a month approved, or a day passed,
      * since it was asked changes the number of days, and it's asked again.
-     * Deducted, the part in months already approved is kept as paid, as their
-     * payslips paid it, by ending the suspension there and going on from the
-     * next month's start. Hands back the answer where it was asked.
+     * Deducted, the days nobody decided in months already approved are kept as
+     * paid, as their payslips paid them, by a decision of their own (§7.71).
+     * Hands back the answer where it was asked.
      *
      * Two people lifting it at once wait on the same locks, and only the
      * first one's answer is what payroll follows, so the second is refused
@@ -237,16 +244,61 @@ export class EmploymentService {
         const question = asked?.question ?? null
         if (question && input.answer?.days !== question.days) throw new SuspensionPayUnanswered(question)
         const deduct = question && input.answer ? input.answer.deduct : null
-        const event = (type: EmploymentEventType, effectiveFrom: Date, createdAt: Date, deductSuspension: boolean | null) => tx.employmentEvent.create({
-            data: { userId: input.userId, type, effectiveFrom, createdAt, deductSuspension, createdById: input.createdById ?? null },
+        if (deduct) for (const at of asked?.keptPaid ?? []) await this.markMonth(tx, input.userId, at, false, input.createdById ?? null)
+        await tx.employmentEvent.create({
+            data: { userId: input.userId, type: "UNSUSPENDED", effectiveFrom: now, deductSuspension: deduct, createdById: input.createdById ?? null },
         })
-        if (deduct && asked?.splitAt) {
-            // At one instant, so which was written first says which comes first.
-            await event("UNSUSPENDED", asked.splitAt, now, false)
-            await event("SUSPENDED", asked.splitAt, new Date(now.getTime() + 1), null)
-        }
-        await event("UNSUSPENDED", now, new Date(now.getTime() + 2), deduct)
         return question ? input.answer : null
+    }
+
+    /** One month's decision about a suspension, written where it goes, or changed there. */
+    private static async markMonth(tx: Prisma.TransactionClient, userId: string, at: Date, deduct: boolean, createdById: string | null) {
+        const its = { userId, type: "SUSPENDED" as const, effectiveFrom: at }
+        const data = { deductSuspension: deduct, createdById }
+        // One with an answer already: the suspension's own row, at the same instant, has none (monthDecision).
+        const { count } = await tx.employmentEvent.updateMany({ where: { ...its, deductSuspension: { not: null } }, data })
+        if (count === 0) await tx.employmentEvent.create({ data: { ...its, ...data } })
+    }
+
+    /**
+     * Decides, from the Payroll page, whether a month's suspended days come out
+     * of pay (LATER_CHANGES_PLAN.md §7.71), the person staying as they are:
+     * suspended still, or not. For that month alone. The next one is decided
+     * on its own, before it's approved.
+     *
+     * Under the month's lock, which approving it and lifting a suspension take
+     * too: an approved month never changes, and the days counted here are the
+     * ones shown, or it's asked again (SUSPENDED_DAYS_CHANGED).
+     */
+    static async decideMonth(
+        input: { companyId: string; userId: string; year: number; month: number; answer: SuspensionAnswer },
+        session: { user: { id: string; role?: string | null } },
+    ): Promise<{ days: number; deduct: boolean }> {
+        const { companyId, userId, year, month, answer } = input
+        return prisma.$transaction(async tx => {
+            const person = await tx.user.findFirst({ where: { id: userId, companyId, status: { not: "DELETED" } }, select: { company: { select: { timezone: true } } } })
+            if (!person) throw new Error("USER_NOT_FOUND")
+            const settings = await tx.systemSettings.findUnique({ where: { id: "default" }, select: { defaultTimezone: true } })
+            const timeZone = resolveTimeZone(person.company?.timezone, settings?.defaultTimezone)
+            await lockMonths(tx, companyId, [monthKeyOf(year, month)])
+            const run = await tx.payrollRun.findUnique({ where: { companyId_month_year: { companyId, month, year } }, select: { status: true } })
+            if (run && run.status !== "DRAFT") throw new Error("PAYROLL_MONTH_LOCKED")
+            // Decided ahead, it would be for days nobody has been suspended on yet.
+            const { year: thisYear, month: thisMonth } = calendarParts(new Date(), timeZone)
+            if (monthKeyOf(year, month) > monthKeyOf(thisYear, thisMonth)) throw new Error("MONTH_NOT_BEGUN")
+            const { PayrollRunService } = await import("./payroll-run.service")
+            const settledTo = (await PayrollRunService.settledDays(tx, companyId, year, month, timeZone)).get(userId)
+            const its = suspendedMonth(await this.history(userId, tx), year, month, timeZone, settledTo)
+            if (!its || its.days !== answer.days) throw new SuspendedDaysChanged(its?.days ?? 0)
+            for (const at of its.marks) await this.markMonth(tx, userId, at, answer.deduct, session.user.id)
+            const { AuditLogService } = await import("./audit-log.service")
+            const bySuperAdmin = session.user.role === "SUPER_ADMIN"
+            await AuditLogService.log("DECIDE_SUSPENDED_DAYS", "USER", userId, {
+                tx, userId: bySuperAdmin ? null : session.user.id, superAdminId: bySuperAdmin ? session.user.id : null,
+                details: { companyId, month, year, deductSuspension: answer.deduct, suspendedDays: its.days },
+            })
+            return { days: its.days, deduct: answer.deduct }
+        }, LOCK_WAIT)
     }
 
     /** Everything on record for a person, oldest first. */

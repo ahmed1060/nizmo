@@ -1628,7 +1628,8 @@ These are built once, in the building-blocks PR, and every page uses them
     first".
   - A card that needs someone before going on has the Waiting on someone
     colour (§2.3) as a 3px bar on its start edge. An example is Payroll's
-    people paid for days nobody has ruled on.
+    people whose suspended days nobody has decided, each with the button
+    that decides them: the month isn't approved until they are.
   - A card that says something is wrong has the Problem colour's. An
     example is the people whose month couldn't be worked out.
   - Its title says what it is, so the colour is never the only signal,

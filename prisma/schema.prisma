@@ -1801,9 +1801,11 @@ model EmploymentEvent {
   /// pay lost or gained somewhere.
   effectiveFrom    DateTime
   reason           String?
-  /// UNSUSPENDED only: whether the suspension that just ended is deducted from
-  /// pay. Null everywhere else, and null on an UNSUSPENDED means the question
-  /// has not been answered yet rather than "no".
+  /// On UNSUSPENDED, whether the suspension that just ended is deducted from
+  /// pay; null there means the question has not been answered yet rather than
+  /// "no". A SUSPENDED row with an answer suspends nobody: it says whether one
+  /// month's days of the suspension it falls in are deducted
+  /// (LATER_CHANGES_PLAN.md §7.71). Null everywhere else.
   ///
   /// A decision made after the fact, on purpose. Suspension in this system only
   /// stops somebody logging in; whether it costs them pay is for the admin to

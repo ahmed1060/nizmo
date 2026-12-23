@@ -14,10 +14,8 @@ export interface ApprovalInput {
     status: "DRAFT" | "APPROVED" | "PAID"
     /** People whose month could not be computed at all. */
     refused: { userId: string; name: string; reason: string }[]
-    /** People with days under a suspension nobody has ruled on. */
+    /** People with days under a suspension nobody has said are deducted or paid. */
     pendingDecisions: { userId: string; name: string; undecidedDays: number }[]
-    /** Whether the approver has explicitly said they know about the above. */
-    acknowledgePending: boolean
     /** Nobody to pay is not an error, but it is worth refusing by accident. */
     includedCount: number
     /**
@@ -53,7 +51,7 @@ export type ApprovalRefusal =
     | { code: "ALREADY_APPROVED"; message: string }
     | { code: "CANNOT_COMPUTE"; message: string; names: string[] }
     | { code: "DAYS_TO_SETTLE"; message: string; names: string[]; waiting: WaitingDays }
-    | { code: "PENDING_UNACKNOWLEDGED"; message: string; names: string[] }
+    | { code: "SUSPENSION_UNDECIDED"; message: string; names: string[] }
     | { code: "NOBODY_TO_PAY"; message: string }
     | { code: "PERIOD_NOT_OVER"; message: string; from: string }
     | { code: "PAYDAY_BEFORE_CLOSE"; message: string }
@@ -123,28 +121,15 @@ export function checkApproval(input: ApprovalInput): ApprovalVerdict {
         }
     }
 
-    // Refused, not acknowledged: such a day is charged nothing until somebody
+    // Refused: such a day is charged nothing until somebody
     // settles it, so approving now would pay it as worked, by default rather
-    // than by anybody's decision. Before an undecided suspension, which
-    // acknowledging doesn't settle.
+    // than by anybody's decision.
     if (input.daysToSettle.count > 0) return { ok: false, refusal: settleRefusal(input.daysToSettle) }
 
-    // Acknowledged rather than refused, because the answer is "pay them for now
-    // and decide later" and that is a legitimate choice. What is not legitimate
-    // is making it without noticing, so it takes a deliberate act.
-    if (input.pendingDecisions.length > 0 && !input.acknowledgePending) {
-        const names = input.pendingDecisions.map(p => p.name)
-        return {
-            ok: false,
-            refusal: {
-                code: "PENDING_UNACKNOWLEDGED",
-                message:
-                    `${names.length} ${names.length === 1 ? "person has" : "people have"} days under a suspension nobody has ruled on. ` +
-                    `They are being paid for those days. Confirm that you know before approving.`,
-                names,
-            },
-        }
-    }
+    // Refused until each is decided (LATER_CHANGES_PLAN.md §7.71). It used to
+    // take a tick that said the approver knew they were being paid; the owner
+    // wants the choice itself, deducted or paid, before the month is frozen.
+    if (input.pendingDecisions.length > 0) return { ok: false, refusal: undecidedRefusal(input.pendingDecisions) }
 
     if (input.includedCount === 0) {
         return {
@@ -157,6 +142,20 @@ export function checkApproval(input: ApprovalInput): ApprovalVerdict {
     }
 
     return { ok: true }
+}
+
+/**
+ * People with suspended days nobody has said are deducted or paid
+ * (LATER_CHANGES_PLAN.md §7.71). Also what approval's transaction answers
+ * when the register it works out last finds one.
+ */
+export function undecidedRefusal(pending: ApprovalInput["pendingDecisions"]): ApprovalRefusal {
+    const names = [...new Set(pending.map(p => p.name))]
+    return {
+        code: "SUSPENSION_UNDECIDED",
+        message: "Some suspended days have no decision yet. Choose whether each person's are deducted from the salary or paid, then approve.",
+        names,
+    }
 }
 
 /**

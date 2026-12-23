@@ -30,7 +30,7 @@ export function SuspensionPayDialog({ name, asked, onCancel, onConfirm }: {
     const days = (n: number) => countOf(t, locale, n, 'days')
     const from = new Date(`${asked.from}T00:00:00.000Z`).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     const [before, after] = t('suspension_pay_body').split('{name}')
-    const filled = (text: string | undefined) => (text ?? '').replace('{date}', from).replace('{days}', days(asked.days + asked.paidDays))
+    const filled = (text: string | undefined) => (text ?? '').replace('{date}', from).replace('{days}', days(asked.days + asked.paidDays + asked.decidedDays))
 
     const cancel = () => { if (!busy) onCancel() }
     const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -54,6 +54,7 @@ export function SuspensionPayDialog({ name, asked, onCancel, onConfirm }: {
         <Dialog open onClose={cancel} title={t('suspension_pay_title')}>
             <form ref={form} className="ui-form" noValidate onSubmit={submit}>
                 <p>{filled(before)}<bdi>{name}</bdi>{filled(after)}</p>
+                {asked.decidedDays > 0 && <p>{t('suspension_pay_decided').replace('{days}', days(asked.decidedDays))}</p>}
                 {asked.paidDays > 0 && <p>{t('suspension_pay_approved').replace('{days}', days(asked.paidDays))}</p>}
                 <Choice legend={t('suspension_pay_label').replace('{days}', days(asked.days))} name="suspensionPay" value={pay} onChange={v => { setPay(v); setError(null) }}
                     options={[

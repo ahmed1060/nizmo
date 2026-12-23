@@ -13,6 +13,7 @@ import { toMajor, toMinor } from "@/lib/payroll"
 import { closeDateOf, lastDayOf, monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { leaveRefs, leaveTaken } from "./day-off-salary"
+import { suspendedMonth } from "@/lib/suspension-pay"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
@@ -22,7 +23,7 @@ import { calendarDateStr, startOfDayIn, startOfMonthIn } from "@/lib/time"
 import { notOwnerIn } from "@/lib/owners"
 import { nameInArabic } from "@/lib/names"
 import { resolveTimeZone } from "@/lib/timezone"
-import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, type ApprovalRefusal } from "@/lib/approval"
+import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, undecidedRefusal, type ApprovalRefusal } from "@/lib/approval"
 
 /**
  * A day still to settle found on the register being approved, for someone
@@ -30,7 +31,7 @@ import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, type ApprovalRefusal
  * transaction undoes what it had done; answered as the refusal it carries.
  */
 class SettleRefused extends Error {
-    constructor(readonly refusal: ApprovalRefusal) { super("DAYS_TO_SETTLE") }
+    constructor(readonly refusal: ApprovalRefusal) { super(refusal.code) }
 }
 
 /**
@@ -171,6 +172,10 @@ export class PayrollRunService {
             select: { source: true, sourceId: true },
         })))
 
+        // Whose suspended days a final settlement took already (§7.71): read once, where anybody was suspended.
+        let settled: Promise<Map<string, number>> | undefined
+        const settledTo = async (userId: string) => (await (settled ??= this.settledDays(db, companyId, year, month, timeZone))).get(userId)
+
         const entries: PersonMonth[] = []
         const refused: { userId: string; name: string; nameAr: string | null; reason: string }[] = []
 
@@ -193,20 +198,19 @@ export class PayrollRunService {
                 }),
             ])
 
-            const timeline = timelineForMonth(
-                events.map(e => ({
-                    type: e.type as any,
-                    effectiveFrom: e.effectiveFrom,
-                    reason: e.reason,
-                    deductSuspension: e.deductSuspension,
-                    createdAt: e.createdAt,
-                })),
-                year, month, timeZone,
-            )
+            const history = events.map(e => ({
+                type: e.type as any,
+                effectiveFrom: e.effectiveFrom,
+                reason: e.reason,
+                deductSuspension: e.deductSuspension,
+                createdAt: e.createdAt,
+            }))
+            const timeline = timelineForMonth(history, year, month, timeZone)
 
             // Somebody who was not employed at all this month has no payslip,
             // and that is not a refusal — it is the correct answer.
             if (timeline.employed.length === 0) continue
+            const suspended = timeline.suspensions.length === 0 ? null : suspendedMonth(history, year, month, timeZone, await settledTo(user.id))
 
             try {
                 entries.push({
@@ -214,6 +218,7 @@ export class PayrollRunService {
                     name,
                     nameAr,
                     timeline,
+                    suspended,
                     rates: ratesForMonth(
                         changes.map(c => ({
                             monthlyAmount: c.monthlyAmount.toString(),
@@ -512,17 +517,30 @@ export class PayrollRunService {
      * company's time zone, as the settlement's leaving month is.
      */
     static async settledIn(db: Prisma.TransactionClient, companyId: string, year: number, month: number, timeZone: string): Promise<boolean> {
+        return (await db.finalSettlement.count({ where: this.settledWhere(companyId, year, month, timeZone) })) > 0
+    }
+
+    private static settledWhere(companyId: string, year: number, month: number, timeZone: string) {
         const after = nextMonth(year, month)
-        const settled = await db.finalSettlement.count({
-            where: {
-                companyId,
-                lastWorkingDay: {
-                    gte: startOfDayIn(new Date(`${monthKey(year, month)}-01T12:00:00Z`), timeZone),
-                    lt: startOfDayIn(new Date(`${monthKeyOf(after.year, after.month)}-01T12:00:00Z`), timeZone),
-                },
+        return {
+            companyId,
+            lastWorkingDay: {
+                gte: startOfDayIn(new Date(`${monthKey(year, month)}-01T12:00:00Z`), timeZone),
+                lt: startOfDayIn(new Date(`${monthKeyOf(after.year, after.month)}-01T12:00:00Z`), timeZone),
             },
-        })
-        return settled > 0
+        }
+    }
+
+    /**
+     * The last working day, in the month, of everyone whose contract ending in
+     * it is settled (LATER_CHANGES_PLAN.md §7.71): their suspended days up to
+     * it are as the settlement took them, so nothing asks about them.
+     */
+    static async settledDays(db: Prisma.TransactionClient, companyId: string, year: number, month: number, timeZone: string): Promise<Map<string, number>> {
+        const rows = await db.finalSettlement.findMany({ where: this.settledWhere(companyId, year, month, timeZone), select: { userId: true, lastWorkingDay: true } })
+        const out = new Map<string, number>()
+        for (const r of rows) out.set(r.userId, Math.max(out.get(r.userId) ?? 0, Number(calendarDateStr(r.lastWorkingDay, timeZone).slice(8, 10))))
+        return out
     }
 
     /**
@@ -616,7 +634,6 @@ export class PayrollRunService {
         year: number,
         month: number,
         session: any,
-        options: { acknowledgePending?: boolean } = {},
     ): Promise<{ runId: string } | { refusal: ApprovalRefusal }> {
         const [{ register, refused, attendance, period: seen, timeZone: zone }, existing, payday] = await Promise.all([
             this.compute(companyId, year, month),
@@ -641,7 +658,6 @@ export class PayrollRunService {
             status: (existing?.status ?? "DRAFT") as "DRAFT" | "APPROVED" | "PAID",
             refused,
             pendingDecisions: register.pendingDecisions,
-            acknowledgePending: options.acknowledgePending === true,
             includedCount: register.includedCount,
             daysToSettle: settle,
             // Not before its period has ended, and never with a payday before the close (§7.10, PR 430).
@@ -732,6 +748,9 @@ export class PayrollRunService {
                     const late = unchecked.length ? await daysToSettle(tx, companyId, period, unchecked) : null
                     if (late && late.count > 0) throw new SettleRefused(settleRefusal(waitingOf(late)))
                 }
+                // Nor can it hold suspended days nobody decided: somebody suspended,
+                // or put back on the payroll, since the look above (§7.71).
+                if (final.pendingDecisions.length > 0) throw new SettleRefused(undecidedRefusal(final.pendingDecisions))
                 const draft = await this.writeDraft(tx, companyId, year, month, final, payrollDay)
                 const people = final.entries.map(e => ({ userId: e.userId, excluded: e.excluded, attendance: attendanceOf(e.lines) }))
                 const entries = reaches ? await reconcileEntries(tx, companyId, year, month, draft.id, people) : null
@@ -851,7 +870,6 @@ export class PayrollRunService {
                         settlementsCarried: carriedSettlements.count,
                         salaryAdvances,
                         expensesPaid,
-                        pendingAcknowledged: final.pendingDecisions.map(p => p.name),
                     },
                 })
 

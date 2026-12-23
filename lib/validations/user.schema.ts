@@ -67,6 +67,9 @@ export const newUserSchema = createUserSchema.extend({
 /** Whether a suspension's days are deducted from pay, answered as it's lifted, here and on the status route. */
 export const suspensionPaySchema = z.object({ deduct: z.boolean(), days: z.number().int().positive() })
 
+/** A month's suspended days decided on the Payroll page (LATER_CHANGES_PLAN.md §7.71): whose, and the same answer. */
+export const suspendedDaysSchema = suspensionPaySchema.extend({ userId: z.string().min(1) })
+
 export const updateUserSchema = partialWithoutDefaults(createUserSchema).extend({
     id: z.string().min(1, "User ID is required"),
     status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED', 'OFFLINE', 'ARCHIVED']).optional(),

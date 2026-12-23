@@ -39,7 +39,7 @@ export interface EmploymentEventRow {
     type: EmploymentEventType
     effectiveFrom: Date
     reason?: string | null
-    /** UNSUSPENDED only. Null means the question has not been answered yet. */
+    /** On UNSUSPENDED, and on a month's decision (monthDecision). Null means the question has not been answered yet. */
     deductSuspension?: boolean | null
     /** Breaks ties when two events share an effective instant. */
     createdAt?: Date
@@ -59,6 +59,8 @@ export interface SuspensionSpan extends Span {
      */
     deduct: boolean | null
     reason?: string
+    /** What was decided for one of its months, on the Payroll page: it comes before `deduct` for that month's days. */
+    decisions?: { at: Date; deduct: boolean }[]
 }
 
 /** Inclusive, 1-based, the way everybody states a range of days. */
@@ -80,6 +82,18 @@ export interface MonthTimeline {
     employed: DayRange[]
     /** Clipped to the employed days: a suspension outside employment is noise. */
     suspensions: SuspensionDays[]
+}
+
+/**
+ * Whether a row suspends nobody, but says whether one month's days of the
+ * suspension it falls in come out of pay (LATER_CHANGES_PLAN.md §7.71): of the
+ * type that suspends, but with an answer, which a suspension's own row never
+ * has. The month is the one its instant is in. A row of its own, so a
+ * suspension still on can be decided a month at a time, and nothing that
+ * reads who is suspended, or since when, sees any change.
+ */
+export function monthDecision(event: Pick<EmploymentEventRow, "type" | "deductSuspension">): event is { type: "SUSPENDED"; deductSuspension: boolean } {
+    return event.type === "SUSPENDED" && event.deductSuspension != null
 }
 
 /** Effective-date order, with the later-written row breaking a tie. */
@@ -157,7 +171,8 @@ export function employedDateReader(events: EmploymentEventRow[], timeZone: strin
  * The stretches of time somebody was suspended.
  *
  * The deduct decision lives on the UNSUSPENDED event, not the SUSPENDED one,
- * because that is when it gets made. Suspension in this system only stops
+ * because that is when it gets made, unless a month's was decided on the
+ * Payroll page before that (monthDecision). Suspension in this system only stops
  * somebody logging in; whether it costs them pay is a judgement the admin makes
  * once they know why it happened, which is usually at the end of it.
  *
@@ -170,6 +185,12 @@ export function suspensionSpans(events: EmploymentEventRow[]): SuspensionSpan[] 
     let open: SuspensionSpan | null = null
 
     for (const event of inOrder(events)) {
+        if (monthDecision(event)) {
+            // Never a suspension: left behind by one that ended before it, as
+            // a contract's end dated back leaves it, it decides nothing.
+            if (open !== null) (open.decisions ??= []).push({ at: event.effectiveFrom, deduct: event.deductSuspension })
+            continue
+        }
         if (event.type === "SUSPENDED") {
             if (open === null) {
                 open = { from: event.effectiveFrom, to: null, deduct: null, reason: event.reason ?? undefined }
@@ -283,6 +304,29 @@ function overlap(a: DayRange, b: DayRange): DayRange | null {
     return fromDay <= toDay ? { fromDay, toDay } : null
 }
 
+/** What was decided about a suspension's days in a month: for that month, or as it was lifted. Null where nobody did. */
+function decidedFor(span: SuspensionSpan, year: number, month: number, timeZone: string): boolean | null {
+    const its = span.decisions?.filter(d => {
+        const at = calendarParts(d.at, timeZone)
+        return at.year === year && at.month === month
+    })
+    return its?.length ? its[its.length - 1].deduct : span.deduct
+}
+
+/** A month's suspensions, each with its days there, clipped to the days they were employed. */
+export function suspensionsIn(
+    events: EmploymentEventRow[], year: number, month: number, timeZone: string = DEFAULT_TIME_ZONE,
+): { span: SuspensionSpan; deduct: boolean | null; days: DayRange[] }[] {
+    const employed = employmentSpans(events)
+        .map(span => employedDays(span, year, month, timeZone))
+        .filter((range): range is DayRange => range !== null)
+    return suspensionSpans(events).flatMap(span => {
+        const whole = suspendedDays(span, year, month, timeZone)
+        const days = whole ? employed.map(window => overlap(whole, window)).filter((range): range is DayRange => range !== null) : []
+        return days.length > 0 ? [{ span, deduct: decidedFor(span, year, month, timeZone), days }] : []
+    })
+}
+
 /**
  * One month of somebody's employment, in days.
  *
@@ -303,15 +347,8 @@ export function timelineForMonth(
         .map(span => employedDays(span, year, month, timeZone))
         .filter((range): range is DayRange => range !== null)
 
-    const suspensions: SuspensionDays[] = []
-    for (const span of suspensionSpans(events)) {
-        const days = suspendedDays(span, year, month, timeZone)
-        if (!days) continue
-        for (const window of employed) {
-            const clipped = overlap(days, window)
-            if (clipped) suspensions.push({ ...clipped, deduct: span.deduct, reason: span.reason })
-        }
-    }
+    const suspensions: SuspensionDays[] = suspensionsIn(events, year, month, timeZone)
+        .flatMap(({ span, deduct, days }) => days.map(range => ({ ...range, deduct, reason: span.reason })))
 
     return { year, month, employed, suspensions }
 }
@@ -449,6 +486,22 @@ export interface SettlementPreview {
 }
 
 /**
+ * The days of the leaving month that ending a contract on a given date pays:
+ * the last working day's month, without the suspended days taken out of pay.
+ */
+export function leavingWindows(history: EmploymentEventRow[], endsAt: Date, timeZone: string = DEFAULT_TIME_ZONE): DayRange[] {
+    const { year, month } = calendarParts(new Date(endsAt.getTime() - 1), timeZone)
+    // The proposed end, applied on top of the real history. Dated to win any
+    // tie on its own instant: the preview is answering "what if we end it
+    // here", so nothing recorded earlier for the same instant should undo it.
+    const events: EmploymentEventRow[] = [
+        ...history,
+        { type: "CONTRACT_ENDED", effectiveFrom: endsAt, createdAt: new Date(8.64e15) },
+    ]
+    return payableWindows(timelineForMonth(events, year, month, timeZone))
+}
+
+/**
  * What ending a contract on a given date would settle at.
  *
  * The sign is the whole point, and it turns on one thing: whether the month's
@@ -509,17 +562,7 @@ export function previewSettlement(input: {
     // The last working day's month: endsAt is the day after, which for a month's last day is the next month's
     // first, and settled as that month it earned nothing (LATER_CHANGES_PLAN.md §7.42).
     const { year, month } = calendarParts(new Date(input.endsAt.getTime() - 1), timeZone)
-
-    // The proposed end, applied on top of the real history. Dated to win any
-    // tie on its own instant: the preview is answering "what if we end it
-    // here", so nothing recorded earlier for the same instant should undo it.
-    const events: EmploymentEventRow[] = [
-        ...input.events,
-        { type: "CONTRACT_ENDED", effectiveFrom: input.endsAt, createdAt: new Date(8.64e15) },
-    ]
-
-    const timeline = timelineForMonth(events, year, month, timeZone)
-    const windows = payableWindows(timeline)
+    const windows = leavingWindows(input.events, input.endsAt, timeZone)
 
     let earnedMinor = 0
     let daysWorked = 0

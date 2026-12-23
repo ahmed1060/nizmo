@@ -2201,7 +2201,8 @@ The three choices were A (Stripe), B, "Structured" (IBM Carbon), and C,
     many more changed than the eight it lists; it used to cut the rest off
     without saying so.
   - The acknowledgement stays with the people it's about, as a tickbox
-    under them.
+    under them. Since `LATER_CHANGES_PLAN.md` §7.71 there's none: each has a
+    button that decides their suspended days.
   - Attendance's dry run is a plain card: it waits on nobody.
   - Attendance that changed after a month was approved has its days in
     the page's language, and its arrow points the way the page reads.

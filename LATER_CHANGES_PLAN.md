@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.70, built and waiting for the owner's word to merge.
+being built, and §7.71, built and waiting for the owner's word to merge.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5264,14 +5264,13 @@ follows the answer.
 
 **Not built, and still as it was:** a suspension lifted before this with no
 answer, one still open when its month is approved, and one a contract's end
-closes stay undecided, so they're paid. Approving a month already asks for a
-confirmation that names them. There's nowhere to decide one of these
-afterwards.
+closes stay undecided, so they're paid. §7.71 decides them on the Payroll
+page.
 
 No migration and no new permission: the decision's column was there
 (`EmploymentEvent.deductSuspension`).
 
-### 7.70 A contract that ends during leave taken out of salary (Decided on 23 December, built, #592)
+### 7.70 A contract that ends during leave taken out of salary (Done, #592, merged on 23 December)
 
 Found while building §7.68, and older than it: a contract that ended during
 leave taken out of salary still had the rest of the leave deducted, by the
@@ -5301,6 +5300,51 @@ settlement or in any month.
   out of salary.
 - **The Salary tab** lists the deduction as it was approved.
 - No migration, and no new permission.
+
+### 7.71 Suspended days decided on the Payroll page, before a month is approved (Decided on 23 December, built, #593)
+
+Asked for by the owner on a call on 23 December, after §7.69: someone can stay
+suspended past the end of a month, and nothing let their days be deducted
+without lifting the suspension.
+
+**Decided:**
+
+- The Payroll page decides whether someone's suspended days are deducted or
+  paid, and they stay suspended.
+- It's a restriction: a month isn't approved while anyone on it has suspended
+  days with no decision. The tick that let it through, saying the approver
+  knew they were being paid, is gone.
+- A decision is for its own month only. Someone still suspended the month
+  after needs a new one before that month is approved.
+
+**Built:**
+
+- **Who decides:** whoever may save the month's draft or approve it. No new
+  permission. By the permission to approve alone, it asks for the code that
+  approving asks for.
+- **Which suspensions:** one still on, one lifted with no answer, and one a
+  contract's end closed. Where some of a person's days in the month are
+  undecided, the decision covers those; once all are decided, Change covers
+  all of them.
+- **Until when:** while the month is a draft, and once it has begun. An
+  approved month never changes.
+- **A suspension still on** is counted to the month's end, as the payslip
+  counts it. Lifted sooner, only the days it lasted are deducted.
+- **Lifting it later** (§7.69) asks only about days not yet decided, and says
+  how many were. With all of them decided, it asks nothing.
+- **Approving** checks the figures it works out last, too, so someone
+  suspended while it's being approved holds it as well.
+- **A contract's final settlement** already took the suspended days up to its
+  last working day, so the month isn't held by them and nothing decides them.
+  Ending a contract reads the days it pays again under the same locks, and
+  isn't recorded with days that were decided since End contract showed them.
+- **How it's kept:** a row of its own on the employment record, of the type
+  that suspends but with an answer, dated in the month it's for. Whatever
+  reads who is suspended leaves it out. It took the place of splitting the
+  suspension at an approved month, which §7.69 did.
+- **The audit log** keeps the answer, the month and the number of days.
+
+No migration: the decision's column was there.
 
 ## Not here
 
@@ -6767,3 +6811,6 @@ settlement or in any month.
   (#592), at the owner's word: a contract that ends during leave taken out of
   salary no longer has the days after the last working day deducted, in the
   settlement or in a later month. No migration.
+- **2026-12-23:** #592 merged, on the owner's word. §7.71 added and built
+  (#593), at the owner's word: suspended days are decided on the Payroll page,
+  for that month only, and a month isn't approved until they are. No migration.

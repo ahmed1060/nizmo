@@ -1018,6 +1018,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/payroll/[x]/[x]/approve": when("payroll.approve", "const canApprove = can('payroll.approve')", "{canApprove && (view?.periodOver === false && view.approvableFrom ? (", "<Button variant=\"primary\" onClick={openApprove}"),
             // Change this month's payday (LATER_CHANGES_PLAN.md §7.10, PR 430), until it's paid.
             "PUT /api/payroll/[x]/[x]/payday": when("payroll.approve", "const canApprove = can('payroll.approve')", "{canApprove && view.status !== 'PAID' && view.period && ("),
+            // Suspended days decided for the month (LATER_CHANGES_PLAN.md §7.71): whoever saves its draft or approves it.
+            "POST /api/payroll/[x]/[x]/suspended-days": when(["payroll.prepare", "payroll.approve"], "const canPrepare = can('payroll.prepare')", "const canApprove = can('payroll.approve')", "const canDecide = isDraft && (canPrepare || canApprove) &&",
+                "{canDecide && <Button size=\"sm\" aria-label={t('suspended_days_decide_for')", "{canDecide && <Button size=\"sm\" aria-label={t('suspended_days_change_for')"),
             "POST /api/payroll/[x]/[x]/issue": when("payroll.issue_payslips", "const canIssue = can('payroll.issue_payslips')", ") : canIssue && ("),
             "POST /api/payroll/[x]/[x]/paid": when("payroll.mark_paid", "const canMarkPaid = can('payroll.mark_paid')", ") : canMarkPaid ? ("),
             "POST /api/attendance/discrepancies/[x]/resolve": when("payroll.prepare", "const canPrepare = can('payroll.prepare')", "{canPrepare && <Button size=\"sm\" aria-label={t('attpay_resolve_for')"),

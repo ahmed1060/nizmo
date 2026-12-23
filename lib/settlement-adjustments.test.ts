@@ -126,6 +126,9 @@ describe("a settlement's bonus and deduction lines", () => {
 
     it("refuses to end with bonuses or deductions that changed, and reloads", () => {
         expect(endContractRefusal({ code: "SETTLEMENT_ADJUSTMENTS_CHANGED" })).toMatchObject({ key: "end_contract_changed", reload: true })
+        // Or with days decided since, suspended ones (§7.71).
+        expect(endContractRefusal({ code: "SETTLEMENT_DAYS_CHANGED" })).toMatchObject({ key: "end_contract_changed", reload: true })
+        expect(readFileSync("components/profile/EndContractDialog.tsx", "utf8")).toContain("daysWorkedShown: preview.daysWorked")
     })
 
     it("are shown on End contract, the statement and its email", () => {

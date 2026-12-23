@@ -192,6 +192,8 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
             custodyOwedShown: typeof json?.custodyOwedShown === 'number' && Number.isFinite(json.custodyOwedShown) && json.custodyOwedShown >= 0 ? toMinor(json.custodyOwedShown) : null,
             // What the month's bonuses and deductions came to as End contract showed them, compared as they're read (§7.47).
             adjustmentsShown: typeof json?.adjustmentsShown === 'number' && Number.isFinite(json.adjustmentsShown) ? toMinor(json.adjustmentsShown) : null,
+            // The days worked as End contract showed them, suspended days taken out of pay left out (§7.71).
+            daysWorkedShown: typeof json?.daysWorkedShown === 'number' && Number.isFinite(json.daysWorkedShown) ? json.daysWorkedShown : null,
         })
 
         return ApiResponse.success({
@@ -254,6 +256,10 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         // Or the month's bonuses and deductions (§7.47).
         if (message === "SETTLEMENT_ADJUSTMENTS_CHANGED") {
             return ApiResponse.refused(409, "Their bonuses or deductions for the month changed while this was worked out. Try again.", message)
+        }
+        // Or whether their suspended days come out of pay (§7.71).
+        if (message === "SETTLEMENT_DAYS_CHANGED") {
+            return ApiResponse.refused(409, "The days they're paid for changed while this was worked out. Try again.", message)
         }
         if (message === "SETTLEMENT_EXPENSES_CHANGED") {
             return ApiResponse.refused(409, "Their expense reimbursements changed while this was worked out. Try again.", message)

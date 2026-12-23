@@ -172,6 +172,8 @@ export function EndContractDialog({ userId, name, status, leadsATeam = false, se
                     payrollDeductionsShown: deductionsShown,
                     // And its bonuses and deductions (§7.47).
                     adjustmentsShown,
+                    // And the days it pays, suspended days taken out of pay left out (§7.71).
+                    ...(preview?.settles && { daysWorkedShown: preview.daysWorked }),
                     ...(preview?.settles && { expenseSnapshot: preview.expenseSnapshot, custodyOwedShown: preview.custodyOwed ?? 0 }),
                     ...(reassignTo !== undefined && { reassignReportsTo: reassignTo }),
                 } : { action: 'REINSTATE' }),
