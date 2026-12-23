@@ -69,6 +69,8 @@ export function describeValue(value: unknown, field: string, { t, locale }: Read
         if (value === "[REDACTED]") return t("audit_value_redacted")
         // Separation-of-duties pairs, by their key (lib/permissions/separation.ts).
         if (field === "pairs") return t(`sod_${value}` as TranslationKey) || value
+        // The act a rollback undid, by its own name (§7.66).
+        if (field === "rolledBack") return t(`audit_action_${value}` as TranslationKey) || value
         // How a terminal connects, as Fingerprint terminals says it, not as a punch's source (PR 298).
         if (field === "connection") return t(`att_term_connection_${value}` as TranslationKey) || value
         // A permission, or one retired since the entry was written (PR 386).

@@ -285,6 +285,25 @@ describe("the Audit logs page", () => {
         expect(page).toMatch(/useAdjustOnChange\(\[selectedCompanyId\], \(\) => \{ if \(page !== 1\) go\(\{ page: '1' \}\) \}\)/)
     })
 
+    it("rolls an act back from its entry: a button, the button off and why, or when it was and by whom", async () => {
+        const rows = [
+            entry({ id: "b1", action: "APPROVE_EXPENSE", entityType: "EXPENSE", details: null, rollback: { state: "open" } }),
+            entry({ id: "b2", action: "APPROVE_EXPENSE", entityType: "EXPENSE", rollback: { state: "closed", why: "PAID" } }),
+            entry({ id: "b3", action: "REJECT_EXPENSE", entityType: "EXPENSE", rollback: { state: "done", at: "2026-11-02T08:57:00.000Z", by: "Super Admin" } }),
+            entry({ id: "b4", rollback: null }),
+        ]
+        const html = await render({ ...people, [LIST]: listed(rows) })
+        // Each entry is drawn as a row and as a phone's card.
+        const buttons = html.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${en.rollback_button}</button>`, "g")) ?? []
+        expect(buttons).toHaveLength(4)
+        expect(buttons.filter(b => b.includes("disabled"))).toHaveLength(2)
+        expect(buttons.filter(b => b.includes("disabled")).every(b => b.includes('aria-describedby="rollback-why-b2"'))).toBe(true)
+        expect(html).toContain(esc(en.rollback_closed_PAID))
+        expect(html).toContain(en.rollback_done_by.replace("{date}", when("2026-11-02T08:57:00.000Z")).replace("{name}", "Super Admin"))
+        // Nothing's asked or done until its button is pressed.
+        expect(state.keys.some(k => k?.includes("/rollback"))).toBe(false)
+    })
+
     it("writes dates and counts as Arabic does", async () => {
         const html = await render({ ...people, [LIST]: listed([entry()], { total: 41, totalPages: 3 }) }, { locale: "ar" })
         expect(html).toContain(`<h1 class="ui-page-title">${ar.audit_logs}</h1>`)

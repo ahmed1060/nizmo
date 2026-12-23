@@ -5163,8 +5163,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 3 | Delete before approval, and its permission | None | Done, #588 (23 December) |
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
-| 6 | Lines for the rest, and the test | None | Built, #596 |
-| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Not started |
+| 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Built, #597 |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
@@ -5248,6 +5248,31 @@ with why: a punch, which is its own record, what a terminal or a phone says of
 itself, one's own language, a reminder marked as sent, and Nizmo's working
 tables. It can't tell where a function writes an entry for one thing it does
 and none for another, so that stays with its review.
+
+No permission and no migration.
+
+**PR 7, as built.** The Audit log's entries for approving or rejecting an
+expense, and for approving a client expense, have a Roll back button.
+
+- **The button** is off, with why beside it, where the item has moved on: paid
+  back, added to a payslip, in a final settlement, on a statement issued to
+  the client, deleted, or decided again since. One rolled back says when and
+  by whom.
+- **The dialog** says what the act was on and what will happen, then asks for
+  a reason, up to 300 characters, and an authenticator code. A code entered
+  earlier doesn't do, and nothing is sent until the button is pressed. Its
+  wrong tries count with the high-risk confirmation's, five in fifteen
+  minutes.
+- **What happens:** the expense goes back to waiting for approval, with
+  nothing left of the decision. Whose it is is told and, for a rejection,
+  whoever added it. A client expense goes back with its amounts as they are,
+  corrected or not. Where a company pays expenses back by itself as they're
+  approved, the approval is closed as paid until PR 9 undoes payments.
+- **The server** reads the item again under the locks that payroll,
+  settlements and statements take, and refuses one that isn't as the dialog
+  showed it. The rollback's own entry keeps the reason and is linked to the
+  one it undid, which can't be undone twice.
+- **Entries from before this** have it too, for as long as they're kept.
 
 No permission and no migration.
 
@@ -6909,3 +6934,6 @@ No migration: the decision's column was there.
   the audit log's entries for every act that still had none, one for each act
   where some wrote two, and a test that stops a new act without one. No
   migration.
+- **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
+  Roll back on the audit log's own entries, for approving and rejecting an
+  expense and approving a client expense. No migration.

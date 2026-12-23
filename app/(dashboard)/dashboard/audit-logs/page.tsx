@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { BuildingsIcon, HourglassIcon, LightningIcon, MagnifyingGlassIcon, ScrollIcon, ShapesIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
+import { EntryRollback, RollbackDialog } from '@/components/audit/EntryRollback'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import {
@@ -18,6 +19,7 @@ import { changeArrow, describeEntry, type DetailLine } from '@/lib/audit-details
 import { countOf } from '@/lib/plural'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
+import type { RollbackState } from '@/lib/rollback'
 import type { TranslationKey } from '@/lib/translations'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useViewer } from '@/lib/useCan'
@@ -28,7 +30,8 @@ import { useViewer } from '@/lib/useCan'
  * computers and cards on phones. Found by the item's ID or an error's code,
  * who did it, what it was on, what was done and when, each kept in the
  * address, so a link such as the dashboard's System errors lands filtered,
- * and narrowed to the company the top bar picked.
+ * and narrowed to the company the top bar picked. An act that can be rolled
+ * back is, from its own entry (LATER_CHANGES_PLAN.md §7.66).
  */
 type AuditLog = {
     id: string
@@ -44,6 +47,8 @@ type AuditLog = {
     after?: unknown
     // The company it's about, or none.
     company?: { name: string; nameAr?: string | null } | null
+    // Whether it can be rolled back, as its item stands; none on an act that never can.
+    rollback?: RollbackState | null
     createdAt: string
     user?: { firstName: string; lastName: string; email: string; role: string } | null
     superAdmin?: { firstName: string; lastName: string; email: string } | null
@@ -71,6 +76,8 @@ export default function AuditLogsPage() {
     const { picked, go } = useListAddress('/dashboard/audit-logs')
     const filters = Object.fromEntries(FILTERS.map(k => [k, picked.get(k) || ''])) as Record<typeof FILTERS[number], string>
     const page = Math.max(1, Number(picked.get('page')) || 1)
+    // The entry being rolled back, in its dialog.
+    const [rollingBack, setRollingBack] = useState<AuditLog | null>(null)
     // The ID or code, sent once typing pauses, where every letter asked again.
     const goSearch = useCallback((changes: Record<string, string>) => go({ entityId: changes.search }), [go])
     const { query, setQuery, clear } = useSearchField(filters.entityId, goSearch)
@@ -172,6 +179,9 @@ export default function AuditLogsPage() {
         )
     }
 
+    // Its details, then its rollback.
+    const detailsAndRollback = (log: AuditLog): ReactNode => log.rollback ? <>{details(log)}<EntryRollback entry={log} onRollBack={() => setRollingBack(log)} /></> : details(log)
+
     const columns: Column<AuditLog>[] = [
         { key: 'when', header: t('audit_when'), cell: when },
         { key: 'action', header: t('audit_what'), cell: action },
@@ -179,7 +189,7 @@ export default function AuditLogsPage() {
         ...(selectedCompanyId ? [] : [{ key: 'company', header: t('clients_col_company'), cell: (log: AuditLog) => <bdi>{companyOf(log) ?? '—'}</bdi> }]),
         // A name on one line, where "Super Admin" broke onto two (found in the browser).
         { key: 'by', header: t('audit_by'), cell: log => <ItemTitle title={<span className="ui-nowrap">{by(log).name}</span>} detail={by(log).as} /> },
-        { key: 'details', header: t('details'), cell: details },
+        { key: 'details', header: t('details'), cell: detailsAndRollback },
     ]
 
     // An ID or a code is found whole: said where none matches (the interface audit).
@@ -214,7 +224,7 @@ export default function AuditLogsPage() {
                             { icon: UserIcon, text: `${by(log).name}${t('list_separator')}${by(log).as}` },
                             { icon: LightningIcon, text: when(log) },
                         ]}
-                        foot={details(log)}
+                        foot={detailsAndRollback(log)}
                     />
                 )}
                 footer={<Pager page={page} pageCount={listed.totalPages} onPage={p => go({ page: String(p) })} summary={countOf(t, locale, listed.total, 'logged')} />}
@@ -256,6 +266,7 @@ export default function AuditLogsPage() {
                 <DateRangePicker hideLabel dateFrom={filters.startDate} dateTo={filters.endDate} onChange={(startDate, endDate) => go({ startDate, endDate })} />
             </FilterBar>
             {list}
+            {rollingBack && <RollbackDialog entry={rollingBack} onClose={() => setRollingBack(null)} onDone={() => { setRollingBack(null); void mutate() }} />}
         </Page>
     )
 }

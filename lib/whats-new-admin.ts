@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [597],
+        en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",
+        ar: "يمكن التراجع عن اعتماد المصروف أو رفضه، وعن اعتماد مصروف العميل، من الإدخال نفسه في سجل المراجعة، وذلك للمسؤول العام فقط. توضح نافذة التأكيد ما سيحدث، وتطلب سببًا ورمز تطبيق المصادقة في كل مرة. يعود المصروف إلى حالة «بانتظار الاعتماد»، ويصل إشعار إلى صاحبه، ويُسجَّل التراجع بإدخال مستقل مع سببه. وإذا سُدّد المصروف أو أُضيف إلى قسيمة راتب أو صدر للعميل بعد ذلك، يظهر الزر معطّلًا مع السبب. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
         prs: [596],
         en: "The audit log now covers every act: an obligation created, comments on it, payslips sent and by whom, a final settlement sent again, a password changed, two-factor turned on or off, trusted devices added and removed, the client portal's too, and an import template uploaded. A deleted task, obligation, record or employee keeps what it was, and a changed client or record says what it was before. Reviewing, paying, transferring, importing or deleting tasks, deleting a request and asking for leave write one entry each, not two. A test stops a new act from being added without one. No migration and no new permission.",
         ar: "يغطي سجل المراجعة الآن جميع العمليات: إنشاء الالتزام والتعليق عليه، وإرسال قسائم الراتب ومن أرسلها، وإعادة إرسال التسوية النهائية، وتغيير كلمة المرور، وتفعيل المصادقة الثنائية وإيقافها، وإضافة الأجهزة الموثوقة وإزالتها، وفي بوابة العملاء أيضًا، ورفع نموذج الاستيراد. ويحتفظ حذف المهمة أو الالتزام أو السجل أو الموظف بما كان عليه، ويوضح تعديل العميل أو السجل القيم السابقة. وتُسجَّل مراجعة المهام وصرفها ونقلها واستيرادها وحذفها وحذف الطلب وطلب الإجازة بإدخال واحد بدلًا من اثنين. ويمنع اختبار آلي إضافة أي عملية جديدة دون إدخال. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

@@ -17,6 +17,8 @@ export interface AuditLogOptions extends AuditChanges {
     details?: any
     /** What else the act wrote or changed, for undoing it whole. */
     links?: { type: string; id: string }[]
+    /** On a rollback's own entry, the one it undid (./rollback.service.ts). */
+    rollbackOfId?: string
 }
 
 export class AuditLogService {
@@ -90,7 +92,8 @@ export class AuditLogService {
                 // changesOf's (lib/audit-changes.ts), empty where the act changed no fields.
                 before: options.before,
                 after: options.after,
-                links: options.links
+                links: options.links,
+                rollbackOfId: options.rollbackOfId
             }
         })
     }
