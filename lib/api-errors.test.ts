@@ -24,7 +24,9 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
 // installment line that isn't the next one not taken, or not one Nizmo wrote,
 // which holding the salary advances while it's approved keeps from happening
 // (§7.5, step 4); the approval is undone.
-const FAULTS = new Set(["BUILT_IN_ROLE_MISSING", "FOLDER_INVALID", "INVALID_USERNAME_CODE", "USERNAME_CODE_UNAVAILABLE", "USERNAME_UNAVAILABLE", "SALARY_ADVANCE_INSTALLMENT_CHANGED", "SALARY_ADVANCE_INSTALLMENT_UNREADABLE"])
+// TRUSTED_DEVICE_OWNER_MISSING: trusted devices removed with no account named,
+// which every caller names: without it the filter would match everyone's.
+const FAULTS = new Set(["BUILT_IN_ROLE_MISSING", "FOLDER_INVALID", "INVALID_USERNAME_CODE", "USERNAME_CODE_UNAVAILABLE", "USERNAME_UNAVAILABLE", "SALARY_ADVANCE_INSTALLMENT_CHANGED", "SALARY_ADVANCE_INSTALLMENT_UNREADABLE", "TRUSTED_DEVICE_OWNER_MISSING"])
 
 describe("codes a service throws", () => {
     it("are each answered by a route, a shared answer, or the refusals map", async () => {

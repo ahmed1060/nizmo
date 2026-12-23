@@ -1,6 +1,8 @@
 import { randomBytes, createHash } from 'crypto'
 import type { JWT } from 'next-auth/jwt'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { AuditLogService } from './audit-log.service'
 
 export const TRUSTED_DEVICE_COOKIE = 'mfa_td'
 export const clientTrustedDeviceCookie = (id: string) => `${TRUSTED_DEVICE_COOKIE}_${hashToken(id).slice(0, 24)}`
@@ -41,7 +43,7 @@ type Owner = { userId?: string; superAdminId?: string; clientAccountId?: string 
 // entries in the trusted-devices list apart at a glance ("Chrome on
 // Windows" vs "Safari on iPhone"). Wrong or missing on an unusual
 // User-Agent is fine; nothing security-relevant reads this field.
-function sniffDeviceLabel(userAgent: string | null): string | undefined {
+export function sniffDeviceLabel(userAgent: string | null): string | undefined {
     if (!userAgent) return undefined
     const browser = /Edg\//.test(userAgent) ? 'Edge'
         : /Chrome\//.test(userAgent) ? 'Chrome'
@@ -112,7 +114,40 @@ export class TrustedDeviceService {
                 ? await tx.$queryRaw<{ mfaEnabled: boolean; sessionVersion: number }[]>`SELECT "mfaEnabled", "sessionVersion" FROM "SuperAdmin" WHERE id = ${id} FOR UPDATE`
                 : await tx.$queryRaw<{ mfaEnabled: boolean; sessionVersion: number }[]>`SELECT "mfaEnabled", "sessionVersion" FROM "User" WHERE id = ${id} FOR UPDATE`
             if (!account?.mfaEnabled || account.sessionVersion !== token.sessionVersion) return null
-            return TrustedDeviceService.issue(superAdmin ? { superAdminId: id } : { userId: id }, userAgent, tx)
+            const issued = await TrustedDeviceService.issue(superAdmin ? { superAdminId: id } : { userId: id }, userAgent, tx)
+            await AuditLogService.log('TRUST_DEVICE', superAdmin ? 'SUPER_ADMIN' : 'USER', id, {
+                tx, userId: superAdmin ? null : id, superAdminId: superAdmin ? id : null, details: { device: sniffDeviceLabel(userAgent ?? null) },
+            })
+            return issued
+        })
+    }
+
+    /**
+     * Stops trusting one of an account's browsers, or all of them: each is
+     * asked for a code again at its next sign-in. The rows stay, marked
+     * revoked. Returns those it took off, so an entry in the audit log names
+     * them, and none is written where nothing was trusted.
+     */
+    static async revoke(tx: Prisma.TransactionClient, owner: Owner, id?: string): Promise<{ id: string; label: string | null }[]> {
+        // A filter left undefined matches everyone's.
+        if (!owner.userId && !owner.superAdminId && !owner.clientAccountId) throw new Error('TRUSTED_DEVICE_OWNER_MISSING')
+        return tx.trustedDevice.updateManyAndReturn({
+            where: { id, revokedAt: null, userId: owner.userId, superAdminId: owner.superAdminId, clientAccountId: owner.clientAccountId },
+            data: { revokedAt: new Date() },
+            select: { id: true, label: true },
+        })
+    }
+
+    /** By the account's own person, one of the staff or a Super Admin, from Security. */
+    static async revokeOwn(who: { id: string; role?: string | null }, id?: string): Promise<number> {
+        const superAdmin = who.role === 'SUPER_ADMIN'
+        const owner = superAdmin ? { superAdminId: who.id } : { userId: who.id }
+        return prisma.$transaction(async tx => {
+            const revoked = await TrustedDeviceService.revoke(tx, owner, id)
+            if (revoked.length > 0) await AuditLogService.log('REMOVE_TRUSTED_DEVICE', superAdmin ? 'SUPER_ADMIN' : 'USER', who.id, {
+                tx, userId: superAdmin ? null : who.id, superAdminId: superAdmin ? who.id : null, details: { devices: revoked.map(device => device.label) },
+            })
+            return revoked.length
         })
     }
 

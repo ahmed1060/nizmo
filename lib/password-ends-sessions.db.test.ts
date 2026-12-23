@@ -248,7 +248,7 @@ describe.skipIf(!ADMIN_URL)("a new password, in Postgres", () => {
     })
 
     it("leaves the sessions out of what the audit log says changed", async () => {
-        const { rows } = await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" IN ('e1', 'e2', 'e3', 'e4', 'sa1')`)
+        const { rows } = await db.query(`SELECT details FROM "AuditLog" WHERE "entityId" IN ('e1', 'e2', 'e3', 'e4', 'sa1') AND details IS NOT NULL`)
         for (const { details } of rows) {
             expect(details).not.toHaveProperty("sessionVersion")
             expect(details).not.toHaveProperty("keptSession")

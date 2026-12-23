@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { toMinor } from "@/lib/payroll"
+import { changesOf } from "@/lib/audit-changes"
 import { learnSpellings } from "./name-spelling.service"
 import { can } from "@/lib/permissions/can"
 import { Prisma, UserStatus } from "@prisma/client"
@@ -826,8 +827,13 @@ export class UserService {
 
             Object.assign(diffs, suspensionLogged(suspension))
 
+            const { AuditLogService } = await import("./audit-log.service")
+            // Never the password itself, only that it was set: one's own, or a temporary one for somebody else.
+            if (password) await AuditLogService.log(isSelf ? 'CHANGE_PASSWORD' : 'RESET_PASSWORD', 'USER', id, {
+                userId: userRole !== 'SUPER_ADMIN' ? session.user.id : null,
+                superAdminId: userRole === 'SUPER_ADMIN' ? session.user.id : null,
+            })
             if (Object.keys(diffs).length > 0) {
-                const { AuditLogService } = await import("./audit-log.service")
                 await AuditLogService.log('UPDATE_USER', 'USER', id, {
                     userId: userRole !== 'SUPER_ADMIN' ? session.user.id : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? session.user.id : null,
@@ -845,12 +851,22 @@ export class UserService {
 
         if (superAdminUser) {
             const select = { id: true, firstName: true, lastName: true, email: true, gender: true, avatar: true, username: true }
-            const updated = await (keepFrom
-                ? prisma.$transaction(async (tx) => {
-                    const kept = await keepAsWritten(tx, 'SuperAdmin', id, keepFrom)
-                    return tx.superAdmin.update({ where: { id }, data: kept ? { ...updateData, keptSession: kept } : updateData, select })
-                })
-                : prisma.superAdmin.update({ where: { id }, data: updateData, select }))
+            const { AuditLogService } = await import("./audit-log.service")
+            const updated = await prisma.$transaction(async (tx) => {
+                // Held and read again, so what it was before is this change's, not one's saved meanwhile.
+                await tx.$queryRaw`SELECT id FROM "SuperAdmin" WHERE id = ${id} FOR UPDATE`
+                const was = await tx.superAdmin.findUnique({ where: { id } }) ?? superAdminUser
+                const kept = keepFrom ? await keepAsWritten(tx, 'SuperAdmin', id, keepFrom) : null
+                const saved = await tx.superAdmin.update({ where: { id }, data: kept ? { ...updateData, keptSession: kept } : updateData, select })
+                if (password) await AuditLogService.log(isSelf ? 'CHANGE_PASSWORD' : 'RESET_PASSWORD', 'SUPER_ADMIN', id, { tx, superAdminId: session.user.id })
+                const changed = Object.keys(updateData).filter(key => !UNLOGGED.has(key))
+                const changes = changesOf(
+                    Object.fromEntries(changed.map(key => [key, was[key as keyof typeof was]])),
+                    Object.fromEntries(changed.map(key => [key, updateData[key]])),
+                )
+                if (changes.after) await AuditLogService.log('UPDATE_SUPER_ADMIN', 'SUPER_ADMIN', id, { tx, superAdminId: session.user.id, ...changes })
+                return saved
+            })
             return { ...updated, role: 'SUPER_ADMIN', status: 'ACTIVE', salary: 0 }
         }
     }
@@ -1082,19 +1098,25 @@ export class UserService {
         if (session.user.role !== 'SUPER_ADMIN') throw new Error("FORBIDDEN")
         await assertRecentStepUp(session)
 
-        const result = await prisma.user.updateMany({
-            where: { companyId, status: { not: 'DELETED' } },
-            data: { totalDifficultyPoints: 0 }
-        })
-
-        // Audit Log (Centralized)
         const { AuditLogService } = await import("./audit-log.service")
-        await AuditLogService.log('RESET_ALL_POINTS', 'COMPANY', companyId, {
-            superAdminId: session.user.id,
-            details: { count: result.count, action: 'Bulk Reset Points' }
-        })
+        return prisma.$transaction(async tx => {
+            // All of them held, those with none too, so points given meanwhile are kept below or come after.
+            const had = await tx.$queryRaw<{ userId: string; points: number }[]>`SELECT id AS "userId", "totalDifficultyPoints" AS points FROM "User" WHERE "companyId" = ${companyId} AND status <> 'DELETED' ORDER BY id FOR NO KEY UPDATE`
+            const result = await tx.user.updateMany({
+                where: { companyId, status: { not: 'DELETED' } },
+                data: { totalDifficultyPoints: 0 }
+            })
 
-        return result
+            // Whose points they were, which nothing else keeps.
+            await AuditLogService.log('RESET_ALL_POINTS', 'COMPANY', companyId, {
+                tx,
+                superAdminId: session.user.id,
+                ...changesOf({ points: had.filter(one => one.points !== 0).map(({ userId, points }) => ({ userId, points })) }, null),
+                details: { count: result.count }
+            })
+
+            return result
+        })
     }
 
     static async getDayOffHistory(userId: string) {
@@ -1270,6 +1292,7 @@ export class UserService {
         if (!isPermanent) await RoleAssignmentService.keepsAnAdmin(prisma, id, { status: 'DELETED' })
 
         let result: any
+        let was = user
         if (isPermanent) {
             if (user.status !== 'DELETED') throw new Error("MUST_SOFT_DELETE_FIRST")
             // Their cash advance goes with them, so not while they still hold
@@ -1303,19 +1326,24 @@ export class UserService {
                 } catch (e) { console.error('[USER_SOFT_DELETE_AVATAR_FAIL]', e) }
             }
 
-            result = await prisma.user.update({
-                where: { id },
-                data: {
-                    status: 'DELETED',
-                    email: `${user.email}_DELETED_${Date.now()}`,
-                    firstName: 'Ghost',
-                    lastName: 'User',
-                    // Their names in Arabic go too (LATER_CHANGES_PLAN.md §3, PR 400).
-                    firstNameAr: null,
-                    lastNameAr: null,
-                    username: `deleted_${Date.now()}`,
-                    avatar: null
-                }
+            result = await prisma.$transaction(async tx => {
+                // Held and read again, so its entry keeps who they were as last saved.
+                await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`
+                was = await tx.user.findUnique({ where: { id } }) ?? user
+                return tx.user.update({
+                    where: { id },
+                    data: {
+                        status: 'DELETED',
+                        email: `${was.email}_DELETED_${Date.now()}`,
+                        firstName: 'Ghost',
+                        lastName: 'User',
+                        // Their names in Arabic go too (LATER_CHANGES_PLAN.md §3, PR 400).
+                        firstNameAr: null,
+                        lastNameAr: null,
+                        username: `deleted_${Date.now()}`,
+                        avatar: null
+                    }
+                })
             })
         }
 
@@ -1325,6 +1353,8 @@ export class UserService {
             companyId: user.companyId,
             userId: requesterRole !== 'SUPER_ADMIN' ? currentUserId : null,
             superAdminId: requesterRole === 'SUPER_ADMIN' ? currentUserId : null,
+            // Who they were: deleting takes their name off the account.
+            ...changesOf({ name: `${was.firstName} ${was.lastName}`, email: was.email, username: was.username, status: was.status }, null),
             details: { isPermanent }
         })
         // A deleted employee's name is no longer the company's (LATER_CHANGES_PLAN.md §3.1, step 3a).

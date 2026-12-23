@@ -33,10 +33,4 @@ export const DELETE = withStandardHandler(async (req, session, json, { params })
         console.error("Task deletion error:", error)
         return ApiResponse.error("Failed to delete task")
     }
-}, {
-    audit: {
-        action: 'DELETE_TASK',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
-    }
 })

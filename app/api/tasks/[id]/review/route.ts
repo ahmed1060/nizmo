@@ -33,10 +33,4 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         console.error("Task review error:", error)
         return ApiResponse.error("Failed to process task review")
     }
-}, {
-    audit: {
-        action: 'REVIEW_TASK',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
-    }
 })

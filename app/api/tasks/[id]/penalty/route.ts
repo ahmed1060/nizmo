@@ -31,10 +31,4 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         console.error("Penalty API error:", error)
         throw error
     }
-}, {
-    audit: {
-        action: 'APPLY_MANUAL_PENALTY',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
-    }
 })

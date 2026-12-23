@@ -31,10 +31,4 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
         console.error("Payment update API error:", error)
         return ApiResponse.error("Failed to update payment status")
     }
-}, {
-    audit: {
-        action: 'UPDATE_PAYMENT_STATUS',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
-    }
 })

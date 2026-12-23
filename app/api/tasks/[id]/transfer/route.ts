@@ -49,10 +49,4 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         console.error("Transfer error:", error)
         throw error
     }
-}, {
-    audit: {
-        action: 'TRANSFER_TASK',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.taskId
-    }
 })

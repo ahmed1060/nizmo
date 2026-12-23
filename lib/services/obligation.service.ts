@@ -21,6 +21,7 @@ import { supabase } from "@/lib/storage"
 import { earliestDeadline } from "@/lib/deadline"
 import { rejectionReasonOf } from "@/lib/obligation-reject"
 import { obligationChanges } from "@/lib/obligation-changes"
+import { changesOf } from "@/lib/audit-changes"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX, redoDaysOf } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
 
@@ -110,10 +111,10 @@ type Db = Prisma.TransactionClient
 /**
  * A repeating obligation's next one, for these people: a new one made from
  * the last, its next deadline, Pending, linked to it so it's made once
- * (§7.33, 33a). By the overnight run, and by marking someone an owner, who
- * picks someone for their place in it.
+ * (§7.33, 33a). By the overnight run, as the system's in the audit log, and
+ * by marking someone an owner, who picks someone for their place in it.
  */
-export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, nextDeadline: Date, people: string[]): Promise<string> {
+export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, nextDeadline: Date, people: string[], by: { userId: string | null; superAdminId: string | null } = { userId: null, superAdminId: null }): Promise<string> {
     const created = await db.obligation.create({
         data: {
             title: obl.title,
@@ -133,6 +134,13 @@ export async function makeRepeat(db: Db, obl: { id: string; title: string; descr
             assignees: { connect: people.map(id => ({ id })) },
         },
         select: { id: true },
+    })
+    const { AuditLogService } = await import("./audit-log.service")
+    await AuditLogService.log("CREATE_OBLIGATION", "OBLIGATION", created.id, {
+        tx: db, ...by, companyId: obl.companyId,
+        ...changesOf(null, { title: obl.title, description: obl.description, deadline: nextDeadline, recurrence: obl.recurrence, difficulty: obl.difficulty, clientId: obl.clientId, assigneeIds: people }),
+        links: [{ type: "OBLIGATION", id: obl.id }],
+        details: { repeatOfId: obl.id },
     })
     return created.id
 }
@@ -300,6 +308,12 @@ export class ObligationService {
             })
             // Its people are told it's theirs (§7.33, 33a).
             await tell(tx, assigneeIds, session.user.id, 'OBLIGATION_ASSIGNED', 'notice_obligation_given', { title }, created.id)
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("CREATE_OBLIGATION", "OBLIGATION", created.id, {
+                tx, ...loggedAs(session.user), companyId: targetCompanyId,
+                ...changesOf(null, { title, description, deadline: deadlineDate, recurrence: created.recurrence, difficulty: created.difficulty, clientId: resolvedClientId, assigneeIds }),
+                details: { attachments: Array.isArray(attachments) ? attachments.length : 0 },
+            })
             return created
         })
     }
@@ -700,9 +714,11 @@ export class ObligationService {
         if (!can(session.user, "obligations.delete")) throw new Error("ACCESS_DENIED")
 
         return await prisma.$transaction(async (tx) => {
+            // Held until it's gone, so its entry keeps it as it was last saved.
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const obligation = await tx.obligation.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true }
+                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true }
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
@@ -760,7 +776,11 @@ export class ObligationService {
                 companyId: obligation.companyId,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                details: { status: obligation.status, title: (obligation as any).title }
+                // What it was: nothing else keeps it.
+                ...changesOf({
+                    title: obligation.title, description: obligation.description, status: obligation.status, deadline: obligation.deadline, extendedTo: obligation.extendedTo,
+                    recurrence: obligation.recurrence, difficulty: obligation.difficulty, clientId: obligation.clientId, assigneeIds: obligation.assignees.map(a => a.id),
+                }, null),
             })
 
             return { id }

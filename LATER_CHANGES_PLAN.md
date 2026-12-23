@@ -5162,8 +5162,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 2 | A client's page, 5 to a page | None | Done, #587 (23 December) |
 | 3 | Delete before approval, and its permission | None | Done, #588 (23 December) |
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
-| 5 | Lines for money, contracts and requests | None | Built, #595 |
-| 6 | Lines for the rest, and the test | None | Not started |
+| 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
+| 6 | Lines for the rest, and the test | None | Built, #596 |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Not started |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
@@ -5213,6 +5213,41 @@ And these keep what they left out:
 - Leave approved or changed where it's taken out of salary (§7.68): the days
   each month takes, and the deductions.
 - A month's suspended days decided (§7.71): how they stood before.
+
+No permission and no migration.
+
+**PR 6, as built.** The acts that still had no entry:
+
+- **Obligations:** one created, by a person or as the next of a repeating one,
+  which is the system's; and a comment added or deleted, with what it said.
+- **Payslips sent,** one entry each time they're sent, with who sent them and
+  which went; and a final settlement sent again.
+- **An account's own sign-in:** a password changed from the profile, or set
+  for someone else there; two-factor turned on or off; a device trusted, and
+  trusted devices removed. The client portal's too, under its client.
+- **An import template uploaded,** and a Super Admin's details changed.
+
+And these keep what they left out:
+
+- A task, an obligation or a record deleted: what it said, its dates and its
+  people, and a task's costs. A section deleted: the records that went with it.
+- An employee deleted: their name, email and username.
+- A client or a record changed, and a record renewed: the values before.
+- Every point of a company reset: whose they were.
+- Tasks imported: which ones they are.
+
+**One act, one entry.** Ten routes wrote a second one beside their service's,
+most with no item on it: paying, reviewing, transferring, penalising, importing
+and deleting tasks, taking a location off one, deleting a request, and asking
+for leave. Those are gone.
+
+**The test** (`lib/audit-coverage.test.ts`) reads the code and fails where a
+function changes what Nizmo keeps with no entry, its own or that of all it
+runs in, and where a route adds a second. What needs none is listed there, each
+with why: a punch, which is its own record, what a terminal or a phone says of
+itself, one's own language, a reminder marked as sent, and Nizmo's working
+tables. It can't tell where a function writes an entry for one thing it does
+and none for another, so that stays with its review.
 
 No permission and no migration.
 
@@ -6869,4 +6904,8 @@ No migration: the decision's column was there.
 - **2026-12-23:** #594 merged, on the owner's word, with its yes to the
   database change. §7.66's PR 5 built (#595): the audit log's entries for
   money, contracts and requests that had none, or left out what changed. No
+  migration.
+- **2026-12-23:** #595 merged, on the owner's word. §7.66's PR 6 built (#596):
+  the audit log's entries for every act that still had none, one for each act
+  where some wrote two, and a test that stops a new act without one. No
   migration.

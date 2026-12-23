@@ -39,10 +39,4 @@ export const DELETE = withStandardHandler(async (req, session, _body, { params }
         }
         throw error
     }
-}, {
-    audit: {
-        action: 'DELETE_REQUEST',
-        entityType: 'REQUEST',
-        getEntityId: (res) => res?.id
-    }
 })

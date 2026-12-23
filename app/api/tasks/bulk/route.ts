@@ -117,6 +117,4 @@ export const POST = withStandardHandler(async (req, session, json) => {
         const ref = await AuditLogService.logSystemError({ error, route: '/api/tasks/bulk', method: 'POST', userId: userRole !== 'SUPER_ADMIN' ? session.user.id : null, superAdminId: userRole === 'SUPER_ADMIN' ? session.user.id : null })
         return ApiResponse.error(AuditLogService.friendlyErrorMessage(ref))
     }
-}, {
-    audit: { action: 'BULK_CREATE_TASK', entityType: 'TASK', getEntityId: () => "BULK" }
 })

@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { isKept, keepAfterChange } from "@/lib/session-kept"
 import { addClientSecurityNotice, sendClientSecurityNotice } from "./client-security-notice.service"
 import { MfaService } from "./mfa.service"
-import { codeJustTaken, TrustedDeviceService } from "./trusted-device.service"
+import { codeJustTaken, sniffDeviceLabel, TrustedDeviceService } from "./trusted-device.service"
 import { AuditLogService } from "./audit-log.service"
 
 type Account = Prisma.ClientAccountGetPayload<{ select: typeof CLIENT_SIGN_IN }>
@@ -51,15 +51,24 @@ export async function confirmClientMfa(id: string, from: JWT | null, secret: str
             data: { mfaEnabled: true, mfaSecret: encrypted, sessionVersion: { increment: 1 }, keptSession: keepAfterChange(account, from) },
         })
         await addClientSecurityNotice(tx, id, "enabled")
+        await AuditLogService.log("CLIENT_MFA_ENABLED", "VENDOR", account.clientId, { tx, details: ofAccount(account) })
         return account
     })
     sendClientSecurityNotice(person, "enabled", url)
 }
 
-export async function revokeClientTrustedDevices(tx: Prisma.TransactionClient, clientAccountId: string, id?: string) {
-    return tx.trustedDevice.updateMany({
-        where: { clientAccountId, id, revokedAt: null },
-        data: { revokedAt: new Date() },
+/** What an entry says of a client account that did something to its own sign-in: under its client, as its sign-ins are (PR 332). */
+const ofAccount = (account: Account) => ({ name: account.client.name, person: account.name, email: account.email, account: account.id })
+
+/** One of a client account's trusted browsers taken off, or all of them, by its own person. How many it took off. */
+export async function removeClientTrustedDevices(id: string, device?: string): Promise<number> {
+    return prisma.$transaction(async tx => {
+        const account = await activeAccount(tx, id)
+        const revoked = await TrustedDeviceService.revoke(tx, { clientAccountId: id }, device)
+        if (revoked.length > 0) await AuditLogService.log("CLIENT_REMOVE_TRUSTED_DEVICE", "VENDOR", account.clientId, {
+            tx, details: { ...ofAccount(account), devices: revoked.map(one => one.label) },
+        })
+        return revoked.length
     })
 }
 
@@ -68,7 +77,7 @@ async function clearMfa(tx: Prisma.TransactionClient, account: Account, from?: J
         where: { id: account.id },
         data: { mfaEnabled: false, mfaSecret: null, sessionVersion: { increment: 1 }, keptSession: keepAfterChange(account, from) },
     })
-    await revokeClientTrustedDevices(tx, account.id)
+    await TrustedDeviceService.revoke(tx, { clientAccountId: account.id })
     await addClientSecurityNotice(tx, account.id, from ? "disabled" : "reset")
 }
 
@@ -87,6 +96,7 @@ export async function disableClientMfa(id: string, from: JWT | null, password: s
         if (account.company.clientMfaRequired) throw new Error("CLIENT_MFA_REQUIRED")
         if (!account.mfaEnabled) return false
         await clearMfa(tx, account, from)
+        await AuditLogService.log("CLIENT_MFA_DISABLED", "VENDOR", account.clientId, { tx, details: ofAccount(account) })
         return true
     })
     if (changed) sendClientSecurityNotice(checked, "disabled", url)
@@ -114,6 +124,8 @@ export async function trustClientBrowser(id: string, from: JWT | null, agent: st
     return prisma.$transaction(async tx => {
         const account = await holdAccount(tx, id)
         if (!account.mfaEnabled || !ownsSession(account, from) || account.sessionVersion !== from?.sessionVersion) return null
-        return TrustedDeviceService.issue({ clientAccountId: id }, agent, tx)
+        const issued = await TrustedDeviceService.issue({ clientAccountId: id }, agent, tx)
+        await AuditLogService.log("CLIENT_TRUST_DEVICE", "VENDOR", account.clientId, { tx, details: { ...ofAccount(account), device: sniffDeviceLabel(agent) } })
+        return issued
     })
 }

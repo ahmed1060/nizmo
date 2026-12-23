@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma"
 import { grantFor } from "@/lib/permissions/can"
 import { verifyResourceAccess } from "@/lib/security"
 import { personName, nameInArabic } from "@/lib/names"
+import { changesOf } from "@/lib/audit-changes"
+import { loggedAs } from "@/lib/client-session"
 import { commentTextOf, commentSnippet } from "@/lib/obligation-comment"
 import { historySentences, namedIn, HISTORY_ACTIONS, type HistorySentence, type TwoNames } from "@/lib/obligation-history"
 
@@ -23,7 +25,7 @@ export type ObligationCommentRow = { id: string; authorId: string | null; author
 async function openFor(obligationId: string, session: any) {
     const obligation = await prisma.obligation.findUnique({
         where: { id: obligationId },
-        select: { id: true, title: true, createdById: true, assignees: { select: { id: true } } },
+        select: { id: true, title: true, companyId: true, createdById: true, assignees: { select: { id: true } } },
     })
     if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
     if (!(await verifyResourceAccess(session, obligationId, "OBLIGATION"))) throw new Error("ACCESS_DENIED")
@@ -68,23 +70,31 @@ export class ObligationCommentService {
                     { key: "notice_obligation_comment" as never, params: { name: authorName, title: obligation.title, text: commentSnippet(text) } },
                     obligationId, tx)
             }
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("ADD_OBLIGATION_COMMENT", "OBLIGATION", obligationId, {
+                tx, ...loggedAs(session.user), ...changesOf(null, { content: text }), details: { title: obligation.title, commentId: comment.id },
+            })
             return comment
         })
     }
 
     /** Its writer's, and only while it's on this obligation. */
     static async remove(obligationId: string, commentId: string, session: any): Promise<void> {
-        await openFor(obligationId, session)
-        const comment = await prisma.obligationComment.findUnique({ where: { id: commentId }, select: { obligationId: true, authorId: true, authorSuperAdminId: true } })
+        const obligation = await openFor(obligationId, session)
+        const comment = await prisma.obligationComment.findUnique({ where: { id: commentId }, select: { obligationId: true, authorId: true, authorSuperAdminId: true, text: true } })
         if (!comment || comment.obligationId !== obligationId) throw new Error("COMMENT_NOT_FOUND")
         // Its writer: a person by their account, a Super Admin by theirs (review on PR 474).
         const writer = session.user.role === "SUPER_ADMIN" ? comment.authorSuperAdminId : comment.authorId
         if (!writer || writer !== session.user.id) throw new Error("NOT_YOUR_COMMENT")
-        await prisma.$transaction([
-            prisma.obligationComment.delete({ where: { id: commentId } }),
+        await prisma.$transaction(async (tx) => {
+            await tx.obligationComment.delete({ where: { id: commentId } })
             // Changed, for the live channel to draw it again on others' open pages (review on PR 474).
-            prisma.obligation.update({ where: { id: obligationId }, data: { updatedAt: new Date() } }),
-        ])
+            await tx.obligation.update({ where: { id: obligationId }, data: { updatedAt: new Date() } })
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("DELETE_OBLIGATION_COMMENT", "OBLIGATION", obligationId, {
+                tx, companyId: obligation.companyId, ...loggedAs(session.user), ...changesOf({ content: comment.text }, null), details: { title: obligation.title, commentId },
+            })
+        })
     }
 }
 

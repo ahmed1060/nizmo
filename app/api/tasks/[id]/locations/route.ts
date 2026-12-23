@@ -55,10 +55,4 @@ export const DELETE = withStandardHandler(async (req, session, json, { params })
         console.error("Location deletion error:", error)
         return ApiResponse.error("Failed to delete location")
     }
-}, {
-    audit: {
-        action: 'DELETE_LOCATION',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
-    }
 })

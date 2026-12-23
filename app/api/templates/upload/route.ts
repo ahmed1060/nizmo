@@ -1,6 +1,7 @@
 import { readForm, withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { uploadTemplateToCloud } from "@/lib/storage"
+import { AuditLogService } from "@/lib/services/audit-log.service"
 
 export const POST = withStandardHandler(async (req, session) => {
     if (session.user.role !== 'SUPER_ADMIN') {
@@ -21,6 +22,9 @@ export const POST = withStandardHandler(async (req, session) => {
         }
 
         const publicUrl = await uploadTemplateToCloud(file, locale)
+        await AuditLogService.log("UPLOAD_IMPORT_TEMPLATE", "SYSTEM", "IMPORT_TEMPLATE", {
+            companyId: null, superAdminId: session.user.id, details: { language: locale, fileName: file.name },
+        })
 
         return ApiResponse.success({
             message: `Template for ${locale} uploaded successfully`,

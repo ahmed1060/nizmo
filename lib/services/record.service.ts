@@ -8,6 +8,7 @@ import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
+import { changesOf } from "@/lib/audit-changes"
 import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
@@ -625,10 +626,14 @@ export class RecordService {
             // Its records too, so an edit of one's files (update) is listed
             // here as it's saved, rather than read from before it.
             await tx.$queryRaw`SELECT id FROM "ClientNote" WHERE "sectionId" = ${id} ORDER BY id FOR UPDATE`
-            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, select: { attachment: true, earlierFiles: true } })
+            const records = await tx.clientRecord.findMany({ where: { sectionId: id }, orderBy: { createdAt: "asc" }, select: { attachment: true, earlierFiles: true, content: true, expiryDate: true } })
             await tx.recordSection.delete({ where: { id } })
             const { AuditLogService } = await import("./audit-log.service")
-            await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, companyId: section.companyId, ...who.audit, details: { title: locked.title, clientId: section.clientId, records: records.length } })
+            await AuditLogService.log("DELETE_SECTION", "SECTION", id, { tx, companyId: section.companyId, ...who.audit,
+                // The records that went with it, each by how it begins.
+                ...changesOf({ records: records.map(r => ({ contentPreview: snippet(r.content), expiryDate: r.expiryDate })) }, null),
+                details: { title: locked.title, clientId: section.clientId, records: records.length },
+            })
             return records
         })
         // With the files renewals replaced (§7.62; Codex on PR 558).
@@ -730,7 +735,7 @@ export class RecordService {
             // changed the date it's compared with.
             const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${input.id} FOR UPDATE`
             if (!locked.length) throw new Error("RECORD_NOT_FOUND")
-            const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: input.id }, select: { attachment: true, expiryDate: true, reminderDays: true, sectionId: true } })
+            const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: input.id }, select: { content: true, attachment: true, expiryDate: true, reminderDays: true, sectionId: true } })
             // The section it moves to, held until it's there, so it isn't
             // deleted meanwhile (deleteSection) with nowhere for the record to
             // go. Not the one it's in: that deletion holds its section, then
@@ -768,6 +773,10 @@ export class RecordService {
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("UPDATE_NOTE", "NOTE", input.id, {
                 tx, ...who.audit,
+                ...changesOf(
+                    { content: current.content, sectionId: current.sectionId, expiryDate: current.expiryDate, reminderDays: current.reminderDays, filenames: parseRecordFiles(current.attachment).map(f => f.name) },
+                    { content: input.content, sectionId: row.sectionId, expiryDate, reminderDays, filenames: input.files.map(f => f.name) },
+                ),
                 details: { files: input.files.length, expiryDate: input.expiryDate, contentPreview: snippet(input.content) },
             })
             if (row.section?.sharedWithClientAt) {
@@ -815,7 +824,7 @@ export class RecordService {
     static async renewIn(tx: Prisma.TransactionClient, session: Session, recordId: string, companyId: string, input: RenewalInput, opts: { awaiting?: boolean; taskId?: string } = {}) {
         const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${recordId} FOR UPDATE`
         if (!locked.length) return false
-        const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: recordId }, select: { attachment: true, earlierFiles: true, awaitingIssueAt: true } })
+        const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: recordId }, select: { attachment: true, earlierFiles: true, awaitingIssueAt: true, expiryDate: true } })
         if (opts.awaiting && !current.awaitingIssueAt) throw new Error("RECORD_NOT_AWAITING_ISSUE")
         await claimFiles(tx, input.files, companyId)
         const at = new Date()
@@ -836,7 +845,11 @@ export class RecordService {
         const { AuditLogService } = await import("./audit-log.service")
         await AuditLogService.log("RENEW_NOTE", "NOTE", recordId, {
             tx, ...who.audit,
-            details: { files: input.files.length, expiryDate: input.expiryDate, ...(opts.taskId ? { taskId: opts.taskId } : {}) },
+            ...changesOf(
+                { expiryDate: current.expiryDate, filenames: parseRecordFiles(current.attachment).map(f => f.name) },
+                { expiryDate: parseExpiryDay(input.expiryDate), filenames: input.files.map(f => f.name) },
+            ),
+            details: { files: input.files.length, ...(opts.taskId ? { taskId: opts.taskId } : {}) },
         })
         return true
     }
@@ -864,7 +877,7 @@ export class RecordService {
             // The record as it's deleted: an edit just before may have added files.
             const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${id} FOR UPDATE`
             if (!locked.length) throw new Error("RECORD_NOT_FOUND")
-            const gone = await tx.clientRecord.findUniqueOrThrow({ where: { id }, select: { content: true, sectionId: true, attachment: true, earlierFiles: true } })
+            const gone = await tx.clientRecord.findUniqueOrThrow({ where: { id }, select: { content: true, sectionId: true, attachment: true, earlierFiles: true, expiryDate: true, reminderDays: true } })
             await tx.clientRecord.delete({ where: { id } })
             const files = parseRecordFiles(gone.attachment)
             // The files a renewal replaced go with it (§7.62).
@@ -872,7 +885,8 @@ export class RecordService {
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("DELETE_NOTE", "NOTE", id, {
                 tx, companyId: record.companyId, ...who.audit,
-                details: { sectionId: gone.sectionId, contentPreview: snippet(gone.content), files: files.length },
+                ...changesOf({ content: gone.content, expiryDate: gone.expiryDate, reminderDays: gone.reminderDays, filenames: files.map(f => f.name) }, null),
+                details: { clientId: record.clientId, sectionId: gone.sectionId, contentPreview: snippet(gone.content), files: files.length },
             })
             return [...files, ...earlier]
         })
