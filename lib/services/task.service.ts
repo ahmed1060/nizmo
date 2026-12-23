@@ -71,7 +71,7 @@ const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } 
  * PR 558): its record waits for its new document, as it does when whoever hands
  * it in doesn't add and edit records, and Complete renewal is offered on it.
  */
-async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
+export async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
     if (!task.recordId || task.renewalSettledAt) return {}
     await tx.clientRecord.updateMany({ where: { id: task.recordId }, data: { awaitingIssueAt: now } })
     return { renewalSettledAt: now }

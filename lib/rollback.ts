@@ -11,6 +11,9 @@ export const ROLLBACK_ACTIONS = [
     "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
     "PAY_EXPENSE", "GIVE_CASH_ADVANCE", "RETURN_CASH_ADVANCE", "CORRECT_CASH_ADVANCE", "SETTLE_CASH_ADVANCE", "MOVE_CASH_ADVANCE",
     "TOP_UP_CASH_ACCOUNT", "ADJUST_CASH_ACCOUNT",
+    "APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST",
+    "APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT", "WAIVE_DEBT",
+    "TRANSFER_TASK", "UPDATE_USER", "UPDATE_COMPANY", "UPDATE_SALARY_ADVANCE_POLICY",
 ] as const
 export type RollbackAction = typeof ROLLBACK_ACTIONS[number]
 export const isRollbackAction = (action: string): action is RollbackAction => (ROLLBACK_ACTIONS as readonly string[]).includes(action)
@@ -23,13 +26,17 @@ export const isRollbackAction = (action: string): action is RollbackAction => (R
  * collected. A task: its costs were paid, it was rated since, or the tasks it's
  * with are finished. A bonus, a deduction or a punch: its month is paid.
  * Custody: they no longer hold enough of it, they've left, or the company
- * doesn't use it any more.
+ * doesn't use it any more. Leave: they've other leave or a mission on its
+ * days, or their balance doesn't cover them again. A salary advance: an
+ * installment of it was taken. A task's transfer: who it went to has worked on
+ * it, or custody passed on with it from several people.
  */
 export const ROLLBACK_CLOSED = [
     "GONE", "CHANGED", "PAID", "PAYSLIP", "SETTLEMENT", "ISSUED",
     "STATEMENT_APPROVED", "STATEMENT_LATER", "STATEMENT_COLLECTED",
     "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
     "SPENT", "LEFT", "CUSTODY_OFF",
+    "OVERLAPS", "NO_CREDIT", "INSTALLMENT_TAKEN", "WORKED", "CUSTODY_PASSED",
 ] as const
 export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 
@@ -44,6 +51,9 @@ export const ROLLBACK_WILL = [
     "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
     "PAY_EXPENSE", "PAY_EXPENSE_PAYSLIP", "PAY_TASK_COST", "GIVE_CASH_ADVANCE", "RETURN_CASH_ADVANCE", "CORRECT_CASH_ADVANCE", "SETTLE_CASH_ADVANCE", "MOVE_CASH_ADVANCE",
     "TOP_UP_CASH_ACCOUNT", "ADJUST_CASH_ACCOUNT",
+    "APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST",
+    "APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT", "WAIVE_DEBT",
+    "TRANSFER_TASK", "TRANSFER_TASK_ADDED", "UPDATE_SALARY", "UPDATE_COMPANY", "UPDATE_SALARY_ADVANCE_POLICY",
 ] as const
 export type RollbackWill = typeof ROLLBACK_WILL[number]
 
