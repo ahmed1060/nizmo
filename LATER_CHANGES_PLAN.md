@@ -5164,8 +5164,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
-| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Built, #597 |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Built, #598 |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
@@ -5273,6 +5273,39 @@ expense, and for approving a client expense, have a Roll back button.
   showed it. The rollback's own entry keeps the reason and is linked to the
   one it undid, which can't be undone twice.
 - **Entries from before this** have it too, for as long as they're kept.
+
+No permission and no migration.
+
+**PR 8, as built.** The same button and dialog on the acts that already had a
+way to undo them, each undone as its own page does it:
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Charges marked collected | All of them due again, together | One was marked uncollected or collected again |
+| A client expense collected | Due again, still on its statement | It was marked uncollected |
+| A statement issued | Deleted, its expenses free for another | It's approved, a later one is issued, or something on it is collected |
+| A statement approved | Waiting for approval again, and off the portal | It was unapproved |
+| A task or an obligation reviewed | Pending confirmation again, as it was handed in | A task's costs are paid, it's rated, its nested tasks are finished, or it moved on |
+| A task or an obligation rated | Awaiting its rating again, its points taken back | It moved on |
+| A bonus or a deduction added by hand | Taken off its month | The month's payroll is approved, or a final settlement counted it |
+| A punch added by hand, or a file of them | Withdrawn, and attendance worked out again | A month they're in is paid, or a settlement counted their day |
+
+- **A review isn't a return.** Returning work sends it back to its people to
+  be done again; rolling its review back leaves it handed in, for another
+  review. An obligation sent back before its deadline is in progress again,
+  with no decision left on it, so its entry has no button. Neither has a
+  review of work that wasn't waiting for one, nor a change to an obligation
+  that did more than decide it.
+- **What doesn't come back:** a statement's email already sent, and custody
+  held for a task that moved to someone's balance as it was approved. The
+  dialog says so.
+- **Who's told:** a reviewed or rated work's people, and whoever's bonus or
+  deduction it was.
+- **A file of punches** is asked whether its months are paid as the dialog
+  opens, not in the list, as a file can hold thousands.
+- **Each kind of act** has its own rules in `lib/services/rollback-*.ts`; who
+  may, the reason, the code and the locks stay the same for all. The pages'
+  own ways to undo stay as they are, with their permissions.
 
 No permission and no migration.
 
@@ -6937,3 +6970,6 @@ No migration: the decision's column was there.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-23:** #597 merged, on the owner's word. §7.66's PR 8 built (#598):
+  Roll back on collection, a client's statements, reviews and ratings, bonuses
+  and deductions, and punches, in the audit log. No migration.

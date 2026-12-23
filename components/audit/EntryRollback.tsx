@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import useSWR from 'swr'
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/ssr'
 import { Button, CodeBoxes, Dialog, DialogActions, Field, TextArea } from '@/components/ui'
@@ -8,7 +8,9 @@ import { moneyIn } from '@/components/expenses/shared'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
-import { ROLLBACK_REASON_MAX, type RollbackAction, type RollbackItem, type RollbackState } from '@/lib/rollback'
+import { monthLabel } from '@/lib/owners'
+import { countOf } from '@/lib/plural'
+import { ROLLBACK_REASON_MAX, type RollbackItem, type RollbackState } from '@/lib/rollback'
 import { codeDigits, isCode } from '@/lib/security-forms'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
@@ -105,17 +107,30 @@ export function RollbackDialog({ entry, onClose, onDone }: { entry: { id: string
             <p role="status">{error ? (error as SWRError).info?.error ?? t('rollback_failed') : t('loading')}</p>
         </Dialog>
     )
-    const name = locale === 'ar' ? item.nameAr ?? item.name : item.name
-    const on = new Date(item.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'UTC', dateStyle: 'medium' })
+    const name = (locale === 'ar' ? item.nameAr ?? item.name : item.name) ?? ''
+    const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
+    const dayText = (date: string) => new Date(date).toLocaleDateString(intl, { timeZone: 'UTC', dateStyle: 'medium' })
+    const timeText = (time: string) => new Date(`1970-01-01T${time}:00Z`).toLocaleTimeString(intl, { timeZone: 'UTC', timeStyle: 'short' })
+    // What it is, then whose and when: each has only what it has.
+    const what = [
+        item.purpose, item.charges ? countOf(t, locale, item.charges, 'charges') : null, item.punches ? countOf(t, locale, item.punches, 'punches') : null,
+        item.amount ? money(item.amount) : null, item.days ? countOf(t, locale, item.days, 'days') : null,
+    ].filter((part): part is string => !!part)
+    const when = [
+        item.month ? monthLabel(item.month, locale) : null,
+        item.date ? item.dateTo && item.dateTo !== item.date ? t('notice_client_statement_period').replace('{from}', dayText(item.date)).replace('{to}', dayText(item.dateTo)) : dayText(item.date) : null,
+        item.time ? timeText(item.time) : null,
+    ].filter((part): part is string => !!part)
+    const line = (parts: string[]) => parts.map((part, i) => <Fragment key={i}>{i > 0 && t('list_separator')}<bdi>{part}</bdi></Fragment>)
     return (
         <Dialog open onClose={close} title={t('rollback_title')}>
             <form ref={form} className="ui-form" noValidate onSubmit={submit}>
                 <div>
                     <p><strong>{act}</strong></p>
-                    <p><bdi>{item.purpose}</bdi>{t('list_separator')}{money(item.amount)}</p>
-                    <p className="ui-hint"><bdi>{name}</bdi>{t('list_separator')}{on}</p>
+                    {what.length > 0 && <p>{line(what)}</p>}
+                    <p className="ui-hint">{line([...(name ? [name] : []), ...when])}</p>
                 </div>
-                <p>{t(`rollback_will_${entry.action as RollbackAction}`).replace('{name}', () => name)}</p>
+                <p>{t(`rollback_will_${item.will}`).replace('{name}', () => name)}</p>
                 <Field label={t('rollback_reason')} hint={t('rollback_reason_hint')} error={wrong.reason}>{p => (
                     <TextArea {...p} name="rollback-reason" dir="auto" rows={2} maxLength={ROLLBACK_REASON_MAX} value={reason}
                         onChange={e => { setReason(e.target.value); setWrong(({ code: kept }) => ({ code: kept })) }} />

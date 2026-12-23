@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [598],
+        en: "More actions can be rolled back from their entries in the audit log, by a Super Admin only: charges and client expenses marked collected, a client statement issued or approved, a task or an obligation reviewed or rated, a bonus or a deduction added by hand, and a punch added by hand or a file of them. Each asks for a reason and an authenticator code, says what will happen, and is closed with its reason once something later depends on it, such as an approved payroll or paid costs. A review rolled back leaves the work handed in, waiting for another review.",
+        ar: "يمكن التراجع عن عمليات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: تحصيل المستحقات ومصروفات العملاء، وإصدار كشف حساب العميل أو اعتماده، ومراجعة المهمة أو الالتزام أو تقييمهما، والمكافأة أو الخصم المضاف يدويًا، والبصمة المضافة يدويًا أو ملف البصمات المستورد. يُطلب لكل تراجع سبب ورمز تطبيق المصادقة مع توضيح ما سيحدث، ويُغلق الزر مع ذكر السبب متى اعتمد عليه شيء لاحق، مثل رواتب معتمدة أو تكاليف مسددة. وبعد التراجع عن المراجعة يبقى العمل مُسلّمًا بانتظار مراجعة أخرى.",
+    },
+    {
+        on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",
         ar: "يمكن التراجع عن اعتماد المصروف أو رفضه، وعن اعتماد مصروف العميل، من الإدخال نفسه في سجل المراجعة، وذلك للمسؤول العام فقط. توضح نافذة التأكيد ما سيحدث، وتطلب سببًا ورمز تطبيق المصادقة في كل مرة. يعود المصروف إلى حالة «بانتظار الاعتماد»، ويصل إشعار إلى صاحبه، ويُسجَّل التراجع بإدخال مستقل مع سببه. وإذا سُدّد المصروف أو أُضيف إلى قسيمة راتب أو صدر للعميل بعد ذلك، يظهر الزر معطّلًا مع السبب. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
