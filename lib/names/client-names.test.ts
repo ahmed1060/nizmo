@@ -31,6 +31,8 @@ const prismaMock: any = {
     },
     rateLimit: { upsert: async () => ({ count: 1 }) },
     $transaction: async (fn: any) => fn(prismaMock),
+    // The client, held as it's edited.
+    $queryRaw: async () => [],
 }
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))

@@ -19,16 +19,20 @@ vi.mock("next-auth", () => ({ getServerSession: async () => session.value }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/supabase", () => ({ supabase: { storage: { from: () => ({ remove: async () => ({}) }) } } }))
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async () => {}, logSystemError: async () => "ref", friendlyErrorMessage: () => "error" } }))
-vi.mock("@/lib/prisma", () => ({
-    prisma: {
+vi.mock("@/lib/prisma", () => {
+    const prisma: any = {
         user: { findUnique: async () => null },
         superAdmin: {
             findUnique: async ({ where }: any) => where.id === SUPER_ADMIN.id ? SUPER_ADMIN : null,
             update: async ({ data }: any) => { written.push(data); return { ...SUPER_ADMIN, ...data } },
         },
         rateLimit: { upsert: async () => ({ count: 1 }) },
-    },
-}))
+        // The account, held as it's edited.
+        $queryRaw: async () => [],
+        $transaction: async (run: any) => run(prisma),
+    }
+    return { prisma }
+})
 
 const put = (body: unknown) => new Request("https://nizmo.test/api/users", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
