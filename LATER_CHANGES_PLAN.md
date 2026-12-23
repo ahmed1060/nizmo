@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.67, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
+being built, and §7.67 and §7.68, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5200,6 +5200,41 @@ of January's.
   id. Lines saved before read right too.
 - No migration, and no new permission.
 
+### 7.68 Whether a suspension's days are deducted, asked as it's lifted (Built on 23 December)
+
+Asked for by the owner on a call on 23 December: payroll counted a
+suspension's days as undecided and paid them, and nothing in Nizmo ever asked
+for the decision.
+
+**Decided:** whoever makes a suspended account active again is asked whether
+the days it was suspended come out of the salary or are paid, and the payslip
+follows the answer.
+
+- **Where it's asked:** the profile's form and the Employees list, in one
+  dialog. The server asks: both routes that write a status refuse to lift a
+  suspension until it's answered (`SUSPENSION_PAY_UNANSWERED`), and neither
+  answer is picked for them.
+- **Which days:** whole days, as payroll counts them. The day it began and
+  the day it's lifted are paid either way. Where there's no whole day, or the
+  company's package has no Payroll, nothing is asked.
+- **The number of days shown is sent with the answer.** If it has changed, as
+  past midnight or once a month is approved, it's asked again.
+- **A month whose payroll is approved** keeps what it paid. The dialog says
+  how many days that is, and only the days in months still open are deducted.
+- **A day that's also leave taken out of salary** comes out once: the
+  suspension takes it, and the leave takes the rest, on the payslip and in a
+  final settlement.
+- **The audit log** keeps the answer and the number of days, with the status.
+
+**Not built, and still as it was:** a suspension lifted before this with no
+answer, one still open when its month is approved, and one a contract's end
+closes stay undecided, so they're paid. Approving a month already asks for a
+confirmation that names them. There's nowhere to decide one of these
+afterwards.
+
+No migration and no new permission: the decision's column was there
+(`EmploymentEvent.deductSuspension`).
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6653,3 +6688,7 @@ of January's.
   of salary is deducted in the months its days fall in, and the payslip lines
   Nizmo names itself are in the page's language, leave with its days in place
   of its request's id. No migration.
+- **2026-12-23:** §7.68 added and built, at the owner's word: lifting a
+  suspension asks whether its days are deducted from the salary or paid, and
+  payroll follows it. A day that's also leave taken out of salary comes out
+  once. No migration.

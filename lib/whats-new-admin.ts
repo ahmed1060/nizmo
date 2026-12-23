@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [591],
+        en: "Lifting a suspension asks whether its whole days are deducted from the salary or paid, in the profile's form and on the Employees list. Both routes that write a status refuse it unanswered (SUSPENSION_PAY_UNANSWERED); nothing is asked where the package has no Payroll or no whole day passed. The answer goes on the event that lifts it, in a column that was already there, and in the audit log. Days in a month whose payroll is approved stay paid. Suspensions lifted before this stay undecided, and paid. No migration and no new permission.",
+        ar: "عند رفع الإيقاف يظهر سؤال عن أيامه الكاملة: تُخصم من الراتب أم تُدفع، في نموذج الملف الشخصي وفي قائمة الموظفين. ويرفض المساران اللذان يكتبان الحالة رفعه دون إجابة (SUSPENSION_PAY_UNANSWERED)، ولا يظهر السؤال إذا كانت الباقة دون رواتب أو لم يمر يوم كامل. وتُحفظ الإجابة مع حدث رفع الإيقاف، في عمود موجود من قبل، وفي سجل المراجعة. وتبقى الأيام الواقعة في شهر اعتُمدت رواتبه مدفوعة. أما الإيقافات المرفوعة قبل ذلك فتبقى دون قرار ومدفوعة. ولا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
         prs: [588],
         en: "Deleting before approval. Whoever added an expense or recorded a client expense deletes it with no permission. Someone else's, and a recurring fee that has added nothing yet, need the new permission Delete expenses and fees before approval (costs.delete_waiting, for the whole company), which no role holds until you give it. Its holder sees what waits for approval in the company on the Costs page, and can't approve it. Nobody deletes one that's decided. The audit log keeps the amount, name, details, date and whose it was. Permission list 36, no migration.",
         ar: "الحذف قبل الاعتماد. من أضاف مصروفًا أو سجّل مصروف عميل يحذفه دون صلاحية. أما ما أضافه غيره، والأتعاب المتكررة التي لم تُضف شيئًا بعد، فتتطلب الصلاحية الجديدة «حذف المصروفات والأتعاب قبل الاعتماد» (costs.delete_waiting، على مستوى الشركة)، ولا يحملها أي دور حتى تُمنح له. ويرى حاملها في صفحة التكاليف ما ينتظر الاعتماد في الشركة، ولا يمكنه اعتماده. ولا يُحذف ما بُتّ فيه. ويحتفظ سجل المراجعة بالمبلغ والاسم والتفاصيل والتاريخ وصاحب المصروف. قائمة الصلاحيات ٣٦، ولا ترحيل.",

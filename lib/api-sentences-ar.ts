@@ -256,6 +256,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Salary advances aren't theirs now.": "السلف ليست من شأنهم الآن.",
     "Salary record not found for this adjustment's month": "سجل الراتب غير موجود لشهر هذا التعديل.",
     "Say what happens to what's left of their salary advances.": "يُرجى تحديد ما يحدث لما تبقّى من سلفهم.",
+    "Say whether the suspended days are deducted from pay.": "يُرجى تحديد ما إذا كانت أيام الإيقاف تُخصم من الراتب أو تُدفع.",
     "Say whether it's approved or rejected.": "يُرجى تحديد ما إذا كان معتمدًا أم مرفوضًا.",
     "Say which record to delete.": "يُرجى تحديد السجل المراد حذفه.",
     "Say which section to delete.": "يُرجى تحديد القسم المراد حذفه.",

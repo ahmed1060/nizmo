@@ -17,6 +17,8 @@ import { calendarDateStr, calendarMonth, calendarYear, DEFAULT_TIME_ZONE } from 
 import { inContractStartRange, startOfDate } from "@/lib/contract-start"
 import { LOCK_WAIT, lockMonths, lockedMonths } from "./attendance-lock"
 import { effectiveFromChoice } from "@/lib/salary-history"
+import { eventForStatusChange } from "@/lib/employment"
+import type { SuspensionAnswer } from "@/lib/suspension-pay"
 import { checkTeamAssignment, clearsOwnLeader, stripsLeadership } from "@/lib/team-assignment"
 import { notifyTeamMoves } from "./team-notify.service"
 import { TeamHandOff, type Rehome } from "./team-handoff.service"
@@ -43,6 +45,9 @@ const SETTABLE_STATUSES = ["ACTIVE", "OFFLINE", "SUSPENDED"] as const
  * it ends and keeps, and the browsers it stops trusting).
  */
 const UNLOGGED = new Set(['password', 'mustChangePassword', 'sessionVersion', 'keptSession', 'trustedDevices'])
+
+/** What the audit log keeps of a suspension lifted: whether its days were deducted from pay, and how many. */
+const suspensionLogged = (answer: SuspensionAnswer | null) => (answer ? { deductSuspension: answer.deduct, suspendedDays: answer.days } : {})
 
 /**
  * The session a new password of one's own keeps (lib/session-kept.ts), from
@@ -323,7 +328,7 @@ export class UserService {
      */
     static async update(input: UpdateUserInput, session: any, from?: { sid?: unknown; sessionVersion?: unknown } | null) {
         const userRole = session.user.role
-        const { id, firstName, lastName, firstNameAr, lastNameAr, email, password, currentPassword, confirmPassword, role, roleId, actingUntil, gender, salary, companyId, avatar, dayOffCredit, baseDayOffCredit, username, status, teamLeaderId, reassignReportsTo, whatsappNumber: typedWhatsApp } = input
+        const { id, firstName, lastName, firstNameAr, lastNameAr, email, password, currentPassword, confirmPassword, role, roleId, actingUntil, gender, salary, companyId, avatar, dayOffCredit, baseDayOffCredit, username, status, teamLeaderId, reassignReportsTo, suspensionPay, whatsappNumber: typedWhatsApp } = input
 
         const regularUser = await prisma.user.findUnique({ where: { id } })
         const superAdminUser = !regularUser ? await prisma.superAdmin.findUnique({ where: { id } }) : null
@@ -574,10 +579,18 @@ export class UserService {
             // settlement; a status write must not be a way round them. The
             // form sends the current status with every save, so an unchanged
             // one is not a change.
+            // Lifting a suspension says whether its days come out of pay
+            // (LATER_CHANGES_PLAN.md §7.68), asked before anything is written.
+            let lifting = false
             if (status !== undefined && status !== regularUser.status && can(session.user, "employees.change_status", person)) {
                 if (!(SETTABLE_STATUSES as readonly string[]).includes(status)) throw new Error("STATUS_HAS_ITS_OWN_FLOW")
                 RoleAssignmentService.onlySuperAdminActsOnAdmins(session.user, regularUser)
                 updateData.status = status
+                lifting = eventForStatusChange(regularUser.status, status) === "UNSUSPENDED"
+                if (lifting) {
+                    const { EmploymentService } = await import("./employment.service")
+                    await EmploymentService.needsSuspensionAnswer(id, suspensionPay ?? null)
+                }
             }
 
             // 5. Team membership.
@@ -723,8 +736,14 @@ export class UserService {
             const handOff = rehome
             // An owner's role stays Admin (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
             const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'
-            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan
+            let suspension: SuspensionAnswer | null = null
+            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting
                 ? prisma.$transaction(async (tx) => {
+                    // First, as its months are locked in order, the salary's after them.
+                    if (lifting) {
+                        const { EmploymentService } = await import("./employment.service")
+                        suspension = await EmploymentService.liftSuspension({ userId: id, answer: suspensionPay ?? null, createdById: session?.user?.id ?? null }, tx)
+                    }
                     await writeSalary(tx)
                     if (leavesAdmin) await keepsOwnerAnAdmin(tx, id)
                     if (handOff) await TeamHandOff.apply(tx, id, handOff, { id: session.user.id, role: userRole })
@@ -761,7 +780,8 @@ export class UserService {
             // leave a trace, or a payslip pays the suspended month in full
             // because nothing said otherwise. Only real employment transitions
             // produce an event — ACTIVE to OFFLINE is presence, not a contract.
-            if (updateData.status !== undefined && updateData.status !== regularUser.status) {
+            // A suspension lifted is recorded with its answer, above.
+            if (updateData.status !== undefined && updateData.status !== regularUser.status && !lifting) {
                 const { EmploymentService } = await import("./employment.service")
                 await EmploymentService.recordStatusChange({
                     userId: id,
@@ -798,6 +818,8 @@ export class UserService {
                     diffs[key] = { old: oldVal, new: newVal }
                 }
             }
+
+            Object.assign(diffs, suspensionLogged(suspension))
 
             if (Object.keys(diffs).length > 0) {
                 const { AuditLogService } = await import("./audit-log.service")
@@ -959,7 +981,7 @@ export class UserService {
         return count
     }
 
-    static async updateStatus(userId: string, status: string, session: any) {
+    static async updateStatus(userId: string, status: string, session: any, suspensionPay: SuspensionAnswer | null = null) {
         // The same rule as the status field of an edit (see update()).
         const { personTarget } = await import("@/lib/security")
         const person = await personTarget(userId)
@@ -975,18 +997,28 @@ export class UserService {
         RoleAssignmentService.onlySuperAdminActsOnAdmins(session.user, existingUser)
         await RoleAssignmentService.keepsAnAdmin(prisma, userId, { status })
 
-        const updated = await prisma.user.update({
+        const { EmploymentService } = await import("./employment.service")
+        const lifting = eventForStatusChange(existingUser.status, status) === "UNSUSPENDED"
+        const write = (db: Prisma.TransactionClient | typeof prisma) => db.user.update({
             where: { id: userId },
             data: { status: status as UserStatus },
             select: { id: true, status: true }
         })
+        // A suspension lifted says whether its days come out of pay, as an edit
+        // does, and is recorded with the status (LATER_CHANGES_PLAN.md §7.68).
+        let suspension: SuspensionAnswer | null = null
+        const updated = lifting
+            ? await prisma.$transaction(async tx => {
+                suspension = await EmploymentService.liftSuspension({ userId, answer: suspensionPay, createdById: session?.user?.id ?? null }, tx)
+                return write(tx)
+            }, LOCK_WAIT)
+            : await write(prisma)
 
         // Same bridge as UserService.update's. This is the Super Admin path to
         // the same field, and a timeline that records one route but not the
         // other is worse than one that records neither: the gap is invisible,
         // and which route an admin happened to use is not written down anywhere.
-        const { EmploymentService } = await import("./employment.service")
-        await EmploymentService.recordStatusChange({
+        if (!lifting) await EmploymentService.recordStatusChange({
             userId,
             previousStatus: existingUser.status,
             newStatus: status,
@@ -1003,7 +1035,7 @@ export class UserService {
             await AuditLogService.log('UPDATE_USER_STATUS', 'USER', userId, {
                 userId: bySuperAdmin ? null : session.user.id,
                 superAdminId: bySuperAdmin ? session.user.id : null,
-                details: { status: { old: existingUser.status, new: status } }
+                details: { status: { old: existingUser.status, new: status }, ...suspensionLogged(suspension) }
             })
         }
 

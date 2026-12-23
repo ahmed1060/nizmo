@@ -14,6 +14,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import AccessDenied from '@/components/AccessDenied'
 import { SignInLock } from '@/components/SignInLock'
+import { SuspensionPayDialog } from '@/components/profile/SuspensionPayDialog'
 import {
     Avatar, Button, ButtonLink, ConfirmDialog, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, ListNote, Page, PageHeader, Pager, pageInRange,
     RowMenu, SearchInput, SearchSelect, Select, SelectionBar, StatusBadge, type Column, type MenuItem,
@@ -33,6 +34,7 @@ import { useLiveOnline } from '@/components/LiveUpdates'
 import { onlineTopics } from '@/lib/live-updates'
 import { forPerson, historyParts } from '@/lib/history-parts'
 import { missingLanguages, personName, type PersonNames } from '@/lib/names'
+import { askedSuspension, type SuspensionAnswer, type SuspensionQuestion } from '@/lib/suspension-pay'
 
 interface Employee {
     id: string
@@ -125,6 +127,8 @@ export default function EmployeesPage() {
     const [bulkLeaderId, setBulkLeaderId] = useState('')
     const [bulkSaving, setBulkSaving] = useState(false)
     const [teamLeaders, setTeamLeaders] = useState<Leader[]>([])
+    // Whose suspension is being lifted, and what's asked about its days (§7.68).
+    const [lifting, setLifting] = useState<{ emp: Employee; asked: SuspensionQuestion } | null>(null)
     const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null)
     // Resetting points can't be undone, so it asks first, as Delete does.
     const [resetConfirm, setResetConfirm] = useState<{ id: string; name: string } | null>(null)
@@ -275,18 +279,28 @@ export default function EmployeesPage() {
     // The Super Admin suspends and reactivates from here. An ended contract
     // is not switched back on from a list: it is reinstated from the profile
     // screen, deliberately, and that records why.
-    const setSuspended = async (emp: Employee, suspend: boolean) => {
+    // Reactivating asks whether the days come out of their pay, where the
+    // server says there are any (LATER_CHANGES_PLAN.md §7.68), and hands back
+    // what's wrong with an answer, for the dialog to say.
+    const setSuspended = async (emp: Employee, suspend: boolean, suspensionPay?: SuspensionAnswer): Promise<string | null> => {
         try {
             const res = await fetch('/api/users', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: emp.id, status: suspend ? 'SUSPENDED' : 'ACTIVE' }),
+                body: JSON.stringify({ id: emp.id, status: suspend ? 'SUSPENDED' : 'ACTIVE', suspensionPay }),
             })
+            const asked = res.ok ? null : askedSuspension(await res.json().catch(() => null))
+            if (asked) {
+                setLifting({ emp, asked })
+                return suspensionPay ? t('suspension_pay_changed') : null
+            }
             if (res.ok) mutate()
             else showToast(t('error_generic'), 'error')
         } catch {
             showToast(t('error_generic'), 'error')
         }
+        setLifting(null)
+        return null
     }
 
     // Once it's known who's looking: before that nobody holds anything, and
@@ -502,6 +516,14 @@ export default function EmployeesPage() {
                 onConfirm={confirmDelete}
                 onCancel={() => setDeleteConfirm(null)}
             />
+            {lifting && (
+                <SuspensionPayDialog
+                    name={nameOf(lifting.emp)}
+                    asked={lifting.asked}
+                    onCancel={() => setLifting(null)}
+                    onConfirm={answer => setSuspended(lifting.emp, false, answer)}
+                />
+            )}
         </Page>
     )
 }

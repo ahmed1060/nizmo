@@ -17,6 +17,11 @@ import { notifyTeamMoves } from "./team-notify.service"
 import { calendarParts } from "@/lib/time"
 import { RoleAssignmentService } from "./role-assignment.service"
 import { CashAdvanceService } from "./cash-advance.service"
+import { companyHasModule } from "./company-package"
+import { lockMonths } from "./attendance-lock"
+import { resolveTimeZone } from "@/lib/timezone"
+import { monthKeyOf } from "@/lib/payroll-period"
+import { deductedFrom, openSuspensionMonths, suspensionQuestion, type SuspensionAnswer, type SuspensionQuestion } from "@/lib/suspension-pay"
 
 /**
  * The one writer for what happened to somebody's employment.
@@ -46,6 +51,13 @@ async function recorderOf(tx: Prisma.TransactionClient, id: string) {
     const who = await tx.user.findUnique({ where: { id }, select: { firstName: true, lastName: true } })
         ?? await tx.superAdmin.findUnique({ where: { id }, select: { firstName: true, lastName: true } })
     return { id, name: who ? `${who.firstName} ${who.lastName}`.trim() : null }
+}
+
+/** Lifting a suspension without saying whether its days are deducted, or for another number of them: it carries what to ask. */
+export class SuspensionPayUnanswered extends Error {
+    constructor(readonly suspension: SuspensionQuestion) {
+        super("SUSPENSION_PAY_UNANSWERED")
+    }
 }
 
 export class EmploymentService {
@@ -144,19 +156,81 @@ export class EmploymentService {
                 type,
                 effectiveFrom: new Date(),
                 reason: input.reason ?? null,
-                // Undecided on purpose. A toggle back to active says the
-                // suspension is over; it does not say whether it cost anybody
-                // pay, and inventing "no" here would settle a question nobody
-                // asked.
+                // Undecided on purpose. Lifting a suspension is asked about, and
+                // kept by liftSuspension; nothing recorded here is one.
                 deductSuspension: null,
                 createdById: input.createdById ?? null,
             },
         })
     }
 
+    /**
+     * What lifting somebody's suspension now has to ask, and what the answer
+     * is kept from (LATER_CHANGES_PLAN.md §7.68). Nothing where the company's
+     * package has no Payroll, which has no pay to take the days out of.
+     */
+    private static async readSuspension(db: Prisma.TransactionClient | typeof prisma, userId: string, now: Date, locked: boolean) {
+        const user = await db.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
+        const companyId = user?.companyId
+        if (!companyId || !(await companyHasModule(companyId, "PAYROLL", db))) return null
+        const settings = await db.systemSettings.findUnique({ where: { id: "default" }, select: { defaultTimezone: true } })
+        const timeZone = resolveTimeZone(user.company?.timezone, settings?.defaultTimezone)
+        const events = await this.history(userId, db)
+        // Approving a month's payroll takes the same locks, so none of these is approved before the answer is kept.
+        if (locked) await lockMonths(db as Prisma.TransactionClient, companyId, openSuspensionMonths(events, now, timeZone))
+        const approved = await db.payrollRun.findFirst({
+            where: { companyId, status: { in: ["APPROVED", "PAID"] } },
+            orderBy: [{ year: "desc" }, { month: "desc" }],
+            select: { year: true, month: true },
+        })
+        const approvedThrough = approved ? monthKeyOf(approved.year, approved.month) : null
+        return {
+            question: suspensionQuestion(events, now, approvedThrough, timeZone),
+            splitAt: deductedFrom(events, now, approvedThrough, timeZone),
+        }
+    }
+
+    /** Refuses lifting a suspension until its question is answered, before anything else of the save is written. */
+    static async needsSuspensionAnswer(userId: string, answer: SuspensionAnswer | null) {
+        const question = (await this.readSuspension(prisma, userId, new Date(), false))?.question
+        if (question && answer?.days !== question.days) throw new SuspensionPayUnanswered(question)
+    }
+
+    /**
+     * Records that a suspension is over, with whether its days come out of
+     * pay (LATER_CHANGES_PLAN.md §7.68). In the transaction that writes the
+     * status, so neither is kept without the other.
+     *
+     * Read again under the months' locks: a month approved, or a day passed,
+     * since it was asked changes the number of days, and it's asked again.
+     * Deducted, the part in months already approved is kept as paid, as their
+     * payslips paid it, by ending the suspension there and going on from the
+     * next month's start. Hands back the answer where it was asked.
+     */
+    static async liftSuspension(
+        input: { userId: string; answer: SuspensionAnswer | null; createdById?: string | null },
+        tx: Prisma.TransactionClient,
+    ): Promise<SuspensionAnswer | null> {
+        const now = new Date()
+        const asked = await this.readSuspension(tx, input.userId, now, true)
+        const question = asked?.question ?? null
+        if (question && input.answer?.days !== question.days) throw new SuspensionPayUnanswered(question)
+        const deduct = question && input.answer ? input.answer.deduct : null
+        const event = (type: EmploymentEventType, effectiveFrom: Date, createdAt: Date, deductSuspension: boolean | null) => tx.employmentEvent.create({
+            data: { userId: input.userId, type, effectiveFrom, createdAt, deductSuspension, createdById: input.createdById ?? null },
+        })
+        if (deduct && asked?.splitAt) {
+            // At one instant, so which was written first says which comes first.
+            await event("UNSUSPENDED", asked.splitAt, now, false)
+            await event("SUSPENDED", asked.splitAt, new Date(now.getTime() + 1), null)
+        }
+        await event("UNSUSPENDED", now, new Date(now.getTime() + 2), deduct)
+        return question ? input.answer : null
+    }
+
     /** Everything on record for a person, oldest first. */
-    static async history(userId: string): Promise<EmploymentEventRow[]> {
-        const events = await prisma.employmentEvent.findMany({
+    static async history(userId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<EmploymentEventRow[]> {
+        const events = await db.employmentEvent.findMany({
             where: { userId },
             orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
         })

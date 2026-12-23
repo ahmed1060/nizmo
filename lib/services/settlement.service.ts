@@ -9,6 +9,7 @@ import { daysInMonth } from "@/lib/payroll"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { leaveDeductedLater, leaveRefs, leaveSpans } from "./day-off-salary"
 import { DAY_OFF_LINE_LABEL, withoutRequestId } from "@/lib/payslip-line-label"
+import { deductedDateReader, leaveApartFromSuspension } from "@/lib/suspension-pay"
 import { attendanceMoney, attendanceReaches, daysToSettle } from "./attendance-payroll"
 import { monthKeyOf, nextMonth, paidAlready } from "@/lib/payroll-period"
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
@@ -272,7 +273,7 @@ export class SettlementService {
         const attendanceMinor = counted?.minor ?? 0
         // The month's bonuses and deductions, as its payslip takes them (LATER_CHANGES_PLAN.md §7.47): none for an
         // owner's month, with no pay to add them to.
-        const adjustments = owner ? [] : await this.adjustmentsFor(userId, year, month, lastDay)
+        const adjustments = owner ? [] : await this.adjustmentsFor(userId, year, month, lastDay, timeZone)
         const carriedMinor = paid.source === "PAYSLIP" ? paid.carriedMinor ?? 0 : 0
         const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions, adjustments, carriedMinor })
 
@@ -373,25 +374,32 @@ export class SettlementService {
      * And of leave taken out of a later month's salary, the days up to their
      * last working day (§7.67): a day after the leaving month's payroll
      * closed is the next month's, which has no payslip for them.
+     *
+     * A day of leave that a suspension took out of pay isn't taken again (§7.68).
      */
-    private static async adjustmentsFor(userId: string, year: number, month: number, lastDay: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
+    private static async adjustmentsFor(userId: string, year: number, month: number, lastDay: string, timeZone: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
         const rows = await db.salaryAdjustment.findMany({
             where: { userId, year, month, status: "ACTIVE" },
             orderBy: { createdAt: "asc" },
             select: { type: true, amount: true, unit: true, reason: true, source: true, sourceId: true },
         })
         const spanOf = await leaveSpans(db, leaveRefs(rows))
-        const theirs = rows.map((a): SettlementAdjustmentInput => {
-            const leave = a.source === "DAY_OFF" ? spanOf(a.sourceId, year, month) : null
-            return {
-                type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
-                reason: withoutRequestId(a.reason),
-                ...(leave ? { leave } : {}),
-                ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
-            }
-        })
         const later = await leaveDeductedLater(db, userId, year, month, lastDay)
-        return [...theirs, ...later.map((l): SettlementAdjustmentInput => ({ type: "DEDUCTION", reason: DAY_OFF_LINE_LABEL, leave: l.leave, days: l.days }))]
+        const ofLeave = later.length > 0 || rows.some(a => a.source === "DAY_OFF")
+        const suspendedUnpaid = ofLeave ? deductedDateReader(await EmploymentService.history(userId, db), timeZone) : () => false
+        const theirs = rows.flatMap((a): SettlementAdjustmentInput[] => {
+            const base = { type: a.type === "BONUS" ? "BONUS" as const : "DEDUCTION" as const, reason: withoutRequestId(a.reason) }
+            if (a.unit === "EGP") return [{ ...base, fixedMinor: toMinor(a.amount.toString()) }]
+            const days = Number(a.amount)
+            const leave = a.source === "DAY_OFF" ? spanOf(a.sourceId, year, month) : null
+            if (!leave) return [{ ...base, days }]
+            const left = leaveApartFromSuspension(days, leave, suspendedUnpaid)
+            return left ? [{ ...base, ...left }] : []
+        })
+        return [...theirs, ...later.flatMap((l): SettlementAdjustmentInput[] => {
+            const left = leaveApartFromSuspension(l.days, l.leave, suspendedUnpaid)
+            return left ? [{ type: "DEDUCTION", reason: DAY_OFF_LINE_LABEL, ...left }] : []
+        })]
     }
 
     /**
@@ -562,7 +570,7 @@ export class SettlementService {
                 // (§7.47): one added or cancelled while this was worked out, it's worked out again, and as End
                 // contract showed them.
                 // None for an owner's month, as worked out (Codex review on PR 530).
-                const adjustments = preview.paidSource === "OWNER" ? [] : await this.adjustmentsFor(input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone), tx)
+                const adjustments = preview.paidSource === "OWNER" ? [] : await this.adjustmentsFor(input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone), preview.timeZone, tx)
                 if (JSON.stringify(adjustments) !== JSON.stringify(preview.adjustmentInputs)) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
                 if ((input.adjustmentsShown ?? 0) !== preview.adjustmentsMinor) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
             }

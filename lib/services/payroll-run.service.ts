@@ -13,6 +13,7 @@ import { toMajor, toMinor } from "@/lib/payroll"
 import { closeDateOf, lastDayOf, monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { leaveRefs, leaveSpans } from "./day-off-salary"
+import { deductedDateReader, leaveApartFromSuspension } from "@/lib/suspension-pay"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
@@ -192,16 +193,16 @@ export class PayrollRunService {
                 }),
             ])
 
-            const timeline = timelineForMonth(
-                events.map(e => ({
-                    type: e.type as any,
-                    effectiveFrom: e.effectiveFrom,
-                    reason: e.reason,
-                    deductSuspension: e.deductSuspension,
-                    createdAt: e.createdAt,
-                })),
-                year, month, timeZone,
-            )
+            const history = events.map(e => ({
+                type: e.type as any,
+                effectiveFrom: e.effectiveFrom,
+                reason: e.reason,
+                deductSuspension: e.deductSuspension,
+                createdAt: e.createdAt,
+            }))
+            const timeline = timelineForMonth(history, year, month, timeZone)
+            // A day of leave that a suspension took out of pay isn't taken again (LATER_CHANGES_PLAN.md §7.68).
+            const suspendedUnpaid = deductedDateReader(history, timeZone)
 
             // Somebody who was not employed at all this month has no payslip,
             // and that is not a refusal — it is the correct answer.
@@ -222,14 +223,15 @@ export class PayrollRunService {
                         })),
                         year, month, timeZone,
                     ),
-                    adjustments: adjustments.map((a): AdjustmentInput => ({
-                        type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
-                        ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
-                        reason: a.reason,
-                        source: a.source,
-                        sourceId: a.sourceId,
-                        ...(a.source === "DAY_OFF" ? { leave: leaveOf(a.sourceId, year, month) } : {}),
-                    })),
+                    adjustments: adjustments.flatMap((a): AdjustmentInput[] => {
+                        const base = { type: a.type === "BONUS" ? "BONUS" as const : "DEDUCTION" as const, reason: a.reason, source: a.source, sourceId: a.sourceId }
+                        if (a.unit === "EGP") return [{ ...base, fixedMinor: toMinor(a.amount.toString()) }]
+                        const days = Number(a.amount)
+                        const leave = a.source === "DAY_OFF" ? leaveOf(a.sourceId, year, month) : null
+                        if (!leave) return [{ ...base, days }]
+                        const left = leaveApartFromSuspension(days, leave, suspendedUnpaid)
+                        return left ? [{ ...base, ...left }] : []
+                    }),
                     ...(attendanceReachesPayroll && attendance.has(user.id) ? { attendance: attendance.get(user.id) } : {}),
                     payrollDeductions: rulesFor(payrollDeductions, personDeductions.get(user.id)),
                     advanceInstallments: installments.get(user.id) ?? [],

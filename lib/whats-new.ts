@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-23",
+        en: "Making a suspended account active again now asks whether the days it was suspended are deducted from the salary or paid, and the payslip follows the answer. A day that's also leave deducted from the salary is deducted once.",
+        ar: "عند إعادة تفعيل حساب موقوف يظهر الآن سؤال: هل تُخصم أيام الإيقاف من الراتب أم تُدفع؟ ويتبع كشف الراتب الإجابة. واليوم الذي يقع أيضًا ضمن إجازة مخصومة من الراتب يُخصم مرة واحدة.",
+    },
+    {
+        on: "2026-12-23",
         en: "An expense you added by mistake can be deleted while it waits for approval: Withdraw is now Delete, on the Expenses tab and in My costs. A client expense you recorded can be deleted before it's approved too, from its row's menu. Its receipt is deleted with it, and once it's approved or rejected it stays.",
         ar: "يمكن حذف المصروف المُضاف بالخطأ ما دام بانتظار الاعتماد: أصبح زر «سحب» هو «حذف» في تبويب المصروفات وفي «تكاليفي». ويمكن أيضًا حذف مصروف العميل قبل اعتماده لمن سجّله، من قائمة الصف. ويُحذف الإيصال معه، وبعد الاعتماد أو الرفض يبقى المصروف كما هو.",
     },
