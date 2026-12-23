@@ -342,6 +342,43 @@ describe("once the settlement took it (Codex review on PR 590)", () => {
         expect(tables.salaryAdjustment).toHaveLength(1)
     })
 
+    it("stays the leaving month's when the days are changed afterwards", async () => {
+        await end("2026-12-28")
+        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-28T21:59:59.999Z"), createdAt: new Date() }]
+        const change = async (days: number) => (await service()).changeLeaveDeduction(db, CROSSING, days)
+        await change(10)
+        expect(deductions()).toEqual([["2026-12", 3], ["2027-01", 7]])
+        expect(totals()).toEqual([["2026-12", 3], ["2027-01", 7]])
+        await change(3)
+        expect(totals()).toEqual([["2026-12", 3], ["2027-01", 0]])
+        await expect(change(2)).rejects.toThrow("MONTH_CLOSED")
+    })
+
+    it("days added once it took all of them are the month after's", async () => {
+        await end("2027-01-04")
+        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-31T21:59:59.999Z"), createdAt: new Date() }]
+        await (await service()).changeLeaveDeduction(db, leaveOf("2026-12-25", "2026-12-31"), 10)
+        expect(deductions()).toEqual([["2026-12", 9], ["2027-01", 1]])
+        expect(totals()).toEqual([["2026-12", 9], ["2027-01", 1]])
+    })
+
+    it("leave begun after someone's taken back on that month is shared as any other", async () => {
+        tables.salaryAdjustment = []; tables.salaryRecord = []
+        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-10T21:59:59.999Z"), createdAt: new Date(0) }]
+        const leave = leaveOf("2026-12-19", "2026-12-22")
+        await (await service()).deductLeave(db, leave, 4)
+        await (await service()).changeLeaveDeduction(db, leave, 2)
+        expect(deductions()).toEqual([["2026-12", 2]])
+    })
+
+    it("and leaving again takes only the days since", async () => {
+        await end("2026-12-28")
+        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-28T21:59:59.999Z"), createdAt: new Date() }]
+        // The 29th and the 30th, of the six days left.
+        expect((await (await service()).leaveDeductedLater(db, "e1", 2026, 12, "2026-12-30")).map(({ days, leave }) => ({ days, leave })))
+            .toEqual([{ days: 2, leave: { from: "2026-12-29", to: "2026-12-30" } }])
+    })
+
     it("and nothing moves of leave after it", async () => {
         await end("2026-12-20")
         expect(deductions()).toEqual([["2027-01", 9]])
