@@ -353,7 +353,7 @@ describe.skipIf(!ADMIN_URL)("each mission day priced, in Postgres", () => {
             expect(dry.attendance.byPerson.e2.missionAllowance).toBe(60_000)
             // Approved once November's over: not before its period ends (LATER_CHANGES_PLAN.md §7.10, PR 430).
             vi.setSystemTime(new Date("2026-12-01T08:00:00Z"))
-            const result = await Payroll.approve("c1", 2026, 11, SESSION, { acknowledgePending: true }).finally(() => vi.setSystemTime(NOW))
+            const result = await Payroll.approve("c1", 2026, 11, SESSION).finally(() => vi.setSystemTime(NOW))
             expect(result).toHaveProperty("runId")
             const november = (result as { runId: string }).runId
             expect((await db.query(`SELECT status, "attendanceIncluded" FROM "PayrollRun" WHERE id = $1`, [november])).rows[0]).toEqual({ status: "APPROVED", attendanceIncluded: false })

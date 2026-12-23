@@ -20,6 +20,7 @@ import {
 import { payableWindows, undecidedDays, employedWholeMonth, type MonthTimeline } from "./employment"
 import { withoutRequestId } from "./payslip-line-label"
 import type { LeaveSpan } from "./day-off-months"
+import type { SuspendedMonth } from "./suspension-pay"
 import { planRecovery, recoveryLabel, DEBT_RECOVERY_SOURCE, FULL_RECOVERY_PERCENT, type RecoverableDebt } from "./debt-recovery"
 import { deductionLines, type PayrollDeductionRule } from "./payroll-deductions"
 import { installmentLabel, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "./salary-advance-repay"
@@ -67,6 +68,8 @@ export interface PersonMonth {
     /** Their name in Arabic, where they have one, for the page to name them in its language (LATER_CHANGES_PLAN.md §3.1, 8m). */
     nameAr?: string | null
     timeline: MonthTimeline
+    /** Their suspended days and what's decided about them (LATER_CHANGES_PLAN.md §7.71); read from the timeline where absent. */
+    suspended?: SuspendedMonth | null
     /** As ratesForMonth returns them: at least one, opening on day 1. */
     rates: RateChange[]
     adjustments: AdjustmentInput[]
@@ -125,6 +128,8 @@ export interface RegisterEntry {
      * presenting its total as settled.
      */
     undecidedDays: number
+    /** And those decided, deducted or paid, where they had any. */
+    suspended?: { deducted: number; paid: number }
     excluded: boolean
     exclusionReason?: string
 }
@@ -297,7 +302,8 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
         totals: totalPayslip(lines),
         daysPaid,
         wholeMonth: employedWholeMonth(person.timeline),
-        undecidedDays: undecidedDays(person.timeline),
+        undecidedDays: person.suspended === undefined ? undecidedDays(person.timeline) : person.suspended?.undecided ?? 0,
+        ...(person.suspended ? { suspended: { deducted: person.suspended.deducted, paid: person.suspended.paid } } : {}),
         excluded: Boolean(person.exclusion),
         exclusionReason: person.exclusion?.reason,
     }
@@ -339,6 +345,8 @@ export interface Register {
      * settled when it is not is the one thing a sign-off screen must not do.
      */
     pendingDecisions: PendingDecision[]
+    /** And those whose suspended days are all decided, which may be changed until the month is approved (LATER_CHANGES_PLAN.md §7.71). */
+    decidedSuspensions: { userId: string; name: string; nameAr: string | null; deducted: number; paid: number }[]
 }
 
 export function buildRegister(people: PersonMonth[], year: number, month: number): Register {
@@ -356,6 +364,8 @@ export function buildRegister(people: PersonMonth[], year: number, month: number
         pendingDecisions: entries
             .filter(e => !e.excluded && e.undecidedDays > 0)
             .map(e => ({ userId: e.userId, name: e.name, nameAr: e.nameAr, undecidedDays: e.undecidedDays })),
+        decidedSuspensions: entries.flatMap(e => !e.excluded && e.undecidedDays === 0 && e.suspended
+            ? [{ userId: e.userId, name: e.name, nameAr: e.nameAr, ...e.suspended }] : []),
     }
 }
 

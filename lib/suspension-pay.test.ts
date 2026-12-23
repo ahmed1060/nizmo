@@ -24,10 +24,13 @@ const matches = (row: Row, where: Row = {}): boolean => Object.entries(where).ev
     if (key === "NOT") return !matches(row, want as Row)
     if (key.includes("_") && want && typeof want === "object" && !(key in row)) return matches(row, want)
     const has = row[key]
-    if (want && typeof want === "object" && !(want instanceof Date)) {
+    // By what they hold: with the clock held, one Date isn't an instance of the other.
+    if (typeof want?.getTime === "function") return has?.getTime() === want.getTime()
+    if (want && typeof want === "object") {
         if ("in" in want) return want.in.includes(has)
         if ("not" in want) return has !== want.not
         if ("gt" in want) return has > want.gt
+        if ("gte" in want) return has >= want.gte && (!("lt" in want) || has < want.lt)
         return !!has && matches(has, want)
     }
     return has === want
@@ -48,6 +51,7 @@ const model = (name: string) => {
     return {
         findMany: all, findFirst: first, findUnique: first,
         create: async ({ data }: Row) => { const row = { id: `${name}-${++ids}`, createdAt: new Date(), ...data }; rows().push(row); return { ...row } },
+        updateMany: async ({ where, data }: Row) => { const its = rows().filter(r => matches(r, where)); its.forEach(r => Object.assign(r, data)); return { count: its.length } },
         update: async ({ where, data }: Row) => { const row = rows().find(r => matches(r, where))!; Object.assign(row, data); return { ...row } },
         count: async ({ where }: Row = {}) => rows().filter(r => matches(r, where)).length,
     }
@@ -101,7 +105,7 @@ const month = async (year: number, m: number) => {
 
 describe("what lifting a suspension asks", () => {
     it("asks about its whole days, as payroll counts them, and lifts nothing until it's answered", async () => {
-        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 5, paidDays: 0 })
+        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 5, paidDays: 0, decidedDays: 0 })
         expect(events()).toHaveLength(2)
     })
 
@@ -119,7 +123,7 @@ describe("what lifting a suspension asks", () => {
 
     it("asks again where the answer was for another number of days", async () => {
         at("2026-12-29T00:30:00")
-        expect(await asks(lift({ deduct: true, days: 5 }))).toEqual({ from: "2026-12-22", days: 6, paidDays: 0 })
+        expect(await asks(lift({ deduct: true, days: 5 }))).toEqual({ from: "2026-12-22", days: 6, paidDays: 0, decidedDays: 0 })
         expect(events()).toHaveLength(2)
     })
 
@@ -144,7 +148,7 @@ describe("the answer", () => {
     it("deducted, never changes a month whose payroll is approved: its days stay paid", async () => {
         approve(2026, 12)
         at("2027-01-05T10:00:00")
-        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 4, paidDays: 9 })
+        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 4, paidDays: 9, decidedDays: 0 })
         await lift({ deduct: true, days: 4 })
         expect(await month(2026, 12)).toEqual({ deducted: 0, undecided: 0, paid: [{ fromDay: 1, toDay: 31 }] })
         expect(await month(2027, 1)).toEqual({ deducted: 4, undecided: 0, paid: [{ fromDay: 5, toDay: 31 }] })
@@ -163,7 +167,7 @@ describe("the answer", () => {
         tables.employmentEvent.splice(1, 0,
             { id: "x1", userId: "e1", type: "SUSPENDED", effectiveFrom: cairo("2026-12-02T00:00:00"), createdAt: new Date(2), deductSuspension: null },
             { id: "x2", userId: "e1", type: "UNSUSPENDED", effectiveFrom: cairo("2026-12-05T00:00:00"), createdAt: new Date(3), deductSuspension: true })
-        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 5, paidDays: 0 })
+        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 5, paidDays: 0, decidedDays: 0 })
     })
 })
 
@@ -185,6 +189,136 @@ describe("the status route's service", () => {
         const { UserService } = await import("./services/user.service")
         await UserService.updateStatus("e1", "SUSPENDED", owner)
         expect(events().at(-1)).toMatchObject({ type: "SUSPENDED", deductSuspension: null })
+    })
+})
+
+describe("a month decided on the Payroll page, the suspension still on", () => {
+    const decide = async (year: number, m: number, deduct: boolean, days: number, userId = "e1") => {
+        const { EmploymentService } = await import("./services/employment.service")
+        return EmploymentService.decideMonth({ companyId: "c1", userId, year, month: m, answer: { deduct, days } }, owner)
+    }
+    const status = async (text: string) => (await import("./employment")).impliedStatusAt(events(), cairo(text))
+
+    it("takes that month's days out of pay, and leaves them suspended", async () => {
+        at("2026-12-23T16:00:00")
+        expect(await month(2026, 12)).toMatchObject({ deducted: 0, undecided: 9 })
+        expect(await decide(2026, 12, true, 9)).toEqual({ days: 9, deduct: true })
+        expect(await month(2026, 12)).toEqual({ deducted: 9, undecided: 0, paid: [{ fromDay: 1, toDay: 22 }] })
+        expect(tables.user[0].status).toBe("SUSPENDED")
+        expect(await status("2026-12-30T00:00:00")).toBe("SUSPENDED")
+        expect(logged).toEqual([{ action: "DECIDE_SUSPENDED_DAYS", companyId: "c1", month: 12, year: 2026, deductSuspension: true, suspendedDays: 9 }])
+        expect(locks).toEqual(["attendance-month:c1:2026-12"])
+    })
+
+    it("is for that month only: the next is undecided until it's decided on its own", async () => {
+        await decide(2026, 12, true, 9)
+        expect(await month(2027, 1)).toMatchObject({ deducted: 0, undecided: 31 })
+        at("2027-01-04T10:00:00")
+        await decide(2027, 1, false, 31)
+        expect(await month(2027, 1)).toMatchObject({ deducted: 0, undecided: 0 })
+        expect(await month(2026, 12)).toMatchObject({ deducted: 9 })
+        expect(await month(2027, 2)).toMatchObject({ undecided: 28 })
+    })
+
+    it("is changed while the month is a draft, and never once it's approved or paid", async () => {
+        await decide(2026, 12, true, 9)
+        await decide(2026, 12, false, 9)
+        expect(events()).toHaveLength(3)
+        expect(await month(2026, 12)).toMatchObject({ deducted: 0, undecided: 0 })
+        for (const done of ["APPROVED", "PAID"]) {
+            tables.payrollRun = []
+            approve(2026, 12, done)
+            await expect(decide(2026, 12, true, 9)).rejects.toThrow("PAYROLL_MONTH_LOCKED")
+        }
+        expect(await month(2026, 12)).toMatchObject({ deducted: 0 })
+    })
+
+    it("counts only the days it lasted, where it's lifted sooner, and lifting it asks nothing decided", async () => {
+        await decide(2026, 12, true, 9)
+        expect(await lift(null)).toBeNull()
+        // The 23rd to the 27th: lifted on the 28th.
+        expect(await month(2026, 12)).toMatchObject({ deducted: 5, undecided: 0 })
+        expect(await status("2027-01-01T12:00:00")).toBe("ACTIVE")
+    })
+
+    it("lifted in a later month, is asked about that one's days alone, and keeps what was decided", async () => {
+        await decide(2026, 12, true, 9)
+        approve(2026, 12)
+        at("2027-01-05T10:00:00")
+        expect(await asks(lift(null))).toEqual({ from: "2026-12-22", days: 4, paidDays: 0, decidedDays: 9 })
+        await lift({ deduct: false, days: 4 })
+        expect(await month(2026, 12)).toMatchObject({ deducted: 9, undecided: 0 })
+        expect(await month(2027, 1)).toMatchObject({ deducted: 0, undecided: 0 })
+    })
+
+    it("keeps each month as it was decided, where a later one is deducted as it's lifted", async () => {
+        approve(2026, 12)
+        at("2027-02-03T10:00:00")
+        await decide(2027, 1, false, 31)
+        await lift({ deduct: true, days: 2 })
+        expect(await month(2026, 12)).toMatchObject({ deducted: 0, undecided: 0 })
+        expect(await month(2027, 1)).toMatchObject({ deducted: 0, undecided: 0 })
+        expect(await month(2027, 2)).toMatchObject({ deducted: 2, undecided: 0 })
+    })
+
+    it("decides one lifted before with no answer, and one a contract's end closed", async () => {
+        const later = (type: string) => ({ id: type, userId: "e1", type, effectiveFrom: cairo("2026-12-26T00:00:00"), createdAt: new Date(9), deductSuspension: null, reason: null })
+        for (const type of ["UNSUSPENDED", "CONTRACT_ENDED"]) {
+            tables.employmentEvent = [...tables.employmentEvent.slice(0, 2), later(type)]
+            expect(await month(2026, 12)).toMatchObject({ undecided: 3 })
+            await decide(2026, 12, true, 3)
+            expect(await month(2026, 12)).toMatchObject({ deducted: 3, undecided: 0 })
+        }
+    })
+
+    it("decides those nobody did, leaving one answered as it was lifted", async () => {
+        tables.employmentEvent.splice(1, 0,
+            { id: "x1", userId: "e1", type: "SUSPENDED", effectiveFrom: cairo("2026-12-02T00:00:00"), createdAt: new Date(2), deductSuspension: null },
+            { id: "x2", userId: "e1", type: "UNSUSPENDED", effectiveFrom: cairo("2026-12-05T00:00:00"), createdAt: new Date(3), deductSuspension: true })
+        await decide(2026, 12, false, 9)
+        expect(await month(2026, 12)).toMatchObject({ deducted: 3, undecided: 0 })
+    })
+
+    it("refuses another number of days, a month that hasn't begun, and somebody of another company", async () => {
+        const refusal = (run: Promise<unknown>) => run.then(() => null, (e: any) => [e.message, e.days])
+        expect(await refusal(decide(2026, 12, true, 5))).toEqual(["SUSPENDED_DAYS_CHANGED", 9])
+        expect(await refusal(decide(2026, 11, true, 5))).toEqual(["SUSPENDED_DAYS_CHANGED", 0])
+        await expect(decide(2027, 1, true, 31)).rejects.toThrow("MONTH_NOT_BEGUN")
+        await expect(decide(2026, 12, true, 9, "e2")).rejects.toThrow("USER_NOT_FOUND")
+        expect(events()).toHaveLength(2)
+    })
+
+    it("never suspends anybody, even left behind by a contract's end dated before it", async () => {
+        at("2027-01-04T10:00:00")
+        await decide(2027, 1, true, 31)
+        tables.employmentEvent.push(
+            { id: "end", userId: "e1", type: "CONTRACT_ENDED", effectiveFrom: cairo("2026-12-29T00:00:00"), createdAt: new Date(), deductSuspension: null, reason: null },
+            { id: "back", userId: "e1", type: "REINSTATED", effectiveFrom: cairo("2027-01-10T00:00:00"), createdAt: new Date(), deductSuspension: null, reason: null })
+        expect(await status("2027-01-12T00:00:00")).toBe("ACTIVE")
+        expect(await month(2027, 1)).toMatchObject({ deducted: 0, undecided: 0 })
+        // Whoever reads who's suspended reads the answer that tells it apart.
+        for (const file of ["attendance-engine", "attendance-check-in"]) {
+            expect(readFileSync(`lib/services/${file}.service.ts`, "utf8")).toContain("effectiveFrom: true, deductSuspension: true")
+        }
+    })
+
+    it("waits on the register until it's decided, and leaves a settled contract's days as settled", async () => {
+        tables.company[0] = { ...tables.company[0], payrollDay: 1, paydayLastDay: false, paydayNextMonth: true, paydayMove: "BEFORE", payrollCloseDay: null, debtRecoveryPercent: 100, attendancePayrollFrom: null }
+        Object.assign(tables.user[0], { firstName: "Nour", lastName: "One", salary: 3100 })
+        tables.salaryChange = [{ id: "sc1", userId: "e1", monthlyAmount: 3100, effectiveFrom: new Date("2020-01-01T00:00:00Z"), createdAt: new Date(1), reason: null }]
+        const { PayrollRunService } = await import("./services/payroll-run.service")
+        const read = async () => (await PayrollRunService.compute("c1", 2026, 12)).register
+        expect(await read()).toMatchObject({ pendingDecisions: [{ userId: "e1", undecidedDays: 9 }], decidedSuspensions: [] })
+        await decide(2026, 12, true, 9)
+        const decided = await read()
+        expect(decided).toMatchObject({ pendingDecisions: [], decidedSuspensions: [{ userId: "e1", deducted: 9, paid: 0 }] })
+        expect(decided.entries[0].totals.netMinor).toBe(220_000)
+
+        tables.employmentEvent = [...tables.employmentEvent.slice(0, 2), { id: "end", userId: "e1", type: "CONTRACT_ENDED", effectiveFrom: cairo("2026-12-27T00:00:00"), createdAt: new Date(), deductSuspension: null, reason: null }]
+        expect((await read()).pendingDecisions).toHaveLength(1)
+        tables.finalSettlement = [{ id: "fs1", userId: "e1", companyId: "c1", lastWorkingDay: cairo("2026-12-26T00:00:00") }]
+        expect(await read()).toMatchObject({ pendingDecisions: [], decidedSuspensions: [] })
+        await expect(decide(2026, 12, true, 4)).rejects.toThrow("SUSPENDED_DAYS_CHANGED")
     })
 })
 
@@ -216,7 +350,7 @@ describe("two people lifting it at once", () => {
                 { id: "o1", userId: "e1", type: "UNSUSPENDED", effectiveFrom: cairo("2026-12-24T12:00:00"), createdAt: new Date(5), deductSuspension: false, reason: null },
                 { id: "o2", userId: "e1", type: "SUSPENDED", effectiveFrom: cairo("2026-12-25T12:00:00"), createdAt: new Date(6), deductSuspension: null, reason: null })
         }
-        expect(await asks(lift({ deduct: true, days: 5 }))).toEqual({ from: "2026-12-25", days: 2, paidDays: 0 })
+        expect(await asks(lift({ deduct: true, days: 5 }))).toEqual({ from: "2026-12-25", days: 2, paidDays: 0, decidedDays: 0 })
     })
 
     it("is lifted as of when the locks were held, not when it began to wait for them", async () => {
@@ -237,6 +371,16 @@ describe("two people lifting it at once", () => {
 
 describe("leave taken out of salary in a deducted suspension", () => {
     const leave = { from: "2026-12-26", to: "2026-12-31" }
+
+    it("isn't taken for a day decided for its month, them still suspended", async () => {
+        const { deductedDateReader, leaveApartFromSuspension } = await import("./suspension-pay")
+        const { EmploymentService } = await import("./services/employment.service")
+        const decide = (deduct: boolean) => EmploymentService.decideMonth({ companyId: "c1", userId: "e1", year: 2026, month: 12, answer: { deduct, days: 9 } }, owner)
+        await decide(true)
+        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toBeNull()
+        await decide(false)
+        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toEqual({ days: 6, leave })
+    })
 
     it("isn't taken for a day the suspension took already", async () => {
         const { deductedDateReader, leaveApartFromSuspension } = await import("./suspension-pay")
@@ -318,7 +462,7 @@ describe("the question on the screens", () => {
         const { suspensionRefusal } = await import("./suspension-response")
         const { askedSuspension } = await import("./suspension-pay")
         const { SuspensionPayUnanswered } = await import("./services/employment.service")
-        const asked = { from: "2026-12-22", days: 5, paidDays: 0 }
+        const asked = { from: "2026-12-22", days: 5, paidDays: 0, decidedDays: 0 }
         const answer = suspensionRefusal(new SuspensionPayUnanswered(asked))!
         expect(answer.status).toBe(409)
         expect(askedSuspension(await answer.json())).toEqual(asked)
@@ -345,8 +489,9 @@ describe("the question on the screens", () => {
     it("has every word in both languages", async () => {
         const { en } = await import("./translations/en")
         const { ar } = await import("./translations/ar")
-        const keys = [...new Set((DIALOG + FORM).match(/suspension_pay_\w+/g))]
-        expect(keys.length).toBeGreaterThanOrEqual(10)
+        const payroll = ["page", "SuspendedDaysDialog"].map(f => readFileSync(`app/(dashboard)/dashboard/payroll/${f}.tsx`, "utf8")).join("")
+        const keys = [...new Set((DIALOG + FORM + payroll).match(/(suspension_pay|suspended_days)_\w+/g))]
+        expect(keys.length).toBeGreaterThanOrEqual(20)
         for (const key of keys) for (const words of [en, ar] as Record<string, string>[]) expect([key, !!words[key]]).toEqual([key, true])
     })
 })

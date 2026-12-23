@@ -7,7 +7,6 @@ const base: ApprovalInput = {
     status: "DRAFT",
     refused: [],
     pendingDecisions: [],
-    acknowledgePending: false,
     includedCount: 3,
     daysToSettle: { count: 0, names: [] },
 }
@@ -50,25 +49,27 @@ describe("what has to be true before a month can be frozen", () => {
         if (verdict.ok) return
         expect(verdict.refusal.code).toBe("CANNOT_COMPUTE")
         expect(verdict.refusal).toHaveProperty("names", ["Sara Kamal"])
-        // Acknowledging must not get past it.
-        expect(checkApproval({
-            ...base,
-            refused: [{ userId: "u1", name: "Sara Kamal", reason: "x" }],
-            acknowledgePending: true,
-        }).ok).toBe(false)
     })
 
-    it("holds on an undecided suspension until somebody says they know", () => {
-        // "Pay them for now and decide later" is a legitimate answer. Making it
-        // without noticing is not, so it takes a deliberate act.
+    it("refuses while suspended days have no decision, with no way to wave them through (LATER_CHANGES_PLAN.md §7.71)", () => {
+        // It took a tick that said the approver knew they were being paid. The
+        // owner wants the choice itself first, deducted or paid.
         const pending = [{ userId: "u2", name: "Hala Nour", undecidedDays: 3 }]
         const held = checkApproval({ ...base, pendingDecisions: pending })
         expect(held.ok).toBe(false)
-        expect(!held.ok && held.refusal.code).toBe("PENDING_UNACKNOWLEDGED")
+        expect(!held.ok && held.refusal.code).toBe("SUSPENSION_UNDECIDED")
         expect(!held.ok && (held.refusal as any).names).toEqual(["Hala Nour"])
 
-        expect(checkApproval({ ...base, pendingDecisions: pending, acknowledgePending: true }))
-            .toEqual({ ok: true })
+        expect(checkApproval({ ...base, pendingDecisions: pending, ...{ acknowledgePending: true } }).ok).toBe(false)
+        expect(checkApproval({ ...base, pendingDecisions: [] })).toEqual({ ok: true })
+        // Nothing left of it in what approves a month, and what's worked out last is held to it too.
+        for (const file of ["lib/approval.ts", "lib/services/payroll-run.service.ts", "app/api/payroll/[year]/[month]/approve/route.ts", "app/(dashboard)/dashboard/payroll/page.tsx"]) {
+            expect(readFileSync(file, "utf8")).not.toMatch(/acknowledge(d|Pending|_pending)/)
+        }
+        const service = readFileSync("lib/services/payroll-run.service.ts", "utf8")
+        const last = service.indexOf("if (final.pendingDecisions.length > 0) throw new SettleRefused(undecidedRefusal(final.pendingDecisions))")
+        expect(last).toBeGreaterThan(service.indexOf("const { register: final"))
+        expect(last).toBeLessThan(service.indexOf("const draft = await this.writeDraft(tx"))
     })
 
     it("refuses a month with nobody in it", () => {
@@ -76,7 +77,7 @@ describe("what has to be true before a month can be frozen", () => {
     })
 
     it("reports the worst problem first", () => {
-        // Somebody who cannot be calculated is not fixed by acknowledging a
+        // Somebody who cannot be calculated is not fixed by deciding a
         // suspension, and being told about the smaller thing first is how the
         // larger one gets clicked past.
         const verdict = checkApproval({
@@ -97,8 +98,8 @@ describe("what has to be true before a month can be frozen", () => {
         // And what waits, for the window to show (review on PR 276).
         expect(!verdict.ok && "waiting" in verdict.refusal && verdict.refusal.waiting).toEqual({ count: 3, names: ["Ehab One", "Rami Nabil"] })
         expect(checkApproval({ ...base, daysToSettle: { count: 1, names: ["Ehab One"] } })).toMatchObject({ refusal: { message: expect.stringContaining("1 day ") } })
-        // Acknowledging an undecided suspension doesn't settle a day.
-        const both = checkApproval({ ...base, daysToSettle: { count: 1, names: ["A"] }, pendingDecisions: [{ userId: "u2", name: "B", undecidedDays: 1 }], acknowledgePending: true })
+        // And before a suspension nobody has decided.
+        const both = checkApproval({ ...base, daysToSettle: { count: 1, names: ["A"] }, pendingDecisions: [{ userId: "u2", name: "B", undecidedDays: 1 }] })
         expect(!both.ok && both.refusal.code).toBe("DAYS_TO_SETTLE")
         // Somebody who can't be calculated is still said first.
         const worse = checkApproval({ ...base, daysToSettle: { count: 1, names: ["A"] }, refused: [{ userId: "u1", name: "C", reason: "x" }] })
@@ -220,31 +221,12 @@ describe("approving is its own act", () => {
 describe("the register screen asks before it freezes", () => {
     const PAGE = readFileSync("app/(dashboard)/dashboard/payroll/page.tsx", "utf8")
 
-    it("puts the acknowledgement with the names, not beside the button", () => {
-        // A tickbox beside a button is a step in pressing the button. One
-        // beside the list is a statement about the list.
-        // Asserted on containment rather than on position: the buttons live in
-        // the page header, above everything, so "after the list" and "not in
-        // the button group" are different claims and only the second is true.
-        // On the building blocks, the card's own Card (UI_PLAN.md §5 step 5).
+    it("decides suspended days beside their names, with nothing to tick past them (LATER_CHANGES_PLAN.md §7.71)", () => {
         const cardStart = PAGE.indexOf("register.pendingDecisions.length > 0 && (")
         expect(cardStart).toBeGreaterThan(-1)
         const pendingCard = PAGE.slice(cardStart, PAGE.indexOf("</Card>", cardStart))
-        expect(pendingCard, "the acknowledgement is no longer inside the pending list")
-            .toContain("payroll_acknowledge_pending")
-
-        // Bounded at the end of the header rather than at the approve title.
-        // That title used to sit in the header's confirm() call and now lives
-        // in the themed modal further down the file, so anchoring on it made
-        // this slice swallow the pending card it is meant to exclude — a slice
-        // that silently widened, which is the third time bounding a slice on
-        // the wrong marker has bitten in this repository.
-        // On the building blocks the buttons are the page header's, and the
-        // month's picker follows it (UI_PLAN.md §5 step 5).
-        const header = PAGE.slice(PAGE.indexOf("payroll_save_draft"), PAGE.indexOf("<PeriodBar>"))
-        expect(header.length, "the header slice no longer terminates").toBeGreaterThan(0)
-        expect(header, "the acknowledgement moved into the button group")
-            .not.toContain("payroll_acknowledge_pending")
+        expect(pendingCard, "the decision is no longer inside the pending list").toContain("suspended_days_decide_for")
+        expect(pendingCard).not.toContain("checkbox")
     })
 
     it("says what approving does before it does it", () => {

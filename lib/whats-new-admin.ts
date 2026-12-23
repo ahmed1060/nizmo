@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [593],
+        en: "A month's payroll isn't approved while anyone on it has suspended days nobody decided (SUSPENSION_UNDECIDED), checked again on the figures approval works out last. The tick that let it through is gone, on the page and the server. The Payroll page decides them instead, for whoever holds Prepare or Approve payroll, for a suspension still on, one lifted with no answer, or one a contract's end closed. Each month's decision is a row of its own on the employment record, which suspends nobody; lifting the suspension later asks only about days not yet decided. Approved months don't change, and days a final settlement took aren't asked about. No migration and no new permission.",
+        ar: "لا يُعتمد كشف رواتب شهر ما دام فيه من لديه أيام إيقاف دون قرار (SUSPENSION_UNDECIDED)، ويُتحقق من ذلك مرة أخرى على الأرقام التي يحسبها الاعتماد أخيرًا. وأُزيل مربع الإقرار الذي كان يسمح بذلك، من الصفحة ومن الخادم. وبدلًا منه تُحدَّد الأيام من صفحة الرواتب، لمن لديه صلاحية إعداد الرواتب أو اعتمادها، سواء كان الإيقاف مستمرًا أو رُفع دون إجابة أو انتهى بانتهاء العقد. ويُحفظ قرار كل شهر في صف مستقل بسجل التوظيف لا يوقف أحدًا، ولا يسأل رفع الإيقاف لاحقًا إلا عن الأيام التي لم تُحدَّد. ولا تتغير الشهور المعتمدة، ولا يُسأل عن أيام شملتها تسوية نهائية. لا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
         prs: [591],
         en: "Lifting a suspension asks whether its whole days are deducted from the salary or paid, in the profile's form and on the Employees list. Both routes that write a status refuse it unanswered (SUSPENSION_PAY_UNANSWERED); nothing is asked where the package has no Payroll or no whole day passed. The answer goes on the event that lifts it, in a column that was already there, and in the audit log. Days in a month whose payroll is approved stay paid. Suspensions lifted before this stay undecided, and paid. No migration and no new permission.",
         ar: "عند رفع الإيقاف يظهر سؤال عن أيامه الكاملة: تُخصم من الراتب أم تُدفع، في نموذج الملف الشخصي وفي قائمة الموظفين. ويرفض المساران اللذان يكتبان الحالة رفعه دون إجابة (SUSPENSION_PAY_UNANSWERED)، ولا يظهر السؤال إذا كانت الباقة دون رواتب أو لم يمر يوم كامل. وتُحفظ الإجابة مع حدث رفع الإيقاف، في عمود موجود من قبل، وفي سجل المراجعة. وتبقى الأيام الواقعة في شهر اعتُمدت رواتبه مدفوعة. أما الإيقافات المرفوعة قبل ذلك فتبقى دون قرار ومدفوعة. ولا ترحيل ولا صلاحية جديدة.",

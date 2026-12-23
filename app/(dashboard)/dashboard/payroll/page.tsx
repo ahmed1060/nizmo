@@ -20,8 +20,10 @@ import { addressWithPeriod, periodFromAddress, yearsAround } from '@/lib/period-
 import type { TranslationKey } from '@/lib/translations'
 import { payslipLineLabel } from '@/lib/payslip-line-label'
 import { nameIn } from '@/lib/names'
+import { countOf } from '@/lib/plural'
 import { DaysToSettle, UndecidedRequests, type ToSettle } from './SettleFirst'
 import { ChangePaydayDialog } from './ChangePaydayDialog'
+import { SuspendedDaysDialog, type SuspendedDays } from './SuspendedDaysDialog'
 
 const NO_REQUESTS: ToSettle['requests'] = { permissions: 0, missing: 0, overtime: 0, missions: 0 }
 
@@ -89,6 +91,8 @@ type View = {
         includedCount: number
         excludedCount: number
         pendingDecisions: { userId: string; name: string; nameAr?: string | null; undecidedDays: number }[]
+        /** Whose suspended days are all decided (LATER_CHANGES_PLAN.md §7.71); absent from a server still on the code before it. */
+        decidedSuspensions?: { userId: string; name: string; nameAr?: string | null; deducted: number; paid: number }[]
     }
     refused: { userId: string; name: string; nameAr?: string | null; reason: string }[]
     variance: { previousTotalMinor: number; currentTotalMinor: number; deltaMinor: number; people: PersonVariance[] } | null
@@ -128,7 +132,6 @@ export default function PayrollRegisterPage() {
     const { year, month } = periodFromAddress(params, now)
     const setPeriod = (y: number, m: number) => router.replace(addressWithPeriod(pathname, params.toString(), y, m), { scroll: false })
     const [open, setOpen] = useState<string | null>(null)
-    const [acknowledged, setAcknowledged] = useState(false)
     // What a refusal for days to settle said waits: shown when the register
     // read again can't, an approval undone having taken its recompute with
     // it (review on PR 276). Forgotten when the window opens again.
@@ -162,21 +165,22 @@ export default function PayrollRegisterPage() {
     const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10))
     // Change this month's payday (LATER_CHANGES_PLAN.md §7.10, PR 430).
     const [changingPayday, setChangingPayday] = useState(false)
+    // Whose suspended days are being decided for the month (§7.71).
+    const [deciding, setDeciding] = useState<SuspendedDays | null>(null)
 
     const isSuper = (session?.user as any)?.role === 'SUPER_ADMIN'
     const companyId = isSuper ? (selectedCompanyId ?? '') : ''
-    // A confirmation, and the acknowledgement, are about the register they
-    // were given on. The company in view follows the top bar in every tab, so
-    // it can change under an open Approve: when the company or month changes,
-    // they go, rather than carry over to a register nobody reviewed (review
-    // on PR 144). Reset while rendering, so the new register is never drawn
+    // A confirmation is about the register it was given on. The company in
+    // view follows the top bar in every tab, so it can change under an open
+    // Approve: when the company or month changes, it goes, rather than carry
+    // over to a register nobody reviewed (review on PR 144). Reset while rendering, so the new register is never drawn
     // with the old one's dialog open.
     const scope = `${companyId}/${year}/${month}`
     const [scopeShown, setScopeShown] = useState(scope)
     if (scope !== scopeShown) {
         setScopeShown(scope)
         setConfirming(null)
-        setAcknowledged(false)
+        setDeciding(null)
         setRefused(null)
     }
     const { can } = useCan()
@@ -295,7 +299,7 @@ export default function PayrollRegisterPage() {
             const res = await fetch(`/api/payroll/${year}/${month}/approve`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ acknowledgePending: acknowledged, companyId: companyId || undefined }),
+                body: JSON.stringify({ companyId: companyId || undefined }),
             })
             const body = await res.json()
             if (res.ok) {
@@ -426,6 +430,9 @@ export default function PayrollRegisterPage() {
     // A draft's days, worked out again, where the company has attendance (PR 425).
     const canRecalculate = isDraft && canPrepare && features.has('ATTENDANCE')
     const canApprove = can('payroll.approve')
+    // A month's suspended days, once it has begun: whoever saves its draft or approves it.
+    const canDecide = isDraft && (canPrepare || canApprove) && (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth() + 1))
+    const decided = register?.decidedSuspensions ?? []
     const canIssue = can('payroll.issue_payslips')
     const canMarkPaid = can('payroll.mark_paid')
     const canWaive = can('debts.waive')
@@ -663,19 +670,32 @@ export default function PayrollRegisterPage() {
                     <p>{t('payroll_pending_decisions_msg')}</p>
                     <ul className="ui-rows" aria-label={t('payroll_pending_decisions')}>
                         {register.pendingDecisions.map(p => (
-                            <Row key={p.userId} title={named(p)} end={t('payroll_undecided_days').replace('{n}', count(p.undecidedDays))} />
+                            <Row key={p.userId} title={named(p)} end={<>
+                                {t('payroll_undecided_days').replace('{n}', count(p.undecidedDays))}
+                                {canDecide && <Button size="sm" aria-label={t('suspended_days_decide_for').replace('{name}', named(p))}
+                                    onClick={() => setDeciding({ userId: p.userId, name: named(p), days: p.undecidedDays, was: null })}>{t('suspended_days_decide')}</Button>}
+                            </>} />
                         ))}
                     </ul>
-                    {/* The acknowledgement lives here, with the names it is
-                        about, rather than next to the Approve button. A tickbox
-                        beside a button is a step in pressing the button; one
-                        beside the list is a statement about the list. */}
-                    {isDraft && (
-                        <label className="ui-choice">
-                            <input type="checkbox" className="ui-check" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />
-                            {t('payroll_acknowledge_pending')}
-                        </label>
-                    )}
+                </Card>
+            )}
+
+            {/* What was decided about suspended days, until the month is
+                approved: here to be changed, as nothing else can (§7.71). */}
+            {isDraft && decided.length > 0 && (
+                <Card title={t('suspended_days_title')}>
+                    <ul className="ui-rows" aria-label={t('suspended_days_title')}>
+                        {decided.map(p => (
+                            <Row key={p.userId} title={named(p)} end={<>
+                                {[
+                                    p.deducted > 0 && t('suspended_days_deducted').replace('{days}', countOf(t, locale, p.deducted, 'days')),
+                                    p.paid > 0 && t('suspended_days_paid').replace('{days}', countOf(t, locale, p.paid, 'days')),
+                                ].filter(Boolean).join(' · ')}
+                                {canDecide && <Button size="sm" aria-label={t('suspended_days_change_for').replace('{name}', named(p))}
+                                    onClick={() => setDeciding({ userId: p.userId, name: named(p), days: p.deducted + p.paid, was: p.paid === 0 ? 'DEDUCT' : p.deducted === 0 ? 'PAY' : null })}>{t('suspended_days_change')}</Button>}
+                            </>} />
+                        ))}
+                    </ul>
                 </Card>
             )}
 
@@ -804,6 +824,10 @@ export default function PayrollRegisterPage() {
                 </Card>
             )}
 
+            {deciding && (
+                <SuspendedDaysDialog key={deciding.userId} person={deciding} year={year} month={month} companyId={companyId || null}
+                    onClose={() => setDeciding(null)} onDone={() => { setDeciding(null); void load() }} />
+            )}
             {/* Marking a difference settled says how, for the record. */}
             <Dialog
                 open={confirming?.kind === 'resolve'}

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-23",
+        en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
+        ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",
+    },
+    {
+        on: "2026-12-23",
         en: "Making a suspended account active again now asks whether the days it was suspended are deducted from the salary or paid, and the payslip follows the answer. A day that's also leave deducted from the salary is deducted once.",
         ar: "عند إعادة تفعيل حساب موقوف يظهر الآن سؤال: هل تُخصم أيام الإيقاف من الراتب أم تُدفع؟ ويتبع كشف الراتب الإجابة. واليوم الذي يقع أيضًا ضمن إجازة مخصومة من الراتب يُخصم مرة واحدة.",
     },

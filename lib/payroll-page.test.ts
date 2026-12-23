@@ -356,20 +356,36 @@ describe("the change since last month", () => {
     })
 })
 
-describe("people paid for days nobody has ruled on", () => {
+describe("suspended days, decided for the month (LATER_CHANGES_PLAN.md §7.71)", () => {
     const pending = { pendingDecisions: [{ userId: "a", name: "Mona Adel", undecidedDays: 3 }] }
+    const decided = { decidedSuspensions: [{ userId: "b", name: "Hana Ali", nameAr: null, deducted: 9, paid: 0 }, { userId: "c", name: "Omar Nabil", nameAr: null, deducted: 0, paid: 2 }] }
+    const button = (key: "decide" | "change", name: string) => `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" aria-label="${en[`suspended_days_${key}_for`].replace("{name}", name)}">${en[`suspended_days_${key}`]}</button>`
 
-    it("is a card that waits on someone, with the acknowledgement under the names", async () => {
-        const part = reviewCard(await page({ shows: view({}, pending), grants: ["payroll.approve"] }), en.payroll_pending_decisions)
-        expect(part).toMatch(/^<section class="ui-panel ui-card" data-tone="waiting">/)
-        expect(part).toContain('<span class="ui-item-title">Mona Adel</span>')
-        expect(part).toContain(en.payroll_undecided_days.replace("{n}", "3"))
-        expect(part).toMatch(/<label class="ui-choice"><input type="checkbox" class="ui-check"\/>I know these people/)
-        expect(part).not.toContain("style=")
+    it("not yet decided, are a card that waits on someone, with the choice beside each name and nothing to tick", async () => {
+        for (const grant of ["payroll.prepare", "payroll.approve"]) {
+            const part = reviewCard(await page({ shows: view({}, pending), grants: [grant] }), en.payroll_pending_decisions)
+            expect(part).toMatch(/^<section class="ui-panel ui-card" data-tone="waiting">/)
+            expect(part).toContain('<span class="ui-item-title">Mona Adel</span>')
+            expect(part).toContain(en.payroll_undecided_days.replace("{n}", "3"))
+            expect(part).toContain(button("decide", "Mona Adel"))
+            expect(part).not.toContain("checkbox")
+            expect(part).not.toContain("style=")
+        }
     })
 
-    it("asks for no acknowledgement once the month is approved", async () => {
-        expect(reviewCard(await page({ shows: view({ status: "APPROVED" }, pending) }), en.payroll_pending_decisions)).not.toContain('type="checkbox"')
+    it("decided, say what was decided, and may be changed while the month is a draft", async () => {
+        const part = reviewCard(await page({ shows: view({}, decided), grants: ["payroll.prepare"] }), en.suspended_days_title)
+        expect(part).toContain("9 days deducted")
+        expect(part).toContain("2 days paid")
+        expect(part).toContain(button("change", "Hana Ali"))
+        expect(reviewCard(await page({ shows: view({ status: "APPROVED" }, decided), grants: ["payroll.prepare"] }), en.suspended_days_title)).toBe("")
+    })
+
+    it("are only read by whoever neither saves nor approves, once approved, and before the month begins", async () => {
+        for (const shows of [{ shows: view({}, pending), grants: ["payroll.view"] }, { shows: view({ status: "APPROVED" }, pending), grants: ["payroll.approve"] },
+            { shows: view({}, pending), grants: ["payroll.approve"], search: "year=2026&month=11" }]) {
+            expect(reviewCard(await page(shows), en.payroll_pending_decisions)).not.toContain("<button")
+        }
     })
 })
 
