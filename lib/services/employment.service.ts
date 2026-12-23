@@ -152,7 +152,7 @@ export class EmploymentService {
                 links: [{ type: "EMPLOYMENT_EVENT", id: recorded.id }],
             })
             return recorded
-        })
+        }, LOCK_WAIT)
         const { recomputeForPersonFrom } = await import("./attendance-recompute")
         await recomputeForPersonFrom(input.userId, effectiveFrom)
         return event
