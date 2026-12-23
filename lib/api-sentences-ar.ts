@@ -322,6 +322,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Their attendance after payroll closed changed while this was worked out. Try again.": "تغيّر حضورهم بعد إغلاق كشف الرواتب أثناء حساب هذا. يُرجى المحاولة مرة أخرى.",
     "Their salary advances changed while this was worked out. Try again.": "تغيّرت سلفهم أثناء حساب هذا. يُرجى المحاولة مرة أخرى.",
     "There is nobody to pay this month, so there is nothing to approve.": "لا أحد يُدفع له هذا الشهر، فلا شيء يُعتمد.",
+    "This account is no longer suspended, so nothing was saved.": "لم يعد هذا الحساب موقوفًا، لذلك لم يُحفظ شيء.",
     "This account belongs to no company, so there is nobody to settle with.": "هذا الحساب لا ينتمي إلى أي شركة، فلا أحد تُجرى معه التسوية.",
     "This account is protected and cannot be deleted": "هذا الحساب محمي ولا يمكن حذفه.",
     "This account's email is protected and cannot be changed": "البريد الإلكتروني لهذا الحساب محمي ولا يمكن تغييره.",

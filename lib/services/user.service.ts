@@ -592,6 +592,11 @@ export class UserService {
                     await EmploymentService.needsSuspensionAnswer(id, suspensionPay ?? null)
                 }
             }
+            // Answered for a suspension somebody else lifted meanwhile: said, not dropped.
+            if (suspensionPay && !lifting && regularUser.status !== "SUSPENDED") {
+                const { SuspensionOver } = await import("./employment.service")
+                throw new SuspensionOver()
+            }
 
             // 5. Team membership.
             //
@@ -999,6 +1004,11 @@ export class UserService {
 
         const { EmploymentService } = await import("./employment.service")
         const lifting = eventForStatusChange(existingUser.status, status) === "UNSUSPENDED"
+        // As an edit says it (see update()).
+        if (suspensionPay && !lifting && existingUser.status !== "SUSPENDED") {
+            const { SuspensionOver } = await import("./employment.service")
+            throw new SuspensionOver()
+        }
         const write = (db: Prisma.TransactionClient | typeof prisma) => db.user.update({
             where: { id: userId },
             data: { status: status as UserStatus },

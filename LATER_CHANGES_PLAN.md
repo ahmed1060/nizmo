@@ -5254,6 +5254,8 @@ follows the answer.
   company's package has no Payroll, nothing is asked.
 - **The number of days shown is sent with the answer.** If it has changed, as
   past midnight or once a month is approved, it's asked again.
+- **Two people lifting it at once:** the first one's answer is kept, and the
+  second is told the account is no longer suspended, with nothing saved.
 - **A month whose payroll is approved** keeps what it paid. The dialog says
   how many days that is, and only the days in months still open are deducted.
 - **A day that's also leave taken out of salary** comes out once: the

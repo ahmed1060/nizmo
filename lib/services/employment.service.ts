@@ -60,6 +60,13 @@ export class SuspensionPayUnanswered extends Error {
     }
 }
 
+/** Lifting a suspension that's over already: somebody else lifted it, or ended the contract, since the page was opened. */
+export class SuspensionOver extends Error {
+    constructor() {
+        super("SUSPENSION_OVER")
+    }
+}
+
 export class EmploymentService {
     /**
      * Record an employment event.
@@ -169,15 +176,21 @@ export class EmploymentService {
      * is kept from (LATER_CHANGES_PLAN.md §7.69). Nothing where the company's
      * package has no Payroll, which has no pay to take the days out of.
      */
-    private static async readSuspension(db: Prisma.TransactionClient | typeof prisma, userId: string, now: Date, locked: boolean) {
+    private static async readSuspension(db: Prisma.TransactionClient | typeof prisma, userId: string, locked: boolean) {
         const user = await db.user.findUnique({ where: { id: userId }, select: { companyId: true, company: { select: { timezone: true } } } })
         const companyId = user?.companyId
         if (!companyId || !(await companyHasModule(companyId, "PAYROLL", db))) return null
         const settings = await db.systemSettings.findUnique({ where: { id: "default" }, select: { defaultTimezone: true } })
         const timeZone = resolveTimeZone(user.company?.timezone, settings?.defaultTimezone)
-        const events = await this.history(userId, db)
-        // Approving a month's payroll takes the same locks, so none of these is approved before the answer is kept.
-        if (locked) await lockMonths(db as Prisma.TransactionClient, companyId, openSuspensionMonths(events, now, timeZone))
+        let now = new Date()
+        let events = await this.history(userId, db)
+        if (locked) {
+            // Approving a month's payroll takes the same locks, so none of these is approved before the answer is kept.
+            await lockMonths(db as Prisma.TransactionClient, companyId, openSuspensionMonths(events, now, timeZone))
+            // Somebody else may have lifted it while this waited for them, so what's asked is read from what they left, as of now.
+            now = new Date()
+            events = await this.history(userId, db)
+        }
         const approved = await db.payrollRun.findFirst({
             where: { companyId, status: { in: ["APPROVED", "PAID"] } },
             orderBy: [{ year: "desc" }, { month: "desc" }],
@@ -185,6 +198,7 @@ export class EmploymentService {
         })
         const approvedThrough = approved ? monthKeyOf(approved.year, approved.month) : null
         return {
+            now,
             question: suspensionQuestion(events, now, approvedThrough, timeZone),
             splitAt: deductedFrom(events, now, approvedThrough, timeZone),
         }
@@ -192,7 +206,7 @@ export class EmploymentService {
 
     /** Refuses lifting a suspension until its question is answered, before anything else of the save is written. */
     static async needsSuspensionAnswer(userId: string, answer: SuspensionAnswer | null) {
-        const question = (await this.readSuspension(prisma, userId, new Date(), false))?.question
+        const question = (await this.readSuspension(prisma, userId, false))?.question
         if (question && answer?.days !== question.days) throw new SuspensionPayUnanswered(question)
     }
 
@@ -206,13 +220,20 @@ export class EmploymentService {
      * Deducted, the part in months already approved is kept as paid, as their
      * payslips paid it, by ending the suspension there and going on from the
      * next month's start. Hands back the answer where it was asked.
+     *
+     * Two people lifting it at once wait on the same locks, and only the
+     * first one's answer is what payroll follows, so the second is refused
+     * (SUSPENSION_OVER) rather than told it was kept.
      */
     static async liftSuspension(
         input: { userId: string; answer: SuspensionAnswer | null; createdById?: string | null },
         tx: Prisma.TransactionClient,
     ): Promise<SuspensionAnswer | null> {
-        const now = new Date()
-        const asked = await this.readSuspension(tx, input.userId, now, true)
+        const asked = await this.readSuspension(tx, input.userId, true)
+        const now = asked?.now ?? new Date()
+        // Read once the locks are held: before them it could be a moment old.
+        const user = await tx.user.findUnique({ where: { id: input.userId }, select: { status: true } })
+        if (user?.status !== "SUSPENDED") throw new SuspensionOver()
         const question = asked?.question ?? null
         if (question && input.answer?.days !== question.days) throw new SuspensionPayUnanswered(question)
         const deduct = question && input.answer ? input.answer.deduct : null

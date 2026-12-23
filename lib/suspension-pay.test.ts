@@ -14,6 +14,8 @@ import { readFileSync } from "node:fs"
 type Row = Record<string, any>
 const tables: Record<string, Row[]> = {}
 const locks: string[] = []
+/** What somebody else commits while a lock is waited for. */
+let meanwhile: (() => void) | null = null
 
 const matches = (row: Row, where: Row = {}): boolean => Object.entries(where).every(([key, want]) => {
     if (want === undefined) return true
@@ -52,7 +54,7 @@ const model = (name: string) => {
 }
 const db: any = new Proxy({}, {
     get(_t, prop: string) {
-        if (prop === "$queryRaw") return async (_sql: unknown, key: string) => { locks.push(key); return [] }
+        if (prop === "$queryRaw") return async (_sql: unknown, key: string) => { locks.push(key); meanwhile?.(); meanwhile = null; return [] }
         if (prop === "$transaction") return async (run: any) => run(db)
         if (prop === "then") return undefined
         return model(prop)
@@ -80,6 +82,7 @@ beforeEach(() => {
     ]
     logged.length = 0
     locks.length = 0
+    meanwhile = null
     ids = 0
     vi.useFakeTimers({ toFake: ["Date"], now: cairo("2026-12-28T10:00:00") })
 })
@@ -182,6 +185,53 @@ describe("the status route's service", () => {
         const { UserService } = await import("./services/user.service")
         await UserService.updateStatus("e1", "SUSPENDED", owner)
         expect(events().at(-1)).toMatchObject({ type: "SUSPENDED", deductSuspension: null })
+    })
+})
+
+describe("two people lifting it at once", () => {
+    const somebodyElseLifts = (deduct: boolean) => {
+        tables.employmentEvent.push({ id: "other", userId: "e1", type: "UNSUSPENDED", effectiveFrom: new Date(), createdAt: new Date(), deductSuspension: deduct, reason: null })
+        tables.user[0].status = "ACTIVE"
+    }
+
+    it("keeps the first one's answer, and refuses the second who waited for the locks", async () => {
+        const { UserService } = await import("./services/user.service")
+        meanwhile = () => somebodyElseLifts(false)
+        await expect(UserService.updateStatus("e1", "ACTIVE", owner, { deduct: true, days: 5 })).rejects.toThrow("SUSPENSION_OVER")
+        expect(events().filter(e => e.type === "UNSUSPENDED")).toEqual([expect.objectContaining({ id: "other", deductSuspension: false })])
+        expect((await month(2026, 12)).deducted).toBe(0)
+        expect(logged).toEqual([])
+    })
+
+    it("refuses an answer to one lifted before it was sent", async () => {
+        const { UserService } = await import("./services/user.service")
+        somebodyElseLifts(false)
+        await expect(UserService.updateStatus("e1", "ACTIVE", owner, { deduct: true, days: 5 })).rejects.toThrow("SUSPENSION_OVER")
+        expect(logged).toEqual([])
+    })
+
+    it("asks about the suspension there is now, where they lifted it and suspended them again", async () => {
+        meanwhile = () => {
+            tables.employmentEvent.push(
+                { id: "o1", userId: "e1", type: "UNSUSPENDED", effectiveFrom: cairo("2026-12-24T12:00:00"), createdAt: new Date(5), deductSuspension: false, reason: null },
+                { id: "o2", userId: "e1", type: "SUSPENDED", effectiveFrom: cairo("2026-12-25T12:00:00"), createdAt: new Date(6), deductSuspension: null, reason: null })
+        }
+        expect(await asks(lift({ deduct: true, days: 5 }))).toEqual({ from: "2026-12-25", days: 2, paidDays: 0 })
+    })
+
+    it("is lifted as of when the locks were held, not when it began to wait for them", async () => {
+        meanwhile = () => at("2026-12-28T10:00:40")
+        await lift({ deduct: true, days: 5 })
+        expect(events().at(-1)).toMatchObject({ type: "UNSUSPENDED", effectiveFrom: cairo("2026-12-28T10:00:40"), deductSuspension: true })
+    })
+
+    it("is said by both routes and both screens", async () => {
+        const { suspensionRefusal } = await import("./suspension-response")
+        const { SuspensionOver } = await import("./services/employment.service")
+        const answer = suspensionRefusal(new SuspensionOver())!
+        expect([answer.status, (await answer.json()).code]).toEqual([409, "SUSPENSION_OVER"])
+        expect(readFileSync("lib/services/user.service.ts", "utf8").match(/throw new SuspensionOver\(\)/g)).toHaveLength(2)
+        expect(readFileSync("app/(dashboard)/dashboard/employees/page.tsx", "utf8")).toContain("refused?.code === 'SUSPENSION_OVER'")
     })
 })
 

@@ -282,13 +282,16 @@ export default function EmployeesPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: emp.id, status: suspend ? 'SUSPENDED' : 'ACTIVE', suspensionPay }),
             })
-            const asked = res.ok ? null : askedSuspension(await res.json().catch(() => null))
+            const refused = res.ok ? null : await res.json().catch(() => null)
+            const asked = askedSuspension(refused)
             if (asked) {
                 setLifting({ emp, asked })
                 return suspensionPay ? t('suspension_pay_changed') : null
             }
-            if (res.ok) mutate()
-            else showToast(t('error_generic'), 'error')
+            // Lifted by somebody else meanwhile: said, and the list shows it.
+            const over = refused?.code === 'SUSPENSION_OVER'
+            if (res.ok || over) mutate()
+            if (!res.ok) showToast(over ? refused.error : t('error_generic'), 'error')
         } catch {
             showToast(t('error_generic'), 'error')
         }
