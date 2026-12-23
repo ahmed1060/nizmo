@@ -5272,7 +5272,7 @@ afterwards.
 No migration and no new permission: the decision's column was there
 (`EmploymentEvent.deductSuspension`).
 
-### 7.70 A contract that ends during leave taken out of salary (Decided on 23 December, built, #PRNUM)
+### 7.70 A contract that ends during leave taken out of salary (Decided on 23 December, built, #592)
 
 Found while building §7.68, and older than it: a contract that ended during
 leave taken out of salary still had the rest of the leave deducted, by the
@@ -6764,7 +6764,7 @@ settlement or in any month.
   (#591), at the owner's word: lifting a suspension asks whether its days are
   deducted from the salary or paid, and payroll follows it. A day that's also
   leave taken out of salary comes out once. No migration.
-- **2026-12-23:** §7.70 added and built (#PRNUM), at the owner's word: a
+- **2026-12-23:** §7.70 added and built (#592), at the owner's word: a
   contract that ends during leave taken out of salary no longer has the days
   after the last working day deducted, in the settlement or in a later month.
   No migration.
