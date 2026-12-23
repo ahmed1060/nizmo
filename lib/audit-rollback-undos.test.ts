@@ -52,7 +52,6 @@ vi.mock("@/lib/fresh-code", () => ({ assertFreshCode: async () => {} }))
 vi.mock("@/lib/services/client-expense.service", () => ({ lockExpenseClient: async () => ({ companyId: "c1", archivedAt: null }) }))
 vi.mock("@/lib/services/client-statement.service", () => ({ statementIssueOrder: [{ issuedAt: "desc" }, { id: "desc" }] }))
 vi.mock("@/lib/services/expense-payslip.service", () => ({ ExpensePayslipService: { lock: async () => {} } }))
-vi.mock("@/lib/services/filter-zone", () => ({ filterTimeZone: async () => "Africa/Cairo" }))
 vi.mock("@/lib/services/attendance-lock", () => ({
     lockMonths: async () => {}, lockPunchMonthsOf: async () => [],
     punchMonthsOf: async (_tx: unknown, _company: string, punches: Row[]) => punches.map(p => [p.local.slice(0, 7)]),
@@ -114,7 +113,7 @@ describe("the words for it", () => {
 })
 
 describe("collection", () => {
-    const charge = (id: string, more: Row = {}) => ({ id, taskId: `t-${id}`, amount: new Prisma.Decimal(100), serviceFee: new Prisma.Decimal(20), collectedAt: at, collectedById: "a1", ...more })
+    const charge = (id: string, more: Row = {}) => ({ id, taskId: `t-${id}`, amount: new Prisma.Decimal(100), serviceFee: new Prisma.Decimal(20), collectedAt: at, collectedById: "a1", task: { clientId: "v1" }, ...more })
     const collected = () => {
         state.rows = { client: [delta], taskCost: [charge("k1"), charge("k2")] }
         state.logs = [log("l1", "COLLECT_CHARGES", "v1", { count: 2, amount: 240, costIds: ["k1", "k2"] })]
@@ -138,6 +137,12 @@ describe("collection", () => {
         await closedAs("l1", "CHANGED")
         collected()
         state.logs.push(log("l2", "COLLECT_CHARGES", "v1", { costIds: ["k2"] }, { createdAt: later }))
+        await closedAs("l1", "CHANGED")
+    })
+
+    it("isn't undone where one moved with its task and was collected for another client", async () => {
+        collected()
+        state.rows.taskCost[1] = charge("k2", { task: { clientId: "v2" } })
         await closedAs("l1", "CHANGED")
     })
 
@@ -227,6 +232,21 @@ describe("a review", () => {
         await closedAs("l1", why)
     })
 
+    it.each([
+        ["task", "REVIEW_TASK", { oldStatus: "PENDING_CONFIRMATION", newStatus: "AWAITING_RATING" }, "UPDATE_TASK_DETAILS", { assigneeIds: ["e2"] }],
+        ["obligation", "UPDATE_OBLIGATION", { status: { from: "PENDING_CONFIRMATION", to: "AWAITING_RATING" } }, "UPDATE_OBLIGATION", { assigneesAdded: ["e2"], assigneesRemoved: ["e1"] }],
+    ])("of a %s isn't undone once it's given to someone who never handed it in", async (table, review, decided, given, people) => {
+        const eman = { ...mona, id: "e2" }
+        state.rows = { [table]: [work({ assignees: [eman] })] }
+        state.logs = [log("l1", review, "w1", decided), log("l2", given, "w1", people, { createdAt: later })]
+        await closedAs("l1", "CHANGED")
+        // Approved with no hand-in kept, as before each person had one, it's undone.
+        state.logs = [{ ...state.logs[1], createdAt: before }, state.logs[0]]
+        expect(await standing("l1")).toEqual({ state: "open" })
+        state.logs = [log("l1", review, "w1", decided)]
+        expect(await standing("l1")).toEqual({ state: "open" })
+    })
+
     it("has a button only on work that was handed in, and on its latest", async () => {
         approvedTask()
         state.logs = [log("l0", "REVIEW_TASK", "w1", { oldStatus: "REJECTED", newStatus: "APPROVED" }), ...state.logs, log("l2", "REVIEW_TASK", "w1", { oldStatus: "PENDING_CONFIRMATION", newStatus: "AWAITING_RATING" }, { createdAt: later })]
@@ -314,10 +334,17 @@ describe("a bonus or a deduction", () => {
         expect([item.amount, item.days]).toEqual(["500.00", undefined])
     })
 
+    it("is in the month a settlement paid, wherever the company was then", async () => {
+        const { settledMonthOf } = await import("./services/rollback-money")
+        // The end of 31 October in Cairo, in Dubai, in London and in New York.
+        for (const end of ["2026-10-31T21:59:59.999Z", "2026-10-31T19:59:59.999Z", "2026-10-31T23:59:59.999Z", "2026-11-01T03:59:59.999Z"]) expect(settledMonthOf(new Date(end)), end).toBe("2026-10")
+        expect(settledMonthOf(new Date("2026-11-01T21:59:59.999Z"))).toBe("2026-11")
+    })
+
     it("doesn't once its payroll is approved, a final settlement counted it, or it was undone", async () => {
         state.rows.payrollRun = [{ companyId: "c1", month: 12, year: 2026, status: "APPROVED" }]
         await closedAs("l1", "MONTH_PAID")
-        const left = (createdAt: Date) => ({ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-15T10:00:00Z"), createdAt })
+        const left = (createdAt: Date) => ({ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-15T21:59:59.999Z"), createdAt })
         state.rows = { salaryAdjustment: [adjustment()], finalSettlement: [left(later)] }
         await closedAs("l1", "MONTH_PAID")
         // Added after it, for someone taken back on, it's the payroll's.

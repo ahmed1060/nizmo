@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client"
-import { handInHistory } from "@/lib/assignee-hand-ins"
+import { countsAsHandIn, handInHistory, latestHandIns } from "@/lib/assignee-hand-ins"
 import { changesOf } from "@/lib/audit-changes"
 import { nameInArabic, personName } from "@/lib/names"
 import type { NoticeKey } from "@/lib/notice"
@@ -79,6 +79,36 @@ export function ratingClosed(work: Pick<Work, "status" | "completedUnratedAt" | 
     return work.status === "COMPLETED" || (work.status === "ARCHIVED" && !!work.ratings[0].workCompletedAt) ? null : "CHANGED"
 }
 
+/** The acts that put someone on work, as their entries say who. */
+const GIVEN = ["UPDATE_TASK_DETAILS", "TRANSFER_TASK", "UPDATE_OBLIGATION"]
+const givenTo = (entry: Entry): unknown[] => {
+    const { assigneeIds, newAssigneeIds, assigneesAdded } = detailsOf(entry)
+    return [assigneeIds, newAssigneeIds, assigneesAdded].flatMap(ids => Array.isArray(ids) ? ids : [])
+}
+
+/**
+ * The approvals after which the work was given to someone who never handed it
+ * in: undone, it would wait for a review of what they haven't done (Codex on
+ * PR 598). Work approved with no hand-in of its own, as before each person had
+ * one, isn't held by that alone.
+ */
+async function givenSince(db: Db, entries: Entry[], works: Map<string, Work>): Promise<Set<string>> {
+    const owing = new Map([...works].map(([id, work]) => {
+        const handIns = latestHandIns(work.assigneeHandIns)
+        return [id, work.assignees.map(a => a.id).filter(person => !countsAsHandIn(handIns.get(person)))] as const
+    }).filter(([, people]) => people.length > 0))
+    const those = entries.filter(e => reviewOf(e)?.approved && owing.has(e.entityId))
+    if (those.length === 0) return new Set()
+    const acts = await db.auditLog.findMany({
+        where: { entityId: { in: itemsOf(those) }, action: { in: ["REVIEW_TASK", ...GIVEN] } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, entityId: true, details: true },
+    })
+    return new Set(those.filter(entry => {
+        const since = acts.slice(acts.findIndex(a => a.id === entry.id) + 1).filter(a => a.entityId === entry.entityId)
+        return since.some(a => givenTo(a).some(person => owing.get(entry.entityId)?.includes(person as string)))
+    }).map(e => e.id))
+}
+
 const shown = (work: Work, will: RollbackWill) => {
     const nameAr = work.assignees.map(a => nameInArabic(a))
     return {
@@ -111,13 +141,13 @@ export const TASKS: RollbackKind<Task> = {
             latestOf(db, itemsOf(entries, "REVIEW_TASK"), ["REVIEW_TASK"]),
             latestOf(db, itemsOf(entries, "RATE_TASK"), ["RATE_TASK"]),
         ])
-        const byId = new Map(rows.map(t => [t.id, t]))
+        const byId = new Map(rows.map(t => [t.id, t])), given = await givenSince(db, entries, byId)
         const reasons = new Map<string, RollbackClosed | null>()
         for (const entry of entries) {
             const task = byId.get(entry.entityId), review = reviewOf(entry)
             if (!task) continue
             const latest = (review ? reviews : ratings).get(task.id) === entry.id
-            reasons.set(entry.id, !latest ? "CHANGED" : review ? await taskClosed(db, review, task) : ratingClosed(task))
+            reasons.set(entry.id, !latest || given.has(entry.id) ? "CHANGED" : review ? await taskClosed(db, review, task) : ratingClosed(task))
         }
         return entry => {
             const row = byId.get(entry.entityId), review = reviewOf(entry)
@@ -143,12 +173,12 @@ export const OBLIGATIONS: RollbackKind<Obligation> = {
             latestOf(db, itemsOf(entries, "UPDATE_OBLIGATION"), ["UPDATE_OBLIGATION"], isReview),
             latestOf(db, itemsOf(entries, "RATE_OBLIGATION"), ["RATE_OBLIGATION"]),
         ])
-        const byId = new Map(rows.map(o => [o.id, o]))
+        const byId = new Map(rows.map(o => [o.id, o])), given = await givenSince(db, entries, byId)
         return entry => {
             const row = byId.get(entry.entityId), review = reviewOf(entry)
             if (!row) return closed("GONE")
             const latest = (review ? reviews : ratings).get(row.id) === entry.id
-            const why = !latest ? "CHANGED" : review ? reviewClosed(review, row) ?? (row.status === review.to ? null : "CHANGED") : ratingClosed(row)
+            const why = !latest || given.has(entry.id) ? "CHANGED" : review ? reviewClosed(review, row) ?? (row.status === review.to ? null : "CHANGED") : ratingClosed(row)
             return { row, why, item: shown(row, !review ? "RATE_OBLIGATION" : review.approved ? "APPROVE_OBLIGATION" : "REJECT_OBLIGATION") }
         }
     },

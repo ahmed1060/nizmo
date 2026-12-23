@@ -3,14 +3,12 @@ import { changesOf } from "@/lib/audit-changes"
 import { cents } from "@/lib/task-costs"
 import { nameInArabic, personName } from "@/lib/names"
 import { monthKeyOf } from "@/lib/payroll-period"
-import { calendarDateStr } from "@/lib/time"
 import type { Statement } from "@/lib/client-statement"
 import { lockMonths } from "./attendance-lock"
 import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient } from "./client-expense.service"
 import { statementIssueOrder } from "./client-statement.service"
-import { filterTimeZone } from "./filter-zone"
-import { closed, detailsOf, itemsOf, latestOf, type Entry, type RollbackKind } from "./rollback-kind"
+import { closed, dayOf, detailsOf, itemsOf, latestOf, type Entry, type RollbackKind } from "./rollback-kind"
 
 /**
  * Rolling back charges marked collected, a client's statement issued or
@@ -18,7 +16,7 @@ import { closed, detailsOf, itemsOf, latestOf, type Entry, type RollbackKind } f
  * its own page undoes it.
  */
 
-const CHARGE = { id: true, taskId: true, amount: true, serviceFee: true, collectedAt: true, collectedById: true } as const
+const CHARGE = { id: true, taskId: true, amount: true, serviceFee: true, collectedAt: true, collectedById: true, task: { select: { clientId: true } } } as const
 type Charge = Prisma.TaskCostGetPayload<{ select: typeof CHARGE }>
 type Collection = { client: { id: string; companyId: string }; charges: Charge[]; collectedAt: Date }
 
@@ -46,7 +44,8 @@ export const CHARGES: RollbackKind<Collection> = {
             const rows = ids.flatMap(id => chargeOf.get(id) ?? [])
             if (!client || rows.length === 0) return closed("GONE")
             const at = rows[0].collectedAt
-            if (!at || rows.length !== ids.length || !rows.every(c => c.collectedAt?.getTime() === at.getTime() && latest.get(c.id) === entry.id)) return closed("CHANGED")
+            // Marked uncollected, moved with its task and collected for another client, it's that client's (Codex on PR 598).
+            if (!at || rows.length !== ids.length || !rows.every(c => c.task.clientId === client.id && c.collectedAt?.getTime() === at.getTime() && latest.get(c.id) === entry.id)) return closed("CHANGED")
             return {
                 why: null, row: { client, charges: rows, collectedAt: at },
                 item: {
@@ -135,6 +134,14 @@ const adjustmentId = (entry: Entry): string | null => {
     return typeof id === "string" && id ? id : null
 }
 
+/**
+ * The month a final settlement paid. The last working day is kept as its last
+ * instant where the company was then, so it's read from that midnight, the
+ * nearest one, and not by the company's time zone, which may have changed
+ * since (Codex on PR 598).
+ */
+export const settledMonthOf = (lastWorkingDay: Date) => dayOf(new Date(lastWorkingDay.getTime() + 1 - 12 * 3_600_000)).slice(0, 7)
+
 /** A bonus or a deduction added by hand comes off its month's salary, while that month isn't paid. */
 export const ADJUSTMENTS: RollbackKind<Adjustment> = {
     actions: ["ADD_BONUS", "ADD_DEDUCTION"],
@@ -147,11 +154,11 @@ export const ADJUSTMENTS: RollbackKind<Adjustment> = {
                 where: { status: { in: ["APPROVED", "PAID"] }, OR: active.map(a => ({ companyId: a.user.companyId ?? "", month: a.month, year: a.year })) },
                 select: { companyId: true, month: true, year: true },
             }),
-            db.finalSettlement.findMany({ where: { userId: { in: [...new Set(active.map(a => a.userId))] } }, select: { userId: true, companyId: true, lastWorkingDay: true, createdAt: true } }),
+            db.finalSettlement.findMany({ where: { userId: { in: [...new Set(active.map(a => a.userId))] } }, select: { userId: true, lastWorkingDay: true, createdAt: true } }),
         ])
         const paid = new Set(runs.map(r => `${r.companyId}:${monthKeyOf(r.year, r.month)}`))
         // A final settlement made since took the leaving month's as they were.
-        const settled = await Promise.all(settlements.map(async s => ({ ...s, month: calendarDateStr(s.lastWorkingDay, await filterTimeZone(s.companyId, db)).slice(0, 7) })))
+        const settled = settlements.map(s => ({ ...s, month: settledMonthOf(s.lastWorkingDay) }))
         const byId = new Map(rows.map(a => [a.id, a]))
         return entry => {
             const row = byId.get(adjustmentId(entry) ?? "")

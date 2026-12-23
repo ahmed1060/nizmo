@@ -5281,11 +5281,11 @@ way to undo them, each undone as its own page does it:
 
 | Act | What rolling it back does | Closed once |
 |---|---|---|
-| Charges marked collected | All of them due again, together | One was marked uncollected or collected again |
+| Charges marked collected | All of them due again, together | One was marked uncollected, or collected again for this client or another |
 | A client expense collected | Due again, still on its statement | It was marked uncollected |
 | A statement issued | Deleted, its expenses free for another | It's approved, a later one is issued, or something on it is collected |
 | A statement approved | Waiting for approval again, and off the portal | It was unapproved |
-| A task or an obligation reviewed | Pending confirmation again, as it was handed in | A task's costs are paid, it's rated, its nested tasks are finished, or it moved on |
+| A task or an obligation reviewed | Pending confirmation again, as it was handed in | A task's costs are paid, it's rated, its nested tasks are finished, it was given to someone who never handed it in, or it moved on |
 | A task or an obligation rated | Awaiting its rating again, its points taken back | It moved on |
 | A bonus or a deduction added by hand | Taken off its month | The month's payroll is approved, or a final settlement counted it |
 | A punch added by hand, or a file of them | Withdrawn, and attendance worked out again | A month they're in is paid, or a settlement counted their day |
