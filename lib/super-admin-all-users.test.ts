@@ -206,7 +206,9 @@ describe("the All users page", () => {
 
     it("goes back to page 1 when what's asked changes, and to the last page there is when the pages it's on are gone", () => {
         const source = readFileSync("app/(dashboard)/dashboard/all-users/page.tsx", "utf8")
-        expect(source).toContain("useAdjustOnChange([filters], () => setPage(1))")
+        expect(source).toContain("setStatus(next ?? ''); setPage(1)")
+        expect(source).toContain("setCompanyId(v); setPage(1)")
+        expect(source).toContain("useAddressSearch('search', setPage)")
         expect(source).toContain("useAdjustOnChange([pageCount], () => { if (pageCount !== undefined) setPage(p => pageInRange(p, pageCount)) })")
     })
 
@@ -285,8 +287,8 @@ describe("how many at work have each status (LATER_CHANGES_PLAN.md §6, PR 384)"
 
     it("presses by the address, starting again from page 1, and hears every company the picker lists while none is picked", () => {
         const source = readFileSync("app/(dashboard)/dashboard/all-users/page.tsx", "utf8")
-        expect(source).toContain("router.replace(next ? `${pathname}?status=${next}` : pathname, { scroll: false })")
-        expect(source).toContain("const filters = `${left}/${companyId}/${search}/${status}`")
+        expect(source).toContain("const press = (next: CountedStatus | null) => { setStatus(next ?? ''); setPage(1) }")
+        expect(source).toContain("useAddressState<CountedStatus | ''>('status', '', raw => COUNTED_STATUSES.some(s => s === raw))")
         expect(source).toContain("onlineTopics(viewer, companyId || null, [...companies.map(c => c.id), ...(listed?.data ?? []).map(p => p.company?.id)])")
         // A pill pressed again lets go: everyone again.
         const block = readFileSync("components/ui/StatusCounts.tsx", "utf8")

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { DownloadSimpleIcon, HourglassIcon, IdentificationCardIcon, MagnifyingGlassIcon, ShieldIcon, UsersIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
+import { useAddressSearch } from '@/components/filters/useAddressState'
 import { Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, SearchInput, type Column } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
@@ -30,7 +31,7 @@ export default function UsernamesPage() {
     // is told so, where the page asked and said it had failed.
     const may = can('employees.view')
     const { data, error, isValidating, mutate } = useSWR<{ data: { data: Person[] } }>(may ? '/api/users?limit=1000' : null, fetcher)
-    const [query, setQuery] = useState('')
+    const { query, setQuery, clearSearch } = useAddressSearch('search')
     const [exporting, setExporting] = useState(false)
 
     if (!may) return <AccessDenied />
@@ -109,7 +110,7 @@ export default function UsernamesPage() {
                     ? <EmptyState icon={UsersIcon} title={t('usernames_empty')} />
                     : <EmptyState icon={MagnifyingGlassIcon} title={t('usernames_no_match').replace('{query}', query.trim())}
                         // The button goes with the search, so the focus goes back to the search.
-                        action={<Button onClick={() => { setQuery(''); document.querySelector<HTMLElement>('[name="q"]')?.focus() }}>{t('clear_search')}</Button>} />}
+                        action={<Button onClick={() => { clearSearch(); document.querySelector<HTMLElement>('[name="q"]')?.focus() }}>{t('clear_search')}</Button>} />}
             />
         )
     }

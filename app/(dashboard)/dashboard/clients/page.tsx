@@ -10,7 +10,7 @@ import {
 import AccessDenied from '@/components/AccessDenied'
 import PlaceFields from '@/components/locations/PlaceFields'
 import {
-    Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilterBar, FormNote, ItemTitle, ListCard, ListNote, NameFields, Page, PageHeader, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge, TextInput,
+    Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilterBar, FormNote, ItemTitle, ListCard, ListNote, NameFields, Page, PageHeader, Pager, pageOf, RowMenu, SearchInput, Select, StatusBadge, TextInput,
     type Column, type MenuItem,
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -21,7 +21,8 @@ import { fetcher } from '@/lib/swr-fetcher'
 import { useModules } from '@/lib/useModules'
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
-import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressFlag, useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import { draftOf, pinOfLink, readPlace, emptyPlace, type PlaceDraft, type PlaceErrors } from '@/lib/place-draft'
 import { archivesInstead, deleteForGoodQuestion, deleteQuestionKey, deletedToastKey } from '@/lib/client-delete'
 import type { TranslationKey } from '@/lib/translations'
@@ -116,19 +117,20 @@ export default function ClientsPage() {
     const mayEdit = can('clients.edit')
     const mayDelete = can('clients.delete')
 
-    const [query, setQuery] = useState('')
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const { query, setQuery, clearSearch } = useAddressSearch('search')
+    const [asked, setPage] = useAddressPage()
     const [adding, setAdding] = useState(false)
     const [editing, setEditing] = useState<Client | null>(null)
     const [toDelete, setToDelete] = useState<Client | null>(null)
     // An archived one being deleted for good (CLIENT_PORTAL_PLAN.md §3.6).
     const [forGood, setForGood] = useState<Client | null>(null)
     // The archived ones, instead of those in use (CLIENTS_PLAN.md §4.3).
-    const [archived, setArchived] = useState(false)
+    const [archived, setArchived] = useAddressFlag('archived')
     // The names still missing a language, counted and listed for whoever may
     // edit clients, as they're the ones asked to add them (PR 407).
     const editsNames = mayEdit
-    const [names, setNames] = useState<'' | 'missing'>('')
+    const [names, setNames] = useAddressState<'' | 'missing'>('names', '', raw => raw === 'missing')
 
     // A Super Admin who hasn't picked a company sees every company's clients,
     // each with its company named: names are only unique within a company.
@@ -146,14 +148,12 @@ export default function ClientsPage() {
     const matching = ordered.filter(c => (!search || clientMatches(c, search)) && (names !== 'missing' || clientMissing(c).length > 0))
     // The clients in use only: an archived one can't be edited until it's restored.
     const missingNames = editsNames && !archived ? missingCount(all) : 0
-    const pageCount = Math.ceil(matching.length / LIMIT)
-    const clients = matching.slice((page - 1) * LIMIT, page * LIMIT)
+    // The page asked for, or the last there is now, as when the last client on it is deleted.
+    const { shown: clients, page, pageCount } = pageOf(matching, asked, LIMIT)
 
-    useAdjustOnChange([search, names], () => setPage(1))
-    useAdjustOnChange([pageCount], () => setPage(p => pageInRange(p, pageCount)))
     // Another company picked: what's open belongs to the last one, and Save
     // or Delete would still act on it.
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setAdding(false); setEditing(null); setToDelete(null); setForGood(null) })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setAdding(false); setEditing(null); setToDelete(null); setForGood(null) })
 
     const confirmDelete = async () => {
         if (!toDelete) return
@@ -273,9 +273,9 @@ export default function ClientsPage() {
     const empty = failed
         ? <EmptyState icon={WarningCircleIcon} title={t('clients_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} />
         : search || names
-            ? <EmptyState icon={StorefrontIcon} title={t('clients_none_found')} action={<Button variant="quiet" onClick={() => { setQuery(''); setNames('') }}>{t('ui_reset_filters')}</Button>} />
+            ? <EmptyState icon={StorefrontIcon} title={t('clients_none_found')} action={<Button variant="quiet" onClick={() => { clearSearch(); setNames(''); setPage(1) }}>{t('ui_reset_filters')}</Button>} />
             : archived
-                ? <EmptyState icon={ArchiveIcon} title={t('clients_none_archived')} action={<Button variant="quiet" onClick={() => setArchived(false)}>{t('ui_reset_filters')}</Button>} />
+                ? <EmptyState icon={ArchiveIcon} title={t('clients_none_archived')} action={<Button variant="quiet" onClick={() => { setArchived(false); setPage(1) }}>{t('ui_reset_filters')}</Button>} />
                 : <EmptyState icon={StorefrontIcon} title={t('clients_none')} action={mayAdd ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{addLabel}</Button> : undefined} />
 
     // Once the session is known: before it loads nobody holds anything. Not
@@ -294,9 +294,9 @@ export default function ClientsPage() {
             {missingNames > 0 && <ListNote icon={TranslateIcon} title={countOf(t, locale, missingNames, 'one_language')}>{t('names_missing_note_body')}</ListNote>}
 
             <FilterBar
-                search={<Field label={t('clients_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('clients_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+                search={<Field label={t('clients_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('clients_search')} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} />}</Field>}
                 activeCount={(archived ? 1 : 0) + (names ? 1 : 0)}
-                onReset={query || archived || names ? () => { setQuery(''); setArchived(false); setNames('') } : undefined}
+                onReset={query || archived || names ? () => { clearSearch(); setArchived(false); setNames(''); setPage(1) } : undefined}
             >
                 <Field label={t('clients_status')} hideLabel>{p => (
                     <Select {...p} icon={CircleDashedIcon} value={archived ? 'archived' : ''} onChange={e => { setArchived(e.target.value === 'archived'); setPage(1) }}
@@ -304,7 +304,7 @@ export default function ClientsPage() {
                 )}</Field>
                 {editsNames && (
                     <Field label={t('names_filter_label')} hideLabel>{p => (
-                        <Select {...p} icon={TranslateIcon} value={names} onChange={e => setNames(e.target.value as '' | 'missing')} options={[
+                        <Select {...p} icon={TranslateIcon} value={names} onChange={e => { setNames(e.target.value as '' | 'missing'); setPage(1) }} options={[
                             { value: '', label: t('names_filter_all') },
                             { value: 'missing', label: t('names_filter_missing') },
                         ]} />

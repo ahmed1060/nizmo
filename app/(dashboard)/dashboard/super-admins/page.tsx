@@ -12,6 +12,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { useViewer } from '@/lib/useCan'
+import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useAddressPage } from '@/components/filters/useAddressState'
 
 /**
  * The Super Admins (the Super Admin's pages part 2b, UI_PLAN.md §5 step 5):
@@ -32,7 +34,7 @@ export default function SuperAdminsPage() {
     // Admin never sees "Access restricted" while the session loads.
     const viewer = useViewer()
     const isSuperAdmin = viewer?.role === 'SUPER_ADMIN'
-    const [page, setPage] = useState(1)
+    const [page, setPage] = useAddressPage()
     const [adding, setAdding] = useState(false)
     const [editing, setEditing] = useState<SuperAdmin | null>(null)
     const [deleting, setDeleting] = useState<SuperAdmin | null>(null)
@@ -41,6 +43,9 @@ export default function SuperAdminsPage() {
     const { data, error, isValidating, mutate } = useSWR(isSuperAdmin ? `/api/super-admins?page=${page}&limit=${LIMIT}` : null, fetcher)
     const admins: SuperAdmin[] | null = data ? data.data?.data ?? [] : null
     const pageCount: number = data?.data?.totalPages ?? 1
+    // Fewer pages than the one the address asks for: the last there is.
+    const loaded: number | undefined = data?.data?.totalPages
+    useAdjustOnChange([loaded], () => { if (loaded !== undefined) setPage(p => pageInRange(p, loaded)) })
 
     if (!isSuperAdmin) return <AccessDenied superAdmins />
 

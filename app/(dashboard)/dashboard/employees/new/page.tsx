@@ -18,6 +18,7 @@ import { fetcher } from '@/lib/swr-fetcher'
 import { useCan } from '@/lib/useCan'
 import { useFeatures } from '@/lib/features/useFeatures'
 import { useModules } from '@/lib/useModules'
+import { useReturnPlace } from '@/lib/useReturnPlace'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { contractStartRange, contractStartRefusal, inContractStartRange } from '@/lib/contract-start'
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
@@ -38,6 +39,8 @@ export const dynamic = 'force-dynamic'
 export default function NewEmployeePage() {
     const { t, locale } = useLanguage()
     const modules = useModules()
+    // The list as it was left, for Cancel.
+    const listHref = useReturnPlace('/dashboard/employees')
     // Each name in English and in Arabic, both needed (LATER_CHANGES_PLAN.md §3.1, step 4a, PR 402).
     const [firstName, setFirstName] = useState('')
     const [firstNameAr, setFirstNameAr] = useState('')
@@ -300,7 +303,7 @@ export default function NewEmployeePage() {
                         <Button type="submit" variant="primary" icon={UserPlusIcon} busy={loading}>
                             {loading ? t('creating') : isSuperAdmin ? t('create_user_button') : t('create_employee_button')}
                         </Button>
-                        <ButtonLink href={'/dashboard/employees'}>{t('cancel')}</ButtonLink>
+                        <ButtonLink href={listHref}>{t('cancel')}</ButtonLink>
                     </div>
                 </form>
             </Card>

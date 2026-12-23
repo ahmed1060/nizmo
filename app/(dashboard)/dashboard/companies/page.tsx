@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { usePathname, useSearchParams } from 'next/navigation'
 import {
@@ -27,6 +27,8 @@ import { SWRError } from '@/lib/swr-fetcher'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useViewer } from '@/lib/useCan'
+import { withValue } from '@/lib/address-state'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 
 /**
  * The Companies (the Super Admin's pages part 3a, UI_PLAN.md §5 step 5): a
@@ -63,23 +65,15 @@ export default function CompaniesPage() {
     const pathname = usePathname()
     const all = params.get('show') === 'all'
 
-    const [sort, setSort] = useState<Sort>('date')
-    // Asked of the server a moment after the typing stops, not per letter.
-    const [typed, setTyped] = useState('')
-    const [search, setSearch] = useState('')
-    useEffect(() => {
-        const id = setTimeout(() => setSearch(typed.trim()), 250)
-        return () => clearTimeout(id)
-    }, [typed])
+    // Kept in the address, so coming back to the list finds it as it was left.
     // Another tab, sort or search starts from its first page: page 3 of a
     // list that just became four rows long would show nothing.
-    const [page, setPage] = useState(1)
-    const scope = `${all}/${sort}/${search}`
-    const [scopeShown, setScopeShown] = useState(scope)
-    if (scope !== scopeShown) {
-        setScopeShown(scope)
-        setPage(1)
-    }
+    const [page, setPage] = useAddressPage()
+    const [sort, setSort] = useAddressState<Sort>('sort', 'date', raw => raw === 'name')
+    // Asked of the server a moment after the typing stops, not per letter.
+    const { query: typed, setQuery: setTyped, search, clearSearch } = useAddressSearch('search', setPage)
+    // The other tab, with the sort and search kept.
+    const tabHref = (show: string) => `${pathname}${withValue(withValue(params.toString(), 'page', ''), 'show', show)}`
 
     const [editing, setEditing] = useState<Company | 'new' | null>(null)
     const [banning, setBanning] = useState<Company | null>(null)
@@ -181,7 +175,7 @@ export default function CompaniesPage() {
     const empty = search
         ? <EmptyState icon={MagnifyingGlassIcon} title={t('companies_none_match')} />
         : !all
-            ? <EmptyState icon={CheckCircleIcon} title={t('nothing_needs_attention')} action={<ButtonLink href={`${pathname}?show=all`}>{t('companies_show_all')}</ButtonLink>} />
+            ? <EmptyState icon={CheckCircleIcon} title={t('nothing_needs_attention')} action={<ButtonLink href={tabHref('all')}>{t('companies_show_all')}</ButtonLink>} />
             : <EmptyState icon={BuildingsIcon} title={t('companies_none')} />
 
     let list: ReactNode
@@ -229,18 +223,18 @@ export default function CompaniesPage() {
                 action={<Button variant="primary" icon={PlusIcon} onClick={() => setEditing('new')}>{t('companies_add')}</Button>}
             />
             <TabLinks label={t('companies_tabs')} items={[
-                { href: pathname, label: tab(t('needs_attention_filter'), listed?.needsAttentionCount), current: !all },
-                { href: `${pathname}?show=all`, label: tab(t('companies_tab_all'), listed?.totalCompanies), current: all },
+                { href: tabHref(''), label: tab(t('needs_attention_filter'), listed?.needsAttentionCount), current: !all },
+                { href: tabHref('all'), label: tab(t('companies_tab_all'), listed?.totalCompanies), current: all },
             ]} />
             <FilterBar
                 search={<Field label={t('companies_search')} hideLabel>{p => (
                     <SearchInput {...p} name="search" autoComplete="off" placeholder={t('companies_search')} value={typed} onChange={e => setTyped(e.target.value)} />
                 )}</Field>}
                 activeCount={sort === 'date' ? 0 : 1}
-                onReset={typed || sort !== 'date' ? () => { setTyped(''); setSort('date') } : undefined}
+                onReset={typed || sort !== 'date' ? () => { clearSearch(); setSort('date'); setPage(1) } : undefined}
             >
                 <Field label={t('companies_sort')} hideLabel>{p => (
-                    <Select {...p} name="sort" value={sort} onChange={e => setSort(e.target.value as Sort)}
+                    <Select {...p} name="sort" value={sort} onChange={e => { setSort(e.target.value as Sort); setPage(1) }}
                         options={[{ value: 'date', label: t('companies_sort_date') }, { value: 'name', label: t('companies_sort_name') }]} />
                 )}</Field>
             </FilterBar>

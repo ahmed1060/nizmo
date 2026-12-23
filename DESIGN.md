@@ -893,6 +893,10 @@ These are built once, in the building-blocks PR, and every page uses them
   - a table wider than its panel scrolls sideways inside it, and the
     panel keeps its rounded corners, so the end columns are never cut off;
   - the pager is in the panel's footer, with the count on the start side.
+  - the list's page, search, filters and order are kept in the page's
+    address, so opening an item and coming back, or reloading, finds the
+    list as it was left. What a list opens on isn't written there, and two
+    lists on one page each name their own.
   - the pager's dots where pages are skipped, and on a phone its "Page 2
     of 9", open a small box to type a page's number: Enter or Go goes
     there, Escape or leaving the box puts the dots back, and a number
@@ -914,6 +918,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - On a page that belongs to another, such as a client's page under
     Clients, a quiet back link sits above the title: a back arrow, flipped
     in Arabic, and the other page's name.
+    Where the page was opened from that list, the link goes back to the
+    list's page, search and filters at the time; otherwise to the list as
+    it opens. Cancel, and deleting the item, do the same.
   - The top bar has no title (§5.1), so a page is named once, by its page
     header. Behind a page with one, the old moving gradient gives way to
     `--page`, so text that sits on the page, such as the subtitle and
@@ -5188,3 +5195,4 @@ changed:
 - **2026-12-14:** A code in six boxes (§5.3, `LATER_CHANGES_PLAN.md` §7.58): every code Nizmo asks for, one digit to a box, left to right, sent by itself once the sixth is in, its button kept; a box settles as it's filled, glows while typed in, the row shakes at a wrong code and turns green at a right one, still with "reduce motion".
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
+- **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.

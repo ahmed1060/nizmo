@@ -6,7 +6,7 @@ import { stripComments } from "./strip-comments"
 import { useAdjustOnChange } from "./useAdjustOnChange"
 
 /**
- * useAdjustOnChange, and the screens that reset their pager with it.
+ * useAdjustOnChange, and the screens that go back to page 1 as what they list changes.
  *
  * Server rendering runs no effects but does replay a component that sets
  * state while rendering, which is exactly the path this hook relies on. A
@@ -44,7 +44,10 @@ describe("list screens reset to page 1 during render, not in an effect", () => {
     for (const path of SCREENS) {
         it(path, () => {
             const src = stripComments(readFileSync(path, "utf8"))
-            expect(src).toMatch(/useAdjustOnChange\(\[[^\]]*\bfilters\b[^\]]*\],\s*\(\)\s*=>\s*setPage\(1\)\)/)
+            // With the choice itself, in the same render: the status, the company and the search (useAddressSearch).
+            expect(src).toContain("setStatus(next ?? ''); setPage(1)")
+            expect(src).toContain("setCompanyId(v); setPage(1)")
+            expect(src).toContain("useAddressSearch('search', setPage)")
             expect(src).not.toMatch(/useEffect\(\(\)\s*=>\s*\{?\s*setPage\(1\)/)
         })
     }

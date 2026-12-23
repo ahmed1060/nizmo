@@ -49,3 +49,24 @@ export type PlaceLike = { pathname: string; search: string }
 export function historyLeavesPage(shown: PlaceLike, now: PlaceLike): boolean {
     return shown.pathname !== now.pathname || new URLSearchParams(shown.search).toString() !== new URLSearchParams(now.search).toString()
 }
+
+/** Never taken as still on its way past this: a navigation that fails or is abandoned ends here. */
+export const GIVE_UP_MS = 15000
+
+let leaving: { from: string; at: number } | null = null
+const placeOf = (place: PlaceLike) => `${place.pathname}${place.search}`
+
+/** A navigation started from this page: a link pressed, or a button that goes to another page. */
+export function startsLeaving(from: PlaceLike, now = Date.now()): void {
+    leaving = { from: placeOf(from), at: now }
+}
+
+/**
+ * Whether a navigation that started from this page is still on its way. The
+ * page's address mustn't be written then (components/filters/
+ * useAddressState.ts): Next drops a navigation on its way when the address
+ * changes, and the link pressed would do nothing.
+ */
+export function isLeaving(here: PlaceLike, now = Date.now()): boolean {
+    return leaving !== null && leaving.from === placeOf(here) && now - leaving.at < GIVE_UP_MS
+}
