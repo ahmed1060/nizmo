@@ -10,6 +10,7 @@ import {
     type Minor,
     type RateChange,
 } from "./payroll"
+import type { LeaveSpan } from "./day-off-months"
 import { deductionLines, type DeductionLine, type PayrollDeductionRule } from "./payroll-deductions"
 
 /**
@@ -375,6 +376,8 @@ export type SettlementDirection = "COMPANY_OWES" | "PERSON_OWES" | "SETTLED"
 export type SettlementAdjustmentInput = {
     type: "BONUS" | "DEDUCTION"
     reason?: string | null
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.67). */
+    leave?: LeaveSpan
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
 /** One of them as the settlement takes it. */
@@ -384,6 +387,8 @@ export type SettlementAdjustment = {
     /** The days it was recorded in, when it was; none for an amount. */
     days: number | null
     amountMinor: Minor
+    /** The days of leave it's for, when it was taken out of salary for leave (§7.67). */
+    leave?: LeaveSpan
 }
 
 export interface SettlementPreview {
@@ -518,6 +523,7 @@ export function previewSettlement(input: {
             reason: a.reason?.trim() || null,
             days: a.days === undefined ? null : a.days,
             amountMinor: a.days === undefined ? a.fixedMinor : valueDayQuantity(year, month, a.days, dayRate),
+            ...(a.leave ? { leave: a.leave } : {}),
         }))
         // Nothing to explain in one that comes to nothing, as on a payslip.
         .filter(a => a.amountMinor !== 0)

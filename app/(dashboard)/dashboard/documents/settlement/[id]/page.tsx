@@ -41,7 +41,7 @@ type Doc = {
     salaryAdvancesTaken?: number
     expenseReimbursement?: number
     custodyOwed?: number
-    adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number }[]
+    adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number; leave?: { from: string; to: string } }[]
     carried?: number
     salaryAdvancesOwed?: number
     payable: number

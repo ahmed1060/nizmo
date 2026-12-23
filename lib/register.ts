@@ -18,6 +18,8 @@ import {
     type Minor, type RateChange, type PayslipLine, type PayslipTotals,
 } from "./payroll"
 import { payableWindows, undecidedDays, employedWholeMonth, type MonthTimeline } from "./employment"
+import { withoutRequestId } from "./payslip-line-label"
+import type { LeaveSpan } from "./day-off-months"
 import { planRecovery, recoveryLabel, DEBT_RECOVERY_SOURCE, FULL_RECOVERY_PERCENT, type RecoverableDebt } from "./debt-recovery"
 import { deductionLines, type PayrollDeductionRule } from "./payroll-deductions"
 import { installmentLabel, SALARY_ADVANCE_SOURCE, type AdvanceInstallment } from "./salary-advance-repay"
@@ -29,6 +31,8 @@ export interface RegisterLine extends PayslipLine {
     sourceId?: string | null
     sortOrder: number
     adjustmentDays?: number | null
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.67). */
+    leave?: LeaveSpan | null
 }
 
 /** A day quantity to price or an amount already in piastres. */
@@ -37,6 +41,8 @@ export type AdjustmentInput = {
     reason?: string | null
     source: string
     sourceId?: string | null
+    /** The days of leave a deduction from it is for, which its line says (LATER_CHANGES_PLAN.md §7.67). */
+    leave?: LeaveSpan | null
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
 /**
@@ -178,12 +184,13 @@ export function buildEntry(person: PersonMonth): RegisterEntry {
         if (amountMinor === 0) continue
         lines.push({
             kind: adjustment.type === "BONUS" ? "EARNING" : "DEDUCTION",
-            label: adjustment.reason?.trim()
+            label: withoutRequestId(adjustment.reason?.trim() ?? "")
                 || (adjustment.type === "BONUS" ? "Bonus" : "Deduction"),
             amountMinor,
             ...(adjustment.source === "MANUAL" && adjustment.days !== undefined ? { adjustmentDays: adjustment.days } : {}),
             source: adjustment.source,
             sourceId: adjustment.sourceId ?? null,
+            ...(adjustment.leave ? { leave: adjustment.leave } : {}),
             sortOrder: order++,
         })
     }

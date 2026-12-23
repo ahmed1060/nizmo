@@ -9,6 +9,7 @@ import { addDays } from "@/lib/attendance/calendar"
 import { policyOn } from "@/lib/attendance/policy"
 import { dayOffWindow, type DayOffDays } from "@/lib/day-off-window"
 import { LOCK_WAIT } from "./attendance-lock"
+import { changeLeaveDeduction, deductLeave } from "./day-off-salary"
 import { requestDaysBasis } from "./request-days"
 import type { Prisma } from "@prisma/client"
 
@@ -209,20 +210,9 @@ export class DayOffService {
                 updateData.deductionType = deductionType || 'CREDIT'
 
                 if (deductionType === 'SALARY') {
-                    // One call: it ensures the month's record, increments it,
-                    // and writes the adjustment with its period and the request
-                    // it came from. The sourceId is what replaces finding this
-                    // row again by substring-matching its reason text.
-                    const { SalaryService } = await import("./salary.service")
-                    await SalaryService.applyAdjustment({
-                        userId: requestToUpdate.userId,
-                        type: 'DEDUCTION',
-                        amount: deduction,
-                        source: 'DAY_OFF',
-                        sourceId: id,
-                        reason: `Day off deduction for request #${id}`,
-                        baseSalary: requestToUpdate.user.salary || 0,
-                    }, tx)
+                    // Each day out of the month it falls in, whatever month
+                    // it's approved in (LATER_CHANGES_PLAN.md §7.67).
+                    await deductLeave(tx, requestToUpdate, deduction)
                 } else {
                     // CONCURRENCY SAFE CREDIT DEDUCTION
                     const updatedUser = await tx.user.update({
@@ -348,38 +338,8 @@ export class DayOffService {
             })
 
             if (requestToUpdate.deductionType === 'SALARY') {
-                // Found by where it came from, not by substring-matching a free
-                // text field an admin can edit. `reason: { contains: id }` also
-                // matched any other adjustment whose reason happened to contain
-                // this request's id, and silently did nothing when it matched
-                // none — leaving the salary record holding the old figure while
-                // the request said the new one.
-                const adj = await tx.salaryAdjustment.findFirst({
-                    where: {
-                        userId: requestToUpdate.userId,
-                        source: 'DAY_OFF',
-                        sourceId: id,
-                        status: 'ACTIVE',
-                    },
-                    orderBy: { createdAt: 'desc' },
-                })
-                if (adj) {
-                    await tx.salaryAdjustment.update({
-                        where: { id: adj.id },
-                        data: { amount: newDays }
-                    })
-                    // The month the days actually landed on, read off the row
-                    // rather than re-derived from when it was written.
-                    const record = await tx.salaryRecord.findUnique({
-                        where: { userId_month_year: { userId: requestToUpdate.userId, month: adj.month, year: adj.year } }
-                    })
-                    if (record) {
-                        await tx.salaryRecord.update({
-                            where: { id: record.id },
-                            data: { deductions: { decrement: diff } }
-                        })
-                    }
-                }
+                // Wherever its days were deducted, each month's part (LATER_CHANGES_PLAN.md §7.67).
+                await changeLeaveDeduction(tx, requestToUpdate, newDays)
             } else {
                 // Adjust Credit
                 if (diff < 0) { // Increasing deduction, check if user has enough credit
@@ -423,7 +383,7 @@ export class DayOffService {
             })
 
             return { success: true }
-        })
+        }, LOCK_WAIT)
     }
 }
 

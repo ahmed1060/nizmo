@@ -8,6 +8,7 @@ import { daysError, fixedError, MAX_DAYS, type AdjustmentUnit } from "@/lib/adju
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { monthKeyOf } from "@/lib/payroll-period"
 import { canUndoAdjustment } from "@/lib/approval"
+import { withoutRequestId } from "@/lib/payslip-line-label"
 
 // Decimal.toJSON() returns a *string*, so a SalaryRecord/SalaryAdjustment
 // passed straight into ApiResponse.success(...) would silently change these
@@ -241,8 +242,23 @@ export class SalaryService {
             return
         }
 
+        // A month can have its record before it comes: leave taken out of salary that runs into it is
+        // deducted there (LATER_CHANGES_PLAN.md §7.67). It isn't where the history has got to, so the walk
+        // starts from the latest month not made ahead, or the months before it would be left out.
+        const indexOf = (r: { year: number; month: number }) => r.year * 12 + r.month
+        const reached = existingRecords.filter(r => indexOf(r) <= currentYear * 12 + currentMonth)
+        if (reached.length === 0) {
+            await this.ensureRecordExists(
+                userId, currentMonth, currentYear,
+                await this.baseSalaryFor(userId, currentMonth, currentYear),
+            )
+            return
+        }
+        const zone = await this.zoneFor(userId)
+        const inTime = reached.filter(r => indexOf(calendarMonth(r.createdAt, zone)) >= indexOf(r))
+
         const existingSet = new Set(existingRecords.map(r => `${r.year}-${r.month}`))
-        const latest = existingRecords[existingRecords.length - 1]
+        const latest = inTime[inTime.length - 1] ?? reached[reached.length - 1]
         let iterYear = latest.year
         let iterMonth = latest.month
 
@@ -471,7 +487,7 @@ export class SalaryService {
                     month: adjustment.month,
                     year: adjustment.year,
                     source: adjustment.source,
-                    originalReason: adjustment.reason,
+                    originalReason: withoutRequestId(adjustment.reason),
                     reversalReason: reason ?? null,
                     targetUserId: userId
                 }
@@ -500,6 +516,13 @@ export class SalaryService {
             where: { userId },
             orderBy: [{ year: 'desc' }, { month: 'desc' }, { createdAt: 'desc' }]
         })
-        return adjustments.map(serializeSalaryAdjustment)
+        // Leave taken out of salary says which days, never its request's id (LATER_CHANGES_PLAN.md §7.67).
+        const { leaveSpans, leaveRefs } = await import("./day-off-salary")
+        const spanOf = await leaveSpans(prisma, leaveRefs(adjustments))
+        return adjustments.map(a => ({
+            ...serializeSalaryAdjustment(a),
+            reason: withoutRequestId(a.reason),
+            leave: a.source === "DAY_OFF" ? spanOf(a.sourceId, a.year, a.month) : null,
+        }))
     }
 }

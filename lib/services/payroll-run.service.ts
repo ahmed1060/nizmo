@@ -12,6 +12,7 @@ import { ratesForMonth } from "@/lib/salary-history"
 import { toMajor, toMinor } from "@/lib/payroll"
 import { closeDateOf, lastDayOf, monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { PayrollPeriodService } from "./payroll-period.service"
+import { leaveRefs, leaveSpans } from "./day-off-salary"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
@@ -163,6 +164,12 @@ export class PayrollRunService {
             debtsByUser.set(debt.userId, list)
         }
 
+        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.67).
+        const leaveOf = await leaveSpans(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
+            where: { userId: { in: people.map(p => p.id) }, year, month, status: "ACTIVE", source: "DAY_OFF" },
+            select: { source: true, sourceId: true },
+        })))
+
         const entries: PersonMonth[] = []
         const refused: { userId: string; name: string; nameAr: string | null; reason: string }[] = []
 
@@ -221,6 +228,7 @@ export class PayrollRunService {
                         reason: a.reason,
                         source: a.source,
                         sourceId: a.sourceId,
+                        ...(a.source === "DAY_OFF" ? { leave: leaveOf(a.sourceId, year, month) } : {}),
                     })),
                     ...(attendanceReachesPayroll && attendance.has(user.id) ? { attendance: attendance.get(user.id) } : {}),
                     payrollDeductions: rulesFor(payrollDeductions, personDeductions.get(user.id)),

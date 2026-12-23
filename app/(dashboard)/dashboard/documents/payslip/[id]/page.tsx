@@ -35,7 +35,7 @@ type Doc = {
     deductions: number
     net: number
     carried: number
-    lines: { kind: 'EARNING' | 'DEDUCTION'; label: string; source?: string | null; sourceId?: string | null; adjustmentDays?: number | null; amount: number }[]
+    lines: { kind: 'EARNING' | 'DEDUCTION'; label: string; source?: string | null; sourceId?: string | null; adjustmentDays?: number | null; leave?: { from: string; to: string } | null; amount: number }[]
 }
 
 export default function PayslipDocumentPage() {

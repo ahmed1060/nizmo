@@ -14,9 +14,9 @@ Each part is marked:
 - **Moved**: carried to another plan.
 
 **Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, confirmed on 23 December and
-being built. The names (§3) are done up to step 8m; what comes after it is there.
+status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
+reviewed again before it's built, §7.66, confirmed on 23 December and
+being built, and §7.67, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5168,6 +5168,38 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
+### 7.67 Leave deducted in its own month, and Nizmo's own payslip lines (Built on 23 December)
+
+Asked for by the owner on a call on 23 December: leave taken out of salary was
+deducted whole from the month it was approved in, though some of its days were
+in the next.
+
+**Decided:** December's days come out of December's salary, and January's out
+of January's.
+
+- **Which month a day belongs to:** the payroll month that counts it (§7.10),
+  so a day after a payroll's close is the next month's.
+- **How the days are shared:** by the leave's work days in each month, every
+  day but Friday, as approving counts them. Days typed that aren't the leave's
+  work days are shared the same way, in half days: ten work days, seven and
+  three, approved as five are 3.5 and 1.5.
+- **A month whose payroll is approved** takes nothing more: its days come out
+  of the first month after the latest approved.
+- **Changing the days afterwards** shares the new number again. What an
+  approved month took stays, and the open months take the difference; fewer
+  days than it took is refused. A month's part undone by hand stays undone.
+- **A final settlement** also takes the days up to the last working day of
+  leave that's deducted in the month after.
+- **The Salary tab** can show a coming month that leave is already deducted
+  from. Its record doesn't stop the months before it being filled in.
+- **Payslip lines Nizmo names itself** are in the page's language, on the
+  Payroll page, the payslip, the Salary tab's list and the settlement: the
+  salary and its days, leave, a debt paid back, a lateness penalty, and a
+  bonus or deduction with no reason. A reason a person wrote stays as they
+  wrote it. Leave says the days that month's part is for, never the request's
+  id. Lines saved before read right too.
+- No migration, and no new permission.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6617,3 +6649,7 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   that's decided, or a fee that has added a charge. The audit log keeps the
   amount, the name, the details, the date and whose it was; the receipt goes
   with it. No migration.
+- **2026-12-23:** §7.67 added and built, at the owner's word: leave taken out
+  of salary is deducted in the months its days fall in, and the payslip lines
+  Nizmo names itself are in the page's language, leave with its days in place
+  of its request's id. No migration.

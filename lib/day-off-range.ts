@@ -21,11 +21,19 @@ function calendarDay(iso: string): string {
  * as the day before.
  */
 export function workDays(date: string, endDate?: string | null): number {
+    return workDates(date, endDate).length
+}
+
+/** Those work days themselves, "YYYY-MM-DD", in order. */
+export function workDates(date: string, endDate?: string | null): string[] {
+    return allDates(date, endDate).filter(d => new Date(`${d}T00:00:00.000Z`).getUTCDay() !== 5)
+}
+
+/** Every day a request covers, first to last, Fridays too. */
+export function allDates(date: string, endDate?: string | null): string[] {
     const day = new Date(`${calendarDay(date)}T00:00:00.000Z`)
     const last = new Date(`${calendarDay(endDate || date)}T00:00:00.000Z`)
-    let count = 0
-    for (; day <= last; day.setUTCDate(day.getUTCDate() + 1)) {
-        if (day.getUTCDay() !== 5) count++
-    }
-    return count
+    const out: string[] = []
+    for (; day <= last; day.setUTCDate(day.getUTCDate() + 1)) out.push(day.toISOString().slice(0, 10))
+    return out
 }

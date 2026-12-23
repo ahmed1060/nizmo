@@ -82,7 +82,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
                 // Custody the company owes them, paid with it (LATER_CHANGES_PLAN.md §7.42).
                 custodyOwed: toMajor(preview.custodyOwedMinor ?? 0),
                 // The month's bonuses and deductions, as its payslip would take them (§7.47).
-                adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor) })),
+                adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor), ...(a.leave ? { leave: a.leave } : {}) })),
                 // What that month's payslip already carried as a debt, given back (§7.48).
                 carried: toMajor(preview.carriedMinor),
                 debtsOutstanding: toMajor(preview.debtsOutstandingMinor),
