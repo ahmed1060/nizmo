@@ -3631,9 +3631,12 @@ These are built once, in the building-blocks PR, and every page uses them
       `--muted`), Date, Receipt (a link with the receipt's name, or "None"
       in `--muted`), Amount, Status, and at its end Review for one
       waiting, Pay back for one approved, and View for the rest. One
-      still waiting that the viewer added has Change and Withdraw beside
-      Review too, as on My costs, Withdraw asking in place. On a phone,
-      list cards, the same.
+      still waiting that the viewer added has Change and Delete beside
+      Review too, as on My costs, Delete asking in place. Someone else's
+      has Delete alone, for whoever holds Delete expenses and fees before
+      approval (`LATER_CHANGES_PLAN.md` §7.66), who without Approve or Pay
+      expenses sees on this tab what waits, and their own, and no Expense
+      statement. On a phone, list cards, the same.
     - **Pages:** 50 at a time, newest first, with the pager under the list
       (§5.4). The search, Person and Status are asked of the server, so
       they find any in reach, not only the page's; the totals are of
@@ -3663,7 +3666,7 @@ These are built once, in the building-blocks PR, and every page uses them
       buttons become Close and Reject expense, in danger's colours, which
       waits for the reason. Approved, "Approved. Mona is told."; rejected,
       "Rejected. Mona is told, with the reason."
-    - Decided or withdrawn meanwhile, the dialog says so above its
+    - Decided or deleted meanwhile, the dialog says so above its
       buttons, and the list is drawn again. Changed meanwhile, the dialog
       shows it as it is now, so it can be decided.
   - **Pay back** opens "Pay back 6,000.00 EGP to Karim Saeed", with what
@@ -3697,10 +3700,10 @@ These are built once, in the building-blocks PR, and every page uses them
       clients, Custody or Employee costs) but not Expenses has My costs as
       a tab of its own beside them, last, under the Costs page's header;
       an expense's notification opens it there (Codex on PR 460).
-    - One waiting may be changed or withdrawn by whoever added it.
-      Withdraw asks in place, "Withdraw this expense?", "It's taken back
-      before anyone decides. It can be added again.", with Keep it and
-      Withdraw. Once it's decided, neither.
+    - One waiting may be changed or deleted by whoever added it. Delete
+      asks in place, "Delete this expense?", "It's deleted for good, with
+      its receipt if it has one.", with Keep it and Delete, in danger's
+      colours. Once it's decided, neither.
     - Each list 50 at a time, with the pager; the totals are of all of
       them. A task cost custody paid all of is Paid.
     - A rejected one shows why, in danger's colours, "Why: …", and who
@@ -3712,7 +3715,7 @@ These are built once, in the building-blocks PR, and every page uses them
     expense was rejected.", with the reason, or paid, "Your expense was
     paid back.". The bell opens it. A notification names no amount: its
     figures are on the expense.
-  - In the audit log: sent, changed, withdrawn, approved, rejected (with
+  - In the audit log: sent, changed, deleted, approved, rejected (with
     the reason) and paid (and how), each with whose it is and who did it.
   - **Expense statement (25c),** from the Expenses tab, uses its permissions
     and shows the company or team scope. Pick a period by expense date, with
@@ -5184,3 +5187,4 @@ changed:
 - **2026-12-05:** A task's check-in as attendance (§5.5, `LATER_CHANGES_PLAN.md` §7.24, 24a): the Attendance tab's Task check-ins switch; a task's location marked Correct counts as a fingerprint at the time it was taken, withdrawn or not counted with its mark; Task check-in and the task in the punch list.
 - **2026-12-14:** A code in six boxes (§5.3, `LATER_CHANGES_PLAN.md` §7.58): every code Nizmo asks for, one digit to a box, left to right, sent by itself once the sixth is in, its button kept; a box settles as it's filled, glows while typed in, the row shakes at a wrong code and turns green at a right one, still with "reduce motion".
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
+- **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import {
-    ArrowUUpLeftIcon, CheckCircleIcon, CircleDashedIcon, ClockCounterClockwiseIcon, FileTextIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PlusIcon, ReceiptIcon,
+    ArrowUUpLeftIcon, CheckCircleIcon, CircleDashedIcon, ClockCounterClockwiseIcon, FileTextIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PlusIcon, ReceiptIcon, TrashIcon,
 } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
@@ -22,12 +22,13 @@ import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
-import { Button, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
+import { Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
 import { AddFeeButton, ClientFeeDialog, ClientFeesSection, useClientFees } from './ClientFees'
 import { mayKeepClientFees } from '@/lib/client-fees'
+import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
 import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
 import { moneyIn, refusalWords } from './shared'
@@ -56,6 +57,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const { t, locale } = useLanguage()
     const { selectedCompanyId } = useCompany()
     const viewer = useViewer()
+    const { showToast } = useToast()
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
     const companyId = linkedCompanyId || selectedCompanyId
     const [page, setPage] = useState(1)
@@ -65,6 +67,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
+    const [deleting, setDeleting] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
     // The search is sent once typing pauses, not on every key, as on the other Costs tabs.
     useEffect(() => {
@@ -72,7 +75,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
         return () => clearTimeout(timer)
     }, [query, search])
-    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setQuery(''); setSearch(''); setForm(null); setDecision(null); setHistory(null); setFeeForm(null) })
+    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setQuery(''); setSearch(''); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) })
     const params = new URLSearchParams({ page: String(page) })
     if (companyId && superAdmin) params.set('companyId', companyId)
     if (expenseId) params.set('expense', expenseId)
@@ -84,11 +87,26 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
-    // Recurring fees (§7.61): for whoever records client expenses or approves fees.
-    const keepsFees = !!viewer && mayKeepClientFees(viewer as Actor)
-    const { fees, reload: reloadFees } = useClientFees(keepsFees, companyId, superAdmin)
+    // Fewer pages than the one shown, as when its only row is deleted: the last there is (Codex on PR 588).
+    const pages = list?.pages
+    useAdjustOnChange([pages], () => { if (pages !== undefined) setPage(p => pageInRange(p, pages)) })
+    // Recurring fees (§7.61): for whoever records client expenses or approves
+    // fees, and those pending for whoever may delete them (§7.66).
+    const seesFees = !!viewer && (mayKeepClientFees(viewer as Actor) || mayDeleteWaitingCosts(viewer as Actor))
+    const { fees, reload: reloadFees } = useClientFees(seesFees, companyId, superAdmin)
     const money = moneyIn(locale, t('egp'))
     const refresh = () => { void mutate(); reloadFees() }
+    // Before it's approved (§7.66), as the list showed it: changed or approved meanwhile, it's refused, and the list is drawn again.
+    const remove = async (row: ClientExpenseRow) => {
+        const res = await fetch(`/api/client-expenses/${encodeURIComponent(row.id)}`, {
+            method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seenAt: row.updatedAt }),
+        }).catch(() => null)
+        setDeleting(null)
+        if (!res) { showToast(t('error_generic'), 'error'); return }
+        if (res.ok) showToast(t('expenses_deleted_toast'), 'success')
+        else showToast((await refusalWords(res, t)).text, 'error')
+        refresh()
+    }
     // Under what it was for, in the table and on a phone's card alike: whose it is, its
     // details, who recorded it, then the newest correction with its reason.
     const underPurpose = (row: ClientExpenseRow) => <>
@@ -118,6 +136,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
             ...(row.mayCollect ? [{ key: 'collect', icon: row.collectedAt ? ArrowUUpLeftIcon : CheckCircleIcon, label: t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected'),
                 onSelect: () => setDecision({ row, command: row.collectedAt ? 'uncollect' : 'collect' }) }] : []),
             ...(row.maySeeHistory ? [{ key: 'history', icon: ClockCounterClockwiseIcon, label: t('history'), onSelect: () => setHistory(row) }] : []),
+            ...(row.mayDelete ? [{ key: 'delete', icon: TrashIcon, label: t('delete'), danger: true, onSelect: () => setDeleting(row) }] : []),
         ]
     }
     const actions = (row: ClientExpenseRow) => {
@@ -206,6 +225,17 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         {feeForm && fees && <ClientFeeDialog key={feeForm === 'add' ? 'add' : feeForm.id} editing={feeForm === 'add' ? null : feeForm}
             fees={fees} namesFromList={list?.namesFromList ?? false} companyId={companyId}
             onClose={() => setFeeForm(null)} onSaved={refresh} />}
+        <ConfirmDialog
+            open={!!deleting}
+            title={t('client_expense_delete_question')}
+            body={deleting && t('client_expense_delete_hint')
+                .replace('{purpose}', deleting.purpose).replace('{client}', clientName(deleting.client, locale))
+                .replace('{amount}', money(Number(deleting.amount) + Number(deleting.fee)))}
+            confirmLabel={t('delete')}
+            danger
+            onConfirm={() => deleting && remove(deleting)}
+            onCancel={() => setDeleting(null)}
+        />
         {history && <CorrectionHistory row={history} onClose={() => setHistory(null)} />}
         {decision && list && <DecideClientExpense key={decision.row.id} {...decision} rule={list.rule} onClose={() => setDecision(null)} onSaved={refresh} />}
     </Page>

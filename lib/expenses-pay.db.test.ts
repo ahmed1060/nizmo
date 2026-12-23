@@ -358,7 +358,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             // Waiting, it isn't paid back yet: Review first.
             const { id: waiting } = await Expenses.add(EHAB, { ...taxi, amount: "12.00" })
             expect((await Expenses.list(ADMIN, {})).rows.find(r => r.id === waiting)).toMatchObject({ mayPay: false, mayDecide: true })
-            await Expenses.withdraw(waiting, EHAB)
+            await Expenses.remove(waiting, EHAB)
             const id = await approved("40.00")
             const listed = (await Expenses.list(ADMIN, {})).rows.find(r => r.id === id)
             expect(listed).toMatchObject({ mayPay: true })

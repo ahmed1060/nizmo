@@ -7,6 +7,7 @@ import { calendarYear } from "@/lib/time"
 import { filterTimeZone } from "./filter-zone"
 import { amountOf, reasonOf, receiptNeeded } from "@/lib/expenses"
 import { assertStepUp } from "@/lib/step-up"
+import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
 import { AuditLogService } from "./audit-log.service"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { checkExpenseFields, type ExpenseDraft } from "./expense.service"
@@ -118,6 +119,35 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
     return { id }
 }
 
+/**
+ * Deletes one before it's approved (LATER_CHANGES_PLAN.md §7.66): by whoever
+ * recorded it, or by whoever may delete others' before approval, the Super
+ * Admin among them. Its receipt goes with it; the audit log keeps what it was.
+ */
+export async function deleteClientExpense(actor: Viewer, id: string, seenAt: unknown) {
+    const lookup = await prisma.clientExpense.findUnique({ where: { id }, select: { clientId: true, companyId: true, recordedById: true } })
+    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("EXPENSE_NOT_FOUND")
+    if (lookup.recordedById !== actor.id && !mayDeleteWaitingCosts(actor)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
+    const receipt = await prisma.$transaction(async tx => {
+        const client = await lockExpenseClient(tx, lookup.clientId)
+        const before = client ? await tx.clientExpense.findUnique({ where: { id } }) : null
+        if (!before) throw new Error("EXPENSE_NOT_FOUND")
+        if (before.approvedAt) throw new Error("CLIENT_EXPENSE_APPROVED")
+        if (before.clientId !== lookup.clientId || seenAt !== before.updatedAt.toISOString()) throw new Error("EXPENSE_CHANGED")
+        await tx.clientExpense.delete({ where: { id } })
+        await AuditLogService.log("DELETE_CLIENT_EXPENSE", "CLIENT_EXPENSE", id, {
+            tx, ...auditIds(actor), details: {
+                companyId: before.companyId, clientId: before.clientId, createdById: before.recordedById,
+                amount: before.amount.toFixed(2), fee: before.fee.toFixed(2), date: before.spentOn.toISOString().slice(0, 10),
+                purpose: before.purpose, details: before.details, hasAttachment: !!before.receiptUrl,
+            },
+        })
+        return before.receiptUrl
+    })
+    if (receipt) await removeReceipts([receipt], lookup.companyId)
+    return { id }
+}
+
 export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
@@ -129,18 +159,20 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     const reviews = mayApproveClientExpenses(actor)
     const seesPosted = canCompanyWide(actor, "charges.view")
     const collects = can(actor, "charges.collect", { companyId })
-    if (!records && !reviews && !seesPosted) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
+    // Whoever may delete others' before approval sees what's pending, whoever recorded it (§7.66).
+    const deletes = mayDeleteWaitingCosts(actor)
+    if (!records && !reviews && !seesPosted && !deletes) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
 
     const company = await prisma.company.findUnique({
         where: { id: companyId }, select: { clientExpenseCorrections: true, receiptsAsked: true, receiptFrom: true, costNamesFromListOnly: true },
     })
     if (!company) throw new Error("CLIENT_NOT_FOUND")
-    const own = { recordedById: actor.id }
-    const approved = { approvedAt: { not: null } }
-    const scope: Prisma.ClientExpenseWhereInput = {
-        companyId,
-        ...(reviews ? {} : seesPosted ? records ? { OR: [own, approved] } : approved : own),
-    }
+    const reached: Prisma.ClientExpenseWhereInput[] = [
+        ...(records ? [{ recordedById: actor.id }] : []),
+        ...(seesPosted ? [{ approvedAt: { not: null } }] : []),
+        ...(deletes ? [{ approvedAt: null }] : []),
+    ]
+    const scope: Prisma.ClientExpenseWhereInput = { companyId, ...(reviews ? {} : { OR: reached }) }
     const statusWhere: Record<ClientExpenseStatus, Prisma.ClientExpenseWhereInput> = {
         pending: { approvedAt: null },
         posted: { approvedAt: { not: null }, issuedAt: null },
@@ -219,6 +251,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         statement: row.issuedAt ? statements.get(`${row.clientId} ${row.issuedAt.toISOString()}`) ?? null : null,
         mayEdit: !row.approvedAt && (reviews || row.recordedById === actor.id),
         mayApprove: !row.approvedAt && reviews,
+        mayDelete: !row.approvedAt && (row.recordedById === actor.id || deletes),
         mayCorrect: !!row.approvedAt && !row.issuedAt && !row.collectedAt && reviews && company.clientExpenseCorrections,
         mayCollect: !!row.issuedAt && collects,
         maySeeHistory: !!row.approvedAt && reviews,

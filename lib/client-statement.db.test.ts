@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
+import { encodeGrants } from "@/lib/permissions/grants"
 import { calendarDateStr } from "@/lib/time"
 
 /**
@@ -240,6 +241,38 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         await expenses.setClientExpenseCollection({ user: stepUpConfirmed(admin) }, id, true, (await row()).updatedAt.toISOString())
         expect((await statements.clientStatement(admin, input)).totals).toMatchObject({ collected: 570, due: 0 })
         expect((await statements.clientStatement(admin, { clientId: "noor", issuedId: copy.id })).totals).toMatchObject({ collected: 0, due: 570 })
+    })
+
+    it("shows whoever only deletes before approval what's pending, to delete, and nothing approved (LATER_CHANGES_PLAN.md §7.66)", async () => {
+        const { listClientExpenses } = await import("@/lib/services/client-expense.service")
+        const { listClientFees } = await import("@/lib/services/client-fee.service")
+        const deleter = { id: "d1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "costs.delete_waiting": "COMPANY" }) }
+        const spentOn = new Date("2026-10-01")
+        const fee = { companyId: "c1", clientId: "noor", purpose: "Bookkeeping", amount: 100, everyMonths: 1, dayOfMonth: 5, startMonth: spentOn, nextDueOn: new Date("2099-01-05") }
+        await prisma.clientExpense.createMany({ data: [
+            { id: "dw-pending", companyId: "c1", clientId: "noor", purpose: "License", amount: 5, fee: 0, spentOn },
+            { id: "dw-approved", companyId: "c1", clientId: "noor", purpose: "License", amount: 5, fee: 0, spentOn, approvedAt: new Date("2020-01-01") },
+        ] })
+        await prisma.clientFeeSchedule.createMany({ data: [
+            { ...fee, id: "dw-fee-pending" }, { ...fee, id: "dw-fee-active", approvedAt: new Date() }, { ...fee, id: "dw-fee-posted" },
+        ] })
+        await prisma.clientExpense.create({ data: { id: "dw-posted", companyId: "c1", clientId: "noor", purpose: "Bookkeeping", amount: 0, fee: 100, spentOn, approvedAt: new Date("2020-01-01"), feeScheduleId: "dw-fee-posted" } })
+        try {
+            const list = await listClientExpenses(deleter, { companyId: "c1", page: 1 })
+            expect(list.rows.map(row => row.id)).toEqual(["dw-pending"])
+            expect(list.rows[0]).toMatchObject({ mayDelete: true, mayEdit: false, mayApprove: false })
+            expect(list).toMatchObject({ records: false, clients: [] })
+            const fees = await listClientFees(deleter, "c1")
+            expect(fees.clients).toEqual([])
+            // One that has already added a charge waits for approval again, and isn't deleted.
+            expect(fees.rows.map(row => [row.id, row.mayDelete]).sort()).toEqual([["dw-fee-pending", true], ["dw-fee-posted", false]])
+            expect(fees.rows.some(row => row.mayEdit || row.mayApprove || row.mayReject)).toBe(false)
+            // Whoever approves without the permission isn't offered it.
+            expect((await listClientExpenses(admin, { companyId: "c1", page: 1 })).rows.find(row => row.id === "dw-pending")).toMatchObject({ mayApprove: true, mayDelete: false })
+        } finally {
+            await prisma.clientExpense.deleteMany({ where: { id: { startsWith: "dw-" } } })
+            await prisma.clientFeeSchedule.deleteMany({ where: { id: { startsWith: "dw-" } } })
+        }
     })
 
     it("refuses to issue if a task receipt is removed while it waits for that receipt's lock", async () => {

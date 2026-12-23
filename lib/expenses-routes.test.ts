@@ -62,4 +62,10 @@ describe("the expense routes", () => {
         await (await one()).PATCH(send("PATCH", { ...DRAFT, seenAt: "2026-11-29T10:00:00.000Z" }), { params: Promise.resolve({ id: "e1" }) })
         expect(calls[0]).toMatchObject({ method: "change", args: ["e1", expect.anything(), expect.objectContaining({ purpose: "Taxi", nameEntryId: "ln-taxi", details: "to the client's office" }), "2026-11-29T10:00:00.000Z"] })
     })
+
+    it("hand on what the list showed when deleting, and delete without it for a page opened before (LATER_CHANGES_PLAN.md §7.66)", async () => {
+        await (await one()).DELETE(send("DELETE", { seenAt: "2026-11-29T10:00:00.000Z" }), { params: Promise.resolve({ id: "e1" }) })
+        await (await one()).DELETE(send("DELETE", {}), { params: Promise.resolve({ id: "e1" }) })
+        expect(calls).toMatchObject([{ method: "remove", args: ["e1", expect.anything(), "2026-11-29T10:00:00.000Z"] }, { method: "remove", args: ["e1", expect.anything(), null] }])
+    })
 })

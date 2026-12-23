@@ -229,7 +229,7 @@ export function receiptHint(rule: ReceiptRule, amount: number | null, attached: 
     return attached ? { key: "expenses_receipt_attached", tone: "muted" } : { key: "expenses_receipt_needed", tone: "waiting" }
 }
 
-/** Whether this person may change or withdraw it: whoever added it, while it waits. Once it's decided, nobody. */
+/** Whether this person may change it: whoever added it, while it waits. Once it's decided, nobody. */
 export function mayChange(expense: { status: ExpenseStatus; addedById: string }, viewerId: string): boolean {
     return expense.status === "WAITING" && expense.addedById === viewerId
 }
@@ -273,6 +273,8 @@ export type ExpenseRow = {
     automaticPaymentFailure?: string | null
     /** Whoever added it, while it waits. */
     mayChange: boolean
+    /** Whoever added it, and whoever may delete others' before approval, while it waits (§7.66). */
+    mayDelete: boolean
     /** Whoever may approve it, while it waits. */
     mayDecide: boolean
     /** Whoever may pay it back, once it's approved (25b-1). */
@@ -331,7 +333,7 @@ export type OwnTaskCostPage = {
 /**
  * The expense Review shows: as the list now has it, once the list is drawn
  * again, so a change made meanwhile is seen. Kept as it was when it's no
- * longer listed (withdrawn, or on another page); deciding it then is refused
+ * longer listed (deleted, or on another page); deciding it then is refused
  * by the server as changed, and the list is drawn again.
  */
 export function latest(opened: ExpenseRow | null, rows: ExpenseRow[]): ExpenseRow | null {

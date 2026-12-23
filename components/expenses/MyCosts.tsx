@@ -22,7 +22,7 @@ type Tab = 'expenses' | 'tasks'
  * My costs (LATER_CHANGES_PLAN.md §7.25; DESIGN.md §5.5, Expenses): the Costs
  * page for whoever adds their own expenses and sees nothing more there. Only
  * theirs: their task costs, and their expenses with what's waiting or approved
- * and what was paid back this month. One waiting may be changed or withdrawn
+ * and what was paid back this month. One waiting may be changed or deleted
  * by whoever added it, Withdraw asking in place; a rejected one says why, and
  * who rejected it and when. Each list a page at a time, its totals summed by
  * the server over all of it (Codex on PR 460). Given the Costs page's other
@@ -65,8 +65,8 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
     const receipt = (r: ExpenseRow) => r.receiptUrl
         ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
-    // Change and Withdraw, for one still waiting that they added.
-    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange ? <OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} /> : null
+    // Change and Delete, for one still waiting that they added.
+    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange || r.mayDelete ? <OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} /> : null
 
     const expenseColumns: Column<ExpenseRow>[] = [
         { key: 'purpose', header: t('expenses_col_purpose'), cell: what },

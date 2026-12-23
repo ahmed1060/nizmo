@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-23",
+        en: "An expense you added by mistake can be deleted while it waits for approval: Withdraw is now Delete, on the Expenses tab and in My costs. A client expense you recorded can be deleted before it's approved too, from its row's menu. Its receipt is deleted with it, and once it's approved or rejected it stays.",
+        ar: "يمكن حذف المصروف المُضاف بالخطأ ما دام بانتظار الاعتماد: أصبح زر «سحب» هو «حذف» في تبويب المصروفات وفي «تكاليفي». ويمكن أيضًا حذف مصروف العميل قبل اعتماده لمن سجّله، من قائمة الصف. ويُحذف الإيصال معه، وبعد الاعتماد أو الرفض يبقى المصروف كما هو.",
+    },
+    {
+        on: "2026-12-23",
         en: "A client's page is shorter: its tax claims, people who can sign in, locations, charges, records and sections each show 5 at a time, with page numbers under them. Issued statements, on the client's statement page, do the same.",
         ar: "أصبحت صفحة العميل أقصر: تعرض كلٌّ من المطالبات الضريبية وحسابات بوابة العملاء والمواقع والمستحقات وسجلات العملاء والأقسام ٥ عناصر في الصفحة، وتحتها أرقام الصفحات. وكذلك الكشوف الصادرة في صفحة كشف حساب العميل.",
     },

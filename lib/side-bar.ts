@@ -168,6 +168,8 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
         case 'costs': return v.can('tasks.pay') || v.can('charges.view') || (v.cashAdvances && v.can('cash_advances.view'))
             || v.can('expenses.add_own') || v.can('expenses.approve') || v.can('expenses.pay')
             || v.can('client_expenses.record') || v.can('client_expenses.approve')
+            // Whoever deletes others' before approval sees what waits on both (§7.66).
+            || v.can('costs.delete_waiting')
     }
     if (key in PAGES) return v.superAdmin
     const permission = MODULE_PERMISSION[key as ModuleKey]

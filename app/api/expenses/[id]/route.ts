@@ -3,9 +3,10 @@ import { ApiResponse } from "@/lib/api-response"
 import { ExpenseService } from "@/lib/services/expense.service"
 
 /**
- * One expense, for whoever added it, while it waits (LATER_CHANGES_PLAN.md
- * §7.25, step 25a): changing it, checked as adding is, and withdrawing it.
- * Anyone else is told it isn't there.
+ * One expense while it waits (LATER_CHANGES_PLAN.md §7.25, step 25a):
+ * changing it, checked as adding is, for whoever added it; and deleting it,
+ * for them and for whoever holds "costs.delete_waiting" (§7.66). Anyone else
+ * is told it isn't there.
  */
 
 export const PATCH = withStandardHandler(async (_req, session, json, context) => {
@@ -18,8 +19,9 @@ export const PATCH = withStandardHandler(async (_req, session, json, context) =>
     return ApiResponse.success({ changed: true })
 })
 
-export const DELETE = withStandardHandler(async (_req, session, _json, context) => {
+export const DELETE = withStandardHandler(async (_req, session, json, context) => {
     const { id } = await context.params
-    await ExpenseService.withdraw(id, session)
-    return ApiResponse.success({ withdrawn: true })
+    const { seenAt } = (json ?? {}) as Record<string, unknown>
+    await ExpenseService.remove(id, session, typeof seenAt === "string" ? seenAt : null)
+    return ApiResponse.success({ deleted: true })
 })

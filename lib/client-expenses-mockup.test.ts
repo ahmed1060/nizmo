@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import { clientExpenseStatusOf, CLIENT_EXPENSE_STATUSES } from "@/lib/client-expenses"
+import { pageInRange } from "@/components/ui"
 
 // Client expenses on the Costs page as the approved mockup draws them (canvas
 // KwRyaaZ6ZfZ7yeWRRX5TAf, 12 Dec 2026), kept on the Costs page as the owner asked.
@@ -48,6 +49,11 @@ describe("client expenses as the approved mockup draws them", () => {
             expect(en[key]).toBeTruthy()
             expect(ar[key]).toBeTruthy()
         }
+    })
+
+    it("shows the last page there is once the one shown is gone, as when its only row is deleted (Codex on PR 588)", () => {
+        expect(tab).toContain("useAdjustOnChange([pages], () => { if (pages !== undefined) setPage(p => pageInRange(p, pages)) })")
+        expect([pageInRange(2, 1), pageInRange(1, 0), pageInRange(2, 3)]).toEqual([1, 1, 2])
     })
 
     it("names the approve button for what it does", () => {

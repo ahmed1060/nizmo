@@ -5158,8 +5158,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | PR | What | Database | Status |
 |---|---|---|---|
 | 1 | Deleting an employee for good, Super Admin only | None | Done, #586 (23 December) |
-| 2 | A client's page, 5 to a page | None | Built, #587 |
-| 3 | Delete before approval, and its permission | None | Not started |
+| 2 | A client's page, 5 to a page | None | Done, #587 (23 December) |
+| 3 | Delete before approval, and its permission | None | Built, #588 |
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Not started |
 | 5 | Lines for money, contracts and requests | None | Not started |
 | 6 | Lines for the rest, and the test | None | Not started |
@@ -6607,3 +6607,13 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   claims have the pager in place of Show all claims; the people who sign in,
   the sections and the issued statements, which had no pages, have them. The
   lists' own pages keep 20. No migration and no new permission.
+- **2026-12-23:** #587 merged, on the owner's word. PR 3 of §7.66's ten
+  (#588): Withdraw becomes Delete, and a client expense and a recurring fee
+  can be deleted before approval too. One's own needs no permission; someone
+  else's needs Delete expenses and fees before approval
+  (`costs.delete_waiting`, code 126, company-wide, catalogue v36), given to
+  no role. Its holder sees what waits on Expenses, Client expenses and
+  Recurring fees, and nothing decided of anyone else's. Nobody deletes one
+  that's decided, or a fee that has added a charge. The audit log keeps the
+  amount, the name, the details, the date and whose it was; the receipt goes
+  with it. No migration.

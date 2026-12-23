@@ -135,7 +135,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
                     : await fetch('/api/expenses', { method: 'POST', ...init })
             if (!res.ok) {
                 const { code, text } = await refusalWords(res, t)
-                // Decided or withdrawn meanwhile: said above the buttons, and the list is drawn again.
+                // Decided or deleted meanwhile: said above the buttons, and the list is drawn again.
                 if (code && REFUSAL_KEYS[code]) { setServerError(code === 'EXPENSE_CHANGED' ? t('expenses_err_changed_elsewhere') : text); onSaved(); return }
                 showToast(text, 'error')
                 return

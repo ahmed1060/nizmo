@@ -21,7 +21,7 @@ describe("Client expenses", () => {
 
     it("keeps Approve on the row and puts every other action in its menu", () => {
         const menu = expenses.slice(expenses.indexOf("const menu ="), expenses.indexOf("const actions ="))
-        expect([...menu.matchAll(/key: '(\w+)'/g)].map(m => m[1])).toEqual(["statement", "receipt", "edit", "correct", "collect", "history"])
+        expect([...menu.matchAll(/key: '(\w+)'/g)].map(m => m[1])).toEqual(["statement", "receipt", "edit", "correct", "collect", "history", "delete"])
         expect(expenses).toContain("items.length > 0 && <RowMenu")
     })
 })
@@ -52,7 +52,8 @@ it("has its words in both languages, with the same names to fill in", () => {
     const names = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
     for (const key of ["cash_account_last", "cash_account_movements", "cash_account_no_movements", "cash_account_movement", "cash_account_after", "cash_account_below_zero",
         "cash_account_given_to", "cash_account_by", "cash_account_titled_by", "cash_account_roles_line", "cash_account_roles_none",
-        "client_expense_part_expense", "client_expense_part_fee", "client_expense_parts", "client_expense_fee_only"] as const) {
+        "client_expense_part_expense", "client_expense_part_fee", "client_expense_parts", "client_expense_fee_only",
+        "client_expense_delete_question", "client_expense_delete_hint", "client_fee_delete_confirm", "expenses_delete_question", "expenses_delete_hint"] as const) {
         expect(names(ar[key]), key).toEqual(names(en[key]))
     }
 })
