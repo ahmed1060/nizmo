@@ -6,6 +6,7 @@ import { countedDates, datesByDeduction, daysOn, splitByMonth, type LeaveSpan } 
 import { employedOn, employmentSpans, type EmploymentEventRow, type EmploymentEventType } from "@/lib/employment"
 import { monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { DAY_OFF_LINE_LABEL } from "@/lib/payslip-line-label"
+import { deductedDateReader } from "@/lib/suspension-pay"
 import { calendarDateStr } from "@/lib/time"
 import { lockMonths, reachOf } from "./attendance-lock"
 import { filterTimeZone } from "./filter-zone"
@@ -236,11 +237,11 @@ export type LeaveTakenReader = (row: LeaveRow, endsAt?: Date) => { days: number;
 
 /**
  * Reads how much of each deduction for leave its month takes
- * (LATER_CHANGES_PLAN.md §7.69): only its days while they're employed, as the
+ * (LATER_CHANGES_PLAN.md §7.70): only its days while they're employed, as the
  * salary pays only those. A contract that ends during leave leaves out the
  * days after it, and someone taken back on has them from the day they're
  * back. Nor the days a final settlement already took from a month after its
- * own, or they'd be taken twice.
+ * own, or a suspension took out of pay (§7.69), or they'd be taken twice.
  *
  * The deduction itself stays as it was approved, so nothing has to be put
  * back when someone's taken back on. `endsAt` is a contract's end not
@@ -252,7 +253,7 @@ export async function leaveTaken(db: Tx | typeof prisma, requestIds: readonly st
     const { requests, rows, datesOf } = await readLeave(db, requestIds)
     const userIds = [...new Set([...requests.values()].map(r => r.userId))]
     const [events, settlements] = await Promise.all([
-        db.employmentEvent.findMany({ where: { userId: { in: userIds } }, select: { userId: true, type: true, effectiveFrom: true, createdAt: true } }),
+        db.employmentEvent.findMany({ where: { userId: { in: userIds } }, select: { userId: true, type: true, effectiveFrom: true, deductSuspension: true, createdAt: true } }),
         settlementsOf(db, userIds, asOf),
     ])
     const zones = new Map<string | null, string>()
@@ -266,7 +267,7 @@ export async function leaveTaken(db: Tx | typeof prisma, requestIds: readonly st
 
         const theirs: EmploymentEventRow[] = events
             .filter(e => e.userId === request.userId && !(asOf && e.createdAt > asOf))
-            .map(e => ({ type: e.type as EmploymentEventType, effectiveFrom: e.effectiveFrom, createdAt: e.createdAt }))
+            .map(e => ({ type: e.type as EmploymentEventType, effectiveFrom: e.effectiveFrom, deductSuspension: e.deductSuspension, createdAt: e.createdAt }))
         // Dated to win any tie, as the settlement's own calculation dates it (previewSettlement).
         if (endsAt) theirs.push({ type: "CONTRACT_ENDED", effectiveFrom: endsAt, createdAt: new Date(8.64e15) })
         const spans = employmentSpans(theirs)
@@ -275,7 +276,8 @@ export async function leaveTaken(db: Tx | typeof prisma, requestIds: readonly st
         const madeAt = rows.filter(a => a.sourceId === request.id && keyOf(a) === month).map(a => a.createdAt).sort((a, b) => a.getTime() - b.getTime())[0]
         const settledTo = (settlements.get(request.userId) ?? [])
             .filter(s => s.month < month && (!madeAt || madeAt <= s.madeAt)).map(s => s.lastDay).sort().pop()
-        const takes = (d: string) => employedOn(spans, d, zone) && !(settledTo && d <= settledTo)
+        const suspended = deductedDateReader(theirs, zone)
+        const takes = (d: string) => employedOn(spans, d, zone) && !(settledTo && d <= settledTo) && !suspended(d)
         return { days: daysOn(row.amount, dates, takes), leave: spanOf(dates.filter(takes)) }
     }
 }

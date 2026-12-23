@@ -165,7 +165,7 @@ export class PayrollRunService {
         }
 
         // How many of its days each deduction for leave takes, only those while they're employed (LATER_CHANGES_PLAN.md
-        // §7.69), and which they are, which its line says (§7.68).
+        // §7.70), and which they are, which its line says (§7.68).
         const takenOf = await leaveTaken(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
             where: { userId: { in: people.map(p => p.id) }, year, month, status: "ACTIVE", source: "DAY_OFF" },
             select: { source: true, sourceId: true },

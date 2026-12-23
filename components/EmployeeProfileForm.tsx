@@ -27,6 +27,8 @@ import { EndContractDialog } from './profile/EndContractDialog'
 import { ContractStartDialog } from './profile/ContractStartDialog'
 import { OwnerDialog } from './profile/OwnerDialog'
 import { TeamHandOffDialog } from './profile/TeamHandOffDialog'
+import { SuspensionPayDialog } from './profile/SuspensionPayDialog'
+import { askedSuspension, type SuspensionAnswer, type SuspensionQuestion } from '@/lib/suspension-pay'
 import { handoffRefusal } from '@/lib/end-contract'
 import { keepsBothNames, nameAskedFor, profileAccess } from '@/lib/profile-access'
 import { missingLanguages, personName } from '@/lib/names'
@@ -110,6 +112,11 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // team. It carries the names, so the modal asks about these people rather
     // than about a count.
     const [handoff, setHandoff] = useState<{ id: string; firstName: string; lastName: string }[] | null>(null)
+    // Set when the server asks whether a suspension's days come out of pay,
+    // as the save lifts it (LATER_CHANGES_PLAN.md §7.69), and the answers
+    // given to this save so far, sent again with the next one.
+    const [suspended, setSuspended] = useState<SuspensionQuestion | null>(null)
+    const answers = useRef<{ suspensionPay?: SuspensionAnswer; reassignTo?: string | null }>({})
     // Each with its package, which the Super Admin's session doesn't carry.
     const [companies, setCompanies] = useState<{ id: string, name: string, package?: PackageFacts }[]>([])
     // Nothing to load without a user id; the effect below warns about that
@@ -437,6 +444,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         e.preventDefault()
         setFormError(null)
         setFocusOn(null)
+        answers.current = {}
         // In a number field, what the browser can't read ("1e", "-") reads as
         // empty, as though left empty, which is sent as 0: it's asked of the
         // fields themselves, as the form doesn't let the browser check them.
@@ -484,6 +492,8 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     const executeSubmit = async (reassignTo?: string | null): Promise<string | null> => {
         setSaving(true)
         setFormError(null)
+        answers.current.reassignTo = reassignTo
+        const { suspensionPay } = answers.current
         // Given in the save, by whoever may give it.
         const roleGiven = access.changeRole === 'assign' && roleChange
 
@@ -557,7 +567,8 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     // undefined leaves it alone; null unassigns. The empty
                     // option means the second, so it cannot be sent as "".
                     teamLeaderId: access.teamLeader ? (teamLeaderId || null) : undefined,
-                    reassignReportsTo: reassignTo
+                    reassignReportsTo: reassignTo,
+                    suspensionPay
                 }),
                 headers: { 'Content-Type': 'application/json' }
             })
@@ -571,8 +582,18 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 const reports = answer?.details?.reports
                 if (Array.isArray(reports) && reports.length > 0) {
                     setHandoff(reports)
+                    setSuspended(null)
                     setSaving(false)
                     return null
+                }
+                // So is this one. Asked again once answered, the number of
+                // days changed since, which it says.
+                const asked = askedSuspension(answer)
+                if (asked) {
+                    setSuspended(asked)
+                    setHandoff(null)
+                    setSaving(false)
+                    return suspensionPay ? t('suspension_pay_changed') : null
                 }
                 // The leader picked to take their team can't: said under the
                 // leader, in the hand-off, which stays open.
@@ -583,6 +604,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 }
                 // Anything else is the form's, said above its buttons.
                 setHandoff(null)
+                setSuspended(null)
                 // One's own password, refused after the check before the save
                 // took it, or too many wrong tries: above the buttons.
                 const ownRefused = ownPasswordRefusal(answer)
@@ -603,6 +625,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             }
 
             setHandoff(null)
+            setSuspended(null)
             // Saved, it's nothing to lose.
             setChanged(false)
             confirmed.current = ''
@@ -639,6 +662,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         } catch (err) {
             // Above the buttons, where it stays to be read, not in a toast that left.
             setHandoff(null)
+            setSuspended(null)
             setFormError(err instanceof Error && err.message ? err.message : t('error_generic'))
             setSaving(false)
             return null
@@ -821,6 +845,19 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     leaders={leaders}
                     onCancel={() => setHandoff(null)}
                     onConfirm={reassignTo => executeSubmit(reassignTo)}
+                />
+            )}
+            {/* Whether the days they were suspended come out of their pay,
+                asked as it's lifted; open until the save with the answer settles. */}
+            {suspended && (
+                <SuspensionPayDialog
+                    name={name}
+                    asked={suspended}
+                    onCancel={() => setSuspended(null)}
+                    onConfirm={answer => {
+                        answers.current.suspensionPay = answer
+                        return executeSubmit(answers.current.reassignTo)
+                    }}
                 />
             )}
             <ConfirmPasswordDialog open={confirming === 'UPDATE'} onCancel={() => setConfirming(null)} onConfirm={confirmAndSave} />

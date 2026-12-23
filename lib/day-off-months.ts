@@ -49,7 +49,7 @@ export function splitDays(amount: number, weights: readonly number[]): number[] 
 
 /**
  * How much of a month's deduction for leave is for the dates kept, of the
- * dates it's for (LATER_CHANGES_PLAN.md §7.69), counted by its work days. In
+ * dates it's for (LATER_CHANGES_PLAN.md §7.70), counted by its work days. In
  * halves where the amount is, as `splitDays`. Each date always has the same
  * part, so what one settlement took and what a payslip takes after it add up
  * to the amount, however the dates are divided between them.

@@ -324,7 +324,7 @@ const onPayslip = async (year: number, month: number) => {
     return register.entries.flatMap((e: Row) => e.lines).filter((l: Row) => l.source === "DAY_OFF").map((l: Row) => ({ days: l.amountMinor / 10_000, leave: l.leave }))
 }
 
-describe("a contract that ends during leave (LATER_CHANGES_PLAN.md §7.69)", () => {
+describe("a contract that ends during leave (LATER_CHANGES_PLAN.md §7.70)", () => {
     // 20 to 31 December: eleven work days, the 25th a Friday.
     const LEAVE = leaveOf("2026-12-20", "2026-12-31")
     beforeEach(() => { tables.dayOffRequest = [LEAVE]; deducted(2026, 12, 11) })

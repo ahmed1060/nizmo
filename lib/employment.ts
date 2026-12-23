@@ -388,7 +388,7 @@ export type SettlementAdjustmentInput = {
     leave?: LeaveSpan
     /**
      * What the month's payslip takes of it, where that isn't `days`: leave
-     * that goes on after the last working day, which it had in full (§7.69).
+     * that goes on after the last working day, which it had in full (§7.70).
      */
     payslipDays?: number
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })

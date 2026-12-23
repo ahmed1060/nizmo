@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { UserRole, UserStatus, type Prisma } from "@prisma/client"
 import { ApiResponse } from "@/lib/api-response"
 import { teamRefusalResponse } from "@/lib/team-handoff-response"
+import { suspensionRefusal } from "@/lib/suspension-response"
 import { newUserSchema, updateUserSchema } from "@/lib/validations/user.schema"
 import { ContractStartService } from "@/lib/services/contract-start.service"
 import { OwnerService } from "@/lib/services/owner.service"
@@ -423,6 +424,9 @@ export const PUT = withStandardHandler(async (req, session, json) => {
         if (error.message === 'TARGET_EXCEEDS_YOURS') return ApiResponse.forbidden("This person's role holds access yours doesn't, so only someone who could give it may change their password or email")
         const refusedRole = assignmentRefusal(error)
         if (refusedRole) return refusedRole
+        // A suspension lifted: whether its days come out of pay is asked (LATER_CHANGES_PLAN.md §7.69).
+        const suspension = suspensionRefusal(error)
+        if (suspension) return suspension
         // Team refusals, including the hand-off question, in the one shape
         // every route that can take a leader away answers with.
         const teamRefusal = teamRefusalResponse(error)

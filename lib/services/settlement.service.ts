@@ -370,9 +370,11 @@ export class SettlementService {
      * The month's bonuses and deductions, as its payslip reads them
      * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
      *
-     * And of leave taken out of a later month's salary, the days up to their
-     * last working day (§7.68): a day after the leaving month's payroll
-     * closed is the next month's, which has no payslip for them.
+     * Leave taken out of salary is only its days up to their last working day
+     * (§7.70), a later month's too (§7.68): a day after the leaving month's
+     * payroll closed is the next month's, which has no payslip for them.
+     *
+     * A day of leave that a suspension took out of pay isn't taken again (§7.69).
      */
     private static async adjustmentsFor(userId: string, year: number, month: number, endsAt: Date, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
         const rows = await db.salaryAdjustment.findMany({
@@ -386,7 +388,6 @@ export class SettlementService {
             const reason = withoutRequestId(a.reason)
             if (a.unit === "EGP") return { type, reason, fixedMinor: toMinor(a.amount.toString()) }
             if (a.source !== "DAY_OFF") return { type, reason, days: Number(a.amount) }
-            // Only its days up to the last one worked (LATER_CHANGES_PLAN.md §7.69).
             const row = { sourceId: a.sourceId, year, month, amount: Number(a.amount) }
             const { days, leave } = taken(row, endsAt)
             const payslipDays = taken(row).days

@@ -50,7 +50,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
 
     // Which days each deduction for leave is for: said on its line, never its request's id (LATER_CHANGES_PLAN.md §7.68).
     const { month, year } = payslip.payrollRun
-    // As it was approved: a contract ended since doesn't change what it says (§7.69).
+    // As it was approved: a contract ended since doesn't change what it says (§7.70).
     const leaveOf = await leaveTaken(prisma, leaveRefs(payslip.lines), payslip.payrollRun.approvedAt)
 
     return ApiResponse.success({
