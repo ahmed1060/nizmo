@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.68 and §7.69, built and waiting for the owner's word to merge.
+being built, and §7.69, built and waiting for the owner's word to merge.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5201,7 +5201,7 @@ the item's own back link, which went to the list as it opens.
 
 No migration and no new permission.
 
-### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Decided on 23 December, built, #590)
+### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Done, #590, merged on 23 December)
 
 Asked for by the owner on a call on 23 December: leave taken out of salary was
 deducted whole from the month it was approved in, though some of its days were
@@ -6729,7 +6729,7 @@ No migration and no new permission: the decision's column was there
   months its days fall in, and the payslip lines Nizmo names itself are in
   the page's language, leave with its days in place of its request's id. No
   migration.
-- **2026-12-23:** §7.69 added and built (#591), at the owner's word: lifting a
-  suspension asks whether its days are deducted from the salary or paid, and
-  payroll follows it. A day that's also leave taken out of salary comes out
-  once. No migration.
+- **2026-12-23:** #590 merged, on the owner's word. §7.69 added and built
+  (#591), at the owner's word: lifting a suspension asks whether its days are
+  deducted from the salary or paid, and payroll follows it. A day that's also
+  leave taken out of salary comes out once. No migration.

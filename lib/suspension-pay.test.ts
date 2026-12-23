@@ -277,6 +277,29 @@ describe("leave taken out of salary in a deducted suspension", () => {
         expect(await net()).toEqual([["SALARY", 2200], ["SALARY", 400], ["DAY_OFF", 400]])
     })
 
+    it("comes out once in each month of leave deducted by its months", async () => {
+        tables.company[0] = { ...tables.company[0], payrollDay: 1, paydayLastDay: false, paydayNextMonth: true, paydayMove: "BEFORE", payrollCloseDay: null, debtRecoveryPercent: 100, attendancePayrollFrom: null }
+        Object.assign(tables.user[0], { firstName: "Nour", lastName: "One", salary: 3100 })
+        tables.salaryChange = [{ id: "sc1", userId: "e1", monthlyAmount: 3100, effectiveFrom: new Date("2020-01-01T00:00:00Z"), createdAt: new Date(1), reason: null }]
+        // The 29th to the 31st in December, and the 2nd to the 7th in January: both Fridays aren't counted.
+        tables.dayOffRequest = [{ id: "r1", userId: "e1", date: new Date("2026-12-29T00:00:00Z"), endDate: new Date("2027-01-08T00:00:00Z"), user: { companyId: "c1" } }]
+        const part = { userId: "e1", source: "DAY_OFF", sourceId: "r1", type: "DEDUCTION", unit: "DAYS", status: "ACTIVE", reason: "Day off deduction", createdAt: new Date(2) }
+        tables.salaryAdjustment = [{ ...part, id: "a1", year: 2026, month: 12, amount: 3 }, { ...part, id: "a2", year: 2027, month: 1, amount: 6 }]
+        const { PayrollRunService } = await import("./services/payroll-run.service")
+        const net = async (year: number, m: number) => {
+            const { register, refused } = await PayrollRunService.compute("c1", year, m)
+            expect(refused).toEqual([])
+            return register.entries[0].lines.map(l => [l.source, l.amountMinor / 100])
+        }
+        at("2027-01-05T10:00:00")
+        expect(await net(2026, 12)).toEqual([["SALARY", 3100], ["DAY_OFF", 300]])
+        expect(await net(2027, 1)).toEqual([["SALARY", 3100], ["DAY_OFF", 600]])
+        // The suspension takes the 23rd to the 4th, so the leave is left the 5th to the 7th.
+        await lift({ deduct: true, days: 9 + 4 })
+        expect(await net(2026, 12)).toEqual([["SALARY", 2200]])
+        expect(await net(2027, 1)).toEqual([["SALARY", 2700], ["DAY_OFF", 300]])
+    })
+
     it("on the payslip and in a final settlement alike", () => {
         for (const file of ["payroll-run", "settlement"]) {
             const service = readFileSync(`lib/services/${file}.service.ts`, "utf8")
