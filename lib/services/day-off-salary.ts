@@ -2,11 +2,12 @@ import type { Prisma } from "@prisma/client"
 import type { prisma } from "@/lib/prisma"
 import { MAX_DAYS } from "@/lib/adjustment-form"
 import { allDates } from "@/lib/day-off-range"
-import { countedDates, datesByDeduction, splitByMonth, splitDays, type LeaveSpan } from "@/lib/day-off-months"
+import { countedDates, datesByDeduction, daysOn, splitByMonth, type LeaveSpan } from "@/lib/day-off-months"
+import { employedDateReader, type EmploymentEventRow, type EmploymentEventType } from "@/lib/employment"
 import { monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { DAY_OFF_LINE_LABEL } from "@/lib/payslip-line-label"
+import { deductedDateReader } from "@/lib/suspension-pay"
 import { calendarDateStr } from "@/lib/time"
-import { addDays } from "@/lib/attendance/calendar"
 import { lockMonths, reachOf } from "./attendance-lock"
 import { filterTimeZone } from "./filter-zone"
 
@@ -79,13 +80,18 @@ async function lockAndReadOpen(tx: Tx, companyId: string | null, dates: readonly
     return open
 }
 
-/** The final settlements someone has had, each by its last working day in its company's zone, and when it was made. */
-async function settlementsOf(db: Tx | typeof prisma, userId: string): Promise<{ lastDay: string; madeAt: Date }[]> {
-    const rows = await db.finalSettlement.findMany({ where: { userId }, select: { companyId: true, lastWorkingDay: true, createdAt: true } })
-    return Promise.all(rows.map(async s => ({
-        lastDay: calendarDateStr(s.lastWorkingDay, await filterTimeZone(s.companyId, db)),
-        madeAt: s.createdAt,
-    })))
+type Settled = { lastDay: string; month: string; madeAt: Date }
+
+/** The final settlements people have had, by person: the last working day of each in its company's zone, its month, and when it was made. */
+async function settlementsOf(db: Tx | typeof prisma, userIds: readonly string[], asOf?: Date | null): Promise<Map<string, Settled[]>> {
+    const rows = await db.finalSettlement.findMany({ where: { userId: { in: [...userIds] } }, select: { userId: true, companyId: true, lastWorkingDay: true, createdAt: true } })
+    const out = new Map<string, Settled[]>()
+    for (const s of rows) {
+        if (asOf && s.createdAt > asOf) continue
+        const lastDay = calendarDateStr(s.lastWorkingDay, await filterTimeZone(s.companyId, db))
+        out.set(s.userId, [...out.get(s.userId) ?? [], { lastDay, month: lastDay.slice(0, 7), madeAt: s.createdAt }])
+    }
+    return out
 }
 
 const checkDays = (days: number, least: number) => {
@@ -118,12 +124,11 @@ export async function deductLeave(tx: Tx, leave: Leave, days: number): Promise<v
 
 /**
  * Changes the days leave took out of salary to a new total, shared over its
- * months again. What an approved month deducted stays, and so does what a
- * final settlement took in the leaving month, though its payroll may still be
- * open: shared again, someone taken back on would have it deducted twice
- * (Codex review on PR 590). The difference is the other months', and fewer
- * days than that is refused. A month's part undone by hand on the Salary tab
- * stays undone; all of it undone, there's nothing to change.
+ * months again. What an approved month deducted stays, so the difference is
+ * the open months', and fewer days than that is refused. A month's part
+ * undone by hand on the Salary tab stays undone; all of it undone, there's
+ * nothing to change. Leave a final settlement took some of is refused: what
+ * it took is on its statement, by the days as they were.
  */
 export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): Promise<void> {
     checkDays(days, 0)
@@ -141,12 +146,9 @@ export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): 
     })
     const active = rows.filter(r => r.status === "ACTIVE")
     if (active.length === 0) return
-    // A settlement takes its leaving month's, and moves there what it took of later ones: any made by then,
-    // and any of leave begun by the last working day.
-    const settlements = await settlementsOf(tx, leave.userId)
-    const inSettlement = (r: (typeof rows)[number]) => settlements.some(s =>
-        keyOf(r) === s.lastDay.slice(0, 7) && (r.createdAt <= s.madeAt || dates[0] <= s.lastDay))
-    const closed = active.filter(r => (open && keyOf(r) < open) || inSettlement(r))
+    const settlements = (await settlementsOf(tx, [leave.userId])).get(leave.userId) ?? []
+    if (settlements.some(s => iso(leave.date) <= s.lastDay && active.some(r => r.createdAt <= s.madeAt))) throw new Error("LEAVE_SETTLED")
+    const closed = active.filter(r => open && keyOf(r) < open)
     const live = active.filter(r => !closed.includes(r))
     const undone = rows.filter(r => r.status !== "ACTIVE")
     const sum = (list: typeof rows) => list.reduce((total, r) => total + Number(r.amount), 0)
@@ -155,16 +157,12 @@ export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): 
     if (days < taken) throw new Error("MONTH_CLOSED")
     const rest = Math.max(0, round(days - taken - sum(undone)))
 
-    // The days still to share: not those of a month that's settled, by its approved payroll or by hand, nor
-    // those up to the last working day of a settlement that took its part.
+    // The days still to share: not those of a month that's settled, by its approved payroll or by hand.
     const liveIn = new Set(live.map(keyOf))
     const settled = new Set([...closed, ...undone].map(keyOf).filter(m => !liveIn.has(m)))
     const deductedIn = (d: string) => (open && monthOf(d) < open ? open : monthOf(d))
-    const taker = settlements.filter(s => closed.some(r => keyOf(r) === s.lastDay.slice(0, 7))).map(s => s.lastDay).sort().pop()
-    const toShare = dates.filter(d => !settled.has(monthOf(d)) && !settled.has(deductedIn(d)) && !(taker && d <= taker))
-    // With none of them left, the first month that can still take any.
-    const next = taker ? keyOf(nextMonth(Number(taker.slice(0, 4)), Number(taker.slice(5, 7)))) : null
-    const fallback = live.length > 0 ? keyOf(live[0]) : [open, next].filter((m): m is string => !!m).sort().pop()!
+    const toShare = dates.filter(d => !settled.has(monthOf(d)) && !settled.has(deductedIn(d)))
+    const fallback = live.length > 0 ? keyOf(live[0]) : open!
     const shares = toShare.length > 0 ? splitByMonth(rest, toShare, deductedIn) : [{ month: fallback, days: rest }]
     const wanted = new Map(shares.map(s => [s.month, s.days]))
 
@@ -189,23 +187,16 @@ export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): 
 export const leaveRefs = (rows: readonly { source: string; sourceId?: string | null }[]): string[] =>
     [...new Set(rows.filter(r => r.source === "DAY_OFF" && r.sourceId).map(r => r.sourceId!))]
 
-/** Which days of its leave a month's deduction is for, by the request it came from; null where that's gone. */
-export type LeaveSpanReader = (requestId: string | null | undefined, year: number, month: number) => LeaveSpan | null
-
-/**
- * Reads which days of leave each month's deduction is for, so a payslip line
- * says them in place of the request's id. Asks nothing where there's none.
- */
-export async function leaveSpans(db: Tx | typeof prisma, requestIds: readonly string[]): Promise<LeaveSpanReader> {
-    if (requestIds.length === 0) return () => null
+/** The leave requests asked for, and which of its days each month's deduction is for. */
+async function readLeave(db: Tx | typeof prisma, requestIds: readonly string[]) {
     const [requests, rows] = await Promise.all([
         db.dayOffRequest.findMany({
             where: { id: { in: [...requestIds] } },
-            select: { id: true, date: true, endDate: true, user: { select: { companyId: true } } },
+            select: { id: true, userId: true, date: true, endDate: true, user: { select: { companyId: true } } },
         }),
         db.salaryAdjustment.findMany({
             where: { source: "DAY_OFF", sourceId: { in: [...requestIds] } },
-            select: { sourceId: true, year: true, month: true },
+            select: { sourceId: true, year: true, month: true, createdAt: true },
         }),
     ])
     const daysOf = new Map(requests.map(r => [r.id, allDates(iso(r.date), r.endDate ? iso(r.endDate) : null)]))
@@ -214,75 +205,109 @@ export async function leaveSpans(db: Tx | typeof prisma, requestIds: readonly st
         const dates = [...new Set(requests.filter(r => r.user.companyId === companyId).flatMap(r => daysOf.get(r.id)!))]
         readers.set(companyId, await monthReader(db, companyId, dates))
     }
-    const spans = new Map<string, LeaveSpan>()
+    const datesOf = new Map<string, string[]>()
     for (const r of requests) {
         const deductedIn = rows.filter(a => a.sourceId === r.id).map(keyOf)
         for (const [month, days] of datesByDeduction(daysOf.get(r.id)!, readers.get(r.user.companyId)!, deductedIn)) {
             // Days added after its months were approved are deducted in a later one, with no day of its own: for all of it.
-            const its = days.length > 0 ? days : daysOf.get(r.id)!
-            spans.set(`${r.id}:${month}`, { from: its[0], to: its[its.length - 1] })
+            datesOf.set(`${r.id}:${month}`, days.length > 0 ? days : daysOf.get(r.id)!)
         }
     }
-    return (requestId, year, month) => (requestId ? spans.get(`${requestId}:${monthKeyOf(year, month)}`) ?? null : null)
+    return { requests: new Map(requests.map(r => [r.id, r])), rows, datesOf }
 }
 
-/** A later month's leave deduction, and the part of it for days up to the last working day. */
-type DeductedLater = { days: number; leave: LeaveSpan; row: { id: string; sourceId: string; year: number; month: number; amount: number } }
+const spanOf = (dates: readonly string[]): LeaveSpan | null => (dates.length > 0 ? { from: dates[0], to: dates[dates.length - 1] } : null)
+
+/** Which days of its leave a month's deduction is for, by the request it came from; null where that's gone. */
+export type LeaveSpanReader = (requestId: string | null | undefined, year: number, month: number) => LeaveSpan | null
+
+/**
+ * Reads which days of leave each month's deduction is for, so the Salary tab
+ * says them in place of the request's id. Asks nothing where there's none.
+ */
+export async function leaveSpans(db: Tx | typeof prisma, requestIds: readonly string[]): Promise<LeaveSpanReader> {
+    if (requestIds.length === 0) return () => null
+    const { datesOf } = await readLeave(db, requestIds)
+    return (requestId, year, month) => spanOf((requestId && datesOf.get(`${requestId}:${monthKeyOf(year, month)}`)) || [])
+}
+
+/** A deduction for leave, and how many of its days are really taken, with which they are. */
+type LeaveRow = { sourceId?: string | null; year: number; month: number; amount: number }
+export type LeaveTakenReader = (row: LeaveRow, endsAt?: Date) => { days: number; leave: LeaveSpan | null }
+
+/**
+ * Reads how much of each deduction for leave its month takes
+ * (LATER_CHANGES_PLAN.md §7.70): only its days while they're employed, as the
+ * salary pays only those. A contract that ends during leave leaves out the
+ * days after it, and someone taken back on has them from the day they're
+ * back. Nor the days a final settlement already took from a month after its
+ * own, or a suspension took out of pay (§7.69), or they'd be taken twice.
+ *
+ * The deduction itself stays as it was approved, so nothing has to be put
+ * back when someone's taken back on. `endsAt` is a contract's end not
+ * recorded yet, which a settlement is worked out for; `asOf` reads it as it
+ * was then, for a payslip already approved.
+ */
+export async function leaveTaken(db: Tx | typeof prisma, requestIds: readonly string[], asOf?: Date | null): Promise<LeaveTakenReader> {
+    if (requestIds.length === 0) return row => ({ days: row.amount, leave: null })
+    const { requests, rows, datesOf } = await readLeave(db, requestIds)
+    const userIds = [...new Set([...requests.values()].map(r => r.userId))]
+    const [events, settlements] = await Promise.all([
+        db.employmentEvent.findMany({ where: { userId: { in: userIds } }, select: { userId: true, type: true, effectiveFrom: true, deductSuspension: true, createdAt: true } }),
+        settlementsOf(db, userIds, asOf),
+    ])
+    const zones = new Map<string | null, string>()
+    for (const companyId of new Set([...requests.values()].map(r => r.user.companyId))) zones.set(companyId, await filterTimeZone(companyId, db))
+
+    return (row, endsAt) => {
+        const month = keyOf(row)
+        const request = row.sourceId ? requests.get(row.sourceId) : undefined
+        const dates = request && datesOf.get(`${request.id}:${month}`)
+        if (!request || !dates) return { days: row.amount, leave: null }
+
+        const theirs: EmploymentEventRow[] = events
+            .filter(e => e.userId === request.userId && !(asOf && e.createdAt > asOf))
+            .map(e => ({ type: e.type as EmploymentEventType, effectiveFrom: e.effectiveFrom, deductSuspension: e.deductSuspension, createdAt: e.createdAt }))
+        // Dated to win any tie, as the settlement's own calculation dates it (previewSettlement).
+        if (endsAt) theirs.push({ type: "CONTRACT_ENDED", effectiveFrom: endsAt, createdAt: new Date(8.64e15) })
+        const zone = zones.get(request.user.companyId)!
+        const employed = employedDateReader(theirs, zone)
+        // Nothing after the end it's worked out for, whatever is recorded later: an end dated back before someone
+        // was taken back on settles only the days before it.
+        const lastDay = endsAt && calendarDateStr(new Date(endsAt.getTime() - 1), zone)
+        // One approved after a settlement was made wasn't in it.
+        const madeAt = rows.filter(a => a.sourceId === request.id && keyOf(a) === month).map(a => a.createdAt).sort((a, b) => a.getTime() - b.getTime())[0]
+        const settledTo = (settlements.get(request.userId) ?? [])
+            .filter(s => s.month < month && (!madeAt || madeAt <= s.madeAt)).map(s => s.lastDay).sort().pop()
+        const suspended = deductedDateReader(theirs, zone)
+        const takes = (d: string) => employed(d) && !(lastDay && d > lastDay) && !(settledTo && d <= settledTo) && !suspended(d)
+        return { days: daysOn(row.amount, dates, takes), leave: spanOf(dates.filter(takes)) }
+    }
+}
 
 /**
  * Leave a final settlement takes from the months after the leaving one
- * (LATER_CHANGES_PLAN.md §7.68): of what's deducted there, the part for days
- * up to the last working day. A month someone has left by has no payslip to
- * take it. One a payslip already paid took stays as it was.
+ * (LATER_CHANGES_PLAN.md §7.68): the days up to the last working day of
+ * what's deducted there, as a month someone has left by has no payslip to
+ * take them. One a payslip already paid took stays as it was.
  */
-export async function leaveDeductedLater(db: Tx | typeof prisma, userId: string, year: number, month: number, lastDay: string): Promise<DeductedLater[]> {
+export async function leaveDeductedLater(db: Tx | typeof prisma, userId: string, year: number, month: number, endsAt: Date): Promise<{ days: number; leave: LeaveSpan }[]> {
     const later = await db.salaryAdjustment.findMany({
         where: { userId, source: "DAY_OFF", status: "ACTIVE", OR: [{ year: { gt: year } }, { year, month: { gt: month } }] },
         orderBy: [{ year: "asc" }, { month: "asc" }, { createdAt: "asc" }],
-        select: { id: true, source: true, sourceId: true, year: true, month: true, amount: true },
+        select: { source: true, sourceId: true, year: true, month: true, amount: true },
     })
     if (later.length === 0) return []
     const paid = new Set((await db.payslip.findMany({
         where: { userId, excluded: false, payrollRun: { status: { in: ["APPROVED", "PAID"] }, OR: later.map(r => periodOf(keyOf(r))) } },
         select: { payrollRun: { select: { year: true, month: true } } },
     })).map(p => keyOf(p.payrollRun)))
-    const spanOf = await leaveSpans(db, leaveRefs(later))
-    // Taken back on and leaving again: the days up to the last time were that settlement's.
-    const before = (await settlementsOf(db, userId)).map(s => s.lastDay).filter(d => d < lastDay).sort().pop()
-    const out: DeductedLater[] = []
-    for (const { id, sourceId, amount, ...period } of later) {
-        const leave = spanOf(sourceId, period.year, period.month)
-        if (!sourceId || !leave || paid.has(keyOf(period)) || leave.from > lastDay) continue
-        const from = before && leave.from <= before && leave.to > before ? addDays(before, 1) : leave.from
-        const dates = countedDates(from, leave.to)
-        const [days] = splitDays(Number(amount), [dates.filter(d => d <= lastDay).length, dates.filter(d => d > lastDay).length])
-        if (days > 0) out.push({
-            days, leave: { from, to: leave.to < lastDay ? leave.to : lastDay },
-            row: { id, sourceId, year: period.year, month: period.month, amount: Number(amount) },
-        })
+    const taken = await leaveTaken(db, leaveRefs(later))
+    const out: { days: number; leave: LeaveSpan }[] = []
+    for (const row of later) {
+        if (paid.has(keyOf(row))) continue
+        const { days, leave } = taken({ ...row, amount: Number(row.amount) }, endsAt)
+        if (leave && days > 0) out.push({ days, leave })
     }
     return out
-}
-
-/**
- * Moves what a final settlement took of a later month's leave to the leaving
- * month, which it's deducted in now: left where it was, someone taken back on
- * in that month would have it deducted again (Codex review on PR 590).
- */
-export async function moveLeaveDeductedLater(tx: Tx, companyId: string, userId: string, year: number, month: number, lastDay: string): Promise<void> {
-    const months = (await leaveDeductedLater(tx, userId, year, month, lastDay)).map(t => keyOf(t.row))
-    if (months.length === 0) return
-    await lockMonths(tx, companyId, months)
-    for (const { row, days } of await leaveDeductedLater(tx, userId, year, month, lastDay)) {
-        const rest = round(row.amount - days)
-        if (rest > 0) {
-            await tx.salaryRecord.updateMany({ where: { userId, year: row.year, month: row.month }, data: { deductions: { increment: -days } } })
-            await tx.salaryAdjustment.update({ where: { id: row.id }, data: { amount: rest } })
-            await deduct(tx, { id: row.sourceId, userId }, monthKeyOf(year, month), days)
-            continue
-        }
-        // All of it: the same row, in the month it's taken in.
-        const { SalaryService } = await import("./salary.service")
-        await SalaryService.moveDeduction({ id: row.id, userId, days, from: row, to: { year, month } }, tx)
-    }
 }

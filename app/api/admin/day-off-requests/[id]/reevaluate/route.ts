@@ -20,6 +20,7 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         }
         // Days taken out of salary: fewer than an approved month already deducted, or not a number of days.
         if (error.message === 'MONTH_CLOSED') return ApiResponse.badRequest("This payroll month has already been approved")
+        if (error.message === 'LEAVE_SETTLED') return ApiResponse.badRequest("A final settlement has already taken this leave")
         if (error.message === 'INVALID_ADJUSTMENT_AMOUNT') return ApiResponse.badRequest("Invalid number of days")
         throw error
     }

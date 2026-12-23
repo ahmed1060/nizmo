@@ -3,7 +3,7 @@ import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { managesCompany } from "@/lib/payroll-scope"
 import { withoutRequestId } from "@/lib/payslip-line-label"
-import { leaveRefs, leaveSpans } from "@/lib/services/day-off-salary"
+import { leaveRefs, leaveTaken } from "@/lib/services/day-off-salary"
 
 /**
  * One payslip, as the document needs it.
@@ -25,7 +25,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
             user: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, email: true, companyId: true } },
             payrollRun: {
                 select: {
-                    month: true, year: true, status: true, payrollDay: true, paidAt: true,
+                    month: true, year: true, status: true, payrollDay: true, paidAt: true, approvedAt: true,
                     // Which days its attendance counts (LATER_CHANGES_PLAN.md §7.10, PR 430).
                     attendanceIncluded: true, periodStart: true, periodEnd: true,
                     company: { select: { id: true, name: true, nameAr: true, logoUrl: true, payslipsVisible: true } },
@@ -50,7 +50,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
 
     // Which days each deduction for leave is for: said on its line, never its request's id (LATER_CHANGES_PLAN.md §7.68).
     const { month, year } = payslip.payrollRun
-    const leaveOf = await leaveSpans(prisma, leaveRefs(payslip.lines))
+    // As it was approved: a contract ended since doesn't change what it says (§7.70).
+    const leaveOf = await leaveTaken(prisma, leaveRefs(payslip.lines), payslip.payrollRun.approvedAt)
 
     return ApiResponse.success({
         id: payslip.id,
@@ -87,7 +88,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
             sourceId: l.sourceId,
             amount: Number(l.amount),
             adjustmentDays: l.adjustmentDays == null ? null : Number(l.adjustmentDays),
-            leave: l.source === "DAY_OFF" ? leaveOf(l.sourceId, year, month) : null,
+            leave: l.source === "DAY_OFF" ? leaveOf({ sourceId: l.sourceId, year, month, amount: 0 }).leave : null,
         })),
     })
 })

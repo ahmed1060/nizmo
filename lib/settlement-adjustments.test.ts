@@ -54,6 +54,24 @@ describe("a final settlement's bonuses and deductions", () => {
         expect(p.direction).toBe("SETTLED")
     })
 
+    it("gives back what a paid payslip took for leave after the last working day (§7.70)", () => {
+        // Leave from the 18th to the 31st, twelve work days, all on October's paid payslip: 9,300.00 less 3,600.00.
+        const LEAVE = { type: "DEDUCTION" as const, reason: "Day off deduction", days: 3, payslipDays: 12 }
+        const p = settle(20, { paidMinor: toMinor(5700), adjustments: [LEAVE] })
+        // Twenty days less three are 5,100.00, and 5,700.00 was paid.
+        expect(formatMinor(p.netMinor)).toBe("-600.00")
+        // Ended at the leave's own end, nothing is left to settle.
+        expect(formatMinor(settle(31, { paidMinor: toMinor(5700), adjustments: [{ ...LEAVE, days: 12 }] }).netMinor)).toBe("0.00")
+    })
+
+    it("gives back a debt that payslip's whole deduction made, not only the days still taken (§7.70)", () => {
+        // Forty days deducted from 31: nothing paid, and nine days, 2,700.00, carried as a debt that stands.
+        const p = settle(20, { paidMinor: 0, carriedMinor: toMinor(2700), adjustments: [{ type: "DEDUCTION", reason: "Day off deduction", days: 2, payslipDays: 40 }] })
+        // Twenty days less two, and the debt given back: with it taken again, the 5,400.00 worked for.
+        expect(formatMinor(p.carriedMinor)).toBe("2700.00")
+        expect(formatMinor(p.netMinor)).toBe("8100.00")
+    })
+
     it("takes a deduction larger than the pay, so the person owes it", () => {
         const p = settle(1, { adjustments: [{ type: "DEDUCTION", reason: null, days: 5 }] })
         expect(formatMinor(p.netMinor)).toBe("-1200.00")

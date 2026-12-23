@@ -1,6 +1,4 @@
 import { suspensionsIn, suspensionSpans, type DayRange, type EmploymentEventRow } from "./employment"
-import { allDates } from "./day-off-range"
-import { countedDates, splitDays, type LeaveSpan } from "./day-off-months"
 import { monthKeyOf, nextMonth } from "./payroll-period"
 import { calendarDateStr, calendarMonth, DEFAULT_TIME_ZONE, startOfMonthIn } from "./time"
 
@@ -132,7 +130,7 @@ export function suspendedMonth(
     }
 }
 
-/** Whether a date is a whole day of a suspension taken out of pay, by the rule payroll counts them by. */
+/** Whether a date is a whole day of a suspension taken out of pay, by the rule payroll counts them by. Leave taken out of salary leaves those days out (lib/services/day-off-salary.ts). */
 export function deductedDateReader(events: EmploymentEventRow[], timeZone: string = DEFAULT_TIME_ZONE): (date: string) => boolean {
     const byMonth = new Map<string, Set<number>>()
     const none = !suspensionSpans(events).some(s => s.deduct === true || s.decisions?.some(d => d.deduct))
@@ -149,21 +147,6 @@ export function deductedDateReader(events: EmploymentEventRow[], timeZone: strin
         }
         return days.has(Number(date.slice(8, 10)))
     }
-}
-
-/**
- * Leave taken out of salary, without its days that a suspension already took
- * out of pay: each day comes out once. What's left of the days deducted is
- * shared by its work days, as they're shared over its months (§7.68), and
- * the days it says it's for are those left. Null where none is.
- */
-export function leaveApartFromSuspension(days: number, leave: LeaveSpan, deducted: (date: string) => boolean): { days: number; leave: LeaveSpan } | null {
-    if (!allDates(leave.from, leave.to).some(deducted)) return { days, leave }
-    const counted = countedDates(leave.from, leave.to)
-    const left = counted.filter(d => !deducted(d))
-    if (left.length === 0) return null
-    const [kept] = splitDays(days, [left.length, counted.length - left.length])
-    return kept > 0 ? { days: kept, leave: { from: left[0], to: left[left.length - 1] } } : null
 }
 
 /** The question in a refusal of lifting a suspension, or null where it's refused for something else. */

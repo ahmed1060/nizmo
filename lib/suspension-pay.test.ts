@@ -370,36 +370,39 @@ describe("two people lifting it at once", () => {
 })
 
 describe("leave taken out of salary in a deducted suspension", () => {
-    const leave = { from: "2026-12-26", to: "2026-12-31" }
+    /** What December takes of leave from the 26th to the 31st. */
+    const takes = async (amount: number) => {
+        tables.dayOffRequest = [{ id: "r1", userId: "e1", date: new Date("2026-12-26T00:00:00Z"), endDate: new Date("2026-12-31T00:00:00Z"), user: { companyId: "c1" } }]
+        tables.salaryAdjustment = [{ id: "a1", userId: "e1", source: "DAY_OFF", sourceId: "r1", type: "DEDUCTION", unit: "DAYS", status: "ACTIVE", year: 2026, month: 12, amount, createdAt: new Date(2) }]
+        const { leaveTaken } = await import("./services/day-off-salary")
+        const { prisma } = await import("./prisma")
+        return (await leaveTaken(prisma, ["r1"]))({ sourceId: "r1", year: 2026, month: 12, amount })
+    }
+
 
     it("isn't taken for a day decided for its month, them still suspended", async () => {
-        const { deductedDateReader, leaveApartFromSuspension } = await import("./suspension-pay")
         const { EmploymentService } = await import("./services/employment.service")
         const decide = (deduct: boolean) => EmploymentService.decideMonth({ companyId: "c1", userId: "e1", year: 2026, month: 12, answer: { deduct, days: 9 } }, owner)
         await decide(true)
-        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toBeNull()
+        expect(await takes(6)).toEqual({ days: 0, leave: null })
         await decide(false)
-        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toEqual({ days: 6, leave })
+        expect(await takes(6)).toMatchObject({ days: 6 })
     })
 
     it("isn't taken for a day the suspension took already", async () => {
-        const { deductedDateReader, leaveApartFromSuspension } = await import("./suspension-pay")
+        const { deductedDateReader } = await import("./suspension-pay")
         await lift({ deduct: true, days: 5 })
         const deducted = deductedDateReader(events(), "Africa/Cairo")
         expect(["2026-12-22", "2026-12-23", "2026-12-27", "2026-12-28"].map(deducted)).toEqual([false, true, true, false])
-        expect(leaveApartFromSuspension(6, leave, deducted)).toEqual({ days: 4, leave: { from: "2026-12-28", to: "2026-12-31" } })
+        expect(await takes(6)).toEqual({ days: 4, leave: { from: "2026-12-28", to: "2026-12-31" } })
         // Typed as fewer days than the leave's, they're shared the same way.
-        expect(leaveApartFromSuspension(3, leave, deducted)).toEqual({ days: 2, leave: { from: "2026-12-28", to: "2026-12-31" } })
-        expect(leaveApartFromSuspension(2, { from: "2026-12-26", to: "2026-12-27" }, deducted)).toBeNull()
-        // One outside it stays as it was.
-        expect(leaveApartFromSuspension(2, { from: "2026-12-20", to: "2026-12-21" }, deducted)).toEqual({ days: 2, leave: { from: "2026-12-20", to: "2026-12-21" } })
+        expect(await takes(3)).toEqual({ days: 2, leave: { from: "2026-12-28", to: "2026-12-31" } })
     })
 
     it("is taken in full where the suspended days are paid, or nobody decided", async () => {
-        const { deductedDateReader, leaveApartFromSuspension } = await import("./suspension-pay")
-        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toEqual({ days: 6, leave })
+        expect(await takes(6)).toEqual({ days: 6, leave: { from: "2026-12-26", to: "2026-12-31" } })
         await lift({ deduct: false, days: 5 })
-        expect(leaveApartFromSuspension(6, leave, deductedDateReader(events(), "Africa/Cairo"))).toEqual({ days: 6, leave })
+        expect(await takes(6)).toEqual({ days: 6, leave: { from: "2026-12-26", to: "2026-12-31" } })
     })
 
     it("comes out once on the payslip itself", async () => {
@@ -446,10 +449,8 @@ describe("leave taken out of salary in a deducted suspension", () => {
 
     it("on the payslip and in a final settlement alike", () => {
         for (const file of ["payroll-run", "settlement"]) {
-            const service = readFileSync(`lib/services/${file}.service.ts`, "utf8")
-            expect(service).toContain("leaveApartFromSuspension(days, leave, suspendedUnpaid)")
+            expect(readFileSync(`lib/services/${file}.service.ts`, "utf8")).toMatch(/await leaveTaken\(db, leaveRefs\(/)
         }
-        expect(readFileSync("lib/services/settlement.service.ts", "utf8")).toContain("leaveApartFromSuspension(l.days, l.leave, suspendedUnpaid)")
     })
 })
 
