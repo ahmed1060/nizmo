@@ -10,7 +10,7 @@ import type { LeaveSpan } from "@/lib/day-off-months"
 /** What leave taken out of salary is kept as, in English as every line is: which days are read from its request. */
 export const DAY_OFF_LINE_LABEL = "Day off deduction"
 
-/** A leave deduction's reason as it was kept before (LATER_CHANGES_PLAN.md §7.67), with its request's id, which means nothing to anyone. */
+/** A leave deduction's reason as it was kept before (LATER_CHANGES_PLAN.md §7.68), with its request's id, which means nothing to anyone. */
 const WITH_REQUEST_ID = /^Day off deduction for request #\S+$/
 
 /** A kept reason or label, a leave deduction's without its request's id. */
@@ -30,7 +30,7 @@ function leaveLabel(leave: LeaveSpan | null | undefined, t: Translate, locale: L
 
 /**
  * What Nizmo itself called a bonus or deduction (LATER_CHANGES_PLAN.md
- * §7.67), in the page's language, or null where a person wrote its reason,
+ * §7.68), in the page's language, or null where a person wrote its reason,
  * which stays as they wrote it: leave taken out of salary, a task's lateness
  * penalty, and one with no reason.
  */
@@ -53,7 +53,7 @@ export function adjustmentReason(adj: { reason?: string | null; leave?: LeaveSpa
  * What a payslip line is called, in the page's language, where Nizmo named
  * it: the salary, with its days for part of a month, leave taken out of it
  * with the days it's for, a debt paid back, and a bonus or deduction with no
- * reason written (§7.67); attendance's lines by their category, and income
+ * reason written (§7.68); attendance's lines by their category, and income
  * tax and social insurance (LATER_CHANGES_PLAN.md §7.12, PR 440), and a salary advance's
  * installment, its numbers in the page's digits (§7.5, step 4), or, settled
  * early by payroll, the installments from and to it took (step 5a, PR 454). Everything

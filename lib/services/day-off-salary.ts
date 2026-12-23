@@ -8,7 +8,7 @@ import { DAY_OFF_LINE_LABEL } from "@/lib/payslip-line-label"
 import { lockMonths, reachOf } from "./attendance-lock"
 
 /**
- * Leave taken out of salary (LATER_CHANGES_PLAN.md §7.67): each of its days
+ * Leave taken out of salary (LATER_CHANGES_PLAN.md §7.68): each of its days
  * comes out of the payroll month that counts it, whatever month it's
  * approved in, one adjustment for each month. A company's payroll can close
  * before the calendar month ends, so a day after the close is the next
@@ -27,7 +27,7 @@ type Leave = {
     userId: string
     date: Date | string
     endDate: Date | string | null
-    user: { companyId: string | null; salary: number | Prisma.Decimal | null }
+    user: { companyId: string | null }
 }
 
 const iso = (d: Date | string) => new Date(d).toISOString().slice(0, 10)
@@ -80,7 +80,8 @@ const checkDays = (days: number, least: number) => {
     if (!Number.isFinite(days) || days < least || days > MAX_DAYS) throw new Error("INVALID_ADJUSTMENT_AMOUNT")
 }
 
-async function deduct(tx: Tx, leave: Leave, month: string, days: number) {
+/** One month's part. Its salary is that month's own, from the salary history: one already changed for January is January's. */
+async function deduct(tx: Tx, leave: Pick<Leave, "id" | "userId">, month: string, days: number) {
     const { SalaryService } = await import("./salary.service")
     await SalaryService.applyAdjustment({
         userId: leave.userId,
@@ -89,7 +90,6 @@ async function deduct(tx: Tx, leave: Leave, month: string, days: number) {
         source: "DAY_OFF",
         sourceId: leave.id,
         reason: DAY_OFF_LINE_LABEL,
-        baseSalary: leave.user.salary || 0,
         ...periodOf(month),
     }, tx)
 }
@@ -195,24 +195,28 @@ export async function leaveSpans(db: Tx | typeof prisma, requestIds: readonly st
     for (const r of requests) {
         const deductedIn = rows.filter(a => a.sourceId === r.id).map(keyOf)
         for (const [month, days] of datesByDeduction(daysOf.get(r.id)!, readers.get(r.user.companyId)!, deductedIn)) {
-            if (days.length > 0) spans.set(`${r.id}:${month}`, { from: days[0], to: days[days.length - 1] })
+            // Days added after its months were approved are deducted in a later one, with no day of its own: for all of it.
+            const its = days.length > 0 ? days : daysOf.get(r.id)!
+            spans.set(`${r.id}:${month}`, { from: its[0], to: its[its.length - 1] })
         }
     }
     return (requestId, year, month) => (requestId ? spans.get(`${requestId}:${monthKeyOf(year, month)}`) ?? null : null)
 }
 
+/** A later month's leave deduction, and the part of it for days up to the last working day. */
+type DeductedLater = { days: number; leave: LeaveSpan; row: { id: string; sourceId: string; year: number; month: number; amount: number } }
+
 /**
  * Leave a final settlement takes from the months after the leaving one
- * (LATER_CHANGES_PLAN.md §7.67): of what's deducted there, the part for days
+ * (LATER_CHANGES_PLAN.md §7.68): of what's deducted there, the part for days
  * up to the last working day. A month someone has left by has no payslip to
  * take it. One a payslip already paid took stays as it was.
  */
-export async function leaveDeductedLater(db: Tx | typeof prisma, userId: string, year: number, month: number, lastDay: string): Promise<{ days: number; leave: LeaveSpan }[]> {
-    const leaving = monthKeyOf(year, month)
+export async function leaveDeductedLater(db: Tx | typeof prisma, userId: string, year: number, month: number, lastDay: string): Promise<DeductedLater[]> {
     const later = await db.salaryAdjustment.findMany({
         where: { userId, source: "DAY_OFF", status: "ACTIVE", OR: [{ year: { gt: year } }, { year, month: { gt: month } }] },
         orderBy: [{ year: "asc" }, { month: "asc" }, { createdAt: "asc" }],
-        select: { source: true, sourceId: true, year: true, month: true, amount: true },
+        select: { id: true, source: true, sourceId: true, year: true, month: true, amount: true },
     })
     if (later.length === 0) return []
     const paid = new Set((await db.payslip.findMany({
@@ -220,13 +224,42 @@ export async function leaveDeductedLater(db: Tx | typeof prisma, userId: string,
         select: { payrollRun: { select: { year: true, month: true } } },
     })).map(p => keyOf(p.payrollRun)))
     const spanOf = await leaveSpans(db, leaveRefs(later))
-    const out: { days: number; leave: LeaveSpan }[] = []
-    for (const row of later) {
-        const leave = spanOf(row.sourceId, row.year, row.month)
-        if (!leave || paid.has(keyOf(row)) || keyOf(row) <= leaving || leave.from > lastDay) continue
+    const out: DeductedLater[] = []
+    for (const { id, sourceId, amount, ...period } of later) {
+        const leave = spanOf(sourceId, period.year, period.month)
+        if (!sourceId || !leave || paid.has(keyOf(period)) || leave.from > lastDay) continue
         const dates = countedDates(leave.from, leave.to)
-        const [days] = splitDays(Number(row.amount), [dates.filter(d => d <= lastDay).length, dates.filter(d => d > lastDay).length])
-        if (days > 0) out.push({ days, leave: { from: leave.from, to: leave.to < lastDay ? leave.to : lastDay } })
+        const [days] = splitDays(Number(amount), [dates.filter(d => d <= lastDay).length, dates.filter(d => d > lastDay).length])
+        if (days > 0) out.push({
+            days, leave: { from: leave.from, to: leave.to < lastDay ? leave.to : lastDay },
+            row: { id, sourceId, year: period.year, month: period.month, amount: Number(amount) },
+        })
     }
     return out
+}
+
+/**
+ * Moves what a final settlement took of a later month's leave to the leaving
+ * month, which it's deducted in now: left where it was, someone taken back on
+ * in that month would have it deducted again (Codex review on PR 590).
+ */
+export async function moveLeaveDeductedLater(tx: Tx, companyId: string, userId: string, year: number, month: number, lastDay: string): Promise<void> {
+    const months = (await leaveDeductedLater(tx, userId, year, month, lastDay)).map(t => keyOf(t.row))
+    if (months.length === 0) return
+    await lockMonths(tx, companyId, months)
+    for (const { row, days } of await leaveDeductedLater(tx, userId, year, month, lastDay)) {
+        const rest = round(row.amount - days)
+        await tx.salaryRecord.updateMany({ where: { userId, year: row.year, month: row.month }, data: { deductions: { increment: -days } } })
+        if (rest > 0) {
+            await tx.salaryAdjustment.update({ where: { id: row.id }, data: { amount: rest } })
+            await deduct(tx, { id: row.sourceId, userId }, monthKeyOf(year, month), days)
+            continue
+        }
+        // All of it: the same row, in the month it's taken in.
+        const { SalaryService } = await import("./salary.service")
+        const person = await tx.user.findUnique({ where: { id: userId }, select: { salary: true } })
+        await SalaryService.ensureRecordExists(userId, month, year, Number(person?.salary ?? 0), tx)
+        await tx.salaryAdjustment.update({ where: { id: row.id }, data: { year, month } })
+        await tx.salaryRecord.updateMany({ where: { userId, year, month }, data: { deductions: { increment: days } } })
+    }
 }

@@ -40,7 +40,7 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
     const [removing, setRemoving] = useState<ClientPerson | null>(null)
     const [resetting, setResetting] = useState<ClientPerson | null>(null)
     const people = data?.data
-    const paged = usePaged(people?.people ?? [], CLIENT_PAGE_LIMIT)
+    const paged = usePaged(people?.people ?? [], CLIENT_PAGE_LIMIT, 'people.page')
     // Split from Manage who signs in (PR 381): inviting, and removing.
     const { can } = useCan()
     const may = { invite: can('client_accounts.invite'), remove: can('client_accounts.remove') }

@@ -9,7 +9,7 @@ import { en } from "./translations/en"
 
 /**
  * The payslip lines Nizmo names itself, in the page's language
- * (LATER_CHANGES_PLAN.md §7.67): they showed in English on Arabic pages, and
+ * (LATER_CHANGES_PLAN.md §7.68): they showed in English on Arabic pages, and
  * one for leave with its request's id. As they're kept, so one saved before
  * reads right too.
  */

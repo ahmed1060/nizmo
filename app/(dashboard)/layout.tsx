@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
+import ReturnPlaces from "@/components/ReturnPlaces"
 import UserHeartbeat from "@/components/UserHeartbeat"
 import { accountRefusal } from "@/lib/account-refusal"
 import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
@@ -106,6 +107,8 @@ export default async function DashboardLayout({
         <LiveUpdates scope={scopeId}>
         <DashboardShell user={user} showPoweredBy={showPoweredBy} poweredByName={poweredByName} showCompanySettings={showCompanySettings} cashAdvances={cashAdvances} owner={owner}>
             <UserHeartbeat />
+            {/* Which list each page was opened from, for its back link. */}
+            <ReturnPlaces />
             <DashboardErrorBoundary>
                 {/* While the frame waits, the page says it's loading as every
                     page does, in its language (DESIGN.md §5.5, Loading). */}

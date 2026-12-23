@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
+import { useAddressPage } from '@/components/filters/useAddressState'
 import { Icon } from './Icon'
 
 /**
@@ -42,10 +43,11 @@ export function pageOf<T>(rows: readonly T[], asked: number, limit: number): { s
 
 /**
  * Such a list a page at a time, as a client's sections are: the rows to
- * show, and what its Pager needs.
+ * show, and what its Pager needs. Its page is in the address under `key`,
+ * so coming back to the screen finds it as it was left.
  */
-export function usePaged<T>(rows: readonly T[], limit: number) {
-    const [asked, setPage] = useState(1)
+export function usePaged<T>(rows: readonly T[], limit: number, key: string) {
+    const [asked, setPage] = useAddressPage(key)
     return { ...pageOf(rows, asked, limit), setPage }
 }
 

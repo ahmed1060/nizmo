@@ -424,7 +424,7 @@ export const PUT = withStandardHandler(async (req, session, json) => {
         if (error.message === 'TARGET_EXCEEDS_YOURS') return ApiResponse.forbidden("This person's role holds access yours doesn't, so only someone who could give it may change their password or email")
         const refusedRole = assignmentRefusal(error)
         if (refusedRole) return refusedRole
-        // A suspension lifted: whether its days come out of pay is asked (LATER_CHANGES_PLAN.md §7.68).
+        // A suspension lifted: whether its days come out of pay is asked (LATER_CHANGES_PLAN.md §7.69).
         const suspension = suspensionRefusal(error)
         if (suspension) return suspension
         // Team refusals, including the hand-off question, in the one shape

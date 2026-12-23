@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-23",
+        prs: [589],
+        en: "Lists keep their place. The page, search, filters and order of the lists that load their own rows are now in the page's address, written without asking the server for the page again. The link above an item's title returns to the address it was opened from, kept in the browser for that tab only, and only ever to the list it names. Companies, All users, Owners and Super admins do it too. Picking another company still starts from the first page. No migration and no new permission.",
+        ar: "تحتفظ القوائم بموضعها. أصبحت الصفحة والبحث والتصفية والترتيب في القوائم التي تحمّل صفوفها بنفسها محفوظة في عنوان الصفحة، دون طلب الصفحة من الخادم مرة أخرى. ويعيد الرابط أعلى عنوان العنصر إلى العنوان الذي فُتح منه، ويُحفظ في المتصفح لهذا التبويب فقط، ولا يؤدي إلا إلى القائمة المذكورة فيه. ويشمل ذلك الشركات وكل المستخدمين والملاك والمسؤولين العامين. ويظل اختيار شركة أخرى يبدأ من الصفحة الأولى. لا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
         prs: [588],
         en: "Deleting before approval. Whoever added an expense or recorded a client expense deletes it with no permission. Someone else's, and a recurring fee that has added nothing yet, need the new permission Delete expenses and fees before approval (costs.delete_waiting, for the whole company), which no role holds until you give it. Its holder sees what waits for approval in the company on the Costs page, and can't approve it. Nobody deletes one that's decided. The audit log keeps the amount, name, details, date and whose it was. Permission list 36, no migration.",
         ar: "الحذف قبل الاعتماد. من أضاف مصروفًا أو سجّل مصروف عميل يحذفه دون صلاحية. أما ما أضافه غيره، والأتعاب المتكررة التي لم تُضف شيئًا بعد، فتتطلب الصلاحية الجديدة «حذف المصروفات والأتعاب قبل الاعتماد» (costs.delete_waiting، على مستوى الشركة)، ولا يحملها أي دور حتى تُمنح له. ويرى حاملها في صفحة التكاليف ما ينتظر الاعتماد في الشركة، ولا يمكنه اعتماده. ولا يُحذف ما بُتّ فيه. ويحتفظ سجل المراجعة بالمبلغ والاسم والتفاصيل والتاريخ وصاحب المصروف. قائمة الصلاحيات ٣٦، ولا ترحيل.",

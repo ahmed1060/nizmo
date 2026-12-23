@@ -33,6 +33,7 @@ import { earliestDeadline } from '@/lib/deadline'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
+import { useReturnPlace } from '@/lib/useReturnPlace'
 import { DownloadSimpleIcon, FileXlsIcon, IdentificationCardIcon, UploadSimpleIcon } from '@phosphor-icons/react/ssr'
 import { Button, ButtonLink, Card, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
 
@@ -95,6 +96,8 @@ export function TaskForm({ source, nested }: {
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
+    // The list as it was left, for Cancel.
+    const listHref = useReturnPlace('/dashboard/tasks')
     // The deadline floor offered to the picker, kept current while the form
     // stays open. See lib/useNow.ts.
     const now = useNow()
@@ -373,7 +376,7 @@ export function TaskForm({ source, nested }: {
                         </Button>
                         {nested ? <Button disabled={isSubmitting} onClick={nested.onClose}>{t('cancel')}</Button>
                             : source ? <ButtonLink href={taskRequestHref(source.id)}>{t('cancel')}</ButtonLink>
-                            : <ButtonLink href={'/dashboard/tasks'}>{t('cancel')}</ButtonLink>}
+                            : <ButtonLink href={listHref}>{t('cancel')}</ButtonLink>}
                     </div>
                 </form>
             </Card>

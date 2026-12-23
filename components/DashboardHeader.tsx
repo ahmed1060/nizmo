@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useId, Suspense, type RefObject } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { flushSync } from 'react-dom'
 import { signOut, useSession } from 'next-auth/react'
 import { ClockCounterClockwiseIcon, ListIcon, ShieldCheckIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react/ssr'
 import type { TranslationKey } from '@/lib/translations'
@@ -243,9 +244,15 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
     const handleSelectCompany = (val: string | null) => {
         // The address names the last company until the pick lands.
         companyLeftBehind.current = searchParams.get('companyId')
-        setSelectedCompanyId(val)
+        // Update ref to current URL value immediately.
+        // This prevents the sync useEffect from seeing the "old" URL and 
+        // overriding our new context selection before the router has finished updating the URL.
+        lastProcessedCompany.current = searchParams.get('company')
+        // Drawn before the address is made: a list that keeps its page and filters there goes back to
+        // its first page for the new company, and says so in the address this one is made from.
+        flushSync(() => setSelectedCompanyId(val))
 
-        const params = new URLSearchParams(searchParams ? searchParams.toString() : '')
+        const params = new URLSearchParams(window.location.search)
 
         if (val) {
             const selectedCompany = companies.find(c => c.id === val)
@@ -258,10 +265,6 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
             params.delete('companyId')
         }
 
-        // Update ref to current URL value immediately.
-        // This prevents the sync useEffect from seeing the "old" URL and 
-        // overriding our new context selection before the router has finished updating the URL.
-        lastProcessedCompany.current = searchParams.get('company')
         router.push(`${pathname}?${params.toString()}`)
         // setSelectedCompanyId has just rewritten the scope cookie, and the
         // dashboard layout reads that cookie on the server. Without this the

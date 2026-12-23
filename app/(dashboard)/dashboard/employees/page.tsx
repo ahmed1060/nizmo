@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import {
     ArrowCounterClockwiseIcon, ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
     LockIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, ShieldIcon, SortAscendingIcon, TrashIcon,
@@ -26,6 +25,8 @@ import { useFeatures } from '@/lib/features/useFeatures'
 import { countOf } from '@/lib/plural'
 import { STATUS_TONE, STATUS_WORD } from '@/lib/person-status'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import type { AppraisalScore } from '@/lib/appraisal'
 import type { TranslationKey } from '@/lib/translations'
 import { employeesListUrl, type EmployeesQuery } from './list-query'
@@ -109,17 +110,16 @@ export default function EmployeesPage() {
     // edit people, who are asked for them (LATER_CHANGES_PLAN.md §3.1, step 5, PR 405).
     const editsNames = can('employees.edit')
 
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const [page, setPage] = useAddressPage()
     const limit = 10
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [status, setStatus] = useState('')
-    const [role, setRole] = useState('')
-    const [team, setTeam] = useState('')
-    const [names, setNames] = useState<'' | 'missing'>('')
+    const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
+    const [status, setStatus] = useAddressState<string>('status', '')
+    const [role, setRole] = useAddressState<string>('role', '')
+    const [team, setTeam] = useAddressState<string>('team', '')
+    const [names, setNames] = useAddressState<'' | 'missing'>('names', '', raw => raw === 'missing')
     // Opened from Home's top performers with ?sort=performance_desc (§7.38): that order first.
-    const asked = useSearchParams().get('sort')
-    const [sortKey, setSortKey] = useState<SortKey>(asked && asked in SORTS ? asked as SortKey : 'name_asc')
+    const [sortKey, setSortKey] = useAddressState<SortKey>('sort', 'name_asc', raw => raw in SORTS)
 
     // Bulk team assignment. A Set rather than an array because the only two
     // operations are "is this one picked" and "toggle it".
@@ -127,19 +127,12 @@ export default function EmployeesPage() {
     const [bulkLeaderId, setBulkLeaderId] = useState('')
     const [bulkSaving, setBulkSaving] = useState(false)
     const [teamLeaders, setTeamLeaders] = useState<Leader[]>([])
-    // Whose suspension is being lifted, and what's asked about its days (§7.68).
+    // Whose suspension is being lifted, and what's asked about its days (§7.69).
     const [lifting, setLifting] = useState<{ emp: Employee; asked: SuspensionQuestion } | null>(null)
     const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null)
     // Resetting points can't be undone, so it asks first, as Delete does.
     const [resetConfirm, setResetConfirm] = useState<{ id: string; name: string } | null>(null)
     const [resettingPoints, setResettingPoints] = useState<string | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const sort = SORTS[sortKey]
     const listQuery: EmployeesQuery | null = viewer ? {
@@ -182,7 +175,7 @@ export default function EmployeesPage() {
     // Another company: its first page, without a team or picks from the last
     // one. Fewer pages, as when the last person on the last page is deleted:
     // the last page there is now. An empty page shows no pager to leave it by.
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setTeam(''); setPicked(new Set()) })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setTeam(''); setPicked(new Set()) })
     useAdjustOnChange([totalPages], () => setPage(p => pageInRange(p, totalPages)))
 
     useEffect(() => {
@@ -200,7 +193,7 @@ export default function EmployeesPage() {
     const filtersOn = [status, role, team, names].filter(Boolean).length + (sortKey === 'name_asc' ? 0 : 1)
 
     const resetFilters = () => {
-        setQuery(''); setSearch(''); setStatus(''); setRole(''); setTeam(''); setNames(''); setSortKey('name_asc'); setPage(1)
+        clearSearch(); setStatus(''); setRole(''); setTeam(''); setNames(''); setSortKey('name_asc'); setPage(1)
     }
     const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1) }
 
@@ -280,7 +273,7 @@ export default function EmployeesPage() {
     // is not switched back on from a list: it is reinstated from the profile
     // screen, deliberately, and that records why.
     // Reactivating asks whether the days come out of their pay, where the
-    // server says there are any (LATER_CHANGES_PLAN.md §7.68), and hands back
+    // server says there are any (LATER_CHANGES_PLAN.md §7.69), and hands back
     // what's wrong with an answer, for the dialog to say.
     const setSuspended = async (emp: Employee, suspend: boolean, suspensionPay?: SuspensionAnswer): Promise<string | null> => {
         try {

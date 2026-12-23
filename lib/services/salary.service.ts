@@ -243,7 +243,7 @@ export class SalaryService {
         }
 
         // A month can have its record before it comes: leave taken out of salary that runs into it is
-        // deducted there (LATER_CHANGES_PLAN.md §7.67). It isn't where the history has got to, so the walk
+        // deducted there (LATER_CHANGES_PLAN.md §7.68). It isn't where the history has got to, so the walk
         // starts from the latest month not made ahead, or the months before it would be left out.
         const indexOf = (r: { year: number; month: number }) => r.year * 12 + r.month
         const reached = existingRecords.filter(r => indexOf(r) <= currentYear * 12 + currentMonth)
@@ -516,7 +516,7 @@ export class SalaryService {
             where: { userId },
             orderBy: [{ year: 'desc' }, { month: 'desc' }, { createdAt: 'desc' }]
         })
-        // Leave taken out of salary says which days, never its request's id (LATER_CHANGES_PLAN.md §7.67).
+        // Leave taken out of salary says which days, never its request's id (LATER_CHANGES_PLAN.md §7.68).
         const { leaveSpans, leaveRefs } = await import("./day-off-salary")
         const spanOf = await leaveSpans(prisma, leaveRefs(adjustments))
         return adjustments.map(a => ({

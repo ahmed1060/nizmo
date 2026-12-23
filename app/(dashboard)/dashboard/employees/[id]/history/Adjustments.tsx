@@ -38,7 +38,7 @@ export type SalaryAdjustment = {
     year: number
     source: 'MANUAL' | 'TASK_PENALTY' | 'DAY_OFF' | 'SETTLEMENT'
     sourceId?: string | null
-    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.67). */
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan | null
     createdAt: string
 }
@@ -111,7 +111,7 @@ export function Adjustments({ userId, adjustments, loading, error, retrying, ret
     }, [scrollTo, shown])
 
     const source = (adj: SalaryAdjustment) => t(`adjustment_source_${adj.source}` as TranslationKey)
-    // Nizmo's own in the page's language, a person's as they wrote it (LATER_CHANGES_PLAN.md §7.67).
+    // Nizmo's own in the page's language, a person's as they wrote it (LATER_CHANGES_PLAN.md §7.68).
     const reason = (adj: SalaryAdjustment) => {
         const text = adjustmentReason(adj, t, locale)
         return text ? <bdi>{text}</bdi> : null

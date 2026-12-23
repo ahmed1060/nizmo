@@ -6,7 +6,7 @@ import { calendarDateStr, calendarMonth, DEFAULT_TIME_ZONE, startOfMonthIn } fro
 
 /**
  * Whether the days someone was suspended come out of their pay, asked as the
- * suspension is lifted (LATER_CHANGES_PLAN.md §7.68). Until it was, nobody
+ * suspension is lifted (LATER_CHANGES_PLAN.md §7.69). Until it was, nobody
  * was ever asked, so every such day stayed undecided, and was paid.
  *
  * Pure: lib/services/employment.service.ts reads what it needs and keeps the
@@ -104,7 +104,7 @@ export function deductedDateReader(events: EmploymentEventRow[], timeZone: strin
 /**
  * Leave taken out of salary, without its days that a suspension already took
  * out of pay: each day comes out once. What's left of the days deducted is
- * shared by its work days, as they're shared over its months (§7.67), and
+ * shared by its work days, as they're shared over its months (§7.68), and
  * the days it says it's for are those left. Null where none is.
  */
 export function leaveApartFromSuspension(days: number, leave: LeaveSpan, deducted: (date: string) => boolean): { days: number; leave: LeaveSpan } | null {

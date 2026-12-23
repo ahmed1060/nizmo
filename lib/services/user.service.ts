@@ -580,7 +580,7 @@ export class UserService {
             // form sends the current status with every save, so an unchanged
             // one is not a change.
             // Lifting a suspension says whether its days come out of pay
-            // (LATER_CHANGES_PLAN.md §7.68), asked before anything is written.
+            // (LATER_CHANGES_PLAN.md §7.69), asked before anything is written.
             let lifting = false
             if (status !== undefined && status !== regularUser.status && can(session.user, "employees.change_status", person)) {
                 if (!(SETTABLE_STATUSES as readonly string[]).includes(status)) throw new Error("STATUS_HAS_ITS_OWN_FLOW")
@@ -1005,7 +1005,7 @@ export class UserService {
             select: { id: true, status: true }
         })
         // A suspension lifted says whether its days come out of pay, as an edit
-        // does, and is recorded with the status (LATER_CHANGES_PLAN.md §7.68).
+        // does, and is recorded with the status (LATER_CHANGES_PLAN.md §7.69).
         let suspension: SuspensionAnswer | null = null
         const updated = lifting
             ? await prisma.$transaction(async tx => {

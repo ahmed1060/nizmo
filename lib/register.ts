@@ -31,7 +31,7 @@ export interface RegisterLine extends PayslipLine {
     sourceId?: string | null
     sortOrder: number
     adjustmentDays?: number | null
-    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.67). */
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan | null
 }
 
@@ -41,7 +41,7 @@ export type AdjustmentInput = {
     reason?: string | null
     source: string
     sourceId?: string | null
-    /** The days of leave a deduction from it is for, which its line says (LATER_CHANGES_PLAN.md §7.67). */
+    /** The days of leave a deduction from it is for, which its line says (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan | null
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 

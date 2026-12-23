@@ -2,7 +2,7 @@ import { ApiResponse } from "@/lib/api-response"
 
 /**
  * The answer to lifting a suspension without saying whether its days come out
- * of pay (LATER_CHANGES_PLAN.md §7.68), shared by both routes that write a
+ * of pay (LATER_CHANGES_PLAN.md §7.69), shared by both routes that write a
  * status. Not an error to report but a question to ask, so it carries what
  * the dialog says (lib/suspension-pay.ts, askedSuspension). Null for anything
  * else, for the route to map or rethrow.

@@ -165,7 +165,7 @@ export class PayrollRunService {
             debtsByUser.set(debt.userId, list)
         }
 
-        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.67).
+        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.68).
         const leaveOf = await leaveSpans(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
             where: { userId: { in: people.map(p => p.id) }, year, month, status: "ACTIVE", source: "DAY_OFF" },
             select: { source: true, sourceId: true },
@@ -201,7 +201,7 @@ export class PayrollRunService {
                 createdAt: e.createdAt,
             }))
             const timeline = timelineForMonth(history, year, month, timeZone)
-            // A day of leave that a suspension took out of pay isn't taken again (LATER_CHANGES_PLAN.md §7.68).
+            // A day of leave that a suspension took out of pay isn't taken again (LATER_CHANGES_PLAN.md §7.69).
             const suspendedUnpaid = deductedDateReader(history, timeZone)
 
             // Somebody who was not employed at all this month has no payslip,

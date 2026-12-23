@@ -30,6 +30,7 @@ import { hasPaidTaskCosts, mayReopen, reopenDeadlineMode } from '@/lib/work-reop
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
+import { returnPlace } from '@/lib/return-place'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -692,7 +693,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 return
             }
             showToast(t('task_deleted_success'), 'success')
-            router.push(nested?.originalHref ?? '/dashboard/tasks')
+            router.push(nested?.originalHref ?? returnPlace('/dashboard/tasks'))
             router.refresh()
         } catch (e) {
             console.error(e)
@@ -728,7 +729,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             setIsTransferModalOpen(false)
             // Someone who handed their own task on is off it now: back to the list,
             // the task no longer theirs to open here (task transfer in place).
-            if (isOnTask && !transferAssigneeIds.includes(userId)) router.push('/dashboard/tasks')
+            if (isOnTask && !transferAssigneeIds.includes(userId)) router.push(returnPlace('/dashboard/tasks'))
             else router.refresh()
         } catch (e: any) {
             console.error(e)

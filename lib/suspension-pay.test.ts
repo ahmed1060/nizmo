@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 
 /**
  * Whether the days someone was suspended come out of their pay, asked as the
- * suspension is lifted (LATER_CHANGES_PLAN.md §7.68). The services run as
+ * suspension is lifted (LATER_CHANGES_PLAN.md §7.69). The services run as
  * they are, against a database held in memory.
  *
  * The suspension here begins on 22 December 2026 at 16:30 in Cairo, so its

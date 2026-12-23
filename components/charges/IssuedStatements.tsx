@@ -40,7 +40,7 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
     const { data, error, mutate } = useSWR<{ data: { client: { name: string; nameAr: string | null }; rows: StaffStatementRow[] } | null }>(`/api/charges/statement/issued?clientId=${encodeURIComponent(clientId)}`, fetcher)
     const rows = data?.data?.rows ?? []
     // 5 at a time, as the client's own page has its lists: how many there are is in the card's heading.
-    const paged = usePaged(rows, CLIENT_PAGE_LIMIT)
+    const paged = usePaged(rows, CLIENT_PAGE_LIMIT, 'statements.page')
     const client = data?.data?.client
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const number = (row: StaffStatementRow) => row.number.toLocaleString(intl)

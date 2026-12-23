@@ -89,7 +89,7 @@ export const updateUserSchema = partialWithoutDefaults(createUserSchema).extend(
     reassignReportsTo: z.string().min(1).nullable().optional(),
     // With a status that lifts a suspension, whether its days are deducted
     // from pay, and how many days that was answered for (LATER_CHANGES_PLAN.md
-    // §7.68). Absent, a suspension there's something to ask about isn't lifted.
+    // §7.69). Absent, a suspension there's something to ask about isn't lifted.
     suspensionPay: suspensionPaySchema.optional(),
     // With a role change, the role is held until this instant and then they
     // return to the one they had (ROLES_PLAN.md §6.13). Null keeps a cover

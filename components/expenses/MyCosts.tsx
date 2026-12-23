@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { Button, DataList, EmptyState, ListCard, Page, PageHeader, Pager, pageInRange, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
 import { useViewer } from '@/lib/useCan'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useAddressPage, useAddressState } from '@/components/filters/useAddressState'
 import { countOf } from '@/lib/plural'
 import { dayLabel } from '@/lib/cash-advances'
 import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/lib/expenses'
@@ -33,11 +34,12 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
     const { t, locale } = useLanguage()
     const viewer = useViewer()
     const money = moneyIn(locale, t('egp'))
-    const [page, setPage] = useState(1)
-    const [taskPage, setTaskPage] = useState(1)
+    // Kept in the address, so coming back finds the same tab and page.
+    const [page, setPage] = useAddressPage()
+    const [taskPage, setTaskPage] = useAddressPage('taskPage')
     const { data, failed, isLoading, isValidating, reload } = useExpenses(true, false, { page, taskPage })
     useLive('costs', () => { void reload() })
-    const [tab, setTab] = useState<Tab>('expenses')
+    const [tab, setTab] = useAddressState<Tab>('list', 'expenses', raw => raw === 'tasks')
     const [adding, setAdding] = useState(false)
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
 

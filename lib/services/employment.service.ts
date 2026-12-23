@@ -166,7 +166,7 @@ export class EmploymentService {
 
     /**
      * What lifting somebody's suspension now has to ask, and what the answer
-     * is kept from (LATER_CHANGES_PLAN.md §7.68). Nothing where the company's
+     * is kept from (LATER_CHANGES_PLAN.md §7.69). Nothing where the company's
      * package has no Payroll, which has no pay to take the days out of.
      */
     private static async readSuspension(db: Prisma.TransactionClient | typeof prisma, userId: string, now: Date, locked: boolean) {
@@ -198,7 +198,7 @@ export class EmploymentService {
 
     /**
      * Records that a suspension is over, with whether its days come out of
-     * pay (LATER_CHANGES_PLAN.md §7.68). In the transaction that writes the
+     * pay (LATER_CHANGES_PLAN.md §7.69). In the transaction that writes the
      * status, so neither is kept without the other.
      *
      * Read again under the months' locks: a month approved, or a day passed,

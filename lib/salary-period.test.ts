@@ -95,7 +95,7 @@ describe("the two automated paths go through the one door", () => {
     })
 
     it("the day-off deduction does", () => {
-        // Its own file since it's split over the leave's months (LATER_CHANGES_PLAN.md §7.67).
+        // Its own file since it's split over the leave's months (LATER_CHANGES_PLAN.md §7.68).
         const dayOff = read("lib/services/day-off-salary.ts")
         expect(dayOff).toContain("SalaryService.applyAdjustment")
         expect(dayOff).toContain('source: "DAY_OFF"')

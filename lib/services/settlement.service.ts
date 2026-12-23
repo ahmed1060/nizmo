@@ -7,7 +7,7 @@ import { planFinalRecovery, type RecoverableDebt } from "@/lib/debt-recovery"
 import { calendarDateStr, calendarParts, startOfDayIn } from "@/lib/time"
 import { daysInMonth } from "@/lib/payroll"
 import { PayrollPeriodService } from "./payroll-period.service"
-import { leaveDeductedLater, leaveRefs, leaveSpans } from "./day-off-salary"
+import { leaveDeductedLater, leaveRefs, leaveSpans, moveLeaveDeductedLater } from "./day-off-salary"
 import { DAY_OFF_LINE_LABEL, withoutRequestId } from "@/lib/payslip-line-label"
 import { deductedDateReader, leaveApartFromSuspension } from "@/lib/suspension-pay"
 import { attendanceMoney, attendanceReaches, daysToSettle } from "./attendance-payroll"
@@ -372,10 +372,10 @@ export class SettlementService {
      * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
      *
      * And of leave taken out of a later month's salary, the days up to their
-     * last working day (§7.67): a day after the leaving month's payroll
+     * last working day (§7.68): a day after the leaving month's payroll
      * closed is the next month's, which has no payslip for them.
      *
-     * A day of leave that a suspension took out of pay isn't taken again (§7.68).
+     * A day of leave that a suspension took out of pay isn't taken again (§7.69).
      */
     private static async adjustmentsFor(userId: string, year: number, month: number, lastDay: string, timeZone: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
         const rows = await db.salaryAdjustment.findMany({
@@ -659,6 +659,9 @@ export class SettlementService {
                     data: { lockedBySettlementId: settlement.id },
                 })
             }
+
+            // Leave it took from a later month's salary is this month's now (§7.68; Codex review on PR 590).
+            if (preview.paidSource !== "OWNER") await moveLeaveDeductedLater(tx, companyId, input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone))
 
             // What the company owes them in custody is paid with it, and recorded as settled (§7.42), so
             // nothing is left on their custody; before a debt is made of what they hold, which is then none.

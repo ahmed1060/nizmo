@@ -20,7 +20,6 @@ import { useCan } from '@/lib/useCan'
 export default function RecordsPage() {
     const params = useSearchParams()
     const expiry = params?.get('expiry') ?? null
-    const initialExpiry = isExpiryAlertFilter(expiry) ? expiry : undefined
     const { t } = useLanguage()
     const modules = useModules()
     const { data: session } = useSession()
@@ -37,8 +36,8 @@ export default function RecordsPage() {
                 subtitle={t('records_subtitle')}
                 action={can('records.contribute') && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('records_add')}</Button>}
             />
-            <RecordsList key={initialExpiry} initialExpiry={initialExpiry}
-                linkedCompanyId={initialExpiry ? params?.get('companyId') : undefined}
+            {/* The list reads its filter from the address, a reminder's link or its own; the link names its company too. */}
+            <RecordsList linkedCompanyId={isExpiryAlertFilter(expiry) ? params?.get('companyId') : undefined}
                 adding={adding && can('records.contribute')} onAddingChange={setAdding} />
         </Page>
     )

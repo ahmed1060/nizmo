@@ -211,7 +211,7 @@ export class DayOffService {
 
                 if (deductionType === 'SALARY') {
                     // Each day out of the month it falls in, whatever month
-                    // it's approved in (LATER_CHANGES_PLAN.md §7.67).
+                    // it's approved in (LATER_CHANGES_PLAN.md §7.68).
                     await deductLeave(tx, requestToUpdate, deduction)
                 } else {
                     // CONCURRENCY SAFE CREDIT DEDUCTION
@@ -338,7 +338,7 @@ export class DayOffService {
             })
 
             if (requestToUpdate.deductionType === 'SALARY') {
-                // Wherever its days were deducted, each month's part (LATER_CHANGES_PLAN.md §7.67).
+                // Wherever its days were deducted, each month's part (LATER_CHANGES_PLAN.md §7.68).
                 await changeLeaveDeduction(tx, requestToUpdate, newDays)
             } else {
                 // Adjust Credit

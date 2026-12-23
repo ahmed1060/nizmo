@@ -48,7 +48,7 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         return ApiResponse.forbidden("Access denied")
     }
 
-    // Which days each deduction for leave is for: said on its line, never its request's id (LATER_CHANGES_PLAN.md §7.67).
+    // Which days each deduction for leave is for: said on its line, never its request's id (LATER_CHANGES_PLAN.md §7.68).
     const { month, year } = payslip.payrollRun
     const leaveOf = await leaveSpans(prisma, leaveRefs(payslip.lines))
 

@@ -113,7 +113,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // than about a count.
     const [handoff, setHandoff] = useState<{ id: string; firstName: string; lastName: string }[] | null>(null)
     // Set when the server asks whether a suspension's days come out of pay,
-    // as the save lifts it (LATER_CHANGES_PLAN.md §7.68), and the answers
+    // as the save lifts it (LATER_CHANGES_PLAN.md §7.69), and the answers
     // given to this save so far, sent again with the next one.
     const [suspended, setSuspended] = useState<SuspensionQuestion | null>(null)
     const answers = useRef<{ suspensionPay?: SuspensionAnswer; reassignTo?: string | null }>({})

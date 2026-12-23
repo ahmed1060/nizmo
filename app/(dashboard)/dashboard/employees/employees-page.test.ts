@@ -11,7 +11,7 @@ describe("the Employees page", () => {
     })
 
     it("starts another company on its first page, without the last one's team or picks", () => {
-        expect(page).toContain("useAdjustOnChange([selectedCompanyId], () => { setPage(1); setTeam(''); setPicked(new Set()) })")
+        expect(page).toContain("useCompanyChange(selectedCompanyId, () => { setPage(1); setTeam(''); setPicked(new Set()) })")
     })
 
     it("is built from the building blocks: header, filter bar, list with phone cards, pager", () => {

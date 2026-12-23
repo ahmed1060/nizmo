@@ -29,6 +29,7 @@ import type { TranslationKey } from '@/lib/translations'
 import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useLive, useWantedChannels } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
+import { useAddressState } from '@/components/filters/useAddressState'
 import { attendanceTopics } from '@/lib/live-updates'
 
 /**
@@ -204,7 +205,7 @@ function DaysTab({ q, companyId, today, topics }: { q: string; companyId: string
     const seesOthers = p.can('attendance.view_team')
     const correctsCompany = p.companyWide('attendance.correct')
     const { year, monthNumber, month, monthName, setPeriod, months, years } = useMonthInAddress(today)
-    const [who, setWho] = useState('')
+    const [who, setWho] = useAddressState<string>('daysOf', '')
     const { data: peopleBody } = useSWR(seesOthers ? `/api/attendance/people?${q}` : null, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
     const url = `/api/attendance/days?${q}from=${month}-01&to=${lastDayOf(month)}${who ? `&userId=${encodeURIComponent(who)}` : ''}`
@@ -457,7 +458,7 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     const period = useMonthInAddress(today)
     const { monthNumber, year, month, monthName, setPeriod, months, years } = period
     const { day, setDay, days, dayName } = useDayInAddress(period)
-    const [who, setWho] = useState('')
+    const [who, setWho] = useAddressState<string>('punchesOf', '')
     const [withdrawing, setWithdrawing] = useState<Punch | null>(null)
     const [reason, setReason] = useState('')
     const [reasonError, setReasonError] = useState<string | undefined>()

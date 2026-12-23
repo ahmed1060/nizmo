@@ -8,7 +8,7 @@ import type { SuspensionAnswer, SuspensionQuestion } from '@/lib/suspension-pay'
 /**
  * "Lift the suspension", asked wherever a suspended account is made active
  * again: whether the days it was suspended come out of their pay
- * (LATER_CHANGES_PLAN.md §7.68). The profile's form and the Employees list
+ * (LATER_CHANGES_PLAN.md §7.69). The profile's form and the Employees list
  * send the change, and the server says when there's something to ask.
  *
  * Neither answer is picked for them. Answered, it stays open until the change
