@@ -97,6 +97,10 @@ export class ClientService {
         }
         const { AuditLogService } = await import("./audit-log.service")
         const updated = await prisma.$transaction(async tx => {
+            // Held and read again, so what it was before is this change's, not one's saved meanwhile.
+            await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${id} FOR NO KEY UPDATE`
+            const was = await tx.client.findUnique({ where: { id } })
+            if (!was) throw new Error("CLIENT_NOT_FOUND")
             await tx.client.update({ where: { id }, data: details })
             // Its HQ's details, and its own location fields with them: a
             // change to the HQ it has needs locations.edit (PR 377).
@@ -107,7 +111,7 @@ export class ClientService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                ...changesOf(shown(client), shown(saved)),
+                ...changesOf(shown(was), shown(saved)),
                 details: hq ? { hq } : undefined
             })
             return saved
