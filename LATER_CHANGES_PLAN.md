@@ -5224,6 +5224,7 @@ of January's.
 - **A final settlement** also takes the days up to the last working day of
   leave that's deducted in a later month, and they're deducted in the leaving
   month from then on, so someone taken back on doesn't have them twice.
+  Changing the leave's days later leaves what the settlement took as it was.
 - **The Salary tab** can show a coming month that leave is already deducted
   from. Its record doesn't stop the months before it being filled in.
 - **Payslip lines Nizmo names itself** are in the page's language, on the
