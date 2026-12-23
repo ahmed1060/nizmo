@@ -438,12 +438,16 @@ export const PUT = withStandardHandler(async (req, session, json) => {
 
 export const DELETE = withStandardHandler(async (req, session) => {
     if (!can(session.user, "employees.delete")) return ApiResponse.forbidden()
-    // A high-risk action: confirmed with a code within the hour (ROLES_PLAN.md §6.15).
-    await assertStepUp(session, "employees.delete")
 
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
     const isPermanent = searchParams.get('permanent') === 'true'
+
+    // For good is the Super Admin's alone, no permission gives it (ROLES_PLAN.md
+    // §3.2, LATER_CHANGES_PLAN.md §7.66): said before a code is asked for.
+    if (isPermanent && session.user.role !== 'SUPER_ADMIN') return ApiResponse.forbidden("Only the Super Admin deletes an account for good")
+    // A high-risk action: confirmed with a code within the hour (ROLES_PLAN.md §6.15).
+    await assertStepUp(session, "employees.delete")
 
     if (!id) return ApiResponse.badRequest("User ID required")
 

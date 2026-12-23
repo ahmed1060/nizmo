@@ -1207,6 +1207,8 @@ export class UserService {
         const requesterRole = session.user.role
         const currentUserId = session.user.id
 
+        // For good is the Super Admin's alone, whoever calls this (LATER_CHANGES_PLAN.md §7.66).
+        if (isPermanent && requesterRole !== 'SUPER_ADMIN') throw new Error("FORBIDDEN")
         if (!id || id === currentUserId) throw new Error("INVALID_ID")
 
         const user = await prisma.user.findUnique({ where: { id } })

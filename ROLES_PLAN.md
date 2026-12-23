@@ -305,11 +305,11 @@ them, as today.
 | **Settings** | `settings.view` / `settings.edit` | Within the tabs the Super Admin exposed (attendance plan §5.2) | company settings |
 | **Audit** | `audit.view` | See the company's audit log | `admin/audit-logs` |
 
-**Permanent deletion is not a permission.** Today `DELETE /users?permanent=true`
-needs the verification passcode, only works on an account already soft-deleted, and
-is reached from the Super Admin's All Users screen. It stays exactly that: Super
-Admin only, never grantable to a company role, because it erases the record that
-payslips and audit history point at.
+**Permanent deletion is not a permission.** `DELETE /users?permanent=true` is the
+Super Admin's alone, reached from the All users screen (`LATER_CHANGES_PLAN.md`
+§7.66, #586). It asks for an authenticator code and only works on an account
+already soft-deleted. It stays exactly that: Super Admin only, never grantable
+to a company role, because it erases the record that payslips and audit history point at.
 
 Separation-of-duties pairs to warn about (§6.11), from this list:
 `payroll.prepare` + `payroll.approve`; `salary.edit` + `payroll.approve`;
