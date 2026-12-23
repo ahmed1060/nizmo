@@ -15,8 +15,8 @@ Each part is marked:
 
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, a plan waiting for the owner's
-review. The names (§3) are done up to step 8m; what comes after it is there.
+reviewed again before it's built, and §7.66, confirmed on 23 December and
+being built. The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5108,11 +5108,12 @@ statements (#574), notifications (#575), documents (#576), seeing the portal
 as the client does (#577), two-factor for the clients' people (#578) and a
 mobile number for every employee (#579).
 
-### 7.66 Delete, the audit log, rollback and the client page (Proposed, waiting for the owner's review)
+### 7.66 Delete, the audit log, rollback and the client page (Decided, confirmed on 23 December, under way)
 
-**Status: a plan only. Nothing is built.** The owner decided the points
-below on a call on 23 December; the plan as a whole waits for the owner's
-review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
+**Status:** the owner decided the points below on a call on 23 December,
+then reviewed the plan part by part and confirmed it the same day. It's
+built in the ten PRs under Order, each with its status there. The readable
+copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 **Decided:**
 
@@ -5131,9 +5132,11 @@ review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 - **Delete.** Withdraw becomes Delete on every screen, after a confirmation.
   The new permission is one, for the whole company, given to no role by
   itself, and never allows a rollback. A rejected expense is deleted only
-  after its rejection is rolled back. A recurring fee is deleted with the
-  permission, before approval and before it posts anything. A task's cost is
-  still deleted from its task, while the task is in progress.
+  after its rejection is rolled back. An expense's receipt is erased with it;
+  the audit log keeps its amount, description, date and whose it was. A
+  recurring fee is deleted with the permission, before approval and before it
+  posts anything. A task's cost is still deleted from its task, while the
+  task is in progress.
 - **The audit log.** Each act writes one line with its company, who did it,
   the values before and after, what it's linked to, and whether it can be
   rolled back. The acts missing today are added, money, contracts and
@@ -5152,18 +5155,18 @@ review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 **Order,** one PR at a time, each merged at the owner's word:
 
-| PR | What | Database |
-|---|---|---|
-| 1 | Deleting an employee for good, Super Admin only | None |
-| 2 | A client's page, 5 to a page | None |
-| 3 | Delete before approval, and its permission | None |
-| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes |
-| 5 | Lines for money, contracts and requests | None |
-| 6 | Lines for the rest, and the test | None |
-| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected |
-| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected |
+| PR | What | Database | Status |
+|---|---|---|---|
+| 1 | Deleting an employee for good, Super Admin only | None | Built, #586 |
+| 2 | A client's page, 5 to a page | None | Not started |
+| 3 | Delete before approval, and its permission | None | Not started |
+| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Not started |
+| 5 | Lines for money, contracts and requests | None | Not started |
+| 6 | Lines for the rest, and the test | None | Not started |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Not started |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
 ## Not here
 
@@ -6594,3 +6597,8 @@ review. The readable copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   Decided, Approved or Open though merged; each was checked against its PRs
   and now says Done with them. §7.66 added: delete, the audit log, rollback
   and the client page, a plan waiting for the owner's review, nothing built.
+- **2026-12-23:** §7.66 confirmed: the owner reviewed the plan part by part
+  and confirmed all of it, building to start. PR 1 of its ten (#586):
+  deleting an account for good is the Super Admin's alone, as
+  `ROLES_PLAN.md` §3.2 has it, with its tests. The ordinary delete keeps its
+  permission. No migration.

@@ -223,6 +223,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Only Super Admins can view template status": "لا يعرض حالة القوالب إلا المسؤولون العامّون.",
     "Only Super Admins can view the base template": "لا يعرض القالب الأساسي إلا المسؤولون العامّون.",
     "Only the Super Admin acts on an Admin": "لا يتّخذ إجراءً على المسؤول إلا المسؤول العام.",
+    "Only the Super Admin deletes an account for good": "لا يحذف الحسابات نهائيًا إلا المسؤول العام.",
     "Only the Super Admin manages roles": "لا يدير الأدوار إلا المسؤول العام.",
     "Only the Super Admin resets an Admin's password": "لا يعيد تعيين كلمة مرور المسؤول إلا المسؤول العام.",
     "Only the Super Admin sets this": "لا يضبط هذا إلا المسؤول العام.",
