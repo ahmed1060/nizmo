@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { isPage, landed, pickedHere, readFrom, withValue, written, type Held } from '@/lib/address-state'
-import { isLeaving } from '@/lib/navigation-progress'
+import { leavingFor } from '@/lib/navigation-progress'
 import { useSearchField } from './useListAddress'
 
 type Next<T> = T | ((was: T) => T)
@@ -28,11 +28,19 @@ export function useAddressState<T extends string>(key: string, initial: T, allow
     const wanted = written(held.value, initial)
     // On every change of the address too: another may have brought back what this one had before.
     useEffect(() => {
-        const { pathname, search } = window.location
-        if (!held.here || (new URLSearchParams(search).get(key) ?? '') === wanted) return
-        // A link already pressed isn't called off by its list's address changing (Next drops the navigation on its way).
-        if (isLeaving(window.location)) return
-        window.history.replaceState(null, '', `${pathname}${withValue(search, key, wanted)}`)
+        if (!held.here) return
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const write = () => {
+            const { pathname, search } = window.location
+            if ((new URLSearchParams(search).get(key) ?? '') === wanted) return
+            // A link already pressed isn't called off by its list's address changing (Next drops the navigation
+            // on its way): written later, where that one came to nothing and the list is still here.
+            const wait = leavingFor(window.location)
+            if (wait > 0) timer = setTimeout(write, wait)
+            else window.history.replaceState(null, '', `${pathname}${withValue(search, key, wanted)}`)
+        }
+        write()
+        return () => clearTimeout(timer)
     }, [address, held.here, key, wanted])
     const set = useCallback((next: Next<T>) => {
         setHeld(was => pickedHere(was, typeof next === 'function' ? next(was.value as T) : next, initial))

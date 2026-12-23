@@ -61,12 +61,17 @@ export function startsLeaving(from: PlaceLike, now = Date.now()): void {
     leaving = { from: placeOf(from), at: now }
 }
 
+/** The page shown has changed: a navigation that got anywhere is over, so coming back to where it started isn't leaving again. */
+export function arrivedAt(here: PlaceLike): void {
+    if (leaving && leaving.from !== placeOf(here)) leaving = null
+}
+
 /**
- * Whether a navigation that started from this page is still on its way. The
- * page's address mustn't be written then (components/filters/
- * useAddressState.ts): Next drops a navigation on its way when the address
- * changes, and the link pressed would do nothing.
+ * How long a navigation that started from this page may still be on its way,
+ * in milliseconds: 0 when none is. The page's address mustn't be written
+ * meanwhile (components/filters/useAddressState.ts): Next drops a navigation
+ * on its way when the address changes, and the link pressed would do nothing.
  */
-export function isLeaving(here: PlaceLike, now = Date.now()): boolean {
-    return leaving !== null && leaving.from === placeOf(here) && now - leaving.at < GIVE_UP_MS
+export function leavingFor(here: PlaceLike, now = Date.now()): number {
+    return leaving?.from === placeOf(here) ? Math.max(0, leaving.at + GIVE_UP_MS - now) : 0
 }

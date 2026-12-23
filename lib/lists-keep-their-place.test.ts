@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { stripComments } from "./strip-comments"
 import { isPage, landed, pickedHere, readFrom, withValue, written, type Held } from "./address-state"
 import { forgetOrigins, onPageShown, opened, pageShown, returnPlace, returnTo, type Origins } from "./return-place"
-import { GIVE_UP_MS, isLeaving, startsLeaving } from "./navigation-progress"
+import { arrivedAt, GIVE_UP_MS, leavingFor, startsLeaving } from "./navigation-progress"
 
 /**
  * Coming back to a list finds it as it was left (LATER_CHANGES_PLAN.md
@@ -279,11 +279,23 @@ describe("the way back, kept for the tab", () => {
 describe("a link already pressed", () => {
     it("isn't called off by its list's address changing, for as long as it may still be on its way", () => {
         const here = { pathname: "/dashboard/clients", search: "?page=2" }
-        expect(isLeaving(here, 0)).toBe(false)
+        const item = { pathname: "/dashboard/clients/k1", search: "" }
+        expect(leavingFor(here, 0)).toBe(0)
         startsLeaving(here, 1000)
-        expect(isLeaving(here, 1500)).toBe(true)
-        // Arrived elsewhere, or given up on.
-        expect(isLeaving({ pathname: "/dashboard/clients/k1", search: "" }, 1500)).toBe(false)
-        expect(isLeaving(here, 1000 + GIVE_UP_MS)).toBe(false)
+        expect(leavingFor(here, 1500)).toBe(GIVE_UP_MS - 500)
+        // The list's own address landing meanwhile isn't an arrival.
+        arrivedAt(here)
+        expect(leavingFor(here, 1500)).toBe(GIVE_UP_MS - 500)
+        // On another page, or given up on.
+        expect(leavingFor(item, 1500)).toBe(0)
+        expect(leavingFor(here, 1000 + GIVE_UP_MS)).toBe(0)
+    })
+
+    it("is over once its page is there: straight back on the list, what's picked is kept again (Codex on PR 589)", () => {
+        const here = { pathname: "/dashboard/clients", search: "?page=2" }
+        startsLeaving(here, 1000)
+        arrivedAt({ pathname: "/dashboard/clients/k1", search: "" })
+        expect(leavingFor(here, 1500)).toBe(0)
+        expect(readFileSync("components/NavigationProgress.tsx", "utf8")).toMatch(/useEffect\(\(\) => \{\s+shown\.current = \{ pathname, search \}\s+arrivedAt\(window\.location\)\s+\}, \[pathname, search\]\)/)
     })
 })

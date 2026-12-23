@@ -47,7 +47,7 @@ Object.assign(page, { defaultView: globalThis })
 
 const { createRoot } = await import("react-dom/client")
 const { useAddressFlag, useAddressPage, useAddressSearch, useAddressState } = await import("@/components/filters/useAddressState")
-const { startsLeaving } = await import("./navigation-progress")
+const { GIVE_UP_MS, startsLeaving } = await import("./navigation-progress")
 const { useCompanyChange } = await import("./useCompanyChange")
 const { renderToString } = await import("react-dom/server")
 
@@ -126,6 +126,14 @@ describe("a list kept in its address", () => {
         await act(async () => { arrive("?company=Nile") })
         expect(list.page).toBe(2)
         expect(location.search).toBe("?company=Nile&page=2")
+    })
+
+    it("writes by itself once a link that came to nothing is given up on (Codex on PR 589)", async () => {
+        startsLeaving({ pathname: location.pathname, search: location.search }, Date.now() - GIVE_UP_MS + 100)
+        await act(async () => { list.setPage(3) })
+        expect(location.search).toBe("?company=Nile&page=2")
+        await typingPaused()
+        expect(location.search).toBe("?company=Nile&page=3")
     })
 })
 

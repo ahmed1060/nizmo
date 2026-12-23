@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import { GIVE_UP_MS, historyLeavesPage, startsLeaving, startsNavigation } from '@/lib/navigation-progress'
+import { arrivedAt, GIVE_UP_MS, historyLeavesPage, startsLeaving, startsNavigation } from '@/lib/navigation-progress'
 
 const START = 'app:navigation-start'
 
@@ -28,7 +28,10 @@ export default function NavigationProgress() {
 
     // The page showing, for a step back or forward to compare with: only one to another page starts the bar.
     const shown = useRef({ pathname, search })
-    useEffect(() => { shown.current = { pathname, search } }, [pathname, search])
+    useEffect(() => {
+        shown.current = { pathname, search }
+        arrivedAt(window.location)
+    }, [pathname, search])
 
     // Arrived: finish the bar in the same render the address changes.
     useAdjustOnChange([pathname, search], () => {
