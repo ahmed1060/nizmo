@@ -410,6 +410,13 @@ describe("a final settlement, of leave deducted after the leaving month", () => 
         expect(await settled("2026-12-31")).toEqual([{ days: 2, leave: { from: "2026-12-30", to: "2026-12-31" } }])
     })
 
+    it("settles none of the leave after an end dated back before they were taken back on (Codex review on PR 592)", async () => {
+        event("CONTRACT_ENDED", after("2026-12-27")); back("2026-12-29")
+        // The 26th and the 27th only, though they're employed again from the 29th.
+        expect(await settled("2026-12-27")).toEqual([{ days: 2, leave: { from: "2026-12-25", to: "2026-12-27" } }])
+        expect(await settled("2026-12-28")).toEqual([{ days: 2, leave: { from: "2026-12-25", to: "2026-12-27" } }])
+    })
+
     it("took nothing of leave approved after it, which January takes", async () => {
         end("2026-12-28", new Date(0)); back("2026-12-29")
         expect((await onPayslip(2027, 1)).map((l: Row) => l.days)).toEqual([9])
@@ -448,6 +455,18 @@ describe("changing the days of leave a final settlement took", () => {
         tables.finalSettlement = []; end("2026-12-28", new Date(0))
         await change(9)
         expect(deductions()).toEqual([["2026-12", 6], ["2027-01", 3]])
+    })
+})
+
+describe("the dates someone's employed on", () => {
+    it("are the company's own, however far east it is (Codex review on PR 592)", async () => {
+        const { employedDateReader } = await import("./employment")
+        const at = (type: string, iso: string) => ({ type: type as "HIRED", effectiveFrom: new Date(iso), createdAt: new Date(iso) })
+        // Auckland is thirteen hours ahead: hired as the 10th begins, and gone as the 23rd does.
+        const auckland = employedDateReader([at("HIRED", "2026-12-09T11:00:00Z"), at("CONTRACT_ENDED", "2026-12-22T11:00:00Z")], "Pacific/Auckland")
+        expect(["2026-12-09", "2026-12-10", "2026-12-22", "2026-12-23"].map(auckland)).toEqual([false, true, true, false])
+        const honolulu = employedDateReader([at("HIRED", "2026-12-10T10:00:00Z"), at("CONTRACT_ENDED", "2026-12-23T10:00:00Z")], "Pacific/Honolulu")
+        expect(["2026-12-09", "2026-12-10", "2026-12-22", "2026-12-23"].map(honolulu)).toEqual([false, true, true, false])
     })
 })
 

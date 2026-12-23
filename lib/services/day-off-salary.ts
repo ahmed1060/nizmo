@@ -3,7 +3,7 @@ import type { prisma } from "@/lib/prisma"
 import { MAX_DAYS } from "@/lib/adjustment-form"
 import { allDates } from "@/lib/day-off-range"
 import { countedDates, datesByDeduction, daysOn, splitByMonth, type LeaveSpan } from "@/lib/day-off-months"
-import { employedOn, employmentSpans, type EmploymentEventRow, type EmploymentEventType } from "@/lib/employment"
+import { employedDateReader, type EmploymentEventRow, type EmploymentEventType } from "@/lib/employment"
 import { monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { DAY_OFF_LINE_LABEL } from "@/lib/payslip-line-label"
 import { deductedDateReader } from "@/lib/suspension-pay"
@@ -270,14 +270,17 @@ export async function leaveTaken(db: Tx | typeof prisma, requestIds: readonly st
             .map(e => ({ type: e.type as EmploymentEventType, effectiveFrom: e.effectiveFrom, deductSuspension: e.deductSuspension, createdAt: e.createdAt }))
         // Dated to win any tie, as the settlement's own calculation dates it (previewSettlement).
         if (endsAt) theirs.push({ type: "CONTRACT_ENDED", effectiveFrom: endsAt, createdAt: new Date(8.64e15) })
-        const spans = employmentSpans(theirs)
         const zone = zones.get(request.user.companyId)!
+        const employed = employedDateReader(theirs, zone)
+        // Nothing after the end it's worked out for, whatever is recorded later: an end dated back before someone
+        // was taken back on settles only the days before it.
+        const lastDay = endsAt && calendarDateStr(new Date(endsAt.getTime() - 1), zone)
         // One approved after a settlement was made wasn't in it.
         const madeAt = rows.filter(a => a.sourceId === request.id && keyOf(a) === month).map(a => a.createdAt).sort((a, b) => a.getTime() - b.getTime())[0]
         const settledTo = (settlements.get(request.userId) ?? [])
             .filter(s => s.month < month && (!madeAt || madeAt <= s.madeAt)).map(s => s.lastDay).sort().pop()
         const suspended = deductedDateReader(theirs, zone)
-        const takes = (d: string) => employedOn(spans, d, zone) && !(settledTo && d <= settledTo) && !suspended(d)
+        const takes = (d: string) => employed(d) && !(lastDay && d > lastDay) && !(settledTo && d <= settledTo) && !suspended(d)
         return { days: daysOn(row.amount, dates, takes), leave: spanOf(dates.filter(takes)) }
     }
 }

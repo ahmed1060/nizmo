@@ -1,4 +1,4 @@
-import { calendarParts, startOfMonthIn, startOfDayIn, DEFAULT_TIME_ZONE } from "./time"
+import { calendarDateStr, calendarParts, startOfMonthIn, startOfDayIn, DEFAULT_TIME_ZONE } from "./time"
 import {
     daysInMonth,
     splitMonth,
@@ -139,12 +139,18 @@ export function employmentSpans(events: EmploymentEventRow[]): Span[] {
     return merged
 }
 
-/** Whether somebody was employed on a day, "YYYY-MM-DD", for any of it, as the days a payslip pays are read (employedDays). */
-export function employedOn(spans: readonly Span[], date: string, timeZone: string): boolean {
-    const noon = new Date(`${date}T12:00:00Z`)
-    const start = startOfDayIn(noon, timeZone).getTime()
-    const end = startOfDayIn(new Date(noon.getTime() + 86_400_000), timeZone).getTime()
-    return spans.some(s => s.from.getTime() < end && (s.to === null || s.to.getTime() > start))
+/**
+ * Whether somebody was employed on a date, "YYYY-MM-DD" in the company's
+ * calendar, for any of it, as a payslip's paid days are counted
+ * (employedDays).
+ */
+export function employedDateReader(events: EmploymentEventRow[], timeZone: string = DEFAULT_TIME_ZONE): (date: string) => boolean {
+    const spans = employmentSpans(events).map(s => ({
+        from: calendarDateStr(s.from, timeZone),
+        // It ends before `to`, so on the date of the instant before it.
+        to: s.to && calendarDateStr(new Date(s.to.getTime() - 1), timeZone),
+    }))
+    return date => spans.some(s => s.from <= date && (s.to === null || date <= s.to))
 }
 
 /**
