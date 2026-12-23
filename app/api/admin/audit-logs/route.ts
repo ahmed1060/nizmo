@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { AuditLogService } from "@/lib/services/audit-log.service"
+import { RollbackService } from "@/lib/services/rollback.service"
 import { parsePaging } from "@/lib/pagination"
 
 export const GET = withStandardHandler(async (req, session) => {
@@ -32,8 +33,10 @@ export const GET = withStandardHandler(async (req, session) => {
             entityId,
             performedById
         })
+        // Whether each can be rolled back, as its item stands now (LATER_CHANGES_PLAN.md §7.66).
+        const rollbacks = await RollbackService.statesOf(result.logs)
         return ApiResponse.success({
-            data: result.logs,
+            data: result.logs.map(log => ({ ...log, rollback: rollbacks.get(log.id) ?? null })),
             total: result.total,
             page,
             totalPages: Math.ceil(result.total / limit)
