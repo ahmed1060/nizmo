@@ -64,6 +64,9 @@ export const newUserSchema = createUserSchema.extend({
     contractStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date, YYYY-MM-DD").optional(),
 })
 
+/** Whether a suspension's days are deducted from pay, answered as it's lifted, here and on the status route. */
+export const suspensionPaySchema = z.object({ deduct: z.boolean(), days: z.number().int().positive() })
+
 export const updateUserSchema = partialWithoutDefaults(createUserSchema).extend({
     id: z.string().min(1, "User ID is required"),
     status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED', 'OFFLINE', 'ARCHIVED']).optional(),
@@ -84,6 +87,10 @@ export const updateUserSchema = partialWithoutDefaults(createUserSchema).extend(
     // change is refused; null means unassign them; an id means move them to
     // that leader.
     reassignReportsTo: z.string().min(1).nullable().optional(),
+    // With a status that lifts a suspension, whether its days are deducted
+    // from pay, and how many days that was answered for (LATER_CHANGES_PLAN.md
+    // §7.69). Absent, a suspension there's something to ask about isn't lifted.
+    suspensionPay: suspensionPaySchema.optional(),
     // With a role change, the role is held until this instant and then they
     // return to the one they had (ROLES_PLAN.md §6.13). Null keeps a cover
     // role for good — nothing returns them; absent leaves it alone.

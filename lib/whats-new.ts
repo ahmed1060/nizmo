@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-23",
+        en: "Making a suspended account active again now asks whether the days it was suspended are deducted from the salary or paid, and the payslip follows the answer. A day that's also leave deducted from the salary is deducted once.",
+        ar: "عند إعادة تفعيل حساب موقوف يظهر الآن سؤال: هل تُخصم أيام الإيقاف من الراتب أم تُدفع؟ ويتبع كشف الراتب الإجابة. واليوم الذي يقع أيضًا ضمن إجازة مخصومة من الراتب يُخصم مرة واحدة.",
+    },
+    {
+        on: "2026-12-23",
         en: "Coming back to a list now finds it as you left it. Open an item from page 3, or with a search or a filter on, and the browser's Back or the link above the item's title returns you to the same page, search and filters. This works in every list, and a reload keeps them too.",
         ar: "عند العودة إلى أي قائمة تجدها الآن كما تركتها. إذا فتحت عنصرًا من الصفحة ٣ أو مع بحث أو تصفية، يعيدك زر الرجوع في المتصفح أو الرابط أعلى عنوان العنصر إلى الصفحة نفسها بالبحث والتصفية نفسيهما. ينطبق ذلك على كل القوائم، وتبقى كذلك عند إعادة تحميل الصفحة.",
     },
