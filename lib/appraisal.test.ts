@@ -91,7 +91,7 @@ describe("employee appraisal", () => {
             expect(en.appraisal_top_note).toContain("at least 3 this month")
             // The link lands on Employees already sorted by performance.
             const EMPLOYEES = readFileSync("app/(dashboard)/dashboard/employees/page.tsx", "utf8")
-            expect(EMPLOYEES).toContain("useState<SortKey>(asked && asked in SORTS ? asked as SortKey : 'name_asc')")
+            expect(EMPLOYEES).toContain("useAddressState<SortKey>('sort', 'name_asc', raw => raw in SORTS)")
         })
     })
 })

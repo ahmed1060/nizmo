@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import {
@@ -12,6 +12,8 @@ import { useCompany } from '@/context/CompanyContext'
 import { useViewer } from '@/lib/useCan'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { clientName } from '@/lib/client-list'
 import { fill } from '@/components/attendance-calendar/fill'
@@ -60,22 +62,18 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const { showToast } = useToast()
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
     const companyId = linkedCompanyId || selectedCompanyId
-    const [page, setPage] = useState(1)
-    const [status, setStatus] = useState<ClientExpenseStatus | 'all'>('all')
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const [page, setPage] = useAddressPage()
+    const [status, setStatus] = useAddressState<ClientExpenseStatus | 'all'>('status', 'all', raw => CLIENT_EXPENSE_STATUSES.some(s => s === raw))
+    const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
     const [deleting, setDeleting] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
-    // The search is sent once typing pauses, not on every key, as on the other Costs tabs.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
-    useAdjustOnChange([companyId, expenseId], () => { setPage(1); setStatus('all'); setQuery(''); setSearch(''); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) })
+    const startAfresh = () => { setPage(1); setStatus('all'); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
+    useCompanyChange(companyId, startAfresh)
+    useAdjustOnChange([expenseId], startAfresh)
     const params = new URLSearchParams({ page: String(page) })
     if (companyId && superAdmin) params.set('companyId', companyId)
     if (expenseId) params.set('expense', expenseId)
@@ -83,7 +81,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     if (search) params.set('q', search)
     const filtersOn = status !== 'all' ? 1 : 0
     const filtered = filtersOn > 0 || !!search
-    const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPage(1) }
+    const reset = () => { clearSearch(); setStatus('all'); setPage(1) }
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data

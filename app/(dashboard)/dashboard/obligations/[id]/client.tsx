@@ -21,6 +21,7 @@ import { mayReopen, reopenDeadlineMode } from '@/lib/work-reopen'
 import { useCan } from '@/lib/useCan'
 import { assigneesUrl } from '@/lib/assignees-url'
 import { useModules } from '@/lib/useModules'
+import { returnPlace } from '@/lib/return-place'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
@@ -331,7 +332,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         try {
             const res = await fetch(`/api/obligations/${obligation.id}`, { method: 'DELETE' })
             if (!res.ok) return fail(res, t('failed_save_generic'))
-            router.push('/dashboard/obligations')
+            router.push(returnPlace('/dashboard/obligations'))
             router.refresh()
         } catch (error: any) {
             console.error('Delete error:', error)

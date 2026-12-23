@@ -79,7 +79,9 @@ describe("the bar", () => {
         for (const [file, to] of [["components/tasks/TaskCreationForm.tsx", "'/dashboard/tasks'"], ["app/(dashboard)/dashboard/employees/new/page.tsx", "'/dashboard/employees'"]]) {
             const src = readFileSync(file, "utf8")
             expect(src, file).not.toContain(`onClick={() => router.push(${to})}`)
-            expect(src, file).toContain(`<ButtonLink href={${to}}>`)
+            // To the list as it was left, where the form was opened from it.
+            expect(src, file).toContain(`const listHref = useReturnPlace(${to})`)
+            expect(src, file).toContain("<ButtonLink href={listHref}>")
         }
         const obligationForm = readFileSync("components/obligations/ObligationForm.tsx", "utf8")
         expect(obligationForm).toContain("const back = initial ? `/dashboard/obligations/${initial.id}` : '/dashboard/obligations'")

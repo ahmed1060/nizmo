@@ -14,6 +14,8 @@ import { apiErrorText } from '@/lib/api-error-text'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useCan, useViewer } from '@/lib/useCan'
 import { useModules } from '@/lib/useModules'
+import { returnPlace } from '@/lib/return-place'
+import { useReturnPlace } from '@/lib/useReturnPlace'
 
 /** Add a bonus or deduction to this month’s pay, in days or fixed EGP. */
 export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
@@ -21,6 +23,8 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
     const { showToast } = useToast()
     const { can } = useCan()
     const modules = useModules()
+    // The list as it was left, for Cancel.
+    const listHref = useReturnPlace('/dashboard/employees')
     const router = useRouter()
     const { id } = useParams<{ id: string }>()
     // The layout's viewer while the session loads, as can() is: asked of
@@ -98,7 +102,7 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
                 return
             }
             showToast(t(COPY[kind].added), 'success')
-            router.push('/dashboard/employees')
+            router.push(returnPlace('/dashboard/employees'))
             router.refresh()
         } catch {
             setError(t('error_generic'))
@@ -141,7 +145,7 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
                         {error && <p className="ui-error" role="alert">{error}</p>}
                         <div className="ui-form-actions">
                             <Button type="submit" variant="primary" icon={kind === 'BONUS' ? PlusCircleIcon : MinusCircleIcon} busy={loading}>{t(copy.button)}</Button>
-                            <ButtonLink href="/dashboard/employees">{t('cancel')}</ButtonLink>
+                            <ButtonLink href={listHref}>{t('cancel')}</ButtonLink>
                         </div>
                     </form>
                 )}

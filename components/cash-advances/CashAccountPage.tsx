@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/LanguageContext"
 import { refusalText } from "@/lib/cash-advances"
 import { roleLabel } from "@/lib/role-label"
 import { useAdjustOnChange } from "@/lib/useAdjustOnChange"
+import { useAddressPage } from "@/components/filters/useAddressState"
 import CashAccountEditor, { type CashAction } from "./CashAccountEditor"
 import { CashAccountsFor, useCashAccounts, useCashWords, type CashMovement } from "./cash-accounts"
 
@@ -28,7 +29,7 @@ function AccountHeader({ title }: { title: ReactNode }) {
 function OneAccount({ company, accountId }: { company: string; accountId: string }) {
     const { t, locale } = useLanguage()
     const { money, signed, day, what, by } = useCashWords()
-    const [page, setPage] = useState(1)
+    const [page, setPage] = useAddressPage()
     const [editing, setEditing] = useState<{ action: CashAction; movement?: CashMovement } | null>(null)
     const { list, error, reload } = useCashAccounts(company, accountId, page)
     useAdjustOnChange([list?.pages ?? 0], () => setPage(p => pageInRange(p, list?.pages ?? 0)))

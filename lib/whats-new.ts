@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-23",
+        en: "Coming back to a list now finds it as you left it. Open an item from page 3, or with a search or a filter on, and the browser's Back or the link above the item's title returns you to the same page, search and filters. This works in every list, and a reload keeps them too.",
+        ar: "عند العودة إلى أي قائمة تجدها الآن كما تركتها. إذا فتحت عنصرًا من الصفحة ٣ أو مع بحث أو تصفية، يعيدك زر الرجوع في المتصفح أو الرابط أعلى عنوان العنصر إلى الصفحة نفسها بالبحث والتصفية نفسيهما. ينطبق ذلك على كل القوائم، وتبقى كذلك عند إعادة تحميل الصفحة.",
+    },
+    {
+        on: "2026-12-23",
         en: "An expense you added by mistake can be deleted while it waits for approval: Withdraw is now Delete, on the Expenses tab and in My costs. A client expense you recorded can be deleted before it's approved too, from its row's menu. Its receipt is deleted with it, and once it's approved or rejected it stays.",
         ar: "يمكن حذف المصروف المُضاف بالخطأ ما دام بانتظار الاعتماد: أصبح زر «سحب» هو «حذف» في تبويب المصروفات وفي «تكاليفي». ويمكن أيضًا حذف مصروف العميل قبل اعتماده لمن سجّله، من قائمة الصف. ويُحذف الإيصال معه، وبعد الاعتماد أو الرفض يبقى المصروف كما هو.",
     },

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
@@ -17,7 +17,7 @@ import {
     StatusBadge, TotalTiles, type Column, type MenuItem, type StatusTone,
 } from '@/components/ui'
 import { useClientOptions } from '@/components/locations/useClientOptions'
-import { chargeState, collectWording, confirmationOf, type ChargeStatus, type CollectConfirmation } from '@/lib/charges'
+import { CHARGE_STATUSES, chargeState, collectWording, confirmationOf, type ChargeStatus, type CollectConfirmation } from '@/lib/charges'
 import { statementHref } from '@/lib/client-statement'
 import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { cents } from '@/lib/task-costs'
@@ -25,6 +25,8 @@ import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useLive } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
@@ -33,6 +35,8 @@ import ChargeFeeDialog from './ChargeFeeDialog'
 import type { ChargeRow } from './types'
 
 const LIMIT = 20
+/** A day as the date picker gives it. */
+const isDay = (raw: string) => /^\d{4}-\d{2}-\d{2}$/.test(raw)
 
 const STATE_TONE: Record<ReturnType<typeof chargeState>, StatusTone> = { due: 'waiting', collected: 'good', not_charged: 'neutral' }
 const STATE_LABEL: Record<ReturnType<typeof chargeState>, TranslationKey> = { due: 'charges_status_due', collected: 'charges_status_collected', not_charged: 'charges_status_not_charged' }
@@ -60,24 +64,19 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
     const { can, companyWide } = useCan()
     const { selectedCompanyId } = useCompany()
 
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [clientId, setClientId] = useState('')
-    const [status, setStatus] = useState<ChargeStatus>('due')
-    const [dateFrom, setDateFrom] = useState('')
-    const [dateTo, setDateTo] = useState('')
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    // A client's page has other lists beside it, so each names its own there.
+    const own = onPage ? 'charges.' : ''
+    const [page, setPage] = useAddressPage(`${own}page`)
+    const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
+    const [clientId, setClientId] = useAddressState<string>(`${own}client`, '')
+    const [status, setStatus] = useAddressState<ChargeStatus>(`${own}status`, 'due', raw => CHARGE_STATUSES.some(s => s === raw))
+    const [dateFrom, setDateFrom] = useAddressState<string>(`${own}dateFrom`, '', isDay)
+    const [dateTo, setDateTo] = useAddressState<string>(`${own}dateTo`, '', isDay)
     const [editing, setEditing] = useState<ChargeRow | null>(null)
     // Mark collected's confirmation, as it opened: its list, not one reloaded behind it.
     const [confirming, setConfirming] = useState<CollectConfirmation | null>(null)
     const [uncollecting, setUncollecting] = useState<ChargeRow | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const params = new URLSearchParams({ page: String(page), limit: String(onPage ? CLIENT_PAGE_LIMIT : LIMIT), status })
     if (search) params.set('search', search)
@@ -114,11 +113,11 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
 
     const clients = useClientOptions(can('clients.view') && !onPage, true)
 
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setClientId(''); setEditing(null); setConfirming(null); setUncollecting(null) })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setClientId(''); setEditing(null); setConfirming(null); setUncollecting(null) })
     useAdjustOnChange([totalPages], () => setPage(p => pageInRange(p, totalPages)))
 
     const filtersOn = (clientId ? 1 : 0) + (status !== 'due' ? 1 : 0) + (dateFrom || dateTo ? 1 : 0)
-    const resetFilters = () => { setQuery(''); setSearch(''); setClientId(''); setStatus('due'); setDateFrom(''); setDateTo(''); setPage(1) }
+    const resetFilters = () => { clearSearch(); setClientId(''); setStatus('due'); setDateFrom(''); setDateTo(''); setPage(1) }
 
     // charges.manage until PR 380: the service fee and leaving one off the bill.
     const canSet = can('charges.set')

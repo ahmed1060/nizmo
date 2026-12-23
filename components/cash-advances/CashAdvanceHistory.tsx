@@ -15,6 +15,7 @@ import {
 import { fetcher } from '@/lib/swr-fetcher'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useAddressPage } from '@/components/filters/useAddressState'
 import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useLive } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
@@ -65,7 +66,7 @@ type Advance = {
 export default function CashAdvanceHistory({ userId, mine = false }: { userId: string; mine?: boolean }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
-    const [page, setPage] = useState(1)
+    const [page, setPage] = useAddressPage()
     const [recording, setRecording] = useState<RecordedKind | null>(null)
     const [confirming, setConfirming] = useState<AdvanceEntry | null>(null)
     const [moving, setMoving] = useState<HeldFor | null>(null)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import useSWR from 'swr'
 import { CalendarBlankIcon, CalendarCheckIcon, CoinsIcon, FileArrowDownIcon, HourglassIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
@@ -9,6 +9,7 @@ import { formatDay } from '@/components/records/types'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useAddressPage } from '@/components/filters/useAddressState'
 import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
 import TaxExportLink from './TaxExportLink'
 import TaxUpload from './TaxUpload'
@@ -44,7 +45,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     editsProfile?: (person: { id: string; role: string }) => boolean
 }) {
     const { t, locale } = useLanguage()
-    const [page, setPage] = useState(1)
+    const [page, setPage] = useAddressPage('tax.page')
     const url = taxClaimsUrl(clientId, page)
     // The claims on screen stay up while the next page loads, so what's read says which address and which client
     // it was read for (lib/swr-scoped.ts). A page gone back to is asked for again, however lately it was read:

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
@@ -20,6 +20,8 @@ import { useCan, useViewer } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { STATUS_TONE, STATUS_WORD } from '@/lib/person-status'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch } from '@/components/filters/useAddressState'
 import { useLiveOnline } from '@/components/LiveUpdates'
 import { onlineTopics } from '@/lib/live-updates'
 import { personName, type PersonNames } from '@/lib/names'
@@ -65,18 +67,11 @@ export default function OwnersPage() {
     // A team has no Admins, and only an Admin is an owner: for whoever sees the whole company's people.
     const opens = !!viewer && companyWide('employees.view')
 
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const [page, setPage] = useAddressPage()
     const limit = 10
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
+    const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
     const [removing, setRemoving] = useState<{ id: string; name: string; thisMonth: string } | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const listUrl = opens ? employeesListUrl({
         page, limit,
@@ -96,7 +91,7 @@ export default function OwnersPage() {
     // Their badge as they come and go, in place, as on Employees (REALTIME_PLAN.md part 6b).
     useLiveOnline(viewer && opens ? onlineTopics(viewer, selectedCompanyId, owners.map(e => e.company?.id)) : [], () => { void mutate() }, result?.data?.onlineRunsOutInMs)
 
-    useAdjustOnChange([selectedCompanyId], () => setPage(1))
+    useCompanyChange(selectedCompanyId, () => setPage(1))
     useAdjustOnChange([totalPages], () => setPage(p => pageInRange(p, totalPages)))
 
     // Once it's known who's looking, so nobody sees "access denied" on the way in.
@@ -143,7 +138,7 @@ export default function OwnersPage() {
         ...(actsOnOwners ? [{ key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: actions }] : []),
     ]
 
-    const resetSearch = () => { setQuery(''); setSearch(''); setPage(1) }
+    const resetSearch = () => { clearSearch(); setPage(1) }
 
     return (
         <Page>

@@ -16,7 +16,8 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.68, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
+being built, and §7.68, built and waiting for the owner's word to merge.
+The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5168,7 +5169,39 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
-### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Built on 23 December)
+### 7.67 Coming back to a list as it was left (Done, #589, merged on 23 December)
+
+**Status:** the owner reported it on a call on 23 December and asked for it
+the same day, in one PR for every list, before PR 4 of §7.66. Built and
+merged in #589.
+
+**What was wrong.** On page 3 of a list, or with a filter on, opening an
+item and coming back showed the first page with no filter. Two causes:
+many lists kept their page, search and filters only while they were on
+screen, and the lists that keep them in the page's address lost them to
+the item's own back link, which went to the list as it opens.
+
+**What changes:**
+
+- **Every list keeps its place in the page's address:** its page, search,
+  filters and order. Clients, Employees, Companies, All users, Owners, Super
+  admins, Records, Locations, the Costs tabs (Client dues, Expenses, Client
+  expenses), My costs, custody and its history, cash accounts, the saved
+  names, usernames, Who can, and the person picked in Attendance's days and
+  punches. The lists on a client's page each name their own, so one's page
+  isn't another's. Tasks, Requests, Task requests, Obligations, Employee
+  costs and the Audit log did already.
+- **A page's back link returns to the list as it was left,** where the page
+  was opened from it, and to the list as it opens otherwise. Cancel on a new
+  task, a new employee, and a bonus or deduction does the same, and so does
+  deleting a task or an obligation.
+- **Unchanged:** Client dues still opens on Not collected, a client's page
+  still shows 5 to a page, and the side bar's links open a list afresh.
+  Another company picked in the top bar still starts from the first page.
+
+No migration and no new permission.
+
+### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Decided on 23 December, built, #590)
 
 Asked for by the owner on a call on 23 December: leave taken out of salary was
 deducted whole from the month it was approved in, though some of its days were
@@ -5189,7 +5222,8 @@ of January's.
   approved month took stays, and the open months take the difference; fewer
   days than it took is refused. A month's part undone by hand stays undone.
 - **A final settlement** also takes the days up to the last working day of
-  leave that's deducted in the month after.
+  leave that's deducted in a later month, and they're deducted in the leaving
+  month from then on, so someone taken back on doesn't have them twice.
 - **The Salary tab** can show a coming month that leave is already deducted
   from. Its record doesn't stop the months before it being filled in.
 - **Payslip lines Nizmo names itself** are in the page's language, on the
@@ -6649,7 +6683,11 @@ of January's.
   that's decided, or a fee that has added a charge. The audit log keeps the
   amount, the name, the details, the date and whose it was; the receipt goes
   with it. No migration.
-- **2026-12-23:** §7.68 added and built, at the owner's word: leave taken out
-  of salary is deducted in the months its days fall in, and the payslip lines
-  Nizmo names itself are in the page's language, leave with its days in place
-  of its request's id. No migration.
+- **2026-12-23:** §7.67 added and built (#589): every list keeps its page,
+  search and filters in the page's address, and a page's back link returns
+  to the list as it was left. No migration and no new permission.
+- **2026-12-23:** #589 merged, on the owner's word. §7.68 added and built
+  (#590), at the owner's word: leave taken out of salary is deducted in the
+  months its days fall in, and the payslip lines Nizmo names itself are in
+  the page's language, leave with its days in place of its request's id. No
+  migration.

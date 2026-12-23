@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import {
     BuildingsIcon, EnvelopeSimpleIcon, HourglassIcon, IdentificationBadgeIcon, LockIcon, MagnifyingGlassIcon, ShieldCheckIcon, TrashIcon,
     UserMinusIcon, UsersIcon, WarningCircleIcon,
@@ -28,6 +28,8 @@ import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useViewer } from '@/lib/useCan'
 import { useLiveOnline } from '@/components/LiveUpdates'
 import { onlineTopics } from '@/lib/live-updates'
+import { withValue } from '@/lib/address-state'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 
 /**
  * All users (the Super Admin's pages part 3c, UI_PLAN.md §5 step 5): everyone
@@ -73,26 +75,19 @@ export default function AllUsersPage() {
     const isSuperAdmin = viewer?.role === 'SUPER_ADMIN'
     const params = useSearchParams()
     const pathname = usePathname()
-    const router = useRouter()
     const left = params.get('show') === 'left'
     // The status pressed, from the address: only one the badges count. The
     // Left tab asks for those who've left, whatever it says.
-    const asked = params.get('status')
-    const status: CountedStatus | '' = COUNTED_STATUSES.some(s => s === asked) ? asked as CountedStatus : ''
-
-    const [companyId, setCompanyId] = useState('')
+    const [status, setStatus] = useAddressState<CountedStatus | ''>('status', '', raw => COUNTED_STATUSES.some(s => s === raw))
+    // The rest of the list's choices too, so coming back to it finds it as it
+    // was left. Another tab, status, company or search starts from its first
+    // page, in the same render, so the first request for it asks for page 1.
+    const [page, setPage] = useAddressPage()
+    const [companyId, setCompanyId] = useAddressState<string>('inCompany', '')
     // Asked of the server a moment after the typing stops, not per letter.
-    const [typed, setTyped] = useState('')
-    const [search, setSearch] = useState('')
-    useEffect(() => {
-        const id = setTimeout(() => setSearch(typed.trim()), 250)
-        return () => clearTimeout(id)
-    }, [typed])
-    // Another tab, company or search starts from its first page, in the same
-    // render, so the first request for it already asks for page 1.
-    const [page, setPage] = useState(1)
-    const filters = `${left}/${companyId}/${search}/${status}`
-    useAdjustOnChange([filters], () => setPage(1))
+    const { query: typed, setQuery: setTyped, search, clearSearch } = useAddressSearch('search', setPage)
+    // The other tab, with the company and search kept, and no status: it's the current people's.
+    const tabHref = (show: string) => `${pathname}${['page', 'status'].reduce((query, key) => withValue(query, key, ''), withValue(params.toString(), 'show', show))}`
 
     const [removing, setRemoving] = useState<Person | null>(null)
     const [busy, setBusy] = useState(false)
@@ -127,7 +122,7 @@ export default function AllUsersPage() {
     // Pressed, a badge shows only its status; pressed again, everyone (PR 384).
     const isRtl = locale === 'ar'
     const digits = isRtl ? 'ar-EG' : 'en-GB'
-    const press = (next: CountedStatus | null) => router.replace(next ? `${pathname}?status=${next}` : pathname, { scroll: false })
+    const press = (next: CountedStatus | null) => { setStatus(next ?? ''); setPage(1) }
     const counts = !left && listed?.statusCounts ? (
         <StatusCounts
             label={t('all_users_by_status')}
@@ -254,8 +249,8 @@ export default function AllUsersPage() {
                 action={<ButtonLink href="/dashboard/super-admins" icon={ShieldCheckIcon}>{t('super_admins')}</ButtonLink>}
             />
             <TabLinks label={t('all_users_tabs')} items={[
-                { href: pathname, label: t('all_users_tab_current'), current: !left },
-                { href: `${pathname}?show=left`, label: t('all_users_tab_left'), current: left },
+                { href: tabHref(''), label: t('all_users_tab_current'), current: !left },
+                { href: tabHref('left'), label: t('all_users_tab_left'), current: left },
             ]} />
             {counts}
             <FilterBar
@@ -263,10 +258,10 @@ export default function AllUsersPage() {
                     <SearchInput {...p} name="search" autoComplete="off" placeholder={t('all_users_search')} value={typed} onChange={e => setTyped(e.target.value)} />
                 )}</Field>}
                 activeCount={companyId ? 1 : 0}
-                onReset={typed || companyId ? () => { setTyped(''); setCompanyId('') } : undefined}
+                onReset={typed || companyId ? () => { clearSearch(); setCompanyId(''); setPage(1) } : undefined}
             >
                 <Field label={t('company_label')} hideLabel>{p => (
-                    <SearchSelect {...p} icon={BuildingsIcon} name="companyId" value={companyId} onValueChange={setCompanyId}
+                    <SearchSelect {...p} icon={BuildingsIcon} name="companyId" value={companyId} onValueChange={v => { setCompanyId(v); setPage(1) }}
                         options={[{ value: '', label: t('all_users_any_company') }, ...companyOptions(companies, locale)]} />
                 )}</Field>
             </FilterBar>

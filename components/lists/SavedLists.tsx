@@ -20,6 +20,7 @@ import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 
 /** `split`: a cost name's uses, on task costs and on expenses (PR 460); a task title has none. */
 type Name = { id: string; name: string; archived: boolean; uses: number; split?: { costs: number; expenses: number } }
@@ -41,8 +42,8 @@ export default function SavedLists({ adding, onAddingChange }: {
     const { data: session } = useSession()
     const { selectedCompanyId } = useCompany()
     const superAdmin = (session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN'
-    const [kind, setKind] = useState<ListKind>('COST_NAME')
-    const [query, setQuery] = useState('')
+    const [kind, setKind] = useAddressState<ListKind>('kind', 'COST_NAME', raw => raw === 'TASK_TITLE')
+    const { query, setQuery, clearSearch } = useAddressSearch('search')
     const [renaming, setRenaming] = useState<Name | null>(null)
     const [merging, setMerging] = useState<Name | null>(null)
     const [toArchive, setToArchive] = useState<Name | null>(null)
@@ -119,7 +120,7 @@ export default function SavedLists({ adding, onAddingChange }: {
         : failed
             ? <EmptyState icon={WarningCircleIcon} title={t('lists_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} />
             : query.trim()
-                ? <EmptyState icon={ListBulletsIcon} title={t('lists_none_found')} action={<Button variant="quiet" onClick={() => setQuery('')}>{t('ui_reset_filters')}</Button>} />
+                ? <EmptyState icon={ListBulletsIcon} title={t('lists_none_found')} action={<Button variant="quiet" onClick={clearSearch}>{t('ui_reset_filters')}</Button>} />
                 : <EmptyState icon={ListBulletsIcon} title={t('lists_none')}
                     action={can('lists.add') ? <Button variant="primary" icon={PlusIcon} onClick={() => onAddingChange(true)}>{t('lists_add_name')}</Button> : undefined} />
 
@@ -131,7 +132,7 @@ export default function SavedLists({ adding, onAddingChange }: {
                 label={t('lists_kind_label')}
                 idPrefix="lists"
                 value={kind}
-                onChange={next => { setKind(next); setQuery('') }}
+                onChange={next => { setKind(next); clearSearch() }}
                 items={[
                     { value: 'COST_NAME', label: t('lists_tab_cost_names') },
                     { value: 'TASK_TITLE', label: t('lists_tab_task_titles') },
@@ -140,7 +141,7 @@ export default function SavedLists({ adding, onAddingChange }: {
             <FilterBar
                 search={<Field label={t('lists_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('lists_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
                 activeCount={0}
-                onReset={query ? () => setQuery('') : undefined}
+                onReset={query ? clearSearch : undefined}
             />
             {isLoading && !scoped && !failed
                 ? <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('lists_loading')} /></div>

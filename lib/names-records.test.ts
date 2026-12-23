@@ -17,6 +17,8 @@ import { stripComments } from "./strip-comments"
 
 const state = {
     locale: "en" as "en" | "ar",
+    /** What the page's address asks for. */
+    search: "",
     grants: "all" as "all" | string[],
     keys: [] as string[],
     swr: {} as Record<string, unknown>,
@@ -24,7 +26,7 @@ const state = {
 }
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }),
-    useSearchParams: () => new URLSearchParams(""),
+    useSearchParams: () => new URLSearchParams(state.search),
     useParams: () => ({ id: "k1" }),
     usePathname: () => "/dashboard/records",
 }))
@@ -104,6 +106,7 @@ const RECORD = {
 const SUPER_ADMIN = { user: { id: "sa", role: "SUPER_ADMIN" } }
 
 beforeEach(() => {
+    state.search = ""
     state.grants = "all"
     state.keys = []
     state.swr = {}
@@ -126,7 +129,9 @@ describe("the records list", () => {
     it("opens the dashboard's reminder window for the linked company and explains today's expiry", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-08", daysToExpiry: 0 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        const props = { initialExpiry: "alert-soon" as const, linkedCompanyId: "c1" }
+        // The reminder's link: its filter is read from the address.
+        state.search = "expiry=alert-soon"
+        const props = { linkedCompanyId: "c1" }
         expect(render(h(RecordsList, props), "en")).toContain(en.records_expires_today)
         expect(render(h(RecordsList, props), "ar")).toContain(ar.records_expires_today)
         expect(state.keys).toContain("/api/records?page=1&limit=20&expiry=alert-soon&companyId=c1")
@@ -135,7 +140,9 @@ describe("the records list", () => {
     it("shows how far a record's expiry is under its date, never joined with a middle dot (§7.45)", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-11", daysToExpiry: 3 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        const props = { initialExpiry: "alert-soon" as const, linkedCompanyId: "c1" }
+        // The reminder's link: its filter is read from the address.
+        state.search = "expiry=alert-soon"
+        const props = { linkedCompanyId: "c1" }
         for (const locale of ["en", "ar"] as const) {
             const html = render(h(RecordsList, props), locale)
             expect(html).toContain(locale === "en" ? "Expires in 3 days" : "تنتهي خلال ٣ أيام")

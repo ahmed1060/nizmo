@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -25,6 +25,8 @@ import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressFlag, useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import LocationForm from './LocationForm'
 import { useClientOptions } from './useClientOptions'
 import type { LocationItem } from './types'
@@ -62,21 +64,16 @@ export default function LocationsList({ clientId, adding = false, onAddingChange
     // Every company's, each with its company named: a Super Admin who hasn't picked one.
     const everyCompany = onePage && superAdmin && !selectedCompanyId
 
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [forClient, setForClient] = useState('')
-    const [archived, setArchived] = useState(false)
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    // A client's page has other lists beside it, so each names its own there.
+    const own = clientId ? 'locations.' : ''
+    const [page, setPage] = useAddressPage(`${own}page`)
+    const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
+    const [forClient, setForClient] = useAddressState<string>(`${own}client`, '')
+    const [archived, setArchived] = useAddressFlag(`${own}archived`)
     const [editing, setEditing] = useState<LocationItem | null>(null)
     const [toArchive, setToArchive] = useState<LocationItem | null>(null)
     const [toDelete, setToDelete] = useState<LocationItem | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
     if (search) params.set('search', search)
@@ -100,14 +97,14 @@ export default function LocationsList({ clientId, adding = false, onAddingChange
     // The filter by client, for whoever may see the clients.
     const clients = useClientOptions(onePage && can('clients.view'), true)
 
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setForClient('') })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setForClient('') })
     // A location open in the form is the last company's once a Super Admin
     // picks another: closed, so it can't be changed unseen.
     useAdjustOnChange([scope], () => { setEditing(null); setToArchive(null); setToDelete(null); onAddingChange?.(false) })
     useAdjustOnChange([totalPages], () => setPage(p => pageInRange(p, totalPages)))
 
     const filtersOn = (forClient ? 1 : 0) + (archived ? 1 : 0)
-    const resetFilters = () => { setQuery(''); setSearch(''); setForClient(''); setArchived(false); setPage(1) }
+    const resetFilters = () => { clearSearch(); setForClient(''); setArchived(false); setPage(1) }
     const changed = () => { void mutate(); onChanged?.() }
 
     const canAdd = can('locations.create')
