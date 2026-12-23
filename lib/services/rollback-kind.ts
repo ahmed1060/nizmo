@@ -31,7 +31,6 @@ export type RollbackKind<Row> = {
 }
 
 /** A kind among the others, each with a row of its own. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyKind = RollbackKind<any>
 
 export const closed = (why: RollbackClosed): Standing<never> => ({ why, item: null, row: null })

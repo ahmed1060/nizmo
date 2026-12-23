@@ -5301,6 +5301,7 @@ way to undo them, each undone as its own page does it:
   dialog says so.
 - **Who's told:** a reviewed or rated work's people, and whoever's bonus or
   deduction it was.
+- **An obligation's history** says its review was rolled back, and when.
 - **A file of punches** is asked whether its months are paid as the dialog
   opens, not in the list, as a file can hold thousands.
 - **Each kind of act** has its own rules in `lib/services/rollback-*.ts`; who

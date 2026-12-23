@@ -1676,6 +1676,7 @@ export const ar = {
         obligation_history_rejected: "رُفض.",
         obligation_history_sent_back: "أُعيد لإعادة العمل عليه.",
         obligation_history_returned: "أُعيد إلى قيد التنفيذ.",
+        obligation_history_review_rolled_back: "تم التراجع عن مراجعته، وهو بانتظار مراجعة أخرى.",
         obligation_history_changed: "عُدّل.",
         obligation_history_moved: "نُقل من {from} إلى {to}.",
         obligation_history_people_added: "أُسند إلى {names}.",

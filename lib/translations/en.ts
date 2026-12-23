@@ -1739,6 +1739,7 @@ export const en = {
         obligation_history_rejected: "Rejected.",
         obligation_history_sent_back: "Sent back to be redone.",
         obligation_history_returned: "Returned to In progress.",
+        obligation_history_review_rolled_back: "Its review was rolled back, and it waits for another.",
         obligation_history_changed: "Changed.",
         obligation_history_moved: "Moved from {from} to {to}.",
         obligation_history_people_added: "Given to {names}.",
