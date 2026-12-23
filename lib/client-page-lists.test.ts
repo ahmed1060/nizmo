@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from "vitest"
-import { createElement as h, type ReactNode } from "react"
+import { createElement as h, type FunctionComponent, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
 import { en } from "./translations/en"
@@ -104,12 +104,13 @@ describe("the lists the server pages", () => {
     })
 
     it("ask for 5 charges on a client's page, and 20 on Charged to clients", async () => {
-        const { default: ChargesList } = await import("@/components/charges/ChargesList")
+        // Its props have a default, which createElement's types don't take as they are.
+        const ChargesList: FunctionComponent<{ client?: { id: string; name: string } }> = (await import("@/components/charges/ChargesList")).default
         render(h(ChargesList, { client: { id: "k1", name: "Al Noor" } }))
         expect(asked("/api/charges").get("limit")).toBe("5")
         expect(asked("/api/charges").get("clientId")).toBe("k1")
         state.keys = []
-        render(h(ChargesList))
+        render(h(ChargesList, {}))
         expect(asked("/api/charges").get("limit")).toBe("20")
     })
 
