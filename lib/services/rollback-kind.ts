@@ -10,7 +10,7 @@ import type { RollbackAction, RollbackClosed, RollbackItem } from "@/lib/rollbac
  */
 
 export type Db = Prisma.TransactionClient | typeof prisma
-export type Entry = { id: string; action: string; entityId: string; details?: unknown }
+export type Entry = { id: string; action: string; entityId: string; details?: unknown; links?: unknown }
 
 /** How an entry's item stands: why it can't be rolled back, or null; what the dialog says of it; and its row, null where it's gone. */
 export type Standing<Row> = { why: RollbackClosed | null; item: RollbackItem | null; row: Row | null }

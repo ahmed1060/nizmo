@@ -2,9 +2,11 @@ import { prisma } from "@/lib/prisma"
 import { isRollbackAction, rollbackReasonOf, type RollbackItem, type RollbackState } from "@/lib/rollback"
 import { assertFreshCode, type CodeAsker } from "@/lib/fresh-code"
 import { IMPORTS, PUNCHES } from "./rollback-attendance"
+import { ACCOUNTS, CUSTODY, MOVED } from "./rollback-custody"
 import { CLIENT_EXPENSES, EXPENSES } from "./rollback-expenses"
 import type { AnyKind, Db, Entry } from "./rollback-kind"
 import { ADJUSTMENTS, CHARGES, STATEMENTS } from "./rollback-money"
+import { PAYMENTS } from "./rollback-payments"
 import { OBLIGATIONS, TASKS } from "./rollback-work"
 
 /**
@@ -19,7 +21,7 @@ import { OBLIGATIONS, TASKS } from "./rollback-work"
 
 type Session = { user: CodeAsker & { role?: string | null; name?: string | null } }
 
-export const ROLLBACK_KINDS: readonly AnyKind[] = [EXPENSES, CLIENT_EXPENSES, CHARGES, STATEMENTS, TASKS, OBLIGATIONS, ADJUSTMENTS, PUNCHES, IMPORTS]
+export const ROLLBACK_KINDS: readonly AnyKind[] = [EXPENSES, CLIENT_EXPENSES, CHARGES, STATEMENTS, TASKS, OBLIGATIONS, ADJUSTMENTS, PUNCHES, IMPORTS, PAYMENTS, CUSTODY, MOVED, ACCOUNTS]
 
 /** How an entry is rolled back, or null for one that isn't. */
 const kindOf = (entry: Entry): AnyKind | null =>
@@ -60,7 +62,7 @@ export class RollbackService {
 
     /** The entry and its item, where it can be rolled back; else refused with why. */
     private static async open(db: Db, id: string) {
-        const entry = await db.auditLog.findUnique({ where: { id }, select: { id: true, action: true, entityId: true, details: true } })
+        const entry = await db.auditLog.findUnique({ where: { id }, select: { id: true, action: true, entityId: true, details: true, links: true } })
         if (!entry) throw new Error("ROLLBACK_ENTRY_NOT_FOUND")
         const kind = kindOf(entry)
         if (!kind) throw new Error("ROLLBACK_NOT_OFFERED")

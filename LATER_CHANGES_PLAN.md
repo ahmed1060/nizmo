@@ -5166,7 +5166,7 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Built, #598 |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Built, #599 |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
 **PR 4, as built:**
@@ -5307,6 +5307,40 @@ way to undo them, each undone as its own page does it:
 - **Each kind of act** has its own rules in `lib/services/rollback-*.ts`; who
   may, the reason, the code and the locks stay the same for all. The pages'
   own ways to undo stay as they are, with their permissions.
+
+No permission and no migration.
+
+**PR 9, as built.** Money goes back by a movement the other way, dated today,
+with the reason as its note. No movement is changed or deleted, except that a
+task cost's payment is its own record and goes with it.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left |
+| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task is archived |
+| Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
+| A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
+| Negative custody settled | Below zero again | They've left |
+| Custody moved to the running balance by hand | Held for its task or client again | That's decided or archived, or it was spent |
+| A cash account added to, or adjusted | The opposite movement, naming the one it reverses | It was reversed |
+
+- **Cash isn't collected by Nizmo.** What was handed over in cash is for the
+  company to collect; the dialog says so.
+- **After it,** an expense's approval can be rolled back too, as it's closed as
+  paid only while it's paid. Where a company pays by itself, a payment rolled
+  back isn't made again by itself: it's paid from Employee costs.
+- **Never below zero:** custody is taken back only as far as they still hold
+  it, first from what it was given for. A cash account may go below zero, as
+  it may when it's used.
+- **No button** on what a final settlement paid or settled, on custody moved
+  because its task was decided or its client archived, on money passed on with
+  a transfer, on an account opened or who may use it, or on a task's payment
+  status from before costs were paid one by one. None of the custody or
+  account acts has one while the company has custody turned off.
+- **Who's told:** whoever was paid. Custody's own acts tell nobody, as
+  recording them doesn't.
 
 No permission and no migration.
 
@@ -6974,3 +7008,8 @@ No migration: the decision's column was there.
 - **2026-12-23:** #597 merged, on the owner's word. §7.66's PR 8 built (#598):
   Roll back on collection, a client's statements, reviews and ratings, bonuses
   and deductions, and punches, in the audit log. No migration.
+- **2026-12-23:** The owner chose to wait for Codex's last review of #598, and
+  to build the rest meanwhile with nothing merged. §7.66's PR 9 built (#599),
+  on top of #598: Roll back on an expense or a task's cost paid, custody given,
+  returned, corrected, settled or moved, and a cash account added to or
+  adjusted. No migration.

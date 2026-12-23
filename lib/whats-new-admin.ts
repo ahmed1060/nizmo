@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [599],
+        en: "Money can be rolled back from its entry in the audit log, by a Super Admin only: an expense or a task's cost paid back or added to a payslip, custody given, returned, corrected, settled or moved to the running balance, and a cash account added to or adjusted. Each is undone by an opposite movement with its reason, so nothing disappears from the history. The button is closed once the money can't come back, such as custody already spent or an approved payroll. Cash already handed over is for the company to collect.",
+        ar: "يمكن التراجع عن الحركات المالية من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: سداد المصروف أو تكلفة المهمة أو إضافتهما إلى قسيمة راتب، وصرف العهدة وردّها وتصحيحها وتسويتها ونقلها إلى الرصيد الجاري، وإضافة رصيد إلى حساب نقدي أو تسويته. يتم كل تراجع بحركة عكسية مع سببها، فلا يختفي شيء من السجل. ويُغلق الزر متى تعذّر استرداد المبلغ، مثل عهدة أُنفقت أو رواتب اعتُمدت. أما ما دُفع نقدًا فتسترده الشركة بنفسها.",
+    },
+    {
+        on: "2026-12-23",
         prs: [598],
         en: "More actions can be rolled back from their entries in the audit log, by a Super Admin only: charges and client expenses marked collected, a client statement issued or approved, a task or an obligation reviewed or rated, a bonus or a deduction added by hand, and a punch added by hand or a file of them. Each asks for a reason and an authenticator code, says what will happen, and is closed with its reason once something later depends on it, such as an approved payroll or paid costs. A review rolled back leaves the work handed in, waiting for another review.",
         ar: "يمكن التراجع عن عمليات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: تحصيل المستحقات ومصروفات العملاء، وإصدار كشف حساب العميل أو اعتماده، ومراجعة المهمة أو الالتزام أو تقييمهما، والمكافأة أو الخصم المضاف يدويًا، والبصمة المضافة يدويًا أو ملف البصمات المستورد. يُطلب لكل تراجع سبب ورمز تطبيق المصادقة مع توضيح ما سيحدث، ويُغلق الزر مع ذكر السبب متى اعتمد عليه شيء لاحق، مثل رواتب معتمدة أو تكاليف مسددة. وبعد التراجع عن المراجعة يبقى العمل مُسلّمًا بانتظار مراجعة أخرى.",
