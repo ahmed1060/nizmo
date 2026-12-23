@@ -77,8 +77,6 @@ export const POST = withStandardHandler(async (req, session, json) => {
         console.error("Bulk payment status update failed", error)
         return ApiResponse.error("Failed to update payment status")
     }
-}, {
-    audit: { action: 'BULK_UPDATE_PAYMENT', entityType: 'TASK' }
 })
 
 // In the page's language (LATER_CHANGES_PLAN.md §7.29).

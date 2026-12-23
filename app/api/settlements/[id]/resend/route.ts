@@ -26,7 +26,7 @@ export const POST = withStandardHandler(async (_req, session, _json, { params })
         return ApiResponse.forbidden("Access denied")
     }
 
-    const { outcome } = await PayrollDeliveryService.resendSettlement(settlement.id)
+    const { outcome } = await PayrollDeliveryService.resendSettlement(settlement.id, session)
     if (outcome !== "SENT") {
         // Not an error — the address is one nobody can receive mail at, and
         // saying "sent" would be a lie somebody only finds out about later.

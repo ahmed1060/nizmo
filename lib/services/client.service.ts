@@ -4,7 +4,12 @@ import { can } from "@/lib/permissions/can"
 import { googleMapsLink } from "@/lib/attendance/geo"
 import { LocationService } from "./location.service"
 import { arabicBeside, arabicMissing } from "@/lib/names"
+import { changesOf } from "@/lib/audit-changes"
 import { learnSpellings } from "./name-spelling.service"
+
+/** What the audit log keeps of a client's details, before and after a change. */
+const shown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; locationName: string | null; locationLink: string | null }) =>
+    ({ name: c.name, nameAr: c.nameAr, ownerName: c.ownerName, ownerNameAr: c.ownerNameAr, mobileNumber: c.mobileNumber, locationName: c.locationName, locationLink: c.locationLink })
 
 export class ClientService {
     static async create(input: CreateClientInput, session: any) {
@@ -96,14 +101,16 @@ export class ClientService {
             // Its HQ's details, and its own location fields with them: a
             // change to the HQ it has needs locations.edit (PR 377).
             if (hq) await LocationService.saveHq(tx, client, hq, session)
+            const saved = await tx.client.findUniqueOrThrow({ where: { id } })
 
             await AuditLogService.log('UPDATE_VENDOR', 'VENDOR', id, {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                details: rest
+                ...changesOf(shown(client), shown(saved)),
+                details: hq ? { hq } : undefined
             })
-            return tx.client.findUniqueOrThrow({ where: { id } })
+            return saved
         })
         await learnSpellings(updated.companyId, ['client', 'owner'])
         return updated

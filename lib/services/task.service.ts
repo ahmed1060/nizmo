@@ -1355,7 +1355,8 @@ export class TaskService {
                 where: { id },
                 select: { status: true, difficulty: true, ratingDue: true, nestedUnderTaskId: true, nestedFinishedAt: true,
                     nestedTasks: { take: 1, select: { id: true } },
-                    assignees: { select: { id: true } }, formerAssignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true }
+                    assignees: { select: { id: true } }, formerAssignees: { select: { id: true } }, attachments: true, companyId: true, clientId: true, title: true, paymentStatus: true, memberPaymentStatus: true,
+                    description: true, deadline: true, extendedTo: true, location: true, fees: true, expectedCost: true, createdBy: true }
             })
             if (!task) throw new Error("TASK_NOT_FOUND")
 
@@ -1414,8 +1415,8 @@ export class TaskService {
                 }
             }
 
-            const withReceipts = await tx.taskCost.findMany({ where: { taskId: id, receiptUrl: { not: null } }, select: { receiptUrl: true } })
-            receipts = { urls: withReceipts.map(c => c.receiptUrl), companyId: task.companyId }
+            const costs = await tx.taskCost.findMany({ where: { taskId: id }, orderBy: { createdAt: 'asc' }, select: { receiptUrl: true, amount: true, description: true, authorName: true, authorId: true } })
+            receipts = { urls: costs.map(c => c.receiptUrl), companyId: task.companyId }
             // Rated, the points its ratings gave go back with it (LATER_CHANGES_PLAN.md §7.6).
             if (task.ratingDue) await RatingService.takeBack(tx, 'TASK', id)
             // Its check-ins withdrawn first, as attendance (LATER_CHANGES_PLAN.md §7.24).
@@ -1435,12 +1436,14 @@ export class TaskService {
                 companyId: task.companyId,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                details: {
-                    status: task.status,
-                    title: task.title,
-                    assigneeCount: task.assignees.length,
-                    hasAttachments: !!task.attachments
-                }
+                // What it was, its costs with it: nothing else keeps them.
+                ...changesOf({
+                    title: task.title, description: task.description, status: task.status, deadline: task.deadline, extendedTo: task.extendedTo,
+                    location: nameOf(task.location), difficulty: task.difficulty, clientId: task.clientId, fees: task.fees, expectedCost: task.expectedCost,
+                    assigneeIds: task.assignees.map(a => a.id), createdById: task.createdBy,
+                    filenames: Array.isArray(task.attachments) ? task.attachments.flatMap((a: any) => a?.name ? [String(a.name)] : []) : [],
+                }, null),
+                details: { costs: costs.map(c => ({ amount: Number(c.amount).toFixed(2), purpose: c.description, createdBy: c.authorName, createdById: c.authorId })) }
             })
 
             return { success: true, id }
@@ -2038,6 +2041,7 @@ export class TaskService {
                     companyId: onlyOne(results.map(t => t.companyId)),
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
+                    links: results.map(t => ({ type: "TASK", id: t.id })),
                     details: { count: results.length, taskTitles: results.map(t => t.title) }
                 }
             })

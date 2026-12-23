@@ -46,10 +46,4 @@ export const POST = withStandardHandler(async (req, session, json) => {
         }
         throw error
     }
-}, {
-    audit: {
-        action: 'CREATE_DAY_OFF',
-        entityType: 'DAY_OFF_REQUEST',
-        getEntityId: (res) => res.id
-    }
 })

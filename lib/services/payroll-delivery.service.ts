@@ -5,6 +5,7 @@ import { csvFile } from "@/lib/csv"
 import { deductionsOf, deductionWords } from "@/lib/payroll-deductions"
 import { settlementAdjustmentsOf } from "@/lib/payslip-line-label"
 import { nameInArabic } from "@/lib/names"
+import { loggedAs } from "@/lib/client-session"
 import { ExpenseSettlementService } from "./expense-settlement.service"
 
 /**
@@ -97,6 +98,7 @@ export class PayrollDeliveryService {
         companyId: string,
         year: number,
         month: number,
+        session: any,
         size: number = ISSUE_BATCH_SIZE,
     ) {
         const run = await prisma.payrollRun.findUnique({
@@ -119,7 +121,7 @@ export class PayrollDeliveryService {
         const { batch, remaining, total } = nextIssueBatch(run.payslips, size)
         const monthLabel = `${new Date(Date.UTC(year, month - 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })} ${year}`
 
-        let sent = 0
+        const sent: string[] = []
         const skipped: { name: string; nameAr: string | null }[] = []
         const failed: { name: string; nameAr: string | null; error: string }[] = []
 
@@ -139,7 +141,7 @@ export class PayrollDeliveryService {
                         where: { id: payslip.id },
                         data: { emailedAt: new Date() },
                     })
-                    sent++
+                    sent.push(payslip.id)
                 } else {
                     skipped.push({ name, nameAr: nameInArabic(payslip.user) })
                 }
@@ -151,11 +153,20 @@ export class PayrollDeliveryService {
             }
         }
 
-        return { sent, skipped, failed, attempted: batch.length, remaining, total }
+        // One entry a press, with the payslips that went: who sent them, which emailedAt doesn't say.
+        if (sent.length > 0) {
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("ISSUE_PAYSLIPS", "PAYROLL", run.id, {
+                ...loggedAs(session?.user), links: sent.map(id => ({ type: "PAYSLIP", id })),
+                details: { companyId, month, year, sent: sent.length, skipped: skipped.length, failed: failed.length },
+            })
+        }
+
+        return { sent: sent.length, skipped, failed, attempted: batch.length, remaining, total }
     }
 
     /** One document again, for somebody who asks. Usually a leaver. */
-    static async resendSettlement(settlementId: string) {
+    static async resendSettlement(settlementId: string, session: any) {
         const settlement = await prisma.finalSettlement.findUnique({
             where: { id: settlementId },
             include: {
@@ -216,9 +227,15 @@ export class PayrollDeliveryService {
         )
 
         if (outcome === "SENT") {
-            await prisma.finalSettlement.update({
-                where: { id: settlementId },
-                data: { emailedAt: new Date() },
+            await prisma.$transaction(async tx => {
+                await tx.finalSettlement.update({
+                    where: { id: settlementId },
+                    data: { emailedAt: new Date() },
+                })
+                const { AuditLogService } = await import("./audit-log.service")
+                await AuditLogService.log("RESEND_SETTLEMENT", "USER", settlement.userId, {
+                    tx, ...loggedAs(session?.user), details: { companyId: settlement.companyId, name, settlementId },
+                })
             })
         }
 

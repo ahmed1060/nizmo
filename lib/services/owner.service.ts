@@ -201,7 +201,7 @@ export class OwnerService {
                         const others = obl.assignees.map(a => a.id).filter(id => id !== userId)
                         const owners = await holdAssignees(tx, others)
                         const people = [...new Set([...others.filter(id => !owners.has(id)), alternates[obl.id]])]
-                        madeFor.push({ id: await makeRepeat(tx, obl, nextDeadline, people), people, title: obl.title })
+                        madeFor.push({ id: await makeRepeat(tx, obl, nextDeadline, people, by), people, title: obl.title })
                     }
                 }
             }

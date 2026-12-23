@@ -24,7 +24,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
     if (!scope.ok) return payrollScopeRefusal(scope)
 
     try {
-        const result = await PayrollDeliveryService.issueBatch(scope.companyId, scope.year, scope.month)
+        const result = await PayrollDeliveryService.issueBatch(scope.companyId, scope.year, scope.month, session)
         return ApiResponse.success(result)
     } catch (error: any) {
         if (error.message === 'RUN_IS_DRAFT') {
