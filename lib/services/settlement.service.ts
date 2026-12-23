@@ -24,6 +24,7 @@ import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { ownerIn } from "@/lib/owners"
 import { advanceTakes, endCheck, leftOf, type EndWay } from "@/lib/salary-advance-repay"
 import { AuditLogService } from "./audit-log.service"
+import { changesOf } from "@/lib/audit-changes"
 import { deductionLines, deductionsKept, peopleKept, rulesFor, type PayrollDeductionRule } from "@/lib/payroll-deductions"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
@@ -622,6 +623,8 @@ export class SettlementService {
                 })
             }
 
+            const statusOf = async () => (await tx.user.findUnique({ where: { id: input.userId }, select: { status: true } }))?.status
+            const statusBefore = await statusOf()
             const event = await EmploymentService.record({
                 userId: input.userId,
                 type: "CONTRACT_ENDED",
@@ -629,8 +632,22 @@ export class SettlementService {
                 reason: input.reason,
                 createdById: input.createdById,
             }, tx)
+            // Their status changes now where the date has arrived, and on it otherwise (SYSTEM_EMPLOYMENT_STATUS).
+            const statusAfter = await statusOf()
+            const logEnd = (settled: { settlementId?: string; payable?: string }, links: { type: string; id: string }[]) =>
+                AuditLogService.log("END_CONTRACT", "USER", input.userId, {
+                    tx, companyId,
+                    userId: input.actorRole === "SUPER_ADMIN" ? null : input.createdById ?? null,
+                    superAdminId: input.actorRole === "SUPER_ADMIN" ? input.createdById ?? null : null,
+                    ...changesOf({ status: statusBefore }, { status: statusAfter }),
+                    details: { lastWorkingDay: input.lastWorkingDay, reason: input.reason, ...settled },
+                    links: [{ type: "EMPLOYMENT_EVENT", id: event.id }, ...links],
+                })
 
-            if (!preview.settles) return { event, settlement: null, debt: null, advanceDebt: null, preview }
+            if (!preview.settles) {
+                await logEnd({}, [])
+                return { event, settlement: null, debt: null, advanceDebt: null, preview }
+            }
 
             const settlement = await tx.finalSettlement.create({
                 data: {
@@ -756,6 +773,11 @@ export class SettlementService {
                     },
                 })
                 : null
+
+            await logEnd({ settlementId: settlement.id, payable: toMajor(preview.payableMinor).toFixed(2) }, [
+                { type: "FINAL_SETTLEMENT", id: settlement.id },
+                ...[debt, advanceDebt].flatMap(owed => owed ? [{ type: "DEBT", id: owed.id }] : []),
+            ])
 
             return { event, settlement, debt, advanceDebt, preview }
         }, LOCK_WAIT)

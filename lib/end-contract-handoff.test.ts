@@ -21,6 +21,7 @@ const db = {
     leaders: {} as Record<string, any>,
     moved: null as { ids: string[]; to: string | null; inTx: boolean } | null,
     audited: null as any,
+    entries: [] as any[],
     settled: false,
     archived: [] as { id: string; inTx: boolean }[],
     notified: [] as any[],
@@ -58,7 +59,7 @@ vi.mock("@/lib/prisma", () => ({
             db.transactions++
             return fn({
                 user: userModel(true),
-                auditLog: { create: async ({ data }: any) => { db.audited = data; return { id: "a-1" } } },
+                auditLog: { create: async ({ data }: any) => { db.entries.push(data); if (data.action === "REASSIGN_TEAM") db.audited = data; return { id: "a-1" } } },
                 employmentEvent: { create: async ({ data }: any) => ({ id: "ev-1", ...data }), findMany: async () => db.events },
                 finalSettlement: { create: async ({ data }: any) => { db.settled = true; return { id: "st-1", ...data } } },
                 debt: { findUnique: async () => null, update: async () => ({}), create: async () => ({ id: "d-1" }) },
@@ -114,12 +115,34 @@ beforeEach(() => {
     db.leaders = { "tl-2": { id: "tl-2", role: "TEAM_LEADER", companyId: "co-1", status: "ACTIVE" } }
     db.moved = null
     db.audited = null
+    db.entries = []
     db.settled = false
     db.archived = []
     db.notified = []
     db.transactions = 0
     db.candidates = []
     db.events = []
+})
+
+describe("the ending's own audit entry (LATER_CHANGES_PLAN.md §7.66, PR 5)", () => {
+    const ending = () => db.entries.filter(e => e.action === "END_CONTRACT")
+
+    it("names its last working day, what it's settled at, and what it's linked to", async () => {
+        await end(undefined, { reason: "Resigned" }, { ...preview, payableMinor: 125_050 })
+        expect(ending()).toHaveLength(1)
+        expect(ending()[0]).toMatchObject({
+            entityType: "USER", entityId: "tl-1", companyId: "co-1", userId: "admin-1", superAdminId: null,
+            details: { lastWorkingDay: "2025-12-31", reason: "Resigned", settlementId: "st-1", payable: "1250.50" },
+            links: [{ type: "EMPLOYMENT_EVENT", id: "ev-1" }, { type: "FINAL_SETTLEMENT", id: "st-1" }],
+        })
+    })
+
+    it("is written where there's no settlement too, a Super Admin's as theirs", async () => {
+        await end(undefined, { createdById: "sa-1", actorRole: "SUPER_ADMIN" }, withoutPayroll)
+        expect(ending()).toHaveLength(1)
+        expect(ending()[0]).toMatchObject({ userId: null, superAdminId: "sa-1", links: [{ type: "EMPLOYMENT_EVENT", id: "ev-1" }] })
+        expect(ending()[0].details.settlementId).toBeUndefined()
+    })
 })
 
 describe("suspended days decided while a contract is being ended (LATER_CHANGES_PLAN.md §7.71)", () => {

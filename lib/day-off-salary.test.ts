@@ -130,6 +130,11 @@ describe("approving leave taken out of salary", () => {
         expect(tables.salaryAdjustment.map(a => [a.source, a.sourceId, a.reason])).toEqual([["DAY_OFF", "r1", "Day off deduction"], ["DAY_OFF", "r1", "Day off deduction"]])
     })
 
+    it("hands back what each month took, and by which deductions, for the audit log (LATER_CHANGES_PLAN.md §7.66, PR 5)", async () => {
+        const taken = await (await service()).deductLeave(db, CROSSING, 9)
+        expect(taken).toEqual({ salaryDays: { "2026-12": 6, "2027-01": 3 }, links: tables.salaryAdjustment.map(a => ({ type: "SALARY_ADJUSTMENT", id: a.id })) })
+    })
+
     it("takes leave in one month out of that month, not the one it's approved in", async () => {
         await (await service()).deductLeave(db, leaveOf("2027-02-07", "2027-02-08"), 2)
         expect(deductions()).toEqual([["2027-02", 2]])
@@ -204,6 +209,16 @@ describe("changing the days afterwards", () => {
         expect(deductions()).toEqual([["2026-12", 6], ["2027-01", 3]])
         expect(totals()).toEqual([["2026-12", 6], ["2027-01", 3]])
         expect(tables.salaryAdjustment).toHaveLength(2)
+    })
+
+    it("hands back each month's days before and after, and only those that changed", async () => {
+        deducted(2026, 12, 9)
+        const [first] = tables.salaryAdjustment
+        const moved = await change(9)
+        expect(moved.salaryDays).toEqual({ "2026-12": { from: 9, to: 6 }, "2027-01": { from: 0, to: 3 } })
+        expect(new Set(moved.links.map(l => l.id))).toEqual(new Set(tables.salaryAdjustment.map(a => a.id)))
+        expect(moved.links.some(l => l.id === first.id)).toBe(true)
+        expect(await change(9)).toEqual({ salaryDays: {}, links: [] })
     })
 
     it("splits one deducted whole in one month before this", async () => {

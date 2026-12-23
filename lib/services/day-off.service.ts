@@ -202,6 +202,8 @@ export class DayOffService {
         const updateData: any = { status: 'APPROVED' }
 
         const approved = await prisma.$transaction(async (tx) => {
+            // Taken out of salary: how many days each month took, and by which deductions.
+            let taken: Awaited<ReturnType<typeof deductLeave>> | null = null
             if (daysToDeduct !== undefined) {
                 const deduction = parseFloat(daysToDeduct.toString())
                 if (isNaN(deduction)) throw new Error("INVALID_DEDUCTION")
@@ -212,7 +214,7 @@ export class DayOffService {
                 if (deductionType === 'SALARY') {
                     // Each day out of the month it falls in, whatever month
                     // it's approved in (LATER_CHANGES_PLAN.md §7.68).
-                    await deductLeave(tx, requestToUpdate, deduction)
+                    taken = await deductLeave(tx, requestToUpdate, deduction)
                 } else {
                     // CONCURRENCY SAFE CREDIT DEDUCTION
                     const updatedUser = await tx.user.update({
@@ -237,9 +239,11 @@ export class DayOffService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? (session.user as any).id : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? (session.user as any).id : null,
+                links: taken?.links,
                 details: {
                     daysToDeduct: input.daysToDeduct,
                     deductionType: input.deductionType,
+                    ...(taken && { salaryDays: taken.salaryDays }),
                     requestDate: requestToUpdate.date,
                     userName: requestToUpdate.user.firstName + (requestToUpdate.user.lastName ? ' ' + requestToUpdate.user.lastName : '')
                 }
@@ -337,9 +341,10 @@ export class DayOffService {
                 data: { daysDeducted: newDays }
             })
 
+            let moved: Awaited<ReturnType<typeof changeLeaveDeduction>> | null = null
             if (requestToUpdate.deductionType === 'SALARY') {
                 // Wherever its days were deducted, each month's part (LATER_CHANGES_PLAN.md §7.68).
-                await changeLeaveDeduction(tx, requestToUpdate, newDays)
+                moved = await changeLeaveDeduction(tx, requestToUpdate, newDays)
             } else {
                 // Adjust Credit
                 if (diff < 0) { // Increasing deduction, check if user has enough credit
@@ -365,10 +370,12 @@ export class DayOffService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? (session.user as any).id : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? (session.user as any).id : null,
+                links: moved?.links,
                 details: {
                     oldDays,
                     newDays,
                     deductionType: requestToUpdate.deductionType,
+                    ...(moved && moved.links.length > 0 && { salaryDays: moved.salaryDays }),
                     userName: requestToUpdate.user.firstName + (requestToUpdate.user.lastName ? ' ' + requestToUpdate.user.lastName : '')
                 }
             })

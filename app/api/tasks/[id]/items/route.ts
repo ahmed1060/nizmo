@@ -3,6 +3,7 @@ import { ApiResponse } from "@/lib/api-response"
 import { TaskService } from "@/lib/services/task.service"
 import { verifyResourceAccess } from "@/lib/security"
 
+// deleteItem writes the audit entry, with what was deleted.
 export const DELETE = withStandardHandler(async (req, session, json, { params }) => {
     const taskId = params.id
 
@@ -20,11 +21,5 @@ export const DELETE = withStandardHandler(async (req, session, json, { params })
         // Anything else goes to the handler: a known refusal is answered
         // there, and a fault is logged with a reference.
         throw error
-    }
-}, {
-    audit: {
-        action: 'DELETE_TASK_ITEM',
-        entityType: 'TASK',
-        getEntityId: (res: any) => res.id
     }
 })

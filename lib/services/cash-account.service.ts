@@ -8,6 +8,8 @@ import { assertStepUp } from "@/lib/step-up"
 import type { CashAccountAction } from "@/lib/cash-accounts"
 import { arabicNames } from "@/lib/names/arabic"
 import type { Paging } from "@/lib/pagination"
+import { changesOf } from "@/lib/audit-changes"
+import { AuditLogService } from "./audit-log.service"
 
 type Transaction = Prisma.TransactionClient
 type AccountScope = { id: string; companyId: string }
@@ -26,6 +28,9 @@ export async function lockCashAccount(tx: Transaction, companyId: string, id: st
 export async function lockCashRequest(tx: Transaction, key: string) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cash-request:${key}`}, 0))::text`
 }
+
+/** Who an entry is by: a Super Admin, or one of the company's. */
+const auditIds = (user: { id: string; role?: string | null }) => user.role === "SUPER_ADMIN" ? { superAdminId: user.id } : { userId: user.id }
 
 function canManage(user: Actor, companyId: string) {
     return can(user, "cash_accounts.manage", { companyId })
@@ -124,7 +129,13 @@ export const CashAccountService = {
                 }
                 const account = await tx.cashAccount.create({ data: { companyId, name: input.name,
                     roles: { createMany: { data: roleIds.map(roleId => ({ roleId })) } } }, select: accountFields })
-                return postCashMovement(tx, account, user, { id: input.requestId, kind: "OPENING", title: input.name, amount: input.opening })
+                const opened = await postCashMovement(tx, account, user, { id: input.requestId, kind: "OPENING", title: input.name, amount: input.opening })
+                await AuditLogService.log("OPEN_CASH_ACCOUNT", "CASH_ACCOUNT", account.id, {
+                    tx, companyId, ...auditIds(user),
+                    ...changesOf(null, { name: input.name, balance: opened.balance.toFixed(2), roleIds }),
+                    links: [{ type: "CASH_ACCOUNT_MOVEMENT", id: input.requestId }],
+                })
+                return opened
             }
 
             const account = await lockCashAccount(tx, companyId, input.accountId)
@@ -140,9 +151,16 @@ export const CashAccountService = {
                 await tx.$queryRaw`SELECT live_company_signal('advances', ARRAY[${companyId}]::text[])::text`
                 return account
             }
-            return postCashMovement(tx, account, user, {
+            const changed = await postCashMovement(tx, account, user, {
                 id: input.requestId, kind: input.action === "topUp" ? "TOP_UP" : "ADJUSTMENT", title: input.title, amount: input.amount,
             })
+            await AuditLogService.log(input.action === "topUp" ? "TOP_UP_CASH_ACCOUNT" : "ADJUST_CASH_ACCOUNT", "CASH_ACCOUNT", account.id, {
+                tx, companyId, ...auditIds(user),
+                ...changesOf({ balance: account.balance.toFixed(2) }, { balance: changed.balance.toFixed(2) }),
+                details: { name: account.name, title: input.title, amount: input.amount.toFixed(2) },
+                links: [{ type: "CASH_ACCOUNT_MOVEMENT", id: input.requestId }],
+            })
+            return changed
         })
     },
 }

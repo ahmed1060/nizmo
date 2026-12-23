@@ -402,6 +402,7 @@ export class SalaryService {
                 userId: session.user.role !== 'SUPER_ADMIN' ? session.user.id : null,
                 superAdminId: session.user.role === 'SUPER_ADMIN' ? session.user.id : null,
                 details: {
+                    adjId: adjustment.id,
                     amount,
                     unit,
                     reason,

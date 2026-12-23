@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [595],
+        en: "The audit log keeps what had no entry: a contract ended, someone reinstated, a status changed on its date, a cash account opened, added to, adjusted or a transfer reversed, task requests sent and decided, requests for more time, and a name change asked for. A changed client expense, a deleted task cost or file, a payment status, leave taken out of salary and a month's suspended days now say what they were before. Deleting an item from a task writes one entry, not two. No migration and no new permission.",
+        ar: "يحفظ سجل المراجعة ما لم يكن له إدخال: إنهاء التعاقد، وإعادة التعيين، وتغيّر حالة الموظف في موعدها، وفتح حساب نقدي وإضافة رصيد إليه وتسويته وعكس تحويل منه، وإرسال طلبات المهام والبت فيها، وطلبات المهلة الإضافية، وطلب تعديل الاسم. ويوضح الآن ما كان قبل التغيير في مصروف العميل المعدّل، والتكلفة أو الملف المحذوف من مهمة، وحالة الصرف، والإجازة المخصومة من الراتب، وأيام الإيقاف في الشهر. ويُكتب إدخال واحد لا اثنان عند حذف عنصر من مهمة. ولا يوجد ترحيل لقاعدة البيانات ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
         prs: [594],
         en: "The audit log names the company each entry is about, whoever did it, so picking a company also finds what a Super Admin or an automated task did there. With every company listed, each entry says whose it is. Entries can keep a changed field's value before and after, starting with a changed expense. Nothing is pruned before 90 days, whatever number the clean-up is asked for. Entries from before this are still found by who did them. Migration 20270410000000_audit_log_base adds five empty columns to AuditLog (companyId, before, after, links, rollbackOfId) and two indexes. No new permission.",
         ar: "يذكر سجل المراجعة الشركة التي يخصها كل إدخال أيًا كان منفّذه، فيُظهر اختيار شركة أيضًا ما نفّذه Super Admin أو المهام التلقائية فيها. وعند عرض جميع الشركات يوضح كل إدخال الشركة التي يخصها. ويمكن للإدخال أن يحفظ قيمة الحقل قبل التغيير وبعده، بدءًا بتعديل المصروف. ولا يُحذف أي إدخال قبل ٩٠ يومًا مهما كان الرقم المطلوب في التنظيف. وتظل الإدخالات السابقة تظهر حسب منفّذها. ويضيف ترحيل قاعدة البيانات audit_log_base خمسة أعمدة فارغة إلى AuditLog (companyId وbefore وafter وlinks وrollbackOfId) وفهرسين. ولا توجد صلاحية جديدة.",
