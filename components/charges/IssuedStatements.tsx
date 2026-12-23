@@ -4,9 +4,10 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, DataList, ListCard, Dialog, Field, RowMenu, StatusBadge, TextArea, type Column } from '@/components/ui'
+import { Button, Card, DataList, ListCard, Dialog, Field, Pager, RowMenu, StatusBadge, TextArea, usePaged, type Column } from '@/components/ui'
 import { formatDay } from '@/components/records/types'
 import { statementPeriodLabel, type StaffStatementRow, type StatementDecision } from '@/lib/client-statement'
+import { CLIENT_PAGE_LIMIT } from '@/lib/client-list'
 import { nameIn } from '@/lib/names'
 import { countOf } from '@/lib/plural'
 import { apiErrorText } from '@/lib/api-error-text'
@@ -38,6 +39,8 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
     const [reason, setReason] = useState('')
     const { data, error, mutate } = useSWR<{ data: { client: { name: string; nameAr: string | null }; rows: StaffStatementRow[] } | null }>(`/api/charges/statement/issued?clientId=${encodeURIComponent(clientId)}`, fetcher)
     const rows = data?.data?.rows ?? []
+    // 5 at a time, as the client's own page has its lists: how many there are is in the card's heading.
+    const paged = usePaged(rows, CLIENT_PAGE_LIMIT)
     const client = data?.data?.client
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const number = (row: StaffStatementRow) => row.number.toLocaleString(intl)
@@ -104,14 +107,14 @@ export function IssuedStatements({ clientId, onView, onDelete, enabled }: {
     return (
         <Card title={heading} subtitle={rows.length > 0 ? `${countOf(t, locale, rows.length, 'statements')}. ${t('portal_statement_issued_hint')}` : t('portal_statement_issued_hint')} className="ui-doc-screen-only">
             {error ? <Button size="sm" onClick={() => { void mutate() }}>{t('try_again')}</Button> : data
-                ? <DataList caption={heading} columns={columns} rows={rows} rowKey={row => row.id} card={row => (
+                ? <DataList caption={heading} columns={columns} rows={paged.shown} rowKey={row => row.id} card={row => (
                     <ListCard title={title(row)}
                         status={state(row)}
                         note={lines(row).map(line => (
                             <div className="ui-meta" key={line.key}>{line.name}: {line.value}</div>
                         ))}
                         foot={actions(row)} />
-                )} />
+                )} footer={paged.pageCount > 1 && <Pager page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} />} />
                 : <p role="status">{t('loading')}</p>}
             {confirm && <Dialog open title={t(confirm.decision === 'delete' ? 'portal_statement_delete_title' : labels[confirm.decision])}
                 onClose={() => { if (!busy.running) setConfirm(null) }}

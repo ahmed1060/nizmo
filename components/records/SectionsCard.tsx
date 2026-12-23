@@ -4,15 +4,16 @@ import { useId, useState } from 'react'
 import { EyeIcon, EyeSlashIcon, FolderIcon, FolderPlusIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Card, ConfirmDialog, StatusBadge, Dialog, EmptyState, Field, RowMenu, TextInput, type MenuItem } from '@/components/ui'
+import { Button, Card, ConfirmDialog, StatusBadge, Dialog, EmptyState, Field, Pager, RowMenu, TextInput, usePaged, type MenuItem } from '@/components/ui'
 import { useCan } from '@/lib/useCan'
+import { CLIENT_PAGE_LIMIT } from '@/lib/client-list'
 import { countOf } from '@/lib/plural'
 import { SECTION_TITLE_MAX } from '@/lib/validations/record.schema'
 import type { SectionItem } from './types'
 
 /**
  * A client's sections of records, such as Licences or Contracts, with how
- * many records each holds: added with records.contribute, renamed with
+ * many records each holds, 5 at a time: added with records.contribute, renamed with
  * records.edit, and deleted, with every record in them, with records.delete.
  */
 export default function SectionsCard({ clientId, clientName, sections, archived = false, sharingEnabled = false, onChanged }: { clientId: string; clientName?: string; sections: SectionItem[]; sharingEnabled?: boolean; /** Its client archived, it takes no new section (CLIENTS_PLAN.md §4.3). */ archived?: boolean; onChanged: () => void }) {
@@ -27,6 +28,8 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
     const [deleting, setDeleting] = useState<SectionItem | null>(null)
     const [sharing, setSharing] = useState<SectionItem | null>(null)
     const [visibilityBusy, setVisibilityBusy] = useState(false)
+
+    const paged = usePaged(sections, CLIENT_PAGE_LIMIT)
 
     const canAdd = can('records.contribute') && !archived
     const canRename = can('records.edit')
@@ -118,9 +121,9 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
         >
             {sections.length === 0
                 ? <EmptyState icon={FolderIcon} title={t('records_no_sections')} action={canAdd && <Button icon={FolderPlusIcon} onClick={() => open('', '')}>{t('records_add_section')}</Button>} />
-                : (
+                : <>
                     <ul className="ui-rows ui-rows-flush" aria-label={t('records_sections')}>
-                        {sections.map(s => {
+                        {paged.shown.map(s => {
                             const items = menu(s)
                             return (
                                 <li key={s.id}>
@@ -136,7 +139,8 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
                             )
                         })}
                     </ul>
-                )}
+                    {paged.pageCount > 1 && <Pager page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} />}
+                </>}
 
             <Dialog
                 open={!!naming}

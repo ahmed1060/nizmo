@@ -33,6 +33,22 @@ export function pageInRange(page: number, pageCount: number): number {
     return Math.max(1, Math.min(page, pageCount))
 }
 
+/** One page of a list the screen already has whole: the page asked for, or the last there is. */
+export function pageOf<T>(rows: readonly T[], asked: number, limit: number): { shown: T[]; page: number; pageCount: number } {
+    const pageCount = Math.ceil(rows.length / limit)
+    const page = pageInRange(asked, pageCount)
+    return { shown: rows.slice((page - 1) * limit, page * limit), page, pageCount }
+}
+
+/**
+ * Such a list a page at a time, as a client's sections are: the rows to
+ * show, and what its Pager needs.
+ */
+export function usePaged<T>(rows: readonly T[], limit: number) {
+    const [asked, setPage] = useState(1)
+    return { ...pageOf(rows, asked, limit), setPage }
+}
+
 /**
  * The page a typed number names, or null when it names none: a whole number
  * from 1 to the last page. Arabic-Indic and Persian digits count, since an

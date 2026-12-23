@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-23",
+        en: "A client's page is shorter: its tax claims, people who can sign in, locations, charges, records and sections each show 5 at a time, with page numbers under them. Issued statements, on the client's statement page, do the same.",
+        ar: "أصبحت صفحة العميل أقصر: تعرض كلٌّ من المطالبات الضريبية وحسابات بوابة العملاء والمواقع والمستحقات وسجلات العملاء والأقسام ٥ عناصر في الصفحة، وتحتها أرقام الصفحات. وكذلك الكشوف الصادرة في صفحة كشف حساب العميل.",
+    },
+    {
         on: "2026-12-22",
         en: "Client expenses and Cash accounts have a clearer layout. Each client expense shows its total with the expense and fee under it, and everything except Approve is in the row's menu. Cash accounts are listed with their balance and last movement, and each opens on its own page, with its movements and the balance after each one.",
         ar: "أصبحت مصروفات العملاء والحسابات النقدية أوضح. يظهر إجمالي كل مصروف وتحته المصروف والأتعاب، وكل الإجراءات عدا الاعتماد في قائمة الصف. وتُعرض الحسابات النقدية بأرصدتها وآخر حركة لكل منها، ويُفتح كل حساب في صفحة خاصة به حركاتُه والرصيد بعد كل حركة.",

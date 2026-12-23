@@ -4886,8 +4886,6 @@ export const en = {
         tax_due_on_late: "To pay by {date}, {days} late",
         tax_badge_late: "Late",
         tax_badge_partly_paid: "Partly paid",
-        tax_show_all: "Show all claims ({count})",
-        tax_show_fewer: "Show fewer",
         tax_no_open_claims: "No open claims",
         tax_no_open_claims_detail: "Nothing was owed on the portal on {date}.",
         tax_statement_title: "Tax position statement",

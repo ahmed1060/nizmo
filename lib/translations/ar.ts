@@ -4860,8 +4860,6 @@ export const ar = {
         tax_due_on_late: "آخر موعد للسداد {date}، تأخير {days}",
         tax_badge_late: "متأخر",
         tax_badge_partly_paid: "مسدد جزئيًا",
-        tax_show_all: "عرض كل المطالبات ({count})",
-        tax_show_fewer: "عرض أقل",
         tax_no_open_claims: "لا توجد مطالبات مفتوحة",
         tax_no_open_claims_detail: "لم يكن هناك مستحق على البوابة بتاريخ {date}.",
         tax_statement_title: "كشف الموقف الضريبي",

@@ -5157,8 +5157,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 | PR | What | Database | Status |
 |---|---|---|---|
-| 1 | Deleting an employee for good, Super Admin only | None | Built, #586 |
-| 2 | A client's page, 5 to a page | None | Not started |
+| 1 | Deleting an employee for good, Super Admin only | None | Done, #586 (23 December) |
+| 2 | A client's page, 5 to a page | None | Built, #587 |
 | 3 | Delete before approval, and its permission | None | Not started |
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Not started |
 | 5 | Lines for money, contracts and requests | None | Not started |
@@ -6602,3 +6602,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   deleting an account for good is the Super Admin's alone, as
   `ROLES_PLAN.md` §3.2 has it, with its tests. The ordinary delete keeps its
   permission. No migration.
+- **2026-12-23:** #586 merged, on the owner's word. PR 2 of §7.66's ten
+  (#587): every list on a client's own page comes five to a page. Tax
+  claims have the pager in place of Show all claims; the people who sign in,
+  the sections and the issued statements, which had no pages, have them. The
+  lists' own pages keep 20. No migration and no new permission.

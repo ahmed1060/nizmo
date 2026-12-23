@@ -87,14 +87,14 @@ describe("the Tax position section", () => {
     })
 
     it("says it didn't load where the page asked for didn't, the claims kept up from another page not standing in for it", () => {
-        // As when Show all claims, or another page, fails with the first five still kept up (keepPreviousData).
-        state.answer = () => ({ data: { data: NOOR }, from: "/api/tax-claims?clientId=noor&limit=20&page=2", error: new Error("no") })
+        // As when another page fails with the first five still kept up (keepPreviousData).
+        state.answer = () => ({ data: { data: NOOR }, from: "/api/tax-claims?clientId=noor&limit=5&page=2", error: new Error("no") })
         const html = render()
         expect(html).toContain(esc(en.tax_position_failed))
         expect(html).toMatch(new RegExp(`<button[^>]*>${en.try_again}</button>`))
         expect(html).not.toContain("000101")
         expect(html).not.toContain(esc(en.tax_owed))
-        expect(html).not.toContain(en.tax_show_fewer)
+        expect(html).not.toContain("ui-pager")
         expect(html).not.toContain(en.tax_no_open_claims)
     })
 
@@ -177,18 +177,19 @@ describe("the Tax position section", () => {
         expect(html.split(partly).length - 1).toBe(4)
     })
 
-    it("offers Show all claims with how many when there are more than five, and not otherwise", () => {
+    it("is five to a page, with how many claims there are and its pages at its foot", () => {
         shown(NOOR)
-        expect(render()).toMatch(new RegExp(`<button[^>]*aria-expanded="false"[^>]*>${esc("Show all claims (7)").replace(/[()]/g, "\\$&")}</button>`))
+        const html = render()
+        expect(html).toContain(`<div class="ui-pager"><span>7 claims</span>`)
+        expect(html).toContain(`aria-label="${en.ui_page_of.replace("{page}", "1").replace("{pages}", "2")}"`)
         shown({ ...NOOR, total: 3, totalPages: 1, totals: { ...NOOR.totals, open: 3 } })
         const few = render()
-        expect(few).not.toContain("Show all claims")
-        expect(few).not.toContain("aria-expanded")
+        expect(few).toContain(`<div class="ui-pager"><span>3 claims</span></div>`)
     })
 
     it("goes to the last page there is, on a page past it as the claims became fewer", () => {
         const source = readFileSync("components/tax/TaxPosition.tsx", "utf8")
-        expect(source).toContain("const pageCount = all ? Math.ceil((body?.total ?? 0) / TAX_PAGE) : 1")
+        expect(source).toContain("const pageCount = Math.ceil((body?.total ?? 0) / TAX_PAGE)")
         expect(source).toContain("useAdjustOnChange([pageCount], () => setPage(p => pageInRange(p, pageCount)))")
         expect(source).toContain("page={pageInRange(page, pageCount)}")
         // And the page it goes to is asked for again, not taken as it was kept: it may be the earlier file's.
@@ -228,7 +229,7 @@ describe("the Tax position section", () => {
         expect(html).toContain(`<dt>${ar.tax_open_claims}</dt><dd>٧</dd>`)
         expect(html).toContain(`<bdi dir="ltr" class="ui-num">000101</bdi>`)
         expect(html).toContain("<bdi>Amal One</bdi>")
-        expect(html).toContain("عرض كل المطالبات (٧)")
+        expect(html).toContain("<span>٧ مطالبات</span>")
         expect(html).toContain(ar.tax_badge_partly_paid)
     })
 })

@@ -169,9 +169,10 @@ A client's page gets a section, Tax position, after the client's details
   portal's file and when; what's owed, how many claims are open, how
   many are late, and what's paid; then the claims, the longest overdue
   first.
-- **Five claims to start with,** so the client's other sections stay in
-  reach, then Show all claims, 20 to a page, as a client can have up to
-  2,000 (§4.1).
+- **Five claims to a page,** so the client's other sections stay in
+  reach, as a client can have up to 2,000 (§4.1). Until 23 December 2026,
+  five to start with, then Show all claims, 20 to a page
+  (`LATER_CHANGES_PLAN.md` §7.66).
 - **Late** is counted on the server, in the company's time zone (§3.4),
   so this page and the client's own agree.
 - **Before the first upload,** it says there's no tax position yet. A
