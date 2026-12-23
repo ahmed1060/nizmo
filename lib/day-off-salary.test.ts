@@ -16,11 +16,13 @@ const locks: string[] = []
 
 const matches = (row: Row, where: Row = {}): boolean => Object.entries(where).every(([key, want]) => {
     if (want === undefined) return true
+    if (key === "NOT") return !matches(row, want as Row)
     if (key === "OR") return (want as Row[]).some(w => matches(row, w))
     if (key.includes("_") && want && typeof want === "object" && !(key in row)) return matches(row, want)
     const has = row[key]
     if (want && typeof want === "object" && !(want instanceof Date)) {
         if ("in" in want) return want.in.includes(has)
+        if ("some" in want) return (has ?? []).some((h: Row) => matches(h, want.some))
         if ("gt" in want) return has > want.gt
         if ("not" in want) return has !== want.not
         return !!has && matches(has, want)
@@ -79,7 +81,7 @@ const deductions = () => sorted(tables.salaryAdjustment ?? [], [{ year: "asc" },
 const totals = () => sorted(tables.salaryRecord ?? [], [{ year: "asc" }, { month: "asc" }]).map(r => [`${r.year}-${String(r.month).padStart(2, "0")}`, Number(r.deductions)])
 const run = (year: number, month: number, status: string) => (tables.payrollRun ??= []).push({ companyId: "c1", year, month, status, periodStart: null, periodEnd: null })
 const deducted = (year: number, month: number, amount: number, more: Row = {}) => {
-    (tables.salaryAdjustment ??= []).push({ id: `a${++ids}`, userId: "e1", source: "DAY_OFF", sourceId: "r1", type: "DEDUCTION", unit: "DAYS", status: "ACTIVE", year, month, amount, createdAt: new Date(ids), ...more })
+    (tables.salaryAdjustment ??= []).push({ id: `a${++ids}`, userId: "e1", source: "DAY_OFF", sourceId: "r1", type: "DEDUCTION", unit: "DAYS", reason: "Day off deduction", status: "ACTIVE", year, month, amount, createdAt: new Date(ids), ...more })
     if (!more.status) (tables.salaryRecord ??= []).push({ id: `s${++ids}`, userId: "e1", year, month, totalDays: 31, deductions: amount, bonusDays: 0, createdAt: new Date() })
 }
 
@@ -88,7 +90,8 @@ const service = () => import("./services/day-off-salary")
 beforeEach(() => {
     for (const name of Object.keys(tables)) delete tables[name]
     tables.company = [{ ...COMPANY }]
-    tables.user = [{ id: "e1", companyId: "c1", salary: 3000 }]
+    tables.user = [{ id: "e1", companyId: "c1", salary: 3000, firstName: "Made", lastName: "Up", status: "ACTIVE", role: "EMPLOYEE" }]
+    tables.employmentEvent = [{ id: "hired", userId: "e1", type: "HIRED", effectiveFrom: new Date(0), createdAt: new Date(0) }]
     tables.dayOffRequest = [CROSSING]
     locks.length = 0
     ids = 0
@@ -278,7 +281,7 @@ describe("which days a month's deduction is for", () => {
         expect(of(2027, 2)).toEqual({ from: "2026-12-25", to: "2027-01-04" })
         run(2026, 12, "PAID"); run(2027, 1, "APPROVED")
         // So a settlement in January takes it.
-        const later = await (await service()).leaveDeductedLater(db, "e1", 2027, 1, "2027-01-31")
+        const later = await (await service()).leaveDeductedLater(db, "e1", 2027, 1, after("2027-01-31"))
         expect(later.map(l => l.days)).toEqual([1])
     })
 
@@ -298,9 +301,89 @@ describe("which days a month's deduction is for", () => {
     })
 })
 
-describe("a final settlement, of leave deducted after the leaving month", () => {
-    const taken = async (lastDay: string) => (await (await service()).leaveDeductedLater(db, "e1", 2026, 12, lastDay)).map(({ days, leave }) => ({ days, leave }))
+/** The end of a last working day in Cairo, two hours ahead of UTC in winter: the first instant they're no longer employed. */
+const after = (lastDay: string) => new Date(`${lastDay}T22:00:00Z`)
+const event = (type: string, effectiveFrom: Date, createdAt = new Date()) => tables.employmentEvent.push({ id: `ev${++ids}`, userId: "e1", type, effectiveFrom, createdAt })
+/** Ends the contract as a settlement does: the event, and its statement. */
+const end = (lastDay: string, createdAt = new Date()) => {
+    event("CONTRACT_ENDED", after(lastDay), createdAt)
+    ;(tables.finalSettlement ??= []).push({ id: `f${++ids}`, userId: "e1", companyId: "c1", lastWorkingDay: new Date(after(lastDay).getTime() - 1), createdAt })
+}
+const back = (day: string) => event("REINSTATED", new Date(`${day}T08:00:00Z`))
+const settled = async (lastDay: string) => {
+    const { SettlementService } = await import("./services/settlement.service")
+    const [year, month] = lastDay.split("-").map(Number)
+    return (await (SettlementService as any).adjustmentsFor("e1", year, month, after(lastDay), db)).map((a: Row) => ({ days: a.days, leave: a.leave, ...("payslipDays" in a ? { payslipDays: a.payslipDays } : {}) }))
+}
+/** What a month's payslip takes for leave: its line, in days of 100.00. */
+const onPayslip = async (year: number, month: number) => {
+    const days = new Date(year, month, 0).getDate()
+    tables.salaryChange = [{ id: "rate", userId: "e1", monthlyAmount: days * 100, effectiveFrom: new Date(0), createdAt: new Date(0) }]
+    const { PayrollRunService } = await import("./services/payroll-run.service")
+    const { register } = await (PayrollRunService as any).compute("c1", year, month, db, false, [], new Map(), new Map(), new Map())
+    return register.entries.flatMap((e: Row) => e.lines).filter((l: Row) => l.source === "DAY_OFF").map((l: Row) => ({ days: l.amountMinor / 10_000, leave: l.leave }))
+}
 
+describe("a contract that ends during leave (LATER_CHANGES_PLAN.md §7.69)", () => {
+    // 20 to 31 December: eleven work days, the 25th a Friday.
+    const LEAVE = leaveOf("2026-12-20", "2026-12-31")
+    beforeEach(() => { tables.dayOffRequest = [LEAVE]; deducted(2026, 12, 11) })
+
+    it("settles only the leave up to the last working day", async () => {
+        expect(await settled("2026-12-22")).toEqual([{ days: 3, leave: { from: "2026-12-20", to: "2026-12-22" }, payslipDays: 11 }])
+        // Gone on to its end, or past it: all of it.
+        expect(await settled("2026-12-31")).toEqual([{ days: 11, leave: { from: "2026-12-20", to: "2026-12-31" } }])
+        // Before it: none.
+        expect((await settled("2026-12-19")).map((a: Row) => a.days)).toEqual([0])
+    })
+
+    it("and so does the month's payslip, whichever way the contract ended", async () => {
+        expect(await onPayslip(2026, 12)).toEqual([{ days: 11, leave: { from: "2026-12-20", to: "2026-12-31" } }])
+        end("2026-12-22")
+        expect(await onPayslip(2026, 12)).toEqual([{ days: 3, leave: { from: "2026-12-20", to: "2026-12-22" } }])
+        // By their status alone, with no settlement, in the middle of the 24th, a day they're paid for.
+        tables.finalSettlement = []; tables.employmentEvent.pop()
+        event("CONTRACT_ENDED", new Date("2026-12-24T09:00:00Z"))
+        expect(await onPayslip(2026, 12)).toEqual([{ days: 5, leave: { from: "2026-12-20", to: "2026-12-24" } }])
+    })
+
+    it("takes the leave again from the day they're taken back on, and none of the days between", async () => {
+        end("2026-12-22"); back("2026-12-29")
+        // The 20th to the 22nd, and the 29th to the 31st.
+        expect(await onPayslip(2026, 12)).toEqual([{ days: 6, leave: { from: "2026-12-20", to: "2026-12-31" } }])
+    })
+
+    it("has all of it once the end is undone the same day", async () => {
+        event("CONTRACT_ENDED", new Date("2026-12-22T07:00:00Z")); back("2026-12-22")
+        expect(await onPayslip(2026, 12)).toEqual([{ days: 11, leave: { from: "2026-12-20", to: "2026-12-31" } }])
+    })
+
+    it("changes nothing that was approved, so nothing has to be put back", async () => {
+        end("2026-12-22")
+        await settled("2026-12-22"); await onPayslip(2026, 12)
+        expect(deductions()).toEqual([["2026-12", 11]])
+        expect(totals()).toEqual([["2026-12", 11]])
+    })
+})
+
+describe("a contract that ends during leave over two months", () => {
+    beforeEach(() => { deducted(2026, 12, 6); deducted(2027, 1, 3) })
+
+    it("takes December's days worked, and none of January's from someone who's gone", async () => {
+        expect(await settled("2026-12-28")).toEqual([{ days: 3, leave: { from: "2026-12-25", to: "2026-12-28" }, payslipDays: 6 }])
+        end("2026-12-28")
+        expect(await onPayslip(2027, 1)).toEqual([])
+    })
+
+    it("takes January's only from the day they're back", async () => {
+        end("2026-12-28"); back("2027-01-03")
+        expect(await onPayslip(2027, 1)).toEqual([{ days: 2, leave: { from: "2027-01-03", to: "2027-01-04" } }])
+        tables.employmentEvent.pop(); back("2027-01-10")
+        expect(await onPayslip(2027, 1)).toEqual([])
+    })
+})
+
+describe("a final settlement, of leave deducted after the leaving month", () => {
     beforeEach(() => {
         // Payroll closes on the 25th: from the 26th on, the days are January's.
         tables.company[0].payrollCloseDay = 25
@@ -309,79 +392,73 @@ describe("a final settlement, of leave deducted after the leaving month", () => 
 
     it("takes the days up to the last working day", async () => {
         // The 26th to the 28th, of nine.
-        expect(await taken("2026-12-28")).toEqual([{ days: 3, leave: { from: "2026-12-25", to: "2026-12-28" } }])
-        expect(await taken("2026-12-31")).toEqual([{ days: 6, leave: { from: "2026-12-25", to: "2026-12-31" } }])
+        expect(await settled("2026-12-28")).toEqual([{ days: 3, leave: { from: "2026-12-25", to: "2026-12-28" } }])
+        expect(await settled("2026-12-31")).toEqual([{ days: 6, leave: { from: "2026-12-25", to: "2026-12-31" } }])
     })
 
     it("takes none of leave after it, nor what a payslip paid already took", async () => {
-        expect(await taken("2026-12-20")).toEqual([])
+        expect(await settled("2026-12-20")).toEqual([])
         tables.payslip = [{ userId: "e1", excluded: false, payrollRun: { status: "PAID", year: 2027, month: 1 } }]
-        expect(await taken("2026-12-28")).toEqual([])
+        expect(await settled("2026-12-28")).toEqual([])
+    })
+
+    it("leaves January only the days since, for someone taken back on", async () => {
+        end("2026-12-28"); back("2026-12-30")
+        // The 30th to the 4th, less Friday: not the three it took, nor the 29th.
+        expect(await onPayslip(2027, 1)).toEqual([{ days: 5, leave: { from: "2026-12-30", to: "2027-01-04" } }])
+        // Leaving again in December takes only the two since.
+        expect(await settled("2026-12-31")).toEqual([{ days: 2, leave: { from: "2026-12-30", to: "2026-12-31" } }])
+    })
+
+    it("took nothing of leave approved after it, which January takes", async () => {
+        end("2026-12-28", new Date(0)); back("2026-12-29")
+        expect((await onPayslip(2027, 1)).map((l: Row) => l.days)).toEqual([9])
+    })
+
+    it("and what each takes adds up to the leave, however it's divided", async () => {
+        for (const amount of [0.5, 1, 2.5, 5, 9, 3.33, 13]) for (const last of ["2026-12-26", "2026-12-28", "2026-12-31", "2027-01-02"]) {
+            tables.salaryAdjustment[0].amount = amount
+            tables.finalSettlement = []; tables.employmentEvent = tables.employmentEvent.slice(0, 1)
+            const reader = await (await service()).leaveTaken(db, ["r1"])
+            const row = { sourceId: "r1", year: 2027, month: 1, amount }
+            const took = reader(row, after(last)).days
+            end(last); event("REINSTATED", after(last))
+            const rest = (await (await service()).leaveTaken(db, ["r1"]))(row).days
+            // In December it's a month before January, whose payslip takes the rest; in January it's January's own.
+            expect(Math.round((last < "2027" ? took + rest : rest) * 100) / 100).toBe(amount)
+        }
     })
 })
 
-describe("once the settlement took it (Codex review on PR 590)", () => {
-    const end = async (lastDay: string) => (await service()).moveLeaveDeductedLater(db, "c1", "e1", 2026, 12, lastDay)
+describe("changing the days of leave a final settlement took", () => {
+    const change = async (days: number) => (await service()).changeLeaveDeduction(db, CROSSING, days)
 
-    beforeEach(() => {
-        tables.company[0].payrollCloseDay = 25
-        deducted(2027, 1, 9)
+    it("is refused, as its statement has them", async () => {
+        deducted(2026, 12, 6); deducted(2027, 1, 3)
+        end("2026-12-28")
+        await expect(change(8)).rejects.toThrow("LEAVE_SETTLED")
+        expect(deductions()).toEqual([["2026-12", 6], ["2027-01", 3]])
     })
 
-    it("is the leaving month's, so someone taken back on doesn't have it deducted again", async () => {
-        await end("2026-12-28")
-        expect(deductions()).toEqual([["2026-12", 3], ["2027-01", 6]])
-        expect(totals()).toEqual([["2026-12", 3], ["2027-01", 6]])
-        expect(locks).toContain("attendance-month:c1:2027-01")
+    it("isn't for leave after the last working day, or approved since", async () => {
+        deducted(2026, 12, 6); deducted(2027, 1, 3)
+        end("2026-12-20")
+        await change(6)
+        expect(deductions()).toEqual([["2026-12", 4], ["2027-01", 2]])
+        tables.finalSettlement = []; end("2026-12-28", new Date(0))
+        await change(9)
+        expect(deductions()).toEqual([["2026-12", 6], ["2027-01", 3]])
     })
+})
 
-    it("moves whole when all of it was up to the last working day, as the one row it is", async () => {
-        await end("2027-01-04")
-        expect(deductions()).toEqual([["2026-12", 9]])
-        expect(totals()).toEqual([["2026-12", 9], ["2027-01", 0]])
-        expect(tables.salaryAdjustment).toHaveLength(1)
-    })
-
-    it("stays the leaving month's when the days are changed afterwards", async () => {
-        await end("2026-12-28")
-        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-28T21:59:59.999Z"), createdAt: new Date() }]
-        const change = async (days: number) => (await service()).changeLeaveDeduction(db, CROSSING, days)
-        await change(10)
-        expect(deductions()).toEqual([["2026-12", 3], ["2027-01", 7]])
-        expect(totals()).toEqual([["2026-12", 3], ["2027-01", 7]])
-        await change(3)
-        expect(totals()).toEqual([["2026-12", 3], ["2027-01", 0]])
-        await expect(change(2)).rejects.toThrow("MONTH_CLOSED")
-    })
-
-    it("days added once it took all of them are the month after's", async () => {
-        await end("2027-01-04")
-        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-31T21:59:59.999Z"), createdAt: new Date() }]
-        await (await service()).changeLeaveDeduction(db, leaveOf("2026-12-25", "2026-12-31"), 10)
-        expect(deductions()).toEqual([["2026-12", 9], ["2027-01", 1]])
-        expect(totals()).toEqual([["2026-12", 9], ["2027-01", 1]])
-    })
-
-    it("leave begun after someone's taken back on that month is shared as any other", async () => {
-        tables.salaryAdjustment = []; tables.salaryRecord = []
-        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-10T21:59:59.999Z"), createdAt: new Date(0) }]
-        const leave = leaveOf("2026-12-19", "2026-12-22")
-        await (await service()).deductLeave(db, leave, 4)
-        await (await service()).changeLeaveDeduction(db, leave, 2)
-        expect(deductions()).toEqual([["2026-12", 2]])
-    })
-
-    it("and leaving again takes only the days since", async () => {
-        await end("2026-12-28")
-        tables.finalSettlement = [{ userId: "e1", companyId: "c1", lastWorkingDay: new Date("2026-12-28T21:59:59.999Z"), createdAt: new Date() }]
-        // The 29th and the 30th, of the six days left.
-        expect((await (await service()).leaveDeductedLater(db, "e1", 2026, 12, "2026-12-30")).map(({ days, leave }) => ({ days, leave })))
-            .toEqual([{ days: 2, leave: { from: "2026-12-29", to: "2026-12-30" } }])
-    })
-
-    it("and nothing moves of leave after it", async () => {
-        await end("2026-12-20")
-        expect(deductions()).toEqual([["2027-01", 9]])
+describe("a payslip already approved", () => {
+    it("says the days it took, whatever happened to the contract since", async () => {
+        deducted(2026, 12, 6)
+        const approvedAt = new Date("2026-12-20T09:00:00Z")
+        end("2026-12-28")
+        const row = { sourceId: "r1", year: 2026, month: 12, amount: 0 }
+        expect((await (await service()).leaveTaken(db, ["r1"], approvedAt))(row).leave).toEqual({ from: "2026-12-25", to: "2027-01-04" })
+        expect((await (await service()).leaveTaken(db, ["r1"]))(row).leave).toEqual({ from: "2026-12-25", to: "2026-12-28" })
     })
 })
 

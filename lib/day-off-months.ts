@@ -1,4 +1,4 @@
-import { allDates, workDates } from "./day-off-range"
+import { allDates, isFriday, workDates } from "./day-off-range"
 
 /**
  * Leave taken out of salary, by the months its days fall in
@@ -45,6 +45,24 @@ export function splitDays(amount: number, weights: readonly number[]): number[] 
         left--
     }
     return shares.map(s => s / perDay)
+}
+
+/**
+ * How much of a month's deduction for leave is for the dates kept, of the
+ * dates it's for (LATER_CHANGES_PLAN.md §7.69), counted by its work days. In
+ * halves where the amount is, as `splitDays`. Each date always has the same
+ * part, so what one settlement took and what a payslip takes after it add up
+ * to the amount, however the dates are divided between them.
+ */
+export function daysOn(amount: number, dates: readonly string[], keep: (date: string) => boolean): number {
+    const work = dates.filter(d => !isFriday(d))
+    const counted = work.length > 0 ? work : dates
+    const perDay = Number.isInteger(amount * 2) ? 2 : 100
+    const units = Math.round(amount * perDay)
+    const upTo = (n: number) => Math.round((units * n) / counted.length)
+    let kept = 0
+    counted.forEach((d, i) => { if (keep(d)) kept += upTo(i + 1) - upTo(i) })
+    return kept / perDay
 }
 
 /** An amount of days shared over the months the dates fall in, by how many fall in each; months that get none left out. */

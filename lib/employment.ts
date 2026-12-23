@@ -139,6 +139,14 @@ export function employmentSpans(events: EmploymentEventRow[]): Span[] {
     return merged
 }
 
+/** Whether somebody was employed on a day, "YYYY-MM-DD", for any of it, as the days a payslip pays are read (employedDays). */
+export function employedOn(spans: readonly Span[], date: string, timeZone: string): boolean {
+    const noon = new Date(`${date}T12:00:00Z`)
+    const start = startOfDayIn(noon, timeZone).getTime()
+    const end = startOfDayIn(new Date(noon.getTime() + 86_400_000), timeZone).getTime()
+    return spans.some(s => s.from.getTime() < end && (s.to === null || s.to.getTime() > start))
+}
+
 /**
  * The stretches of time somebody was suspended.
  *
@@ -378,6 +386,11 @@ export type SettlementAdjustmentInput = {
     reason?: string | null
     /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan
+    /**
+     * What the month's payslip takes of it, where that isn't `days`: leave
+     * that goes on after the last working day, which it had in full (§7.69).
+     */
+    payslipDays?: number
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
 /** One of them as the settlement takes it. */
@@ -531,7 +544,11 @@ export function previewSettlement(input: {
     // A paid payslip that went below nothing carried the rest as a debt, which stands. As far as the month's
     // deductions made it, it's given back here, or they'd be owed twice (Codex review on PR 530). A carry from
     // anything the settlement doesn't count is left as it was.
-    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -adjustmentsMinor))
+    const byPayslip = (input.owner ? [] : input.adjustments ?? []).reduce((sum, a) => {
+        const amount = a.days === undefined ? a.fixedMinor : valueDayQuantity(year, month, a.payslipDays ?? a.days, dayRate)
+        return sum + (a.type === "BONUS" ? amount : -amount)
+    }, 0)
+    const carriedMinor = Math.min(Math.max(0, input.carriedMinor ?? 0), Math.max(0, -byPayslip))
     // A fixed amount for the days worked out of the month's days, as the salary is. None from an owner's month,
     // with no pay to take them from.
     const rules = (input.payrollDeductions ?? []).map(rule => rule.basis === "AMOUNT"

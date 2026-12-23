@@ -12,7 +12,7 @@ import { ratesForMonth } from "@/lib/salary-history"
 import { toMajor, toMinor } from "@/lib/payroll"
 import { closeDateOf, lastDayOf, monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { PayrollPeriodService } from "./payroll-period.service"
-import { leaveRefs, leaveSpans } from "./day-off-salary"
+import { leaveRefs, leaveTaken } from "./day-off-salary"
 import { PayrollDeductionService } from "./payroll-deduction.service"
 import { PersonDeductionService } from "./person-deduction.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
@@ -164,8 +164,9 @@ export class PayrollRunService {
             debtsByUser.set(debt.userId, list)
         }
 
-        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.68).
-        const leaveOf = await leaveSpans(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
+        // How many of its days each deduction for leave takes, only those while they're employed (LATER_CHANGES_PLAN.md
+        // §7.69), and which they are, which its line says (§7.68).
+        const takenOf = await leaveTaken(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
             where: { userId: { in: people.map(p => p.id) }, year, month, status: "ACTIVE", source: "DAY_OFF" },
             select: { source: true, sourceId: true },
         })))
@@ -224,11 +225,12 @@ export class PayrollRunService {
                     ),
                     adjustments: adjustments.map((a): AdjustmentInput => ({
                         type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
-                        ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
+                        ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) }
+                            : a.source === "DAY_OFF" ? takenOf({ sourceId: a.sourceId, year, month, amount: Number(a.amount) })
+                            : { days: Number(a.amount) }),
                         reason: a.reason,
                         source: a.source,
                         sourceId: a.sourceId,
-                        ...(a.source === "DAY_OFF" ? { leave: leaveOf(a.sourceId, year, month) } : {}),
                     })),
                     ...(attendanceReachesPayroll && attendance.has(user.id) ? { attendance: attendance.get(user.id) } : {}),
                     payrollDeductions: rulesFor(payrollDeductions, personDeductions.get(user.id)),
