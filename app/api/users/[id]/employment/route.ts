@@ -153,13 +153,7 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
     }
 
     if (action === 'REINSTATE') {
-        const event = await EmploymentService.record({
-            userId,
-            type: 'REINSTATED',
-            effectiveFrom: new Date(),
-            reason: typeof reason === 'string' ? reason : undefined,
-            createdById: session.user.id,
-        })
+        const event = await EmploymentService.reinstate({ userId, reason: typeof reason === 'string' ? reason : undefined }, session.user)
         return ApiResponse.success({ event })
     }
 

@@ -17,6 +17,8 @@ import { transferPlan } from "@/lib/cash-advance-transfer"
 import { companyHasModule } from "@/lib/services/company-package"
 import { custodyFunding } from "@/lib/cash-accounts"
 import { holdersOf } from "@/lib/permissions/holders"
+import { changesOf } from "@/lib/audit-changes"
+import { AuditLogService } from "./audit-log.service"
 import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
 import {
     CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, settlementBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
@@ -856,8 +858,16 @@ export class CashAdvanceService {
             }
             if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
             await tx.cashAdvanceEntry.update({ where: { id: credit.id }, data: { fundingReversedAt: new Date() } })
-            return postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
+            const changed = await postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
                 recipientId: initial.recipientId, recipientName: initial.recipientName })
+            await AuditLogService.log("REVERSE_CASH_ACCOUNT_TRANSFER", "CASH_ACCOUNT", account.id, {
+                tx, companyId, ...(user.role === "SUPER_ADMIN" ? { superAdminId: user.id } : { userId: user.id }),
+                ...changesOf({ balance: account.balance.toFixed(2) }, { balance: changed.balance.toFixed(2) }),
+                details: { name: account.name, title, amount: amount.toFixed(2), forUserId: credit.userId },
+                // The transfer it reverses, and what that gave them.
+                links: [{ type: "CASH_ACCOUNT_MOVEMENT", id: initial.id }, { type: "CASH_ADVANCE_ENTRY", id: credit.id }],
+            })
+            return changed
         })
     }
 

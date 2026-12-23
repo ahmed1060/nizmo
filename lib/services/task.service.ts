@@ -44,6 +44,7 @@ import { RecordService } from "./record.service"
 import { renewalChoiceSchema, type RenewalChoice } from "../validations/record.schema"
 import { LOCK_WAIT } from "./attendance-lock"
 import { onlyOne } from "./audit-company"
+import { changesOf, type AuditChanges } from "@/lib/audit-changes"
 import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
 
 /**
@@ -1624,6 +1625,8 @@ export class TaskService {
                 select: { userId: true },
             })
             const paidMembers = asRecord(task.memberPaymentStatus)
+            // Read before the save below changes it in place, for the audit log.
+            const shareBefore = targetUserId ? paidMembers[targetUserId] : undefined
             // A part paid before the task's review is paid cost by cost, as the
             // Costs page pays: what was paid stays paid if they're put back on
             // the task and spend more, and is never paid again (Codex on PR 562).
@@ -1686,7 +1689,11 @@ export class TaskService {
                     companyId: task.companyId,
                     userId: userRole === 'SUPER_ADMIN' ? null : userId,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                    details: { paymentStatus: updateData.paymentStatus || updatedTaskRecord.paymentStatus, targetUserId, taskStatus: updateData.status || updatedTaskRecord.status }
+                    ...changesOf(
+                        { paymentStatus: task.paymentStatus, taskStatus: task.status, memberPaymentStatus: shareBefore },
+                        { paymentStatus: updatedTaskRecord.paymentStatus, taskStatus: updatedTaskRecord.status, memberPaymentStatus: targetUserId ? asRecord(updatedTaskRecord.memberPaymentStatus)[targetUserId] : undefined },
+                    ) as { before?: Prisma.InputJsonObject; after?: Prisma.InputJsonObject },
+                    details: { targetUserId }
                 }
             })
 
@@ -1733,6 +1740,8 @@ export class TaskService {
 
             const updateData: any = {}
             let costRow: string | null = null
+            // What goes, for the audit log: nothing else keeps it.
+            let gone: AuditChanges = {}
 
             if (type === 'ATTACHMENT') {
                 const attachments: any[] = Array.isArray(task.attachments) ? task.attachments : []
@@ -1752,6 +1761,7 @@ export class TaskService {
                 }
 
                 updateData.attachments = attachments.filter((a: any) => a.url !== itemId)
+                gone = changesOf({ fileName: att.name, createdById: att.uploadedById }, null)
             } else if (type === 'COST' || type === 'COST_ADDITION' || type === 'SUBMISSION_NOTE' || type === 'LOCATION_ADDED') {
                 const comments: any[] = Array.isArray(task.comments) ? task.comments : []
                 const isCost = type === 'COST' || type === 'COST_ADDITION'
@@ -1811,6 +1821,12 @@ export class TaskService {
                     await CashAdvanceService.spent(tx, task.companyId, id, [{ id: linked.id, authorId: linked.authorId, part: advanced }], 1, { id: userId, name: session.user.name, role: session.user.role })
                 }
                 if (isCost && typeof item.costId === 'string') costRow = item.costId
+                gone = isCost
+                    ? changesOf({
+                        amount: Number(item.amount || 0).toFixed(2), purpose: linked?.description, createdBy: linked?.authorName, createdById: item.authorId,
+                        fromCustody: advanced.toFixed(2), hasAttachment: !!linked?.receiptUrl,
+                    }, null)
+                    : changesOf({ content: item.text, createdBy: item.author, createdById: item.authorId }, null)
             } else {
                 throw new Error("INVALID_ITEM_TYPE")
             }
@@ -1832,6 +1848,7 @@ export class TaskService {
                     companyId: updated.companyId,
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
+                    ...gone as { before?: Prisma.InputJsonObject },
                     details: { type, itemId }
                 }
             })
@@ -2082,7 +2099,7 @@ export class TaskService {
                 throw new Error("TASK_COST_PAYMENT_RECORDED")
             }
 
-            let count = 0
+            const paidTasks: string[] = []
             // Completed here, from not decided: their cash advance money moves below.
             const decided: { companyId: string; part: { taskId: string; clientId: null } }[] = []
             for (const task of tasks as any[]) {
@@ -2113,7 +2130,7 @@ export class TaskService {
                     })
                     if (allPaid && paid.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
                     if (allPaid && task.companyId && !isApproved(task.status)) decided.push({ companyId: task.companyId, part: { taskId: task.id, clientId: null } })
-                    count++
+                    paidTasks.push(task.id)
                     continue
                 }
 
@@ -2144,7 +2161,7 @@ export class TaskService {
                 })
                 if (paid.newlyCompletedUnrated) await tellCompletedUnrated(tx, "TASK", [task])
                 if (task.companyId && !isApproved(task.status)) decided.push({ companyId: task.companyId, part: { taskId: task.id, clientId: null } })
-                count++
+                paidTasks.push(task.id)
             }
             // A rejected task paid is completed: what anyone holds for it in
             // cash advances joins their running balance, as at an approval
@@ -2160,11 +2177,13 @@ export class TaskService {
                     companyId: onlyOne(companies),
                     userId: userRole === 'SUPER_ADMIN' ? null : userId,
                     superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                    details: { taskIds, count, paymentStatus: 'PAID', ...(memberId && { targetUserId: memberId }) }
+                    // Those it paid, of the ones picked: the rest had nothing left to pay.
+                    links: paidTasks.map(id => ({ type: "TASK", id })),
+                    details: { taskIds, count: paidTasks.length, paymentStatus: 'PAID', ...(memberId && { targetUserId: memberId }) }
                 }
             })
 
-            return { count }
+            return { count: paidTasks.length }
         })
     }
 }

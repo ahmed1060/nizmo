@@ -20,6 +20,7 @@ import { CashAdvanceService } from "./cash-advance.service"
 import { companyHasModule } from "./company-package"
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { resolveTimeZone } from "@/lib/timezone"
+import { changesOf } from "@/lib/audit-changes"
 import { monthKeyOf } from "@/lib/payroll-period"
 import { approvedUndecided, openSuspensionMonths, suspendedMonth, suspensionQuestion, type SuspensionAnswer, type SuspensionQuestion } from "@/lib/suspension-pay"
 
@@ -135,6 +136,26 @@ export class EmploymentService {
         const { recomputeForPersonFrom } = await import("./attendance-recompute")
         await recomputeForPersonFrom(input.userId, input.effectiveFrom)
         return out
+    }
+
+    /** Takes back on somebody whose contract was ended, from now. */
+    static async reinstate(input: { userId: string; reason?: string }, by: { id: string; role?: string | null }) {
+        const effectiveFrom = new Date()
+        const event = await prisma.$transaction(async tx => {
+            const before = await tx.user.findUnique({ where: { id: input.userId }, select: { status: true, companyId: true } })
+            const recorded = await this.record({ userId: input.userId, type: "REINSTATED", effectiveFrom, reason: input.reason, createdById: by.id }, tx)
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log("REINSTATE_USER", "USER", input.userId, {
+                tx, companyId: before?.companyId, ...(by.role === "SUPER_ADMIN" ? { superAdminId: by.id } : { userId: by.id }),
+                ...changesOf({ status: before?.status }, { status: STATUS_AFTER.REINSTATED }),
+                details: { reason: input.reason },
+                links: [{ type: "EMPLOYMENT_EVENT", id: recorded.id }],
+            })
+            return recorded
+        })
+        const { recomputeForPersonFrom } = await import("./attendance-recompute")
+        await recomputeForPersonFrom(input.userId, effectiveFrom)
+        return event
     }
 
     /**
@@ -291,10 +312,16 @@ export class EmploymentService {
             const its = suspendedMonth(await this.history(userId, tx), year, month, timeZone, settledTo)
             if (!its || its.days !== answer.days) throw new SuspendedDaysChanged(its?.days ?? 0)
             for (const at of its.marks) await this.markMonth(tx, userId, at, answer.deduct, session.user.id)
+            const now = suspendedMonth(await this.history(userId, tx), year, month, timeZone, settledTo)
             const { AuditLogService } = await import("./audit-log.service")
             const bySuperAdmin = session.user.role === "SUPER_ADMIN"
             await AuditLogService.log("DECIDE_SUSPENDED_DAYS", "USER", userId, {
                 tx, userId: bySuperAdmin ? null : session.user.id, superAdminId: bySuperAdmin ? session.user.id : null,
+                // How the month's suspended days stood, as one decided before may be changed.
+                ...changesOf(
+                    { daysDeducted: its.deducted, daysPaid: its.paid, daysUndecided: its.undecided },
+                    { daysDeducted: now?.deducted, daysPaid: now?.paid, daysUndecided: now?.undecided },
+                ),
                 details: { companyId, month, year, deductSuspension: answer.deduct, suspendedDays: its.days },
             })
             return { days: its.days, deduct: answer.deduct }
@@ -396,17 +423,23 @@ export class EmploymentService {
             // it becomes a debt as their settlement's did (CLIENTS_PLAN.md
             // §7.3), recorded as by whoever recorded the ending, where the
             // company's package has Payroll (CashAdvanceService.toDebt).
-            const released = next === "ARCHIVED"
-                ? await prisma.$transaction(async (tx) => {
-                    const rehome = user.role === "TEAM_LEADER" ? await TeamHandOff.unassignRemaining(tx, user.id) : null
+            const released = await prisma.$transaction(async (tx) => {
+                let rehome: Awaited<ReturnType<typeof TeamHandOff.unassignRemaining>> | null = null
+                if (next === "ARCHIVED") {
+                    rehome = user.role === "TEAM_LEADER" ? await TeamHandOff.unassignRemaining(tx, user.id) : null
                     if (user.companyId) {
                         const ended = [...user.EmploymentEvent].reverse().find(e => e.type === "CONTRACT_ENDED")
                         await CashAdvanceService.toDebt(tx, user.companyId, user.id, null, { dueDate: now, by: await recorderOf(tx, ended?.createdById ?? user.id) })
                     }
-                    await tx.user.update({ where: { id: user.id }, data: { status: next } })
-                    return rehome
+                }
+                await tx.user.update({ where: { id: user.id }, data: { status: next } })
+                // By nobody: whoever recorded the event has an entry of their own.
+                const { AuditLogService } = await import("./audit-log.service")
+                await AuditLogService.log("SYSTEM_EMPLOYMENT_STATUS", "USER", user.id, {
+                    tx, companyId: user.companyId, ...changesOf({ status: user.status }, { status: next }),
                 })
-                : (await prisma.user.update({ where: { id: user.id }, data: { status: next } }), null)
+                return rehome
+            })
             if (released) await notifyTeamMoves(TeamHandOff.moves(user.id, released))
             applied.push({ userId: user.id, from: user.status, to: next })
         }

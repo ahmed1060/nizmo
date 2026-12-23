@@ -99,9 +99,9 @@ const checkDays = (days: number, least: number) => {
 }
 
 /** One month's part. Its salary is that month's own, from the salary history: one already changed for January is January's. */
-async function deduct(tx: Tx, leave: Pick<Leave, "id" | "userId">, month: string, days: number) {
+async function deduct(tx: Tx, leave: Pick<Leave, "id" | "userId">, month: string, days: number): Promise<{ type: string; id: string }> {
     const { SalaryService } = await import("./salary.service")
-    await SalaryService.applyAdjustment({
+    const { adjustment } = await SalaryService.applyAdjustment({
         userId: leave.userId,
         type: "DEDUCTION",
         amount: days,
@@ -110,16 +110,25 @@ async function deduct(tx: Tx, leave: Pick<Leave, "id" | "userId">, month: string
         reason: DAY_OFF_LINE_LABEL,
         ...periodOf(month),
     }, tx)
+    return { type: "SALARY_ADJUSTMENT", id: adjustment.id }
 }
 
+/** What an act took out of salary, for its audit entry: each month's days, and the deductions written. */
+export type LeaveShares<Days> = { salaryDays: Record<string, Days>; links: { type: string; id: string }[] }
+
 /** Takes the days approved out of the salary of the months the leave falls in, shared by its work days in each. */
-export async function deductLeave(tx: Tx, leave: Leave, days: number): Promise<void> {
+export async function deductLeave(tx: Tx, leave: Leave, days: number): Promise<LeaveShares<number>> {
     checkDays(days, 0.01)
     const dates = countedDates(iso(leave.date), leave.endDate ? iso(leave.endDate) : null)
     const open = await lockAndReadOpen(tx, leave.user.companyId, dates)
     const monthOf = await monthReader(tx, leave.user.companyId, dates)
     const deductedIn = (d: string) => (open && monthOf(d) < open ? open : monthOf(d))
-    for (const share of splitByMonth(days, dates, deductedIn)) await deduct(tx, leave, share.month, share.days)
+    const taken: LeaveShares<number> = { salaryDays: {}, links: [] }
+    for (const share of splitByMonth(days, dates, deductedIn)) {
+        taken.links.push(await deduct(tx, leave, share.month, share.days))
+        taken.salaryDays[share.month] = share.days
+    }
+    return taken
 }
 
 /**
@@ -130,8 +139,9 @@ export async function deductLeave(tx: Tx, leave: Leave, days: number): Promise<v
  * nothing to change. Leave a final settlement took some of is refused: what
  * it took is on its statement, by the days as they were.
  */
-export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): Promise<void> {
+export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): Promise<LeaveShares<{ from: number; to: number }>> {
     checkDays(days, 0)
+    const moved: LeaveShares<{ from: number; to: number }> = { salaryDays: {}, links: [] }
     const where = { userId: leave.userId, source: "DAY_OFF", sourceId: leave.id }
     const dates = countedDates(iso(leave.date), leave.endDate ? iso(leave.endDate) : null)
     const before = await tx.salaryAdjustment.findMany({ where, select: { year: true, month: true } })
@@ -145,7 +155,7 @@ export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): 
         select: { id: true, year: true, month: true, amount: true, status: true, createdAt: true },
     })
     const active = rows.filter(r => r.status === "ACTIVE")
-    if (active.length === 0) return
+    if (active.length === 0) return moved
     const settlements = (await settlementsOf(tx, [leave.userId])).get(leave.userId) ?? []
     if (settlements.some(s => iso(leave.date) <= s.lastDay && active.some(r => r.createdAt <= s.madeAt))) throw new Error("LEAVE_SETTLED")
     const closed = active.filter(r => open && keyOf(r) < open)
@@ -170,17 +180,26 @@ export async function changeLeaveDeduction(tx: Tx, leave: Leave, days: number): 
         const theirs = live.filter(r => keyOf(r) === month)
         const want = wanted.get(month) ?? 0
         if (theirs.length === 0) {
-            if (want > 0) await deduct(tx, leave, month, want)
+            if (want > 0) {
+                moved.links.push(await deduct(tx, leave, month, want))
+                moved.salaryDays[month] = { from: 0, to: want }
+            }
             continue
         }
         for (const [i, row] of theirs.entries()) {
             const amount = i === 0 ? want : 0
-            if (Number(row.amount) !== amount) await tx.salaryAdjustment.update({ where: { id: row.id }, data: { amount } })
+            if (Number(row.amount) === amount) continue
+            await tx.salaryAdjustment.update({ where: { id: row.id }, data: { amount } })
+            moved.links.push({ type: "SALARY_ADJUSTMENT", id: row.id })
         }
         // The month's running total moves by what its rows did.
         const change = round(want - sum(theirs))
-        if (change !== 0) await tx.salaryRecord.updateMany({ where: { userId: leave.userId, ...periodOf(month) }, data: { deductions: { increment: change } } })
+        if (change !== 0) {
+            await tx.salaryRecord.updateMany({ where: { userId: leave.userId, ...periodOf(month) }, data: { deductions: { increment: change } } })
+            moved.salaryDays[month] = { from: round(sum(theirs)), to: want }
+        }
     }
+    return moved
 }
 
 /** The leave requests these adjustments or payslip lines came from. */

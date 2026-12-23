@@ -8,6 +8,7 @@ import { filterTimeZone } from "./filter-zone"
 import { amountOf, reasonOf, receiptNeeded } from "@/lib/expenses"
 import { assertStepUp } from "@/lib/step-up"
 import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
+import { changesOf, type AuditChanges } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { checkExpenseFields, type ExpenseDraft } from "./expense.service"
@@ -79,8 +80,8 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
         if (command === "approve" && before.approvedAt) return null
         if (draft.seenAt !== before.updatedAt.toISOString()) throw new Error("EXPENSE_CHANGED")
 
-        const audit = (action: string, details: Record<string, string>) => AuditLogService.log(action, "CLIENT_EXPENSE", id, {
-            tx, ...auditIds(actor), details: { companyId: before.companyId, clientId: before.clientId, ...details },
+        const audit = (action: string, details: Record<string, string | boolean>, changes: AuditChanges = {}) => AuditLogService.log(action, "CLIENT_EXPENSE", id, {
+            tx, ...auditIds(actor), ...changes, details: { companyId: before.companyId, clientId: before.clientId, ...details },
         })
 
         if (command === "approve") {
@@ -112,7 +113,12 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
         await tx.clientExpense.update({ where: { id }, data: {
             ...fields, clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee!, spentOn: new Date(fields.spentOn),
         } })
-        await audit("UPDATE_CLIENT_EXPENSE", { previousClientId: before.clientId, clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee! })
+        await audit("UPDATE_CLIENT_EXPENSE", {
+            clientId: destinationId, ...(before.receiptUrl && fields.receiptUrl && before.receiptUrl !== fields.receiptUrl && { attachmentReplaced: true }),
+        }, changesOf(
+            { clientId: before.clientId, amount: before.amount.toFixed(2), fee: before.fee.toFixed(2), date: before.spentOn.toISOString().slice(0, 10), purpose: before.purpose, details: before.details, hasAttachment: !!before.receiptUrl },
+            { clientId: destinationId, amount: fields.amount.toFixed(2), fee: fee!, date: fields.spentOn, purpose: fields.purpose, details: fields.details, hasAttachment: !!fields.receiptUrl },
+        ))
         return before.receiptUrl !== fields.receiptUrl ? before.receiptUrl : null
     })
     if (removed) await removeReceipts([removed], lookup.companyId)

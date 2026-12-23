@@ -8,6 +8,8 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
 import { dayIso } from "@/lib/calendar-text"
 import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestSubmit, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { changesOf } from "@/lib/audit-changes"
+import { AuditLogService } from "./audit-log.service"
 import { NotificationService } from "./notification.service"
 import { OPEN_RENEWAL, OPEN_RENEWAL_TASK, recordsToday } from "./record.service"
 import { expiryDay, expiryState } from "@/lib/record-expiry"
@@ -33,6 +35,9 @@ export function mayMakeRequestedTask(viewer: Viewer, row: Target) {
 }
 
 const mayReview = mayReviewTaskRequest
+
+/** Who an entry is by: a Super Admin, or one of the company's. */
+const auditIds = (viewer: Viewer) => viewer.role === "SUPER_ADMIN" ? { superAdminId: viewer.id } : { userId: viewer.id }
 
 function scopeWhere(viewer: Viewer, permission: "task_requests.approve" | "tasks.create"): Prisma.TaskRequestWhereInput | null {
     if (!sessionHasModule({ user: viewer }, "TASKS")) return null
@@ -284,9 +289,16 @@ export const TaskRequestService = {
                     ...original, original, requesterId: viewer.id!, companyId, recordId: record?.id ?? null,
                     ...(approved ? { status: "APPROVED" as const, fees: original.fees ?? 0, expectedCost: original.expectedCost ?? 0, decidedAt: new Date(), decidedById: viewer.id } : {}),
                 },
-                select: { id: true },
+                select: { id: true, status: true, fees: true, expectedCost: true },
             })
-            if (approved) return created
+            await AuditLogService.log("CREATE_TASK_REQUEST", "TASK_REQUEST", created.id, {
+                tx, companyId, ...auditIds(viewer),
+                ...changesOf(null, {
+                    title: original.title, description: original.description, clientId: original.clientId, clientName: original.clientName,
+                    fees: created.fees, expectedCost: created.expectedCost, status: created.status, ...(record && { recordId: record.id }),
+                }),
+            })
+            if (approved) return { id: created.id }
             // Whoever may review it is told it's waiting (§7.55): the company's
             // reviewers, and the asker's team leader where their role reviews a
             // team's. Not the asker themselves, who knows.
@@ -302,7 +314,7 @@ export const TaskRequestService = {
             })
             await NotificationService.notifyMany(reviewers.map(r => r.id), "TASK_REQUEST_NEW",
                 { key: "notice_task_request_new", params: { name: asker?.firstName ?? "", title: original.title } }, created.id, tx)
-            return created
+            return { id: created.id }
         })
     },
 
@@ -321,9 +333,18 @@ export const TaskRequestService = {
                 changed.expectedCost ??= 0
             }
             const rejectionReason = input.decision === "REJECTED" ? input.reason : null
-            await tx.taskRequest.update({ where: { id }, data: {
+            const decided = await tx.taskRequest.update({ where: { id }, data: {
                 ...changed, status: input.decision, rejectionReason, decidedAt: new Date(), decidedById: viewer.id,
-            } })
+            }, select: { fees: true, expectedCost: true } })
+            // What the reviewer changed in it too, as deciding it saves both.
+            await AuditLogService.log(input.decision === "APPROVED" ? "APPROVE_TASK_REQUEST" : "REJECT_TASK_REQUEST", "TASK_REQUEST", id, {
+                tx, companyId: row.companyId, ...auditIds(viewer),
+                ...changesOf(
+                    { status: row.status, title: row.title, description: row.description, clientId: row.clientId, clientName: row.clientName, fees: row.fees, expectedCost: row.expectedCost },
+                    { status: input.decision, title: changed.title, description: changed.description, clientId: changed.clientId, clientName: changed.clientName, fees: decided.fees, expectedCost: decided.expectedCost },
+                ),
+                details: { title: changed.title, forUserId: row.requesterId, ...(rejectionReason && { rejectionReason }) },
+            })
             await NotificationService.notify(row.requesterId, "TASK_REQUEST_UPDATED",
                 input.decision === "APPROVED"
                     ? { key: "notice_task_request_approved", params: { title: input.title } }
@@ -342,6 +363,9 @@ export async function closeTaskRequest(viewer: Viewer, id: string, reason: strin
         if (row.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
         if (row.closedAt) throw new Error("TASK_REQUEST_CLOSED")
         await tx.taskRequest.update({ where: { id }, data: { closedAt: new Date(), closedById: viewer.id, closeReason: reason } })
+        await AuditLogService.log("CLOSE_TASK_REQUEST", "TASK_REQUEST", id, {
+            tx, companyId: row.companyId, ...auditIds(viewer), details: { title: row.title, forUserId: row.requesterId, reason },
+        })
         await NotificationService.notify(row.requesterId, "TASK_REQUEST_UPDATED",
             { key: "notice_task_request_not_created", params: { title: row.title, reason } }, id, tx)
         return { id }

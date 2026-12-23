@@ -67,7 +67,9 @@ const db: any = new Proxy({}, {
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
 vi.mock("@/lib/security", () => ({ personTarget: async () => ({ id: "e1", companyId: "c1", role: "EMPLOYEE", teamLeaderId: null }) }))
 const logged: Row[] = []
-vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async (action: string, _type: string, _id: string, entry: Row) => { logged.push({ action, ...entry.details }) } } }))
+/** What each entry kept as changed (lib/audit-changes.ts). */
+const changes: Row[] = []
+vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async (action: string, _type: string, _id: string, entry: Row) => { logged.push({ action, ...entry.details }); changes.push([entry.before, entry.after]) } } }))
 
 const cairo = (text: string) => new Date(`${text}+02:00`)
 const BEGAN = cairo("2026-12-22T16:30:00")
@@ -85,6 +87,7 @@ beforeEach(() => {
         { id: "ev2", userId: "e1", type: "SUSPENDED", effectiveFrom: BEGAN, createdAt: BEGAN, deductSuspension: null, reason: null },
     ]
     logged.length = 0
+    changes.length = 0
     locks.length = 0
     meanwhile = null
     ids = 0
@@ -208,6 +211,15 @@ describe("a month decided on the Payroll page, the suspension still on", () => {
         expect(await status("2026-12-30T00:00:00")).toBe("SUSPENDED")
         expect(logged).toEqual([{ action: "DECIDE_SUSPENDED_DAYS", companyId: "c1", month: 12, year: 2026, deductSuspension: true, suspendedDays: 9 }])
         expect(locks).toEqual(["attendance-month:c1:2026-12"])
+    })
+
+    it("keeps how its days stood before in the audit log, decided or not (LATER_CHANGES_PLAN.md §7.66, PR 5)", async () => {
+        await decide(2026, 12, true, 9)
+        await decide(2026, 12, false, 9)
+        expect(changes).toEqual([
+            [{ daysDeducted: 0, daysUndecided: 9 }, { daysDeducted: 9, daysUndecided: 0 }],
+            [{ daysDeducted: 9, daysPaid: 0 }, { daysDeducted: 0, daysPaid: 9 }],
+        ])
     })
 
     it("is for that month only: the next is undecided until it's decided on its own", async () => {

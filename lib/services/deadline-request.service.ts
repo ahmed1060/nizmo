@@ -8,6 +8,7 @@ import { holdersOf } from "@/lib/permissions/holders"
 import { sessionHasModule } from "@/lib/features/require"
 import { extendLocked, lockedForExtending } from "./obligation.service"
 import { extendTaskLocked, lockedTaskForExtending } from "./task.service"
+import { AuditLogService } from "./audit-log.service"
 
 /**
  * Asking for more time (LATER_CHANGES_PLAN.md §7.34, 34b-1; DESIGN.md, Asking
@@ -85,6 +86,9 @@ export class DeadlineRequestService {
                 data: { companyId: current.companyId!, userId, obligationId, days, reason },
                 select: { id: true },
             })
+            await AuditLogService.log("REQUEST_MORE_TIME", "DEADLINE_REQUEST", created.id, {
+                tx, companyId: current.companyId, userId, details: { title: current.title, obligationId, days, reason },
+            })
             const told = await decidersOf(tx, "obligations.extend", current.companyId!, current.assignees, userId)
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
@@ -125,6 +129,9 @@ export class DeadlineRequestService {
                 data: { companyId: current.companyId!, userId, taskId, days, reason },
                 select: { id: true },
             })
+            await AuditLogService.log("REQUEST_MORE_TIME", "DEADLINE_REQUEST", created.id, {
+                tx, companyId: current.companyId, userId, details: { title: current.title, taskId, days, reason },
+            })
             const told = await decidersOf(tx, "tasks.extend", current.companyId!, current.assignees, userId)
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
@@ -140,13 +147,23 @@ export class DeadlineRequestService {
     static async withdraw(id: string, session: any) {
         const userId: string = session.user.id
         return prisma.$transaction(async (tx) => {
-            const request = await tx.deadlineRequest.findUnique({ where: { id }, select: { userId: true, status: true, taskId: true } })
+            const request = await tx.deadlineRequest.findUnique({ where: { id }, select: {
+                userId: true, status: true, taskId: true, obligationId: true, companyId: true, days: true,
+                task: { select: { title: true } }, obligation: { select: { title: true } },
+            } })
             if (!request) throw new Error("REQUEST_NOT_FOUND")
             needsModuleOf(session, request)
             if (request.userId !== userId) throw new Error("ACCESS_DENIED")
             // Decided or withdrawn already, or meanwhile: refused here.
             const moved = await tx.deadlineRequest.updateMany({ where: { id, status: "PENDING" }, data: { status: "WITHDRAWN", withdrawnAt: new Date() } })
             if (moved.count === 0) throw new Error("REQUEST_DECIDED")
+            await AuditLogService.log("WITHDRAW_MORE_TIME", "DEADLINE_REQUEST", id, {
+                tx, companyId: request.companyId, userId,
+                details: {
+                    title: (request.task ?? request.obligation)?.title, days: request.days,
+                    ...(request.taskId ? { taskId: request.taskId } : { obligationId: request.obligationId }),
+                },
+            })
             return { id }
         })
     }
@@ -201,6 +218,14 @@ export class DeadlineRequestService {
                 },
             })
             if (decided.count === 0) throw new Error("REQUEST_DECIDED")
+            // Approved, extending it is its entry, with this request's id.
+            if (!approve) await AuditLogService.log("REJECT_MORE_TIME", "DEADLINE_REQUEST", id, {
+                tx, companyId: request.companyId, userId: superAdmin ? null : userId, superAdminId: superAdmin ? userId : null,
+                details: {
+                    title: current.title, days: request.days, reason: request.reason, forUserId: request.userId, rejectionReason: rejection,
+                    ...(first.taskId ? { taskId: first.taskId } : { obligationId: first.obligationId }),
+                },
+            })
 
             const { NotificationService } = await import("./notification.service")
             await NotificationService.notifyMany([request.userId], approve ? "MORE_TIME_APPROVED" : "MORE_TIME_REJECTED",

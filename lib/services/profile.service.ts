@@ -50,19 +50,30 @@ export class ProfileService {
             throw new Error("NAME_IDENTICAL")
         }
 
-        return await prisma.profileUpdateRequest.create({
-            data: {
-                userId,
-                oldFirstName: user.firstName,
-                oldLastName: user.lastName,
-                oldFirstNameAr: user.firstNameAr,
-                oldLastNameAr: user.lastNameAr,
-                newFirstName: input.newFirstName,
-                newLastName: input.newLastName,
-                newFirstNameAr: input.newFirstNameAr,
-                newLastNameAr: input.newLastNameAr,
-                status: 'PENDING'
-            }
+        return await prisma.$transaction(async tx => {
+            const request = await tx.profileUpdateRequest.create({
+                data: {
+                    userId,
+                    oldFirstName: user.firstName,
+                    oldLastName: user.lastName,
+                    oldFirstNameAr: user.firstNameAr,
+                    oldLastNameAr: user.lastNameAr,
+                    newFirstName: input.newFirstName,
+                    newLastName: input.newLastName,
+                    newFirstNameAr: input.newFirstNameAr,
+                    newLastNameAr: input.newLastNameAr,
+                    status: 'PENDING'
+                }
+            })
+            const { AuditLogService } = await import("./audit-log.service")
+            await AuditLogService.log('REQUEST_PROFILE_UPDATE', 'USER', userId, {
+                tx, userId,
+                details: {
+                    requestId: request.id, oldName: `${user.firstName} ${user.lastName}`, newName: `${input.newFirstName} ${input.newLastName}`,
+                    ...(input.newFirstNameAr && input.newLastNameAr && { newNameAr: `${input.newFirstNameAr} ${input.newLastNameAr}` }),
+                },
+            })
+            return request
         })
     }
 

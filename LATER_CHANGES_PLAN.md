@@ -5161,8 +5161,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 1 | Deleting an employee for good, Super Admin only | None | Done, #586 (23 December) |
 | 2 | A client's page, 5 to a page | None | Done, #587 (23 December) |
 | 3 | Delete before approval, and its permission | None | Done, #588 (23 December) |
-| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Built, #594, waiting for that yes |
-| 5 | Lines for money, contracts and requests | None | Not started |
+| 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
+| 5 | Lines for money, contracts and requests | None | Built, #595 |
 | 6 | Lines for the rest, and the test | None | Not started |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Not started |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
@@ -5188,10 +5188,33 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 - **Whether an act can be rolled back** isn't kept on its entry: it's worked
   out from the act and how its item stands, as PR 7 shows the button.
 
-**Found while building it,** from the changes merged on 23 December, for PR 5:
-approving leave taken out of salary doesn't say how many of its days each
-month took (§7.68), and deciding a month's suspended days doesn't say what was
-decided before (§7.71). Ending a contract still has no entry of its own.
+**PR 5, as built.** Each of these writes one entry, in the act's own
+transaction, so neither is kept without the other:
+
+- **Contracts:** ending one, with its last working day, the settlement, what
+  it pays and the debts it left; reinstating someone; and a status the system
+  changed on its date, as the system's.
+- **Cash accounts:** one opened, an amount added, an adjustment and a transfer
+  reversed, each with the balance before and after.
+- **Task requests:** sent, approved, rejected and closed. A decision keeps
+  what the reviewer changed in the request too.
+- **More time on a task or an obligation:** asked for, withdrawn and rejected.
+  An approval is the extension's own entry, as before, with the request's id.
+- **A name change asked for,** as its decision already was.
+
+And these keep what they left out:
+
+- A client expense changed: every field before and after.
+- A cost, file, note or location deleted from a task: what it was, whose, and
+  the amount. It wrote a second entry with no task on it, which is gone.
+- A task's payment status changed: the one before. Marking several paid says
+  which ones it paid.
+- A bonus or deduction added: the adjustment itself.
+- Leave approved or changed where it's taken out of salary (§7.68): the days
+  each month takes, and the deductions.
+- A month's suspended days decided (§7.71): how they stood before.
+
+No permission and no migration.
 
 ### 7.67 Coming back to a list as it was left (Done, #589, merged on 23 December)
 
@@ -6843,3 +6866,7 @@ No migration: the decision's column was there.
   the company filter finds a Super Admin's acts too, and can keep the values
   before and after. One migration, five empty columns, which waits for the
   owner's own yes.
+- **2026-12-23:** #594 merged, on the owner's word, with its yes to the
+  database change. §7.66's PR 5 built (#595): the audit log's entries for
+  money, contracts and requests that had none, or left out what changed. No
+  migration.
