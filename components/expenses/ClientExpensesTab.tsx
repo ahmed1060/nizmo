@@ -22,7 +22,7 @@ import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
-import { Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
+import { Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
@@ -87,6 +87,9 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
+    // Fewer pages than the one shown, as when its only row is deleted: the last there is (Codex on PR 588).
+    const pages = list?.pages
+    useAdjustOnChange([pages], () => { if (pages !== undefined) setPage(p => pageInRange(p, pages)) })
     // Recurring fees (§7.61): for whoever records client expenses or approves
     // fees, and those pending for whoever may delete them (§7.66).
     const seesFees = !!viewer && (mayKeepClientFees(viewer as Actor) || mayDeleteWaitingCosts(viewer as Actor))
