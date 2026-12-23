@@ -7,7 +7,7 @@ import { planFinalRecovery, type RecoverableDebt } from "@/lib/debt-recovery"
 import { calendarDateStr, calendarParts, startOfDayIn } from "@/lib/time"
 import { daysInMonth } from "@/lib/payroll"
 import { PayrollPeriodService } from "./payroll-period.service"
-import { leaveDeductedLater, leaveRefs, leaveSpans } from "./day-off-salary"
+import { leaveDeductedLater, leaveRefs, leaveSpans, moveLeaveDeductedLater } from "./day-off-salary"
 import { DAY_OFF_LINE_LABEL, withoutRequestId } from "@/lib/payslip-line-label"
 import { attendanceMoney, attendanceReaches, daysToSettle } from "./attendance-payroll"
 import { monthKeyOf, nextMonth, paidAlready } from "@/lib/payroll-period"
@@ -651,6 +651,9 @@ export class SettlementService {
                     data: { lockedBySettlementId: settlement.id },
                 })
             }
+
+            // Leave it took from a later month's salary is this month's now (§7.68; Codex review on PR 590).
+            if (preview.paidSource !== "OWNER") await moveLeaveDeductedLater(tx, companyId, input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone))
 
             // What the company owes them in custody is paid with it, and recorded as settled (§7.42), so
             // nothing is left on their custody; before a debt is made of what they hold, which is then none.
