@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 /**
  * Leave taken out of salary, by the months its days fall in
- * (LATER_CHANGES_PLAN.md §7.67). The services run as they are, against a
+ * (LATER_CHANGES_PLAN.md §7.68). The services run as they are, against a
  * database held in memory with just the tables they read and write.
  *
  * 25 December 2026 and 1 January 2027 are Fridays, which leave doesn't

@@ -2,7 +2,7 @@ import { allDates, workDates } from "./day-off-range"
 
 /**
  * Leave taken out of salary, by the months its days fall in
- * (LATER_CHANGES_PLAN.md §7.67): December's days come out of December's
+ * (LATER_CHANGES_PLAN.md §7.68): December's days come out of December's
  * salary and January's out of January's, whenever it's approved.
  *
  * Pure, in dates ("YYYY-MM-DD") and payroll months ("YYYY-MM");

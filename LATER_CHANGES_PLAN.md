@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.67, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
+being built, and §7.68, built the same day. The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5168,7 +5168,7 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
-### 7.67 Leave deducted in its own month, and Nizmo's own payslip lines (Built on 23 December)
+### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Built on 23 December)
 
 Asked for by the owner on a call on 23 December: leave taken out of salary was
 deducted whole from the month it was approved in, though some of its days were
@@ -6649,7 +6649,7 @@ of January's.
   that's decided, or a fee that has added a charge. The audit log keeps the
   amount, the name, the details, the date and whose it was; the receipt goes
   with it. No migration.
-- **2026-12-23:** §7.67 added and built, at the owner's word: leave taken out
+- **2026-12-23:** §7.68 added and built, at the owner's word: leave taken out
   of salary is deducted in the months its days fall in, and the payslip lines
   Nizmo names itself are in the page's language, leave with its days in place
   of its request's id. No migration.

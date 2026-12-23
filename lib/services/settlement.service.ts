@@ -371,7 +371,7 @@ export class SettlementService {
      * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
      *
      * And of leave taken out of a later month's salary, the days up to their
-     * last working day (§7.67): a day after the leaving month's payroll
+     * last working day (§7.68): a day after the leaving month's payroll
      * closed is the next month's, which has no payslip for them.
      */
     private static async adjustmentsFor(userId: string, year: number, month: number, lastDay: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {

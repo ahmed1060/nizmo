@@ -164,7 +164,7 @@ export class PayrollRunService {
             debtsByUser.set(debt.userId, list)
         }
 
-        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.67).
+        // Which days each deduction for leave is for, which its line says (LATER_CHANGES_PLAN.md §7.68).
         const leaveOf = await leaveSpans(db, leaveRefs(people.length === 0 ? [] : await db.salaryAdjustment.findMany({
             where: { userId: { in: people.map(p => p.id) }, year, month, status: "ACTIVE", source: "DAY_OFF" },
             select: { source: true, sourceId: true },

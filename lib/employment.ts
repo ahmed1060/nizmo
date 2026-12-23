@@ -376,7 +376,7 @@ export type SettlementDirection = "COMPANY_OWES" | "PERSON_OWES" | "SETTLED"
 export type SettlementAdjustmentInput = {
     type: "BONUS" | "DEDUCTION"
     reason?: string | null
-    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.67). */
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
     leave?: LeaveSpan
 } & ({ days: number; fixedMinor?: never } | { days?: never; fixedMinor: Minor })
 
@@ -387,7 +387,7 @@ export type SettlementAdjustment = {
     /** The days it was recorded in, when it was; none for an amount. */
     days: number | null
     amountMinor: Minor
-    /** The days of leave it's for, when it was taken out of salary for leave (§7.67). */
+    /** The days of leave it's for, when it was taken out of salary for leave (§7.68). */
     leave?: LeaveSpan
 }
 

@@ -8,7 +8,7 @@ import { DAY_OFF_LINE_LABEL } from "@/lib/payslip-line-label"
 import { lockMonths, reachOf } from "./attendance-lock"
 
 /**
- * Leave taken out of salary (LATER_CHANGES_PLAN.md §7.67): each of its days
+ * Leave taken out of salary (LATER_CHANGES_PLAN.md §7.68): each of its days
  * comes out of the payroll month that counts it, whatever month it's
  * approved in, one adjustment for each month. A company's payroll can close
  * before the calendar month ends, so a day after the close is the next
@@ -203,7 +203,7 @@ export async function leaveSpans(db: Tx | typeof prisma, requestIds: readonly st
 
 /**
  * Leave a final settlement takes from the months after the leaving one
- * (LATER_CHANGES_PLAN.md §7.67): of what's deducted there, the part for days
+ * (LATER_CHANGES_PLAN.md §7.68): of what's deducted there, the part for days
  * up to the last working day. A month someone has left by has no payslip to
  * take it. One a payslip already paid took stays as it was.
  */
