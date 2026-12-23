@@ -8,6 +8,7 @@ import { daysError, fixedError, MAX_DAYS, type AdjustmentUnit } from "@/lib/adju
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { monthKeyOf } from "@/lib/payroll-period"
 import { canUndoAdjustment } from "@/lib/approval"
+import { withoutRequestId } from "@/lib/payslip-line-label"
 
 // Decimal.toJSON() returns a *string*, so a SalaryRecord/SalaryAdjustment
 // passed straight into ApiResponse.success(...) would silently change these
@@ -192,6 +193,23 @@ export class SalaryService {
     }
 
     /**
+     * Moves a deduction in days, whole, to another month, both months'
+     * totals with it (LATER_CHANGES_PLAN.md §7.68). The caller holds both
+     * months' locks.
+     */
+    static async moveDeduction(
+        input: { id: string; userId: string; days: number; from: { year: number; month: number }; to: { year: number; month: number } },
+        tx: Prisma.TransactionClient,
+    ) {
+        const { userId, days } = input
+        const [from, to] = [input.from, input.to].map(({ year, month }) => ({ year, month }))
+        await this.ensureRecordExists(userId, to.month, to.year, await this.baseSalaryFor(userId, to.month, to.year), tx)
+        await tx.salaryRecord.updateMany({ where: { userId, ...from }, data: { deductions: { increment: -days } } })
+        await tx.salaryRecord.updateMany({ where: { userId, ...to }, data: { deductions: { increment: days } } })
+        await tx.salaryAdjustment.update({ where: { id: input.id }, data: to })
+    }
+
+    /**
      * The calendar this person's months are measured in.
      *
      * Their company's, falling back to the platform default and then to the
@@ -241,8 +259,23 @@ export class SalaryService {
             return
         }
 
+        // A month can have its record before it comes: leave taken out of salary that runs into it is
+        // deducted there (LATER_CHANGES_PLAN.md §7.68). It isn't where the history has got to, so the walk
+        // starts from the latest month not made ahead, or the months before it would be left out.
+        const indexOf = (r: { year: number; month: number }) => r.year * 12 + r.month
+        const reached = existingRecords.filter(r => indexOf(r) <= currentYear * 12 + currentMonth)
+        if (reached.length === 0) {
+            await this.ensureRecordExists(
+                userId, currentMonth, currentYear,
+                await this.baseSalaryFor(userId, currentMonth, currentYear),
+            )
+            return
+        }
+        const zone = await this.zoneFor(userId)
+        const inTime = reached.filter(r => indexOf(calendarMonth(r.createdAt, zone)) >= indexOf(r))
+
         const existingSet = new Set(existingRecords.map(r => `${r.year}-${r.month}`))
-        const latest = existingRecords[existingRecords.length - 1]
+        const latest = inTime[inTime.length - 1] ?? reached[reached.length - 1]
         let iterYear = latest.year
         let iterMonth = latest.month
 
@@ -471,7 +504,7 @@ export class SalaryService {
                     month: adjustment.month,
                     year: adjustment.year,
                     source: adjustment.source,
-                    originalReason: adjustment.reason,
+                    originalReason: withoutRequestId(adjustment.reason),
                     reversalReason: reason ?? null,
                     targetUserId: userId
                 }
@@ -500,6 +533,13 @@ export class SalaryService {
             where: { userId },
             orderBy: [{ year: 'desc' }, { month: 'desc' }, { createdAt: 'desc' }]
         })
-        return adjustments.map(serializeSalaryAdjustment)
+        // Leave taken out of salary says which days, never its request's id (LATER_CHANGES_PLAN.md §7.68).
+        const { leaveSpans, leaveRefs } = await import("./day-off-salary")
+        const spanOf = await leaveSpans(prisma, leaveRefs(adjustments))
+        return adjustments.map(a => ({
+            ...serializeSalaryAdjustment(a),
+            reason: withoutRequestId(a.reason),
+            leave: a.source === "DAY_OFF" ? spanOf(a.sourceId, a.year, a.month) : null,
+        }))
     }
 }

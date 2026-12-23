@@ -9,6 +9,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
 import type { AdjustmentUnit } from '@/lib/adjustment-form'
+import type { LeaveSpan } from '@/lib/day-off-months'
+import { adjustmentReason } from '@/lib/payslip-line-label'
 import { countOf } from '@/lib/plural'
 import type { SWRError } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
@@ -36,6 +38,8 @@ export type SalaryAdjustment = {
     year: number
     source: 'MANUAL' | 'TASK_PENALTY' | 'DAY_OFF' | 'SETTLEMENT'
     sourceId?: string | null
+    /** The days of leave a deduction from it is for (LATER_CHANGES_PLAN.md §7.68). */
+    leave?: LeaveSpan | null
     createdAt: string
 }
 
@@ -82,7 +86,7 @@ export function Adjustments({ userId, adjustments, loading, error, retrying, ret
     scrollTo: string | null
     onUndone: () => void
 }) {
-    const { t, what, monthLabel, entered } = useAdjustmentWords()
+    const { t, locale, what, monthLabel, entered } = useAdjustmentWords()
     const [undoing, setUndoing] = useState<{ adj: SalaryAdjustment; action: Undo } | null>(null)
     // After an undo the row's menu goes with it, so the focus would fall to
     // the page's start: it goes to the section's heading instead (PR 159).
@@ -107,7 +111,11 @@ export function Adjustments({ userId, adjustments, loading, error, retrying, ret
     }, [scrollTo, shown])
 
     const source = (adj: SalaryAdjustment) => t(`adjustment_source_${adj.source}` as TranslationKey)
-    const reason = (adj: SalaryAdjustment) => (adj.reason ? <bdi>{adj.reason}</bdi> : null)
+    // Nizmo's own in the page's language, a person's as they wrote it (LATER_CHANGES_PLAN.md §7.68).
+    const reason = (adj: SalaryAdjustment) => {
+        const text = adjustmentReason(adj, t, locale)
+        return text ? <bdi>{text}</bdi> : null
+    }
     const badge = (adj: SalaryAdjustment) => isTerminal(adj.status)
         ? <StatusBadge tone="neutral">{t(adj.status === 'REVERSED' ? 'reversed_label' : 'rolled_back_label')}</StatusBadge>
         : null

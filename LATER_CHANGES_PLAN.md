@@ -16,7 +16,7 @@ Each part is marked:
 **Where it stands on 23 December 2026:** each part's heading says its own
 status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
 reviewed again before it's built, §7.66, confirmed on 23 December and
-being built, and §7.67, built and waiting for the owner's word to merge.
+being built, and §7.68, built and waiting for the owner's word to merge.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5169,11 +5169,11 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
-### 7.67 Coming back to a list as it was left (Decided on 23 December, built, #589)
+### 7.67 Coming back to a list as it was left (Done, #589, merged on 23 December)
 
 **Status:** the owner reported it on a call on 23 December and asked for it
-the same day, in one PR for every list, before PR 4 of §7.66. Built in
-#589, waiting for the owner's word to merge.
+the same day, in one PR for every list, before PR 4 of §7.66. Built and
+merged in #589.
 
 **What was wrong.** On page 3 of a list, or with a filter on, opening an
 item and coming back showed the first page with no filter. Two causes:
@@ -5200,6 +5200,40 @@ the item's own back link, which went to the list as it opens.
   Another company picked in the top bar still starts from the first page.
 
 No migration and no new permission.
+
+### 7.68 Leave deducted in its own month, and Nizmo's own payslip lines (Decided on 23 December, built, #590)
+
+Asked for by the owner on a call on 23 December: leave taken out of salary was
+deducted whole from the month it was approved in, though some of its days were
+in the next.
+
+**Decided:** December's days come out of December's salary, and January's out
+of January's.
+
+- **Which month a day belongs to:** the payroll month that counts it (§7.10),
+  so a day after a payroll's close is the next month's.
+- **How the days are shared:** by the leave's work days in each month, every
+  day but Friday, as approving counts them. Days typed that aren't the leave's
+  work days are shared the same way, in half days: ten work days, seven and
+  three, approved as five are 3.5 and 1.5.
+- **A month whose payroll is approved** takes nothing more: its days come out
+  of the first month after the latest approved.
+- **Changing the days afterwards** shares the new number again. What an
+  approved month took stays, and the open months take the difference; fewer
+  days than it took is refused. A month's part undone by hand stays undone.
+- **A final settlement** also takes the days up to the last working day of
+  leave that's deducted in a later month, and they're deducted in the leaving
+  month from then on, so someone taken back on doesn't have them twice.
+  Changing the leave's days later leaves what the settlement took as it was.
+- **The Salary tab** can show a coming month that leave is already deducted
+  from. Its record doesn't stop the months before it being filled in.
+- **Payslip lines Nizmo names itself** are in the page's language, on the
+  Payroll page, the payslip, the Salary tab's list and the settlement: the
+  salary and its days, leave, a debt paid back, a lateness penalty, and a
+  bonus or deduction with no reason. A reason a person wrote stays as they
+  wrote it. Leave says the days that month's part is for, never the request's
+  id. Lines saved before read right too.
+- No migration, and no new permission.
 
 ## Not here
 
@@ -6653,3 +6687,8 @@ No migration and no new permission.
 - **2026-12-23:** §7.67 added and built (#589): every list keeps its page,
   search and filters in the page's address, and a page's back link returns
   to the list as it was left. No migration and no new permission.
+- **2026-12-23:** #589 merged, on the owner's word. §7.68 added and built
+  (#590), at the owner's word: leave taken out of salary is deducted in the
+  months its days fall in, and the payslip lines Nizmo names itself are in
+  the page's language, leave with its days in place of its request's id. No
+  migration.

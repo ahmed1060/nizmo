@@ -207,7 +207,7 @@ async function seed() {
     })
     await SalaryService.applyAdjustment({
         userId: ids.hala, type: "DEDUCTION", amount: 1.5,
-        source: "DAY_OFF", sourceId: "demo-request", reason: "Day off deduction for request #demo-request",
+        source: "DAY_OFF", sourceId: "demo-request", reason: "Day off deduction",
     })
     await SalaryService.applyAdjustment({
         userId: ids.mona, type: "DEDUCTION", amount: 1,

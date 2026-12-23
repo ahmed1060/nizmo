@@ -2,6 +2,8 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { managesCompany } from "@/lib/payroll-scope"
+import { withoutRequestId } from "@/lib/payslip-line-label"
+import { leaveRefs, leaveSpans } from "@/lib/services/day-off-salary"
 
 /**
  * One payslip, as the document needs it.
@@ -46,6 +48,10 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         return ApiResponse.forbidden("Access denied")
     }
 
+    // Which days each deduction for leave is for: said on its line, never its request's id (LATER_CHANGES_PLAN.md §7.68).
+    const { month, year } = payslip.payrollRun
+    const leaveOf = await leaveSpans(prisma, leaveRefs(payslip.lines))
+
     return ApiResponse.success({
         id: payslip.id,
         // In both languages, named on the document in the page's (PR 417).
@@ -74,13 +80,14 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
         emailedAt: payslip.emailedAt,
         lines: payslip.lines.map(l => ({
             kind: l.kind,
-            label: l.label,
+            label: l.source === "DAY_OFF" ? withoutRequestId(l.label) : l.label,
             // Where it came from, so the page names Nizmo's own lines in its
             // language (LATER_CHANGES_PLAN.md §7.12, PR 440).
             source: l.source,
             sourceId: l.sourceId,
             amount: Number(l.amount),
             adjustmentDays: l.adjustmentDays == null ? null : Number(l.adjustmentDays),
+            leave: l.source === "DAY_OFF" ? leaveOf(l.sourceId, year, month) : null,
         })),
     })
 })

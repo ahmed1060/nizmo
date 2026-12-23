@@ -194,7 +194,8 @@ describe("a payslip's lines, in the page's language", () => {
         expect(payslipLineLabel({ label: "Income tax", source: "INCOME_TAX" }, t(ar) as any)).toBe(ar.payslip_line_income_tax)
         expect(payslipLineLabel({ label: "Social insurance", source: "SOCIAL_INSURANCE" }, t(ar) as any)).toBe(ar.payslip_line_social_insurance)
         expect(payslipLineLabel({ label: "Union fee", source: "PAYROLL_DEDUCTION", sourceId: "d1" }, t(ar) as any)).toBe("Union fee")
-        expect(payslipLineLabel({ label: "Salary", source: "SALARY" }, t(ar) as any)).toBe("Salary")
+        // The salary's too, since §7.68 (lib/payslip-own-labels.test.ts).
+        expect(payslipLineLabel({ label: "Salary", source: "SALARY" }, t(ar) as any)).toBe(ar.salary_label)
         // Attendance's lines, by their category, as the Payroll page named them already.
         expect(payslipLineLabel({ label: "Absence", source: "ATTENDANCE", sourceId: "ABSENCE" }, t(ar) as any)).toBe(ar.attpay_line_ABSENCE)
     })

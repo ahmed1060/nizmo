@@ -36,7 +36,7 @@ export type Settlement = {
     /** Custody the company owes them, paid with the settlement (LATER_CHANGES_PLAN.md §7.42). */
     custodyOwed?: number
     /** The month's bonuses and deductions, as its payslip would take them (LATER_CHANGES_PLAN.md §7.47). */
-    adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number }[]
+    adjustments?: { type: 'BONUS' | 'DEDUCTION'; reason: string | null; days: number | null; amount: number; leave?: { from: string; to: string } }[]
     /** What that month's payslip already carried as a debt, given back (§7.48). */
     carried?: number
     expenseSnapshot?: string

@@ -7,6 +7,8 @@ import { planFinalRecovery, type RecoverableDebt } from "@/lib/debt-recovery"
 import { calendarDateStr, calendarParts, startOfDayIn } from "@/lib/time"
 import { daysInMonth } from "@/lib/payroll"
 import { PayrollPeriodService } from "./payroll-period.service"
+import { leaveDeductedLater, leaveRefs, leaveSpans, moveLeaveDeductedLater } from "./day-off-salary"
+import { DAY_OFF_LINE_LABEL, withoutRequestId } from "@/lib/payslip-line-label"
 import { attendanceMoney, attendanceReaches, daysToSettle } from "./attendance-payroll"
 import { monthKeyOf, nextMonth, paidAlready } from "@/lib/payroll-period"
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
@@ -270,7 +272,7 @@ export class SettlementService {
         const attendanceMinor = counted?.minor ?? 0
         // The month's bonuses and deductions, as its payslip takes them (LATER_CHANGES_PLAN.md §7.47): none for an
         // owner's month, with no pay to add them to.
-        const adjustments = owner ? [] : await this.adjustmentsFor(userId, year, month)
+        const adjustments = owner ? [] : await this.adjustmentsFor(userId, year, month, lastDay)
         const carriedMinor = paid.source === "PAYSLIP" ? paid.carriedMinor ?? 0 : 0
         const preview = previewSettlement({ events, rates, endsAt, paidMinor, timeZone, owner, attendanceMinor, payrollDeductions, adjustments, carriedMinor })
 
@@ -365,28 +367,39 @@ export class SettlementService {
     }
 
     /**
+     * The month's bonuses and deductions, as its payslip reads them
+     * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
+     *
+     * And of leave taken out of a later month's salary, the days up to their
+     * last working day (§7.68): a day after the leaving month's payroll
+     * closed is the next month's, which has no payslip for them.
+     */
+    private static async adjustmentsFor(userId: string, year: number, month: number, lastDay: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
+        const rows = await db.salaryAdjustment.findMany({
+            where: { userId, year, month, status: "ACTIVE" },
+            orderBy: { createdAt: "asc" },
+            select: { type: true, amount: true, unit: true, reason: true, source: true, sourceId: true },
+        })
+        const spanOf = await leaveSpans(db, leaveRefs(rows))
+        const theirs = rows.map((a): SettlementAdjustmentInput => {
+            const leave = a.source === "DAY_OFF" ? spanOf(a.sourceId, year, month) : null
+            return {
+                type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
+                reason: withoutRequestId(a.reason),
+                ...(leave ? { leave } : {}),
+                ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
+            }
+        })
+        const later = await leaveDeductedLater(db, userId, year, month, lastDay)
+        return [...theirs, ...later.map((l): SettlementAdjustmentInput => ({ type: "DEDUCTION", reason: DAY_OFF_LINE_LABEL, leave: l.leave, days: l.days }))]
+    }
+
+    /**
      * Their payroll deductions for a month, as its payslip takes them
      * (LATER_CHANGES_PLAN.md §7.12, step 9c): as the month was approved with,
      * where it was, so what a paid payslip took and what the settlement takes
      * are alike; otherwise as they are, their own in the company's place.
      */
-    /**
-     * The month's bonuses and deductions, as its payslip reads them
-     * (LATER_CHANGES_PLAN.md §7.47): those in force, in days or an amount.
-     */
-    private static async adjustmentsFor(userId: string, year: number, month: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SettlementAdjustmentInput[]> {
-        const rows = await db.salaryAdjustment.findMany({
-            where: { userId, year, month, status: "ACTIVE" },
-            orderBy: { createdAt: "asc" },
-            select: { type: true, amount: true, unit: true, reason: true },
-        })
-        return rows.map((a): SettlementAdjustmentInput => ({
-            type: a.type === "BONUS" ? "BONUS" : "DEDUCTION",
-            reason: a.reason,
-            ...(a.unit === "EGP" ? { fixedMinor: toMinor(a.amount.toString()) } : { days: Number(a.amount) }),
-        }))
-    }
-
     private static async deductionsFor(companyId: string, userId: string, year: number, month: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<PayrollDeductionRule[]> {
         const run = await db.payrollRun.findUnique({
             where: { companyId_month_year: { companyId, month, year } },
@@ -549,7 +562,7 @@ export class SettlementService {
                 // (§7.47): one added or cancelled while this was worked out, it's worked out again, and as End
                 // contract showed them.
                 // None for an owner's month, as worked out (Codex review on PR 530).
-                const adjustments = preview.paidSource === "OWNER" ? [] : await this.adjustmentsFor(input.userId, preview.year, preview.month, tx)
+                const adjustments = preview.paidSource === "OWNER" ? [] : await this.adjustmentsFor(input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone), tx)
                 if (JSON.stringify(adjustments) !== JSON.stringify(preview.adjustmentInputs)) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
                 if ((input.adjustmentsShown ?? 0) !== preview.adjustmentsMinor) throw new Error("SETTLEMENT_ADJUSTMENTS_CHANGED")
             }
@@ -620,7 +633,7 @@ export class SettlementService {
                     // Each payroll deduction it took, kept as it was taken (§7.12, step 9c).
                     payrollDeductions: preview.payrollDeductions.map(l => ({ source: l.source, sourceId: l.sourceId, label: l.label, amount: toMajor(l.amountMinor) })),
                     // The month's bonuses and deductions, kept as they were taken (§7.47).
-                    adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor) })),
+                    adjustments: preview.adjustments.map(a => ({ type: a.type, reason: a.reason, days: a.days, amount: toMajor(a.amountMinor), ...(a.leave ? { leave: a.leave } : {}) })),
                     carriedAmount: toMajor(preview.carriedMinor),
                     dueDate: preview.dueDate,
                     reason: input.reason ?? null,
@@ -638,6 +651,9 @@ export class SettlementService {
                     data: { lockedBySettlementId: settlement.id },
                 })
             }
+
+            // Leave it took from a later month's salary is this month's now (§7.68; Codex review on PR 590).
+            if (preview.paidSource !== "OWNER") await moveLeaveDeductedLater(tx, companyId, input.userId, preview.year, preview.month, calendarDateStr(new Date(preview.endsAt.getTime() - 1), preview.timeZone))
 
             // What the company owes them in custody is paid with it, and recorded as settled (§7.42), so
             // nothing is left on their custody; before a debt is made of what they hold, which is then none.

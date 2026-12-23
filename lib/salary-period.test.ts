@@ -95,22 +95,24 @@ describe("the two automated paths go through the one door", () => {
     })
 
     it("the day-off deduction does", () => {
-        const dayOff = read("lib/services/day-off.service.ts")
+        // Its own file since it's split over the leave's months (LATER_CHANGES_PLAN.md §7.68).
+        const dayOff = read("lib/services/day-off-salary.ts")
         expect(dayOff).toContain("SalaryService.applyAdjustment")
-        expect(dayOff).toContain("source: 'DAY_OFF'")
-        expect(dayOff).toContain("sourceId: id")
+        expect(dayOff).toContain('source: "DAY_OFF"')
+        expect(dayOff).toContain("sourceId: leave.id")
+        const service = read("lib/services/day-off.service.ts")
+        expect(service).toContain("await deductLeave(tx, requestToUpdate, deduction)")
+        expect(service).not.toContain("applyAdjustment")
     })
 
-    it("and the re-evaluation finds its row by that source", () => {
-        const dayOff = read("lib/services/day-off.service.ts")
-        const start = dayOff.indexOf("salaryAdjustment.findFirst")
-        expect(start).toBeGreaterThan(-1)
-        // Scoped to the block rather than the file: day-off touches salary in
-        // two places, and a guard that matches the other one passes while the
-        // thing it names is gone.
-        const lookup = dayOff.slice(start, dayOff.indexOf("} else {", start))
-        expect(lookup).toContain("sourceId: id")
-        expect(lookup).toContain("month: adj.month")
+    it("and the re-evaluation finds its rows by that source, each in its own month", () => {
+        expect(read("lib/services/day-off.service.ts")).toContain("await changeLeaveDeduction(tx, requestToUpdate, newDays)")
+        const dayOff = read("lib/services/day-off-salary.ts")
+        // Scoped to the block rather than the file, so another query of the
+        // same source can't stand for it.
+        const change = dayOff.slice(dayOff.indexOf("export async function changeLeaveDeduction"), dayOff.indexOf("export const leaveRefs"))
+        expect(change).toContain('source: "DAY_OFF", sourceId: leave.id')
+        expect(change).toContain("...periodOf(month)")
     })
 })
 
