@@ -66,7 +66,7 @@ describe("Add cost's cost name and details (the owner's choice on PR 460)", () =
         const editing = {
             id: "x", userId: "a1", personName: "Amal One", addedById: "a1", addedByName: "Amal One", amount: "90.00", spentOn: "2026-11-28",
             purpose: "Taxi", nameEntryId: "ln-taxi", details: "to the bank", receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z",
-            updatedAt: "2026-11-28T10:00:00.000Z", decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: true, mayDecide: false,
+            updatedAt: "2026-11-28T10:00:00.000Z", decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: true, mayDelete: true, mayDecide: false,
         }
         const html = renderToStaticMarkup(h(ExpenseDialog, props({ editing })))
         expect(html).toContain('value="Taxi"')

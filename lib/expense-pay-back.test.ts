@@ -39,7 +39,7 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
 const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", amount: "180.00", spentOn: "2026-11-26",
     purpose: "Taxi", nameEntryId: null, details: null, receiptUrl: null, status: "APPROVED", createdAt: "2026-11-26T10:00:00.000Z", updatedAt: "2026-11-27T10:00:00.000Z",
-    decidedAt: "2026-11-27T10:00:00.000Z", decidedByName: "Amal One", rejectionReason: null, mayChange: false, mayDecide: false,
+    decidedAt: "2026-11-27T10:00:00.000Z", decidedByName: "Amal One", rejectionReason: null, mayChange: false, mayDelete: false, mayDecide: false,
     mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, payslip: null, ...over,
 })
 

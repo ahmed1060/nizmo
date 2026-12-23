@@ -29,6 +29,8 @@ const ASKED: { file: string; count: number; danger: number }[] = [
     // Archiving a location, and deleting one no task has used (LATER_CHANGES_PLAN.md §7.21).
     { file: "components/locations/LocationsList.tsx", count: 2, danger: 1 },
     { file: "components/charges/ChargesList.tsx", count: 2, danger: 0 },
+    // Deleting a client expense before it's approved (LATER_CHANGES_PLAN.md §7.66).
+    { file: "components/expenses/ClientExpensesTab.tsx", count: 1, danger: 1 },
     // Saying a cash advance arrived: it was red, the old window's default.
     { file: "components/cash-advances/CashAdvanceHistory.tsx", count: 2, danger: 0 },
     { file: "components/lists/SavedLists.tsx", count: 1, danger: 0 },

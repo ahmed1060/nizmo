@@ -1,6 +1,6 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
-import { changeClientFee, type FeeCommand } from "@/lib/services/client-fee.service"
+import { changeClientFee, deleteClientFee, type FeeCommand } from "@/lib/services/client-fee.service"
 
 const COMMANDS: FeeCommand[] = ["edit", "approve", "reject", "pause", "resume"]
 
@@ -15,4 +15,10 @@ export const PATCH = withStandardHandler(async (_req, session, json, context) =>
         amount: body.amount, purpose: body.purpose, nameEntryId: body.nameEntryId,
         dayOfMonth: body.dayOfMonth, seenAt: body.seenAt,
     }))
+})
+
+// Before it's approved and before it adds anything: "costs.delete_waiting" (LATER_CHANGES_PLAN.md §7.66).
+export const DELETE = withStandardHandler(async (_req, session, json, context) => {
+    const { id } = await context.params
+    return ApiResponse.success(await deleteClientFee(session.user, id, ((json ?? {}) as Record<string, unknown>).seenAt))
 })

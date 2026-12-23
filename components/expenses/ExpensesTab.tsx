@@ -26,14 +26,15 @@ import { useNameFilter } from '@/components/lists/useNameFilter'
  * The Costs page on its Expenses tab (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
  * §5.5, Expenses), for whoever approves expenses or pays them back, as far as
  * their scope reaches: the filters, the three totals, the list, and Review
- * for one waiting, with Change and Withdraw beside it for one the viewer
- * added. Add cost, the header's main button, for whoever may add one; the
- * Super Admin, with a company picked, for someone of it. A page at a time,
- * filtered, searched and summed by the server (Codex on PR 460). Pay back
- * for one approved, for whoever pays expenses back, and a paid one says how
- * and when (25b-1).
+ * for one waiting, with Change and Delete beside it for one the viewer
+ * added, and Delete alone for whoever may delete others' before approval
+ * (§7.66), who sees what waits and no statement (`reports`). Add cost, the
+ * header's main button, for whoever may add one; the Super Admin, with a
+ * company picked, for someone of it. A page at a time, filtered, searched
+ * and summed by the server (Codex on PR 460). Pay back for one approved, for
+ * whoever pays expenses back, and a paid one says how and when (25b-1).
  */
-export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[]; waiting: number; adds: boolean }) {
+export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { tabs: CostsTab[]; waiting: number; adds: boolean; reports?: boolean }) {
     const { t, locale } = useLanguage()
     const viewer = useViewer()
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
@@ -99,8 +100,8 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
                 {t(r.mayDecide ? 'expenses_review' : 'expenses_view')}
             </Button>
         )
-    // Review or View, and for one still waiting that the viewer added, Change and Withdraw beside it.
-    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange
+    // Review or View, and for one still waiting, Change and Delete beside it, as the server offers them.
+    const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange || r.mayDelete
         ? <span className="ui-row-actions"><OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} />{open(r)}</span>
         : open(r)
 
@@ -123,7 +124,7 @@ export default function ExpensesTab({ tabs, waiting, adds }: { tabs: CostsTab[];
     return (
         <Page>
             <CostsHeader action={url && <div className="ui-row-actions">
-                <ButtonLink href="/dashboard/costs/expenses/statement">{t('expense_statement_title')}</ButtonLink>
+                {reports && <ButtonLink href="/dashboard/costs/expenses/statement">{t('expense_statement_title')}</ButtonLink>}
                 {adds && data && <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{t('expenses_add')}</Button>}
             </div>} />
             {tabs.length > 1 && <CostsTabs current="expenses" tabs={tabs} waiting={data?.waiting ?? waiting} />}

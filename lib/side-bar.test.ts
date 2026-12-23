@@ -81,6 +81,8 @@ describe("the side bar", () => {
         const only = (granted: string) => shape({ ...employee, can: (p: any) => p === granted }).join(" ")
         expect(only("client_expenses.record")).toContain("money: costs")
         expect(only("client_expenses.approve")).toContain("money: costs")
+        // And to whoever deletes others' before approval (§7.66).
+        expect(only("costs.delete_waiting")).toContain("money: costs")
         expect(only("records.view")).not.toContain("costs")
     })
 

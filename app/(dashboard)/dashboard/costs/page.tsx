@@ -6,6 +6,7 @@ import AccessDenied from '@/components/AccessDenied'
 import { redirect } from 'next/navigation'
 import CostsClient from './CostsClient'
 import { mayRecordClientExpenses } from '@/lib/client-expenses'
+import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
 import ClientExpensesTab from '@/components/expenses/ClientExpensesTab'
 import { can, canCompanyWide } from '@/lib/permissions/can'
 import { costNameOf } from '@/lib/services/costs-query'
@@ -62,14 +63,16 @@ export default async function CostsPage(props: { searchParams: Promise<{
     const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')
     const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')
     const seesClientExpenses = mayRecordClientExpenses(session.user) || canCompanyWide(session.user, 'charges.view')
-    const tabsOf = costsPageTabs({ pays, seesCharges, seesAdvances, seesExpenses, seesClientExpenses, addsOwn: can(session.user as any, 'expenses.add_own') }, searchParams.tab)
+    // Delete before approval (§7.66) shows both tabs, with what waits in each.
+    const deletesWaiting = mayDeleteWaitingCosts(session.user)
+    const tabsOf = costsPageTabs({ pays, seesCharges, seesAdvances, seesExpenses, seesClientExpenses, deletesWaiting, addsOwn: can(session.user as any, 'expenses.add_own') }, searchParams.tab)
     if (tabsOf === 'mine-only') return <MyCosts />
     if (!tabsOf) redirect('/dashboard')
     const { shown, tab } = tabsOf
-    const waiting = seesExpenses ? await ExpenseService.waitingCount(session as any, searchParams.company) : 0
+    const waiting = seesExpenses || deletesWaiting ? await ExpenseService.waitingCount(session as any, searchParams.company) : 0
     if (tab === 'charges') return <ChargesTab tabs={shown} waiting={waiting} />
     if (tab === 'advances') return <CashAdvancesTab tabs={shown} waiting={waiting} />
-    if (tab === 'expenses') return <ExpensesTab tabs={shown} waiting={waiting} adds={addsExpenses} />
+    if (tab === 'expenses') return <ExpensesTab tabs={shown} waiting={waiting} adds={addsExpenses} reports={seesExpenses} />
     if (tab === 'client-expenses') return <ClientExpensesTab tabs={shown} waiting={waiting} expenseId={searchParams.expense} linkedCompanyId={session.user.role === 'SUPER_ADMIN' ? searchParams.companyId : undefined} />
     if (tab === 'mine') return <MyCosts tabs={shown} />
     const tabs = shown.length > 1 ? <CostsTabs current="employee" tabs={shown} waiting={waiting} /> : null

@@ -18,7 +18,7 @@ const isPhoto = (url: string) => /\.(jpe?g|png|gif|webp|heic)$/i.test(new URL(ur
  * up to, its receipt on the start side as large as it fits, and beside it the
  * amount, the day, what it was for, whose it is and who added it. Whoever may
  * approve expenses may approve their own, and a line says so. Reject asks why,
- * needed, up to 300 characters. Decided, changed or withdrawn meanwhile, it
+ * needed, up to 300 characters. Decided, changed or deleted meanwhile, it
  * says so above the buttons, and the list is drawn again. For one decided, it
  * only shows, with Close.
  */

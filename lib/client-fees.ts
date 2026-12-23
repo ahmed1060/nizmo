@@ -105,6 +105,8 @@ export type ClientFeeRow = {
     mayResume: boolean
     mayApprove: boolean
     mayReject: boolean
+    /** Whoever may delete others' before approval, while it's pending and has added nothing (§7.66). */
+    mayDelete: boolean
 }
 
 export type ClientFeeList = { rows: ClientFeeRow[]; approves: boolean; today: string; clients: (ClientName & { id: string })[] }

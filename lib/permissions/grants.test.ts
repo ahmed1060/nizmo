@@ -10,7 +10,7 @@ describe("permission codes", () => {
      * new permission with the next unused number; never edit a line here.
      */
     const PINNED: Record<string, number> = {
-        "client_statements.approve": 122, "client_statements.delete": 123, "records.share": 124, "client_portal.preview": 125,
+        "client_statements.approve": 122, "client_statements.delete": 123, "records.share": 124, "client_portal.preview": 125, "costs.delete_waiting": 126,
         "employees.view": 1, "employees.view_appraisal": 110, "tasks.revert": 111, "obligations.revert": 112, "client_expenses.record": 113, "client_expenses.approve": 114, "client_fees.approve": 121, "employees.create": 2, "employees.edit": 3, "employees.change_status": 4,
         "employees.end_contract": 5, "employees.delete": 6, "employees.reset_password": 7,
         "employees.assign_team": 8, "employees.assign_role": 9,

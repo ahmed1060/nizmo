@@ -31,7 +31,7 @@ const STATUS: Record<'active' | 'pending' | 'paused', { key: TranslationKey; ton
     paused: { key: 'client_fee_paused', tone: 'neutral' },
 }
 
-type Command = 'pause' | 'resume' | 'approve' | 'reject'
+type Command = 'pause' | 'resume' | 'approve' | 'reject' | 'delete'
 type FeeData = { data: ClientFeeList }
 
 const digits = (n: number, locale: string) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
@@ -68,6 +68,7 @@ export function ClientFeesSection({ fees, onEdit, onChanged }: { fees: ClientFee
             {row.mayEdit && <Button size="sm" onClick={() => onEdit(row)}>{t('edit')}</Button>}
             {row.mayPause && <Button size="sm" onClick={() => setAsked({ row, command: 'pause' })}>{t('client_fee_pause')}</Button>}
             {row.mayResume && <Button size="sm" onClick={() => setAsked({ row, command: 'resume' })}>{t('client_fee_resume')}</Button>}
+            {row.mayDelete && <Button size="sm" onClick={() => setAsked({ row, command: 'delete' })}>{t('delete')}</Button>}
             {row.mayReject && <Button size="sm" onClick={() => setAsked({ row, command: 'reject' })}>{t('client_fee_reject')}</Button>}
             {row.mayApprove && <Button size="sm" variant="primary" onClick={() => setAsked({ row, command: 'approve' })}>{t('client_fee_approve')}</Button>}
         </div> },
@@ -88,6 +89,8 @@ const COMMAND_WORDS: Record<Command, { title: TranslationKey; line: TranslationK
     resume: { title: 'client_fee_resume', line: null },
     reject: { title: 'client_fee_reject', line: 'client_fee_reject_confirm' },
     approve: { title: 'client_fee_approve', line: null },
+    // Before it's approved and before it adds anything (§7.66).
+    delete: { title: 'delete', line: 'client_fee_delete_confirm' },
 }
 
 function DecideFee({ row, command, onClose, onSaved }: { row: ClientFeeRow; command: Command; onClose: () => void; onSaved: () => void }) {
@@ -97,9 +100,13 @@ function DecideFee({ row, command, onClose, onSaved }: { row: ClientFeeRow; comm
     const words = COMMAND_WORDS[command]
     const save = () => void action.run('fee', async () => {
         try {
-            const res = await fetch(`/api/client-fees/${encodeURIComponent(row.id)}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command, seenAt: row.updatedAt }),
-            })
+            const res = command === 'delete'
+                ? await fetch(`/api/client-fees/${encodeURIComponent(row.id)}`, {
+                    method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seenAt: row.updatedAt }),
+                })
+                : await fetch(`/api/client-fees/${encodeURIComponent(row.id)}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command, seenAt: row.updatedAt }),
+                })
             if (!res.ok) showToast((await refusalWords(res, t)).text, 'error')
             onSaved()
             if (res.ok) onClose()
@@ -109,7 +116,7 @@ function DecideFee({ row, command, onClose, onSaved }: { row: ClientFeeRow; comm
     })
     return <Dialog open title={t(words.title)} onClose={() => { if (!action.running) onClose() }} actions={<>
         <Button disabled={action.running} onClick={onClose}>{t('cancel')}</Button>
-        <Button variant="primary" busy={action.running} onClick={save}>{t(words.title)}</Button>
+        <Button variant={command === 'delete' ? 'danger' : 'primary'} busy={action.running} onClick={save}>{t(words.title)}</Button>
     </>}>
         <p><bdi>{row.purpose}</bdi></p>
         <p className="ui-hint"><bdi>{clientName(row.client, locale)}</bdi></p>

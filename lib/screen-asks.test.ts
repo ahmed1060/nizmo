@@ -106,7 +106,7 @@ const ADVANCE_MANAGES: Gate[] = [
     "{manage && !a.repaid && (",
 ]
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
-// An expense's Change and Withdraw, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25).
+// An expense's Change and Delete, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25, §7.66).
 const CLIENT_EXPENSES = "lib/services/client-expense.service.ts"
 const CLIENT_EXPENSE_ACCESS = "lib/client-expenses.ts"
 // Record and Approve client expenses, permissions of their own (LATER_CHANGES_PLAN.md §7.46).
@@ -116,10 +116,14 @@ const APPROVE_CLIENT_EXPENSE: Gate = { in: CLIENT_EXPENSE_ACCESS, code: 'canComp
 const CLIENT_FEES = "lib/services/client-fee.service.ts"
 const CLIENT_FEE_ACCESS = "lib/client-fees.ts"
 const KEEP_CLIENT_FEES: Gate[] = [...RECORD_CLIENT_EXPENSE, { in: CLIENT_FEE_ACCESS, code: 'canCompanyWide(actor, "client_fees.approve")' },
-    "const keepsFees = !!viewer && mayKeepClientFees(viewer as Actor)"]
+    "const seesFees = !!viewer && (mayKeepClientFees(viewer as Actor) || mayDeleteWaitingCosts(viewer as Actor))"]
+// Delete before approval (LATER_CHANGES_PLAN.md §7.66), offered on each row where the server says so.
+const WAITING_COSTS = "lib/waiting-costs.ts"
+const DELETE_WAITING: Gate = { in: WAITING_COSTS, code: 'canCompanyWide(actor, "costs.delete_waiting")' }
 const FEE_ROUTE_CHECKS = [CLIENT_FEES, CLIENT_FEE_ACCESS, CLIENT_EXPENSE_ACCESS]
 const EXPENSES = "lib/services/expense.service.ts"
 const EXPENSE_CHANGES: Gate = { in: "lib/services/expense.service.ts", code: "mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id)" }
+const EXPENSE_DELETES: Gate = { in: EXPENSES, code: 'mayDelete: r.status === "WAITING" && mayRemove(actor, r)' }
 const EXPENSE_DECIDES: Gate = { in: "lib/services/expense.service.ts", code: 'mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
 // Paying one back, offered where the server says Pay expenses reaches it, once it's approved (25b-1).
 const EXPENSE_PAYS: Gate = { in: "lib/services/expense.service.ts", code: 'mayPay: r.status === "APPROVED" && (!r.payWay || leftPayroll(r.user, r)) && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })' }
@@ -794,7 +798,7 @@ const SCREENS: Record<string, Screen> = {
     "costs": {
         // Its tabs: Employee costs, Charged to clients, Cash advances and Expenses (lib/side-bar.ts),
         // or My costs for whoever adds only their own (LATER_CHANGES_PLAN.md §7.25).
-        opens: ["tasks.pay", "charges.view", "cash_advances.view", "expenses.add_own", "expenses.approve", "expenses.pay"],
+        opens: ["tasks.pay", "charges.view", "cash_advances.view", "expenses.add_own", "expenses.approve", "expenses.pay", "costs.delete_waiting"],
         asks: {
             // Paying, from Employee costs, or with an advance given, where the server says what's owed only to whoever pays.
             "POST /api/tasks/payment/pay-back": when("tasks.pay",
@@ -825,9 +829,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
             "GET /api/client-expenses": {
-                when: ["charges.view"],
-                gates: [...RECORD_CLIENT_EXPENSE, "canCompanyWide(session.user, 'charges.view')"],
-                routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
+                when: ["charges.view", "costs.delete_waiting"],
+                gates: [...RECORD_CLIENT_EXPENSE, "canCompanyWide(session.user, 'charges.view')", DELETE_WAITING],
+                routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS, WAITING_COSTS],
             },
             "POST /api/client-expenses": whenIn(CLIENT_EXPENSE_ACCESS, "client_expenses.record", ...RECORD_CLIENT_EXPENSE, "list?.records && list.clients.length > 0"),
             "GET /api/client-expenses/[x]": whenIn(CLIENT_EXPENSE_ACCESS, "client_expenses.approve", APPROVE_CLIENT_EXPENSE, "row.maySeeHistory"),
@@ -837,18 +841,25 @@ const SCREENS: Record<string, Screen> = {
                     { in: CLIENT_EXPENSES, code: 'can(actor, "charges.collect", { companyId })' }],
                 routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS],
             },
-            "GET /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: KEEP_CLIENT_FEES, routeChecks: FEE_ROUTE_CHECKS },
+            "DELETE /api/client-expenses/[x]": {
+                when: ["client_expenses.record", "costs.delete_waiting"], gates: [...RECORD_CLIENT_EXPENSE, DELETE_WAITING, "...(row.mayDelete ? [{ key: 'delete'"],
+                routeChecks: [CLIENT_EXPENSES, CLIENT_EXPENSE_ACCESS, WAITING_COSTS],
+            },
+            "GET /api/client-fees": { when: ["client_expenses.record", "client_fees.approve", "costs.delete_waiting"], gates: [...KEEP_CLIENT_FEES, DELETE_WAITING], routeChecks: [...FEE_ROUTE_CHECKS, WAITING_COSTS] },
             "POST /api/client-fees": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{fees && fees.clients.length > 0 && <AddFeeButton"], routeChecks: FEE_ROUTE_CHECKS },
             "PATCH /api/client-fees/[x]": { when: ["client_expenses.record", "client_fees.approve"], gates: [...KEEP_CLIENT_FEES, "{row.mayEdit && <Button"], routeChecks: FEE_ROUTE_CHECKS },
-            // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, My costs for whoever adds their own.
-            "GET /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.approve", "expenses.pay"],
+            "DELETE /api/client-fees/[x]": { when: ["costs.delete_waiting"], gates: [DELETE_WAITING, "{row.mayDelete && <Button"], routeChecks: [CLIENT_FEES, WAITING_COSTS] },
+            // Expenses (LATER_CHANGES_PLAN.md §7.25): the tab for whoever approves or pays them back, or deletes others'
+            // before approval (§7.66), My costs for whoever adds their own.
+            "GET /api/expenses": { when: ["expenses.add_own", "expenses.approve", "expenses.pay", "costs.delete_waiting"], routeChecks: [EXPENSES, WAITING_COSTS], gates: [
+                DELETE_WAITING, "const deletesWaiting = mayDeleteWaitingCosts(session.user)",
                 "const seesExpenses = can(session.user as any, 'expenses.approve') || can(session.user as any, 'expenses.pay')",
-                "addsOwn: can(session.user as any, 'expenses.add_own')"),
+                "addsOwn: can(session.user as any, 'expenses.add_own')"] },
             "POST /api/expenses": whenIn(EXPENSES, ["expenses.add_own", "expenses.pay"],
                 "const addsExpenses = can(session.user as any, 'expenses.add_own') || can(session.user as any, 'expenses.pay')"),
-            // Changing or withdrawing one, offered where the server says whoever added it may, while it waits.
+            // Changing one, offered where the server says whoever added it may, while it waits; deleting it, there and with Delete before approval (§7.66).
             "PATCH /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
-            "DELETE /api/expenses/[x]": whenIn(EXPENSES, "expenses.add_own", "addsOwn: can(session.user as any, 'expenses.add_own')", EXPENSE_CHANGES),
+            "DELETE /api/expenses/[x]": { when: ["expenses.add_own", "costs.delete_waiting"], gates: ["addsOwn: can(session.user as any, 'expenses.add_own')", DELETE_WAITING, EXPENSE_DELETES], routeChecks: [EXPENSES, WAITING_COSTS] },
             // Deciding one, offered where the server says Approve expenses reaches it.
             "POST /api/expenses/[x]/decision": whenIn(EXPENSES, "expenses.approve", EXPENSE_DECIDES),
             // Paying one back, and what Pay back offers, for whoever pays expenses back (25b-1).

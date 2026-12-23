@@ -27,14 +27,16 @@ import { PayrollPeriodService } from "./payroll-period.service"
 import { payrollMonthOfKey } from "@/lib/salary-advance"
 import { leftPayroll, payslipMonthFor, type PayrollMonthOf } from "@/lib/expense-payslip"
 import { ownerIn } from "@/lib/owners"
+import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
 import { LOCK_WAIT } from "./attendance-lock"
 
 /**
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md
  * §5.5, Expenses): money someone spent of their own for the company, to be
  * paid back. Adding one's own (Add own expenses), or one for someone else
- * (Pay expenses); changing or withdrawing it while it waits, by whoever
- * added it; approving or rejecting it once, as far as Approve expenses
+ * (Pay expenses); changing or deleting it while it waits, by whoever added
+ * it, and deleting anyone's then with Delete before approval (§7.66);
+ * approving or rejecting it once, as far as Approve expenses
  * reaches, one's own included; paying it back, in cash or from custody
  * (25b-1); and the lists.
  * Each is checked here by the rules the screen shows (lib/expenses.ts).
@@ -60,6 +62,11 @@ const auditActor = (actor: ExpenseActor) => (isSuperAdmin(actor) ? { superAdminI
 const firstNameOf = (u: { firstName: string } | null | undefined) => u?.firstName ?? ""
 
 const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
+
+/** Whether it's theirs to delete before it's decided: whoever added it, or whoever may delete others' in its company (§7.66). */
+const mayRemove = (actor: ExpenseActor, expense: { companyId: string; addedById: string | null }) =>
+    (!!expense.addedById && expense.addedById === personId(actor))
+    || (mayDeleteWaitingCosts(actor.user) && (isSuperAdmin(actor) || actor.user.companyId === expense.companyId))
 
 /**
  * What's typed, checked as the screen checks it; refused with the field's
@@ -231,25 +238,37 @@ export class ExpenseService {
         if (before.receiptUrl && before.receiptUrl !== next.receiptUrl) await removeReceipts([before.receiptUrl], before.companyId)
     }
 
-    /** Why a change or a withdrawal found it otherwise: decided or gone, or changed meanwhile. */
+    /** Why a change or a deletion found it otherwise: decided or gone, or changed meanwhile. */
     private static async whyNot(db: Db, id: string): Promise<Error> {
         const now = await db.expense.findUnique({ where: { id }, select: { status: true } })
         return new Error(now?.status === "WAITING" ? "EXPENSE_CHANGED" : "EXPENSE_ALREADY_DECIDED")
     }
 
     /**
-     * Withdraws one while it waits, by whoever added it: it's gone, and the
-     * audit log keeps what it was. As it was read: changed meanwhile, it's
-     * refused, and its receipt stays (Codex on PR 460).
+     * Deletes one while it waits (LATER_CHANGES_PLAN.md §7.66): by whoever
+     * added it, or by whoever may delete others' before approval, the Super
+     * Admin among them. Its receipt goes with it; the audit log keeps what it
+     * was. As it was read, and as the list showed it (`seenAt`, its last
+     * change): one changed meanwhile, in another window, is refused, and one
+     * decided is never deleted.
      */
-    static async withdraw(id: string, actor: ExpenseActor): Promise<void> {
-        const before = await this.ownWaiting(prisma, id, actor)
+    static async remove(id: string, actor: ExpenseActor, seenAt?: string | null): Promise<void> {
+        const before = await prisma.expense.findFirst({
+            where: { id, taskCostId: null },
+            select: { companyId: true, userId: true, addedById: true, status: true, receiptUrl: true, amount: true, spentOn: true, purpose: true, details: true, updatedAt: true },
+        })
+        if (!before || !mayRemove(actor, before)) throw new Error("EXPENSE_NOT_FOUND")
+        if (before.status !== "WAITING") throw new Error("EXPENSE_ALREADY_DECIDED")
+        if (seenAt && seenAt !== before.updatedAt.toISOString()) throw new Error("EXPENSE_CHANGED")
         await prisma.$transaction(async tx => {
-            const { count } = await tx.expense.deleteMany({ where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt } })
+            const { count } = await tx.expense.deleteMany({ where: { id, status: "WAITING", updatedAt: before.updatedAt } })
             if (count === 0) throw await this.whyNot(tx, id)
-            await AuditLogService.log("WITHDRAW_EXPENSE", "EXPENSE", id, {
+            await AuditLogService.log("DELETE_EXPENSE", "EXPENSE", id, {
                 tx, ...auditActor(actor),
-                details: { companyId: before.companyId, forUserId: before.userId, amount: before.amount.toFixed(2) },
+                details: {
+                    companyId: before.companyId, forUserId: before.userId, amount: before.amount.toFixed(2), date: before.spentOn.toISOString().slice(0, 10),
+                    purpose: before.purpose, details: before.details, hasAttachment: !!before.receiptUrl,
+                },
             })
         })
         if (before.receiptUrl) await removeReceipts([before.receiptUrl], before.companyId)
@@ -569,11 +588,13 @@ export class ExpenseService {
      * Whose expenses this person's list reaches: with `mine`, only their own,
      * for whoever may add or approve their own; else as far as Approve
      * expenses (or Pay expenses) reaches, the whole company or a Team
-     * Leader's team and their own; the Super Admin, the company named.
+     * Leader's team and their own; the Super Admin, the company named. Whoever
+     * may delete others' before approval (§7.66) also sees what waits in the
+     * whole company, and their own; not with `decides`, the statement's.
      * Refused with FORBIDDEN where it reaches none. The list and the tab's
      * count of those waiting read the same.
      */
-    private static reach(actor: ExpenseActor, options: { mine?: boolean; companyId?: string | null }): Prisma.ExpenseWhereInput {
+    private static reach(actor: ExpenseActor, options: { mine?: boolean; companyId?: string | null; decides?: boolean }): Prisma.ExpenseWhereInput {
         if (options.mine) {
             if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
             const own = { companyId: actor.user.companyId, userId: actor.user.id }
@@ -584,7 +605,9 @@ export class ExpenseService {
         if (scope.includes("ALL")) return { taskCostId: null, ...(options.companyId ? { companyId: options.companyId } : {}) }
         if (!actor.user.companyId) throw new Error("FORBIDDEN")
         if (scope.includes("COMPANY")) return { taskCostId: null, companyId: actor.user.companyId }
-        if (scope.includes("TEAM")) return { taskCostId: null, companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, { user: { teamLeaderId: actor.user.id } }] }
+        const team: Prisma.ExpenseWhereInput[] = scope.includes("TEAM") ? [{ user: { teamLeaderId: actor.user.id } }] : []
+        const waiting: Prisma.ExpenseWhereInput[] = !options.decides && mayDeleteWaitingCosts(actor.user) ? [{ status: "WAITING" }] : []
+        if (team.length || waiting.length) return { taskCostId: null, companyId: actor.user.companyId, OR: [{ userId: actor.user.id }, ...team, ...waiting] }
         throw new Error("FORBIDDEN")
     }
 
@@ -603,7 +626,7 @@ export class ExpenseService {
         companyId?: string | null; from?: string | null; to?: string | null; locale: Locale
     }, now = new Date()): Promise<ExpenseStatement> {
         if (isSuperAdmin(actor) && !options.companyId) throw new Error("EXPENSE_STATEMENT_COMPANY_REQUIRED")
-        const reach = this.reach(actor, { companyId: options.companyId })
+        const reach = this.reach(actor, { companyId: options.companyId, decides: true })
         const companyId = isSuperAdmin(actor) ? options.companyId : actor.user.companyId
         if (!companyId) throw new Error("FORBIDDEN")
         const company = await prisma.company.findUnique({
@@ -729,6 +752,7 @@ export class ExpenseService {
                 rejectionReason: r.rejectionReason,
                 automaticPaymentFailure: r.automaticPaymentFailure,
                 mayChange: !!r.addedById && mayChange({ status: r.status, addedById: r.addedById }, actor.user.id),
+                mayDelete: r.status === "WAITING" && mayRemove(actor, r),
                 mayDecide: r.status === "WAITING" && can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),
                 // Not one added to a payslip, its payroll pays it (25b-2), unless whose it is has left payroll since (Codex on PR 465).
                 mayPay: r.status === "APPROVED" && (!r.payWay || leftPayroll(r.user, r)) && can(actor.user, "expenses.pay", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }),

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-23",
+        prs: [588],
+        en: "Deleting before approval. Whoever added an expense or recorded a client expense deletes it with no permission. Someone else's, and a recurring fee that has added nothing yet, need the new permission Delete expenses and fees before approval (costs.delete_waiting, for the whole company), which no role holds until you give it. Its holder sees what waits for approval in the company on the Costs page, and can't approve it. Nobody deletes one that's decided. The audit log keeps the amount, name, details, date and whose it was. Permission list 36, no migration.",
+        ar: "الحذف قبل الاعتماد. من أضاف مصروفًا أو سجّل مصروف عميل يحذفه دون صلاحية. أما ما أضافه غيره، والأتعاب المتكررة التي لم تُضف شيئًا بعد، فتتطلب الصلاحية الجديدة «حذف المصروفات والأتعاب قبل الاعتماد» (costs.delete_waiting، على مستوى الشركة)، ولا يحملها أي دور حتى تُمنح له. ويرى حاملها في صفحة التكاليف ما ينتظر الاعتماد في الشركة، ولا يمكنه اعتماده. ولا يُحذف ما بُتّ فيه. ويحتفظ سجل المراجعة بالمبلغ والاسم والتفاصيل والتاريخ وصاحب المصروف. قائمة الصلاحيات ٣٦، ولا ترحيل.",
+    },
+    {
+        on: "2026-12-23",
         prs: [587],
         en: "Every list on a client's page comes 5 to a page. Locations, charges, records and tax claims are still paged by the server; people who sign in, sections and issued statements are paged in the browser, from the list the page already had. The Locations, Records and Charged to clients pages keep 20. No migration and no new permission.",
         ar: "تعرض كل قائمة في صفحة العميل ٥ عناصر في الصفحة. وما زال الخادم يقسّم المواقع والمستحقات والسجلات والمطالبات الضريبية إلى صفحات، أما حسابات بوابة العملاء والأقسام والكشوف الصادرة فتُقسَّم في المتصفح من القائمة الموجودة في الصفحة. وتبقى صفحات المواقع وسجلات العملاء والمستحقات على العملاء على ٢٠ عنصرًا. ولا ترحيل ولا صلاحية جديدة.",

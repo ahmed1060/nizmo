@@ -4,7 +4,8 @@ import { createClientFee, listClientFees } from "@/lib/services/client-fee.servi
 
 // Recurring client fees (LATER_CHANGES_PLAN.md §7.61). Who may see, add and
 // approve them is checked in the service: "client_expenses.record" or
-// "client_fees.approve" to keep them, "client_fees.approve" to approve.
+// "client_fees.approve" to keep them, "client_fees.approve" to approve, and
+// "costs.delete_waiting" to see those pending (§7.66).
 export const GET = withStandardHandler(async (req, session) => {
     const { searchParams } = new URL(req.url)
     const companyId = session.user.role === "SUPER_ADMIN" ? searchParams.get("companyId") : session.user.companyId

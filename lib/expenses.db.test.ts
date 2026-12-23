@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "./permissions/test-actors"
+import { encodeGrants } from "./permissions/grants"
 import { EXPENSE_PAGE } from "./expenses"
 import { startOfMonthIn } from "./time"
 
@@ -9,7 +10,7 @@ import { startOfMonthIn } from "./time"
  * A cost with no task (LATER_CHANGES_PLAN.md §7.25, step 25a; DESIGN.md §5.5,
  * Expenses), against a real Postgres built from the migrations, with made-up
  * people: adding one's own, or one for someone else with Pay expenses; the
- * receipt the company asks for; changing and withdrawing while it waits;
+ * receipt the company asks for; changing and deleting while it waits;
  * approving and rejecting, once, as far as the approver's scope reaches; who's
  * told; and whose each list shows.
  */
@@ -52,6 +53,8 @@ const ESSAM = as("e3", "EMPLOYEE")
 const OTHER_ADMIN = as("o1", "ADMIN", "c2")
 const SUPER = as("sa", "SUPER_ADMIN", null)
 const SUPER_IN_ONE = as("sa", "SUPER_ADMIN", "c1")
+// Essam, holding only Delete expenses and fees before approval (LATER_CHANGES_PLAN.md §7.66).
+const DELETER = { user: { id: "e3", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "costs.delete_waiting": "COMPANY" }) } }
 const NOBODY = { user: { id: "e3", role: "EMPLOYEE", companyId: "c1", grants: "" } }
 
 const taxi = { amount: "180.00", spentOn: "2026-11-26", purpose: "Taxi to the tax office and back" }
@@ -232,7 +235,7 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         })
     })
 
-    describe("changing and withdrawing", () => {
+    describe("changing and deleting", () => {
         it("by whoever added it, while it waits", async () => {
             const { id } = await Expenses.add(EHAB, taxi)
             await Expenses.change(id, EHAB, { ...taxi, amount: "190", purpose: "Taxi there and back, with the toll" })
@@ -280,17 +283,17 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
         it("not by someone else, even whose it is or who may approve it", async () => {
             const { id } = await Expenses.add(ADMIN, { ...taxi, forUserId: "e1" })
             expect(await refusal(Expenses.change(id, EHAB, taxi))).toBe("EXPENSE_NOT_FOUND")
-            expect(await refusal(Expenses.withdraw(id, EHAB))).toBe("EXPENSE_NOT_FOUND")
-            expect(await refusal(Expenses.withdraw(id, LEADER))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.remove(id, EHAB))).toBe("EXPENSE_NOT_FOUND")
+            expect(await refusal(Expenses.remove(id, LEADER))).toBe("EXPENSE_NOT_FOUND")
         })
 
-        it("withdrawn, it's gone with its receipt, and the audit log keeps it", async () => {
+        it("deleted, it's gone with its receipt, and the audit log keeps it", async () => {
             const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/20-gone.jpg") })
             removed.length = 0
-            await Expenses.withdraw(id, EHAB)
+            await Expenses.remove(id, EHAB)
             expect(await expenseOf(id)).toBeUndefined()
             expect(removed).toEqual(["c1/receipts/20-gone.jpg"])
-            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "WITHDRAW_EXPENSE e1"])
+            expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "DELETE_EXPENSE e1"])
         })
 
         it("changed in another window meanwhile, it's refused and keeps the other change's receipt (Codex on PR 460)", async () => {
@@ -323,7 +326,7 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect((await expenseOf(id)).amount).toBe("190.00")
         })
 
-        it("withdrawn while changed in another window, it's refused and nothing leaves storage (Codex on PR 460)", async () => {
+        it("deleted while changed in another window, it's refused and nothing leaves storage (Codex on PR 460)", async () => {
             const { id } = await Expenses.add(EHAB, { ...taxi, receiptUrl: uploaded("c1/receipts/42-kept.jpg") })
             const other = new Client({ connectionString: dbUrl })
             await other.connect()
@@ -331,10 +334,10 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
                 await other.query("BEGIN")
                 await other.query(`UPDATE "Expense" SET amount = 250, "updatedAt" = now() + interval '1 second' WHERE id = $1`, [id])
                 removed.length = 0
-                const withdrawing = Expenses.withdraw(id, EHAB).then(() => "withdrawn", (e: Error) => e.message)
+                const deleting = Expenses.remove(id, EHAB).then(() => "deleted", (e: Error) => e.message)
                 await new Promise(resolve => setTimeout(resolve, 500))
                 await other.query("COMMIT")
-                expect(await withdrawing).toBe("EXPENSE_CHANGED")
+                expect(await deleting).toBe("EXPENSE_CHANGED")
             } finally {
                 await other.end()
             }
@@ -342,11 +345,28 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(removed).toEqual([])
         })
 
+        it("someone else's, with the permission to, or by the Super Admin, while it waits (LATER_CHANGES_PLAN.md §7.66)", async () => {
+            const theirs = await Expenses.add(EHAB, taxi)
+            const listed = (await rowsOf(DELETER, {})).find(r => r.id === theirs.id)
+            expect(listed).toMatchObject({ mayDelete: true, mayChange: false, mayDecide: false })
+            await Expenses.remove(theirs.id, DELETER, listed!.updatedAt)
+            expect(await expenseOf(theirs.id)).toBeUndefined()
+            expect(await logged(theirs.id)).toEqual(["ADD_EXPENSE e1", "DELETE_EXPENSE e3"])
+            // The one a Super Admin adds for someone has nobody as who added it: theirs to delete all the same.
+            const added = await Expenses.add(SUPER, { ...taxi, forUserId: "e1" })
+            expect(await refusal(Expenses.remove(added.id, EHAB))).toBe("EXPENSE_NOT_FOUND")
+            await Expenses.remove(added.id, SUPER)
+            expect(await expenseOf(added.id)).toBeUndefined()
+        })
+
         it("not once it's decided", async () => {
             const { id } = await Expenses.add(EHAB, taxi)
             await Expenses.approve(id, ADMIN)
+            // Nor does whoever only deletes see it, once it is.
+            expect((await rowsOf(DELETER, {})).some(r => r.id === id)).toBe(false)
+            expect(await refusal(Expenses.remove(id, DELETER))).toBe("EXPENSE_ALREADY_DECIDED")
             expect(await refusal(Expenses.change(id, EHAB, taxi))).toBe("EXPENSE_ALREADY_DECIDED")
-            expect(await refusal(Expenses.withdraw(id, EHAB))).toBe("EXPENSE_ALREADY_DECIDED")
+            expect(await refusal(Expenses.remove(id, EHAB))).toBe("EXPENSE_ALREADY_DECIDED")
         })
     })
 
@@ -507,9 +527,9 @@ describe.skipIf(!ADMIN_URL)("expenses, in Postgres", () => {
             expect(await logged(id)).toEqual(["ADD_EXPENSE e1", "APPROVE_EXPENSE sa"])
         })
 
-        it("withdrawn meanwhile, it's no longer there to decide", async () => {
+        it("deleted meanwhile, it's no longer there to decide", async () => {
             const { id } = await Expenses.add(EHAB, taxi)
-            await Expenses.withdraw(id, EHAB)
+            await Expenses.remove(id, EHAB)
             expect(await refusal(Expenses.approve(id, ADMIN))).toBe("EXPENSE_NOT_FOUND")
         })
     })

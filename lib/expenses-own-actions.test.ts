@@ -5,11 +5,12 @@ import { en } from "./translations/en"
 import type { ExpenseRow } from "./expenses"
 
 /**
- * Change and Withdraw for one's own waiting expense (LATER_CHANGES_PLAN.md
- * §7.25; DESIGN.md §5.5, Expenses): on My costs, and, by the owner's choice on
+ * Change and Delete for one's own waiting expense (LATER_CHANGES_PLAN.md
+ * §7.25, §7.66; DESIGN.md §5.5, Expenses): on My costs, and, by the owner's choice on
  * PR 460, on the Expenses tab too, beside Review, so whoever approves expenses
- * can put right their own before it's decided. Never on someone else's, nor
- * on one decided. The server says which (mayChange); the screens follow it.
+ * can put right their own before it's decided. On someone else's, Delete
+ * alone, for whoever may delete others' before approval; neither on one
+ * decided. The server says which (mayChange, mayDelete); the screens follow it.
  */
 
 const NONE = { amount: "0.00", count: 0 }
@@ -43,12 +44,12 @@ vi.mock("@/components/expenses/shared", async importOriginal => ({
 const row = (over: Partial<ExpenseRow>): ExpenseRow => ({
     id: "x", userId: "a1", personName: "Amal One", addedById: "a1", addedByName: "Amal One", amount: "210.00", spentOn: "2026-11-28",
     purpose: "Printer paper", nameEntryId: null, details: null, receiptUrl: null, status: "WAITING", createdAt: "2026-11-28T10:00:00.000Z", updatedAt: "2026-11-28T10:00:00.000Z",
-    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDecide: false, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, payslip: null, ...over,
+    decidedAt: null, decidedByName: null, rejectionReason: null, mayChange: false, mayDelete: false, mayDecide: false, mayPay: false, payWay: null, fromCustody: null, paidAt: null, paidOn: null, paidByName: null, payslip: null, ...over,
 })
 // Each row is drawn twice, as the table's row and the phone's card, one shown.
 const count = (html: string, word: string) => html.split(`>${word}</`).length - 1
 
-let ExpensesTab: (p: { tabs: never[]; waiting: number; adds: boolean }) => ReactElement
+let ExpensesTab: (p: { tabs: never[]; waiting: number; adds: boolean; reports?: boolean }) => ReactElement
 let MyCosts: () => ReactElement
 beforeAll(async () => {
     ExpensesTab = (await import("@/components/expenses/ExpensesTab")).default as never
@@ -57,12 +58,26 @@ beforeAll(async () => {
 beforeEach(() => { state.rows = []; state.role = "ADMIN"; state.waiting = undefined; state.total = 0; state.pages = 1; state.totals = { waiting: NONE, approved: NONE, paidThisMonth: NONE } })
 
 describe("the Expenses tab", () => {
-    it("offers Change and Withdraw beside Review on one's own waiting expense", () => {
-        state.rows = [row({ id: "own", mayChange: true, mayDecide: true })]
+    it("offers Change and Delete beside Review on one's own waiting expense", () => {
+        state.rows = [row({ id: "own", mayChange: true, mayDelete: true, mayDecide: true })]
         const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
         expect(count(html, en.expenses_change)).toBe(2)
-        expect(count(html, en.expenses_withdraw)).toBe(2)
+        expect(count(html, en.delete)).toBe(2)
         expect(count(html, en.expenses_review)).toBe(2)
+    })
+
+    it("offers Delete, without Change, on someone else's for whoever may delete it before approval", () => {
+        state.rows = [row({ id: "theirs", userId: "e1", personName: "Ehab One", addedById: "e1", addedByName: "Ehab One", mayDelete: true })]
+        const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: false }))
+        expect(count(html, en.expenses_change)).toBe(0)
+        expect(count(html, en.delete)).toBe(2)
+        expect(count(html, en.expenses_view)).toBe(2)
+    })
+
+    it("links the expense statement only for whoever reads it", () => {
+        const draw = (reports: boolean) => renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 0, adds: false, reports }))
+        expect(draw(true)).toContain("/dashboard/costs/expenses/statement")
+        expect(draw(false)).not.toContain("/dashboard/costs/expenses/statement")
     })
 
     it("offers only Review on someone else's, and only View on one decided", () => {
@@ -72,7 +87,7 @@ describe("the Expenses tab", () => {
         ]
         const html = renderToStaticMarkup(h(ExpensesTab, { tabs: [], waiting: 1, adds: true }))
         expect(count(html, en.expenses_change)).toBe(0)
-        expect(count(html, en.expenses_withdraw)).toBe(0)
+        expect(count(html, en.delete)).toBe(0)
         expect(count(html, en.expenses_review)).toBe(2)
         expect(count(html, en.expenses_view)).toBe(2)
     })
@@ -87,15 +102,15 @@ describe("the Super Admin, with a company picked", () => {
 })
 
 describe("My costs", () => {
-    it("offers Change and Withdraw on one's own waiting expense, and neither on one added for them or decided", () => {
+    it("offers Change and Delete on one's own waiting expense, and neither on one added for them or decided", () => {
         state.rows = [
-            row({ id: "own", mayChange: true }),
+            row({ id: "own", mayChange: true, mayDelete: true }),
             row({ id: "for-them", addedById: "t1", addedByName: "Tarek One" }),
             row({ id: "decided", status: "REJECTED", rejectionReason: "Not a company cost" }),
         ]
         const html = renderToStaticMarkup(h(MyCosts))
         expect(count(html, en.expenses_change)).toBe(2)
-        expect(count(html, en.expenses_withdraw)).toBe(2)
+        expect(count(html, en.delete)).toBe(2)
     })
 })
 

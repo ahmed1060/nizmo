@@ -36,6 +36,8 @@ export type ClientExpenseRow = {
     statement: { id: string; number: number } | null
     mayEdit: boolean
     mayApprove: boolean
+    /** Whoever recorded it, and whoever may delete others' before approval, while it's pending (§7.66). */
+    mayDelete: boolean
     mayCorrect: boolean
     mayCollect: boolean
     maySeeHistory: boolean

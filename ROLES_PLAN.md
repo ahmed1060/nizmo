@@ -281,6 +281,7 @@ them, as today.
 | | `charges.set` | Set a charge's service fee, typed as the fee or as the total, and leave a cost off its client's bill or charge it again (#380, named `charges.manage` until then, `LATER_CHANGES_PLAN.md` §2) | `PATCH /charges/[costId]` |
 | | `charges.collect` | Mark a client's charges collected, and one uncollected — **moves money**, high-risk | `POST /charges/collect`, `POST /charges/[costId]/uncollect` |
 | | `charges.manage` | Retired (#386): named `charges.set` (#380), as a split into one, and the grant for companies already there (#385) wrote it as `charges.set`, never `charges.collect`, in every role and template | — |
+| | `costs.delete_waiting` | Delete someone else's expense, client expense or recurring fee while it waits for approval, for the whole company, and see what waits so as to; never one decided, and no say over approving. Whoever added an expense or recorded a client expense deletes it before approval without it. Given to no role: the owner picks who holds it (`LATER_CHANGES_PLAN.md` §7.66) | `DELETE /expenses/[id]`, `DELETE /client-expenses/[id]`, `DELETE /client-fees/[id]` |
 | **Day off** | `dayoff.view` | See others' leave and balances | `admin/day-off-requests`, `users/[id]/day-off-history` |
 | | `dayoff.approve` | Approve / reject / re-evaluate leave | `admin/day-off-requests/[id]*` |
 | | `dayoff.adjust_credit` | Change someone's leave balance | `PUT /users` (credit fields) |

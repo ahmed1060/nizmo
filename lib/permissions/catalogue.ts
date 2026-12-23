@@ -261,6 +261,10 @@ export const PERMISSIONS = {
     "client_expenses.approve":  { code: 114, module: "COSTS", scopes: COMPANY, implies: ["charges.view"] },
     // Approve a recurring fee's schedule once, as it's made (LATER_CHANGES_PLAN.md §7.61).
     "client_fees.approve":      { code: 121, module: "COSTS", scopes: COMPANY, implies: ["charges.view"] },
+    // Delete someone else's expense, client expense or recurring fee while it
+    // waits for approval, never after (LATER_CHANGES_PLAN.md §7.66). It shows
+    // its holder what waits, and gives no say over approving it.
+    "costs.delete_waiting":     { code: 126, module: "COSTS", scopes: COMPANY },
 
     // --- Client portal (CLIENT_PORTAL_PLAN.md §9) ----------------------------
     // A client's tax position: what it owes on the Tax Authority's portal,
@@ -519,7 +523,9 @@ export type Permission = keyof typeof PERMISSIONS
 // migration gives every role holding records.edit.
 // 35: client_portal.preview (code 125, CLIENT_PORTAL_ROUND_2_PLAN.md §5), which
 // its migration gives every role holding client_accounts.view.
-export const CATALOGUE_VERSION = 35
+// 36: costs.delete_waiting (code 126, LATER_CHANGES_PLAN.md §7.66), given to no
+// role: the owner picks who holds it.
+export const CATALOGUE_VERSION = 36
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

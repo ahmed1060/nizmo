@@ -12,6 +12,7 @@ import { filterTimeZone } from "./filter-zone"
 import { ListService } from "./list.service"
 import { NotificationService } from "./notification.service"
 import { lockExpenseClient } from "./client-expense.service"
+import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
 
 /**
  * Recurring client fees (LATER_CHANGES_PLAN.md §7.61). A schedule is approved
@@ -227,23 +228,52 @@ export async function changeClientFee(actor: Viewer, id: string, command: FeeCom
     })
 }
 
+/**
+ * Deletes one before it's approved and before it adds anything
+ * (LATER_CHANGES_PLAN.md §7.66), by whoever may delete others' before
+ * approval, the Super Admin among them. One changed after it had added some
+ * waits for approval again, and stays: what it added came from it.
+ */
+export async function deleteClientFee(actor: Viewer, id: string, seenAt: unknown) {
+    const lookup = await prisma.clientFeeSchedule.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
+    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("CLIENT_FEE_NOT_FOUND")
+    if (!mayDeleteWaitingCosts(actor)) throw new Error("CLIENT_FEE_FORBIDDEN")
+    return prisma.$transaction(async tx => {
+        const { schedule } = await held(tx, id, lookup.companyId, lookup.clientId, seenAt ?? null)
+        if (clientFeeStatus(schedule) !== "pending") throw new Error("CLIENT_FEE_CHANGED")
+        if (await tx.clientExpense.count({ where: { feeScheduleId: id } })) throw new Error("CLIENT_FEE_POSTED")
+        await tx.clientFeeSchedule.delete({ where: { id } })
+        await AuditLogService.log("DELETE_CLIENT_FEE", "CLIENT_FEE", id, {
+            tx, ...auditIds(actor), details: {
+                companyId: schedule.companyId, clientId: schedule.clientId, createdById: schedule.createdById,
+                amount: schedule.amount.toFixed(2), purpose: schedule.purpose, everyMonths: schedule.everyMonths,
+                dayOfMonth: schedule.dayOfMonth, startMonth: dayOf(schedule.startMonth),
+            },
+        })
+        return { id }
+    })
+}
+
 export async function listClientFees(actor: Viewer, companyId: string): Promise<ClientFeeList> {
-    if (!ownsCompany(actor, companyId) || !mayKeepClientFees(actor)) throw new Error("CLIENT_FEE_FORBIDDEN")
+    // Whoever only deletes others' before approval sees those pending, to delete, and nothing else of it (§7.66).
+    const keeps = mayKeepClientFees(actor)
+    const deletes = mayDeleteWaitingCosts(actor)
+    if (!ownsCompany(actor, companyId) || (!keeps && !deletes)) throw new Error("CLIENT_FEE_FORBIDDEN")
     const approves = mayApproveClientFees(actor)
     const [raw, today, clients] = await Promise.all([
         prisma.clientFeeSchedule.findMany({
             // Only those that can still add: rejected, stopped and those already added in full stay out, and none is cut off.
             where: { companyId, stoppedAt: null, rejectedAt: null, OR: [{ approvedAt: null }, { nextDueOn: { not: null } }] },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            include: { client: { select: { id: true, name: true, nameAr: true, archivedAt: true } } },
+            include: { client: { select: { id: true, name: true, nameAr: true, archivedAt: true } }, _count: { select: { expenses: true } } },
         }),
         todayFor(companyId),
-        prisma.client.findMany({
+        keeps ? prisma.client.findMany({
             where: { companyId, archivedAt: null }, orderBy: [{ name: "asc" }, { id: "asc" }],
             select: { id: true, name: true, nameAr: true },
-        }),
+        }) : [],
     ])
-    const shown = raw.filter(row => ["active", "pending", "paused"].includes(clientFeeStatus(row)))
+    const shown = raw.filter(row => (keeps ? ["active", "pending", "paused"] : ["pending"]).includes(clientFeeStatus(row)))
     return {
         approves, today, clients,
         rows: shown.map(row => {
@@ -254,11 +284,12 @@ export async function listClientFees(actor: Viewer, companyId: string): Promise<
                 purpose: row.purpose, nameEntryId: row.nameEntryId, amount: row.amount.toFixed(2),
                 everyMonths: row.everyMonths as FeeFrequency, dayOfMonth: row.dayOfMonth,
                 nextDueOn: row.nextDueOn ? dayOf(row.nextDueOn) : null, status, updatedAt: row.updatedAt.toISOString(),
-                mayEdit: open,
-                mayPause: open && status === "active",
-                mayResume: open && status === "paused",
+                mayEdit: open && keeps,
+                mayPause: open && keeps && status === "active",
+                mayResume: open && keeps && status === "paused",
                 mayApprove: open && approves && status === "pending",
                 mayReject: open && approves && status === "pending",
+                mayDelete: deletes && status === "pending" && !row._count.expenses,
             }
         }),
     }
