@@ -20,7 +20,9 @@ import { useCan, useViewer } from '@/lib/useCan'
 import { useFeatures } from '@/lib/features/useFeatures'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import type { ExpiryAlertFilter, ExpiryState } from '@/lib/record-expiry'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
+import { isExpiryAlertFilter, type ExpiryAlertFilter, type ExpiryState } from '@/lib/record-expiry'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import RenewalDialog from './RenewalDocument'
@@ -28,6 +30,7 @@ import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { authorName, formatDay, formatMoment, type RecordItem, type SectionItem } from './types'
 
 const LIMIT = 20
+const EXPIRIES = ['soon', 'expired']
 
 /**
  * Records in a list (CLIENTS_PLAN.md §0.2): on the Records page, every
@@ -38,7 +41,7 @@ const LIMIT = 20
 /** How long until an instant, from now; none once it's passed. */
 const msUntil = (iso: string) => Math.max(0, Date.parse(iso) - Date.now())
 
-export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId, initialExpiry, linkedCompanyId }: {
+export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId, linkedCompanyId }: {
     /** One client's records; none for every client's. */
     clientId?: string
     /** That client's sections, for the filter and the form. */
@@ -51,7 +54,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     onChanged?: () => void
     /** A record to open on arrival, from the link in its reminder. */
     openRecordId?: string | null
-    initialExpiry?: ExpiryAlertFilter
+    /** The company a reminder's link names, until the top bar has it in view. */
     linkedCompanyId?: string | null
 }) {
     const { t, locale } = useLanguage()
@@ -61,21 +64,16 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const showClient = !clientId
     const companyId = linkedCompanyId || selectedCompanyId
 
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [expiry, setExpiry] = useState<ExpiryState | ExpiryAlertFilter | ''>(initialExpiry ?? '')
-    const [sectionId, setSectionId] = useState('')
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    // A client's page has other lists beside it, so each names its own there.
+    const own = clientId ? 'records.' : ''
+    const [page, setPage] = useAddressPage(`${own}page`)
+    const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
+    const [expiry, setExpiry] = useAddressState<ExpiryState | ExpiryAlertFilter | ''>(`${own}expiry`, '', raw => EXPIRIES.includes(raw) || (!clientId && isExpiryAlertFilter(raw)))
+    const [sectionId, setSectionId] = useAddressState<string>(`${own}section`, '', raw => sections.some(s => s.id === raw))
     const [viewing, setViewing] = useState<RecordItem | null>(null)
     const [editing, setEditing] = useState<RecordItem | null>(null)
     const [deleting, setDeleting] = useState<RecordItem | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
     if (search) params.set('search', search)
@@ -103,7 +101,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         return () => clearTimeout(timer)
     }, [dayEndsAt, mutate])
 
-    useAdjustOnChange([companyId], () => setPage(1))
+    useCompanyChange(companyId, () => setPage(1))
     // A record open in a dialog is the last company's once a Super Admin
     // picks another: closed, so it can't be edited or deleted unseen.
     useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })
@@ -124,7 +122,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     }, [openRecordId, clientId])
 
     const filtersOn = (expiry ? 1 : 0) + (sectionId ? 1 : 0)
-    const resetFilters = () => { setQuery(''); setSearch(''); setExpiry(''); setSectionId(''); setPage(1) }
+    const resetFilters = () => { clearSearch(); setExpiry(''); setSectionId(''); setPage(1) }
     const changed = () => { void mutate(); onChanged?.() }
 
     const canEdit = can('records.contribute')

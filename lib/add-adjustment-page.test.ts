@@ -188,7 +188,7 @@ describe("The days, checked before anything is sent", () => {
         const form = readFileSync(FORM, "utf8")
         expect(form).not.toContain("setTimeout")
         expect(form).toContain("showToast(t(COPY[kind].added), 'success')")
-        expect(form).toContain("router.push('/dashboard/employees')")
+        expect(form).toContain("router.push(returnPlace('/dashboard/employees'))")
     })
 
     it("has its words in both languages, and the old copies' words are gone", () => {

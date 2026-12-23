@@ -1,8 +1,9 @@
 'use client'
 
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useAddressSearch } from '@/components/filters/useAddressState'
 import { BuildingsIcon, HourglassIcon, KeyIcon, ShieldCheckIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
 import { Button, Card, EmptyState, Field, Page, PageHeader, Panel, Row, SearchInput, Select, TabLinks } from '@/components/ui'
@@ -58,12 +59,7 @@ export default function WhoCanPage() {
     }
 
     // Asked of the server a moment after the typing stops, not per letter.
-    const [typed, setTyped] = useState('')
-    const [search, setSearch] = useState('')
-    useEffect(() => {
-        const id = setTimeout(() => setSearch(typed.trim()), 250)
-        return () => clearTimeout(id)
-    }, [typed])
+    const { query: typed, setQuery: setTyped, search } = useAddressSearch('search')
 
     const asking = isSuperAdmin && !!company
     const holders = useSWR(asking && mode === 'permission' && permission

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
@@ -17,6 +17,8 @@ import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped
 import { useCan, useViewer } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressFlag, useAddressPage, useAddressSearch } from '@/components/filters/useAddressState'
 import { ActionStarts } from '@/lib/useBusyAction'
 import { useLive } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
@@ -47,18 +49,11 @@ export default function CashAdvancesList() {
     const { selectedCompanyId } = useCompany()
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
 
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [holding, setHolding] = useState(false)
-    const [page, setPage] = useState(1)
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const [page, setPage] = useAddressPage()
+    const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
+    const [holding, setHolding] = useAddressFlag('holding')
     const [recording, setRecording] = useState<{ holder: AdvanceHolder; kind: RecordedKind } | null>(null)
-
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
 
     const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) })
     if (search) params.set('search', search)
@@ -79,11 +74,11 @@ export default function CashAdvancesList() {
     useLive('advances', () => { void mutate() })
     const arrivals = useArrivalsIn('advances', listUrl ?? '', result || failed ? holders : null, h => h.id)
 
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setRecording(null) })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setRecording(null) })
     useAdjustOnChange([totalPages], () => setPage(p => pageInRange(p, totalPages)))
 
     const filtersOn = holding ? 1 : 0
-    const resetFilters = () => { setQuery(''); setSearch(''); setHolding(false); setPage(1) }
+    const resetFilters = () => { clearSearch(); setHolding(false); setPage(1) }
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
     const href = (h: AdvanceHolder) => `/dashboard/cash-advances/${encodeURIComponent(h.id)}`

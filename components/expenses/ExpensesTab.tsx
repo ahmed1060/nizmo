@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { BuildingsIcon, CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, UserIcon, WalletIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import {
@@ -10,6 +10,8 @@ import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import { useViewer } from '@/lib/useCan'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
+import { useCompanyChange } from '@/lib/useCompanyChange'
+import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import { useCompany } from '@/context/CompanyContext'
 import { countOf } from '@/lib/plural'
 import { dayLabel } from '@/lib/cash-advances'
@@ -40,14 +42,14 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     const superAdmin = viewer?.role === 'SUPER_ADMIN'
     const money = moneyIn(locale, t('egp'))
     const { selectedCompanyId } = useCompany()
-    const [query, setQuery] = useState('')
-    const [search, setSearch] = useState('')
-    const [status, setStatus] = useState<ExpenseStatus | 'all'>('all')
-    const [person, setPerson] = useState('')
+    // Kept in the address, so coming back to the list finds it as it was left; the search once typing pauses.
+    const [page, setPage] = useAddressPage()
+    const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
+    const [status, setStatus] = useAddressState<ExpenseStatus | 'all'>('status', 'all', raw => EXPENSE_STATUSES.some(s => s === raw))
+    const [person, setPerson] = useAddressState<string>('person', '')
     // A saved cost name, its totals with it (the owner's choice on PR 460).
-    const [costName, setCostName] = useState('')
+    const [costName, setCostName] = useAddressState<string>('costNameId', '')
     const nameFilter = useNameFilter('COST_NAME', 'costNameId', costName)
-    const [page, setPage] = useState(1)
     const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, q: search })
     const [adding, setAdding] = useState(false)
     // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
@@ -55,19 +57,13 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     const [reviewing, setReviewing] = useState<ExpenseRow | null>(null)
     const [paying, setPaying] = useState<ExpenseRow | null>(null)
 
-    // The search is sent once typing pauses, not on every key.
-    useEffect(() => {
-        if (query.trim() === search) return
-        const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 400)
-        return () => clearTimeout(timer)
-    }, [query, search])
     const pages = data?.pages ?? 1
-    useAdjustOnChange([selectedCompanyId], () => { setPage(1); setPerson(''); setCostName(''); setReviewing(null); setPaying(null); setChanging(null); setAdding(false) })
+    useCompanyChange(selectedCompanyId, () => { setPage(1); setPerson(''); setCostName(''); setReviewing(null); setPaying(null); setChanging(null); setAdding(false) })
     useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
 
     const rows = data?.rows ?? []
     const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0)
-    const reset = () => { setQuery(''); setSearch(''); setStatus('all'); setPerson(''); setCostName(''); setPage(1) }
+    const reset = () => { clearSearch(); setStatus('all'); setPerson(''); setCostName(''); setPage(1) }
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
     const paid = latest(paying, rows)

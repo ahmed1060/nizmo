@@ -29,7 +29,7 @@ export default function SectionsCard({ clientId, clientName, sections, archived 
     const [sharing, setSharing] = useState<SectionItem | null>(null)
     const [visibilityBusy, setVisibilityBusy] = useState(false)
 
-    const paged = usePaged(sections, CLIENT_PAGE_LIMIT)
+    const paged = usePaged(sections, CLIENT_PAGE_LIMIT, 'sections.page')
 
     const canAdd = can('records.contribute') && !archived
     const canRename = can('records.edit')

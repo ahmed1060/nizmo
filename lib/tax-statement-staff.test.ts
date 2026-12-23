@@ -44,6 +44,7 @@ vi.mock("next/navigation", () => ({
     notFound: () => { throw new Error("NOT_FOUND") },
     useRouter: () => ({ replace: () => undefined, push: () => undefined }),
     usePathname: () => "/dashboard/clients/noor/tax-statement",
+    useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("next/headers", () => ({
     cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" && state.cookie ? { value: state.cookie } : undefined) }),

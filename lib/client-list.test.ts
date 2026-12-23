@@ -101,8 +101,8 @@ describe("the Clients page", () => {
 
     it("counts the Names select among the filters, resets it, and starts its list on its first page", () => {
         expect(page).toContain("activeCount={(archived ? 1 : 0) + (names ? 1 : 0)}")
-        expect(page).toContain("setQuery(''); setArchived(false); setNames('')")
-        expect(page).toContain("useAdjustOnChange([search, names], () => setPage(1))")
+        expect(page).toContain("clearSearch(); setArchived(false); setNames(''); setPage(1)")
+        expect(page).toContain("setNames(e.target.value as '' | 'missing'); setPage(1)")
     })
 
     it("asks for who added each client in both languages", () => {

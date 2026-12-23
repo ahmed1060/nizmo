@@ -14,9 +14,10 @@ Each part is marked:
 - **Moved**: carried to another plan.
 
 **Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, confirmed on 23 December and
-being built. The names (§3) are done up to step 8m; what comes after it is there.
+status. Done: §2, §4, §5, §6, and §7 but for three parts, §7.35, to be
+reviewed again before it's built, §7.66, confirmed on 23 December and
+being built, and §7.67, built and waiting for the owner's word to merge.
+The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
 start date and Recalculate on the Payroll page done (#425), and owners'
@@ -5168,6 +5169,38 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
+### 7.67 Coming back to a list as it was left (Decided on 23 December, built, #589)
+
+**Status:** the owner reported it on a call on 23 December and asked for it
+the same day, in one PR for every list, before PR 4 of §7.66. Built in
+#589, waiting for the owner's word to merge.
+
+**What was wrong.** On page 3 of a list, or with a filter on, opening an
+item and coming back showed the first page with no filter. Two causes:
+many lists kept their page, search and filters only while they were on
+screen, and the lists that keep them in the page's address lost them to
+the item's own back link, which went to the list as it opens.
+
+**What changes:**
+
+- **Every list keeps its place in the page's address:** its page, search,
+  filters and order. Clients, Employees, Companies, All users, Owners, Super
+  admins, Records, Locations, the Costs tabs (Client dues, Expenses, Client
+  expenses), My costs, custody and its history, cash accounts, the saved
+  names, usernames, Who can, and the person picked in Attendance's days and
+  punches. The lists on a client's page each name their own, so one's page
+  isn't another's. Tasks, Requests, Task requests, Obligations, Employee
+  costs and the Audit log did already.
+- **A page's back link returns to the list as it was left,** where the page
+  was opened from it, and to the list as it opens otherwise. Cancel on a new
+  task, a new employee, and a bonus or deduction does the same, and so does
+  deleting a task or an obligation.
+- **Unchanged:** Client dues still opens on Not collected, a client's page
+  still shows 5 to a page, and the side bar's links open a list afresh.
+  Another company picked in the top bar still starts from the first page.
+
+No migration and no new permission.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6617,3 +6650,6 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   that's decided, or a fee that has added a charge. The audit log keeps the
   amount, the name, the details, the date and whose it was; the receipt goes
   with it. No migration.
+- **2026-12-23:** §7.67 added and built (#589): every list keeps its page,
+  search and filters in the page's address, and a page's back link returns
+  to the list as it was left. No migration and no new permission.
