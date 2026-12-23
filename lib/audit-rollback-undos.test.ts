@@ -42,7 +42,7 @@ const db: any = {
     ...Object.fromEntries(["client", "taskCost", "clientExpense", "issuedClientStatement", "task", "obligation", "user", "salaryAdjustment", "payrollRun", "finalSettlement", "attendancePunch", "attendanceImport", "expense"].map(name => [name, table(name)])),
     auditLog: {
         findUnique: async ({ where }: Row) => state.logs.find(l => where.id ? l.id === where.id : l.rollbackOfId === where.rollbackOfId) ?? null,
-        findMany: async ({ where }: Row) => state.logs.filter(l => matches(l, where)),
+        findMany: async ({ where }: Row) => state.logs.filter(l => matches(l, where)).sort((a, b) => a.createdAt - b.createdAt),
     },
     $queryRaw: async () => [],
     $transaction: async (run: any) => run(db),
