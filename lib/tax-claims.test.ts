@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { readdirSync, readFileSync } from "node:fs"
-import { claimBadges, daysBetween, daysLate, taxClaimsUrl, TAX_PAGE, TAX_PREVIEW } from "./tax-claims"
+import { claimBadges, daysBetween, daysLate, taxClaimsUrl, TAX_PAGE } from "./tax-claims"
 import { moduleForApiPath, moduleForPagePath } from "./features/routes"
 import { PERMISSIONS, isPermission, isReserved } from "./permissions/catalogue"
 import { PERMISSION_GROUPS, groupLabelKey, permissionLabelKey, riskLabelKey } from "./permissions/matrix"
@@ -45,13 +45,11 @@ describe("late, in days (§3.4)", () => {
 })
 
 describe("the address a client's claims are read from (§3.5)", () => {
-    it("asks for five to start with, then 20 to a page", () => {
-        expect([TAX_PREVIEW, TAX_PAGE]).toEqual([5, 20])
-        expect(taxClaimsUrl("noor", false, 1)).toBe("/api/tax-claims?clientId=noor&limit=5&page=1")
-        expect(taxClaimsUrl("noor", true, 3)).toBe("/api/tax-claims?clientId=noor&limit=20&page=3")
-        // The five are always the first five, whatever page all of them were left on.
-        expect(taxClaimsUrl("noor", false, 3)).toBe("/api/tax-claims?clientId=noor&limit=5&page=1")
-        expect(taxClaimsUrl("a b&c", false, 1)).toBe("/api/tax-claims?clientId=a+b%26c&limit=5&page=1")
+    it("asks for five to a page", () => {
+        expect(TAX_PAGE).toBe(5)
+        expect(taxClaimsUrl("noor", 1)).toBe("/api/tax-claims?clientId=noor&limit=5&page=1")
+        expect(taxClaimsUrl("noor", 3)).toBe("/api/tax-claims?clientId=noor&limit=5&page=3")
+        expect(taxClaimsUrl("a b&c", 1)).toBe("/api/tax-claims?clientId=a+b%26c&limit=5&page=1")
     })
 })
 
@@ -66,7 +64,7 @@ describe("the module, by its route", () => {
     it("asks for tax.view, a page at a time, and reads nothing but the address", () => {
         const route = readFileSync("app/api/tax-claims/route.ts", "utf8")
         expect(route).toContain('{ permission: "tax.view" }')
-        expect(route).toContain("parsePaging(searchParams, TAX_PREVIEW, TAX_PAGE)")
+        expect(route).toContain("parsePaging(searchParams, TAX_PAGE, 20)")
         expect(route).toContain('searchParams.get("clientId")')
         expect(route).toMatch(/export const GET = withStandardHandler\(/)
         expect(route).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/)
@@ -193,7 +191,7 @@ describe("the section's words, in both languages", () => {
         "tax_figures_from_by", "tax_figures_from", "tax_owed", "tax_open_claims", "tax_late_claims", "tax_paid", "tax_claims_caption",
         "tax_col_number", "tax_col_item", "tax_col_period", "tax_col_original", "tax_col_remaining", "tax_col_due", "tax_col_status",
         "tax_period", "tax_days_late", "tax_due_on", "tax_due_on_late", "tax_badge_late", "tax_badge_partly_paid", "tax_not_updated",
-        "tax_show_all", "tax_show_fewer", "tax_no_open_claims", "tax_no_open_claims_detail",
+        "tax_no_open_claims", "tax_no_open_claims_detail",
         // The statement's, on the section's heading (PR 353).
         "tax_statement_download",
     ]
@@ -208,7 +206,6 @@ describe("the section's words, in both languages", () => {
             expect(words.tax_days_late).toContain("{days}")
             expect(words.tax_not_updated).toContain("{days}")
             expect(words.tax_due_on_late).toMatch(/\{date\}.*\{days\}/)
-            expect(words.tax_show_all).toContain("{count}")
             expect(words.tax_no_open_claims_detail).toContain("{date}")
         }
     })

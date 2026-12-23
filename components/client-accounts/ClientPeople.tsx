@@ -5,9 +5,11 @@ import useSWR from 'swr'
 import { ArrowClockwiseIcon, HourglassIcon, ShieldSlashIcon, TrashIcon, UserPlusIcon, UsersIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, ConfirmDialog, EmptyState, Person, Row, RowMenu, Rows, Section, StatusBadge, type MenuItem } from '@/components/ui'
+import { Button, ConfirmDialog, EmptyState, Pager, Person, Row, RowMenu, Rows, Section, StatusBadge, usePaged, type MenuItem } from '@/components/ui'
 import { formatMoment } from '@/components/records/types'
 import { fetcher } from '@/lib/swr-fetcher'
+import { CLIENT_PAGE_LIMIT } from '@/lib/client-list'
+import { countOf } from '@/lib/plural'
 import type { ClientPeople as People, ClientPerson } from '@/lib/client-accounts'
 import { clientPeopleUrl, personActions, personRefusal, personStatus, type PersonChange } from '@/lib/client-people'
 import { waitText } from '@/lib/login-errors'
@@ -17,7 +19,7 @@ import AddClientPerson from './AddClientPerson'
 /**
  * People who can sign in, on a client's page (CLIENT_PORTAL_PLAN.md §5.2,
  * step 6c-1, PR 326; DESIGN.md §5.5, People who can sign in): the client's
- * people who sign in to the client portal, for whoever may see them, with
+ * people who sign in to the client portal, 5 at a time, for whoever may see them, with
  * Add person for whoever may invite one and Remove for whoever may remove one
  * (PR 381).
  * Each says when they last signed in, or that they're invited; Add person
@@ -38,6 +40,7 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
     const [removing, setRemoving] = useState<ClientPerson | null>(null)
     const [resetting, setResetting] = useState<ClientPerson | null>(null)
     const people = data?.data
+    const paged = usePaged(people?.people ?? [], CLIENT_PAGE_LIMIT)
     // Split from Manage who signs in (PR 381): inviting, and removing.
     const { can } = useCan()
     const may = { invite: can('client_accounts.invite'), remove: can('client_accounts.remove') }
@@ -146,8 +149,11 @@ export default function ClientPeople({ clientId, archived }: { clientId: string;
                 : people.people.length === 0
                     ? <div className="ui-panel"><EmptyState icon={UsersIcon} title={t('client_people_none')} detail={archived ? undefined : t('client_people_none_detail')} /></div>
                     : (
-                        <Rows label={t('client_people_title')}>
-                            {people.people.map(person => {
+                        <Rows
+                            label={t('client_people_title')}
+                            footer={paged.pageCount > 1 && <Pager page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} summary={countOf(t, locale, people.people.length, 'people')} />}
+                        >
+                            {paged.shown.map(person => {
                                 const status = personStatus(person)
                                 return (
                                     <Row

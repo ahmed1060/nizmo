@@ -9,6 +9,9 @@ import type { Locale } from '@/lib/translations'
  * query asks the server for them.
  */
 
+/** How many of each list a client's own page shows at a time (LATER_CHANGES_PLAN.md §7.66), so every section stays in reach. The lists' own pages keep theirs. */
+export const CLIENT_PAGE_LIMIT = 5
+
 /** A client's names as GET /api/clients gives them: each in English, and in Arabic once it has one (PR 398). */
 export type ClientNames = { name: string; nameAr?: string | null; ownerName: string; ownerNameAr?: string | null }
 

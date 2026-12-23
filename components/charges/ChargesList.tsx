@@ -19,7 +19,7 @@ import {
 import { useClientOptions } from '@/components/locations/useClientOptions'
 import { chargeState, collectWording, confirmationOf, type ChargeStatus, type CollectConfirmation } from '@/lib/charges'
 import { statementHref } from '@/lib/client-statement'
-import { clientName } from '@/lib/client-list'
+import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { cents } from '@/lib/task-costs'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { useCan } from '@/lib/useCan'
@@ -47,7 +47,7 @@ type Offer = { count: number; amount: number; digest: string }
  * what is still due. Whoever manages charges sets a charge's service fee,
  * and leaves a cost off its client's bill or charges it again.
  *
- * On a client's page, its charges only, with what is Due and Collected, and
+ * On a client's page, its charges only, 5 at a time, with what is Due and Collected, and
  * Mark collected for the Due ones listed, for whoever may (§6.4). Whoever may
  * marks a collected one uncollected again, here and on the tab (§6.5).
  *
@@ -79,7 +79,7 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
         return () => clearTimeout(timer)
     }, [query, search])
 
-    const params = new URLSearchParams({ page: String(page), limit: String(LIMIT), status })
+    const params = new URLSearchParams({ page: String(page), limit: String(onPage ? CLIENT_PAGE_LIMIT : LIMIT), status })
     if (search) params.set('search', search)
     const forClient = onPage?.id || clientId
     if (forClient) params.set('clientId', forClient)

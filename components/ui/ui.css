@@ -2269,6 +2269,15 @@ a.ui-file-open:focus-visible,
   margin: 0 calc(-1 * var(--card-pad-inline)) calc(-1 * var(--card-pad-block));
   border-top: 1px solid var(--rule);
 }
+/* Shown a page at a time, they end at their pager, which takes the card's
+   foot, edge to edge, in their place. */
+.ui-card > .ui-rows-flush:has(+ .ui-pager) {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+.ui-card > .ui-rows-flush + .ui-pager {
+  margin: 0 calc(-1 * var(--card-pad-inline)) calc(-1 * var(--card-pad-block));
+  padding-inline: var(--card-pad-inline);
+}
 /* A dialog is narrower than a page: two facts to a row. */
 .ui-dialog .ui-details {
   grid-template-columns: repeat(2, minmax(0, 1fr));

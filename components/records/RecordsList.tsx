@@ -24,7 +24,7 @@ import type { ExpiryAlertFilter, ExpiryState } from '@/lib/record-expiry'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import RenewalDialog from './RenewalDocument'
-import { clientName } from '@/lib/client-list'
+import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { authorName, formatDay, formatMoment, type RecordItem, type SectionItem } from './types'
 
 const LIMIT = 20
@@ -32,7 +32,7 @@ const LIMIT = 20
 /**
  * Records in a list (CLIENTS_PLAN.md §0.2): on the Records page, every
  * client's, with the client named on each; on a client's page, that
- * client's, with a filter by section. Search, the "Expiring soon" filter,
+ * client's, 5 at a time, with a filter by section. Search, the "Expiring soon" filter,
  * and opening, editing and deleting a record work the same in both.
  */
 /** How long until an instant, from now; none once it's passed. */
@@ -77,7 +77,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         return () => clearTimeout(timer)
     }, [query, search])
 
-    const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) })
+    const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
     if (search) params.set('search', search)
     if (expiry) params.set('expiry', expiry)
     if (clientId) params.set('clientId', clientId)

@@ -2,7 +2,7 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { parsePaging } from "@/lib/pagination"
 import { taxPositionOf } from "@/lib/services/tax-claim.service"
-import { TAX_PAGE, TAX_PREVIEW } from "@/lib/tax-claims"
+import { TAX_PAGE } from "@/lib/tax-claims"
 
 /**
  * A client's tax position, for the Tax position section on its page
@@ -13,5 +13,6 @@ import { TAX_PAGE, TAX_PREVIEW } from "@/lib/tax-claims"
  */
 export const GET = withStandardHandler(async (req, session) => {
     const searchParams = new URL(req.url).searchParams
-    return ApiResponse.success(await taxPositionOf(session.user as any, searchParams.get("clientId"), parsePaging(searchParams, TAX_PREVIEW, TAX_PAGE)))
+    // Up to 20, as a tab opened before the claims came 5 to a page still asks for.
+    return ApiResponse.success(await taxPositionOf(session.user as any, searchParams.get("clientId"), parsePaging(searchParams, TAX_PAGE, 20)))
 }, { permission: "tax.view" })

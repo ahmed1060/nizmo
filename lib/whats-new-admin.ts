@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-23",
+        prs: [587],
+        en: "Every list on a client's page comes 5 to a page. Locations, charges, records and tax claims are still paged by the server; people who sign in, sections and issued statements are paged in the browser, from the list the page already had. The Locations, Records and Charged to clients pages keep 20. No migration and no new permission.",
+        ar: "تعرض كل قائمة في صفحة العميل ٥ عناصر في الصفحة. وما زال الخادم يقسّم المواقع والمستحقات والسجلات والمطالبات الضريبية إلى صفحات، أما حسابات بوابة العملاء والأقسام والكشوف الصادرة فتُقسَّم في المتصفح من القائمة الموجودة في الصفحة. وتبقى صفحات المواقع وسجلات العملاء والمستحقات على العملاء على ٢٠ عنصرًا. ولا ترحيل ولا صلاحية جديدة.",
+    },
+    {
         on: "2026-12-22",
         prs: [584],
         en: "Client expenses and Cash accounts built to the approved mockups. A cash account now has its own page, /dashboard/cash-advances/accounts/[accountId], behind the same Manage cash accounts permission, and the list's route also sends each account's newest movement. No migration and no new permission.",

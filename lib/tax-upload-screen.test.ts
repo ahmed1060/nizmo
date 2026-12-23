@@ -102,8 +102,8 @@ describe("Upload from the tax portal", () => {
         expect(restoring).toContain("showToast(t('clients_restored_done'), 'success')")
         // This client's claims alone, whichever of its pages is on screen (lib/swr-scoped.ts: the address, then the client).
         expect(restoring).toContain("void mutate(key => Array.isArray(key) && key[1] === id && typeof key[0] === 'string' && key[0].startsWith('/api/tax-claims?'))")
-        expect(taxClaimsUrl("noor", false, 1).startsWith("/api/tax-claims?")).toBe(true)
-        expect(scopedKey(taxClaimsUrl("noor", true, 2), "noor")?.[1]).toBe("noor")
+        expect(taxClaimsUrl("noor", 1).startsWith("/api/tax-claims?")).toBe(true)
+        expect(scopedKey(taxClaimsUrl("noor", 2), "noor")?.[1]).toBe("noor")
     })
 })
 

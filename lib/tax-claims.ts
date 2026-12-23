@@ -5,10 +5,10 @@
  */
 
 import type { ClientAccountant } from "./client-accountant"
+import { CLIENT_PAGE_LIMIT } from "./client-list"
 
-/** How many claims a client's page starts with, and how many to a page once all are asked for (§3.5). */
-export const TAX_PREVIEW = 5
-export const TAX_PAGE = 20
+/** How many claims to a page on a client's page, as its other lists have (§3.5; LATER_CHANGES_PLAN.md §7.66). */
+export const TAX_PAGE = CLIENT_PAGE_LIMIT
 
 export type TaxClaimRow = {
     id: string
@@ -86,7 +86,7 @@ export function claimBadges(claim: Pick<TaxClaimRow, "daysLate" | "paidAmount">)
     return badges
 }
 
-/** Where a client's claims are read from: the first five, or all of them a page at a time (§3.5). */
-export function taxClaimsUrl(clientId: string, all: boolean, page: number): string {
-    return `/api/tax-claims?${new URLSearchParams({ clientId, limit: String(all ? TAX_PAGE : TAX_PREVIEW), page: String(all ? page : 1) })}`
+/** Where a client's claims are read from, a page at a time (§3.5). */
+export function taxClaimsUrl(clientId: string, page: number): string {
+    return `/api/tax-claims?${new URLSearchParams({ clientId, limit: String(TAX_PAGE), page: String(page) })}`
 }

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui'
 import type { TranslationKey } from '@/lib/translations'
 import type { LocationAction } from '@/lib/locations'
+import { CLIENT_PAGE_LIMIT } from '@/lib/client-list'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { locationActions, locationLabel } from '@/lib/locations'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -34,7 +35,7 @@ const SHARED = 'shared'
 /**
  * Locations in a list (CLIENTS_PLAN.md §2.4): on the Locations page, every
  * client's and the shared ones, with a filter by client; on a client's
- * page, that client's. Each client's HQ is marked and listed first. A
+ * page, that client's, 5 at a time. Each client's HQ is marked and listed first. A
  * location whose pin isn't placed yet says so: no task can use it until it
  * is (§2.8). Search, the archived ones, and editing, archiving and making a
  * location the HQ work the same in both, as does deleting one no task has
@@ -77,7 +78,7 @@ export default function LocationsList({ clientId, adding = false, onAddingChange
         return () => clearTimeout(timer)
     }, [query, search])
 
-    const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) })
+    const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
     if (search) params.set('search', search)
     if (archived) params.set('archived', '1')
     if (clientId) params.set('clientId', clientId)

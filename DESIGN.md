@@ -948,6 +948,8 @@ These are built once, in the building-blocks PR, and every page uses them
     request and its response.
   - The row you came to see, such as the one a notification opened, has
     `--brand-tint` behind it, as a table's does.
+  - Rows shown a page at a time have the pager in the panel's footer, as a
+    list has (§5.4).
   - An overdue row gets the red start-edge bar and the faint red background,
     as in a table.
   - A full list, with filters and pages, uses the table (§5.4) instead.
@@ -1929,11 +1931,9 @@ These are built once, in the building-blocks PR, and every page uses them
     amounts, the remaining one standing out as a charge's total does;
     its last day to pay, with how many days late under it; and its
     badges, as on the client's own page.
-  - Five claims to start with, so the client's other sections stay in
-    reach. Show all claims, with how many, at the list's foot lists them
-    20 to a page and becomes Show fewer. It says which it is to screen
-    readers (`aria-expanded`), and stays where it is, with the focus on
-    it.
+  - Five claims to a page, so the client's other sections stay in reach,
+    with how many there are and the pager at the list's foot, as every
+    list on the client's page has (A client's own page, its lists).
   - With nothing uploaded yet, the section's place is an empty state
     saying so. With a file uploaded and no open claim in it, the line and
     the tiles stay, and the list's place says nothing was owed that day.
@@ -2144,6 +2144,11 @@ These are built once, in the building-blocks PR, and every page uses them
   - What the tax portal and the button's panel call something, such as
     their buttons, is written as they have it, in Arabic and in bold,
     in either language.
+- **A client's own page, its lists,** come five to a page, so every section
+  stays in reach: tax claims, people who can sign in, locations, charges,
+  records and sections, and issued statements on its statement's page. Each
+  has the pager at its foot (§5.4) once there's a second page. The same
+  lists' own pages, such as Locations and Records, keep 20.
 - **People who can sign in:** a section on a client's page, for whoever
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as
@@ -5178,3 +5183,4 @@ changed:
 - **2026-12-05:** A date in a notification's words, in the bell (§5.1), written as the phone's notice writes it: day, month, year, in Arabic digits in Arabic.
 - **2026-12-05:** A task's check-in as attendance (§5.5, `LATER_CHANGES_PLAN.md` §7.24, 24a): the Attendance tab's Task check-ins switch; a task's location marked Correct counts as a fingerprint at the time it was taken, withdrawn or not counted with its mark; Task check-in and the task in the punch list.
 - **2026-12-14:** A code in six boxes (§5.3, `LATER_CHANGES_PLAN.md` §7.58): every code Nizmo asks for, one digit to a box, left to right, sent by itself once the sixth is in, its button kept; a box settles as it's filled, glows while typed in, the row shakes at a wrong code and turns green at a right one, still with "reduce motion".
+- **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.

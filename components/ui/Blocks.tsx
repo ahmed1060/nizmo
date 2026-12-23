@@ -106,8 +106,12 @@ export function PeriodBar({ children }: { children: ReactNode }) {
     return <div className="ui-panel ui-period">{children}</div>
 }
 
-/** A short list in a panel, a row per item. A full list with filters and pages is a DataList. */
-export function Rows({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A short list in a panel, a row per item, with its Pager as `footer` where
+ * it's shown a page at a time. A full list with filters is a DataList.
+ */
+export function Rows({ label, footer, children }: { label: string; footer?: ReactNode; children: ReactNode }) {
+    if (footer) return <div className="ui-panel"><ul className="ui-rows" aria-label={label}>{children}</ul>{footer}</div>
     return <ul className="ui-panel ui-rows" aria-label={label}>{children}</ul>
 }
 

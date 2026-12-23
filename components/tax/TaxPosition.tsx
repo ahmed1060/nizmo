@@ -9,7 +9,7 @@ import { formatDay } from '@/components/records/types'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, TAX_PREVIEW, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
+import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
 import TaxExportLink from './TaxExportLink'
 import TaxUpload from './TaxUpload'
 import ResponsibleAccountant from './ResponsibleAccountant'
@@ -19,8 +19,8 @@ import ResponsibleAccountant from './ResponsibleAccountant'
  * §3.5; DESIGN.md §5.5, A client's tax position, for the company's people):
  * a section on the client's page with the day the figures are from, how long
  * it's been once that's 30 days (§4.3), what's owed, and its open claims on
- * the Tax Authority's portal, the longest overdue first. Five to start with, so the client's other sections stay in
- * reach, then all of them, 20 to a page.
+ * the Tax Authority's portal, the longest overdue first, 5 to a page, so the client's other sections stay in
+ * reach.
  *
  * The claims come only from the portal's file (§4.2). Whoever may update
  * tax positions uploads it from the section's heading (§4.1), before the
@@ -44,9 +44,8 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     editsProfile?: (person: { id: string; role: string }) => boolean
 }) {
     const { t, locale } = useLanguage()
-    const [all, setAll] = useState(false)
     const [page, setPage] = useState(1)
-    const url = taxClaimsUrl(clientId, all, page)
+    const url = taxClaimsUrl(clientId, page)
     // The claims on screen stay up while the next page loads, so what's read says which address and which client
     // it was read for (lib/swr-scoped.ts). A page gone back to is asked for again, however lately it was read:
     // what was kept of it may be an earlier file's.
@@ -54,8 +53,8 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     const body = forScope<{ data: Position }>(scoped, clientId)?.data
     // The page asked for didn't load: the claims kept up from another page don't stand in for it.
     const failed = loadFailed(scoped, error, url)
-    // All of them are 20 to a page. On a page past the last, as the claims became fewer, it goes to the last there is.
-    const pageCount = all ? Math.ceil((body?.total ?? 0) / TAX_PAGE) : 1
+    // On a page past the last, as the claims became fewer, it goes to the last there is.
+    const pageCount = Math.ceil((body?.total ?? 0) / TAX_PAGE)
     useAdjustOnChange([pageCount], () => setPage(p => pageInRange(p, pageCount)))
 
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
@@ -164,19 +163,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
                         ]}
                     />
                 )}
-                // Show all claims stays where it is as it becomes Show fewer, with the focus on it.
-                footer={total > TAX_PREVIEW ? (
-                    <Pager
-                        page={pageInRange(page, pageCount)}
-                        pageCount={pageCount}
-                        onPage={setPage}
-                        summary={(
-                            <Button size="sm" variant="quiet" aria-expanded={all} onClick={() => { setAll(!all); setPage(1) }}>
-                                {all ? t('tax_show_fewer') : t('tax_show_all').replace('{count}', count(total))}
-                            </Button>
-                        )}
-                    />
-                ) : undefined}
+                footer={<Pager page={pageInRange(page, pageCount)} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, total, 'claims')} />}
                 empty={<EmptyState icon={ReceiptIcon} title={t('tax_no_open_claims')} detail={t('tax_no_open_claims_detail').replace('{date}', day(position.asOf))} />}
             />
             <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
