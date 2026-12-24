@@ -452,6 +452,9 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/users/[x]/salary-advances": ANYONE,
             // Their performance over the period picked (§7.72): their own, or for whoever may see it, as the route checks.
             "GET /api/users/[x]/appraisal": ANYONE,
+            // Whether one's own company reports are emailed to them (§7.73): the route says whose they are.
+            "GET /api/company-reports/email": ANYONE,
+            "PUT /api/company-reports/email": ANYONE,
             // Settling one early and moving its next installment (§7.5, step 5a, PR 454): its buttons for whoever the
             // card's route says may manage, which the service asks again.
             "POST /api/salary-advances/[x]/settle": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: ADVANCE_MANAGES },
@@ -498,6 +501,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             // The company reports (LATER_CHANGES_PLAN.md §7.73): the page gives their button only to whoever they go to, and the route asks the same.
             "GET /api/company-reports/week": ANYONE,
+            // That they opened it, which clears their own red dot.
+            "POST /api/company-reports/opened": ANYONE,
         },
     },
     "settings": {

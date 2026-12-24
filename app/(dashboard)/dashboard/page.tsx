@@ -451,6 +451,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const mayCreateTask = tasks && can(viewer, 'tasks.create')
     // The company reports' button (§7.73), where the package leaves them something to say.
     const reports = getsReports && !!(decisions || overdue || expiryCounts || top)
+    const newReport = reports && (await CompanyReportService.unopened(viewer.companyId as string, userId)).includes("WEEKLY")
     const statusTitle = managesOthers ? t('home_task_status') : t('task_distribution')
     const donut = tasks ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, !managesOthers)}</Section> : null
     // One order for everyone (the owner, 24 December), what someone doesn't
@@ -464,7 +465,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 action={mayCreateTask || mayAdd || reports ? <>
                     {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                     {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
-                    {reports && <CompanyReports />}
+                    {reports && <CompanyReports isNew={newReport} />}
                 </> : undefined}
                 actionsPaired
             />

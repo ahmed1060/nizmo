@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { ChartBarIcon } from '@phosphor-icons/react/ssr'
 import { Button, Dialog, Row, Rows, SectionLink } from '@/components/ui'
@@ -20,16 +20,27 @@ import type { TranslationKey } from '@/lib/translations'
  * Company reports (LATER_CHANGES_PLAN.md §7.73, PR 3; DESIGN.md §5.5): the
  * button on Home, for whoever the report goes to, and the large dialog it
  * opens. That it's open is kept in Home's address, so the browser's Back from
- * a list one of its numbers opened finds it open again.
+ * a list one of its numbers opened finds it open again. A red dot on it says a
+ * report has gone out that its reader hasn't opened, until they do.
  */
-export default function CompanyReports() {
+export default function CompanyReports({ isNew = false }: { isNew?: boolean }) {
     const { t } = useLanguage()
     const [open, setOpen] = useAddressState<'' | 'week'>('report', '', raw => raw === 'week')
-    const { data, error, isValidating, mutate } = useSWR<{ data: WeekReport }>(open ? '/api/company-reports/week' : null, fetcher)
+    const [unread, setUnread] = useState(isNew)
+    const { data, error, isValidating, mutate } = useSWR<{ data: WeekReport }>(open ? '/api/company-reports/week' : null, fetcher, {
+        // Opened once it's there to read. One that isn't kept leaves the dot for the next visit.
+        onSuccess: () => {
+            if (!unread) return
+            setUnread(false)
+            void fetch('/api/company-reports/opened', { method: 'POST' }).catch(() => {})
+        },
+    })
     const report = data?.data
     return (
         <>
-            <Button icon={ChartBarIcon} onClick={() => setOpen('week')}>{t('company_reports')}</Button>
+            <Button icon={ChartBarIcon} onClick={() => setOpen('week')}>
+                {t('company_reports')}{unread && <span className="ui-reports-new"><span className="ui-visually-hidden">{t('company_reports_new')}</span></span>}
+            </Button>
             <Dialog open={open !== ''} onClose={() => setOpen('')} closable className="ui-reports-dialog"
                 title={<>{t('company_reports')}{report && <span className="ui-reports-period"><Period {...report.period} /></span>}</>}>
                 {report ? <Week report={report} />

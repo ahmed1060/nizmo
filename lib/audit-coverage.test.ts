@@ -55,6 +55,7 @@ const NO_ENTRY: Record<string, string> = {
     "FaceKeyService.destroyForUser": "Nothing calls it.",
     // One's own screen.
     "client-notifications.service:setClientEmailPreference": "Which emails one of a client's people takes.",
+    "CompanyReportService.setEmails": "Whether one's own company reports are emailed to them.",
     "UserService.updateLanguage": "One's own language.",
     "app/api/user/language/route.ts POST": "One's own language.",
     "app/api/portal/language/route.ts POST": "One's own language.",

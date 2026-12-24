@@ -912,6 +912,17 @@
   margin-inline-end: calc(-1 * var(--space-2));
 }
 
+/* The dot after the company reports' button's words: one not opened yet
+   (LATER_CHANGES_PLAN.md §7.73). */
+.ui-reports-new {
+  position: relative;
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--problem-text);
+}
+
 /* Company reports (DESIGN.md §5.5; LATER_CHANGES_PLAN.md §7.73): wide, its
    title and Close staying while what's under them scrolls. Two sides on a
    computer, one under the other on a phone. The body's own edge leaves room

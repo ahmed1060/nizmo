@@ -5498,7 +5498,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 - **With the appraisal off,** the Employees page keeps its Points column and
   has no period.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604 and #610 built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610 and #614 built on 24 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5545,7 +5545,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Built, #604 |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Built, #610 |
-| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Built, #614 |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
 
@@ -5604,6 +5604,32 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   part isn't there with nobody rated enough, or the company's appraisal off.
 - **The company's switch** is a card on its settings' General tab, kept in the
   audit log. It's off until someone who may change that tab turns it on.
+
+**Built (PR 4):** the week's report goes out by itself.
+
+- **The job** (`/api/cron/company-reports`, daily at 05:00 UTC, in System
+  health as Company reports; `company-report-send.service.ts`): for each
+  company with the reports on, on the day one is due, it puts out each reader's
+  copy and emails it. Not for a company that's banned or out of its
+  subscription, nor while Nizmo is under maintenance, nor from a preview. A
+  trial and the days of grace count as in.
+- **The email** (`lib/company-report-email.ts`), in the language its reader's
+  account keeps: how many of each, each a link to its list, and last week's top
+  three. No amounts, no client's or record's name, and nobody late is named.
+  With nothing to do it says so in a line, so it's known to be working. It's
+  worked out from the reader's own role, as their session would be.
+- **Only to a verified address.** Without one, or with the email off, the
+  report is still behind the button, with its dot.
+- **An email that didn't go:** one the mail server refused, or never got, is
+  sent on the second chance. One that may have been delivered isn't sent
+  again. Either way the others go, and System health says the job failed.
+- **One's own switch** is a card on their profile, there only for whoever the
+  reports go to. It stops the email alone, and writes no audit entry, as
+  one's own language doesn't.
+- **The red dot** on Home's button is there from when the report goes out
+  until that person opens it, on every device of theirs. An owner's doesn't
+  change another's.
+- **Before it's turned on for both companies:** one company for a week first.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 built on 24 December)
 
@@ -7175,3 +7201,6 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
   on Home, and the company's switch for it. No migration of its own; it's on
   top of #604's.
+- **2026-12-24:** §7.73's PR 4 built (#614): the week's report by email, each
+  person's switch for it, the daily job and the red dot. No migration of its
+  own.

@@ -1312,6 +1312,14 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
+  - An 8px dot in `--problem-text` after the button's words, "New report" to
+    a screen reader, says one has gone out that they haven't opened.
+- **The company report's email** (`lib/company-report-email.ts`): the frame of
+  an office's emails, with the company's initial and name at its top, and from
+  Nizmo. Each part is its title over a row for each number, a hairline under
+  it: what it counts, a link, and how many at the far end. No small lines and
+  no amounts. One button opens the report, and the foot says the numbers are
+  as they were when it was sent, and where to stop it.
 - **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
   someone doesn't have closing up:
   - **Needs your decision** («بحاجة لقرارك»): compact tiles, one for each
@@ -5285,3 +5293,4 @@ changed:
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
+- **2026-12-24:** The company report's email, and the dot on its button while one isn't opened (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
