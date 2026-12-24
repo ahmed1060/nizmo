@@ -114,6 +114,17 @@ describe("the System health page", () => {
         expect(running).toContain('data-card="terminals"')
     })
 
+    it("says whether notifications can go to people's devices, and how many went", async () => {
+        const devices = (configured: boolean) => ({ [HEALTH]: metrics({ devices: { configured, devices: 14, sentLastDay: 1032 } }), [SETTINGS]: settings(false) })
+        const ready = section(await render(devices(true)), en.health_running)
+        expect(ready).toContain(`<h2 class="ui-card-title">${esc(en.health_devices)}</h2>`)
+        expect(ready).toContain(esc(en.health_devices_ready))
+        expect(ready).toMatch(new RegExp(`<dt>${esc(en.health_devices_sent)}</dt><dd><span class="ui-num">1,032</span></dd>`))
+        const off = section(await render(devices(false)), en.health_running)
+        expect(off).toContain(esc(en.health_devices_off))
+        expect(off).toContain(esc(en.health_devices_no_keys))
+    })
+
     it("counts the stored files, and finds the ones nothing refers to, which deletes nothing", async () => {
         const html = section(await render({ [HEALTH]: metrics(), [SETTINGS]: settings(false) }), en.health_housekeeping)
         expect(html).toContain(`<h2 class="ui-card-title">${esc(en.storage_header)}</h2>`)

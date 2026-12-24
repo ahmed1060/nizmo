@@ -5497,7 +5497,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | PR | What | Database | Status |
 |---|---|---|---|
 | 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | #607, built (24 December) |
-| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | |
+| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None |  #609, built (24 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
 | 4 | The same for clients, in the portal | None | |
 
@@ -5510,6 +5510,20 @@ attendance; this uses the same outbox for the rest, on any browser.
   go together.
 - `NoticeDevice` is a browser somebody turned it on in, `NoticeChoice` what a
   person chose, and `Company.deviceNoticesOn` the switch.
+
+**Built, PR 2:**
+
+- `lib/services/device-notice.service.ts` runs after the check-in app's pushes,
+  in the same job, with the same two marks on a notice. A notice nothing took
+  keeps them empty and stays in the bell.
+- `lib/push/web.ts` encrypts and signs each message with Node's own crypto,
+  as the two phone services are reached, so no new dependency.
+- **The keys:** `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in Vercel, one pair
+  made once (`npx web-push generate-vapid-keys`). Changing them later stops
+  every device until it's turned on again.
+- **System health** says whether the keys are there, how many devices there
+  are, and how many notifications went in a day. A run where nothing got
+  through is an error in the audit log.
 
 ## Not here
 
@@ -6999,3 +7013,5 @@ attendance; this uses the same outbox for the rest, on any browser.
   Its PR 1 built (#607): the tables, the company's switch, which notices
   reach a device, their lock screen texts, and when each goes. One migration,
   additions only, which needs the owner's own yes.
+- **2026-12-24:** §7.76's PR 2 built (#609): sending to browsers, and its
+  card on System health. No migration.
