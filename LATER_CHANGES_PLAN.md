@@ -5560,7 +5560,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   overdue, while the obligation's own page and the Tasks list don't. It now
   says the same as they do, so the red rows are the ones the filter finds.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 built on 24 December)
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605, #608 and #613 built on 24 December)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5591,8 +5591,8 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 |---|---|---|---|
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Built, #605 |
 | 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Built, #608 |
-| 3 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
-| 4 | One's own punch today, and attendance today | None | Not started |
+| 3 | One's own punch today, and attendance today | None | Built, #613 |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
 
 **Built (PR 1):**
 
@@ -5614,7 +5614,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 
 - **One page for everyone.** The overview and one's own dashboard were two
   layouts; now each part asks whether it's about others or oneself, which is
-  what PR 3 hands to the role.
+  what PR 4 hands to the role.
 - **My work this week** (`lib/services/my-week.service.ts`) is one's tasks and
   obligations together, by the company's calendar and not the server's. Before,
   a task was there from today on only, so one past its date showed nowhere, and
@@ -5627,6 +5627,20 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   doesn't read them as the team's.
 - **The Super Admin's Home** follows the company picked in the top bar, where
   only the records card did; with none picked it has no records.
+
+**Built (PR 3):**
+
+- **Before the permissions, not after,** so every section is there when the
+  Dashboard group is made, and production's roles change once.
+- **Today is read by the engine,** `liveDays` in
+  `lib/services/attendance-engine.service.ts`: the engine keeps a day the night
+  after it, so Home asks it for yesterday and today without keeping them. The
+  schedule, leave, missions, permission hours and owners count as they will in
+  the kept day. `attendanceToday` in `lib/services/attendance-today.service.ts`
+  reads it once for one's own punch and for how many came.
+- **A night shift** stays the day that's going on until a while after its end.
+- **A terminal's punches** reach Nizmo some minutes after they're made, so one's
+  own may take that long to show. A task's or the phone's show at once.
 
 ## Not here
 
@@ -7124,3 +7138,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   migration.
 - **2026-12-24:** §7.74's PR 2 built (#608): one's own work on Home, for
   employees and Team Leaders, and the Super Admin's Home. No migration.
+- **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
+  attendance today, on Home. No migration.

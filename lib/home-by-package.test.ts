@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
     payWhere: null as unknown,
     expiryCounts: { soon: 0, expired: 0 },
     requests: 3,
+    attendance: { own: null, team: null } as { own: unknown; team: unknown },
     late: [] as unknown[],
     mine: { late: [] as unknown[], week: [] as unknown[] },
 }))
@@ -43,6 +44,8 @@ vi.mock("@/lib/requests/feed", () => ({
     tabsFor: (v: { role?: string }) => ({ mine: true, review: v.role === "ADMIN" }),
     waitingForReview: async () => { state.read.push("requests.waiting"); return state.requests },
 }))
+// How each day is read is its own (lib/attendance-today.test.ts).
+vi.mock("@/lib/services/attendance-today.service", () => ({ attendanceToday: async () => { state.read.push("attendanceToday"); return state.attendance } }))
 // Each read, by its table and kind, so what isn't read can be told.
 vi.mock("@/lib/prisma", () => {
     const read = (name: string, answer: unknown) => async () => { state.read.push(name); return answer }
@@ -116,6 +119,7 @@ beforeEach(() => {
     state.read = []
     state.expiryCounts = { soon: 0, expired: 0 }
     state.requests = 3
+    state.attendance = { own: null, team: null }
     state.late = []
     state.mine = { late: [], week: [] }
 })
@@ -261,6 +265,43 @@ describe("one's own dashboard", () => {
         // Overdue is said once, above.
         expect(html.match(/Mine t0/g)).toHaveLength(1)
         expect(html).toContain("This week")
+    })
+})
+
+describe("today's attendance (the owner, 24 December)", () => {
+    it("is one's own punch first of all, opening their attendance", async () => {
+        state.attendance.own = { state: "LATE", arrived: "2026-12-24T09:20:00", left: null, lateMinutes: 20 }
+        const html = await home(at("EMPLOYEE"))
+        expect(html).toContain(`href="/dashboard/attendance?tab=days">`)
+        expect(html).toMatch(new RegExp(`${en.home_punch_arrived}: <strong>9:20\\s*am</strong>`, "i"))
+        expect(html).toContain(`${en.home_punch_left}: <strong>—</strong>`)
+        expect(html).toContain('<span class="ui-badge ui-badge-waiting">Late: 20 minutes</span>')
+        expect(html.indexOf(en.home_punch)).toBeLessThan(html.indexOf(en.home_overdue_work))
+    })
+
+    it("has no times before the first punch, and isn't there for someone with no attendance, as an owner", async () => {
+        state.attendance.own = { state: "NONE", arrived: null, left: null, lateMinutes: 0 }
+        const html = await home(at("EMPLOYEE"))
+        expect(html).toContain(en.home_punch_none)
+        expect(html).not.toContain(`${en.home_punch_arrived}:`)
+        state.attendance.own = null
+        expect(await home(at("ADMIN"))).not.toContain(en.home_punch)
+    })
+
+    it("is one line of how many came, for whoever sees others', opening today's punches", async () => {
+        state.attendance.team = { came: 14, onLeave: 1, onMission: 0, notYet: 3 }
+        const html = await home(at("ADMIN"))
+        expect(html).toContain(line(en.home_attendance_today))
+        for (const words of [`${en.home_attendance_came} 14`, `${en.audit_value_LEAVE} 1`, `${en.home_attendance_not_yet} 3`]) expect(html).toContain(words)
+        expect(html).not.toContain(en.audit_value_MISSION)
+        expect(html).toMatch(/href="\/dashboard\/attendance\?tab=punches&amp;year=\d{4}&amp;month=\d+&amp;day=\d+"/)
+        state.attendance.team = { came: 0, onLeave: 0, onMission: 0, notYet: 0 }
+        expect(await home(at("ADMIN"))).toContain(en.home_attendance_nobody)
+    })
+
+    it("isn't read where the package hasn't Attendance", async () => {
+        await home(at("ADMIN", "COMPANY_MANAGEMENT", "HR"))
+        expect(state.read).not.toContain("attendanceToday")
     })
 })
 

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [613],
+        en: "Home has one's own punch today, for everyone with attendance, so not an owner, and Attendance today for whoever holds View others' attendance, at its scope. Both are read live by the attendance engine's own rules (lib/services/attendance-today.service.ts), and nothing is kept until the night. No migration and no new permission.",
+        ar: "أضيفت إلى لوحة التحكم بصمة الشخص اليوم، لكل من له حضور فلا تظهر للمالك، و«الحضور اليوم» لمن يملك صلاحية عرض حضور الآخرين وبنطاقها. ويُقرأ الاثنان مباشرة بقواعد حساب الحضور نفسها (lib/services/attendance-today.service.ts)، ولا يُحفظ شيء قبل الليل. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [608],
         en: "Home is one page for everyone now, in one order. My work this week (lib/services/my-week.service.ts) puts someone's tasks and obligations together by their company's calendar, and starts with their own overdue for whoever manages others. A Team Leader's Home has their leave, ratings, and their own bonuses and deductions. The Super Admin's Home starts with what needs attention, and becomes a company's Home once it's picked in the top bar. No migration and no new permission.",
         ar: "أصبحت لوحة التحكم صفحة واحدة للجميع بترتيب واحد. ويجمع «عملي هذا الأسبوع» (lib/services/my-week.service.ts) مهام الشخص والتزاماته بتقويم شركته، ويبدأ بالمتأخر عليه لمن يدير غيره. وفي لوحة قائد الفريق إجازاته وتقييماته ومكافآته وخصوماته. وتبدأ لوحة المسؤول العام بما يحتاج إلى انتباه، وتصبح لوحة الشركة عند اختيارها من الشريط العلوي. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

@@ -484,6 +484,9 @@ describe("page layout, sections, rows and tiles", () => {
         ] }))
         expect(html).toContain('<section class="ui-panel ui-line-card"><h2 class="ui-line-card-title">Client records</h2>')
         expect(html).toContain('<li><a class="ui-line-card-link" href="/dashboard/records?expiry=alert-expired">Expired 3</a></li><li>Nothing else</li>')
+        // The card itself a link, by its title, over all of it.
+        expect(render(h(ui.LineCard, { title: "Your punch today", href: "/dashboard/attendance", items: [{ key: "a", content: "On time" }] })))
+            .toContain('<h2 class="ui-line-card-title"><a class="ui-line-card-whole" href="/dashboard/attendance">Your punch today</a></h2>')
         // A finger's height on a phone.
         expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/@media \(max-width: 767px\) \{\s*\.ui-line-card-link \{\s*min-height: 44px;/)
     })
