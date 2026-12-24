@@ -1,7 +1,7 @@
 # The tax server: plan
 
-The office's own program reads the Tax Authority's portal for every client
-and sends what it finds to Nizmo, in place of staff uploading a file for
+Nizmo's own tax agent, on the office's server, reads the Tax Authority's
+portal for every client and sends what it finds to Nizmo, in place of staff uploading a file for
 each client by hand.
 
 **Status:** design and mockups approved by the owner, 2026-12-24. Nothing
@@ -24,8 +24,15 @@ site is left out, as it asks for a captcha each time.
 
 ## 2. The connection (as the fingerprint program's, the owner's ask, 2026-12-24)
 
-- The program (SadekSapExtractor) runs on the office's server. The tax
-  passwords stay there and never reach Nizmo.
+- The program is Nizmo's own, built in this repository beside the
+  fingerprint's (Decided by the owner, 2026-12-24). SadekSapExtractor stays
+  the office's own tool for its internal work: Nizmo doesn't use it or
+  change it. It showed how the portal answers.
+- It runs on the office's server, with the Microsoft Edge already on
+  Windows. The clients' logins are added there from an Excel file or one by
+  one, kept encrypted on that computer, and never reach Nizmo.
+- It only reads the portal, every day at 7:00. A password the portal
+  refuses isn't tried again until it's changed.
 - It's set up as the fingerprint program is (`ATTENDANCE_PLAN.md` §17):
   - the Super Admin's switch, **The company sets up its own tax server**,
     off to start: until it's on, only the Super Admin sets it up;
@@ -64,7 +71,7 @@ site is left out, as it asks for a captcha each time.
 - Each client gets a **tax number**, digits only, used by one client in the
   company. Zeros at its start don't matter when matching.
 - A number Nizmo doesn't know goes on a **Not matched** list, with the name
-  the program has for it. Staff pick the client there, and the next run
+  the tax portal gives it. Staff who may update tax positions are told once. Staff pick the client there, and the next run
   fills it in.
 - Archived clients aren't updated.
 
@@ -160,11 +167,11 @@ audit log.
 
 1. Mockups: the server, the two settings, Not matched, and a client's letters and
    alerts, for staff and in the portal.
-2. The connection, the setting, the tax number, Not matched, and claims.
-3. Letters, alerts and bell notifications for staff, with notifications.
-4. The same in the client portal, with the three settings, Show and Hide.
-5. In the program's own repository: pairing, and sending after each run.
-   A pull request for the owner's partner to review.
+2. The connection and the tax number.
+3. The setting, claims, Not matched and last run's problems.
+4. Nizmo's tax agent and its setup steps, then a first real client.
+5. Letters, alerts and bell notifications for staff, with notifications.
+6. The same in the client portal, with the three settings, Show and Hide.
 
 `CLIENT_PORTAL_PLAN.md` §4.2 says claims come only from the portal's file.
-Step 2 changes that to the file or the office's server.
+Step 3 changes that to the file or the office's server.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The office's own program sends every client's tax claims, official
+**Goal:** Nizmo's own tax agent, on the office's server, sends every client's tax claims, official
 letters, alerts and bell notifications to Nizmo after each run, in place of
 uploading files by hand.
 
@@ -12,11 +12,12 @@ on `/api/agent/*`. It sends one request for each client, holding whole
 lists; Nizmo works out what changed. Claims go through the rules and the
 save an upload uses today. The other three are one table, `TaxNotice`.
 
-**Tech stack:** Next.js, Prisma and Postgres, SWR, vitest; Python 3.12 and
-unittest in the program's repository.
+**Tech stack:** Next.js, Prisma and Postgres, SWR, vitest; the agent in
+TypeScript, built with esbuild as `agent/` is, with `playwright-core` driving
+the Microsoft Edge already on Windows.
 
-**Spec:** `TAX_SERVER_PLAN.md`, and the 16 approved mockups (canvas "Tax
-server mockups", approved 2026-12-24).
+**Spec:** `TAX_SERVER_PLAN.md`, and the canvas "Tax server mockups": 1 to
+16 approved 2026-12-24, 17 to 22 (setup steps, See the problems) added after.
 
 ## Global constraints
 
@@ -37,22 +38,22 @@ server mockups", approved 2026-12-24).
 - Every pull request adds its lines to `lib/whats-new.ts` and
   `lib/whats-new-admin.ts`, its section to `LATER_CHANGES_PLAN.md`, and its
   audit log actions in both languages.
-- Test data is made up. No real client, tax number or letter in either
+- Test data is made up. No real client, tax number or letter in the
   repository.
 
 ## Review focus
 
 1. **The portal answers with an empty page.** The program must not send it
-   as "no claims", which would clear a client's claims. Task 13.
+   as "no claims", which would clear a client's claims. Task 8.
 2. **Every bell notification gets the same number.** They must not become
-   one. The program falls back to a number made from the text (Task 13);
+   one. The program falls back to a number made from the text (Task 8);
    Nizmo refuses a list where one number has two texts (Task 6).
 3. **The same run is sent twice**, after a lost reply. Nothing is announced
-   or emailed twice. Tasks 6 and 9.
+   or emailed twice. Tasks 6 and 12.
 4. **A client is matched months later.** Its first letters are old: staff
-   only, no notifications, no email. Tasks 6 and 9.
+   only, no notifications, no email. Tasks 6 and 12.
 5. **A line is hidden after its title went to the client's bell.** That
-   notification goes too. Task 11.
+   notification goes too. Task 14.
 
 ---
 
@@ -73,7 +74,7 @@ Answers 201 `{ data: { token, name, company } }`.
     "claims":  { "ok": true, "items": [{ "claimNumber": "0012", "item": "…", "taxType": "…", "registrationType": null, "originalAmount": 100, "paidAmount": 0, "remainingAmount": 100, "currency": "…", "status": "في انتظار السداد", "periodStart": "2026-01-01", "periodEnd": "2026-12-31", "dueDate": "2027-01-31" }] },
     "letters": { "ok": true, "items": [{ "number": "4471023", "title": "…", "date": "2026-12-23", "fileReady": true }] },
     "alerts":  { "ok": true, "items": [{ "number": "…", "type": "…", "importance": "هام", "text": "…", "date": null }] },
-    "bell":    { "ok": false, "error": "…" }
+    "bell":    { "ok": false, "error": "NO_ANSWER" }
   }
 }
 ```
@@ -163,13 +164,11 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 
 ### Task 3: the server's card (mockups 1, 2, 3)
 
-**Files:** create `components/tax-server/{TaxServerCard,TaxServerSetupCard,TaxServerGuidePage}.tsx`,
-`app/(dashboard)/dashboard/settings/tax-server-guide/page.tsx`,
+**Files:** create `components/tax-server/{TaxServerCard,TaxServerSetupCard}.tsx`,
 `lib/tax-server-screens.test.ts`; modify `components/CompanySettingsTabs.tsx`,
 the translations.
 
-- [ ] Draw the setup steps page and the list behind "See the problems",
-  which the canvas doesn't have, and get the owner's approval first.
+- [ ] The round "i" comes with the setup steps, in Task 10.
 - [ ] Super Admin's switch, as `TerminalsSetupCard`: turning it on asks
   first, turning it off doesn't.
 - [ ] Empty state, name dialog, code dialog, the four states, and the menu:
@@ -248,14 +247,16 @@ the translations.
 - [ ] The client's row is held `FOR UPDATE` as an upload holds it. The email
   has no reply address, as a Super Admin's upload.
 - [ ] Letters, alerts and bell are read and checked here, and stored from
-  Task 9. Commit.
+  Task 12. Commit.
 
-### Task 7: the end of a run, silence, and Not matched (mockups 1, 3, 4, 7)
+### Task 7: the end of a run, silence, problems and Not matched (mockups 1, 3, 4, 7, 18, 20, 22)
 
 **Files:** create `app/api/tax-server/runs/route.ts`,
 `app/api/tax-server-clients/route.ts`, `lib/services/tax-server-alerts.ts` and
 its database test, `components/tax-server/NotMatchedPage.tsx`,
-`app/(dashboard)/dashboard/clients/not-matched/page.tsx`; modify
+`components/tax-server/RunProblemsPage.tsx`,
+`app/(dashboard)/dashboard/clients/not-matched/page.tsx`,
+`app/(dashboard)/dashboard/settings/tax-server-problems/page.tsx`; modify
 `app/api/records/check-expiry/route.ts`, `TaxServerCard.tsx`, `TaxPosition.tsx`.
 
 **Produces:** `finishRun(server, run)`,
@@ -271,8 +272,14 @@ its database test, `components/tax-server/NotMatchedPage.tsx`,
   only with Office server on, to holders of `tax.manage_server` where the
   company sets it up, otherwise to the Super Admin. The next call from the
   server marks it read. Two checks at once raise it once.
-- [ ] Newly sent numbers with no client: one notification a run to holders
-  of `tax.manage`, opening the Not matched page.
+- [ ] A number with no client is told once, the first run it's sent, not
+  every day: one notification for all of a run's new ones, to holders of
+  `tax.manage`, opening the Not matched page.
+- [ ] Last run's problems: each client not finished, the section, what
+  happened, what to do and the day of what's still shown. The program sends
+  a stable code (`PASSWORD_REFUSED`, `OTHER_TAXPAYER`, `SUBSCRIPTION`,
+  `NO_ANSWER`), and Nizmo writes the sentence in the page's language; an
+  unknown code reads as no answer. A client leaves once a run finishes it.
 - [ ] The tiles, See the problems, Match, and "sent by the office server
   today at 7:12 am" on a client's page.
 - [ ] Send a made-up run with a script against the local app, then a browser
@@ -280,16 +287,95 @@ its database test, `components/tax-server/NotMatchedPage.tsx`,
 
 ---
 
-## PR 3: letters, alerts and bell notifications for staff
+## PR 3: Nizmo's tax agent
 
-### Task 8: the table
+A program of Nizmo's own, in `tax-agent/`, built as `agent/` is. The
+partner's SadekSapExtractor stays the office's own tool: it's read to learn
+how the portal answers, and isn't changed or needed. PR 3 comes before the
+letters and alerts, so a real client is tried early.
+
+### Task 8: the program, and reading the portal
+
+**Files:** create `tax-agent/{package.json,README.md}`,
+`tax-agent/scripts/build.mjs`, `tax-agent/service/nizmo-tax-agent-service.xml`,
+`tax-agent/src/{main,portal,sections,vault,clients,version}.ts`,
+`tax-agent/test/*.test.ts` with a stand-in portal, `.github/workflows/tax-agent.yml`.
+Reuse by import: `agent/src/{lock,log,prompt}.ts`.
+
+**Produces:** `readClient(login: Login): Promise<ClientRead>`, where
+`Login = { taxNumber: string; username: string; password: string }` and
+`ClientRead = { taxNumber: string; name: string; sections: ClientSent["sections"] }`;
+`Vault.{get, set, remove, list}`; the commands `clients import FILE`,
+`clients set TAX-NUMBER`, `clients remove TAX-NUMBER`, `clients list`, `probe TAX-NUMBER`.
+
+- [ ] First, prove the build: `nizmo-tax-agent.exe` made by the workflow
+  opens the Microsoft Edge already on Windows, hidden, through
+  `playwright-core`, also from a Windows service. If it can't be one file,
+  ship it as a folder; the guide's commands stay the same.
+- [ ] It only reads. Test: apart from signing in, the stand-in portal gets
+  no request that changes anything.
+- [ ] Passwords are encrypted with Windows' own protection for this
+  computer, in a file only administrators and the service may open. Tests:
+  the file doesn't hold the password; no password is in the log, an error
+  or what's sent.
+- [ ] The Excel file has three columns: tax number, username, password. A
+  row missing one is named by its row number and the others are added.
+  Tax numbers keep their zeros at the start.
+- [ ] A refused password isn't tried again until it's changed, so the
+  portal doesn't lock the account. A login that opens another taxpayer
+  sends nothing for that client.
+- [ ] An answer with no list in it is a failure, not an empty list: `{}`
+  fails, `{"data": {"items": []}}` gives no claims.
+- [ ] What remains is المبلغ المستحق; what's paid is قيمة المطالبة less it;
+  تاريخ انتهاء المطالبة is sent as `dueDate`. Dates are `YYYY-MM-DD`, "-" is null.
+- [ ] Where two bell notifications on one list have one number and
+  different texts, that list's numbers are made from title, text and date.
+- [ ] A subscription that needs renewing fails the claims alone. Commit.
+
+### Task 9: pairing, sending and the daily run
+
+**Files:** create `tax-agent/src/{api,run,schedule,state}.ts` and their tests.
+
+**Produces:** the commands `enrol ADDRESS CODE`, `check` (one run by hand)
+and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
+
+- [ ] Each client is sent as soon as it's read, one at a time, then the
+  run's end. A 5xx, 429 or lost connection is tried 3 times. A 401 stops
+  and says to pair again. Nothing is kept on the computer but the logins,
+  the token and the last run's day.
+- [ ] Every day at 7:00 by the computer's clock. Off at 7:00: it runs once
+  it's on. Never twice in a day by itself. Tests with a clock of their own.
+- [ ] `enrol` while the service runs is refused, as the fingerprint's. Commit.
+
+### Task 10: the setup steps page, and the first real run (mockups 17, 19, 21)
+
+**Files:** create `lib/tax-server/setup-guide.ts` and its test,
+`components/tax-server/TaxServerGuidePage.tsx`,
+`app/(dashboard)/dashboard/settings/tax-server-guide/page.tsx`; share
+`CodeBox` and `Sentence` from `components/TerminalSetupGuide.tsx`.
+
+- [ ] The "i" beside Tax server opens it. Command Prompt or PowerShell, and
+  Print, as the fingerprint's. Test: every command in the guide is one the
+  program has.
+- [ ] Browser check in both languages and at 390px. Commit, open PR 3.
+- [ ] After it's merged, with the owner, on one client: compare the claims,
+  one claim's last day to pay, and the letters with the portal; look at the
+  bell notifications' numbers and the alerts' field names
+  (`TAX_SERVER_PLAN.md` §10), with nothing copied into the repository.
+  Then every client.
+
+---
+
+## PR 4: letters, alerts and bell notifications for staff
+
+### Task 11: the table
 
 **Produces:** `model TaxNotice { id, companyId, clientId, kind, number, title, text?, importance?, day?, fileReady, firstSeenAt, visibleAt?, createdAt, updatedAt }`,
 unique on `[clientId, kind, number]`, index on `[clientId, day]`.
 
 - [ ] Migration with row level security, and the audit coverage list.
 
-### Task 9: storing them, and telling staff
+### Task 12: storing them, and telling staff
 
 **Files:** modify `tax-server-receive.service.ts`; create `lib/tax-notice-words.ts` and its test.
 
@@ -305,9 +391,9 @@ unique on `[clientId, kind, number]`, index on `[clientId, day]`.
   holders of `tax.manage`. The same claim that can't be read is told once,
   not every day (`ClientTaxSection.error` is compared). Counts use
   `countOf`, all six Arabic forms.
-- [ ] Until PR 4, everything stays for staff only. Commit.
+- [ ] Until PR 5, everything stays for staff only. Commit.
 
-### Task 10: the list on a client's page (mockups 7, 11)
+### Task 13: the list on a client's page (mockups 7, 11)
 
 **Files:** create `app/api/tax-notices/route.ts`, `components/tax/TaxNotices.tsx`; modify the client's page.
 
@@ -315,13 +401,13 @@ unique on `[clientId, kind, number]`, index on `[clientId, day]`.
   Notifications. Asks for `tax.view`. Another company's client: 404.
 - [ ] "Its file isn't on the server yet" under a letter with no file. A kind
   whose last read failed says so, with the date of what's shown.
-- [ ] Browser check. Commit, open PR 3.
+- [ ] Browser check. Commit, open PR 4.
 
 ---
 
-## PR 4: the client's portal and its settings
+## PR 5: the client's portal and its settings
 
-### Task 11: show, hide, and what's automatic
+### Task 14: show, hide, and what's automatic
 
 **Files:** create `lib/tax-notice-settings.ts` and its test,
 `app/api/tax-notices/[id]/route.ts`; modify the receive service, the schema,
@@ -343,7 +429,7 @@ unique on `[clientId, kind, number]`, index on `[clientId, day]`.
   deletes the client's notification that names that line. Pressing Show
   twice notifies once. Commit.
 
-### Task 12: the portal tab and the Notifications tab (mockups 5, 6, 8, 10, 12 to 16)
+### Task 15: the portal tab and the Notifications tab (mockups 5, 6, 8, 10, 12 to 16)
 
 **Files:** create `app/(portal)/portal/tax-authority/page.tsx`,
 `components/portal/PortalTaxNotices.tsx`, `components/tax-server/TaxNoticeSettingsCard.tsx`,
@@ -359,57 +445,4 @@ unique on `[clientId, kind, number]`, index on `[clientId, day]`.
   the package has the client portal. With an owner, other Admins see it
   locked: "The company's owner changes these: …", naming every owner.
 - [ ] Browser check of every mockup, the staff preview included. Commit,
-  open PR 4.
-
----
-
-## PR 5: the program (m7mdesadek/SadekSapExtractor)
-
-Needs the owner's word before anything is pushed there.
-
-### Task 13: what it reads can be trusted
-
-**Files:** modify `agent/portal.py`, `agent/collect.py`, `tests/test_agent.py`.
-
-- [ ] `payment_claims()`: a 200 answer whose `data` isn't a list, or has no
-  `items`, raises, so the section is failed and not empty. Test with the
-  stand-in portal: `{}` fails; `{"data": {"items": []}}` gives no claims.
-- [ ] Bell notifications: where two on one list have one number and
-  different texts, all of that list's numbers are made from title, text and
-  date. Commit.
-
-### Task 14: pairing and sending
-
-**Files:** create `agent/nizmo.py`, `tests/test_nizmo.py`; modify
-`agent/__main__.py`, `agent/gui.py`, `config.example.yaml`, `README.md`;
-delete `agent/uploaders.py`.
-
-**Produces:** `pair(url, code) -> str`,
-`client_payload(company, out, store, run_id, read_on) -> dict`,
-`send_run(cfg, store, companies, results, failures, run_id) -> dict`;
-the command `python -m agent nizmo pair` and a "Connect to Nizmo" button.
-
-- [ ] The token is kept in Windows Credential Manager through `keyring`, as
-  the passwords are, never in a file or the log.
-- [ ] Payload tests: claims come from this run's `out["claims"]`, not the
-  store, which keeps an old due date when only the date changed; what
-  remains is المبلغ المستحق, what's paid is قيمة المطالبة less it;
-  تاريخ انتهاء المطالبة is sent as `dueDate`; "-" is sent as null;
-  no password, file path or PDF is in it.
-- [ ] Letters, alerts and bell come from the store. A section
-  `section_status` says failed is sent with `ok: false`. One switched off in
-  the config is left out. Every date is sent as `YYYY-MM-DD`, or null where
-  it can't be read.
-- [ ] Sent once the browser is closed, one client at a time, then the run's
-  end. A 5xx, 429 or lost connection is tried 3 times. A 401 stops and says
-  to pair again. A failure to send never fails the run: the next one sends
-  whole lists again.
-- [ ] Commit, open PR 5 for the owner's partner to review.
-
-### Task 15: the first real run
-
-- [ ] With the owner, on one client: compare the claims, one claim's last
-  day to pay, and the letters with the portal.
-- [ ] Look at the bell notifications' numbers and the alerts' field names
-  (`TAX_SERVER_PLAN.md` §10), with nothing copied into a repository.
-- [ ] Then every client, then switch the company to Office server for good.
+  open PR 5.
