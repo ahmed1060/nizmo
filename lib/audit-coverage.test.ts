@@ -78,6 +78,7 @@ const NO_ENTRY: Record<string, string> = {
     // Worked out from what was decided elsewhere, with its entry there.
     "SalaryService.ensureRecordExists": "A month's salary record, opened at the salary in force.",
     "SalaryService.ensureRecordsThrough": "The same, for the months up to one.",
+    "RoleService.forToken": "Reads what a person may do now. Only a company with no role at all, from before they were kept, gets its built-in ones on the way.",
     "SalaryHistoryService.recordFromChoice": "Nothing calls it.",
     "release.service:recordRelease": "Which version is live, for What's new.",
 }
