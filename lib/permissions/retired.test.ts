@@ -45,8 +45,9 @@ describe("the catalogue", () => {
 
     it("retires each one's code, never to be handed out again", () => {
         // The nine, and since, asking for a role (10) and answering access
-        // reviews (95), retired with their features (LATER_CHANGES_PLAN.md §7.59).
-        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual([...Object.values(OLD), 10, 95].sort((a, b) => a - b))
+        // reviews (95), retired with their features (LATER_CHANGES_PLAN.md §7.59),
+        // and resetting points (14, §7.72).
+        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual([...Object.values(OLD), 10, 95, 14].sort((a, b) => a - b))
         const codes = ALL_PERMISSIONS.map(p => PERMISSIONS[p].code)
         expect(codes.filter(c => RETIRED_CODES.includes(c))).toEqual([])
     })
@@ -58,7 +59,7 @@ describe("the catalogue", () => {
 
     it("stays at its version: every session since each split holds the parts, never the old ones", () => {
         // Raised since, for employees.edit_contract_start (PR 425), employees.set_owner (PR 426), employees.review_access (PR 439), locations.delete (PR 450), salary_advances.approve (PR 452), salary_advances.manage (PR 454), tasks.rate and obligations.rate (LATER_CHANGES_PLAN.md §7.6), expenses.add_own, expenses.approve and expenses.pay (§7.25), obligations.move (§7.33, 33c-1), obligations.extend (§7.34, 34a-1), tasks.extend (§7.34, 34a-2), client_expenses.record and client_expenses.approve (§7.46), task_requests.create and task_requests.approve (§7.50), and costs.delete_waiting (§7.66), permissions of their own.
-        expect(CATALOGUE_VERSION).toBe(36)
+        expect(CATALOGUE_VERSION).toBe(37)
     })
 
     it("seeds no built-in role with one", () => {
