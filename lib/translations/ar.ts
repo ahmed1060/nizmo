@@ -4510,7 +4510,7 @@ export const ar = {
         company_reports_email_about: "هذا ملخص أسبوع {period}.",
         company_reports_email_nothing: "لا يوجد ما يحتاج إلى إجراء هذا الأسبوع.",
         company_reports_email_open: "فتح تقرير الأسبوع",
-        company_reports_email_foot: "الأرقام كما كانت وقت الإرسال. لإيقاف هذه الرسالة، افتح ملفك الشخصي في Nizmo.",
+        company_reports_email_foot: "الأرقام كما كانت وقت الإرسال. يمكن إيقاف هذه الرسالة من ملفك الشخصي في Nizmo.",
         // تقرير الشهر، وتصفية القوائم بوقت الاكتمال أو الاعتماد (PR 5).
         company_reports_week: "الأسبوع",
         company_reports_month: "الشهر",
