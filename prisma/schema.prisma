@@ -327,6 +327,9 @@ model Company {
   taxUpdateEmails      Boolean                   @default(false)
   /// Whether the company requires two-factor for everyone in its client portal.
   clientMfaRequired    Boolean                   @default(false)
+  /// Whether its people's and its clients' notices also reach the devices
+  /// they turn them on for (LATER_CHANGES_PLAN.md §7.76): off to start.
+  deviceNoticesOn      Boolean                   @default(false)
   /// The letters before the number in a username Nizmo makes up for this
   /// company's people (ds0, ds1…), in lower case; no other company has them
   /// (lib/username.ts). Null for a company added before codes whose people's
@@ -542,6 +545,8 @@ model SuperAdmin {
   notifications       Notification[]
   obligationComments  ObligationComment[]
   trustedDevices      TrustedDevice[]
+  noticeDevices       NoticeDevice[]
+  noticeChoice        NoticeChoice?
   verificationCodes   VerificationCode[]
   createdNotes        ClientRecord[]      @relation("SuperAdminCreatedNotes")
 }
@@ -619,6 +624,8 @@ model User {
   teamMembers                User[]                  @relation("TeamMembers")
   auditLogs                  AuditLog[]
   trustedDevices             TrustedDevice[]
+  noticeDevices              NoticeDevice[]
+  noticeChoice               NoticeChoice?
   verificationCodes          VerificationCode[]
   createdRecords             ClientRecord[]          @relation("CreatedNotes")
   editedRecords              ClientRecord[]          @relation("EditedNotes")
@@ -911,6 +918,56 @@ model Notification {
   @@index([userId, read])
   @@index([superAdminId])
   @@index([superAdminId, read])
+}
+
+/// A browser somebody turned notifications on in, so the bell's notices reach
+/// it with the site closed (LATER_CHANGES_PLAN.md §7.76). Exactly one owner,
+/// by a CHECK constraint, as a notification's recipient is. It stops with the
+/// session it was turned on from: `sid` and `sessionVersion` are that one's
+/// (lib/session-kept.ts).
+model NoticeDevice {
+  id              String         @id @default(uuid())
+  userId          String?
+  superAdminId    String?
+  clientAccountId String?
+  /// The address its browser's push service gave it, and the two keys only
+  /// that browser can open a message with.
+  endpoint        String         @unique
+  p256dh          String
+  auth            String
+  /// "Chrome on Android", for the list of a person's devices.
+  label           String?
+  sid             String
+  sessionVersion  Int
+  createdAt       DateTime       @default(now())
+  /// When Nizmo was last opened there: 30 days without it, and it's dropped,
+  /// as the sign-in itself has ended.
+  lastUsedAt      DateTime       @default(now())
+  user            User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  superAdmin      SuperAdmin?    @relation(fields: [superAdminId], references: [id], onDelete: Cascade)
+  clientAccount   ClientAccount? @relation(fields: [clientAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([superAdminId])
+  @@index([clientAccountId])
+}
+
+/// What somebody chose for all their devices; no row is the defaults
+/// (DEFAULT_CHOICES, lib/device-timing.ts). A client's people have none:
+/// theirs is on or off, for each device.
+model NoticeChoice {
+  id           String      @id @default(uuid())
+  userId       String?     @unique
+  superAdminId String?     @unique
+  /// The kinds turned off (DEVICE_KINDS, lib/device-notice.ts).
+  kindsOff     String[]    @default([])
+  quietOn      Boolean     @default(true)
+  /// Minutes from midnight, in the company's time zone: 10 PM to 8 AM.
+  quietFrom    Int         @default(1320)
+  quietTo      Int         @default(480)
+  updatedAt    DateTime    @updatedAt
+  user         User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  superAdmin   SuperAdmin? @relation(fields: [superAdminId], references: [id], onDelete: Cascade)
 }
 
 enum FaceSystemState {
@@ -3940,6 +3997,7 @@ model ClientAccount {
   /// Encrypted with the same application key as staff authenticator secrets.
   mfaSecret      String?
   trustedDevices TrustedDevice[]
+  noticeDevices  NoticeDevice[]
   emailNotifications Boolean @default(true)
   notifications Notification[]
   documentReminderEmails DocumentReminderEmail[]

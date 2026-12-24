@@ -5453,6 +5453,64 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.76 Notifications on people's devices (Under way, #607 built on 24 December)
+
+Asked for by the owner on a call on 24 December: what the bell says should
+also reach a phone or a computer with the site closed, through the browser's
+own notifications. The check-in app already gets pushes about a person's own
+attendance; this uses the same outbox for the rest, on any browser.
+
+**Decided, on the call of 24 December:**
+
+| Point | The owner's answer |
+|---|---|
+| What reaches a device | What asks something of the person, or answers what they asked for, grouped. The rest stays in the bell |
+| Quiet hours | 10 PM to 8 AM in the company's time zone. Each person can change or turn off their own. What gathers goes at 8 |
+| The lock screen | No names, amounts or titles |
+| Clients in the portal | In the same run of work, with no wait for a trial by staff. No client has an account yet, so a trial with a real client waits for the first one |
+
+**How it works:**
+
+- **Kinds a person can turn off:** assigned work, waiting for a decision,
+  answers to requests, attendance, company reports (owners), and running the
+  system. A client's people turn a device on or off instead.
+- **Grouping:** the first of a kind goes within about five minutes, on the
+  job that already runs. The ones after it in the same hour go as one.
+- **Not held for quiet hours:** the reminder to check in, and a client
+  account's security.
+- **Never twice:** a notice has one way out. One about a person's own
+  attendance goes to the check-in app where their phone is registered there,
+  and to their browsers otherwise. Read in the bell first, it isn't sent.
+- **Never late:** half an hour after it was due, it stays in the bell alone.
+- **A device stops** on signing out, when its session is ended, for a
+  suspended or deleted account, a locked company or maintenance, when its
+  browser gives it up, and after 30 days without opening Nizmo.
+- **A company's switch**, off to start, covers its people and its clients.
+- **Sent only to** the push services of Google, Apple, Microsoft and Mozilla,
+  encrypted for that browser. Needs two keys in Vercel's settings; without
+  them nothing is sent.
+- **iPhone** allows it only for a site on the home screen (§7.75), with the
+  one manifest.
+- **The company reports** (§7.73) send theirs through this, as a kind of its
+  own.
+
+| PR | What | Database | Status |
+|---|---|---|---|
+| 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | #607, built (24 December) |
+| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | |
+| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
+| 4 | The same for clients, in the portal | None | |
+
+**Built, PR 1:**
+
+- `lib/device-notice.ts` decides for every notice in the translations: a kind
+  and a lock screen text, the bell alone, or not a notice. A new one doesn't
+  compile until it's decided.
+- `lib/device-timing.ts` says which of a person's notices go now, and which
+  go together.
+- `NoticeDevice` is a browser somebody turned it on in, `NoticeChoice` what a
+  person chose, and `Company.deviceNoticesOn` the switch.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6937,3 +6995,7 @@ No migration: the decision's column was there.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-24:** §7.76 decided and begun: notifications on people's devices.
+  Its PR 1 built (#607): the tables, the company's switch, which notices
+  reach a device, their lock screen texts, and when each goes. One migration,
+  additions only, which needs the owner's own yes.
