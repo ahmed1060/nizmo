@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-24",
+        prs: [601],
+        en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
+        ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
         on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",
