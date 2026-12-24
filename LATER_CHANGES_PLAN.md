@@ -5501,7 +5501,14 @@ they noticed that it opens at the storage's own address.
    pixels. Measured on seven phone photos of 1.9 to 4.3 MB: 387 to 865 KB
    each, in under half a second. The check-in app needs a new build for the
    button on Android; until then it opens the phone's files. No migration.
-4. **Scanned PDFs made smaller.**
+4. **Scanned PDFs made smaller (#621)**, in the same places and the same way
+   (`lib/smaller-pdf.ts`, with `pdf-lib`, loaded once a PDF is picked). Only
+   the photos its pages are made of change: 2000 pixels on the longer side of
+   an A4 page, more for a larger page, JPEG at 0.75. A signed or locked PDF, a
+   printer's colours, and one that would save less than a tenth go as they
+   are, and the result is opened and its pages compared before it's sent.
+   Measured on made-up scans: 0.5 to 3 MB came to 190 to 650 KB. What it saves
+   on real ones isn't measured. No migration.
 5. **The files already stored**, tried first without changing any.
 
 **Outside the code:** once PR 1 is live, the bucket is made private. That waits
@@ -7000,3 +7007,5 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
 - **2026-12-24:** §7.77's PR 3 built (#620): photos made smaller in the browser
   before they're uploaded, and Take a photo on phones and tablets. No
   migration.
+- **2026-12-24:** §7.77's PR 4 built (#621): scanned PDFs made smaller in the
+  browser before they're uploaded. No migration.
