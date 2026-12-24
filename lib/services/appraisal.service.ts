@@ -5,7 +5,7 @@ import { OPENING_PERIOD, periodRange } from "@/lib/appraisal-period"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { notOwnerNow } from "@/lib/owners"
 
-import { workCompletedIn } from "./rating.service"
+import { workCompletedIn } from "@/lib/completed-work"
 
 type AppraisalPerson = { id: string; companyId: string | null; teamLeaderId: string | null }
 const personName = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } as const

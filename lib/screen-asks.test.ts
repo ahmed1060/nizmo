@@ -501,7 +501,8 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             // The company reports (LATER_CHANGES_PLAN.md §7.73): the page gives their button only to whoever they go to, and the route asks the same.
             "GET /api/company-reports/week": ANYONE,
-            // That they opened it, which clears their own red dot.
+            "GET /api/company-reports/month": ANYONE,
+            // That they opened one, which clears their own red dot.
             "POST /api/company-reports/opened": ANYONE,
         },
     },

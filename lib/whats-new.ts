@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-24",
+        en: "Tasks and Obligations can be filtered by when they were completed: this month, last month, this year or last year. The Expenses and Client expenses tabs can be filtered the same way by when an expense was approved.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب وقت اكتمالها: هذا الشهر أو الشهر الماضي أو هذا العام أو العام الماضي. ويمكن كذلك تصفية تبويبي المصروفات ومصروفات العملاء حسب وقت اعتماد المصروف.",
+    },
+    {
+        on: "2026-12-24",
         en: "The dashboard shows your own work first: what's overdue on you, then My work this week, your tasks and obligations together, nearest first. Whoever leads a team has theirs too, under the team's. Your day off credit has your latest request under it.",
         ar: "أصبحت لوحة التحكم تعرض عملك أولاً: المتأخر عليك، ثم «عملي هذا الأسبوع» وفيه مهامك والتزاماتك معًا، الأقرب موعدًا أولاً. ولمن يقود فريقًا عمله هو أيضًا بعد عمل الفريق. وتحت رصيد إجازاتك آخر طلب لك.",
     },

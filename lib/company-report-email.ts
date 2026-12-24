@@ -1,4 +1,6 @@
-import { rangeText } from "./calendar-text"
+import { monthOf } from "./calendar-keys"
+import { monthTitle, rangeText } from "./calendar-text"
+import type { MonthReport } from "./company-report-month"
 import type { WeekReport } from "./company-report-week"
 import { companyNameIn, type CompanyNames } from "./company-name"
 import { DECISION_LABELS } from "./decisions"
@@ -8,26 +10,28 @@ import { countOf } from "./plural"
 import type { Locale, TranslationKey } from "./translations"
 
 /**
- * The week's report as an email (LATER_CHANGES_PLAN.md §7.73, PR 4; DESIGN.md
- * §5.5, The company report's email): lighter than the dialog, only how many
- * of each there are, each a link to its list, and last week's top three. No
- * amounts, no client's or record's name, and nobody late is named. In the
+ * The week's report and the month's as emails (LATER_CHANGES_PLAN.md §7.73,
+ * PR 4 and PR 5; DESIGN.md §5.5, The company report's email): lighter than the
+ * dialog, only how many of each there are, each a link to its list, and the
+ * top three. No amounts, no comparison, no client's or record's name, and nobody late is named. In the
  * language its reader's account keeps. No database and no sending here:
  * lib/services/company-report-send.service.ts gathers it and sends it.
  */
 
-export type ReportEmailFacts = {
+/** Who an email is to, and what it's written with. */
+type Letter = {
     language: Locale
     /** The words in that language. */
     t: (key: TranslationKey) => string
     person: PersonNames
     company: CompanyNames
-    report: WeekReport
     /** Nizmo's own address, with no slash at its end. */
     origin: string
     /** The default brand colour the Super Admin set, or none for Nizmo's own. */
     brand: string | null
 }
+export type ReportEmailFacts = Letter & { report: WeekReport }
+export type MonthEmailFacts = Letter & { report: MonthReport }
 
 type Line = { label: string; value: string; href: string | null; name?: boolean }
 type Part = { title: string; beside?: string; lines: Line[] }
@@ -39,10 +43,25 @@ const NAMES: Kinds = { names: new Set(["name"]) }
 /** Whether the report has any part for its reader; with none there's nothing to send, and no button on Home. */
 export const saysSomething = ({ decisions, overdue, records, top }: WeekReport) => !!(decisions || overdue || records || top)
 
-export function companyReportEmail({ language, t, person, company, report, origin, brand }: ReportEmailFacts): WrittenEmail {
+export const monthSaysSomething = ({ work, expenses, records, top, waiting }: MonthReport) => !!(work || expenses || records || top || waiting !== null)
+
+/** A number and a share in the email's own digits. */
+function digitsOf(language: Locale) {
     const digits = language === "ar" ? "ar-EG" : "en-GB"
-    const num = (n: number) => n.toLocaleString(digits)
-    const percent = (part: number, whole: number) => new Intl.NumberFormat(digits, { style: "percent" }).format(whole > 0 ? part / whole : 0)
+    return {
+        num: (n: number) => n.toLocaleString(digits),
+        percent: (part: number, whole: number) => new Intl.NumberFormat(digits, { style: "percent" }).format(whole > 0 ? part / whole : 0),
+    }
+}
+
+/** A report's top three, by name. */
+const topLines = (top: WeekReport["top"], language: Locale): Line[] => (top?.people ?? []).map(one => ({
+    label: oneLine(personName(one.name, language)), value: digitsOf(language).percent(one.points, one.count * 10), href: one.href, name: true,
+}))
+
+export function companyReportEmail({ report, ...letter }: ReportEmailFacts): WrittenEmail {
+    const { language, t } = letter
+    const { num } = digitsOf(language)
     const { decisions, overdue, records, top, period } = report
 
     const waiting = (decisions ?? []).reduce((sum, queue) => sum + queue.count, 0)
@@ -78,15 +97,66 @@ export function companyReportEmail({ language, t, person, company, report, origi
         },
         {
             title: t("company_reports_top"),
-            lines: (top?.people ?? []).map(one => ({ label: oneLine(personName(one.name, language)), value: percent(one.points, one.count * 10), href: one.href, name: true })),
+            lines: topLines(top, language),
         },
-    ].filter(part => part.lines.length > 0)
+    ]
 
+    return written(letter, {
+        subject, parts,
+        about: t("company_reports_email_about").replace("{period}", rangeText(period.from, period.to, language, { from: "{date}", until: "{date}" }) ?? ""),
+        nothing: waiting || late || expiring ? null : t("company_reports_email_nothing"),
+        open: { path: "/dashboard?report=week", label: t("company_reports_email_open") },
+    })
+}
+
+export function monthReportEmail({ report, ...letter }: MonthEmailFacts): WrittenEmail {
+    const { language, t } = letter
+    const { num, percent } = digitsOf(language)
+    const { work, expenses, records, top, waiting, period } = report
+    const month = monthTitle(monthOf(period.from), language)
+
+    const line = (label: string, of: { count: number; href: string }): Line => ({ label, value: num(of.count), href: of.href })
+    const done = (work?.tasks?.count ?? 0) + (work?.obligations?.count ?? 0)
+    const subject = t(done ? "company_reports_email_month_subject" : "company_reports_email_month_subject_none")
+        .replace("{month}", month).replace("{done}", countOf(t, language, done, "completed"))
+    return written(letter, {
+        subject,
+        about: t("company_reports_email_month_about").replace("{month}", month),
+        nothing: null,
+        parts: [
+            {
+                title: t("company_reports_month_work"),
+                lines: [
+                    ...(work?.tasks ? [line(t("company_reports_tasks_completed"), work.tasks)] : []),
+                    ...(work?.obligations ? [line(t("company_reports_obligations_completed"), work.obligations)] : []),
+                    ...(work?.onTime ? [{ label: t("company_reports_on_time"), value: percent(work.onTime.done, work.onTime.of), href: null }] : []),
+                    ...(work?.lateTasks ? [line(t("company_reports_tasks_still_late"), work.lateTasks)] : []),
+                    ...(work?.lateObligations ? [line(t("company_reports_obligations_still_late"), work.lateObligations)] : []),
+                ],
+            },
+            {
+                title: t("company_reports_approved"),
+                lines: [
+                    ...(expenses?.staff ? [line(t("home_employee_expenses"), expenses.staff)] : []),
+                    ...(expenses?.clients ? [line(t("client_expenses_title"), expenses.clients)] : []),
+                ],
+            },
+            { title: t("home_client_records"), lines: records ? [line(t("company_reports_records_lapsed"), records)] : [] },
+            { title: t("company_reports_month_top"), lines: topLines(top, language) },
+            { title: t("company_reports_now"), lines: waiting ? [line(t("company_reports_waiting"), { count: waiting, href: "/dashboard?report=week" })] : [] },
+        ],
+        open: { path: "/dashboard?report=month", label: t("company_reports_email_month_open") },
+    })
+}
+
+type Content = { subject: string; about: string; nothing: string | null; parts: Part[]; open: { path: string; label: string } }
+
+/** The email a report's numbers go in, the same for both. A part with nothing in it isn't there. */
+function written({ language, t, person, company, origin, brand }: Letter, { subject, about, nothing, open, ...content }: Content): WrittenEmail {
+    const parts = content.parts.filter(part => part.lines.length > 0)
     const values = { name: oneLine(personName(person, language)) }
     const hello = t("company_reports_email_hello")
-    const about = t("company_reports_email_about").replace("{period}", rangeText(period.from, period.to, language, { from: "{date}", until: "{date}" }) ?? "")
-    const nothing = waiting || late || expiring ? null : t("company_reports_email_nothing")
-    const link = `${origin}/dashboard?report=week`
+    const link = origin + open.path
     const privacy = `${origin}/privacy`
     const foot = t("company_reports_email_foot")
 
@@ -96,7 +166,7 @@ export function companyReportEmail({ language, t, person, company, report, origi
         ...(nothing ? ["", nothing] : []),
         ...parts.flatMap(part => ["", part.beside ? `${part.title} (${part.beside})` : part.title, ...part.lines.map(l => `- ${l.label}: ${l.value}`)]),
         "",
-        `${t("company_reports_email_open")}: ${link}`,
+        `${open.label}: ${link}`,
         "",
         foot,
         `${t("privacy_policy")}: ${privacy}`,
@@ -120,7 +190,7 @@ export function companyReportEmail({ language, t, person, company, report, origi
             ...(nothing ? [p(escape(nothing))] : []),
             ...parts.map(part => `<p style="margin:0 0 4px;font-weight:600;">${escape(part.title)}${part.beside ? ` <span style="font-weight:400;font-size:13px;color:${MUTED};">${escape(part.beside)}</span>` : ""}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px;border-collapse:collapse;font-size:15px;line-height:1.5;">${part.lines.map(row).join("")}</table>`),
-            button(escape(link), t("company_reports_email_open"), colours),
+            button(escape(link), open.label, colours),
         ],
         sentBy: escape(foot),
         privacy: { href: privacy, label: t("privacy_policy") },

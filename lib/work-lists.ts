@@ -15,12 +15,15 @@ import { grantFor, type Actor } from "@/lib/permissions/can"
  *
  * Someone's own dashboard counts their own tasks, whatever else they may
  * see, so its links ask for their own (`mine`, review on PR 458).
+ *
+ * `completed` is the period its tasks were completed in (§7.73).
  */
-export function tasksListHref({ status, teamOnly, mine = false }: { status?: string; teamOnly: boolean; mine?: boolean }): string {
+export function tasksListHref({ status, teamOnly, mine = false, completed }: { status?: string; teamOnly: boolean; mine?: boolean; completed?: string }): string {
     const params = new URLSearchParams()
     if (mine) params.set('view', 'my')
     else if (teamOnly) params.set('view', 'team')
     if (status) params.set('status', status)
+    if (completed) params.set('completed', completed)
     const query = params.toString()
     return query ? `/dashboard/tasks?${query}` : '/dashboard/tasks'
 }
@@ -33,12 +36,13 @@ export function tasksListHref({ status, teamOnly, mine = false }: { status?: str
  * `mine` is one's own (§7.74): where the list opens, but for whoever sees the
  * company's, whose list has no tab for them and is narrowed to them instead.
  */
-export function obligationsListHref(viewer: Actor, status?: string, { mine = false }: { mine?: boolean } = {}): string {
+export function obligationsListHref(viewer: Actor, status?: string, { mine = false, completed }: { mine?: boolean; completed?: string } = {}): string {
     const scope = grantFor(viewer, "obligations.view")
     const params = new URLSearchParams()
     if (mine) { if (scope !== null && scope !== "TEAM" && viewer.id) params.set("employeeId", viewer.id) }
     else if (scope === "TEAM") params.set("view", "active")
     if (status) params.set("status", status)
+    if (completed) params.set("completed", completed)
     const query = params.toString()
     return query ? `/dashboard/obligations?${query}` : "/dashboard/obligations"
 }

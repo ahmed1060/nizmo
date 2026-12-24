@@ -912,9 +912,9 @@
   margin-inline-end: calc(-1 * var(--space-2));
 }
 
-/* The dot after the company reports' button's words: one not opened yet
-   (LATER_CHANGES_PLAN.md §7.73). */
-.ui-reports-new {
+/* The dot after a name with something in it not opened yet, such as the
+   company reports' button (LATER_CHANGES_PLAN.md §7.73). */
+.ui-new-dot {
   position: relative;
   flex: none;
   inline-size: 8px;
@@ -937,6 +937,9 @@
   margin: calc(-1 * var(--space-1));
   padding: var(--space-1);
   overflow-y: auto;
+}
+.ui-reports-pick {
+  margin-block-end: var(--space-4);
 }
 .ui-reports-period {
   display: block;

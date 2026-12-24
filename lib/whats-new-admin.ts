@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [616],
+        en: "Company reports have a monthly one, where companyReportsOn is on: last month's completed tasks and obligations, how much was on time, expenses approved, client records not renewed and the top performers, beside the month before (GET /api/company-reports/month). The same daily job emails it on the month's first work day, as an email of its own where the week's is due too. No migration and no new permission.",
+        ar: "أصبح ضمن تقارير الشركة تقرير شهري، حيث يكون companyReportsOn مشغَّلًا: ما اكتمل من مهام والتزامات في الشهر الماضي، ونسبة ما أُنجز في موعده، والمصروفات المعتمدة، وسجلات العملاء التي لم تُجدد، وأعلى أداء، مقارنةً بالشهر السابق (GET /api/company-reports/month). وترسله المهمة اليومية نفسها بالبريد في أول يوم عمل من الشهر، في رسالة مستقلة إذا حلّ معه تقرير الأسبوع. دون ترحيل أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [614],
         en: "Company reports go out by email: a new daily job at 05:00 UTC (GET /api/cron/company-reports, Company reports in System health) sends the week's report on a company's first work day after its days off, only where companyReportsOn is on. Each reader is sent it once, to a verified address, in their account's language, with numbers alone and links. One the mail server refused is tried again the next work day. It isn't sent for a company that's banned or out of its subscription, or during maintenance. Whoever gets the reports can turn the email off on their profile (companyReportEmails), and a red dot on Home's button shows until they open a new one. No migration of its own and no new permission.",
         ar: "تصل تقارير الشركة بالبريد: مهمة يومية جديدة الساعة ٠٥:٠٠ بتوقيت UTC (GET /api/cron/company-reports، وتظهر باسم «تقارير الشركة» في صحة النظام) ترسل تقرير الأسبوع في أول يوم عمل بعد إجازة الشركة، وفقط حيث يكون companyReportsOn مشغَّلًا. يصل التقرير مرة واحدة لكل مستلم، إلى بريد مؤكَّد وبلغة حسابه، بالأعداد والروابط فقط. وإذا رفضه خادم البريد، يُعاد إرساله في يوم العمل التالي. ولا يُرسل لشركة محظورة أو انتهى اشتراكها، ولا أثناء الصيانة. ويمكن لمن يستلم التقارير إيقاف البريد من ملفه الشخصي (companyReportEmails)، وتظهر نقطة حمراء على الزر في لوحة التحكم حتى يفتح التقرير الجديد. دون ترحيل خاص به أو صلاحية جديدة.",

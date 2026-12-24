@@ -12,6 +12,8 @@ import { useViewer } from '@/lib/useCan'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
+import { isFilterPeriod } from '@/lib/appraisal-period'
 import { useCompany } from '@/context/CompanyContext'
 import { countOf } from '@/lib/plural'
 import { dayLabel } from '@/lib/cash-advances'
@@ -49,8 +51,9 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     const [person, setPerson] = useAddressState<string>('person', '')
     // A saved cost name, its totals with it (the owner's choice on PR 460).
     const [costName, setCostName] = useAddressState<string>('costNameId', '')
+    const [approved, setApproved] = useAddressState<string>('approved', '', isFilterPeriod)
     const nameFilter = useNameFilter('COST_NAME', 'costNameId', costName)
-    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, q: search })
+    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, approved, q: search })
     const [adding, setAdding] = useState(false)
     // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
@@ -62,8 +65,8 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
 
     const rows = data?.rows ?? []
-    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0)
-    const reset = () => { clearSearch(); setStatus('all'); setPerson(''); setCostName(''); setPage(1) }
+    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0) + (approved ? 1 : 0)
+    const reset = () => { clearSearch(); setStatus('all'); setPerson(''); setCostName(''); setApproved(''); setPage(1) }
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
     const paid = latest(paying, rows)
@@ -145,6 +148,7 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
                                 ...EXPENSE_STATUSES.map(s => ({ value: s, label: t(STATUS_KEYS[s]) })),
                             ]} />
                         )}</Field>
+                        <PeriodSelect about={t('approved_when')} value={approved} onChange={period => { setApproved(period); setPage(1) }} />
                     </FilterBar>
 
                     {data && (

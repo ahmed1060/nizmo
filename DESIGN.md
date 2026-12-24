@@ -1303,8 +1303,9 @@ These are built once, in the building-blocks PR, and every page uses them
   they don't fit beside the title, they go under it.
 - **Company reports** (`LATER_CHANGES_PLAN.md` §7.73): the last button of
   Home's header, a chart, for the company's owners. It opens a dialog up to
-  860px wide with a Close button, its title over the week it's for. The title
-  stays while the report under it scrolls.
+  860px wide with a Close button, its title over the week or the month it's
+  for. The title stays while the report under it scrolls. A switch at its top
+  picks Week or Month.
   - On computers it's in two columns, what needs a decision beside overdue
     work, client records and last week's top performers; on phones one.
   - A part's title is `--text-lg`. Each number is a row: what it counts, a
@@ -1312,8 +1313,20 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
-  - An 8px dot in `--problem-text` after the button's words, "New report" to
-    a screen reader, says one has gone out that they haven't opened.
+  - The month's has its work and the expenses approved beside client records,
+    top performers and, under Now, how many items wait for a decision, which
+    opens the week's. The small line has the month before's, "month before:
+    41", where there's one to compare with.
+  - An 8px dot (`NewDot`) in `--problem-text` after the button's words, "New
+    report" to a screen reader, says one has gone out that they haven't
+    opened, and after Week or Month says which. The button opens the one not
+    opened yet, and the week's where both or neither are.
+- **A list filtered by when** (`components/filters/PeriodSelect.tsx`): one
+  select, each choice saying what it's about, "Completed: Last month": any
+  time, this month, last month, this year, last year. Two days that a company
+  report's link asks for are a choice of their own while they're picked. On
+  Tasks and Obligations by when they were completed, and on the Expenses and
+  Client expenses tabs by when they were approved.
 - **The company report's email** (`lib/company-report-email.ts`): the frame of
   an office's emails, with the company's initial and name at its top, and from
   Nizmo. Each part is its title over a row for each number, a hairline under
@@ -5294,3 +5307,4 @@ changed:
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
 - **2026-12-24:** The company report's email, and the dot on its button while one isn't opened (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
+- **2026-12-24:** The month's company report, a dot on a switch's option, and a select for when work was completed or an expense approved (§5.5, `LATER_CHANGES_PLAN.md` §7.73).

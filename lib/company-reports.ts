@@ -67,10 +67,7 @@ export function reportsDue(today: string, weekOn: (date: string) => readonly num
     const week = weekStart(today, weekOn)
     if (week && isDue(week, today, isDayOff)) due.push({ kind: "WEEKLY", period: { from: addDays(week, -7), to: addDays(week, -1) } })
     const month = `${today.slice(0, 7)}-01`
-    if (isDue(month, today, isDayOff)) {
-        const to = addDays(month, -1)
-        due.push({ kind: "MONTHLY", period: { from: `${to.slice(0, 7)}-01`, to } })
-    }
+    if (isDue(month, today, isDayOff)) due.push({ kind: "MONTHLY", period: lastMonth(today) })
     return due
 }
 
@@ -84,6 +81,12 @@ export function lastWeek(today: string, weekOn: (date: string) => readonly numbe
     for (let back = 0; back < 14 && !start; back++) start = weekStart(addDays(today, -back), weekOn)
     const week = start ?? today
     return { from: addDays(week, -7), to: addDays(week, -1) }
+}
+
+/** The month the monthly report is about, on any day: the one before. */
+export function lastMonth(today: string): ReportPeriod {
+    const to = addDays(`${today.slice(0, 7)}-01`, -1)
+    return { from: `${to.slice(0, 7)}-01`, to }
 }
 
 /** The fewest rated works for a place in the week's top three; a month's are `RANKED_FROM`. */

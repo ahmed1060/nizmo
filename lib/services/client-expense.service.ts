@@ -4,7 +4,7 @@ import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { mayApproveClientExpenses, mayRecordClientExpenses, type ClientExpenseCorrection, type ClientExpenseList, type ClientExpenseStatus, type ClientExpenseTotal } from "@/lib/client-expenses"
 import { dayRange } from "@/lib/day-range"
 import { calendarYear } from "@/lib/time"
-import { filterTimeZone } from "./filter-zone"
+import { filterTimeZone, periodIn } from "./filter-zone"
 import { amountOf, reasonOf, receiptNeeded } from "@/lib/expenses"
 import { assertStepUp } from "@/lib/step-up"
 import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
@@ -158,7 +158,7 @@ export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
 
-export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string; status?: ClientExpenseStatus; q?: string }): Promise<ClientExpenseList> {
+export async function listClientExpenses(actor: Viewer, input: { companyId: string; page: number; expenseId?: string; status?: ClientExpenseStatus; q?: string; approved?: string | null }): Promise<ClientExpenseList> {
     const { companyId } = input
     if (!ownsCompany(actor, companyId)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const records = mayRecordClientExpenses(actor)
@@ -193,9 +193,10 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         { client: { name: contains } }, { client: { nameAr: contains } },
         ...(["firstName", "lastName", "firstNameAr", "lastNameAr"] as const).map(field => ({ recordedBy: { [field]: contains } })),
     ] }] : []
+    const approvedAt = await periodIn(input.approved, companyId)
     // Joined with AND, so a status or a search never widens what the viewer's scope lets them see.
     const where: Prisma.ClientExpenseWhereInput = {
-        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : []), ...search],
+        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : []), ...(approvedAt ? [{ approvedAt }] : []), ...search],
     }
     const timeZone = await filterTimeZone(companyId)
     const yearStart = dayRange(`${calendarYear(new Date(), timeZone)}-01-01`, null, timeZone)!.gte!

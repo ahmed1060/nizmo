@@ -53,6 +53,19 @@ export async function overduePeople(viewer: Viewer, now = new Date()): Promise<n
 
 /** Which work that is, and the list that holds it; null for a kind the package leaves out. */
 function overdueWheres(viewer: Viewer, companyId: string | null | undefined, now: Date, mine = false) {
+    const { tasks, obligations } = workSeen(viewer, companyId, mine)
+    return {
+        tasks: tasks && { where: and(tasks.where, overdueWork(now)), href: tasks.href({ status: OVERDUE }) },
+        obligations: obligations && { where: and(obligations.where, overdueWork(now)), href: obligations.href({ status: OVERDUE }) },
+    }
+}
+
+/**
+ * The tasks and the obligations someone's lists hold, before any filter, and
+ * each list's address with one; null for a kind the package leaves out.
+ * Counted by these alone, a number is always how many its list has.
+ */
+export function workSeen(viewer: Viewer, companyId?: string | null, mine = false) {
     const company = viewer.role === "SUPER_ADMIN" ? companyId : viewer.companyId
     if (!company) return { tasks: null, obligations: null }
     const own = { assignees: { some: { id: viewer.id } } }
@@ -61,8 +74,7 @@ function overdueWheres(viewer: Viewer, companyId: string | null | undefined, now
         const where: Prisma.TaskWhereInput = { companyId: company }
         if (scope === null) and(where, own)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
-        and(where, overdueWork(now))
-        return { where, href: tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine }) }
+        return { where, href: (filters: { status?: string; completed?: string }) => tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine }) }
     }
     const obligations = () => {
         const scope = mine ? null : grantFor(viewer, "obligations.view")
@@ -70,8 +82,7 @@ function overdueWheres(viewer: Viewer, companyId: string | null | undefined, now
         if (scope === null) and(where, own)
         // The team's tab, which is their team's and not their own (§7.16).
         else if (scope === "TEAM") and(where, assignedToReportsWhere(viewer.id))
-        and(where, overdueWork(now))
-        return { where, href: obligationsListHref(viewer, OVERDUE, { mine }) }
+        return { where, href: ({ status, completed }: { status?: string; completed?: string }) => obligationsListHref(viewer, status, { mine, completed }) }
     }
     return {
         tasks: sessionHasModule({ user: viewer }, "TASKS") ? tasks() : null,

@@ -28,7 +28,7 @@ export type ExpensesData = ExpensePage & {
 }
 
 /** What the list is asked for: a page, and the filters, each asked of the server (Codex on PR 460). */
-export type ExpenseQuery = { page?: number; taskPage?: number; status?: string; person?: string; costName?: string; q?: string }
+export type ExpenseQuery = { page?: number; taskPage?: number; status?: string; person?: string; costName?: string; approved?: string; q?: string }
 
 /** What the list is asked with: the page's language, whose, the company in view, the page and each filter (PR 460). */
 export function expensesParams(locale: string, mine: boolean, companyId: string | null | undefined, query: ExpenseQuery): string {
@@ -40,6 +40,7 @@ export function expensesParams(locale: string, mine: boolean, companyId: string 
     if (query.status && query.status !== 'all') params.set('status', query.status)
     if (query.person) params.set('person', query.person)
     if (query.costName) params.set('costName', query.costName)
+    if (query.approved) params.set('approved', query.approved)
     if (query.q) params.set('q', query.q)
     return params.toString()
 }

@@ -8,7 +8,8 @@ import { ObligationService } from "@/lib/services/obligation.service"
 import { assignedToTeamWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
 import { parsePaging } from "@/lib/pagination"
-import { dayRangeIn } from "@/lib/services/filter-zone"
+import { dayRangeIn, periodIn } from "@/lib/services/filter-zone"
+import { obligationsCompletedIn } from "@/lib/completed-work"
 import { placeFilters } from "@/lib/place-filters"
 
 export const GET = withStandardHandler(async (req, session) => {
@@ -77,6 +78,8 @@ export const GET = withStandardHandler(async (req, session) => {
     // obligations has no company in the search, but they still have one.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, (session.user as any).companyId ?? whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
+    const completed = await periodIn(searchParams.get('completed'), (session.user as any).companyId ?? whereClause.companyId)
+    if (completed) and(whereClause, obligationsCompletedIn(completed))
 
     const { page, limit, skip } = parsePaging(searchParams, 10)
 
