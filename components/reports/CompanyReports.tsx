@@ -27,14 +27,13 @@ export default function CompanyReports({ isNew = false }: { isNew?: boolean }) {
     const { t } = useLanguage()
     const [open, setOpen] = useAddressState<'' | 'week'>('report', '', raw => raw === 'week')
     const [unread, setUnread] = useState(isNew)
-    const { data, error, isValidating, mutate } = useSWR<{ data: WeekReport }>(open ? '/api/company-reports/week' : null, fetcher, {
-        // Opened once it's there to read. One that isn't kept leaves the dot for the next visit.
-        onSuccess: () => {
-            if (!unread) return
-            setUnread(false)
-            void fetch('/api/company-reports/opened', { method: 'POST' }).catch(() => {})
-        },
-    })
+    /** Opened once it's there to read. One that isn't kept leaves the dot for the next visit. */
+    const read = () => {
+        if (!unread) return
+        setUnread(false)
+        void fetch('/api/company-reports/opened', { method: 'POST' }).catch(() => {})
+    }
+    const { data, error, isValidating, mutate } = useSWR<{ data: WeekReport }>(open ? '/api/company-reports/week' : null, fetcher, { onSuccess: read })
     const report = data?.data
     return (
         <>
