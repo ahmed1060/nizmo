@@ -5453,7 +5453,7 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, PR 1 built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 built on 24 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5496,7 +5496,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | An Overdue filter on Tasks and on Obligations | None | Built |
+| 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Not started |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
@@ -7000,5 +7000,5 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
 - **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
-  owners, decided with the owner part by part. Its PR 1 built: an Overdue
+  owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
   filter on Tasks and Obligations. No migration.
