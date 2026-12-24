@@ -4,6 +4,8 @@ import vm from "node:vm"
 import { deviceKindsFor } from "./device-kinds"
 import { bellAskedFor, openBell } from "./open-bell"
 
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
+
 /**
  * Notifications on devices in the browser (LATER_CHANGES_PLAN.md §7.76): who
  * can take them, what the site's service worker shows and opens, and the
@@ -118,7 +120,6 @@ describe("the kinds on somebody's settings", () => {
 })
 
 describe("the quiet hours", () => {
-    vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
     it("are on the hour, never ending as they start", async () => {
         const { hoursFor, timeOfDay } = await import("@/components/notifications/DeviceNoticeSettings")
         expect(hoursFor(1320, 480)).toHaveLength(23)
