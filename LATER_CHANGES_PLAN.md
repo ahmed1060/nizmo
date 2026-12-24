@@ -5453,6 +5453,27 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.75 Nizmo's icon on a phone's home screen (Under way, #606 built on 24 December)
+
+Asked for by the owner on a call on 24 December: adding the site to a phone's
+home screen gave a wrong icon, on iPhone and on Android. The site had only a
+favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
+
+**Built:**
+
+- **iPhone:** `app/apple-icon.png`, full bleed and with nothing see-through,
+  and the name Nizmo under it whichever page it's added from.
+- **Android:** `app/manifest.ts`, with the icon at 192 and 512 pixels, as it
+  is and in the version a launcher cuts to its own shape.
+- **The same icon as the check-in app's**, all drawn from `app/icon.svg` by
+  the app's own `npm run assets`.
+- **It opens full screen**, like an app, at the page each person is sent to
+  when they sign in. Device notifications on iPhone need this as well, so they
+  use this one manifest.
+
+An icon already on a phone stays as it was until it's removed and added again.
+No migration.
+
 ### 7.76 Notifications on people's devices (Under way, #607 built on 24 December)
 
 Asked for by the owner on a call on 24 December: what the bell says should
@@ -7009,6 +7030,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-24:** §7.75 asked for and built (#606): the icon and name on a
+  phone's home screen, on iPhone and Android. No migration.
 - **2026-12-24:** §7.76 decided and begun: notifications on people's devices.
   Its PR 1 built (#607): the tables, the company's switch, which notices
   reach a device, their lock screen texts, and when each goes. One migration,
