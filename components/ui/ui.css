@@ -38,6 +38,7 @@
 .ui-choice,
 .ui-check-target,
 .ui-date-trigger,
+.ui-period-button,
 .ui-calendar-day,
 .ui-swatch-option,
 .ui-icon-choice,
@@ -5986,6 +5987,133 @@ a.ui-donut-row:focus-visible {
   .ui-filterbar .ui-filterbar-filters .ui-date-trigger {
     width: 100%;
     max-width: none;
+  }
+}
+
+/* A list about a period (§5.3): the search and the period on the bar's first
+   line, with Reset at its end, and the filters on the next, shared across
+   it, so turning one on moves nothing. */
+.ui-filterbar-period .ui-filterbar-filters {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  order: 1;
+}
+.ui-filterbar-period .ui-period-picker {
+  flex: 0 0 280px;
+}
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters .ui-select,
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters .ui-searchselect-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+/* Narrower, five go three and two, and four two and two. */
+@media (min-width: 768px) and (max-width: 1180px) {
+  .ui-filterbar-period .ui-period-picker {
+    flex-basis: 250px;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+    flex-basis: 30%;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field:first-child:nth-last-child(4),
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field:first-child:nth-last-child(4) ~ .ui-field {
+    flex-basis: 40%;
+  }
+}
+/* On a phone the period is beside the Filters button, under the search. */
+@media (max-width: 767px) {
+  .ui-filterbar-period .ui-filterbar-search {
+    flex-basis: 100%;
+  }
+  .ui-filterbar-period .ui-period-picker {
+    flex: 1 1 0;
+  }
+  .ui-filterbar-period:not([data-open="true"]) .ui-filterbar-filters {
+    display: none;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+    flex: 0 0 auto;
+  }
+  .ui-filterbar-period .ui-filterbar-reset {
+    order: 2;
+  }
+}
+
+/* ── The period performance is over (§5.5, Employee appraisal) ── */
+/* A field's box, its button saying the period picked. */
+.ui-period-picker {
+  flex: none;
+  inline-size: 190px;
+}
+.ui-control.has-start-icon > .ui-period-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-end: 32px;
+  text-align: start;
+  cursor: pointer;
+}
+.ui-period-name {
+  flex: none;
+  color: var(--muted);
+}
+.ui-period-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-period-choice {
+  justify-content: space-between;
+}
+.ui-period-choice[aria-checked="true"] {
+  color: var(--brand-text);
+  font-weight: 500;
+}
+/* What's over the last period picked, until the next one's is in. */
+.ui-period-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ui-period-result > p {
+  margin: 0;
+}
+.ui-period-result[aria-busy="true"],
+.ui-appraisal[aria-busy="true"] {
+  opacity: 0.6;
+}
+@media (max-width: 767px) {
+  /* Two days need the room its name takes; it's still read out. */
+  .ui-period-picker[data-custom] .ui-period-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui-control.has-start-icon[data-custom] > .ui-period-button {
+    padding-inline-end: 28px;
+    font-size: var(--text-md);
+  }
+  /* Under the section's title, the two across the page. */
+  .ui-section-head:has(> .ui-period-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-section-head:has(> .ui-period-actions) > .ui-section-title {
+    flex: none;
+  }
+  .ui-period-actions {
+    justify-content: space-between;
+  }
+  .ui-period-actions > .ui-period-picker {
+    flex: 1 1 190px;
   }
 }
 

@@ -865,6 +865,13 @@ These are built once, in the building-blocks PR, and every page uses them
 - **On phones,** the filter bar becomes the search field plus a
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
+- **A list about a period,** as the Employees page is about performance over
+  one (§5.5, Employee appraisal), has the period in its filter bar, beside the
+  search, named for what it's the period of ("Performance: This month"), with
+  Reset filters at the end of that line. The selects are on the next line,
+  sharing its width, and on a narrower screen three and two. It isn't a
+  filter: it's neither counted nor reset, and on phones it stays beside the
+  Filters button.
 - **Which period a page is about,** such as the month on Payroll, is
   chosen in a panel straight under the page header:
   - a select for the month and one for the year, each with its visible
@@ -2785,20 +2792,39 @@ These are built once, in the building-blocks PR, and every page uses them
     in the company calendar month of completion. Unrated work contributes
     no appraisal score. Turning the setting off applies to later approvals.
 - **Employee appraisal** (`LATER_CHANGES_PLAN.md` §7.38): the company
-  switch starts off. When on, an Employees column shows all-time percentages,
+  switch starts off. When on, an Employees column shows percentages,
   with a thin bar and the number rated, and sorts across all pages. The
-  Performance card on profiles offers This month and All time, separates
-  tasks and obligations, and shows the recent ratings and any unrated work.
+  Performance card on profiles separates tasks and obligations, and shows
+  the recent ratings and any unrated work.
   A percentage is the rated points over 10 per rated item. Someone with no
-  ratings sees "Nothing finished yet." This month or All time is picked with
-  radio buttons, and points are counted in their right form ("1 point", «٣ نقاط»).
+  ratings in the period sees "No rated work in this period". Points are
+  counted in their right form ("1 point", «٣ نقاط»).
+  - **The period it's over** (§7.72) is picked on all three screens, with one
+    control: a field whose button says the period and opens a menu, the one
+    picked ticked. Custom period first, over a hairline, then Last month,
+    This month, Last year, This year and All time. Each opens on This month.
+    - Custom period opens the calendar from the same button, for the first
+      day and then the last. The button then says the days ("1–20 December"),
+      with their year only when it isn't all this one. Home has no custom one.
+    - It's kept in the page's address, and goes along to the Employees page
+      and to a person's page. While another loads, the last one's scores stay,
+      dimmed.
+    - On Home it's beside the section's link, under the title on a phone; on
+      the Performance card, at the end of its title; on the Employees page, in
+      the filter bar (§5.3).
+  - **The Employees page is the leaderboard.** Whoever sees performance finds
+    it sorted so, best first. Someone with at least 3 rated in the period has
+    their place in a round badge by their name, as on Home, among everyone the
+    viewer sees whatever is searched or filtered. Those with fewer come after,
+    with no place, and then those with none.
   - An employee can see their own profile score. Seeing other people's scores
     follows View employee appraisal at team or company scope. The migration
     takes the wider of Rate tasks and Rate obligations.
   - Home shows up to three people in scope with at least three ratings in the
-    company's current month, by percentage then count. A team's holder of
+    period, on the company's calendar, by percentage then count; with nobody
+    ranked in it, it says so, and another can be picked. A team's holder of
     View employee appraisal is ranked with their team (the owner, 10
-    December). This month's "not rated yet" counts work by the day it was
+    December). A period's "not rated yet" counts work by the day it was
     completed without a rating (§7.36). Owners stay out of
     ranking. Super Admin and owners can share a company leaderboard with
     employees when three people qualify. Profile links follow profile access.
@@ -5200,4 +5226,5 @@ changed:
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
+- **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).

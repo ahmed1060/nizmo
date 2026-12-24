@@ -588,6 +588,19 @@ describe("the selection bar", () => {
     })
 })
 
+describe("a list about a period (§5.3)", () => {
+    it("has it beside the search, before the Filters button, and never among what folds away", () => {
+        const html = render(h(ui.FilterBar, { search: "S", period: h("i", null, "P"), children: "F" }))
+        expect(html).toContain('class="ui-panel ui-filterbar ui-filterbar-period"')
+        expect(html).toMatch(/<div class="ui-filterbar-search">S<\/div><i>P<\/i><button/)
+        expect(html).toMatch(/class="ui-filterbar-filters">F<\/div>/)
+    })
+
+    it("and a bar with none is as it was", () => {
+        expect(render(h(ui.FilterBar, { search: "S", children: "F" }))).toContain('class="ui-panel ui-filterbar"')
+    })
+})
+
 describe("the row menu", () => {
     it("is a named button that says it opens a menu, and shows nothing until it's opened", () => {
         const html = render(h(ui.RowMenu, { label: "More actions for Sara Hassan", tooltip: "More actions", items: [

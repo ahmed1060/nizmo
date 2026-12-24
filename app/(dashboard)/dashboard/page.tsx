@@ -30,6 +30,8 @@ import { accountRefusal } from "@/lib/account-refusal"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
+import TopPerformers from "@/components/appraisal/TopPerformers"
+import { isNamedPeriod, OPENING_PERIOD, withPeriod } from "@/lib/appraisal-period"
 import { AppraisalService } from "@/lib/services/appraisal.service"
 import { personName } from "@/lib/names"
 import { RatingService } from "@/lib/services/rating.service"
@@ -43,7 +45,7 @@ export const dynamic = 'force-dynamic'
 /** Every task status, in the order a task moves through them. */
 const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
 
-export default async function DashboardPage(props: { searchParams: Promise<{ company?: string }> }) {
+export default async function DashboardPage(props: { searchParams: Promise<{ company?: string; period?: string }> }) {
     const session = await getServerSession(authOptions)
     const viewer = session?.user
     // A page can render after the session ends, even if the layout had a viewer.
@@ -196,26 +198,25 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ? [{ label: t('obligation_approvals'), value: num(count), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=PENDING_CONFIRMATION' : '/dashboard/obligations?status=PENDING_CONFIRMATION' }]
         : []
 
+    // Over the period picked, one of the named ones (§7.72): a custom one is the Employees page's.
+    const period = isNamedPeriod(searchParams.period) ? searchParams.period : OPENING_PERIOD
     const topPerformers = async (id: string | null | undefined) => {
-        const rows = id ? await AppraisalService.top(viewer, id) : []
-        if (!rows.length) return null
+        const rows = id ? await AppraisalService.top(viewer, id, period) : null
+        if (!rows) return null
         // As the approved mockup draws it (§7.38): each one's place, a way to everyone's scores, and what ranks them.
-        const allEmployees = can(viewer, 'employees.view')
-            ? <SectionLink href="/dashboard/employees?sort=performance_desc">{t('appraisal_all_employees')}</SectionLink>
-            : undefined
-        return <Section title={t('appraisal_top')} action={allEmployees}>
-            <Rows label={t('appraisal_top')}>
+        return <TopPerformers period={period} allEmployees={can(viewer, 'employees.view')}>
+            {rows.length > 0 ? <Rows label={t('appraisal_top')}>
                 {rows.map((row, i) => <Row key={row.id}
-                    href={row.link ? `/dashboard/employees/${row.id}?mode=view` : undefined}
+                    href={row.link ? withPeriod(`/dashboard/employees/${row.id}?mode=view`, period) : undefined}
                     title={<span className="ui-appraisal-ranked">
                         <span className="ui-appraisal-rank" aria-label={t('appraisal_rank').replace('{rank}', num(i + 1))}>{num(i + 1)}</span>
                         {personName(row.name, locale)}
                     </span>}
                     detail={t('appraisal_points_count').replace('{points}', countOf(t, locale, row.points, 'points')).replace('{count}', num(row.count))}
                     end={<strong>{percent(row.points, row.count * 10)}</strong>} />)}
-            </Rows>
+            </Rows> : <Panel><EmptyState icon={UsersIcon} title={t('appraisal_top_empty')} /></Panel>}
             <p className="ui-hint">{t('appraisal_top_note')}</p>
-        </Section>
+        </TopPerformers>
     }
 
     const currentMonth = new Date().getMonth() + 1

@@ -37,7 +37,6 @@ import { mistakeText } from '@/lib/new-employee-form'
 import { askedNameRefused, dayAfter, PROFILE_FIELDS, profileErrors, refusedField, salaryChanged, salaryMonths, type ProfileField } from '@/lib/profile-form'
 import { ownPasswordRefusal, resetRefusal } from '@/lib/profile-password'
 import AppraisalCard from '@/components/appraisal/AppraisalCard'
-import type { AppraisalProfile } from '@/lib/appraisal'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
 
@@ -143,7 +142,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // Since when they're an owner, 'YYYY-MM', and the dialog that changes it (LATER_CHANGES_PLAN.md §7.3, PR 426).
     const [ownerSince, setOwnerSince] = useState<string | null>(null)
     const [settingOwner, setSettingOwner] = useState(false)
-    const [appraisal, setAppraisal] = useState<{ userId: string; profile: AppraisalProfile } | null>(null)
     // Bumped after ending or reinstating a contract, so the profile reloads and
     // shows the new status (and the button its opposite action). The view has
     // no save that would otherwise bring it up to date.
@@ -212,7 +210,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         const fetchEmployee = async () => {
             if (!sessionUserId) return // Don't fetch if no session (avoids errors on signout)
             try {
-                const res = await fetchRetrying(`/api/users?id=${userId}&appraisal=1`, { cache: 'no-store' })
+                const res = await fetchRetrying(`/api/users?id=${userId}`, { cache: 'no-store' })
                 const result = await res.json()
                 if (!result.success) throw new Error(result.error || 'Failed to fetch employee')
                 const employee = result.data
@@ -266,7 +264,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 setContractStart(employee.contractStart ?? null)
                 setAccountMadeAt(employee.accountMadeAt ?? null)
                 setOwnerSince(employee.ownerSince ?? null)
-                setAppraisal(employee.appraisal ? { userId, profile: employee.appraisal } : null)
                 setAccountantFor(employee.accountantFor ?? null)
 
                 // Their own name change waiting, asked for by whose it is: the
@@ -716,7 +713,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     onChangeContractStart={() => setChangingStart(true)}
                     onSetOwner={() => setSettingOwner(true)}
                 />
-                {appraisal?.userId === userId && <AppraisalCard key={userId} profile={appraisal.profile} />}
+                <AppraisalCard key={userId} userId={userId} />
                 {/* What's taken from their pay, wherever their salary is shown
                     (LATER_CHANGES_PLAN.md §7.12, step 9b, PR 442). */}
                 {access.salary && <PersonDeductionsCard userId={userId} own={own} change={false} />}
@@ -824,7 +821,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     cancelHref={`/dashboard/employees/${userId}?mode=view`}
                 />
             </Card>
-            {appraisal?.userId === userId && <AppraisalCard key={userId} profile={appraisal.profile} />}
+            <AppraisalCard key={userId} userId={userId} />
             {/* What's taken from their pay, changed by whoever may change their
                 salary and saved on its own (§7.12, step 9b, PR 442). */}
             {access.salary && <PersonDeductionsCard userId={userId} own={own} change={access.changeSalary} />}
