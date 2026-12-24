@@ -17,7 +17,7 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
         on: "2026-12-24",
         prs: [621],
         en: "The photos a scanned PDF's pages are made of are made smaller in the browser before it's uploaded: 2,000 pixels on an A4 page's longer side, more for a larger page, JPEG at 75% quality. Its pages, text, links, forms and attached files stay. The original isn't kept. A signed or locked PDF, one in a printer's colours, and one that would save less than a tenth go as they are. The limit stays 4 MB. No migration and no new permission.",
-        ar: "تُصغَّر الصور التي تتكوّن منها صفحات ملف PDF الممسوح ضوئيًا في المتصفح قبل رفعه: ٢٠٠٠ بكسل للجانب الأطول من صفحة A4، وأكثر للصفحة الأكبر، بصيغة JPEG وجودة ٧٥٪. وتبقى الصفحات والنصوص والروابط والنماذج والملفات المضمّنة كما هي. ولا يُحتفظ بالأصل. أما الملف الموقّع أو المحمي أو المعدّ بألوان الطباعة أو الذي لن يقل حجمه بمقدار العُشر فيُرفع كما هو. ويبقى الحد ٤ ميجابايت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+        ar: "تُصغَّر الصور التي تتكوّن منها صفحات ملف PDF الممسوح ضوئيًا في المتصفح قبل رفعه: ٢٠٠٠ بكسل للجانب الأطول من الصفحة العادية، وأكثر للصفحة الأكبر، بصيغة JPEG وجودة ٧٥٪. وتبقى الصفحات والنصوص والروابط والنماذج والملفات المضمّنة كما هي. ولا يُحتفظ بالأصل. أما الملف الموقّع أو المحمي أو المعدّ بألوان الطباعة أو الذي لن يقل حجمه بمقدار العُشر فيُرفع كما هو. ويبقى الحد ٤ ميجابايت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
     },
     {
         on: "2026-12-24",
