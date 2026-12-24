@@ -5,7 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, ConfirmDialog, FilePicker, Photo } from '@/components/ui'
 import { PHOTO_ACCEPT, photoProblem, removePhoto, savePhoto } from '@/lib/profile-photo'
-import { pickMaxText, PROFILE_PHOTO_EDGE } from '@/lib/smaller-photo'
+import { pickMaxText, PROFILE_PHOTO_EDGE } from '@/lib/smaller-file'
 
 /**
  * A person's photo at the top of their profile (DESIGN.md §5.5, A person's

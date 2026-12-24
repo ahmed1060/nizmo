@@ -6,7 +6,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { fileSize } from '@/lib/record-files'
 import { FILE_KIND_KEYS, fileKind, shownFileName } from '@/lib/file-kind'
 import { cameraPhoto } from '@/lib/camera-photo'
-import { smallerPhoto } from '@/lib/smaller-photo'
+import { smallerFile } from '@/lib/smaller-file'
 import { FileLink } from './FileWindow'
 import { Icon } from './Icon'
 
@@ -61,7 +61,7 @@ export function FileChips({ label, children }: { label: string; children: ReactN
  * camera, `camera` being which: the one facing them for a person's own photo.
  *
  * Each photo starts being made smaller as it's picked, to `photoEdge`: the
- * form that uploads it asks `smallerPhoto` for the same one.
+ * form that uploads it asks `smallerFile` for the same one.
  */
 export function FilePicker({ label, hint, accept, onFiles, disabled = false, multiple = true, camera = 'environment', photoEdge }: {
     label: string
@@ -79,7 +79,7 @@ export function FilePicker({ label, hint, accept, onFiles, disabled = false, mul
     const [over, setOver] = useState(false)
     const takesPhotos = accept.split(',').includes('.jpg')
     const give = (files: File[]) => {
-        if (takesPhotos) for (const file of files) void smallerPhoto(file, photoEdge)
+        if (takesPhotos) for (const file of files) void smallerFile(file, photoEdge)
         onFiles(files)
     }
     return (

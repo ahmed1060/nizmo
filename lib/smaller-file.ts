@@ -4,7 +4,7 @@ import { fileKind } from '@/lib/file-kind'
  * Photos made smaller in the browser before they're uploaded
  * (LATER_CHANGES_PLAN.md §7.77, PR 3): a phone's photo of 2 to 4 MB comes to
  * some hundreds of KB with small print still readable. Every place that
- * uploads sends what `smallerPhoto` gives; the picker starts it as a file is
+ * uploads sends what `smallerFile` gives; the picker starts it as a file is
  * picked, so it's mostly done by the time the form is sent. It never stands
  * in the way of an upload: whatever goes wrong, the file goes as it is.
  */
@@ -129,7 +129,7 @@ let last: Promise<unknown> = Promise.resolve()
  * done once, however often it's asked for, and one at a time, since a phone's
  * photo takes some 50 MB of memory while it's drawn.
  */
-export function smallerPhoto(file: File, edge: number = PHOTO_EDGE): Promise<File> {
+export function smallerFile(file: File, edge: number = PHOTO_EDGE): Promise<File> {
     if (!canShrink(file) || file.size > PHOTO_PICK_MAX_BYTES) return Promise.resolve(file)
     const before = made.get(file)
     if (before) return before

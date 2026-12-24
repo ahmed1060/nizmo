@@ -14,7 +14,7 @@ import { clientName } from "@/lib/client-list"
 import { useBusyAction } from '@/lib/useBusyAction'
 import type { TranslationKey } from '@/lib/translations'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
-import { smallerPhoto } from '@/lib/smaller-photo'
+import { smallerFile } from '@/lib/smaller-file'
 
 const AMOUNT_ERRORS: Record<string, TranslationKey> = {
     EXPENSE_AMOUNT_NOT_NUMBER: 'expenses_err_not_number',
@@ -98,7 +98,7 @@ export default function ExpenseDialog({ open, editing, rule, today, people, view
         if (!file) return kept
         if (uploaded?.file === file) return uploaded.url
         const form = new FormData()
-        form.append('file', await smallerPhoto(file))
+        form.append('file', await smallerFile(file))
         form.append('folder', RECEIPTS_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form }).catch(() => null)
         const result = res?.ok ? await res.json().catch(() => null) : null

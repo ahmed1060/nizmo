@@ -9,7 +9,7 @@ import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, type RecordF
 import { discardUploads as discard } from './discard-uploads'
 import type { RecordItem } from './types'
 import { shownFileName } from '@/lib/file-kind'
-import { pickMaxBytes, pickMaxText, smallerPhoto } from '@/lib/smaller-photo'
+import { pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
 
 const KINDS = RECORD_FILE_ACCEPT.split(',')
 
@@ -60,7 +60,7 @@ export function useRenewalDocument(busy: boolean) {
 
     const upload = async (file: File): Promise<RecordFile> => {
         const form = new FormData()
-        const sent = await smallerPhoto(file)
+        const sent = await smallerFile(file)
         form.append('file', sent)
         form.append('folder', RECORD_FILES_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form })

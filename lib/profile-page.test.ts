@@ -199,7 +199,7 @@ describe("their photo", () => {
 describe("a photo picked", () => {
     it("is checked before it's sent, against what the upload route takes", async () => {
         const { photoProblem, PHOTO_ACCEPT } = await import("@/lib/profile-photo")
-        const { PHOTO_PICK_MAX_BYTES, UPLOAD_MAX_BYTES } = await import("@/lib/smaller-photo")
+        const { PHOTO_PICK_MAX_BYTES, UPLOAD_MAX_BYTES } = await import("@/lib/smaller-file")
         const route = readFileSync("app/api/upload/route.ts", "utf8")
         expect(route).toContain(`const MAX_SIZE = 4 * 1024 * 1024 // 4MB`)
         expect(UPLOAD_MAX_BYTES).toBe(4 * 1024 * 1024)

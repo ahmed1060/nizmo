@@ -39,7 +39,7 @@ import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { shownFileName } from '@/lib/file-kind'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
-import { pickMaxBytes, pickMaxText, smallerPhoto } from '@/lib/smaller-photo'
+import { pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
 /** Done with: nothing more is handed in, and an assignee who was deleted no longer matters. */
@@ -195,7 +195,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     continue
                 }
                 const formData = new FormData()
-                const sent = await smallerPhoto(file)
+                const sent = await smallerFile(file)
                 formData.append('file', sent)
                 try {
                     // Emergency saves need this on the upload step too, not

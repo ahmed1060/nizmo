@@ -5495,7 +5495,7 @@ they noticed that it opens at the storage's own address.
    from before has a number by its place. Files Nizmo sends may be framed by
    its own pages alone, for the browser's PDF viewer. No migration.
 3. **Photos made smaller (#620)** as they're picked, in every place that
-   uploads, and the camera button (`lib/smaller-photo.ts`). A photo goes as it
+   uploads, and the camera button (`lib/smaller-file.ts`). A photo goes as it
    is where that saves less than a tenth, it's under 300 KB, it's see-through
    or moving, or the browser can't read it. A person's own photo is made 800
    pixels. Measured on seven phone photos of 1.9 to 4.3 MB: 387 to 865 KB

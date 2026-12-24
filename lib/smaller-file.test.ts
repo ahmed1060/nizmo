@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { cameraPhoto } from "./camera-photo"
-import { drawnSize, moves, pickMaxBytes, pickMaxText, smallerPhoto, worthIt } from "./smaller-photo"
+import { drawnSize, moves, pickMaxBytes, pickMaxText, smallerFile, worthIt } from "./smaller-file"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -39,7 +39,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe("a photo to upload", () => {
     it("is drawn with its longer side at 2400, as a JPEG under its own name", async () => {
         const drawn = browser()
-        const sent = await smallerPhoto(file("فاتورة المورد.PNG", 3 * MB))
+        const sent = await smallerFile(file("فاتورة المورد.PNG", 3 * MB))
         expect(drawn).toEqual([{ width: 2400, height: 1800 }])
         expect([sent.name, sent.type, sent.size]).toEqual(["فاتورة المورد.jpg", "image/jpeg", 400 * KB])
     })
@@ -47,33 +47,33 @@ describe("a photo to upload", () => {
     it("is made once, however often it's asked for", async () => {
         const drawn = browser()
         const picked = file("a.jpg", 3 * MB)
-        expect(await smallerPhoto(picked)).toBe(await smallerPhoto(picked))
+        expect(await smallerFile(picked)).toBe(await smallerFile(picked))
         expect(drawn).toHaveLength(1)
     })
 
     it("is a person's own at 800", async () => {
         const drawn = browser()
-        await smallerPhoto(file("me.jpg", 3 * MB), 800)
+        await smallerFile(file("me.jpg", 3 * MB), 800)
         expect(drawn).toEqual([{ width: 800, height: 600 }])
     })
 
     it("goes as it is where that saves little, or it's small, see-through or another kind", async () => {
         browser({ bytes: 950 * KB })
         const near = file("a.jpg", 1000 * KB)
-        expect(await smallerPhoto(near)).toBe(near)
+        expect(await smallerFile(near)).toBe(near)
         browser({ bytes: 10 })
-        for (const same of [file("a.jpg", 200 * KB), file("a.gif", 2 * MB), file("a.pdf", 2 * MB), file("a.docx", 2 * MB)]) expect(await smallerPhoto(same), same.name).toBe(same)
+        for (const same of [file("a.jpg", 200 * KB), file("a.gif", 2 * MB), file("a.pdf", 2 * MB), file("a.docx", 2 * MB)]) expect(await smallerFile(same), same.name).toBe(same)
         browser({ through: true })
         const stamp = file("stamp.png", 2 * MB)
-        expect(await smallerPhoto(stamp)).toBe(stamp)
+        expect(await smallerFile(stamp)).toBe(stamp)
     })
 
     it("goes as it is where the browser can't read it, and the next is still made smaller", async () => {
         vi.stubGlobal("createImageBitmap", async () => { throw new Error("unreadable") })
         const broken = file("broken.jpg", 2 * MB)
-        expect(await smallerPhoto(broken)).toBe(broken)
+        expect(await smallerFile(broken)).toBe(broken)
         browser()
-        expect((await smallerPhoto(file("next.jpg", 2 * MB))).size).toBe(400 * KB)
+        expect((await smallerFile(file("next.jpg", 2 * MB))).size).toBe(400 * KB)
     })
 })
 
@@ -117,8 +117,8 @@ describe("every place that uploads", () => {
             const src = readFileSync(place, "utf8")
             const sent = src.match(/\.append\('file', .*/g) ?? []
             expect(sent.length, place).toBeGreaterThan(0)
-            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await smallerPhoto\(.+\)|sent)\)$/)
-            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toContain("const sent = await smallerPhoto(file)")
+            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await smallerFile\(.+\)|sent)\)$/)
+            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toContain("const sent = await smallerFile(file)")
         }
     })
 })

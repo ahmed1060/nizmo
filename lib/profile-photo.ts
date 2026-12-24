@@ -1,5 +1,5 @@
 import { apiErrorText } from '@/lib/api-error-text'
-import { pickMaxBytes, PROFILE_PHOTO_EDGE, smallerPhoto } from '@/lib/smaller-photo'
+import { pickMaxBytes, PROFILE_PHOTO_EDGE, smallerFile } from '@/lib/smaller-file'
 
 /**
  * A person's photo (DESIGN.md §5.5, A person's photo): what can be picked,
@@ -29,7 +29,7 @@ const json = { 'Content-Type': 'application/json' }
 export async function savePhoto(userId: string, file: File, fallback: string): Promise<{ url: string } | { error: string }> {
     try {
         const form = new FormData()
-        form.append('file', await smallerPhoto(file, PROFILE_PHOTO_EDGE))
+        form.append('file', await smallerFile(file, PROFILE_PHOTO_EDGE))
         form.append('folder', 'avatars')
         const uploaded = await fetch('/api/upload', { method: 'POST', body: form })
         const text = await uploaded.text()
