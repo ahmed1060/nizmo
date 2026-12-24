@@ -1,8 +1,7 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
-import { encodeGrants } from "./permissions/grants"
-import { withGrants } from "./permissions/test-actors"
+import { changedRole, withGrants } from "./permissions/test-actors"
 
 /**
  * Ratings on Home (LATER_CHANGES_PLAN.md §7.6; DESIGN.md §5.5): whoever may
@@ -93,7 +92,7 @@ describe("waiting for your rating", () => {
     })
 
     it("is there on someone's own dashboard too, for whoever may rate without the overview (review on PR 457)", async () => {
-        const rater = (grants: Record<string, string>) => ({ user: { id: "e9", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) } })
+        const rater = (grants: Record<string, string>) => ({ user: { id: "e9", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: changedRole("EMPLOYEE", { "dashboard.decisions": "TEAM", ...grants }) } })
         const obligationsOnly = await home(rater({ "obligations.view": "TEAM", "obligations.rate": "TEAM", "dayoff.request": "OWN" }))
         expect(obligationsOnly).not.toContain(en.admin_overview)
         expect(obligationsOnly).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING"))
@@ -139,7 +138,7 @@ describe("this month's ratings", () => {
 
     it("shows the month's points, from how many, and the last few, each opening its work", async () => {
         state.month = { year: 2026, month: 11, points: 14, count: 2, recent }
-        for (const session of [at("EMPLOYEE"), at("ADMIN")]) {
+        for (const session of [at("EMPLOYEE"), at("TEAM_LEADER")]) {
             const html = (await home(session)).replace(/&#x27;/g, "'")
             expect(html).toContain(section(en.rating_month_title))
             expect(html).toContain("November 2026")
@@ -148,6 +147,12 @@ describe("this month's ratings", () => {
             expect(html).toContain('href="/dashboard/obligations/o1"')
             expect(html).toContain("+8 points")
         }
+    })
+
+    it("isn't on an Admin's unless their Home is given it (the owner, 24 December), nor read", async () => {
+        state.month = { year: 2026, month: 11, points: 14, count: 2, recent }
+        expect(await home(at("ADMIN"))).not.toContain(section(en.rating_month_title))
+        expect(state.asked).not.toContain("monthFor")
     })
 
     it("isn't there for someone not rated this month, nor read for the Super Admin", async () => {

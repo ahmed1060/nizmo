@@ -63,11 +63,25 @@ describe("the role editor", () => {
         expect(html.match(/<select[^>]*name="baseRole"[^>]*>/)![0]).toContain('disabled=""')
     })
 
-    it("says why the built-in Admin can't be changed, and offers only Close", async () => {
-        const html = await editor({ role: role({ name: "Admin", baseRole: "ADMIN", builtIn: "ADMIN", locked: true, holders: 1 }) })
+    it("changes only what Home shows in the built-in Admin, and says so (LATER_CHANGES_PLAN.md §7.74)", async () => {
+        const grants = [{ permission: "tasks.view", scope: "COMPANY" }, { permission: "dashboard.overdue", scope: "COMPANY" }]
+        const html = await editor({ role: role({ name: "Admin", baseRole: "ADMIN", builtIn: "ADMIN", locked: true, holders: 1, grants }) })
         expect(html).toContain(`<p class="ui-dialog-note">${esc(en.roles_locked_hint)}</p>`)
-        expect(html).not.toContain(`>${en.save}</button>`)
-        expect(html).toMatch(new RegExp(`<div class="ui-dialog-actions"><button type="button" class="ui-btn ui-btn-secondary"[^>]*>${en.close}</button></div>`))
+        const box = (permission: string) => html.match(new RegExp(`<input[^>]*name="perm-${permission}"[^>]*>`))![0]
+        for (const permission of ["tasks.view", "tasks.create", "employees.view"]) expect(box(permission), permission).toContain('disabled=""')
+        for (const permission of ["dashboard.overdue", "dashboard.punch"]) expect(box(permission), permission).not.toContain('disabled=""')
+        // What would widen another permission isn't offered on it.
+        expect(html).not.toContain(`>${en.roles_add_needed.replace("{name}", en.perm_salary_view)}</button>`)
+        expect(html).toContain(`>${en.save}</button>`)
+    })
+
+    it("starts a new role with the sections of Home about oneself, and says so when a role has none", async () => {
+        const html = await editor({})
+        const box = (permission: string) => html.match(new RegExp(`<input[^>]*name="perm-${permission}"[^>]*>`))![0]
+        for (const permission of ["punch", "overdue", "my_week", "task_status", "leave", "ratings", "pay"]) expect(box(`dashboard.${permission}`), permission).toContain('checked=""')
+        for (const permission of ["decisions", "records", "attendance", "top_performers"]) expect(box(`dashboard.${permission}`), permission).not.toContain('checked=""')
+        expect(html).not.toContain(esc(en.roles_home_empty))
+        expect(await editor({ role: role({ grants: [{ permission: "tasks.view", scope: "TEAM" }] }) })).toContain(esc(en.roles_home_empty))
     })
 
     it("says what's wrong under the field on Save: a role needs a name, and a new pair of duties needs keeping on purpose", async () => {
@@ -122,6 +136,21 @@ describe("the permission matrix", () => {
         expect(html).toContain(`<option value="TEAM" selected="">${en.scope_TEAM}</option>`)
         // One scope only: said, not chosen.
         expect(html).toContain(`<span class="ui-perm-scope">${en.scope_COMPANY}</span>`)
+    })
+
+    it("greys a section of Home's scopes the role doesn't see as far as, says what they need, and adds it", async () => {
+        const html = await matrix({ grants: { "dashboard.overdue": "OWN", "tasks.view": "TEAM", "dashboard.pay": "OWN" } })
+        const row = (permission: string) => html.slice(html.indexOf(`name="perm-dashboard.${permission}"`)).split("</li>")[0]
+        // Seen for the team: the company's needs it for the company.
+        expect(row("overdue")).toContain(esc(en.roles_home_closed_company.replace("{scopes}", en.scope_COMPANY).replace("{name}", en.perm_tasks_view)))
+        expect(row("overdue")).toMatch(new RegExp(`<option value="COMPANY" disabled="">${en.scope_COMPANY}</option>`))
+        expect(row("overdue")).toMatch(new RegExp(`<option value="TEAM">${en.scope_TEAM}</option>`))
+        // Not seen at all: both, with a button that adds it.
+        expect(row("pay")).toContain(esc(en.roles_home_closed.replace("{scopes}", `${en.scope_TEAM} and ${en.scope_COMPANY}`).replace("{name}", en.perm_salary_view)))
+        expect(row("pay")).toContain(`>${en.roles_add_needed.replace("{name}", en.perm_salary_view)}</button>`)
+        // With no scope open, it can't be ticked yet.
+        expect(row("records").split(">")[0]).toContain('disabled=""')
+        expect(row("records")).toContain(esc(en.roles_needs_first.replace("{name}", en.perm_records_view)))
     })
 
     it("greys a permission outside the company's package and says why", async () => {

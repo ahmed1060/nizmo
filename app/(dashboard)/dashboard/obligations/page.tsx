@@ -50,7 +50,8 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
 
     // A Team Leader's two tabs, as Tasks has (LATER_CHANGES_PLAN.md §7.16,
     // PR 441): their own, which it opens on, or their team's. Anyone else's
-    // list has no tabs, so a `view` in the address changes nothing for them.
+    // list has no tabs, so a `view` in the address changes nothing for them,
+    // but for Home's number of a team's alone (below).
     let view: 'my' | 'active' = scope === 'TEAM' && searchParams.view === 'active' ? 'active' : 'my'
     // A notification opens the list with its obligation picked out: one of the
     // team's, not their own, is on the team's tab. A tab asked for is kept.
@@ -80,6 +81,9 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
         // My obligations, the team's on its own tab (§7.16, PR 441); one
         // shared with someone on the team is on both.
         if (scope === 'TEAM') and(whereClause, view === 'active' ? assignedToReportsWhere(userId) : { assignees: { some: { id: userId } } })
+        // The company's, opened from a number on Home that counted their
+        // team's alone (§7.74): those it counted. Narrowing only.
+        else if (searchParams.view === 'active') and(whereClause, assignedToReportsWhere(userId))
     }
 
     // Apply Filters from searchParams

@@ -24,7 +24,8 @@ import { modulesFrom } from "@/lib/modules"
 import { SCOPED_COMPANY_COOKIE, scopedCompanyId } from "@/lib/company-scope"
 import { CompanyService } from "@/lib/services/company.service"
 import { scopesToTeam, assignedToTeamWhere, teamMemberWhere, and } from '@/lib/team-scope'
-import { can, grantFor } from '@/lib/permissions/can'
+import { can } from '@/lib/permissions/can'
+import { homeScope, seenAt } from '@/lib/permissions/home'
 import { accountRefusal } from "@/lib/account-refusal"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
@@ -93,8 +94,21 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const tasks = has('TASKS')
     const pay = has('PAYROLL')
     const leave = has('DAY_OFF')
-    // A Team Leader's task numbers are their team's; their links say so.
-    const tasksTeamOnly = grantFor(viewer, 'tasks.view') === 'TEAM'
+    // Which sections their role's Home has, and how far each counts (§7.74):
+    // the company picks both for each role, and no role's name decides.
+    const shows = {
+        punch: homeScope(viewer, 'dashboard.punch'),
+        decisions: homeScope(viewer, 'dashboard.decisions'),
+        overdue: homeScope(viewer, 'dashboard.overdue'),
+        week: homeScope(viewer, 'dashboard.my_week'),
+        records: homeScope(viewer, 'dashboard.records'),
+        attendance: homeScope(viewer, 'dashboard.attendance'),
+        top: homeScope(viewer, 'dashboard.top_performers'),
+        status: homeScope(viewer, 'dashboard.task_status'),
+        leave: homeScope(viewer, 'dashboard.leave'),
+        ratings: homeScope(viewer, 'dashboard.ratings'),
+        pay: homeScope(viewer, 'dashboard.pay'),
+    }
 
     // Server-side localization
     // Awaited since Next 15: cookies(), headers() and draftMode() are async,
@@ -131,8 +145,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const badge = (status: string) => <StatusBadge tone={taskStatusTone(status)}>{statusWord(status)}</StatusBadge>
     // Tasks by status as a donut: every status, in the order a task moves
     // through them, each with its word, count and share, linking to those tasks.
-    // On someone's own dashboard (`mine`), each status opens their own tasks in it.
-    const byStatus = (counts: { status: string; _count: number }[], label: string, mine = false) => {
+    // Its rows open the tasks it counted: everyone's, a team's, or their own (`mine`).
+    const byStatus = (counts: { status: string; _count: number }[], label: string, { teamOnly = false, mine = false } = {}) => {
         const count = (status: string) => counts.find(c => c.status === status)?._count ?? 0
         const all = counts.reduce((acc, c) => acc + c._count, 0)
         return (
@@ -145,7 +159,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     count: num(count(status)),
                     share: percent(count(status), all),
                     tone: taskStatusTone(status),
-                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine }),
+                    href: tasksListHref({ status, teamOnly, mine }),
                 }))}
                 total={num(all)}
                 totalLabel={t('total_label')}
@@ -193,7 +207,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // the top bar, whose Home it then is (§7.74). With none picked, theirs is the system's.
     const superAdmin = userRole === 'SUPER_ADMIN'
     const recordCompanyId = superAdmin ? companyId ?? scopeId : viewer.companyId
-    const expiryCounts = viewer.id && (recordCompanyId || !superAdmin) && has('RECORDS') && can(viewer, 'records.view', { companyId: recordCompanyId })
+    const expiryCounts = shows.records && (recordCompanyId || !superAdmin) && has('RECORDS') && can(viewer, 'records.view', { companyId: recordCompanyId })
         ? await RecordService.expiryAlertCounts({ user: viewer }, recordCompanyId)
         : null
     const expiryLink = (state: 'soon' | 'expired') => {
@@ -214,7 +228,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // seeing others' tasks (review on PR 457). A queue with none waiting isn't
     // shown; with none in any, one line says so. Nothing for whoever decides nothing.
     const needsDecision = async (id?: string | null) => {
-        const queues = await waitingForDecision(viewer, id)
+        if (!shows.decisions) return null
+        const queues = await waitingForDecision(seenAt(viewer, shows.decisions), id)
         if (queues.length === 0) return null
         const waiting = queues.filter(q => q.count > 0)
         if (waiting.length === 0) return <LineCard title={t('home_needs_decision')} items={[{ key: 'none', content: t('home_needs_decision_none') }]} />
@@ -226,9 +241,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     }
 
     // What's overdue, how many and the longest overdue, tasks beside
-    // obligations (§7.74), or `mine` alone. A kind with none isn't shown; with neither, one line says so.
-    const overdueWorkOf = async (id: string | null | undefined, mine: boolean) => {
-        const { tasks: lateTasks, obligations: lateObligations } = await overdueFor(viewer, id, 3, new Date(), mine)
+    // obligations (§7.74), or one's own alone. A kind with none isn't shown; with neither, one line says so.
+    const overdueWorkOf = async (id: string | null | undefined) => {
+        if (!shows.overdue) return null
+        const { tasks: lateTasks, obligations: lateObligations } = await overdueFor(seenAt(viewer, shows.overdue), id, 3, new Date(), shows.overdue === 'OWN')
         if (!lateTasks && !lateObligations) return null
         const kinds: { key: string; title: string; path: string; list: OverdueList }[] = []
         if (lateTasks?.count) kinds.push({ key: 'tasks', title: t('overdue_tasks'), path: '/dashboard/tasks', list: lateTasks })
@@ -262,7 +278,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // Over the period picked, one of the named ones (§7.72): a custom one is the Employees page's.
     const period = isNamedPeriod(searchParams.period) ? searchParams.period : OPENING_PERIOD
     const topPerformers = async (id: string | null | undefined) => {
-        const rows = id ? await AppraisalService.top(viewer, id, period) : null
+        const rows = id && shows.top ? await AppraisalService.top(seenAt(viewer, shows.top), id, period, new Date(), { teamOnly: shows.top === 'TEAM' }) : null
         if (!rows) return null
         // As the approved mockup draws it (§7.38): each one's place, a way to everyone's scores, and what ranks them.
         return <TopPerformers period={period} allEmployees={can(viewer, 'employees.view')}>
@@ -281,19 +297,19 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     }
 
     // What's one's own to do in the next seven days, tasks and obligations
-    // together (§7.74). For whoever manages others, their own overdue come
-    // first, as the overdue list above is everyone's, and with nothing of
-    // their own it isn't there. Anyone else is told there's none.
-    const weekOf = async (manages: boolean, timeZone: string) => {
-        const week = await myWeek({ ...viewer, id: userId }, { late: manages, timeZone })
+    // together (§7.74). Where the overdue list above is others' too, or isn't
+    // there, their own overdue come first, and with nothing of their own it
+    // isn't there. Anyone else is told there's none.
+    const weekOf = async (late: boolean, timeZone: string) => {
+        const week = await myWeek({ ...viewer, id: userId }, { late, timeZone })
         if (!week) return null
         const title = t('home_my_week')
-        if (week.items.length === 0) return manages ? null : <LineCard title={title} items={[{ key: 'none', content: t('home_my_week_none') }]} />
+        if (week.items.length === 0) return late ? null : <LineCard title={title} items={[{ key: 'none', content: t('home_my_week_none') }]} />
         const dayThere = (d: Date, opts: Intl.DateTimeFormatOptions) => day(d, { ...opts, timeZone })
         const today = calendarDateStr(new Date(), timeZone)
         // Two lists hold them, so with both there, each has its link.
         const lists = [
-            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
+            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: false, mine: true }) }] : []),
             ...(has('OBLIGATIONS') ? [{ key: 'obligations', label: modules.label('obligations'), href: obligationsListHref(viewer, undefined, { mine: true }) }] : []),
         ]
         return (
@@ -437,15 +453,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
-    // Whether it's about others' work, company-wide or, for a Team Leader,
-    // their team's, or one's own alone. Holding View tasks alone isn't managing
-    // anyone: a company may give it to its Employee role so they see the
-    // company's tasks, and their Home stays their own (production, 28 Nov).
-    // It's about others' for whoever reviews their work or sees them in the company.
-    const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))
-
-    // Someone who manages others in no company sees nothing.
-    if (managesOthers && !recordCompanyId) {
+    // Someone in no company has no role, so no sections.
+    if (!recordCompanyId) {
         return (
             <Page>
                 <PageHeader title={t('unauthorized')} />
@@ -456,29 +465,33 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
-    // The donut a Team Leader sees is their team's, not the company's, as are
-    // the lists its rows open; one's own Home has one's own tasks.
-    const counted: any = managesOthers ? { companyId: recordCompanyId } : { assignees: { some: { id: userId } } }
-    if (managesOthers && scopesToTeam(viewer, 'tasks.view')) and(counted, assignedToTeamWhere(userId))
+    // The donut counts everyone's tasks, a team's or one's own, as picked and
+    // as far as View tasks reaches; without it, one's own.
+    const statusViewer = seenAt(viewer, shows.status ?? 'OWN')
+    const ownStatus = shows.status === 'OWN' || !can(statusViewer, 'tasks.view')
+    const teamStatus = !ownStatus && scopesToTeam(statusViewer, 'tasks.view')
+    const counted: any = ownStatus ? { assignees: { some: { id: userId } } } : { companyId: recordCompanyId }
+    if (teamStatus) and(counted, assignedToTeamWhere(userId))
     // Others' bonuses and deductions are their pay: shown with Salary view, as
-    // far as it reaches (the owner, 29 Nov). A role may view the company's
-    // tasks and only its team's salaries, or none, and then it's their own.
-    const teamPay = managesOthers && pay && can(viewer, 'salary.view')
+    // far as it reaches (the owner, 29 Nov); without it, or picked for oneself, one's own.
+    const payViewer = seenAt(viewer, shows.pay ?? 'OWN')
+    const teamPay = pay && !!shows.pay && shows.pay !== 'OWN' && can(payViewer, 'salary.view')
     // The Super Admin has no work, leave or pay of their own.
-    const ownPay = !superAdmin && pay && !teamPay
-    const ownLeave = !superAdmin && leave && (!managesOthers || can(viewer, 'dayoff.request'))
+    const ownPay = !superAdmin && pay && !!shows.pay && !teamPay
+    // Whether the overdue list is their own alone: it's then not said again in their week.
+    const ownOverdue = shows.overdue === 'OWN' || (!!shows.overdue && !can(viewer, 'tasks.view') && !can(viewer, 'obligations.view'))
 
     // What goes by the company's day: one's own week and ratings, which are of
-    // tasks and obligations, so none without either and none of the Super
-    // Admin's; and today's attendance.
+    // tasks and obligations, so none without either; and today's attendance.
     const byTheirDay = async () => {
-        const ownWork = !superAdmin && (tasks || has('OBLIGATIONS'))
-        if (!ownWork && !has('ATTENDANCE')) return [null, null, null, null]
+        const work = tasks || has('OBLIGATIONS')
+        const today = has('ATTENDANCE') && !!(shows.punch || shows.attendance)
+        if (!today && !(work && (shows.week || shows.ratings))) return [null, null, null, null]
         const timeZone = await filterTimeZone(recordCompanyId)
         const [ownWeek, ratings, attendance] = await Promise.all([
-            ownWork ? weekOf(managesOthers, timeZone) : null,
-            ownWork ? ratingsMonth(timeZone) : null,
-            has('ATTENDANCE') ? attendanceToday({ ...viewer, id: userId }, recordCompanyId, timeZone) : { own: null, team: null },
+            work && shows.week ? weekOf(!ownOverdue, timeZone) : null,
+            work && shows.ratings ? ratingsMonth(timeZone) : null,
+            today ? attendanceToday({ ...viewer, id: userId }, recordCompanyId, timeZone, new Date(), { own: !!shows.punch, team: shows.attendance }) : { own: null, team: null },
         ])
         return [ownWeek, ratings, attendance.own && punchCard(attendance.own), attendance.team && attendanceLine(attendance.team, timeZone)]
     }
@@ -487,17 +500,17 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // read. Together, so the page waits for the slowest alone.
     const [decisions, overdue, [week, myRatings, punch, attendance], top, taskStats, daysOff, teamSums, ownSums] = await Promise.all([
         needsDecision(recordCompanyId),
-        overdueWorkOf(recordCompanyId, !managesOthers),
+        overdueWorkOf(recordCompanyId),
         byTheirDay(),
         topPerformers(recordCompanyId),
-        tasks ? prisma.task.groupBy({ where: counted, by: ['status'], _count: true }) : [],
-        ownLeave ? leaveOf() : null,
+        tasks && shows.status ? prisma.task.groupBy({ where: counted, by: ['status'], _count: true }) : [],
+        leave && shows.leave ? leaveOf() : null,
         // Bonuses and deductions this month, as far as Salary view reaches.
         teamPay ? prisma.salaryRecord.aggregate({
             where: {
                 month: currentMonth,
                 year: currentYear,
-                user: scopesToTeam(viewer, 'salary.view')
+                user: scopesToTeam(payViewer, 'salary.view')
                     ? { companyId: recordCompanyId, ...teamMemberWhere(userId) }
                     : { companyId: recordCompanyId },
             },
@@ -510,10 +523,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     const mayAdd = can(viewer, 'employees.create')
     const mayCreateTask = tasks && can(viewer, 'tasks.create')
-    const statusTitle = managesOthers ? t('home_task_status') : t('task_distribution')
-    const donut = tasks ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, !managesOthers)}</Section> : null
-    // One order for everyone (the owner, 24 December), what someone doesn't
-    // have closing up: one's own punch, what needs a decision and what's late,
+    const statusTitle = ownStatus ? t('task_distribution') : t('home_task_status')
+    const donut = tasks && shows.status ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, { teamOnly: teamStatus, mine: ownStatus })}</Section> : null
+    // One order for everyone (the owner, 24 December), what a role's Home
+    // doesn't have closing up: one's own punch, what needs a decision and what's late,
     // one's own week, then performance, leave and ratings, and the money last.
     return (
         <Page>

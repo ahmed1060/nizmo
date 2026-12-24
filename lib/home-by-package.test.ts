@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
 import { serializeAccess, type Bundle } from "./features/bundles"
-import { withGrants } from "./permissions/test-actors"
+import { changedRole, withGrants } from "./permissions/test-actors"
 import { encodeGrants } from "./permissions/grants"
 
 /**
@@ -255,7 +255,7 @@ describe("one's own dashboard", () => {
     it("has their own overdue, however far they may see, then their week, before how they did", async () => {
         state.late = LATE(5)
         state.mine = { late: LATE(4).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [{ ...LATE(1)[0], id: "w1", title: "This week", status: "IN_PROGRESS", deadline: new Date(Date.now() + 864e5) }] }
-        const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "tasks.view": "COMPANY", "dayoff.request": "OWN" } as any) } })
+        const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: changedRole("EMPLOYEE", { "tasks.view": "COMPANY", "dayoff.request": "OWN" }) } })
         expect(html).toContain('<span class="ui-section-count">4</span>')
         expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=OVERDUE"')
         expect(html).not.toContain("Late 0")
@@ -323,7 +323,7 @@ describe("one's own work, for whoever manages others", () => {
         for (const who of ["ADMIN", "TEAM_LEADER"] as const) expect(await home(at(who))).not.toContain(en.home_my_week)
     })
 
-    it("has their leave where they ask for leave of their own, as a Team Leader does and an Admin doesn't", async () => {
+    it("has their leave where their role's Home does, as a Team Leader's and not an Admin's", async () => {
         expect(await home(at("TEAM_LEADER"))).toContain(section(en.credit_overview))
         expect(await home(at("ADMIN"))).not.toContain(section(en.credit_overview))
         expect(state.read).not.toContain("dayOffRequest.findFirst")
@@ -346,18 +346,18 @@ describe("one's own work, for whoever manages others", () => {
 // its own permission.
 describe("a role the company changed", () => {
     const custom = (role: Who, grants: Record<string, string>) => ({
-        user: { id: ids[role], role, companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) },
+        user: { id: ids[role], role, companyId: "c1", firstName: "Amal", grants: changedRole(role, grants) },
     })
 
     it("links to both expiry states only for someone who can view Records", async () => {
         state.expiryCounts = { soon: 2, expired: 1 }
-        const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY" }))
+        const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY", "dashboard.records": "COMPANY" }))
         expect(allowed).toContain(line(en.home_client_records))
         expect(allowed).toContain('href="/dashboard/records?expiry=alert-soon"')
         expect(allowed).toContain('href="/dashboard/records?expiry=alert-expired"')
         expect(state.read).toContain("records.expiryAlertCounts")
 
-        const denied = await home(custom("EMPLOYEE", { "tasks.view": "OWN" }))
+        const denied = await home(custom("EMPLOYEE", { "dashboard.records": "COMPANY" }))
         expect(denied).not.toContain(en.home_client_records)
         expect(state.read).not.toContain("records.expiryAlertCounts")
     })
@@ -394,7 +394,7 @@ describe("a role the company changed", () => {
     })
 
     it("someone who may view the company's tasks and people, but only their team's salaries, sees only their team's bonuses and deductions", async () => {
-        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "COMPANY", "salary.view": "TEAM" }))
+        const html = await home(custom("TEAM_LEADER", { "tasks.view": "COMPANY", "employees.view": "COMPANY", "salary.view": "TEAM", "dashboard.pay": "COMPANY" }))
         expect(html).toContain(line(en.home_pay_month))
         expect(state.payWhere).toEqual({ month: expect.any(Number), year: expect.any(Number), user: { companyId: "c1", OR: [{ teamLeaderId: "t1" }, { id: "t1" }] } })
     })
@@ -414,5 +414,54 @@ describe("a role the company changed", () => {
         expect(html).toContain(section(en.home_task_status))
         expect(html).not.toContain(line(en.home_pay_month))
         expect(state.read).not.toContain("salaryRecord.aggregate")
+    })
+})
+
+// Which sections a role's Home has, and how far each counts, is the role's
+// own (LATER_CHANGES_PLAN.md §7.74), never its name's.
+describe("a role's own Home", () => {
+    const role = (grants: Record<string, string>, who: Who = "EMPLOYEE") => ({
+        user: { id: ids[who], role: who, companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) },
+    })
+    const SEES_ALL = { "tasks.view": "COMPANY", "obligations.view": "COMPANY", "tasks.review": "COMPANY", "records.view": "COMPANY", "salary.view": "COMPANY", "employees.view": "COMPANY" }
+
+    it("has only the sections picked, and reads nothing for the others, whatever the role may see", async () => {
+        state.expiryCounts = { soon: 2, expired: 1 }
+        const html = await home(role({ ...SEES_ALL, "dashboard.task_status": "COMPANY" }))
+        expect(html).toContain(section(en.home_task_status))
+        for (const words of [en.home_needs_decision, en.home_overdue_work, en.home_my_week, en.home_client_records, en.home_pay_month, en.home_my_pay_month, en.credit_overview]) expect(html).not.toContain(words)
+        expect(state.read.filter(read => read !== "systemSettings.findUnique" && read !== "company.findUnique")).toEqual(["task.groupBy"])
+    })
+
+    it("greets, and nothing more, with none picked", async () => {
+        const html = await home(role(SEES_ALL))
+        expect(html).toContain(en.hello_name.replace("{name}", "Amal"))
+        expect(html).not.toContain("ui-section-title")
+        expect(html).not.toContain("ui-line-card-title")
+    })
+
+    it("counts the team's alone where that's picked, though the role sees the company's, and opens those", async () => {
+        const html = await home(role({ ...SEES_ALL, "dashboard.task_status": "TEAM", "dashboard.pay": "TEAM", "dashboard.decisions": "TEAM" }))
+        expect(html).toContain('href="/dashboard/tasks?view=team&amp;status=PENDING_CONFIRMATION"')
+        expect(html).not.toContain('href="/dashboard/tasks?status=')
+        expect(state.payWhere).toMatchObject({ user: { companyId: "c1", OR: [{ teamLeaderId: "e1" }, { id: "e1" }] } })
+    })
+
+    it("counts one's own where that's picked", async () => {
+        const html = await home(role({ ...SEES_ALL, "dashboard.task_status": "OWN", "dashboard.pay": "OWN" }))
+        expect(html).toContain(section(en.task_distribution))
+        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=PENDING"')
+        expect(html).toContain(line(en.home_my_pay_month))
+        expect(state.read).not.toContain("salaryRecord.aggregate")
+    })
+
+    it("never shows more than the role sees: picked for the company without the permission, it's one's own, or nothing", async () => {
+        state.expiryCounts = { soon: 2, expired: 1 }
+        const html = await home(role({ "dashboard.task_status": "COMPANY", "dashboard.pay": "COMPANY", "dashboard.records": "COMPANY", "dashboard.decisions": "COMPANY", "dashboard.overdue": "COMPANY" }))
+        expect(html).toContain(section(en.task_distribution))
+        expect(html).toContain(line(en.home_my_pay_month))
+        expect(html).not.toContain(en.home_client_records)
+        expect(html).not.toContain(en.home_needs_decision)
+        for (const read of ["salaryRecord.aggregate", "records.expiryAlertCounts", "task.count", "expense.count"]) expect(state.read).not.toContain(read)
     })
 })

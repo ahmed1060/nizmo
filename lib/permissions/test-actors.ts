@@ -1,4 +1,6 @@
-import { BUILT_IN_GRANTS, builtInGrantsToken, isBuiltInRole } from "./built-in"
+import { BUILT_IN_GRANTS, builtInGrantsToken, isBuiltInRole, type BuiltInRole } from "./built-in"
+import { encodeGrants, type Grants } from "./grants"
+import { withHomeOf } from "./home"
 
 /**
  * A test's signed-in person as their session token would carry them: with the
@@ -10,6 +12,14 @@ import { BUILT_IN_GRANTS, builtInGrantsToken, isBuiltInRole } from "./built-in"
  */
 export function withGrants<T extends { role?: string | null }>(user: T): T & { grants?: string } {
     return isBuiltInRole(user.role) ? { ...user, grants: builtInGrantsToken(user.role) } : user
+}
+
+/**
+ * The token of a role a company changed: these grants alone, with the Home its
+ * base role starts with (LATER_CHANGES_PLAN.md §7.74), but for what it picks itself.
+ */
+export function changedRole(base: BuiltInRole, grants: Record<string, string>): string {
+    return encodeGrants({ ...withHomeOf({}, BUILT_IN_GRANTS[base]), ...(grants as Grants) })
 }
 
 type Person = { id: string; role: string; companyId: string | null; teamLeaderId?: string | null; status?: string; ownerPeriods?: { id: string }[] }

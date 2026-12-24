@@ -5560,7 +5560,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   overdue, while the obligation's own page and the Tasks list don't. It now
   says the same as they do, so the red rows are the ones the filter finds.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605, #608 and #613 built on 24 December)
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605, #608, #613 and #615 built on 24 December)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5592,7 +5592,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Built, #605 |
 | 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Built, #608 |
 | 3 | One's own punch today, and attendance today | None | Built, #613 |
-| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Built, #615, its migration not run |
 
 **Built (PR 1):**
 
@@ -5641,6 +5641,41 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **A night shift** stays the day that's going on until a while after its end.
 - **A terminal's punches** reach Nizmo some minutes after they're made, so one's
   own may take that long to show. A task's or the phone's show at once.
+
+**Built (PR 4):**
+
+- **Eleven permissions, `dashboard.*`,** one for each section, first in a
+  role's permissions: today's punch, needs your decision, overdue work, my work
+  this week, client records, attendance today, top performers, task status, day
+  off credit, ratings, and bonuses and deductions. The scope is the one it
+  counts at.
+- **They open nothing.** Home counts as if the person held everything no wider
+  than the scope picked (`seenAt` in `lib/permissions/home.ts`), so a section
+  shows the narrower of the two: picked for the company by a role that sees a
+  team's, it's the team's; that sees no one's, it's one's own, or not there.
+- **No role's name decides** what Home has any more. A role with none sees a
+  greeting and its buttons, and the role editor says so before saving.
+- **In the role editor,** a scope the role doesn't see as far as is greyed, with
+  what it needs and a button that adds it. Top performers for the company is
+  never greyed, as a company may show them to everyone. A new role starts with
+  the sections about oneself.
+- **Top performers for a team** are the team's even where the company shows its
+  three to everyone; a role wanting those has the section for the company.
+- **The locked Admin role** changes only here; the server refuses a save that
+  changes any other of its permissions with it.
+- **Tasks and Obligations** narrow to one's own or the team's for someone who
+  sees the company's, where a number on Home that counted those opens them.
+  Requests and Costs don't, so for a role that decides for the company with
+  Needs your decision picked for the team, those two lists open on more than
+  the number.
+- **What the roles there are get** (the migration, once, by base role): what the
+  mockup had. An Admin: everything but day off credit and ratings, for the
+  company. A Team Leader: their team's, their own pay, and client records;
+  decisions as far as the role decides. An Employee: their own, and the
+  company's top performers where they're shown. Attendance today goes to who
+  sees others' attendance, and pay for others to who sees their salaries. Where
+  a Team Leader's role doesn't see its team's performance, it has the company's
+  top performers, or one it sees today would go.
 
 ## Not here
 
@@ -7140,3 +7175,6 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   employees and Team Leaders, and the Super Admin's Home. No migration.
 - **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
   attendance today, on Home. No migration.
+- **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
+  in its permissions. Its migration gives the roles there are theirs, and waits
+  for the owner's own yes.
