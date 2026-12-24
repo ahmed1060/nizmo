@@ -196,7 +196,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
     const approvedAt = await periodIn(input.approved, companyId)
     // Joined with AND, so a status or a search never widens what the viewer's scope lets them see.
     const where: Prisma.ClientExpenseWhereInput = {
-        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(input.expenseId ? [{ id: input.expenseId }] : []), ...(approvedAt ? [{ approvedAt }] : []), ...search],
+        AND: [scope, ...(input.status ? [statusWhere[input.status]] : []), ...(approvedAt ? [{ approvedAt }] : []), ...(input.expenseId ? [{ id: input.expenseId }] : []), ...search],
     }
     const timeZone = await filterTimeZone(companyId)
     const yearStart = dayRange(`${calendarYear(new Date(), timeZone)}-01-01`, null, timeZone)!.gte!

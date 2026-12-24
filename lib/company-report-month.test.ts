@@ -156,7 +156,7 @@ describe("its own address", () => {
 
 describe("the dialog's month", () => {
     const draw = async (report: MonthReport) => renderToStaticMarkup(h((await import("@/components/reports/CompanyReports")).Month, { report }))
-    const words = (html: string) => html.replace(/<[^>]+>/g, "\n").split("\n").map(s => s.trim()).filter(Boolean)
+    const words = (html: string) => html.replace(/<[^>]+>/g, "\n").replaceAll("&#x27;", "'").split("\n").map(s => s.trim()).filter(Boolean)
 
     it("says each number with the month before's under it", async () => {
         const html = await draw(await monthReport(owner, NOW))

@@ -80,6 +80,8 @@ describe("every high-risk action asks", () => {
         // Whom Add cost offers, for whoever may add one for someone else (LATER_CHANGES_PLAN.md §7.25, step 25a):
         // it moves no money. Paying one back asks, in ExpenseService.payBack (25b-1, Codex on PR 462).
         "app/api/expenses/route.ts": "expenses.pay for the people Add cost offers; adding is checked in ExpenseService",
+        // The month's company report adds up what was approved; it pays nothing (LATER_CHANGES_PLAN.md §7.73).
+        "lib/services/company-report-month.service.ts": "expenses.pay for whose approved expenses the month's report adds up, with no writes",
         "app/api/users/[id]/salary-advances/route.ts": "salary_advances.manage for whether the card offers its buttons; settling and moving ask, in SalaryAdvanceManageService",
     }
     const uses = (source: string, p: string) => new RegExp(`["']${p.replace(".", "\\.")}["']`).test(source)
