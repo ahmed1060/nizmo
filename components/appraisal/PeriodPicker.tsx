@@ -15,6 +15,16 @@ const NAMES: Record<NamedPeriod, TranslationKey> = {
     last_month: 'appraisal_last_month', month: 'appraisal_month', last_year: 'appraisal_last_year', year: 'appraisal_year', all: 'appraisal_all',
 }
 
+/** One of the choices, ticked where it's the one picked. */
+function PeriodChoice({ label, picked, onPick }: { label: string; picked: boolean; onPick: () => void }) {
+    return (
+        <button type="button" role="menuitemradio" aria-checked={picked} tabIndex={-1} className="ui-menu-item ui-period-choice" onClick={onPick}>
+            {label}
+            {picked && <Icon icon={CheckIcon} size={16} />}
+        </button>
+    )
+}
+
 /**
  * Which period performance is over (LATER_CHANGES_PLAN.md §7.72; DESIGN.md
  * §5.5, Employee appraisal): a field whose button says the one picked and
@@ -76,12 +86,6 @@ export default function PeriodPicker({ value, onChange, custom = true, named = f
     }
 
     const [start, end] = first !== null ? [first, first] : [days?.from, days?.to]
-    const choice = (key: string, label: string, checked: boolean, onSelect: () => void) => (
-        <button key={key} type="button" role="menuitemradio" aria-checked={checked} tabIndex={-1} className="ui-menu-item ui-period-choice" onClick={onSelect}>
-            {label}
-            {checked && <Icon icon={CheckIcon} size={16} />}
-        </button>
-    )
 
     return (
         <span className="ui-control has-start-icon ui-period-picker" data-custom={days ? true : undefined}>
@@ -95,9 +99,9 @@ export default function PeriodPicker({ value, onChange, custom = true, named = f
             <Icon icon={CaretDownIcon} size={16} className="ui-icon-end" />
             {open === 'choices' && (
                 <MenuPopup id={id} label={t('appraisal_period')} button={button} onClose={closeChoices} wide>
-                    {custom && choice('custom', t('appraisal_custom'), days !== null, openCalendar)}
+                    {custom && <PeriodChoice label={t('appraisal_custom')} picked={days !== null} onPick={openCalendar} />}
                     {custom && <div role="separator" className="ui-menu-rule" />}
-                    {APPRAISAL_PERIODS.map(period => choice(period, t(NAMES[period]), period === value, () => pick(period)))}
+                    {APPRAISAL_PERIODS.map(period => <PeriodChoice key={period} label={t(NAMES[period])} picked={period === value} onPick={() => pick(period)} />)}
                 </MenuPopup>
             )}
             <CalendarPopup open={open === 'calendar'} onClose={() => setOpen(null)} opener={button} keys={keys} label={t('appraisal_custom')}>

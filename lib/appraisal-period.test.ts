@@ -71,7 +71,7 @@ describe("picking it", () => {
 
     it("offers a custom one first, then the rest in the owner's order (24 December)", () => {
         expect(APPRAISAL_PERIODS).toEqual(["last_month", "month", "last_year", "year", "all"])
-        expect(PICKER.indexOf("choice('custom'")).toBeLessThan(PICKER.indexOf("APPRAISAL_PERIODS.map("))
+        expect(PICKER.indexOf("label={t('appraisal_custom')} picked")).toBeLessThan(PICKER.indexOf("APPRAISAL_PERIODS.map("))
         expect([ar.appraisal_custom, ar.appraisal_last_month, ar.appraisal_month, ar.appraisal_last_year, ar.appraisal_year, ar.appraisal_all])
             .toEqual(["فترة مخصصة", "الشهر الماضي", "هذا الشهر", "العام الماضي", "هذا العام", "كل الفترات"])
         expect(en.appraisal_all).toBe("All time")
