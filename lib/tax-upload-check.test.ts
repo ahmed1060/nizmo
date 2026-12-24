@@ -27,6 +27,8 @@ beforeEach(() => { state.locale = "en" })
 
 const ALEF = "شركة ألف للتجارة"
 const FILE = `مطالبات - ${ALEF} - 2026-11-16.xlsx`
+/** As it's said on screen: no extension (LATER_CHANGES_PLAN.md §7.77). */
+const SHOWN = FILE.replace(".xlsx", "")
 const HEAD = [H.company, H.taxType, H.item, H.registrationType, H.claimNumber, H.original, H.paid, H.remaining, H.currency, H.status, H.periodStart, H.periodEnd, H.dueDate]
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`)
 const row = (number: unknown, original: unknown, paid: unknown, remaining: unknown, over: Record<number, unknown> = {}) =>
@@ -56,7 +58,7 @@ const NEXT = () => file(row("000101", 1000, 0, 1000), row("000102", 21088.26, 73
 describe("the file, at the top", () => {
     it("says its name and how many rows it has, with Another file", () => {
         const html = render(NEXT(), now(BEFORE))
-        expect(html).toContain(`<span class="ui-tax-file-name"><bdi>${FILE}</bdi></span>`)
+        expect(html).toContain(`<span class="ui-tax-file-name"><bdi>${SHOWN}</bdi></span>`)
         expect(words(html)).toContain("3 rows in the file")
         expect(html).toMatch(/<button[^>]*>(<[^>]+>)*Another file/)
     })
@@ -161,7 +163,7 @@ describe("a row with a problem", () => {
         expect(tiles(html)).toEqual([])
         for (const gone of ["Figures as of", "Owed now", "Going, as they", "Company in the file"]) expect(words(html)).not.toContain(gone)
         // The file is still named, with Another file.
-        expect(html).toContain(FILE)
+        expect(html).toContain(SHOWN)
         expect(html).toMatch(/<button[^>]*>(<[^>]+>)*Another file/)
     })
 
