@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useLive } from '@/components/LiveUpdates'
 import { CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, DataList, EmptyState, ListCard, Page, PageHeader, Pager, pageInRange, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
+import { Button, DataList, EmptyState, FileLink, ListCard, Page, PageHeader, Pager, pageInRange, StatusBadge, Tabs, TotalTiles, type Column } from '@/components/ui'
 import { useViewer } from '@/lib/useCan'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useAddressPage, useAddressState } from '@/components/filters/useAddressState'
@@ -14,7 +14,6 @@ import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/li
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
 import CostsHeader from '@/components/charges/CostsHeader'
-import { fileHref } from '@/lib/stored-files'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared'
 
@@ -66,7 +65,7 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
         {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
-        ? <a href={fileHref(r.receiptUrl)} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
+        ? <FileLink href={r.receiptUrl} name={t('expenses_receipt')}>{t('expenses_receipt')}</FileLink>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
     // Change and Delete, for one still waiting that they added.
     const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange || r.mayDelete ? <OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} /> : null

@@ -86,7 +86,7 @@ describe("the templates window", () => {
         const html = await window()
         const english = section(html, en.template_en_title)
         expect(english).toContain('href="/api/templates/raw?locale=en" target="_blank" rel="noopener noreferrer" class="ui-file-open"')
-        expect(english).toContain('<span class="ui-file-name">template_en.xlsx</span>')
+        expect(english).toContain('<span class="ui-file-name">template_en</span>')
         expect(english).toContain(esc(en.template_last_updated.replace("{date}", dateTimeText(AT, "en")!)))
         const arabic = section(html, en.template_ar_title)
         expect(arabic).not.toContain("ui-file-open")

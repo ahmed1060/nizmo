@@ -11,6 +11,7 @@ import type { TranslationKey } from '@/lib/translations'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { send, json } from './send'
 import { useFigures } from './period'
+import { shownFileName } from '@/lib/file-kind'
 
 /**
  * Importing a terminal's spreadsheet (ATTENDANCE_PLAN.md Phase 0): checked
@@ -173,7 +174,7 @@ export default function ImportTab({ q, companyId }: { q: string; companyId: stri
                     <ul className="ui-rows" aria-label={t('punch_import_history')}>
                         {imports.map(i => (
                             <Row key={i.id}
-                                title={<bdi>{i.fileName}</bdi>}
+                                title={<bdi>{shownFileName(i.fileName)}</bdi>}
                                 detail={i.voidedAt
                                     ? t('punch_import_withdrawn_because').replace('{date}', date(i.createdAt.slice(0, 10))).replace('{reason}', i.voidReason ?? '')
                                     : t('punch_import_detail').replace('{date}', date(i.createdAt.slice(0, 10))).replace('{counts}', counts(i))}
@@ -190,7 +191,7 @@ export default function ImportTab({ q, companyId }: { q: string; companyId: stri
                 {withdrawing && (
                     <form className="ui-form" noValidate onSubmit={withdraw}>
                         <Details items={[
-                            { label: t('punch_file'), value: <bdi>{withdrawing.fileName}</bdi> },
+                            { label: t('punch_file'), value: <bdi>{shownFileName(withdrawing.fileName)}</bdi> },
                             { label: t('punch_import_on'), value: date(withdrawing.createdAt.slice(0, 10)) },
                             { label: t('punch_import_added'), value: num(withdrawing.addedCount) },
                         ]} />

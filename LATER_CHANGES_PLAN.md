@@ -5490,8 +5490,10 @@ they noticed that it opens at the storage's own address.
    uploaded here for their company's work; one they already have stays. A PDF
    is sent without the sandbox header, in the client's area too, since Chrome's
    viewer refuses a PDF that has it.
-2. **The window**, and a file's type in place of its extension. A task keeps
-   an upload's own name.
+2. **The window (#619)**, and a file's type in place of its extension
+   (`DESIGN.md` §5.5, A file's window). A task keeps an upload's own name; one
+   from before has a number by its place. Files Nizmo sends may be framed by
+   its own pages alone, for the browser's PDF viewer. No migration.
 3. **Photos made smaller** as they're picked, and the camera button. The
    check-in app needs a new build for the button on Android.
 4. **Scanned PDFs made smaller.**
@@ -6987,3 +6989,6 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
 - **2026-12-24:** §7.77 added, on the owner's word, and its PR 1 built (#618):
   every uploaded file opens from Nizmo's own address, for whoever may see what
   carries it. No migration.
+- **2026-12-24:** §7.77's PR 2 built (#619): a photo or a PDF opens in a window
+  inside Nizmo, and a file shows its type in place of its extension. No
+  migration.

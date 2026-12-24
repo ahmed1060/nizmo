@@ -34,7 +34,7 @@ describe("an obligation's audit line in sentences", () => {
     it("says people and files added and taken off", () => {
         expect(historySentences("UPDATE_OBLIGATION", { assigneesAdded: ["u1"], assigneesRemoved: ["u2"], attachmentsAdded: ["a.pdf"], attachmentsRemoved: ["b.pdf"] })).toEqual([
             { kind: "peopleAdded", ids: ["u1"] }, { kind: "peopleRemoved", ids: ["u2"] },
-            { kind: "filesAdded", names: ["a.pdf"] }, { kind: "filesRemoved", names: ["b.pdf"] },
+            { kind: "filesAdded", names: ["a"] }, { kind: "filesRemoved", names: ["b"] },
         ])
     })
 

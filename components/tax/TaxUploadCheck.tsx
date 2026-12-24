@@ -11,6 +11,7 @@ import type { TranslationKey } from '@/lib/translations'
 import type { ClaimDraft, TaxMistake } from '@/lib/tax-file'
 import type { TaxChange, TaxCheck, TaxRowProblem } from '@/lib/tax-check'
 import TaxExportLink from './TaxExportLink'
+import { shownFileName } from '@/lib/file-kind'
 
 /** A group with this many claims or fewer is open to start with. */
 const OPEN_UP_TO = 10
@@ -67,7 +68,7 @@ export default function TaxUploadCheck({ fileName, rows, check, asOf, today, bus
             <Icon icon={FileXlsIcon} size={24} />
             <div>
                 {/* Its own direction inside, the page's side outside: an Arabic name on an English page stays at the start. */}
-                <span className="ui-tax-file-name"><bdi>{fileName}</bdi></span>
+                <span className="ui-tax-file-name"><bdi>{shownFileName(fileName)}</bdi></span>
                 <span className="ui-hint">{t('tax_upload_file_rows').replace('{rows}', countOf(t, locale, rows, 'rows'))}</span>
             </div>
             <Button size="sm" disabled={busy} onClick={onAnother}>{t('tax_upload_another_file')}</Button>

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { CheckIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Details, Dialog, Field, Icon, StatusBadge, TextArea } from '@/components/ui'
+import { Button, Details, Dialog, Field, FileLink, Icon, StatusBadge, TextArea } from '@/components/ui'
 import { EXPENSE_REASON_MAX, STATUS_KEYS, reasonOf, statusTone, type ExpenseRow } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
@@ -122,9 +122,7 @@ export default function ReviewDialog({ expense, viewerId, onClose, onDecided }: 
                                         ? <img src={fileHref(expense.receiptUrl)} alt={t('expenses_receipt')} width={640} height={480} />
                                         : <span className="ui-expense-receipt-file">{t('expenses_receipt')}</span>}
                                     <figcaption>
-                                        <a href={fileHref(expense.receiptUrl)} target="_blank" rel="noopener noreferrer">
-                                            {t('expenses_open_full')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span>
-                                        </a>
+                                        <FileLink href={expense.receiptUrl} name={t('expenses_receipt')}>{t('expenses_open_full')}</FileLink>
                                     </figcaption>
                                 </>
                                 : <span className="ui-expense-receipt-none">{t('expenses_no_receipt_attached')}</span>}

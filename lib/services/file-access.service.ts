@@ -7,6 +7,7 @@ import { mayViewNestedTask, reachesAsFormer } from "@/lib/nested-task-access"
 import { employeeMobileSetupPending } from "@/lib/employee-mobile"
 import { parseEarlierFiles, parseRecordFiles, RECORD_FILES_FOLDER } from "@/lib/record-files"
 import { ATTACHMENTS_FOLDER, attachmentsIn } from "@/lib/attachment-files"
+import { isStoredName } from "@/lib/file-kind"
 import { HANDOVER_FOLDER } from "@/lib/cash-advances"
 import { RECEIPTS_FOLDER } from "@/lib/task-costs"
 import { storedPath, storedUrl } from "@/lib/stored-files"
@@ -83,7 +84,11 @@ async function onTask(session: Session, url: string, companyId: string | undefin
         take: CARRIERS,
     })
     for (const task of tasks) {
-        if (await seesTask(session, task)) return { name: attachmentsIn(task.attachments).find(a => a.url === url)?.name }
+        if (await seesTask(session, task)) {
+            // One from before tasks kept a file's own name has none worth a download's.
+            const name = attachmentsIn(task.attachments).find(a => a.url === url)?.name
+            return { name: name && !isStoredName(name) ? name : undefined }
+        }
     }
     return null
 }

@@ -1,39 +1,44 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
-import { FileIcon, PaperclipIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { FileIcon, ImageIcon, PaperclipIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { fileSize } from '@/lib/record-files'
-import { fileHref } from '@/lib/stored-files'
+import { FILE_KIND_KEYS, fileKind, shownFileName } from '@/lib/file-kind'
+import { FileLink } from './FileWindow'
 import { Icon } from './Icon'
 
 /**
  * Files (DESIGN.md §5.5): a chip per file, picked or saved, and the button
- * that picks them. A saved file's chip opens it in a new tab, from Nizmo's
- * own address for it, which checks who's asking (lib/stored-files.ts); a
- * chip's remove button is named for its file.
+ * that picks them. A chip has the file's name with no extension, and under it
+ * its type and its size, where that's known. A saved file's chip opens it: a
+ * photo or a PDF in the window inside Nizmo (FileWindow.tsx), with who
+ * attached it and when, where they're given. A chip's remove button is named
+ * for its file.
  */
-export function FileChip({ name, size, href, onRemove }: { name: string; size?: number; href?: string; onRemove?: () => void }) {
+export function FileChip({ name, size, href, by, on, onRemove }: { name: string; size?: number; href?: string; by?: string; on?: string; onRemove?: () => void }) {
     const { t, locale } = useLanguage()
+    const kind = fileKind(name, href)
+    const shown = shownFileName(name)
     const inside = (
         <>
-            <Icon icon={FileIcon} size={16} />
-            <span className="ui-file-name">{name}</span>
-            {size ? <span className="ui-file-size">{fileSize(size, locale)}</span> : null}
+            <Icon icon={kind === 'photo' ? ImageIcon : FileIcon} size={20} />
+            <span className="ui-file-text">
+                <span className="ui-file-name">{shown}</span>
+                <span className="ui-file-about">
+                    <span className="ui-badge ui-badge-neutral">{t(FILE_KIND_KEYS[kind])}</span>
+                    {size ? <span className="ui-file-size">{fileSize(size, locale)}</span> : null}
+                </span>
+            </span>
         </>
     )
     return (
         <span className="ui-file">
             {href
-                ? (
-                    <a href={fileHref(href)} target="_blank" rel="noopener noreferrer" className="ui-file-open">
-                        {inside}
-                        <span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span>
-                    </a>
-                )
+                ? <FileLink href={href} name={name} size={size} by={by} on={on} className="ui-file-open">{inside}</FileLink>
                 : <span className="ui-file-open">{inside}</span>}
             {onRemove && (
-                <button type="button" className="ui-file-remove" onClick={onRemove} aria-label={t('ui_remove_file').replace('{name}', name)} title={t('ui_remove_file').replace('{name}', name)}>
+                <button type="button" className="ui-file-remove" onClick={onRemove} aria-label={t('ui_remove_file').replace('{name}', shown)} title={t('ui_remove_file').replace('{name}', shown)}>
                     <Icon icon={XIcon} size={16} />
                 </button>
             )}

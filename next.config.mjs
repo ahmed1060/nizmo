@@ -21,6 +21,9 @@ const csp = [
     "form-action 'self'",
 ].join('; ')
 
+/** The addresses that send an uploaded file (lib/stored-files.ts), once who's asking is checked. */
+const FILE_ROUTES = ['/api/files/:path*', '/api/portal/documents/:path*', '/api/portal/statements/:path*'];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     poweredByHeader: false,
@@ -47,7 +50,15 @@ const nextConfig = {
             headers: [
                 { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self)' },
             ],
-        }]
+        }, ...FILE_ROUTES.map(source => ({
+            // A PDF is shown in the window inside Nizmo (components/ui/FileWindow.tsx):
+            // framed by Nizmo's own pages, and by no other site's.
+            source,
+            headers: [
+                { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+                { key: 'Content-Security-Policy-Report-Only', value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
+            ],
+        }))]
     },
 };
 

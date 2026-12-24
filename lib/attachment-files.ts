@@ -10,6 +10,9 @@ import { ownFilePath } from "@/lib/record-files"
 /** The upload route's folder for them: what an upload that names none goes to. */
 export const ATTACHMENTS_FOLDER = "misc"
 
+/** The longest name kept of a file: what most devices let one have. */
+export const ATTACHMENT_NAME_MAX = 255
+
 export type AttachedFile = { url: string; name?: string }
 
 const listOf = (raw: unknown): unknown[] => {

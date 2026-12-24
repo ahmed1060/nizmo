@@ -14,6 +14,7 @@ import { RECORD_TEXT_MAX, REMINDER_DAYS_MAX, SECTION_TITLE_MAX } from '@/lib/val
 import type { RecordItem, SectionItem } from './types'
 import { useClients } from './useClients'
 import { discardUploads as discard } from './discard-uploads'
+import { shownFileName } from '@/lib/file-kind'
 
 const NEW_SECTION = '__new__'
 const KINDS = RECORD_FILE_ACCEPT.split(',')
@@ -110,8 +111,8 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
         let problem: string | undefined
         for (const f of files) {
             const kind = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
-            if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', f.name)
-            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', f.name)
+            if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', shownFileName(f.name))
+            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', shownFileName(f.name))
             else if (ok.length >= room) problem = t('records_too_many_files')
             else ok.push(f)
         }
@@ -138,7 +139,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
         form.append('folder', RECORD_FILES_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form })
         const body = await res.json().catch(() => null)
-        if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', file.name))
+        if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', shownFileName(file.name)))
         return { url: body.data.url, name: file.name, size: file.size, type: file.type || 'application/octet-stream', uploadedAt: new Date().toISOString() }
     }
 
@@ -289,7 +290,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
                             {(kept.length > 0 || picked.length > 0) && (
                                 <FileChips label={t('records_files')}>
                                     {kept.map(f => (
-                                        <FileChip key={f.url} name={f.name} size={f.size} href={f.url} onRemove={saving ? undefined : () => setKept(k => k.filter(x => x.url !== f.url))} />
+                                        <FileChip key={f.url} name={f.name} size={f.size} href={f.url} on={f.uploadedAt} onRemove={saving ? undefined : () => setKept(k => k.filter(x => x.url !== f.url))} />
                                     ))}
                                     {picked.map((f, i) => (
                                         <FileChip key={`${f.name}-${i}`} name={f.name} size={f.size} onRemove={saving ? undefined : () => setPicked(p => p.filter((_, j) => j !== i))} />

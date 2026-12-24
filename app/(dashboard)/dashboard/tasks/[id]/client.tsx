@@ -49,6 +49,7 @@ import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/
 import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
+import { isStoredName, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 
 /** Done with: decided, and nothing more is handed in. */
@@ -311,14 +312,15 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 costs.push({ ...entry, receiptUrl })
             }
 
-            const uploadedUrls: string[] = []
+            // Each under its own name: the stored one is made up.
+            const uploadedFilesSent: { url: string; name: string }[] = []
             // Taken off it, only costs go: a note, files or a check-in kept
             // from before the move aren't theirs to add now (task transfer in place).
             if (pendingFiles.length > 0 && !isFormer) {
                 for (const file of pendingFiles) {
                     const cached = uploadedFiles.current.get(file)
                     if (cached) {
-                        uploadedUrls.push(cached)
+                        uploadedFilesSent.push({ url: cached, name: file.name })
                         continue
                     }
                     const formData = new FormData()
@@ -343,7 +345,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                             const data = result.data
                             if (result.success && data.url) {
                                 uploadedFiles.current.set(file, data.url)
-                                uploadedUrls.push(data.url)
+                                uploadedFilesSent.push({ url: data.url, name: file.name })
                             }
                         } else {
                             console.error(`Upload failed for ${file.name}`)
@@ -353,7 +355,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     }
                 }
 
-                if (!isEmergency && uploadedUrls.length !== pendingFiles.length) {
+                if (!isEmergency && uploadedFilesSent.length !== pendingFiles.length) {
                     showToast(t('failed_upload_files'), 'error')
                     return false
                 }
@@ -367,7 +369,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             const res = await fetch(`/api/tasks/${task.id}/submit`, {
                 method: 'PUT',
                 body: JSON.stringify(isFormer ? { newAttachments: [], costs, isDraft: true } : {
-                    newAttachments: uploadedUrls,
+                    newAttachments: uploadedFilesSent,
                     note,
                     costs,
                     location,
@@ -428,7 +430,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             // 2. Check Extension
             const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
             if (!allowedExtensions.includes(ext)) {
-                showToast(`${t('error_generic') || 'Invalid file type'}: ${file.name}`, 'error')
+                showToast(`${t('error_generic') || 'Invalid file type'}: ${shownFileName(file.name)}`, 'error')
                 return false
             }
 
@@ -1023,11 +1025,14 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 {existingAttachments.length > 0
                     ? (
                         <FileChips label={t('attachments_label')}>
-                            {existingAttachments.map((att: any) => (
+                            {existingAttachments.map((att: any, i) => (
                                 <FileChip
                                     key={att.url}
-                                    name={att.name || t('attachment')}
+                                    // One from before a task kept its files' own names has a number in its place.
+                                    name={att.name && !isStoredName(att.name) ? att.name : t('file_unnamed').replace('{n}', (i + 1).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))}
                                     href={att.url}
+                                    by={att.uploadedBy}
+                                    on={att.uploadedAt}
                                     onRemove={task.status === 'IN_PROGRESS' && !locked && (att.uploadedById === userId || can('tasks.edit')) ? () => handleDeleteItem('ATTACHMENT', att.url) : undefined}
                                 />
                             ))}

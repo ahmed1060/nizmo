@@ -8,6 +8,8 @@
  * the page and its card read it alike.
  */
 
+import { shownFileName } from "@/lib/file-kind"
+
 export type TwoNames = { en: string; ar: string | null }
 
 export type HistorySentence =
@@ -76,8 +78,8 @@ export function historySentences(action: string, raw: unknown): HistorySentence[
     const filesAdded = strings(details.attachmentsAdded), filesRemoved = strings(details.attachmentsRemoved)
     if (added.length) said.push({ kind: "peopleAdded", ids: added })
     if (removed.length) said.push({ kind: "peopleRemoved", ids: removed })
-    if (filesAdded.length) said.push({ kind: "filesAdded", names: filesAdded })
-    if (filesRemoved.length) said.push({ kind: "filesRemoved", names: filesRemoved })
+    if (filesAdded.length) said.push({ kind: "filesAdded", names: filesAdded.map(shownFileName) })
+    if (filesRemoved.length) said.push({ kind: "filesRemoved", names: filesRemoved.map(shownFileName) })
     if (reason) said.push({ kind: "reason", reason })
     // Kept before 33c-4: the request as sent, which doesn't say what changed.
     return said.length ? said : [{ kind: "changed" }]
