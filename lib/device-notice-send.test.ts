@@ -71,7 +71,7 @@ describe("sending to a person's browsers", () => {
     it("says what the lock screen may, in their language, and opens the notice's page, once", async () => {
         const n = notice(E1, "notice_task_assigned")
         expect(await run()).toEqual({ sent: 1, notices: 1, forgotten: 0, failed: 0 })
-        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "Nizmo", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", notices: [n.id] } }])
+        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "Nizmo", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: [n.id] } }])
         expect(n.pushedAt).toEqual(NOW)
         await run()
         expect(sent).toHaveLength(1)
@@ -83,7 +83,7 @@ describe("sending to a person's browsers", () => {
         notice(E1, "notice_task_imported")
         expect(await run()).toMatchObject({ sent: 1, notices: 2 })
         expect(sent.map(s => s.endpoint)).toEqual(["https://fcm.googleapis.com/1", "https://fcm.googleapis.com/2"])
-        expect(sent[0].message).toMatchObject({ body: "أُسندت إليك مهمتان جديدتان.", page: null, notices: ["n1", "n2"] })
+        expect(sent[0].message).toMatchObject({ body: "أُسندت إليك مهمتان جديدتان.", page: "/dashboard?notices=open", read: null, notices: ["n1", "n2"] })
     })
 
     it("holds the next of a kind for the hour, from what went before", async () => {
@@ -226,7 +226,7 @@ describe("the others", () => {
         notice(C1, "notice_client_statement_approved", late)
         notice(C1, "notice_portal_security_new_browser", { ...late, type: "CLIENT_PORTAL_SECURITY", relatedId: null })
         await run(night)
-        expect(sent.map(s => s.message)).toEqual([{ title: "دلتا", body: "تم تسجيل الدخول إلى حسابك من جهاز جديد.", language: "ar", page: "/portal/security", notices: ["n2"] }])
+        expect(sent.map(s => s.message)).toEqual([{ title: "دلتا", body: "تم تسجيل الدخول إلى حسابك من جهاز جديد.", language: "ar", page: "/portal/security", read: "/api/portal/notifications", notices: ["n2"] }])
         expect(sent[0].keepFor).toBe(1800)
         // The statement waits for the morning, and the portal closes first.
         db.clients = [client({ client: { id: "k1", name: "K", nameAr: null, archivedAt: night } })]

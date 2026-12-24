@@ -27,7 +27,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 
 const C1 = {
     id: "c1", name: "One", isBanned: false,
-    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png", reimbursementMethods: [],
+    autoVerifyLocation: false, deviceNoticesOn: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png", reimbursementMethods: [],
     terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false,
     payrollDay: 25, payslipsVisible: false, timezone: "Africa/Cairo", debtRecoveryPercent: 100,
     // Paid in the month after, its payroll closing on the month's last day (LATER_CHANGES_PLAN.md §7.10, PR 430).
@@ -224,7 +224,7 @@ describe("the company settings API", () => {
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
             "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesForPurposes", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
-            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "reimbursementMethods", "reimbursementPayrollAvailable", "timezone",
+            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "deviceNoticesOffered", "deviceNoticesOn", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "reimbursementMethods", "reimbursementPayrollAvailable", "timezone",
         ])
     })
 

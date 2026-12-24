@@ -5546,6 +5546,20 @@ attendance; this uses the same outbox for the rest, on any browser.
   are, and how many notifications went in a day. A run where nothing got
   through is an error in the audit log.
 
+**Built, PR 3** (needs the manifest of §7.75, #606):
+
+- **The bell** offers to turn them on for the device in hand, once: Not now
+  puts it away in that browser. An iPhone is told to add Nizmo to its home
+  screen first. A notification about several things opens the bell.
+- **Notification settings,** in the account menu: this device, with one to
+  try; the kinds, only those the person can get; quiet hours; other devices.
+- **The company's switch** is on Company Settings, General: its own Admin's
+  to turn on, and off to begin with. Until then nobody is offered anything.
+- **Signing out** stops the browser signed out of, and no other.
+- `public/sw.js` shows them. It answers no page's requests, so the site loads
+  as it did, and it never moves a tab somebody has open.
+- The privacy page names the browsers' own services that carry them.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7038,3 +7052,5 @@ attendance; this uses the same outbox for the rest, on any browser.
   additions only, which needs the owner's own yes.
 - **2026-12-24:** §7.76's PR 2 built (#609): sending to browsers, and its
   card on System health. No migration.
+- **2026-12-24:** §7.76's PR 3 built (#611): turning them on, each person's
+  settings and the company's switch. No migration.

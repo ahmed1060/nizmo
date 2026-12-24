@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { flushSync } from 'react-dom'
 import { signOut, useSession } from 'next-auth/react'
-import { ClockCounterClockwiseIcon, ListIcon, ShieldCheckIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react/ssr'
+import { BellRingingIcon, ClockCounterClockwiseIcon, ListIcon, ShieldCheckIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react/ssr'
 import type { TranslationKey } from '@/lib/translations'
 import NotificationBell from './NotificationBell'
 import { addressWithCompanyInView, companyLinkToFollow } from '@/lib/company-link'
@@ -83,10 +83,12 @@ export function AccountButton({ person, open, menuId, onToggle, buttonRef }: {
  * the theme switch and Sign out, between hairlines. Not a dialog: its links
  * and buttons are Tab's, and the header closes it.
  */
-export function AccountMenuPanel({ id, person, showHistory, onClose, onSignOut, signingOut }: {
+export function AccountMenuPanel({ id, person, showHistory, showDeviceNotices = false, onClose, onSignOut, signingOut }: {
     id: string
     person: AccountPerson
     showHistory: boolean
+    /** Whether notifications on devices are offered to them (LATER_CHANGES_PLAN.md §7.76). */
+    showDeviceNotices?: boolean
     onClose: () => void
     onSignOut: () => void
     signingOut: boolean
@@ -107,6 +109,7 @@ export function AccountMenuPanel({ id, person, showHistory, onClose, onSignOut, 
             <Link className="ui-menu-item" href={`/dashboard/employees/${person.id}`} onClick={onClose}><Icon icon={UserCircleIcon} />{t('my_profile')}</Link>
             {/* One entry, not two: both screens answer "how do I get into this account". */}
             <Link className="ui-menu-item" href="/dashboard/security-settings" onClick={onClose}><Icon icon={ShieldCheckIcon} />{t('security_settings_nav')}</Link>
+            {showDeviceNotices && <Link className="ui-menu-item" href="/dashboard/notification-settings" onClick={onClose}><Icon icon={BellRingingIcon} />{t('device_notices_settings')}</Link>}
             {showHistory && <Link className="ui-menu-item" href={`/dashboard/employees/${person.id}/history`} onClick={onClose}><Icon icon={ClockCounterClockwiseIcon} />{t('history')}</Link>}
             <div className="ui-menu-rule" />
             {/* Switching theme keeps the menu open: the change is instant and in
@@ -127,6 +130,7 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
     const { selectedCompanyId, setSelectedCompanyId, refreshTrigger } = useCompany()
     const [companies, setCompanies] = useState<any[]>([])
     const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0)
+    const [showDeviceNotices, setShowDeviceNotices] = useState(false)
     const accountRef = useRef<HTMLButtonElement>(null)
     const accountBox = useRef<HTMLDivElement>(null)
     const accountMenuId = useId()
@@ -157,6 +161,8 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
                 // Update Avatar
                 const userAvatar = data.user?.avatar || data.user?.image || data.user?.picture || null
                 setHeaderAvatar(userAvatar)
+
+                setShowDeviceNotices(!!data.deviceNotices)
 
                 // Update Companies if Super Admin
                 if (data.companies && Array.isArray(data.companies)) {
@@ -338,7 +344,7 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
                 onBlur={e => { if (e.relatedTarget && !accountBox.current?.contains(e.relatedTarget as Node)) setIsMenuOpen(false) }}>
                 <AccountButton person={person} open={isMenuOpen} menuId={accountMenuId} onToggle={() => setIsMenuOpen(open => !open)} buttonRef={accountRef} />
                 {isMenuOpen && (
-                    <AccountMenuPanel id={accountMenuId} person={person} showHistory={showHistory} onClose={() => setIsMenuOpen(false)}
+                    <AccountMenuPanel id={accountMenuId} person={person} showHistory={showHistory} showDeviceNotices={showDeviceNotices} onClose={() => setIsMenuOpen(false)}
                         onSignOut={() => action.run('logout', handleLogout)} signingOut={!!action.is('logout')} />
                 )}
             </div>
