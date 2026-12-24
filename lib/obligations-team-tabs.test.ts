@@ -120,10 +120,14 @@ describe("everyone else's list is as it was", () => {
         expect(where).not.toContain("teamLeaderId")
     })
 
-    it("an Admin sees the company's, whatever tab is asked for", async () => {
-        for (const query of [{}, { view: "my" }, { view: "active" }] as Record<string, string>[]) {
+    it("an Admin sees the company's, and only their team's where a number on Home counted that (§7.74)", async () => {
+        for (const query of [{}, { view: "my" }] as Record<string, string>[]) {
             const { where } = await open(admin(), query)
             expect(where).toBe('{"companyId":"c1"}')
         }
+        // Narrowed, never widened, and with no tab to show for it.
+        const { where, view } = await open(admin(), { view: "active" })
+        expect(JSON.parse(where)).toEqual({ companyId: "c1", AND: [{ assignees: { some: { teamLeaderId: expect.any(String) } } }] })
+        expect(view).toBe("my")
     })
 })

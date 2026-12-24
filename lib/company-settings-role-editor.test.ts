@@ -149,7 +149,7 @@ describe("the permission matrix", () => {
         expect(row("pay")).toContain(esc(en.roles_home_closed.replace("{scopes}", `${en.scope_TEAM} and ${en.scope_COMPANY}`).replace("{name}", en.perm_salary_view)))
         expect(row("pay")).toContain(`>${en.roles_add_needed.replace("{name}", en.perm_salary_view)}</button>`)
         // With no scope open, it can't be ticked yet.
-        expect(row("records").split(">")[0]).toContain('disabled=""')
+        expect(html.match(/<input[^>]*name="perm-dashboard.records"[^>]*>/)![0]).toContain('disabled=""')
         expect(row("records")).toContain(esc(en.roles_needs_first.replace("{name}", en.perm_records_view)))
     })
 
