@@ -32,13 +32,15 @@ vi.mock("@/lib/services/rating.service", () => ({
         monthFor: async () => { state.asked.push("monthFor"); return state.month },
     },
 }))
+vi.mock("@/lib/requests/feed", () => ({ tabsFor: () => ({ mine: true, review: false }), waitingForReview: async () => 0 }))
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         $queryRaw: async () => [{ soon: 0, expired: 0 }],
-        task: { groupBy: async () => [], findMany: async () => [] },
+        task: { groupBy: async () => [], findMany: async () => [], count: async () => 0 },
+        taskRequest: { count: async () => 0 }, expense: { count: async () => 0 }, clientExpense: { count: async () => 0 },
+        clientFeeSchedule: { count: async () => 0 }, faceReview: { count: async () => 0 },
         salaryRecord: { aggregate: async () => ({ _sum: { bonusDays: 0, deductions: 0 } }), findUnique: async () => null },
-        dayOffRequest: { count: async () => 0, findFirst: async () => null },
-        profileUpdateRequest: { count: async () => 0 },
+        dayOffRequest: { findFirst: async () => null },
         obligation: { findMany: async () => [], count: async () => 0 },
         user: { findUnique: async () => ({ dayOffCredit: 15, baseDayOffCredit: 21 }) },
         // The company a Super Admin looks at, by its name.

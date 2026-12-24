@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [605],
+        en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [601],
         en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
         ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

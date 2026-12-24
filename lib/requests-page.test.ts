@@ -635,10 +635,10 @@ describe("the old history page and links to it", () => {
     })
 
     it("are the dashboard's tile and a decision's notice, both on the Requests page (part 5a)", () => {
-        // Waiting, which it counts, as the day off tile says too. The top
+        // Waiting, which it counts, with every other kind (§7.74). The top
         // bar's count of them is gone: what waits is counted on Requests in
         // the side bar (lib/requests-waiting.test.ts).
-        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting'")
+        expect(readFileSync("lib/services/decisions.service.ts", "utf8")).toContain('href: "/dashboard/requests?tab=review&show=waiting"')
         expect(noticeTarget({ id: "n1", type: "PROFILE_UPDATE_REJECTED", relatedId: "p1", userId: "u1" })).toBe("/dashboard/requests?kind=nameChange&highlight=p1")
         for (const f of ["components/DashboardHeader.tsx", "app/(dashboard)/dashboard/page.tsx", "components/NotificationBell.tsx", "lib/notice-target.ts"]) {
             expect(readFileSync(f, "utf8"), f).not.toContain("/dashboard/profile-requests")

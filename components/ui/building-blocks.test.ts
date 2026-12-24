@@ -472,6 +472,20 @@ describe("page layout, sections, rows and tiles", () => {
         expect(html).toContain('<dt><a class="ui-tile-link" href="/dashboard/tasks?status=PENDING_CONFIRMATION">Task reviews</a></dt>')
         expect(html).toContain('<dd class="ui-tile-note">This month</dd>')
         expect(html.match(/ui-tile-link/g)).toHaveLength(1)
+        expect(html).toContain('<dl class="ui-tiles">')
+        // Counts alone, more to a row (Home).
+        expect(render(h(ui.TotalTiles, { compact: true, items: [{ label: "Task reviews", value: 3 }] }))).toContain('<dl class="ui-tiles ui-tiles-compact">')
+    })
+
+    it("a line card is its title and a few facts, each a link where it opens something", () => {
+        const html = render(h(ui.LineCard, { title: "Client records", items: [
+            { key: "expired", content: "Expired 3", href: "/dashboard/records?expiry=alert-expired" },
+            { key: "none", content: "Nothing else" },
+        ] }))
+        expect(html).toContain('<section class="ui-panel ui-line-card"><h2 class="ui-line-card-title">Client records</h2>')
+        expect(html).toContain('<li><a class="ui-line-card-link" href="/dashboard/records?expiry=alert-expired">Expired 3</a></li><li>Nothing else</li>')
+        // A finger's height on a phone.
+        expect(readFileSync("components/ui/ui.css", "utf8")).toMatch(/@media \(max-width: 767px\) \{\s*\.ui-line-card-link \{\s*min-height: 44px;/)
     })
 })
 

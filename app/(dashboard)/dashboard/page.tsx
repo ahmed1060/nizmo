@@ -1,14 +1,14 @@
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
-import { byCountingDeadline, countingDeadline, countingWithin, pastCounting } from "@/lib/deadline-extension"
+import { byCountingDeadline, countingDeadline, countingWithin } from "@/lib/deadline-extension"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import {
     BuildingsIcon, CalendarBlankIcon, CheckCircleIcon, ClipboardTextIcon, PlusIcon, UserPlusIcon, UsersIcon,
 } from "@phosphor-icons/react/ssr"
 import {
-    ButtonLink, Card, Columns, DonutChart, DueDate, EmptyState, Page, PageHeader, Panel, Row, Rows, Section, SectionLink, StatusBadge,
+    ButtonLink, Columns, DonutChart, DueDate, EmptyState, LineCard, Page, PageHeader, Panel, Row, Rows, Section, SectionLink, StatusBadge,
     TotalTiles, taskStatusTone,
 } from "@/components/ui"
 import { countOf } from "@/lib/plural"
@@ -37,6 +37,8 @@ import { personName } from "@/lib/names"
 import { RatingService } from "@/lib/services/rating.service"
 import { RecordService } from "@/lib/services/record.service"
 import { ObligationService } from "@/lib/services/obligation.service"
+import { waitingForDecision, type DecisionKey } from "@/lib/services/decisions.service"
+import { overdueFor, type OverdueList } from "@/lib/services/overdue.service"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { RatingSegments } from "@/components/rating/RatingSegments"
 
@@ -44,6 +46,20 @@ export const dynamic = 'force-dynamic'
 
 /** Every task status, in the order a task moves through them. */
 const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
+
+/** What each queue of Needs your decision is called. */
+const DECISION_LABELS: Record<DecisionKey, TranslationKey> = {
+    taskReviews: 'pending_task_reviews',
+    obligationApprovals: 'obligation_approvals',
+    taskRequests: 'task_requests',
+    requests: 'home_employee_requests',
+    expenses: 'home_employee_expenses',
+    clientExpenses: 'client_expenses_title',
+    clientFees: 'client_fees_title',
+    facePhotos: 'home_face_photos',
+    taskRatings: 'rating_waiting_tasks',
+    obligationRatings: 'rating_waiting_obligations',
+}
 
 export default async function DashboardPage(props: { searchParams: Promise<{ company?: string; period?: string }> }) {
     const session = await getServerSession(authOptions)
@@ -121,6 +137,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 total={num(all)}
                 totalLabel={t('total_label')}
                 emptyLabel={t('no_data_available')}
+                compact
             />
         )
     }
@@ -170,33 +187,63 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         if (userRole === 'SUPER_ADMIN' && recordCompanyId) params.set('companyId', recordCompanyId)
         return `/dashboard/records?${params}`
     }
+    // One line, both numbers (the owner, 24 December): each opens its list.
     const recordExpiryCard = expiryCounts && (expiryCounts.soon > 0 || expiryCounts.expired > 0) ? (
-        <Card title={t('records_dashboard_expiry')}>
-            <TotalTiles items={[
-                { label: t('records_expiry_soon'), value: <StatusBadge tone="waiting">{num(expiryCounts.soon)}</StatusBadge>, href: expiryLink('soon') },
-                { label: t('records_expiry_expired'), value: <StatusBadge tone="problem">{num(expiryCounts.expired)}</StatusBadge>, href: expiryLink('expired') },
-            ]} />
-        </Card>
+        <LineCard title={t('home_client_records')} items={[
+            { key: 'expired', content: <StatusBadge tone={expiryCounts.expired > 0 ? 'problem' : 'neutral'}>{t('records_expiry_expired')} {num(expiryCounts.expired)}</StatusBadge>, href: expiryLink('expired') },
+            { key: 'soon', content: <StatusBadge tone={expiryCounts.soon > 0 ? 'waiting' : 'neutral'}>{t('records_expiry_soon')} {num(expiryCounts.soon)}</StatusBadge>, href: expiryLink('soon') },
+        ]} />
     ) : null
 
-    // How many wait for this person's rating, tasks and obligations they may
-    // rate (§7.6), on the overview or on their own dashboard: someone may rate
-    // an obligation without seeing others' tasks (review on PR 457).
-    const ratesTasks = tasks && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'tasks.rate')
-    const ratesObligations = has('OBLIGATIONS') && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'obligations.rate')
-    const waitingForRating = () => ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 })
-    const ratingTiles = (waiting: { tasks: number; obligations: number }) => [
-        ...(ratesTasks ? [{ label: t('rating_waiting_tasks'), value: num(waiting.tasks), href: tasksListHref({ status: 'AWAITING_RATING', teamOnly: tasksTeamOnly }) }] : []),
-        // Seen for a team, the list opens on one's own, never what waits for one's rating: the team's tab (review on PR 457).
-        ...(ratesObligations ? [{ label: t('rating_waiting_obligations'), value: num(waiting.obligations), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=AWAITING_RATING' : '/dashboard/obligations?status=AWAITING_RATING' }] : []),
-    ]
-    // How many handed-in obligations wait for this person's approval (§7.33,
-    // 33a), beside Task reviews; a Team Leader's open on the team's tab.
-    const approvesObligations = has('OBLIGATIONS') && userRole !== 'SUPER_ADMIN' && !!grantFor(viewer, 'obligations.approve')
-    const obligationApprovals = () => approvesObligations ? ObligationService.waitingForApproval(viewer) : Promise.resolve(0)
-    const approvalTiles = (count: number) => approvesObligations
-        ? [{ label: t('obligation_approvals'), value: num(count), href: grantFor(viewer, 'obligations.view') === 'TEAM' ? '/dashboard/obligations?view=active&status=PENDING_CONFIRMATION' : '/dashboard/obligations?status=PENDING_CONFIRMATION' }]
-        : []
+    // What waits for this person's own decision (LATER_CHANGES_PLAN.md §7.74),
+    // on the overview and on their own dashboard: someone may decide without
+    // seeing others' tasks (review on PR 457). A queue with none waiting isn't
+    // shown; with none in any, one line says so. Nothing for whoever decides nothing.
+    const needsDecision = async (id?: string | null) => {
+        const queues = await waitingForDecision(viewer, id)
+        if (queues.length === 0) return null
+        const waiting = queues.filter(q => q.count > 0)
+        if (waiting.length === 0) return <LineCard title={t('home_needs_decision')} items={[{ key: 'none', content: t('home_needs_decision_none') }]} />
+        return (
+            <Section title={t('home_needs_decision')}>
+                <TotalTiles compact items={waiting.map(q => ({ label: t(DECISION_LABELS[q.key]), value: num(q.count), href: q.href }))} />
+            </Section>
+        )
+    }
+
+    // What's overdue, how many and the longest overdue, tasks beside
+    // obligations (§7.74). A kind with none isn't shown; with neither, one line says so.
+    const overdueWorkOf = async (id?: string | null) => {
+        const { tasks: lateTasks, obligations: lateObligations } = await overdueFor(viewer, id)
+        if (!lateTasks && !lateObligations) return null
+        const kinds: { key: string; title: string; path: string; list: OverdueList }[] = []
+        if (lateTasks?.count) kinds.push({ key: 'tasks', title: t('overdue_tasks'), path: '/dashboard/tasks', list: lateTasks })
+        if (lateObligations?.count) kinds.push({ key: 'obligations', title: t('home_overdue_obligations'), path: '/dashboard/obligations', list: lateObligations })
+        if (kinds.length === 0) return <LineCard title={t('home_overdue_work')} items={[{ key: 'none', content: t('home_overdue_none') }]} />
+        return (
+            <Columns>
+                {kinds.map(({ key, title, path, list }) => (
+                    <Section
+                        key={key}
+                        title={<>{title} <span className="ui-section-count">{num(list.count)}</span></>}
+                        action={<SectionLink href={list.href}>{t('view_all')}</SectionLink>}
+                    >
+                        <Rows label={title}>
+                            {list.oldest.map(item => (
+                                <Row
+                                    key={item.id}
+                                    href={`${path}/${item.id}`}
+                                    title={item.title}
+                                    tone="overdue"
+                                    end={<DueDate overdue>{day(item.due)}</DueDate>}
+                                />
+                            ))}
+                        </Rows>
+                    </Section>
+                ))}
+            </Columns>
+        )
+    }
 
     // Over the period picked, one of the named ones (§7.72): a custom one is the Employees page's.
     const period = isNamedPeriod(searchParams.period) ? searchParams.period : OPENING_PERIOD
@@ -305,10 +352,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             )
         }
 
-        // The counters a Team Leader sees are their team's, not the company's.
-        // The card above them has always been titled "Team Performance" for
-        // this role — the label was a promise the query did not keep, and the
-        // numbers would otherwise disagree with the lists underneath them.
+        // The donut a Team Leader sees is their team's, not the company's, as
+        // are the lists its rows open.
         const baseWhere: any = finalCompanyId ? { companyId: finalCompanyId } : {}
         // Others' bonuses and deductions are their pay: shown with Salary
         // view, as far as it reaches (the owner, 29 Nov). A role may view the
@@ -316,25 +361,19 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const teamPay = pay && can(viewer, 'salary.view')
         if (scopesToTeam(viewer, 'tasks.view')) and(baseWhere, assignedToTeamWhere(userId))
 
-        // "Needs Your Review" — approval queues this person can act on: each
-        // count is asked of the permission its approval route checks. A Team
-        // Leader holds neither, so sees only task reviews. A Super Admin
-        // looking at one company holds both, and now sees that company's
-        // queues too — they used to be left out by a check that named ADMIN.
-        // Below runs everything together instead of as 4-5 sequential
-        // round trips: taskStats/salaryStats/overdueTasks never depended on
-        // each other, and the two counts it may not act on just resolve to 0
-        // instead of skipping the query entirely when the role doesn't
-        // apply, so the whole page can still await one Promise.all.
-        const [waiting, myRatings, approvals, top] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals(), topPerformers(finalCompanyId)])
-        const [taskStats, salaryStats, overdueTasks, pendingDayOffRequests, pendingProfileRequests] = await Promise.all([
-            // Optimized status counts using groupBy
+        // Each part asks for its own permission, and what it can't show it
+        // doesn't read. Together, so the page waits for the slowest alone.
+        const [decisions, overdue, myRatings, top, taskStats, salaryStats] = await Promise.all([
+            needsDecision(finalCompanyId),
+            overdueWorkOf(finalCompanyId),
+            ratingsMonth(),
+            topPerformers(finalCompanyId),
             tasks ? prisma.task.groupBy({
                 where: baseWhere,
                 by: ['status'],
                 _count: true
             }) : Promise.resolve([]),
-            // Salary aggregates for the company
+            // Bonuses and deductions this month, as far as Salary view reaches.
             teamPay ? prisma.salaryRecord.aggregate({
                 where: {
                     month: currentMonth,
@@ -350,92 +389,41 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     fixedDeduction: true
                 }
             }) : Promise.resolve(null),
-            // Overdue: past deadline, not in a final state — same idea as the
-            // employee "due today" list, but for this admin's whole team.
-            // Past the date that counts, its extension once extended (§7.34, 34a-2), and still
-            // being worked on, as the Tasks list marks overdue: one handed in or decided isn't.
-            tasks ? prisma.task.findMany({
-                where: and({ ...baseWhere, status: { in: ['PENDING', 'IN_PROGRESS'] } }, pastCounting(new Date())),
-                orderBy: { deadline: 'asc' },
-                take: 5,
-                select: { id: true, title: true, deadline: true, extendedTo: true, status: true }
-            }) : Promise.resolve([]),
-            leave && can(viewer, 'dayoff.approve')
-                ? prisma.dayOffRequest.count({ where: { status: 'PENDING', user: { companyId: finalCompanyId } } })
-                : Promise.resolve(0),
-            can(viewer, 'profile_requests.review')
-                ? prisma.profileUpdateRequest.count({ where: { status: 'PENDING', user: { companyId: finalCompanyId } } })
-                : Promise.resolve(0)
         ])
 
-        const totalTasks = taskStats.reduce((acc, s) => acc + s._count, 0)
-        const completedTasks = taskStats.find(s => s.status === 'COMPLETED')?._count || 0
-        const reviewTasks = taskStats.find(s => s.status === 'PENDING_CONFIRMATION')?._count || 0
         const mayAdd = can(viewer, 'employees.create')
         const mayCreateTask = tasks && can(viewer, 'tasks.create')
-        const totals = [
-            ...(tasks ? [{ label: t('task_completion'), value: `${num(completedTasks)}/${num(totalTasks)}`, note: share(completedTasks, totalTasks), href: tasksListHref({ teamOnly: tasksTeamOnly }) }] : []),
-            ...(teamPay ? [
-                { label: t('team_bonuses'), value: payAdjustments(Number(salaryStats?._sum.bonusDays || 0), Number(salaryStats?._sum.fixedBonus || 0)), note: t('total_this_month') },
-                { label: t('team_deductions'), value: payAdjustments(Number(salaryStats?._sum.deductions || 0), Number(salaryStats?._sum.fixedDeduction || 0)), note: t('total_this_month') },
-            ] : []),
-        ]
-        // The queues this person can act on in the package; a section left
-        // with none goes (DESIGN.md §5.5, Page layout).
-        const queues = [
-            ...(tasks ? [{ label: t('pending_task_reviews'), value: num(reviewTasks), href: tasksListHref({ status: 'PENDING_CONFIRMATION', teamOnly: tasksTeamOnly }) }] : []),
-            ...approvalTiles(approvals),
-            ...(leave && can(viewer, 'dayoff.approve') ? [{ label: t('pending_day_off_requests'), value: num(pendingDayOffRequests), href: '/dashboard/requests?tab=review&kind=dayOff&show=waiting' }] : []),
-            ...(can(viewer, 'profile_requests.review') ? [{ label: t('pending_profile_requests'), value: num(pendingProfileRequests), href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting' }] : []),
-            ...ratingTiles(waiting),
-        ]
-
+        // One order for everyone (the owner, 24 December): what needs a
+        // decision and what's late, then performance, then the money.
         return (
             <Page>
                 <PageHeader
-                    title={tasksTeamOnly ? t('team_performance') : t('admin_overview')}
+                    title={userRole === 'SUPER_ADMIN' ? t('admin_overview') : t('hello_name').replace('{name}', viewer.firstName ?? '')}
                     subtitle={t('dashboard_subtitle' as any)}
                     action={mayCreateTask || mayAdd ? <>
                         {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                         {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
                     </> : undefined}
+                    actionsPaired
                 />
 
+                {decisions}
+                {overdue}
                 {recordExpiryCard}
 
-                {totals.length > 0 && <TotalTiles items={totals} />}
+                {(top || tasks) && <Columns>
+                    {top}
+                    {tasks && <Section title={t('home_task_status')}>
+                        {byStatus(taskStats as any, t('home_task_status'))}
+                    </Section>}
+                </Columns>}
 
-                {queues.length > 0 && (
-                    <Section title={t('needs_your_review')}>
-                        <TotalTiles items={queues} />
-                    </Section>
-                )}
-
-                {top}
                 {myRatings}
 
-                {tasks && <Columns>
-                    <Section title={t('overdue_tasks')}>
-                        {overdueTasks.length === 0 ? (
-                            <Panel><EmptyState icon={CheckCircleIcon} title={t('no_overdue_tasks')} /></Panel>
-                        ) : (
-                            <Rows label={t('overdue_tasks')}>
-                                {overdueTasks.map(task => (
-                                    <Row
-                                        key={task.id}
-                                        href={`/dashboard/tasks/${task.id}`}
-                                        title={task.title}
-                                        tone="overdue"
-                                        end={<DueDate overdue>{day(countingDeadline(task))}</DueDate>}
-                                    />
-                                ))}
-                            </Rows>
-                        )}
-                    </Section>
-                    <Section title={t('team_workload')}>
-                        {byStatus(taskStats as any, t('team_workload'))}
-                    </Section>
-                </Columns>}
+                {teamPay && <LineCard title={t('home_pay_month')} items={[
+                    { key: 'bonuses', content: <>{t('home_bonuses')}: <strong>{payAdjustments(Number(salaryStats?._sum.bonusDays || 0), Number(salaryStats?._sum.fixedBonus || 0))}</strong></> },
+                    { key: 'deductions', content: <>{t('payroll_deductions')}: <strong>{payAdjustments(Number(salaryStats?._sum.deductions || 0), Number(salaryStats?._sum.fixedDeduction || 0))}</strong></> },
+                ]} />}
             </Page>
         )
     } else {
@@ -452,8 +440,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         // separate round trip to Postgres for each before it could render.
         // Running them together costs one round trip's worth of latency.
         const obligations = has('OBLIGATIONS')
-        const [waiting, myRatings, approvals, top] = await Promise.all([waitingForRating(), ratingsMonth(), obligationApprovals(), topPerformers(viewer.companyId)])
-        const toRate = [...approvalTiles(approvals), ...ratingTiles(waiting)]
+        const [decisions, myRatings, top] = await Promise.all([needsDecision(viewer.companyId), ratingsMonth(), topPerformers(viewer.companyId)])
         const [taskStats, currentUser, salaryRecord, myObligations, myLatestDayOffRequest, upcomingTasks] = await Promise.all([
             tasks ? prisma.task.groupBy({
                 where: {
@@ -522,11 +509,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     ] : []),
                 ]} />}
 
-                {toRate.length > 0 && (
-                    <Section title={t('needs_your_review')}>
-                        <TotalTiles items={toRate} />
-                    </Section>
-                )}
+                {decisions}
 
                 {(tasks || leave) && <Columns>
                     {tasks && <Section title={t('task_distribution')}>

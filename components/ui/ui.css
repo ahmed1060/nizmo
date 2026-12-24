@@ -4259,6 +4259,13 @@ html[data-offline] .ui-page-actions:has(.ui-btn:not([data-works-offline], [aria-
   gap: var(--space-3);
   min-height: 30px;
 }
+/* How many, beside the title: what's overdue on Home. */
+.ui-section-count {
+  margin-inline-start: var(--space-1);
+  color: var(--problem-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 /* More than one action on a section's heading, such as Statement and Mark
    collected on a client's Charges. */
 .ui-section-actions {
@@ -5540,6 +5547,91 @@ a.ui-row:focus-visible {
   }
 }
 
+/* Counts alone, more of them to a row (Home, §5.5). A few don't stretch
+   across the page. */
+.ui-tiles-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+}
+.ui-tiles-compact:not(:has(> :nth-child(4))) {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+.ui-tiles-compact > .ui-tile {
+  padding: var(--space-3);
+}
+/* On phones two to a line, each label beside its count, an odd last one
+   across. */
+@media (max-width: 767px) {
+  .ui-tiles-compact,
+  .ui-tiles-compact:not(:has(> :nth-child(4))) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ui-tiles-compact > .ui-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 52px;
+    padding-block: var(--space-2);
+  }
+  .ui-tiles-compact > .ui-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .ui-tiles-compact > .ui-tile > dd {
+    margin: 0;
+  }
+}
+
+/* ── Line card (§5.5) ── */
+.ui-line-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-ui);
+}
+.ui-line-card-title {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: 500;
+  color: var(--ink);
+}
+.ui-line-card-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.ui-line-card-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-field);
+  text-decoration: none;
+}
+.ui-line-card-link:hover {
+  text-decoration: underline;
+}
+.ui-line-card-link:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .ui-line-card-link {
+    min-height: 44px;
+  }
+}
+
 /* On phones, the tabs share the row, a long label on two lines, so every
    tab shows. A row of more than fit still scrolls within itself. A tab is
    at most 8rem wide and grows to share the row but is never squeezed, so no
@@ -5731,6 +5823,20 @@ a.ui-donut-row:focus-visible {
   margin-block-start: var(--space-3);
 }
 
+/* Home's: a smaller ring and less room around it. Its colours, gaps, total
+   and legend are the same (the owner, 24 December). */
+.ui-donut-compact {
+  gap: var(--space-6);
+  padding: var(--space-4);
+}
+.ui-donut-compact .ui-donut-ring {
+  width: 132px;
+  height: 132px;
+}
+.ui-donut-compact .ui-donut-row {
+  min-height: 32px;
+}
+
 /* ── Empty state (§5.5) ── */
 .ui-empty {
   display: flex;
@@ -5798,6 +5904,18 @@ a.ui-donut-row:focus-visible {
     flex-direction: column;
     align-items: stretch;
   }
+  /* Home's, two to a line: one alone, or an odd last one, across. */
+  .ui-page-actions-paired {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-page-actions-paired > .ui-btn {
+    padding-inline: var(--space-2);
+  }
+  .ui-page-actions-paired > .ui-btn:last-child:nth-child(odd),
+  .ui-page-actions-paired::after {
+    grid-column: 1 / -1;
+  }
   .ui-row {
     padding: var(--space-3);
   }
@@ -5836,7 +5954,8 @@ a.ui-donut-row:focus-visible {
   .ui-donut-ring {
     align-self: center;
   }
-  .ui-donut-row {
+  .ui-donut-row,
+  .ui-donut-compact .ui-donut-row {
     min-height: 44px;
   }
   .ui-check-target {
