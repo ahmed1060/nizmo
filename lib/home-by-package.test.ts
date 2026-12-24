@@ -33,6 +33,8 @@ vi.mock("next/headers", () => ({
     cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : undefined) }),
     headers: async () => ({ get: () => null }),
 }))
+// An overdue row says so in words.
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => (en as Record<string, string>)[key] ?? key }) }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
