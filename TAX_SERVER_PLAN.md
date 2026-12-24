@@ -1,0 +1,145 @@
+# The tax server: plan
+
+The office's own program reads the Tax Authority's portal for every client
+and sends what it finds to Nizmo, in place of staff uploading a file for
+each client by hand.
+
+**Status:** design, waiting for the owner's approval. Nothing is built.
+Each screen gets a mockup, approved first.
+
+---
+
+## 1. What it covers
+
+| Section | On the portal | What Nizmo keeps | Client sees it |
+|---|---|---|---|
+| Claims | المطالبات | The figures | By itself, on today's Tax position page |
+| Official letters | مستنداتي | A line: date, title, number. No PDF | By the company's setting (§5) |
+| Alerts | التنبيهات | Type, importance, text | By the company's setting (§5) |
+| Bell notifications | إشعارات الجرس | Title, text, date | By the company's setting (§5) |
+
+**Later, over the same connection:** returns, other forms, returns due,
+payments, the tax profile, VAT return figures and e-invoices. The old tax
+site is left out, as it asks for a captcha each time.
+
+## 2. The connection
+
+- The program (SadekSapExtractor) runs on the office's server. The tax
+  passwords stay there and never reach Nizmo.
+- An Admin adds the server in company settings and gets a code that works
+  once, for 30 minutes. It's typed into the program, which gets its own key
+  and sends with it after every run. It's how the fingerprint program is
+  paired, with a separate key.
+- The program only calls out to Nizmo. Nothing is opened on the office's
+  network.
+- Removing the server in Nizmo stops its key at once. What it sent stays.
+- It needs the client portal in the company's package.
+
+## 3. The company's setting: where figures come from
+
+- **Bookmark** (how it is today) or **Office server**. One of the two.
+- With Office server on, staff can't upload the file by hand.
+- Changing it keeps everything already there. With Bookmark on, what a
+  server sends is refused.
+
+## 4. Matching the clients
+
+- Each client gets a **tax number**, digits only, used by one client in the
+  company. Zeros at its start don't matter when matching.
+- A number Nizmo doesn't know goes on a **Not matched** list, with the name
+  the program has for it. Staff pick the client there, and the next run
+  fills it in.
+- Archived clients aren't updated.
+
+## 5. What clients see
+
+- Claims show by themselves, as today.
+- In company settings, each of the other three has its own choice:
+
+| Setting | Choices | To start |
+|---|---|---|
+| Official letters | Automatic, or When staff share it | Automatic |
+| Alerts | Automatic, or When staff share it | Automatic |
+| Bell notifications | Automatic, or When staff share it | Automatic |
+
+- **Automatic:** a new one shows in the client's portal at once, with a
+  notification.
+- **When staff share it:** it's for staff only until someone presses Share
+  with client. The client gets the notification then.
+- With either, staff can press **Hide from client** on any line.
+- The choices are on the page where the server is added, so they're made
+  before its first run.
+- Changing one is for what comes after it. What clients already see stays.
+- Letters show the line only. To give a client the PDF, staff upload that
+  one file to a records section shared with them, as they can today.
+
+## 6. Each run
+
+- For each client and section, the program sends the whole list as the
+  portal shows it now. Nizmo works out what's new and what changed.
+- **Claims:** one that's no longer on the list is no longer open, as with
+  today's file. A claim that can't be read keeps that client's old figures,
+  and staff are told which claim.
+- **Letters, alerts and bell notifications** are matched by number, so
+  nothing is announced twice, even if the program starts again from
+  nothing. One that drops off the portal stays in Nizmo.
+- **A letter's state:** New, or File not downloaded yet.
+- **A section that failed** isn't replaced. Nizmo keeps what it has, with
+  its date.
+- **The first run is quiet:** no notifications, and its letters, alerts and
+  bell notifications are for staff only, as they can be years old. Staff
+  can share any of them.
+
+## 7. Notifications
+
+- **Staff:** one for each client in each run, such as "2 new letters, 3 new
+  alerts". It goes to the client's responsible accountant, or to whoever
+  may update tax positions where there's none.
+- **Clients:** one for each run, in the portal, in their language.
+- **The update email** is sent only when the claims really changed, still
+  one a day at most. Today every upload sends one, which with a daily run
+  would be an email every day.
+- **The server went quiet:** nothing for 3 days tells the same people who
+  may add a server.
+
+## 8. Who may do what
+
+| Action | Who |
+|---|---|
+| Add or remove the server, and change these settings | A new permission, given to the built-in Admin role only |
+| Match clients, share and hide | Whoever may update tax positions |
+| See letters, alerts and bell notifications | Whoever may see tax positions |
+
+Adding, removing, changing a setting, sharing and hiding are all in the
+audit log.
+
+## 9. The last day to pay
+
+Nizmo counts a claim as late from the portal's **آخر موعد للسداد قبل
+الغرامة**. The program calls its last date **تاريخ انتهاء المطالبة**.
+
+- They're most likely the same column. Both list the same ten columns of
+  the same table, in the same order, and this is the last in both.
+- It isn't the tax period, which both have in two columns of its own.
+- **Proved before building:** one real claim, its date in the program's
+  Excel file beside its date on the portal.
+
+## 10. To check on a real run
+
+- That each bell notification has a number of its own. The program takes
+  the first field that looks like a number, and one that's the same on all
+  of them would make them look like one notification.
+- The names of the alerts' fields.
+
+## 11. Steps
+
+1. Mockups: company settings, Not matched, and a client's letters and
+   alerts, for staff and in the portal.
+2. The connection, the setting, the tax number, Not matched, and claims.
+3. Letters, alerts and bell notifications for staff, with notifications.
+4. The same in the client portal, with the three settings, Share and Hide.
+5. In the program's own repository: pairing, and sending after each run.
+   A pull request for the owner's partner to review.
+
+`CLIENT_PORTAL_PLAN.md` §4.2 says claims come only from the portal's file.
+Step 2 changes that to the file or the office's server.
