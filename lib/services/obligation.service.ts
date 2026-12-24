@@ -59,7 +59,6 @@ const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 export const CATCH_UP = 31
 
 /** The ones its people are still working on, or that wait for a decision. */
-const OPEN_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION']
 /** Decided or done: nobody moves these, so marking an owner waits on their next one. */
 const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
@@ -1000,14 +999,5 @@ export class ObligationService {
         if (!where) return null
         const { _count, _min } = await prisma.obligation.aggregate({ where, _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })
         return _count.handedInAt === _count._all ? _min.handedInAt : null
-    }
-
-    /** One's open obligations, nearest deadline first, for Home's My obligations (§7.33, 33a). */
-    static async openOf(userId: string, take = 5) {
-        return prisma.obligation.findMany({
-            where: { assignees: { some: { id: userId } }, status: { in: OPEN_STATUSES } },
-            orderBy: { deadline: 'asc' },
-            take,
-        })
     }
 }

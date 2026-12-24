@@ -12,7 +12,7 @@ import type { TranslationKey } from '@/lib/translations'
  * instead of "No data available"; if it didn't load, it says that, with Try
  * again. Either way there's no total, which would say 0 (DESIGN.md §5.5).
  */
-export function DayOffCreditDonut({ remaining, used, t, locale, href, loading = false, failed = false, onRetry, retrying = false }: {
+export function DayOffCreditDonut({ remaining, used, t, locale, href, loading = false, failed = false, onRetry, retrying = false, compact }: {
     /** Days left this year. */
     remaining: number
     /** Days used this year (lib/day-off-credit.ts). */
@@ -27,6 +27,8 @@ export function DayOffCreditDonut({ remaining, used, t, locale, href, loading = 
     onRetry?: () => void
     /** Trying again now. */
     retrying?: boolean
+    /** Home's size (DESIGN.md §5.5, Donut). */
+    compact?: boolean
 }) {
     const days = (n: number) => countOf(t, locale, n, 'days')
     // The credit can be below 0, when an allowance is lowered below what was
@@ -48,6 +50,7 @@ export function DayOffCreditDonut({ remaining, used, t, locale, href, loading = 
             emptyLabel={failed
                 ? <>{t('credit_load_failed')} <Button size="sm" busy={retrying} onClick={onRetry}>{t('try_again')}</Button></>
                 : t(loading ? 'loading' : 'no_data_available')}
+            compact={compact}
         />
     )
 }

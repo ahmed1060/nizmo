@@ -1324,11 +1324,24 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Overdue tasks beside Overdue obligations:** how many, in
     `--problem-text` by the title, the three longest overdue, and View all,
     opening the list on Overdue. A kind with none isn't there; with neither,
-    a line card says "Nothing is overdue".
+    a line card says "Nothing is overdue". They're as far as someone's lists
+    reach, or one's own alone on the Home of someone who manages no one.
+  - **My work this week** («عملي هذا الأسبوع»): one's own tasks and
+    obligations due today and in the six days after it, by the company's
+    calendar, nearest first, each with its kind's icon, status and day. With
+    both kinds in the package, a link to each list. With nothing due, a line
+    card says so. For someone who manages others, their three longest overdue
+    come first, with how many more under the list, as the overdue above is
+    everyone's; with nothing of their own, it isn't there.
   - **Client records,** a line card with both numbers: Expired, then
     Expiring soon. It's there while either is above zero.
   - **Top performers beside the tasks' donut,** the donut compact.
-  - **Bonuses and deductions this month,** a line card, last.
+  - **Day off credit beside Your ratings:** the credit's donut, compact, with
+    the latest request under it, for whoever asks for leave of their own.
+  - **Bonuses and deductions this month,** a line card, last: everyone's, as
+    far as Salary view reaches, or one's own, titled as theirs.
+  - **The Super Admin's** starts with what needs attention, then the counts and
+    the donut. With a company picked in the top bar, it's that company's Home.
 - **Status counts:** how many of a list's people have each status, as a
   row of pills above the list that can show only one status, such as the
   Super Admin's All users (`LATER_CHANGES_PLAN.md` §6):
@@ -2906,9 +2919,8 @@ These are built once, in the building-blocks PR, and every page uses them
     («موافقات الالتزامات») beside Task reviews, how many are handed in and
     waiting within what they decide, opening the Obligations list on
     Pending confirmation (a Team Leader's on My team's obligations).
-  - **My obligations on Home:** the open ones, waiting, in progress or
-    handed in, the nearest deadline first, up to five; finished ones
-    aren't there. With none, its empty line as now.
+  - **One's own on Home** are under My work this week, with their tasks
+    (`LATER_CHANGES_PLAN.md` §7.74).
   - **Adding someone to the owners with a repeating obligation** (the
     owner, 3 December): they're added at once, and that series leaves them
     off from its next one, with someone else in their place. Refused for
@@ -5272,3 +5284,4 @@ changed:
 - **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
+- **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.

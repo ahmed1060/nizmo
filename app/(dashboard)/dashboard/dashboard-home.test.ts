@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs"
 const page = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")
 
 describe("the dashboard home", () => {
-    it("names itself with the page header, in all four of its views", () => {
-        expect(page.match(/<PageHeader\b/g)).toHaveLength(4)
+    it("names itself with the page header, in all three of its views", () => {
+        expect(page.match(/<PageHeader\b/g)).toHaveLength(3)
         expect(page).not.toContain("HeaderSetter")
     })
 
@@ -56,7 +56,7 @@ describe("the dashboard home", () => {
         expect(page).toContain("href: expiryLink('expired')")
         // One line with both numbers (the owner, 24 December), not a card of two tiles.
         expect(page).toContain("<LineCard title={t('home_client_records')}")
-        expect(page.match(/\{recordExpiryCard\}/g)).toHaveLength(3)
+        expect(page.match(/\{recordExpiryCard\}/g)).toHaveLength(1)
     })
 
     it("marks overdue tasks with the word, not only the colour", () => {

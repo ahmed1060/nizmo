@@ -15,13 +15,14 @@ const state = vi.hoisted(() => ({
     session: null as unknown,
     waiting: { tasks: 3, obligations: 1 },
     month: { year: 2026, month: 11, points: 0, count: 0, recent: [] as unknown[] },
+    picked: "",
     asked: [] as string[],
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("next/headers", () => ({
-    cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : undefined) }),
+    cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : name === "scopedCompanyId" && state.picked ? { value: state.picked } : undefined) }),
     headers: async () => ({ get: () => null }),
 }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
@@ -111,6 +112,21 @@ describe("waiting for your rating", () => {
             expect(html).not.toMatch(tile(en.rating_waiting_tasks))
             expect(html).not.toMatch(tile(en.rating_waiting_obligations))
             expect(state.asked).not.toContain("waitingFor")
+        }
+    })
+})
+
+describe("the Super Admin's Home", () => {
+    it("is a company's overview once it's picked in the top bar (LATER_CHANGES_PLAN.md §7.74)", async () => {
+        state.picked = "c1"
+        try {
+            const html = await home(superAdmin)
+            expect(html).toContain(en.admin_overview)
+            expect(html).toContain(section(en.home_task_status))
+            // They've no work, leave or pay of their own.
+            for (const words of [en.home_my_week, en.credit_overview, en.home_my_pay_month]) expect(html).not.toContain(words)
+        } finally {
+            state.picked = ""
         }
     })
 })
