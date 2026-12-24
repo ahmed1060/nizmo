@@ -71,7 +71,7 @@ const ownerOf = (row: Owned): string => {
 }
 
 const DEVICE = { id: true, userId: true, superAdminId: true, clientAccountId: true, endpoint: true, p256dh: true, auth: true, sid: true, sessionVersion: true, createdAt: true } as const
-const NOTICE = { id: true, userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, relatedId: true, createdAt: true } as const
+const NOTICE = { id: true, userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, messageParams: true, relatedId: true, createdAt: true } as const
 type Device = Prisma.NoticeDeviceGetPayload<{ select: typeof DEVICE }>
 type Notice = Prisma.NotificationGetPayload<{ select: typeof NOTICE }>
 
@@ -94,7 +94,7 @@ export function deviceMessage(batch: DeviceBatch<Notice>, to: Pick<Recipient, "l
     const alone = batch.notices.length === 1
     return {
         title: to.title,
-        body: deviceText(batch.notices.map(n => n.messageKey ?? ""), key => dict[key], to.language),
+        body: deviceText(batch.notices.map(n => n.messageKey ?? ""), key => dict[key], to.language, first.messageParams),
         language: to.language,
         page: (alone && noticeTarget(first)) || openBell(client ? CLIENT_AREA : "/dashboard"),
         // Several stay unread until they're seen in the bell.

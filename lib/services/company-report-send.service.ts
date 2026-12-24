@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { companyReportEmail, monthReportEmail, monthSaysSomething, saysSomething, type ReportEmailFacts } from "@/lib/company-report-email"
+import { REPORT_NOTICE, reportNotice, type PutOut } from "@/lib/company-report-notice"
+import { weekNeeds } from "@/lib/company-report-week"
 import type { DueReport, ReportKind } from "@/lib/company-reports"
 import type { WrittenEmail } from "@/lib/office-email"
 import { sendOfficeEmail } from "@/lib/email"
@@ -10,6 +12,7 @@ import { loadTranslations, type Locale } from "@/lib/translations"
 import { CompanyReportService } from "./company-report.service"
 import { monthReport } from "./company-report-month.service"
 import { weekReport } from "./company-report-week.service"
+import { NotificationService } from "./notification.service"
 import { RoleService } from "./role.service"
 import { SystemSettingsService } from "./system-settings.service"
 
@@ -17,7 +20,8 @@ import { SystemSettingsService } from "./system-settings.service"
  * The daily job that puts the company reports out (LATER_CHANGES_PLAN.md
  * §7.73, PR 4): for each company with them on, on the day one is due, each
  * reader's copy, which is the red dot on Home's button, and its email. A week's
- * and a month's due the same day are a copy and an email each.
+ * and a month's due the same day are a copy and an email each, and one
+ * notice in the bell for both, which reaches their devices (PR 6).
  *
  * Nothing goes out while Nizmo is under maintenance, or for a company that's
  * banned or out of its subscription; the next work day is the second chance.
@@ -52,38 +56,48 @@ function refusedOutright(error: unknown): boolean {
         || ["EAUTH", "EDNS", "EENVELOPE"].includes(code ?? "") || ["connect", "getaddrinfo"].includes(syscall ?? "")
 }
 
-/** Works a report out for its reader and says how to write its email; null where it has nothing they may see. */
-async function writerOf(kind: ReportKind, reader: Parameters<typeof weekReport>[0], now: Date): Promise<((letter: Omit<ReportEmailFacts, "report">) => WrittenEmail) | null> {
+type Letter = Omit<ReportEmailFacts, "report">
+/** A report worked out for its reader: how to write its email, and what the notice about it counts. */
+type Written = { write: (letter: Letter) => WrittenEmail; counted: Omit<PutOut, "kind"> }
+
+/** Null where it has nothing they may see. */
+async function workOut(kind: ReportKind, reader: Parameters<typeof weekReport>[0], now: Date): Promise<Written | null> {
     if (kind === "MONTHLY") {
         const report = await monthReport(reader, now)
-        return monthSaysSomething(report) ? letter => monthReportEmail({ ...letter, report }) : null
+        return monthSaysSomething(report) ? { write: letter => monthReportEmail({ ...letter, report }), counted: { waiting: report.waiting ?? 0, late: null, needsThem: true } } : null
     }
     const report = await weekReport(reader, now)
-    return saysSomething(report) ? letter => companyReportEmail({ ...letter, report }) : null
+    if (!saysSomething(report)) return null
+    const { waiting, late, expiring } = weekNeeds(report)
+    return { write: letter => companyReportEmail({ ...letter, report }), counted: { waiting, late, needsThem: waiting + late + expiring > 0 } }
 }
 
-/** One reader's: their copy, then its email, once. Says whether each went, and throws where the email didn't. */
-async function sendOne(company: Company, person: Person, due: DueReport, to: { origin: string; brand: string | null; sendBy: number; now: Date }): Promise<{ put: boolean; emailed: boolean }> {
-    const { kind, period } = due
+type Email = { copyId: string; write: Written["write"] }
+
+/** One reader's copy, put out once, and the email still to go with it, if any. Null where there's neither. */
+async function putOutOne(company: Company, person: Person, { kind, period }: DueReport, now: Date): Promise<{ put: PutOut | null; email: Email | null } | null> {
     const before = await CompanyReportService.copyOf(company.id, person.id, kind, period.from)
     const takesEmail = person.companyReportEmails && person.emailVerifiedAt !== null
     // The second chance is only for an email that hasn't gone.
-    if (before && (before.emailClaimedAt || !takesEmail)) return { put: false, emailed: false }
+    if (before && (before.emailClaimedAt || !takesEmail)) return null
 
     const { role, grants } = await RoleService.forToken(person.id)
-    const write = await writerOf(kind, { id: person.id, role: role ?? person.role, companyId: company.id, grants, featureAccess: company.featureAccess }, to.now)
-    if (!write) return { put: false, emailed: false }
+    const report = await workOut(kind, { id: person.id, role: role ?? person.role, companyId: company.id, grants, featureAccess: company.featureAccess }, now)
+    if (!report) return null
 
-    if (!before) await CompanyReportService.putOut(company.id, [person.id], kind, period.from)
+    const isNew = !before && await CompanyReportService.putOut(company.id, [person.id], kind, period.from) > 0
     const copy = before ?? await CompanyReportService.copyOf(company.id, person.id, kind, period.from)
-    if (!takesEmail || !copy) return { put: !before, emailed: false }
+    return { put: isNew ? { kind, ...report.counted } : null, email: takesEmail && copy ? { copyId: copy.id, write: report.write } : null }
+}
 
+/** Sends a copy's email, once. Says whether it went, and throws where it didn't. */
+async function sendOne(company: Company, person: Person, { copyId, write }: Email, to: { origin: string; brand: string | null; sendBy: number }): Promise<boolean> {
     const language: Locale = person.language === "ar" ? "ar" : "en"
     const words = await loadTranslations(language)
     const email = write({ language, t: key => words[key], person, company, origin: to.origin, brand: to.brand })
     // Taken just before it's sent, so another run at the same time doesn't send it too.
     if (Date.now() >= to.sendBy) throw new Error("Out of time")
-    if (!await CompanyReportService.claimEmail(copy.id)) return { put: !before, emailed: false }
+    if (!await CompanyReportService.claimEmail(copyId)) return false
 
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("The mail server didn't answer in time")), to.sendBy - Date.now()) })
@@ -93,15 +107,15 @@ async function sendOne(company: Company, person: Person, due: DueReport, to: { o
             fromName: email.fromName, replyTo: email.replyTo, subject: email.subject, text: email.text, html: email.html,
         }), late])
         // A demo address takes none: its copy stays taken, and isn't marked as sent.
-        if (outcome !== "SENT") return { put: !before, emailed: false }
+        if (outcome !== "SENT") return false
     } catch (error) {
-        if (refusedOutright(error)) await CompanyReportService.emailSettled(copy.id, false)
+        if (refusedOutright(error)) await CompanyReportService.emailSettled(copyId, false)
         throw error
     } finally {
         clearTimeout(timer)
     }
-    await CompanyReportService.emailSettled(copy.id, true)
-    return { put: !before, emailed: true }
+    await CompanyReportService.emailSettled(copyId, true)
+    return true
 }
 
 /**
@@ -135,14 +149,29 @@ export async function sendCompanyReports(origin: string, budgetMs = 45_000, now 
             if (!due.length) continue
             const company: Company = { ...names, featureAccess: serializeAccess(resolveBundles(pack)) }
             const people = await readersOf(company.id)
-            for (const report of due) for (const person of people) {
-                try {
-                    if (Date.now() >= sendBy) throw new Error("Out of time")
-                    const { put, emailed } = await sendOne(company, person, report, { origin, brand, sendBy, now })
-                    if (put) sent.reports++
-                    if (emailed) sent.emails++
-                } catch (error) {
-                    couldNot(`user ${person.id}'s ${report.kind} didn't go`, error)
+            for (const person of people) {
+                const out: PutOut[] = []
+                const emails: Email[] = []
+                for (const report of due) {
+                    try {
+                        if (Date.now() >= sendBy) throw new Error("Out of time")
+                        const { put, email } = await putOutOne(company, person, report, now) ?? {}
+                        if (put) out.push(put)
+                        if (email) emails.push(email)
+                    } catch (error) {
+                        couldNot(`user ${person.id}'s ${report.kind} couldn't be put out`, error)
+                    }
+                }
+                sent.reports += out.length
+                // Before the emails, so a mail server that's slow or down doesn't hold it.
+                const notice = reportNotice(out)
+                if (notice) await NotificationService.notify(person.id, REPORT_NOTICE, notice.text, notice.relatedId).catch(error => couldNot(`user ${person.id}'s notice wasn't written`, error))
+                for (const email of emails) {
+                    try {
+                        if (await sendOne(company, person, email, { origin, brand, sendBy })) sent.emails++
+                    } catch (error) {
+                        couldNot(`user ${person.id}'s email didn't go`, error)
+                    }
                 }
             }
         } catch (error) {

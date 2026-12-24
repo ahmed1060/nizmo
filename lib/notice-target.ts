@@ -1,6 +1,7 @@
 import { isDocumentNotice } from "@/lib/portal-document"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
 import { attendanceNoticeTarget } from "@/lib/attendance-notice-target"
+import { REPORT_NOTICE } from "@/lib/company-report-notice"
 
 /** What of a notification says where it leads. */
 export type NoticeForTarget = {
@@ -79,6 +80,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
     // Sent, added for them, or decided (LATER_CHANGES_PLAN.md §7.25): the Costs page's Expenses, or My costs' for whose it is.
     if (type.startsWith("EXPENSE")) return `/dashboard/costs?tab=expenses&highlight=${id}`
+    // A company report gone out (LATER_CHANGES_PLAN.md §7.73): Home, with it open.
+    if (type === REPORT_NOTICE) return related === "week" || related === "month" ? `/dashboard?report=${related}` : null
     // A recurring fee stopped with its client (LATER_CHANGES_PLAN.md §7.61): the Client expenses tab, where the fees are.
     if (type === "CLIENT_FEE_STOPPED") return "/dashboard/costs?tab=client-expenses"
     // Their own pay history; a Super Admin has none.

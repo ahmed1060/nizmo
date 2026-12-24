@@ -27,5 +27,12 @@ export type WeekReport = {
     top: { href: string | null; people: { id: string; name: PersonNames; points: number; count: number; href: string | null }[] } | null
 }
 
+/** What needs its reader, added up: waiting for their decision, overdue, and client records expired or expiring. */
+export const weekNeeds = ({ decisions, overdue, records }: WeekReport) => ({
+    waiting: (decisions ?? []).reduce((sum, queue) => sum + queue.count, 0),
+    late: (overdue?.tasks?.count ?? 0) + (overdue?.obligations?.count ?? 0),
+    expiring: (records?.soon.count ?? 0) + (records?.expired.count ?? 0),
+})
+
 export type OverdueLine = { count: number; href: string; oldestDays: number | null }
 export type WeekDecision = OverdueLine & { key: DecisionKey; total?: number; kinds?: { kind: RequestKind; count: number }[] }

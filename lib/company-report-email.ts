@@ -1,7 +1,7 @@
 import { monthOf } from "./calendar-keys"
 import { monthTitle, rangeText } from "./calendar-text"
 import type { MonthReport } from "./company-report-month"
-import type { WeekReport } from "./company-report-week"
+import { weekNeeds, type WeekReport } from "./company-report-week"
 import { companyNameIn, type CompanyNames } from "./company-name"
 import { DECISION_LABELS } from "./decisions"
 import { personName, type PersonNames } from "./names"
@@ -64,9 +64,7 @@ export function companyReportEmail({ report, ...letter }: ReportEmailFacts): Wri
     const { num } = digitsOf(language)
     const { decisions, overdue, records, top, period } = report
 
-    const waiting = (decisions ?? []).reduce((sum, queue) => sum + queue.count, 0)
-    const late = (overdue?.tasks?.count ?? 0) + (overdue?.obligations?.count ?? 0)
-    const expiring = (records?.soon.count ?? 0) + (records?.expired.count ?? 0)
+    const { waiting, late, expiring } = weekNeeds(report)
 
     const counted = (key: TranslationKey) => t(key)
         .replace("{waiting}", countOf(t, language, waiting, "items"))

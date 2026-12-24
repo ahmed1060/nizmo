@@ -67,6 +67,31 @@ beforeEach(() => {
     outcome = "SENT"
 })
 
+describe("a company report's notice", () => {
+    it("waits for the quiet hours' end, says its numbers and opens the report", async () => {
+        const at = (time: string) => new Date(`2026-12-26T${time}:00Z`)
+        notice(E1, "notice_report_week", {
+            type: "COMPANY_REPORT", relatedId: "week", createdAt: at("05:00"),
+            messageParams: { waiting: { key: "notice_report_waiting", params: { n: 22 } }, late: { key: "notice_report_late", params: { n: 9 } } },
+        })
+        // Written at 7 in Cairo, where it's quiet until 8.
+        await run(at("05:05"))
+        expect(sent).toEqual([])
+        await run(at("06:00"))
+        await run(at("06:05"))
+        expect(sent.map(s => s.message)).toEqual([expect.objectContaining({ body: "تقرير الأسبوع جاهز. بحاجة لقرارك: ٢٢. أعمال متأخرة: ٩.", page: "/dashboard?report=week" })])
+    })
+
+    it("doesn't go to someone who turned its kind off, or who opened the report first", async () => {
+        db.users = [user("e1", { noticeChoice: { kindsOff: ["REPORTS"], quietOn: false, quietFrom: 0, quietTo: 0 } }), user("e2")]
+        db.devices.push(device({ userId: "e2" }))
+        notice(E1, "notice_report_month", { type: "COMPANY_REPORT", relatedId: "month" })
+        notice({ userId: "e2" }, "notice_report_month", { type: "COMPANY_REPORT", relatedId: "month", read: true })
+        await run()
+        expect(sent).toEqual([])
+    })
+})
+
 describe("sending to a person's browsers", () => {
     it("says what the lock screen may, in their language, and opens the notice's page, once", async () => {
         const n = notice(E1, "notice_task_assigned")

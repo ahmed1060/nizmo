@@ -21,7 +21,7 @@ import { ThisDeviceCard } from './ThisDeviceCard'
 export const DEVICES_API = '/api/notice-devices'
 
 type Device = { id: string; label: string | null; lastUsedAt: string }
-type Settings = { data: { offered: false } | { offered: true; publicKey: string; devices: Device[]; choices: DeviceChoices } }
+type Settings = { data: { offered: false } | { offered: true; publicKey: string; devices: Device[]; choices: DeviceChoices; reports: boolean } }
 
 const KIND: Record<(typeof DEVICE_KINDS)[number], { label: TranslationKey; hint: TranslationKey }> = {
     ASSIGNED_WORK: { label: 'device_kind_assigned', hint: 'device_kind_assigned_hint' },
@@ -106,7 +106,7 @@ export default function DeviceNoticeSettings() {
             <ThisDeviceCard api={DEVICES_API} publicKey={settings.publicKey} onChanged={() => { void mutate() }} />
             <Card title={t('device_notices_kinds')}>
                 <fieldset className="ui-choices" aria-label={t('device_notices_kinds')}>
-                    {deviceKindsFor({ superAdmin: viewer?.role === 'SUPER_ADMIN', can, has }).map(kind => (
+                    {deviceKindsFor({ superAdmin: viewer?.role === 'SUPER_ADMIN', reports: settings.reports, can, has }).map(kind => (
                         <label key={kind} className="ui-choice ui-choice-top">
                             <input className="ui-check" type="checkbox" checked={!choices.kindsOff.includes(kind)} disabled={action.running}
                                 onChange={e => { void save({ ...choices, kindsOff: e.target.checked ? choices.kindsOff.filter(k => k !== kind) : [...choices.kindsOff, kind] }) }} />

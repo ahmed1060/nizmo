@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [PRN],
+        en: "A company report that has gone out is said in its reader's bell too, with how many items wait for their decision and how many are overdue, and reaches their devices where deviceNoticesOn is on, as a kind of its own they can turn off. It waits for their quiet hours, so 8 AM by default. A week's report with nothing that needs them has none. No migration and no new permission.",
+        ar: "يظهر صدور تقرير الشركة في جرس التنبيهات أيضًا لمن يستلمه، ومعه عدد البنود بانتظار قراره وعدد الأعمال المتأخرة، ويصل إلى أجهزته حيث يكون deviceNoticesOn مشغَّلًا، كنوع مستقل يمكنه إيقافه. وينتظر انتهاء ساعات الهدوء، أي الساعة ٨ صباحًا افتراضيًا. ولا تنبيه لتقرير أسبوع لا يوجد فيه ما يحتاج إلى إجراء. دون ترحيل أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [616],
         en: "Company reports have a monthly one, where companyReportsOn is on: last month's completed tasks and obligations, how much was on time, expenses approved, client records not renewed and the top performers, beside the month before (GET /api/company-reports/month). The same daily job emails it on the month's first work day, as an email of its own where the week's is due too. No migration and no new permission.",
         ar: "أصبح ضمن تقارير الشركة تقرير شهري، حيث يكون companyReportsOn مشغَّلًا: ما اكتمل من مهام والتزامات في الشهر الماضي، ونسبة ما أُنجز في موعده، والمصروفات المعتمدة، وسجلات العملاء التي لم تُجدد، وأعلى أداء، مقارنةً بالشهر السابق (GET /api/company-reports/month). وترسله المهمة اليومية نفسها بالبريد في أول يوم عمل من الشهر، في رسالة مستقلة إذا حلّ معه تقرير الأسبوع. دون ترحيل أو صلاحية جديدة.",

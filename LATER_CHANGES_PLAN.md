@@ -5498,7 +5498,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 - **With the appraisal off,** the Employees page keeps its Points column and
   has no period.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614 and #616 built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614, #616 and #PRN built on 24 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5547,7 +5547,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Built, #610 |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Built, #614 |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Built, #616 |
-| 6 | The report's notification, after the web notifications' own base | None | Not started |
+| 6 | The report's notification, after the web notifications' own base (§7.76) | None | Built, #PRN |
 
 **Built (PR 1):**
 
@@ -5653,6 +5653,22 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **Its email** goes out with the job on the month's first work day. Where a
   week's is due the same day, each is an email of its own.
 - **Opened** is kept for each kind, so opening the week's leaves the month's dot.
+
+**Built (PR 6):** the report's notification, on §7.76's (#607, #609, #611).
+
+- **A line in the bell** (`lib/company-report-notice.ts`), which is how
+  everything reaches a device: "The week's report is ready. Waiting for your
+  decision: 22. Overdue: 9." It opens the report, and opening the report first
+  marks it read, so no device says it after.
+- **On a device** it's a kind of its own, Company reports, which its reader can
+  turn off in Notification settings; only they see it there. It waits for their
+  quiet hours, so with 10 PM to 8 AM it comes at 8.
+- **The lock screen** has the two numbers and nothing else of the notice.
+- **Once:** it's written with the report's copy, not with its email, so an
+  email tried again brings no second one. A week's and a month's on the same
+  day are one, which opens the week's.
+- **None for a week with nothing that needs them.** The email says so. The
+  month's always has one.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 built on 24 December)
 
@@ -7337,6 +7353,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 - **2026-12-24:** §7.73's PR 5 built (#616): the month's report, in the dialog
   and by email, and the lists' filter by when work was completed or an expense
   approved. No migration of its own.
+- **2026-12-24:** §7.73's PR 6 built (#PRN): the report's notice in the bell
+  and on people's devices. No migration of its own.
 - **2026-12-24:** §7.75 asked for and built (#606): the icon and name on a
   phone's home screen, on iPhone and Android. No migration.
 - **2026-12-24:** §7.76 decided and begun: notifications on people's devices.
