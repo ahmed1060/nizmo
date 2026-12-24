@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-24",
+        prs: [618],
+        en: "Every uploaded file opens at /api/files, which checks each time that the person may see the task, obligation, record, cost, expense, statement or cash advance it's on, in place of the storage's public address. Logos and photos open for their company's people, and the client portal has its own address for the logo. A file nothing carries opens for nobody. Tasks and obligations take only files uploaded to Nizmo for their company. PDFs in the client portal open in Chrome's viewer. Making the storage bucket private is a separate step. No migration and no new permission.",
+        ar: "يُفتح كل ملف مرفوع من العنوان ‎/api/files الذي يتحقق في كل مرة من أن الشخص يحق له الاطلاع على المهمة أو الالتزام أو السجل أو التكلفة أو المصروف أو الكشف أو العهدة المرفق بها، بدلًا من عنوان التخزين العام. وتُفتح الشعارات والصور الشخصية لموظفي شركتها، ولبوابة العملاء عنوانها الخاص للشعار. والملف غير المرتبط بأي عنصر لا يُفتح لأحد. ولا تقبل المهام والالتزامات إلا الملفات المرفوعة إلى Nizmo لشركتها. وتُفتح ملفات PDF في بوابة العملاء داخل عارض Chrome. وتحويل مساحة التخزين إلى خاصة خطوة مستقلة. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
         on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",

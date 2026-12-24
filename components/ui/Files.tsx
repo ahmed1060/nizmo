@@ -4,12 +4,14 @@ import { useRef, useState, type ReactNode } from 'react'
 import { FileIcon, PaperclipIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { fileSize } from '@/lib/record-files'
+import { fileHref } from '@/lib/stored-files'
 import { Icon } from './Icon'
 
 /**
  * Files (DESIGN.md §5.5): a chip per file, picked or saved, and the button
- * that picks them. A saved file's chip opens it in a new tab; a chip's
- * remove button is named for its file.
+ * that picks them. A saved file's chip opens it in a new tab, from Nizmo's
+ * own address for it, which checks who's asking (lib/stored-files.ts); a
+ * chip's remove button is named for its file.
  */
 export function FileChip({ name, size, href, onRemove }: { name: string; size?: number; href?: string; onRemove?: () => void }) {
     const { t, locale } = useLanguage()
@@ -24,7 +26,7 @@ export function FileChip({ name, size, href, onRemove }: { name: string; size?: 
         <span className="ui-file">
             {href
                 ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" className="ui-file-open">
+                    <a href={fileHref(href)} target="_blank" rel="noopener noreferrer" className="ui-file-open">
                         {inside}
                         <span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span>
                     </a>

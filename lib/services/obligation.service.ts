@@ -24,6 +24,7 @@ import { obligationChanges } from "@/lib/obligation-changes"
 import { changesOf } from "@/lib/audit-changes"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX, redoDaysOf } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
+import { checkAttachments } from "@/lib/attachment-files"
 
 /** The codes this service's routes already map. */
 const CREATE_CODES = {
@@ -275,6 +276,7 @@ export class ObligationService {
             })
             if (firstAssignee) targetCompanyId = firstAssignee.companyId
         }
+        checkAttachments(attachments, targetCompanyId, userRole === 'SUPER_ADMIN')
 
         // Its client, optional, as a task's is (LATER_CHANGES_PLAN.md §7.7,
         // 7a): there, the obligation's company's, and not archived.
@@ -534,12 +536,14 @@ export class ObligationService {
                 if (removedItems.length > 0 && !canCompanyWide(session.user, "obligations.move")) {
                     if (removedItems.some(i => i.uploadedById !== userId)) throw new Error("UNAUTHORIZED_ATTACHMENT_REMOVAL")
                 }
+                checkAttachments(input.attachments, current.companyId, session.user.role === 'SUPER_ADMIN', attachmentsBefore)
                 finalAttachments = input.attachments
             }
             if (newAttachments && Array.isArray(newAttachments)) {
                 if (finalAttachments.length + newAttachments.length > 20) {
                     throw new Error("ATTACHMENT_LIMIT_EXCEEDED")
                 }
+                checkAttachments(newAttachments, current.companyId, session.user.role === 'SUPER_ADMIN')
                 finalAttachments = [...finalAttachments, ...newAttachments]
             }
 

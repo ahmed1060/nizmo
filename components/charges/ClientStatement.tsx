@@ -9,6 +9,7 @@ import { fill } from '@/components/attendance-calendar/fill'
 import { calendarDay } from '@/lib/calendar-day'
 import { rangeIn } from '@/lib/calendar-text'
 import { countOf } from '@/lib/plural'
+import { fileHref } from '@/lib/stored-files'
 import { receiptsByName, statementNote, type Statement, type StatementCharge, type StatementName, type StatementView } from '@/lib/client-statement'
 
 const intl = (locale: string) => (locale === 'ar' ? 'ar-EG' : 'en-GB')
@@ -118,7 +119,7 @@ export function StatementSheet({ statement, withReceipts, view = 'every', portal
                         </div>
                     )
                     // eslint-disable-next-line @next/next/no-img-element -- a receipt's own photo, whole, at whatever size it was taken
-                    : <img className="ui-doc-receipt-photo" src={receipt.url} alt={t('statement_receipt_alt').replace('{n}', number(n))} />}
+                    : <img className="ui-doc-receipt-photo" src={fileHref(receipt.url)} alt={t('statement_receipt_alt').replace('{n}', number(n))} />}
             </figure>
         )
     }

@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-24",
+        en: "Attachments, receipts and documents now open from Nizmo itself, only for whoever may see the item they're on. A link you copy to one opens for those people alone, while they're signed in.",
+        ar: "تُفتح المرفقات والإيصالات والمستندات الآن من Nizmo نفسه، لمن يحق له الاطلاع على العنصر المرفقة به فقط. وإذا نسخت رابط أحدها، فلن يفتح إلا لهؤلاء أثناء تسجيل دخولهم.",
+    },
+    {
         on: "2026-12-23",
         en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
         ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",

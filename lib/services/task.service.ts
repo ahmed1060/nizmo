@@ -18,6 +18,7 @@ import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
 import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
 import { normalizeJsonInput } from "@/lib/json-input"
+import { checkAttachments } from "@/lib/attachment-files"
 import { SystemSettingsService } from "./system-settings.service"
 import { earliestDeadline } from "@/lib/deadline"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
@@ -236,6 +237,7 @@ export class TaskService {
             })
             targetCompanyId = firstAssignee?.companyId || null
         }
+        checkAttachments(input.attachments, targetCompanyId, userRole === 'SUPER_ADMIN')
 
         // The client, optional, and the location, its client's or a shared
         // one, each the task's company's.
@@ -471,6 +473,7 @@ export class TaskService {
             }
         }
 
+        if (attachments) checkAttachments(attachments, existingTask.companyId, userRole === 'SUPER_ADMIN', existingTask.attachments)
         const updateData: any = {
             ...(title && { title }),
             ...(titleChanges && { titleEntryId: newTitleEntryId }),
@@ -692,6 +695,7 @@ export class TaskService {
                 if (finalAttachments.length + newAttachments.length > 20) {
                     throw new Error("ATTACHMENT_LIMIT_EXCEEDED")
                 }
+                checkAttachments(newAttachments, currentTask.companyId, userRole === 'SUPER_ADMIN')
                 const formattedNew = newAttachments.map(att => typeof att === 'string' ? {
                     url: att,
                     name: att.split('/').pop() || 'Attachment',
@@ -1977,6 +1981,7 @@ export class TaskService {
                 const taskCompanyId = userRole === 'SUPER_ADMIN'
                     ? (assigneeIds[0] ? assigneeToCompanyMap.get(assigneeIds[0]) : null)
                     : userCompanyId
+                checkAttachments(task.attachments, taskCompanyId, userRole === 'SUPER_ADMIN')
 
                 // Client resolution — the same checks as TaskService.create.
                 let resolvedClientId: string | null = null

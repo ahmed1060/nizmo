@@ -5453,6 +5453,53 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.77 Attachments: who opens them, a window of their own, and smaller files (Decided, confirmed on 24 December, under way)
+
+Asked for by the owner on a call on 24 December: attachments should take less
+space with their quality kept, on the web and on phones. While reviewing one,
+they noticed that it opens at the storage's own address.
+
+**Found:**
+
+- Pages open a file at the storage's address, not through Nizmo's own checks.
+  Only the client's area opens its files through Nizmo.
+- Nine places upload, all through `/api/upload`, and nothing is made smaller.
+- A task or an obligation doesn't check that an attachment was uploaded here.
+- A task keeps an upload's made-up name, never the file's own.
+
+**Decided:**
+
+- The direct address is closed first. Then attachments open in a window inside
+  Nizmo, photos are made smaller, scanned PDFs too, and the files already
+  stored come last.
+- Photos: 2400 pixels on the longer side, JPEG at 0.80. The original isn't
+  kept.
+- On a phone, wherever photos are uploaded, a button takes one with the camera.
+- No file extension on screen: a file shows its type under its name, such as
+  Photo, PDF or PowerPoint file.
+
+**The PRs, in order:**
+
+1. **Who opens a file (#618).** Every file opens from Nizmo's own address, which
+   checks who's asking each time by the rule of what carries it: the task, the
+   obligation, the record, the cost, the expense, the statement or the cash
+   advance. A file nothing carries opens for nobody. A logo and a person's
+   photo open for their company's people, and the client's area has its own
+   address for its company's logo. What rows hold stays as it is, so nothing is
+   moved and there's no migration. A task and an obligation take only a file
+   uploaded here for their company's work; one they already have stays. A PDF
+   is sent without the sandbox header, in the client's area too, since Chrome's
+   viewer refuses a PDF that has it.
+2. **The window**, and a file's type in place of its extension. A task keeps
+   an upload's own name.
+3. **Photos made smaller** as they're picked, and the camera button. The
+   check-in app needs a new build for the button on Android.
+4. **Scanned PDFs made smaller.**
+5. **The files already stored**, tried first without changing any.
+
+**Outside the code:** once PR 1 is live, the bucket is made private. That waits
+for the owner's own yes, as running PR 5's tool on the stored files does.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6937,3 +6984,6 @@ No migration: the decision's column was there.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-24:** §7.77 added, on the owner's word, and its PR 1 built (#618):
+  every uploaded file opens from Nizmo's own address, for whoever may see what
+  carries it. No migration.

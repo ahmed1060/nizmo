@@ -105,8 +105,8 @@ describe.skipIf(!ADMIN_URL)("an obligation's audit log, in Postgres", () => {
     })
 
     it("an update's log keeps what changed, not the request", async () => {
-        const totals = { name: "totals.pdf", url: "https://files.example/totals.pdf", uploadedById: "e1" }
-        const receipt = { name: "receipt.jpg", url: "https://files.example/receipt.jpg", uploadedById: "e1" }
+        const totals = { name: "totals.pdf", url: "https://files.example/storage/v1/object/public/app-assets/c1/misc/totals.pdf", uploadedById: "e1" }
+        const receipt = { name: "receipt.jpg", url: "https://files.example/storage/v1/object/public/app-assets/c1/misc/receipt.jpg", uploadedById: "e1" }
         await put("handed", "IN_PROGRESS", [totals])
         await Obligations.update("handed", { status: "PENDING_CONFIRMATION", attachments: [totals], newAttachments: [receipt] }, EHAB as never)
         expect((await logsOf("handed")).map(l => l.details)).toEqual([

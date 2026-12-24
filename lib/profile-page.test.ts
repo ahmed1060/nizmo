@@ -22,8 +22,6 @@ vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: stat
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (key: string) => words()[key] ?? key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "loading", update: async () => null }) }))
-// What next/image draws is next/image's; the photo's place in the page is this.
-vi.mock("next/image", () => ({ default: (p: { src: string; alt: string; width: number; height: number }) => h("img", { src: p.src, alt: p.alt, width: p.width, height: p.height }) }))
 
 beforeEach(() => { state.locale = "en" })
 afterEach(() => vi.unstubAllGlobals())
@@ -111,8 +109,8 @@ describe("their photo", () => {
     it("fills a circle 96px across", async () => {
         const { Photo } = await import("@/components/ui")
         const html = render(h(Photo, { name: MONA, src: "https://x.supabase.co/storage/v1/object/public/app-assets/a.png", alt: "Mona's photo" }))
-        // React's server rendering puts a preload for the image ahead of it.
-        expect(html).toContain('<span class="ui-photo"><img src="https://x.supabase.co/storage/v1/object/public/app-assets/a.png" alt="Mona&#x27;s photo" width="96" height="96"/></span>')
+        // React's server rendering puts a preload for the image ahead of it. From Nizmo's own address, which checks who's asking (§7.77).
+        expect(html).toContain('<span class="ui-photo"><img src="/api/files/a.png" alt="Mona&#x27;s photo" width="96" height="96"/></span>')
         const circle = rule(".ui-photo")
         for (const decl of ["width: 96px;", "height: 96px;", "border-radius: 50%;", "overflow: hidden;", "background: var(--brand-tint-strong);", "color: var(--brand-text);"]) expect(circle, decl).toContain(decl)
         expect(rule(".ui-photo img")).toContain("object-fit: cover;")

@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { fileHref } from '@/lib/stored-files'
 
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/
 
@@ -22,7 +22,8 @@ export function Avatar({ name, src = null, size }: { name: string; src?: string 
     const across = size ?? 28
     return (
         <span className={size ? `ui-avatar ui-avatar-${size}` : 'ui-avatar'} aria-hidden="true">
-            {src ? <Image src={src} alt="" width={across} height={across} /> : initials(name)}
+            {/* eslint-disable-next-line @next/next/no-img-element -- next/image would ask for it with no session, which the file's address refuses */}
+            {src ? <img src={fileHref(src)} alt="" width={across} height={across} /> : initials(name)}
         </span>
     )
 }
@@ -35,7 +36,8 @@ export function Avatar({ name, src = null, size }: { name: string; src?: string 
  */
 export function Photo({ name, src, alt }: { name: string; src: string | null; alt: string }) {
     if (!src) return <span className="ui-photo" aria-hidden="true">{initials(name)}</span>
-    return <span className="ui-photo"><Image src={src} alt={alt} width={96} height={96} /></span>
+    // eslint-disable-next-line @next/next/no-img-element -- as Avatar's
+    return <span className="ui-photo"><img src={fileHref(src)} alt={alt} width={96} height={96} /></span>
 }
 
 /** A person, or the first of several with how many more. */
@@ -67,7 +69,7 @@ export function CompanyMark({ name, logoUrl }: { name: string; logoUrl: string |
         <span className="ui-company-mark" aria-hidden="true">
             {logoUrl
                 // eslint-disable-next-line @next/next/no-img-element -- next/image would need every company's storage host in next.config, for one small image
-                ? <img src={logoUrl} alt="" width={32} height={32} className="ui-logo-plate" />
+                ? <img src={fileHref(logoUrl)} alt="" width={32} height={32} className="ui-logo-plate" />
                 : <span className="ui-company-letter">{firstLetter(name)}</span>}
         </span>
     )
