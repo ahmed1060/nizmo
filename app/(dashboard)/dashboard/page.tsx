@@ -31,13 +31,16 @@ import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
 import TopPerformers from "@/components/appraisal/TopPerformers"
+import CompanyReports from "@/components/reports/CompanyReports"
 import { isNamedPeriod, OPENING_PERIOD, withPeriod } from "@/lib/appraisal-period"
 import { AppraisalService } from "@/lib/services/appraisal.service"
 import { personName } from "@/lib/names"
 import { RatingService } from "@/lib/services/rating.service"
 import { RecordService } from "@/lib/services/record.service"
 import { ObligationService } from "@/lib/services/obligation.service"
-import { waitingForDecision, type DecisionKey } from "@/lib/services/decisions.service"
+import { CompanyReportService } from "@/lib/services/company-report.service"
+import { DECISION_LABELS } from "@/lib/decisions"
+import { waitingForDecision } from "@/lib/services/decisions.service"
 import { overdueFor, type OverdueList } from "@/lib/services/overdue.service"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { RatingSegments } from "@/components/rating/RatingSegments"
@@ -46,20 +49,6 @@ export const dynamic = 'force-dynamic'
 
 /** Every task status, in the order a task moves through them. */
 const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
-
-/** What each queue of Needs your decision is called. */
-const DECISION_LABELS: Record<DecisionKey, TranslationKey> = {
-    taskReviews: 'pending_task_reviews',
-    obligationApprovals: 'obligation_approvals',
-    taskRequests: 'task_requests',
-    requests: 'home_employee_requests',
-    expenses: 'home_employee_expenses',
-    clientExpenses: 'client_expenses_title',
-    clientFees: 'client_fees_title',
-    facePhotos: 'home_face_photos',
-    taskRatings: 'rating_waiting_tasks',
-    obligationRatings: 'rating_waiting_obligations',
-}
 
 export default async function DashboardPage(props: { searchParams: Promise<{ company?: string; period?: string }> }) {
     const session = await getServerSession(authOptions)
@@ -363,7 +352,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
         // Each part asks for its own permission, and what it can't show it
         // doesn't read. Together, so the page waits for the slowest alone.
-        const [decisions, overdue, myRatings, top, taskStats, salaryStats] = await Promise.all([
+        const [decisions, overdue, myRatings, top, taskStats, salaryStats, getsReports] = await Promise.all([
             needsDecision(finalCompanyId),
             overdueWorkOf(finalCompanyId),
             ratingsMonth(),
@@ -389,10 +378,13 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     fixedDeduction: true
                 }
             }) : Promise.resolve(null),
+            CompanyReportService.reads(viewer),
         ])
 
         const mayAdd = can(viewer, 'employees.create')
         const mayCreateTask = tasks && can(viewer, 'tasks.create')
+        // The reports' button (LATER_CHANGES_PLAN.md §7.73), where the package leaves them something to say.
+        const reports = getsReports && !!(decisions || overdue || expiryCounts || top)
         // One order for everyone (the owner, 24 December): what needs a
         // decision and what's late, then performance, then the money.
         return (
@@ -400,9 +392,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <PageHeader
                     title={userRole === 'SUPER_ADMIN' ? t('admin_overview') : t('hello_name').replace('{name}', viewer.firstName ?? '')}
                     subtitle={t('dashboard_subtitle' as any)}
-                    action={mayCreateTask || mayAdd ? <>
+                    action={mayCreateTask || mayAdd || reports ? <>
                         {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                         {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
+                        {reports && <CompanyReports />}
                     </> : undefined}
                     actionsPaired
                 />

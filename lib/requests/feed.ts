@@ -1439,6 +1439,26 @@ export async function waitingForReview(v: Viewer, companyId: string | null = nul
     return lists.reduce((sum, l) => sum + (l?.total ?? 0), 0)
 }
 
+/** How many of a kind are read to find the oldest: past this many, how long isn't said. */
+const OLDEST_WITHIN = 200
+
+/**
+ * The same ones, how many of each kind, the most first, and when the one that
+ * has waited longest came, for the company reports (LATER_CHANGES_PLAN.md
+ * §7.73).
+ */
+export async function waitingByKind(v: Viewer, companyId: string | null = null): Promise<{ kinds: { kind: RequestKind; count: number }[]; oldest: string | null }> {
+    const q: FeedQuery = { tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, page: 1, limit: OLDEST_WITHIN }
+    const lists = (await Promise.all(SOURCES.map(async source => {
+        const where = source.where(v, q)
+        return where ? { kind: source.kind, ...await source.list(v, q, where, OLDEST_WITHIN) } : null
+    }))).filter(l => l !== null)
+    return {
+        kinds: lists.filter(l => l.total > 0).map(l => ({ kind: l.kind, count: l.total })).sort((a, b) => b.count - a.count),
+        oldest: lists.some(l => l.total > l.rows.length) ? null : lists.flatMap(l => l.rows.map(r => r.sortAt)).sort()[0] ?? null,
+    }
+}
+
 export async function requestFeed(v: Viewer, q: FeedQuery) {
     const offered = SOURCES.map(source => ({ source, where: source.where(v, q) }))
         .filter((o): o is { source: Source; where: Record<string, any> } => o.where !== null)

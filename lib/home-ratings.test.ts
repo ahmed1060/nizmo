@@ -26,6 +26,7 @@ vi.mock("next/headers", () => ({
 }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => false } }))
 vi.mock("@/lib/services/rating.service", () => ({
     RatingService: {
         waitingFor: async () => { state.asked.push("waitingFor"); return state.waiting },

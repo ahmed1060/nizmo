@@ -493,9 +493,12 @@ const SCREENS: Record<string, Screen> = {
         },
     },
     "": {
-        // The home page: what it shows is read on the server, each part behind its own check; it asks the server for nothing.
+        // The home page: what it shows is read on the server, each part behind its own check.
         opens: ANYONE,
-        asks: {},
+        asks: {
+            // The company reports (LATER_CHANGES_PLAN.md §7.73): the page gives their button only to whoever they go to, and the route asks the same.
+            "GET /api/company-reports/week": ANYONE,
+        },
     },
     "settings": {
         // The tabs the server shows: the Super Admin's switch and ticks with See settings, or the client portal's

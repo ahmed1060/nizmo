@@ -5498,7 +5498,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 - **With the appraisal off,** the Employees page keeps its Points column and
   has no period.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604 and #610 built on 24 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5544,7 +5544,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 |---|---|---|---|
 | 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Built, #604 |
-| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Built, #610 |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
@@ -5581,6 +5581,29 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   `User.companyReportEmails`, on, which stops the email alone.
 - **The migration** (`20270412000000_company_reports`) only adds. It runs on
   production with the merge, so it waits for the owner's own yes.
+
+**Built (PR 3):** the week's report, on the screen alone; no email yet.
+
+- **The button** («تقارير الشركة») is the last of Home's header, only for
+  whoever `readers` names, and where the package leaves the report something to
+  say. It opens a large dialog. That it's open is in the address
+  (`?report=week`), so Back from a list finds it open.
+- **What it says** (`weekReport`, `GET /api/company-reports/week`, which asks
+  again who's reading): every number is as it is now, and the top three are
+  last week's. The numbers are Home's own (§7.74), by the same queries, but
+  task requests, which are those to review alone.
+- **Under a number:** how long the oldest has waited, what expenses add up to,
+  the two kinds of request there are most of, and the nearest three records to
+  expire. How long isn't said where one of them has no date. Days are the
+  company's own.
+- **Overdue work names nobody:** how many, how late the oldest is, and how many
+  people it's with.
+- **Client records** are the Records page's 30 days, not each record's own
+  reminder as on Home, so the two numbers can differ.
+- **The top three** need 2 rated works in the week, an owner not among them. The
+  part isn't there with nobody rated enough, or the company's appraisal off.
+- **The company's switch** is a card on its settings' General tab, kept in the
+  audit log. It's off until someone who may change that tab turns it on.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 built on 24 December)
 
@@ -7129,3 +7152,6 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.74 added, and its PR 1 built (#605), at the owner's word:
   Home in one order, what needs a decision and what's overdue first. No
   migration.
+- **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
+  on Home, and the company's switch for it. No migration of its own; it's on
+  top of #604's.

@@ -4,24 +4,31 @@ import { can, canCompanyWide, grantFor, type Actor } from "@/lib/permissions/can
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import { and, assignedToTeamWhere } from "@/lib/team-scope"
+import { DECISION_KEYS, type DecisionKey } from "@/lib/decisions"
 import { mayApproveClientExpenses } from "@/lib/client-expenses"
 import { mayApproveClientFees } from "@/lib/client-fees"
-import { tabsFor, waitingForReview } from "@/lib/requests/feed"
+import { tabsFor, waitingByKind, waitingForReview } from "@/lib/requests/feed"
+import type { RequestKind } from "@/lib/requests/kinds"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { ExpenseService } from "./expense.service"
 import { ObligationService } from "./obligation.service"
 import { RatingService } from "./rating.service"
 import { TaskRequestService } from "./task-request.service"
 
-/** What can wait for someone's decision, in the order it's shown. */
-export const DECISION_KEYS = [
-    "taskReviews", "obligationApprovals", "taskRequests", "requests", "expenses", "clientExpenses", "clientFees",
-    "facePhotos", "taskRatings", "obligationRatings",
-] as const
-export type DecisionKey = typeof DECISION_KEYS[number]
+export { DECISION_KEYS, type DecisionKey }
 
 /** One queue: how many wait in it, and the list that holds them. */
 export type Decision = { key: DecisionKey; count: number; href: string }
+
+/** A little more about a queue, for the company reports. */
+export type DecisionDetail = {
+    /** When the one that has waited longest came; null where that isn't known of every one. */
+    oldest: Date | string | null
+    /** What they add up to, where they're money. */
+    total?: number
+    /** How many of each kind, the most first, where a queue has several. */
+    kinds?: { kind: RequestKind; count: number }[]
+}
 
 type Viewer = Actor & { id: string; role?: string | null; companyId?: string | null; featureAccess?: unknown }
 
@@ -30,13 +37,118 @@ type Viewer = Actor & { id: string; role?: string | null; companyId?: string | n
  * company-wide, everyone's but their own and those they were taken off; for
  * a team, the team's, their own among it.
  */
-function taskReviews(viewer: Viewer, companyId: string): Promise<number> {
+function taskReviews(viewer: Viewer, companyId: string): Prisma.TaskWhereInput {
     const scope = grantFor(viewer, "tasks.review")
     const where: Prisma.TaskWhereInput = { companyId, status: "PENDING_CONFIRMATION" }
     const me = { some: { id: viewer.id } }
     if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
     else if (scope === "COMPANY") and(where, { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } })
-    return prisma.task.count({ where })
+    return where
+}
+
+/** The earliest of these, or null where any has no date, since the oldest could be that one. */
+const earliest = ({ _count, _min }: { _count: { _all: number; handedInAt: number }; _min: { handedInAt: Date | null } }) =>
+    _count.handedInAt === _count._all ? _min.handedInAt : null
+
+type Queue = {
+    key: DecisionKey
+    mine: boolean
+    count: () => Promise<number>
+    href: string
+    /** What the company reports add; for a queue they count otherwise, their own count and list too. */
+    detail: () => Promise<DecisionDetail & { count?: number; href?: string }>
+}
+
+/** The queues someone decides, each with how it's counted: nothing is read here. */
+function queuesOf(viewer: Viewer, companyId?: string | null): Queue[] {
+    const superAdmin = viewer.role === "SUPER_ADMIN"
+    const company = superAdmin ? companyId : viewer.companyId
+    if (!company) return []
+    const has = (module: Module) => sessionHasModule({ user: viewer }, module)
+    const teamOnly = grantFor(viewer, "tasks.view") === "TEAM"
+
+    // Someone in the company rates and approves obligations, never the Super
+    // Admin. Tasks and obligations to rate are counted together.
+    const ratesTasks = !superAdmin && has("TASKS") && !!grantFor(viewer, "tasks.rate")
+    const ratesObligations = !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.rate")
+    let read: ReturnType<typeof RatingService.waitingFor> | undefined
+    const ratings = () => read ??= RatingService.waitingFor(viewer)
+
+    const clientExpenses: Prisma.ClientExpenseWhereInput = { companyId: company, approvedAt: null }
+    // An archived client's isn't approved until the client is back.
+    const clientFees: Prisma.ClientFeeScheduleWhereInput = { companyId: company, approvedAt: null, rejectedAt: null, stoppedAt: null, client: { archivedAt: null } }
+    // Never one's own.
+    const facePhotos: Prisma.FaceReviewWhereInput = { companyId: company, status: "PENDING", ...(superAdmin ? {} : { userId: { not: viewer.id } }) }
+
+    const queues: Queue[] = [
+        {
+            key: "taskReviews", mine: has("TASKS") && can(viewer, "tasks.review"),
+            count: () => prisma.task.count({ where: taskReviews(viewer, company) }),
+            detail: async () => ({
+                oldest: earliest(await prisma.task.aggregate({ where: taskReviews(viewer, company), _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })),
+            }),
+            href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly }),
+        },
+        {
+            key: "obligationApprovals", mine: !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.approve"),
+            count: () => ObligationService.waitingForApproval(viewer as never),
+            detail: async () => ({ oldest: await ObligationService.longestForApproval(viewer as never) }),
+            href: obligationsListHref(viewer, "PENDING_CONFIRMATION"),
+        },
+        {
+            // To review, or to make a task of: the count Task requests has in the side bar (§7.55).
+            key: "taskRequests", mine: has("TASKS") && (can(viewer, "task_requests.approve") || can(viewer, "tasks.create")),
+            count: () => TaskRequestService.waitingCount(viewer, company),
+            // A report's are those to review alone: an approved one waits for whoever makes its task.
+            detail: async () => ({ ...await TaskRequestService.toReview(viewer, company), href: "/dashboard/requests/task-requests?state=waiting" }),
+            href: "/dashboard/requests/task-requests",
+        },
+        {
+            // Every kind on To review, each by its own rule and package: the count Requests has in the side bar.
+            key: "requests", mine: tabsFor(viewer).review,
+            count: () => waitingForReview(viewer, superAdmin ? company : null),
+            detail: () => waitingByKind(viewer, superAdmin ? company : null),
+            href: "/dashboard/requests?tab=review&show=waiting",
+        },
+        {
+            key: "expenses", mine: has("COSTS") && can(viewer, "expenses.approve"),
+            count: () => ExpenseService.waitingCount({ user: viewer as never }, company, { decides: true }),
+            detail: () => ExpenseService.waitingToApprove({ user: viewer as never }, company),
+            href: "/dashboard/costs?tab=expenses&status=WAITING",
+        },
+        {
+            key: "clientExpenses", mine: has("COSTS") && mayApproveClientExpenses(viewer),
+            count: () => prisma.clientExpense.count({ where: clientExpenses }),
+            detail: async () => {
+                const { _min, _sum } = await prisma.clientExpense.aggregate({ where: clientExpenses, _min: { createdAt: true }, _sum: { amount: true } })
+                return { oldest: _min.createdAt, total: Number(_sum.amount ?? 0) }
+            },
+            href: "/dashboard/costs?tab=client-expenses&status=pending",
+        },
+        {
+            key: "clientFees", mine: has("COSTS") && mayApproveClientFees(viewer),
+            count: () => prisma.clientFeeSchedule.count({ where: clientFees }),
+            detail: async () => ({ oldest: (await prisma.clientFeeSchedule.aggregate({ where: clientFees, _min: { createdAt: true } }))._min.createdAt }),
+            href: "/dashboard/costs?tab=client-expenses",
+        },
+        {
+            key: "facePhotos", mine: has("ATTENDANCE") && canCompanyWide(viewer, "attendance.approve_face"),
+            count: () => prisma.faceReview.count({ where: facePhotos }),
+            detail: async () => ({ oldest: (await prisma.faceReview.aggregate({ where: facePhotos, _min: { createdAt: true } }))._min.createdAt }),
+            href: "/dashboard/attendance?tab=face",
+        },
+        {
+            key: "taskRatings", mine: ratesTasks, count: async () => (await ratings()).tasks,
+            detail: async () => ({ oldest: await RatingService.longestWaiting(viewer, "TASK") }),
+            href: tasksListHref({ status: "AWAITING_RATING", teamOnly }),
+        },
+        {
+            key: "obligationRatings", mine: ratesObligations, count: async () => (await ratings()).obligations,
+            detail: async () => ({ oldest: await RatingService.longestWaiting(viewer, "OBLIGATION") }),
+            href: obligationsListHref(viewer, "AWAITING_RATING"),
+        },
+    ]
+    return queues.filter(q => q.mine)
 }
 
 /**
@@ -50,71 +162,19 @@ function taskReviews(viewer: Viewer, companyId: string): Promise<number> {
  * the company the Super Admin looks at; anyone else's is always their own.
  */
 export async function waitingForDecision(viewer: Viewer, companyId?: string | null): Promise<Decision[]> {
-    const superAdmin = viewer.role === "SUPER_ADMIN"
-    const company = superAdmin ? companyId : viewer.companyId
-    if (!company) return []
-    const has = (module: Module) => sessionHasModule({ user: viewer }, module)
-    const teamOnly = grantFor(viewer, "tasks.view") === "TEAM"
+    return Promise.all(queuesOf(viewer, companyId).map(async ({ key, count, href }) => ({ key, count: await count(), href })))
+}
 
-    // Someone in the company rates and approves obligations, never the Super
-    // Admin. Tasks and obligations to rate are counted together.
-    const ratesTasks = !superAdmin && has("TASKS") && !!grantFor(viewer, "tasks.rate")
-    const ratesObligations = !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.rate")
-    const ratings = ratesTasks || ratesObligations ? RatingService.waitingFor(viewer) : Promise.resolve({ tasks: 0, obligations: 0 })
-
-    const queues: { key: DecisionKey; mine: boolean; count: () => Promise<number>; href: string }[] = [
-        {
-            key: "taskReviews", mine: has("TASKS") && can(viewer, "tasks.review"),
-            count: () => taskReviews(viewer, company),
-            href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly }),
-        },
-        {
-            key: "obligationApprovals", mine: !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.approve"),
-            count: () => ObligationService.waitingForApproval(viewer as never),
-            href: obligationsListHref(viewer, "PENDING_CONFIRMATION"),
-        },
-        {
-            // To review, or to make a task of: the count Task requests has in the side bar (§7.55).
-            key: "taskRequests", mine: has("TASKS") && (can(viewer, "task_requests.approve") || can(viewer, "tasks.create")),
-            count: () => TaskRequestService.waitingCount(viewer, company),
-            href: "/dashboard/requests/task-requests",
-        },
-        {
-            // Every kind on To review, each by its own rule and package: the count Requests has in the side bar.
-            key: "requests", mine: tabsFor(viewer).review,
-            count: () => waitingForReview(viewer, superAdmin ? company : null),
-            href: "/dashboard/requests?tab=review&show=waiting",
-        },
-        {
-            key: "expenses", mine: has("COSTS") && can(viewer, "expenses.approve"),
-            count: () => ExpenseService.waitingCount({ user: viewer as never }, company, { decides: true }),
-            href: "/dashboard/costs?tab=expenses&status=WAITING",
-        },
-        {
-            key: "clientExpenses", mine: has("COSTS") && mayApproveClientExpenses(viewer),
-            count: () => prisma.clientExpense.count({ where: { companyId: company, approvedAt: null } }),
-            href: "/dashboard/costs?tab=client-expenses&status=pending",
-        },
-        {
-            // An archived client's isn't approved until the client is back.
-            key: "clientFees", mine: has("COSTS") && mayApproveClientFees(viewer),
-            count: () => prisma.clientFeeSchedule.count({ where: { companyId: company, approvedAt: null, rejectedAt: null, stoppedAt: null, client: { archivedAt: null } } }),
-            href: "/dashboard/costs?tab=client-expenses",
-        },
-        {
-            // Never one's own.
-            key: "facePhotos", mine: has("ATTENDANCE") && canCompanyWide(viewer, "attendance.approve_face"),
-            count: () => prisma.faceReview.count({ where: { companyId: company, status: "PENDING", ...(superAdmin ? {} : { userId: { not: viewer.id } }) } }),
-            href: "/dashboard/attendance?tab=face",
-        },
-        {
-            key: "taskRatings", mine: ratesTasks, count: async () => (await ratings).tasks,
-            href: tasksListHref({ status: "AWAITING_RATING", teamOnly }),
-        },
-        {
-            key: "obligationRatings", mine: ratesObligations, count: async () => (await ratings).obligations,
-            href: obligationsListHref(viewer, "AWAITING_RATING"),
-        },
-    ]
-    return Promise.all(queues.filter(q => q.mine).map(async ({ key, count, href }) => ({ key, count: await count(), href })))
+/**
+ * The same queues with a little more about each, for the company reports
+ * (§7.73): how long the oldest has waited, what it adds up to, and its kinds.
+ * An empty queue has nothing more read for it. Task requests are only those
+ * waiting for a review, where Home also counts the approved ones waiting for
+ * their task to be made.
+ */
+export async function waitingInDetail(viewer: Viewer): Promise<(Decision & DecisionDetail)[]> {
+    return Promise.all(queuesOf(viewer).map(async ({ key, count, href, detail }) => {
+        const waiting = await count()
+        return { key, count: waiting, href, ...(waiting > 0 ? await detail() : { oldest: null }) }
+    }))
 }

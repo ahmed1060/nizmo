@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [610],
+        en: "Company reports: a button on the dashboard opens the week's report, with what waits for a decision, overdue work, client records expired or expiring within 30 days, and last week's top performers from 2 rated works. It's for the company's owners, or its Admins while no owner is marked, and each part still follows its reader's permissions. It's off for every company until it's turned on in the company's settings, General tab (companyReportsOn), and the change is in the audit log. Its numbers come from GET /api/company-reports/week. No migration of its own and no new permission.",
+        ar: "تقارير الشركة: زر في لوحة التحكم يفتح تقرير الأسبوع، وفيه ما يحتاج إلى قرار، والأعمال المتأخرة، وسجلات العملاء المنتهية والتي تنتهي خلال ٣٠ يومًا، وأعلى أداء في الأسبوع الماضي من عملين مُقيَّمين. يظهر لملاك الشركة، أو للمسؤولين فيها إلى أن يُحدَّد مالك، ويتبع كل جزء صلاحيات من يقرؤه. وهو متوقف في كل الشركات حتى يُشغَّل من إعدادات الشركة، تبويب عام (companyReportsOn)، ويُسجَّل التغيير في سجل المراجعة. وتأتي أرقامه من GET /api/company-reports/week. دون ترحيل خاص به أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [605],
         en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
         ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

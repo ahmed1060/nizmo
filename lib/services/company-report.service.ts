@@ -48,6 +48,13 @@ export class CompanyReportService {
         return (owners.length ? owners : people.filter(p => p.actingUntil === null)).map(p => p.id)
     }
 
+    /** Whether this person is one of them, for the button on Home and what it opens. */
+    static async reads(user: { id?: string | null; role?: string | null; companyId?: string | null }): Promise<boolean> {
+        // The Super Admin gets no company's, and nobody but an Admin is ever one.
+        if (user.role !== "ADMIN" || !user.id || !user.companyId) return false
+        return (await this.readers(user.companyId)).includes(user.id)
+    }
+
     /** Puts a report out to these people, once each: a second run adds nothing. */
     static async putOut(companyId: string, userIds: readonly string[], kind: ReportKind, periodStart: string): Promise<void> {
         await prisma.companyReportCopy.createMany({

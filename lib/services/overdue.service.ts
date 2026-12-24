@@ -23,34 +23,57 @@ type Viewer = Actor & { id: string; role?: string | null; companyId?: string | n
  * `companyId` is the company the Super Admin looks at.
  */
 export async function overdueFor(viewer: Viewer, companyId?: string | null, take = 3, now = new Date()): Promise<{ tasks: OverdueList | null; obligations: OverdueList | null }> {
-    const company = viewer.role === "SUPER_ADMIN" ? companyId : viewer.companyId
-    if (!company) return { tasks: null, obligations: null }
-    const mine = { assignees: { some: { id: viewer.id } } }
+    const { tasks, obligations } = overdueWheres(viewer, companyId, now)
     const select = { id: true, title: true, deadline: true, extendedTo: true } as const
     const listed = (rows: { id: string; title: string; deadline: Date; extendedTo: Date | null }[], href: string): OverdueList => ({
         count: rows.length, href,
         oldest: byCountingDeadline(rows).slice(0, take).map(r => ({ id: r.id, title: r.title, due: countingDeadline(r) })),
     })
 
-    const tasks = async () => {
-        if (!sessionHasModule({ user: viewer }, "TASKS")) return null
+    const [t, o] = await Promise.all([
+        tasks && prisma.task.findMany({ where: tasks.where, select }).then(rows => listed(rows, tasks.href)),
+        obligations && prisma.obligation.findMany({ where: obligations.where, select }).then(rows => listed(rows, obligations.href)),
+    ])
+    return { tasks: t, obligations: o }
+}
+
+/**
+ * How many people that work is with, for the company reports (§7.73): each
+ * once, however much of it they have. Shared work is with everyone on it.
+ */
+export async function overduePeople(viewer: Viewer, now = new Date()): Promise<number> {
+    const { tasks, obligations } = overdueWheres(viewer, null, now)
+    const on: Prisma.UserWhereInput[] = [
+        ...(tasks ? [{ tasks: { some: tasks.where } }] : []),
+        ...(obligations ? [{ obligations: { some: obligations.where } }] : []),
+    ]
+    return on.length ? prisma.user.count({ where: { OR: on } }) : 0
+}
+
+/** Which work that is, and the list that holds it; null for a kind the package leaves out. */
+function overdueWheres(viewer: Viewer, companyId: string | null | undefined, now: Date) {
+    const company = viewer.role === "SUPER_ADMIN" ? companyId : viewer.companyId
+    if (!company) return { tasks: null, obligations: null }
+    const mine = { assignees: { some: { id: viewer.id } } }
+    const tasks = () => {
         const scope = grantFor(viewer, "tasks.view")
         const where: Prisma.TaskWhereInput = { companyId: company }
         if (scope === null) and(where, mine)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
         and(where, overdueWork(now))
-        return listed(await prisma.task.findMany({ where, select }), tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM" }))
+        return { where, href: tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM" }) }
     }
-    const obligations = async () => {
-        if (!sessionHasModule({ user: viewer }, "OBLIGATIONS")) return null
+    const obligations = () => {
         const scope = grantFor(viewer, "obligations.view")
         const where: Prisma.ObligationWhereInput = { companyId: company }
         if (scope === null) and(where, mine)
         // The team's tab, which is their team's and not their own (§7.16).
         else if (scope === "TEAM") and(where, assignedToReportsWhere(viewer.id))
         and(where, overdueWork(now))
-        return listed(await prisma.obligation.findMany({ where, select }), obligationsListHref(viewer, OVERDUE))
+        return { where, href: obligationsListHref(viewer, OVERDUE) }
     }
-    const [t, o] = await Promise.all([tasks(), obligations()])
-    return { tasks: t, obligations: o }
+    return {
+        tasks: sessionHasModule({ user: viewer }, "TASKS") ? tasks() : null,
+        obligations: sessionHasModule({ user: viewer }, "OBLIGATIONS") ? obligations() : null,
+    }
 }
