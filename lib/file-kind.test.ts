@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
-import { downloadName, FILE_KIND_KEYS, fileKind, fileOpens, isStoredName, shownFileName } from "./file-kind"
+import { downloadName, FILE_KIND_KEYS, fileKind, fileOpens, isStoredName, nameOr, shownFileName } from "./file-kind"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -43,6 +43,14 @@ describe("a file's name on screen", () => {
     it("tells a made-up stored name from a person's own", () => {
         expect(isStoredName("1766563200000-k3j9x2.jpg")).toBe(true)
         for (const name of ["gate.jpg", "2026-12-24.jpg", "1766563200000.jpg", "1766563200000-صورة.jpg"]) expect(isStoredName(name), name).toBe(false)
+    })
+})
+
+describe("an attachment with no name of its own", () => {
+    it("has its place among the others, in the page's digits", () => {
+        expect(nameOr("gate.jpg", en.file_unnamed, 1, "en")).toBe("gate.jpg")
+        expect(nameOr("1766563200000-k3j9x2.jpg", en.file_unnamed, 2, "en")).toBe("Attachment 2")
+        expect(nameOr(undefined, ar.file_unnamed, 2, "ar")).toBe("مرفق ٢")
     })
 })
 

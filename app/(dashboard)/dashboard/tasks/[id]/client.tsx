@@ -49,7 +49,7 @@ import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend } from '@/
 import { taskReferenceMoney } from '@/lib/task-request-values'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
-import { isStoredName, shownFileName } from '@/lib/file-kind'
+import { nameOr, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 
 /** Done with: decided, and nothing more is handed in. */
@@ -1028,8 +1028,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                             {existingAttachments.map((att: any, i) => (
                                 <FileChip
                                     key={att.url}
-                                    // One from before a task kept its files' own names has a number in its place.
-                                    name={att.name && !isStoredName(att.name) ? att.name : t('file_unnamed').replace('{n}', (i + 1).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))}
+                                    name={nameOr(att.name, t('file_unnamed'), i + 1, locale)}
                                     href={att.url}
                                     by={att.uploadedBy}
                                     on={att.uploadedAt}

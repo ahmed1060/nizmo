@@ -50,6 +50,11 @@ export function isStoredName(name: string): boolean {
     return /^\d{13}-[a-z0-9]*\.[a-z0-9]+$/i.test(name)
 }
 
+/** An attachment's own name, or its place among the others, "Attachment 2", where all that was kept is its stored one. */
+export function nameOr(name: string | null | undefined, numbered: string, place: number, locale: string): string {
+    return name && !isStoredName(name) ? name : numbered.replace('{n}', place.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB'))
+}
+
 /** Whether Nizmo sends it itself, to a page, the client's area or a phone. */
 const fromNizmo = (href: string) => href.startsWith(FILES_ROUTE) || href.startsWith('/api/portal/')
 
