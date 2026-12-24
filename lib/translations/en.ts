@@ -5853,7 +5853,7 @@ export const en = {
         device_kind_decisions: "Waiting for a decision",
         device_kind_decisions_hint: "Work handed in for review, employees' requests, and expenses.",
         device_kind_results: "Answers to requests",
-        device_kind_results_hint: "Leave, permissions, missions, expenses and advances.",
+        device_kind_results_hint: "Leave, permissions, missions, expenses and salary advances.",
         device_kind_attendance: "Attendance",
         device_kind_attendance_hint: "Missing punches, absence, and the reminder to check in.",
         device_kind_reports: "Company reports",
