@@ -29,7 +29,7 @@ export type ReportEmailFacts = {
     brand: string | null
 }
 
-type Line = { label: string; value: string; href: string | null; name?: true }
+type Line = { label: string; value: string; href: string | null; name?: boolean }
 type Part = { title: string; beside?: string; lines: Line[] }
 
 /** The light theme's hairline, as the frame's own (lib/office-email.ts). */
