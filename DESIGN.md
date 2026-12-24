@@ -5233,3 +5233,4 @@ changed:
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
 - **2026-12-24:** A file's window, and a file's type in place of its extension (§5.5, `LATER_CHANGES_PLAN.md` §7.77): photos and PDFs open inside Nizmo with zoom, Download, Previous and Next, and a chip has the file's name, then its type and size under it.
 - **2026-12-24:** Take a photo beside Attach files on phones and tablets, and photos and scanned PDFs made smaller before they're uploaded (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2026-12-24:** System health has Smaller stored files (`LATER_CHANGES_PLAN.md` §7.77): a trial that changes nothing, with how many files it has tried and Stop, then what it would save, and the danger button that does it, asked for a word typed first.

@@ -5509,7 +5509,14 @@ they noticed that it opens at the storage's own address.
    are, and the result is opened and its pages compared before it's sent.
    Measured on made-up scans: 0.5 to 3 MB came to 190 to 650 KB. What it saves
    on real ones isn't measured. No migration.
-5. **The files already stored**, tried first without changing any.
+5. **The files already stored (#622)**, on System health for the Super Admin.
+   A trial opens the photos and PDFs over 300 KB in the browser, the largest
+   first, and says what making them smaller would save; it changes nothing and
+   can be stopped at any file. Then, for a word typed and an authenticator
+   code, those it found are replaced at the same address, so no row changes.
+   One that has changed since, or that isn't its kind or smaller, is refused.
+   Each has an audit log entry, and its original stays only in the backups.
+   Logos, people's photos and templates are left alone. No migration.
 
 **Outside the code:** once PR 1 is live, the bucket is made private. That waits
 for the owner's own yes, as running PR 5's tool on the stored files does.
@@ -7009,3 +7016,5 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
   migration.
 - **2026-12-24:** §7.77's PR 4 built (#621): scanned PDFs made smaller in the
   browser before they're uploaded. No migration.
+- **2026-12-24:** §7.77's PR 5 built (#622): a trial of making the files already
+  stored smaller, and doing it, on System health. No migration.
