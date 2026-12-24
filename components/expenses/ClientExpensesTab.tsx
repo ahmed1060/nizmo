@@ -34,6 +34,7 @@ import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
 import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
 import { moneyIn, refusalWords } from './shared'
+import { shownFileName } from '@/lib/file-kind'
 
 type Decision = 'approve' | 'correct' | 'collect' | 'uncollect'
 
@@ -302,7 +303,7 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
             {!row.fromSchedule && <Field label={t('expenses_amount')}>{p => <TextInput {...p} value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} />}</Field>}
             <Field label={t('client_expense_fee')}>{p => <TextInput {...p} value={fee} inputMode="decimal" onChange={e => setFee(e.target.value)} />}</Field>
             {correct && !row.receiptUrl && !row.fromSchedule && <FilePicker label={t('expenses_receipt_attach')}
-                hint={receipt?.name ?? (needsReceipt ? t('client_expense_correction_receipt') : t('expenses_receipt_pick_hint'))}
+                hint={receipt ? shownFileName(receipt.name) : (needsReceipt ? t('client_expense_correction_receipt') : t('expenses_receipt_pick_hint'))}
                 accept={EXPENSE_RECEIPT_ACCEPT} multiple={false} disabled={action.running} onFiles={files => setReceipt(files[0] ?? null)} />}
             <Field label={t('client_expense_correction_reason')}>{p => <TextArea {...p} maxLength={EXPENSE_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
         </>}
