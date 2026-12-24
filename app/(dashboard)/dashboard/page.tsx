@@ -478,7 +478,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const [ownWeek, ratings, attendance] = await Promise.all([
             ownWork ? weekOf(managesOthers, timeZone) : null,
             ownWork ? ratingsMonth(timeZone) : null,
-            attendanceToday({ ...viewer, id: userId }, recordCompanyId, timeZone),
+            has('ATTENDANCE') ? attendanceToday({ ...viewer, id: userId }, recordCompanyId, timeZone) : { own: null, team: null },
         ])
         return [ownWeek, ratings, attendance.own && punchCard(attendance.own), attendance.team && attendanceLine(attendance.team, timeZone)]
     }
