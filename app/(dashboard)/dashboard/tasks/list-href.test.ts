@@ -43,7 +43,7 @@ describe("a link to the tasks a dashboard number counts", () => {
 describe("the Tasks page's team view", () => {
     it("is the tasks the dashboard counts for a team: the team's, the leader's own among them", () => {
         // The same rule as the dashboard's count.
-        expect(dashboard).toContain("and(baseWhere, assignedToTeamWhere(userId))")
+        expect(dashboard).toContain("and(counted, assignedToTeamWhere(userId))")
         expect(tasks).toMatch(/\} else if \(view === 'team'\) \{[\s\S]*?and\(whereClause, assignedToTeamWhere\(userId\)\)/)
     })
 
