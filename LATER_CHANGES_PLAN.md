@@ -5560,7 +5560,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   overdue, while the obligation's own page and the Tasks list don't. It now
   says the same as they do, so the red rows are the ones the filter finds.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 built on 24 December)
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 built on 24 December)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5590,7 +5590,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 | # | What | Database | Status |
 |---|---|---|---|
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Built, #605 |
-| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Not started |
+| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Built, #608 |
 | 3 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
 | 4 | One's own punch today, and attendance today | None | Not started |
 
@@ -5609,6 +5609,24 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   is how many its list opens on. For a Team Leader, obligations are their
   team's tab.
 - **Home greets by name** for everyone but the Super Admin.
+
+**Built (PR 2):**
+
+- **One page for everyone.** The overview and one's own dashboard were two
+  layouts; now each part asks whether it's about others or oneself, which is
+  what PR 3 hands to the role.
+- **My work this week** (`lib/services/my-week.service.ts`) is one's tasks and
+  obligations together, by the company's calendar and not the server's. Before,
+  a task was there from today on only, so one past its date showed nowhere, and
+  obligations were the five nearest with nothing marking the overdue.
+- **Whoever manages others** has their own overdue at the start of it, as a
+  Team Leader's own obligations aren't in their team's list.
+- **Two links, not one View all,** as tasks and obligations are two lists.
+- **Leave** is there for whoever holds Request leave, so not an Admin's.
+- **Their own bonuses and deductions** are titled as theirs, so a Team Leader
+  doesn't read them as the team's.
+- **The Super Admin's Home** follows the company picked in the top bar, where
+  only the records card did; with none picked it has no records.
 
 ## Not here
 
@@ -7104,3 +7122,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.74 added, and its PR 1 built (#605), at the owner's word:
   Home in one order, what needs a decision and what's overdue first. No
   migration.
+- **2026-12-24:** §7.74's PR 2 built (#608): one's own work on Home, for
+  employees and Team Leaders, and the Super Admin's Home. No migration.

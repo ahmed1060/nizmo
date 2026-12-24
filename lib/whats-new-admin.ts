@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [608],
+        en: "Home is one page for everyone now, in one order. My work this week (lib/services/my-week.service.ts) puts someone's tasks and obligations together by their company's calendar, and starts with their own overdue for whoever manages others. A Team Leader's Home has their leave, ratings, and their own bonuses and deductions. The Super Admin's Home starts with what needs attention, and becomes a company's Home once it's picked in the top bar. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم صفحة واحدة للجميع بترتيب واحد. ويجمع «عملي هذا الأسبوع» (lib/services/my-week.service.ts) مهام الشخص والتزاماته بتقويم شركته، ويبدأ بالمتأخر عليه لمن يدير غيره. وفي لوحة قائد الفريق إجازاته وتقييماته ومكافآته وخصوماته. وتبدأ لوحة المسؤول العام بما يحتاج إلى انتباه، وتصبح لوحة الشركة عند اختيارها من الشريط العلوي. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [605],
         en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
         ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

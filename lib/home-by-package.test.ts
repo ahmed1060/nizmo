@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
     expiryCounts: { soon: 0, expired: 0 },
     requests: 3,
     late: [] as unknown[],
+    mine: { late: [] as unknown[], week: [] as unknown[] },
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
@@ -53,7 +54,12 @@ vi.mock("@/lib/prisma", () => {
             },
             task: {
                 groupBy: read("task.groupBy", [{ status: "COMPLETED", _count: 2 }, { status: "PENDING_CONFIRMATION", _count: 1 }]),
-                findMany: async () => { state.read.push("task.findMany"); return state.late },
+                // One's own, asked for by id, apart from everyone's.
+                findMany: async ({ where }: { where: unknown }) => {
+                    state.read.push("task.findMany")
+                    const asked = JSON.stringify(where)
+                    return asked.includes('"assignees":{"some":{"id":') ? asked.includes('"gte"') ? state.mine.week : state.mine.late : state.late
+                },
                 count: read("task.count", 1),
             },
             taskRequest: { count: read("taskRequest.count", 2) },
@@ -111,6 +117,7 @@ beforeEach(() => {
     state.expiryCounts = { soon: 0, expired: 0 }
     state.requests = 3
     state.late = []
+    state.mine = { late: [], week: [] }
 })
 
 describe("the dashboard without a signed-in person (§7.30)", () => {
@@ -213,38 +220,81 @@ describe("one's own dashboard", () => {
     it("has every part where the package includes both", async () => {
         for (const session of [at("EMPLOYEE"), at("EMPLOYEE", "COMPANY_MANAGEMENT", "HR")]) {
             const html = await home(session)
-            for (const label of [en.overall_progress, en.bonus, en.payroll_deductions]) expect(html).toMatch(tile(label))
-            for (const title of [en.task_distribution, en.credit_overview, en.due_this_week, en.my_day_off_request]) expect(html).toContain(section(title))
-            expect(html).toContain(en.no_obligations_assigned)
+            for (const title of [en.home_overdue_work, en.home_my_week, en.home_my_pay_month]) expect(html).toContain(line(title))
+            for (const title of [en.task_distribution, en.credit_overview]) expect(html).toContain(section(title))
+            expect(html).toContain(en.home_latest_day_off.replace("{type}", en.casual_day_off))
         }
     })
 
     it("has no pay or day off where the package hasn't HR, and doesn't read them", async () => {
         const html = await home(at("EMPLOYEE", "COMPANY_MANAGEMENT"))
-        expect(html).not.toMatch(tile(en.bonus))
-        expect(html).not.toMatch(tile(en.payroll_deductions))
+        expect(html).not.toContain(line(en.home_my_pay_month))
         expect(html).not.toContain(section(en.credit_overview))
-        expect(html).not.toContain(section(en.my_day_off_request))
+        expect(html).not.toContain(en.casual_day_off)
         // The rest stays.
-        expect(html).toMatch(tile(en.overall_progress))
         expect(html).toContain(section(en.task_distribution))
-        expect(html).toContain(section(en.due_this_week))
-        expect(html).toContain(en.no_obligations_assigned)
+        expect(html).toContain(line(en.home_my_week))
         for (const read of ["salaryRecord.findUnique", "user.findUnique", "dayOffRequest.findFirst"]) expect(state.read).not.toContain(read)
     })
 
     it("has no tasks or obligations where the package hasn't Company Management, and doesn't read them", async () => {
         const html = await home(at("EMPLOYEE", "HR"))
-        expect(html).not.toMatch(tile(en.overall_progress))
         expect(html).not.toContain(section(en.task_distribution))
-        expect(html).not.toContain(section(en.due_this_week))
-        expect(html).not.toContain(en.no_obligations_assigned)
+        expect(html).not.toContain(en.home_my_week)
+        expect(html).not.toContain(en.home_overdue_work)
         // The rest stays.
-        expect(html).toMatch(tile(en.bonus))
-        expect(html).toMatch(tile(en.payroll_deductions))
+        expect(html).toContain(line(en.home_my_pay_month))
         expect(html).toContain(section(en.credit_overview))
-        expect(html).toContain(section(en.my_day_off_request))
         for (const read of ["task.groupBy", "task.findMany", "obligation.findMany"]) expect(state.read).not.toContain(read)
+    })
+
+    it("has their own overdue, however far they may see, then their week, before how they did", async () => {
+        state.late = LATE(5)
+        state.mine = { late: LATE(4).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [{ ...LATE(1)[0], id: "w1", title: "This week", status: "IN_PROGRESS", deadline: new Date(Date.now() + 864e5) }] }
+        const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "tasks.view": "COMPANY", "dayoff.request": "OWN" } as any) } })
+        expect(html).toContain('<span class="ui-section-count">4</span>')
+        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=OVERDUE"')
+        expect(html).not.toContain("Late 0")
+        const order = [en.overdue_tasks, en.home_my_week, en.task_distribution, en.credit_overview, en.home_my_pay_month].map(title => html.indexOf(`>${title}`))
+        expect(order).toEqual([...order].sort((a, b) => a - b))
+        expect(order[0]).toBeGreaterThan(-1)
+        // Overdue is said once, above.
+        expect(html.match(/Mine t0/g)).toHaveLength(1)
+        expect(html).toContain("This week")
+    })
+})
+
+describe("one's own work, for whoever manages others", () => {
+    it("is their week, their own overdue first, and how many more there are", async () => {
+        state.late = LATE(2)
+        state.mine = { late: LATE(5).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [] }
+        const html = await home(at("TEAM_LEADER"))
+        expect(html).toContain(section(en.home_my_week))
+        for (const n of [0, 1, 2]) expect(html).toContain(`Mine t${n}`)
+        expect(html).not.toContain("Mine t3")
+        expect(html).toContain(en.home_my_week_more_late.replace("{count}", "2"))
+        // Both lists hold it, so each has its link.
+        expect(html).toContain('href="/dashboard/tasks?view=my"')
+        expect(html).toContain('href="/dashboard/obligations"')
+    })
+
+    it("isn't there with none of their own", async () => {
+        for (const who of ["ADMIN", "TEAM_LEADER"] as const) expect(await home(at(who))).not.toContain(en.home_my_week)
+    })
+
+    it("has their leave where they ask for leave of their own, as a Team Leader does and an Admin doesn't", async () => {
+        expect(await home(at("TEAM_LEADER"))).toContain(section(en.credit_overview))
+        expect(await home(at("ADMIN"))).not.toContain(section(en.credit_overview))
+        expect(state.read).not.toContain("dayOffRequest.findFirst")
+    })
+
+    it("has their own bonuses and deductions, named as theirs, where they don't see others'", async () => {
+        const leader = await home(at("TEAM_LEADER"))
+        expect(leader).toContain(line(en.home_my_pay_month))
+        expect(leader).not.toContain(line(en.home_pay_month))
+        const admin = await home(at("ADMIN"))
+        expect(admin).toContain(line(en.home_pay_month))
+        expect(admin).not.toContain(line(en.home_my_pay_month))
     })
 })
 
@@ -273,14 +323,14 @@ describe("a role the company changed", () => {
 
     it("an Employee who may view the company's tasks still has their own dashboard", async () => {
         const html = await home(custom("EMPLOYEE", { "tasks.view": "COMPANY", "records.view": "COMPANY", "dayoff.request": "OWN" }))
-        // One's own, by its own tiles: both greet by name (§7.74).
-        expect(html).toMatch(tile(en.overall_progress))
+        // One's own, by its own donut: both greet by name (§7.74).
+        expect(html).toContain(section(en.task_distribution))
         expect(html).toContain(en.hello_name.replace("{name}", "Amal"))
         expect(html).not.toContain(line(en.home_pay_month))
         expect(html).not.toContain('href="/dashboard/tasks/new"')
         expect(state.read).not.toContain("salaryRecord.aggregate")
         // Their own pay, as on anyone's own dashboard.
-        expect(html).toMatch(tile(en.bonus))
+        expect(html).toContain(line(en.home_my_pay_month))
         // What it counts is their own tasks, and so is what it opens (review on PR 458).
         const tasksLinks = [...html.matchAll(/href="(\/dashboard\/tasks[^"]*)"/g)].map(m => m[1].replace(/&amp;/g, "&"))
         expect(tasksLinks.length).toBeGreaterThan(0)
