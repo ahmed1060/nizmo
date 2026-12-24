@@ -113,16 +113,15 @@ site is left out, as it asks for a captcha each time.
 Adding, removing, changing a setting, sharing and hiding are all in the
 audit log.
 
-## 9. The last day to pay
+## 9. The last day to pay (Decided, 2026-12-24)
 
-Nizmo counts a claim as late from the portal's **آخر موعد للسداد قبل
-الغرامة**. The program calls its last date **تاريخ انتهاء المطالبة**.
-
-- They're most likely the same column. Both list the same ten columns of
-  the same table, in the same order, and this is the last in both.
-- It isn't the tax period, which both have in two columns of its own.
-- **Proved before building:** one real claim, its date in the program's
-  Excel file beside its date on the portal.
+- Nizmo uses one date and one name for it, whichever way the claims come
+  in: **آخر موعد للسداد قبل الغرامة**, as today. A claim is late once it
+  has passed.
+- The program calls the same column **تاريخ انتهاء المطالبة**. What it
+  sends under that name is saved as the last day to pay, and the other
+  name is never shown in Nizmo.
+- On the first real run, one claim's date is compared with the portal's.
 
 ## 10. To check on a real run
 
