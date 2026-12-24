@@ -5519,8 +5519,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 |---|---|---|---|
 | 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | #607, built (24 December) |
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None |  #609, built (24 December) |
-| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
-| 4 | The same for clients, in the portal | None | |
+| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | #611, built (24 December) |
+| 4 | The same for clients, in the portal | None | #612, built (24 December) |
 
 **Built, PR 1:**
 
@@ -5559,6 +5559,16 @@ attendance; this uses the same outbox for the rest, on any browser.
 - `public/sw.js` shows them. It answers no page's requests, so the site loads
   as it did, and it never moves a tab somebody has open.
 - The privacy page names the browsers' own services that carry them.
+
+**Built, PR 4:**
+
+- **The portal's bell** makes the same offer to a client's people, and their
+  Notification settings gain this device, above the emails. On or off alone:
+  no kinds, and the quiet hours are everybody's to start.
+- Their notifications come under the company's name, as its emails do.
+- The company's one switch covers them. A preview of the portal offers
+  nothing, as the device in hand isn't the client's.
+- No client has an account yet, so this is untried with a real one.
 
 ## Not here
 
@@ -7054,3 +7064,5 @@ attendance; this uses the same outbox for the rest, on any browser.
   card on System health. No migration.
 - **2026-12-24:** §7.76's PR 3 built (#611): turning them on, each person's
   settings and the company's switch. No migration.
+- **2026-12-24:** §7.76's PR 4 built (#612): the same for clients, in the
+  portal. No migration.

@@ -5257,6 +5257,7 @@ export const ar = {
         audit_action_UNAPPROVE_CLIENT_STATEMENT: "تم إلغاء اعتماد كشف حساب عميل",
         audit_action_DELETE_CLIENT_STATEMENT: "تم حذف كشف حساب عميل",
         portal_notification_preferences: "إعدادات التنبيهات",
+        portal_notification_email_title: "البريد",
         portal_notification_email: "بريد التنبيهات",
         portal_notification_email_hint: "يمكنك إيقاف رسائل التنبيهات. ستظل التنبيهات متاحة في البوابة، وستستمر رسائل الأمان في الوصول إلى بريدك الإلكتروني.",
         notice_client_statement_approved: "اعتُمد كشف حساب جديد: كشف {n} عن الفترة {period}.",
