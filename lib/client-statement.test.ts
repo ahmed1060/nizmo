@@ -47,6 +47,8 @@ const periodText = (locale: "en" | "ar", from: string, to: string) =>
     rangeIn(new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), calendarDay(from), calendarDay(to))
 
 const RECEIPTS = "https://p.supabase.co/storage/v1/object/public/app-assets/c1/receipts"
+/** Where the sheet opens them: Nizmo's own address (LATER_CHANGES_PLAN.md §7.77). */
+const OPENED = "/api/files/c1/receipts"
 const charge = (over: Partial<StatementCharge>): StatementCharge => ({
     id: "x", day: "2026-10-02", description: "Spare parts", task: { id: "k1", title: "AC repair, 2nd floor" },
     paid: 0, fee: 0, total: 0, collectedOn: null, receipt: null, ...over,
@@ -212,10 +214,10 @@ describe("the sheet", () => {
         expect(receipts).toContain(`<h2 class="ui-doc-group-title">${en.statement_receipts}</h2>`)
         expect(receipts).toContain(`<p class="ui-doc-print-only ui-doc-receipts-for">${sentence(en.statement_receipts_for, { client: "<bdi>Al Noor Trading</bdi>", period: periodText("en", "2026-10-01", "2026-10-31") })}</p>`)
         expect([...receipts.matchAll(/<figure /g)]).toHaveLength(5)
-        expect(receipts).toContain(`<figure id="receipt-1" class="ui-doc-receipt"><figcaption><span class="ui-doc-receipt-number">Receipt 1</span><span>${sentence(en.statement_receipt_what, { what: "<bdi>Spare parts</bdi>", date: "2 Oct" })}</span><span>${esc(en.statement_receipt_paid.replace("{amount}", "1,850.00"))}</span></figcaption><img class="ui-doc-receipt-photo" src="${RECEIPTS}/r1.jpg" alt="${esc(en.statement_receipt_alt.replace("{n}", "1"))}"/></figure>`)
+        expect(receipts).toContain(`<figure id="receipt-1" class="ui-doc-receipt"><figcaption><span class="ui-doc-receipt-number">Receipt 1</span><span>${sentence(en.statement_receipt_what, { what: "<bdi>Spare parts</bdi>", date: "2 Oct" })}</span><span>${esc(en.statement_receipt_paid.replace("{amount}", "1,850.00"))}</span></figcaption><img class="ui-doc-receipt-photo" src="${OPENED}/r1.jpg" alt="${esc(en.statement_receipt_alt.replace("{n}", "1"))}"/></figure>`)
         // The PDF: a link on screen, a word on paper.
         const pdf = receipts.slice(receipts.indexOf('id="receipt-3"'), receipts.indexOf('id="receipt-4"'))
-        expect(pdf).toContain(`href="${RECEIPTS}/r4.pdf"`)
+        expect(pdf).toContain(`href="${OPENED}/r4.pdf"`)
         expect(pdf).toContain(`<p class="ui-doc-print-only">${esc(en.statement_receipt_pdf)}</p>`)
         expect(pdf).not.toContain("<img")
     })
@@ -384,7 +386,7 @@ describe("the sheet by cost name", () => {
             sentence(en.statement_receipts_group, { name: "<bdi>Materials</bdi>", count: "1 receipt" }),
             sentence(en.statement_receipts_group, { name: "<bdi>Transport</bdi>", count: "2 receipts" }),
         ])
-        expect([...receipts.matchAll(/<figure id="receipt-(\d+)"[^>]*>.*?src="([^"]*)"/g)].map(m => [m[1], m[2].slice(RECEIPTS.length + 1)]))
+        expect([...receipts.matchAll(/<figure id="receipt-(\d+)"[^>]*>.*?src="([^"]*)"/g)].map(m => [m[1], m[2].slice(OPENED.length + 1)]))
             .toEqual([["1", "s1.jpg"], ["2", "s2.jpg"], ["3", "m1.jpg"], ["4", "t1.jpg"], ["5", "t2.jpg"]])
         // Each with its number, its day and task, and what was paid.
         expect(receipts).toContain(`<figure id="receipt-1" class="ui-doc-receipt"><figcaption><span class="ui-doc-receipt-number">Receipt 1</span><span>${sentence(en.statement_receipt_when, { date: "2 Oct", task: "<bdi>AC repair, 2nd floor</bdi>" })}</span><span>${esc(en.statement_receipt_paid.replace("{amount}", "1,850.00"))}</span></figcaption>`)
