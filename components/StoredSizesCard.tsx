@@ -9,6 +9,7 @@ import { countOf } from '@/lib/plural'
 import { fileSize } from '@/lib/record-files'
 import { addedUp, shrinkOne, tryOne, type Tried } from '@/lib/shrink-stored'
 import type { StoredSize } from '@/lib/stored-file-sizes'
+import { fetchRetrying } from '@/lib/swr-fetcher'
 
 /**
  * The files already stored, made smaller as new uploads are
@@ -40,7 +41,7 @@ export default function StoredSizesCard() {
         setTried(null)
         setRunning({ kind: 'trial', done: 0, total: 0 })
         try {
-            const res = await fetch('/api/admin/stored-files')
+            const res = await fetchRetrying('/api/admin/stored-files')
             const list: StoredSize[] | undefined = res.ok ? (await res.json())?.data?.files : undefined
             if (!list) throw new Error('no list')
             const found: Tried[] = []

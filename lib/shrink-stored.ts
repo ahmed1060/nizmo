@@ -1,5 +1,6 @@
 import { smallerFile } from '@/lib/smaller-file'
 import type { StoredSize } from '@/lib/stored-file-sizes'
+import { fetchRetrying } from '@/lib/swr-fetcher'
 
 /**
  * The files already stored, tried and made smaller in the Super Admin's
@@ -15,7 +16,7 @@ export type Tried = StoredSize & {
 
 /** A stored file, and what it would be: the same file where it would stay as it is. */
 async function made({ path }: StoredSize): Promise<{ stored: File; smaller: File }> {
-    const res = await fetch(`${ROUTE}/${path}`, { cache: 'no-store' })
+    const res = await fetchRetrying(`${ROUTE}/${path}`, { cache: 'no-store' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const stored = new File([await res.blob()], path.slice(path.lastIndexOf('/') + 1))
     return { stored, smaller: await smallerFile(stored) }
