@@ -1,4 +1,5 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { isValidTaskStatus } from "@/lib/valid-enums"
 import { assignedToTeamWhere } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
@@ -94,6 +95,7 @@ export function buildTaskWhereClause(
     }
 
     if (statusFilter === NOT_RATED_YET) filters.push(UNRATED_COMPLETED)
+    else if (statusFilter === OVERDUE) filters.push(overdueWork(new Date()))
     else if (statusFilter) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless

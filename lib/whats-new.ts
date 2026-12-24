@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-24",
+        en: "Tasks and Obligations can be filtered by Overdue: past their deadline, or its extension, and not handed in yet. An obligation that has been handed in is no longer marked overdue in the list, as on its own page.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب «متأخرة»: ما تجاوز موعده النهائي أو موعد تمديده ولم يُسلَّم بعد. والالتزام الذي سُلِّم لم يعد يظهر متأخرًا في القائمة، كما في صفحته.",
+    },
+    {
         on: "2026-12-23",
         en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
         ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",

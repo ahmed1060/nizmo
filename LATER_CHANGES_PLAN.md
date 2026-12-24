@@ -5453,6 +5453,68 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, PR 1 built on 24 December)
+
+Asked for by the owner on a call on 24 December, and decided part by part the
+same day. An owner reads what matters in a minute, without going through the
+pages. The mockup and the plan in Arabic, approved the same day:
+https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
+
+**Decided:**
+
+- **Who gets it:** every owner of the company (`OwnerPeriod`), and its Admins
+  only while no owner is marked. No new permission: each line still follows
+  what its reader may see.
+- **When:** the weekly one on the first work day after the days off, by the
+  company's attendance policy, or Sunday to Thursday without one. The monthly
+  one on the month's first work day. Both at 05:00 UTC. A public holiday
+  moves them to the next work day.
+- **The weekly one:** what waits for the owner's own decision (reviews,
+  approvals, requests, expenses, fees, face photos, ratings), what's overdue,
+  client records expired or expiring within 30 days, and last week's top
+  three, from 2 rated works. Numbers with no names but the top three's, each
+  linking to its page already filtered. Not in it: approving the month's
+  payroll, approved task requests, client statements, attendance differences.
+- **The monthly one:** what was finished, how much of it on time, the expenses
+  approved, records that expired and weren't renewed, and the month's top
+  three, from 3 rated works, beside the month before; what waits now is one
+  line.
+- **Where:** an email with the numbers alone, and one button on Home, Company
+  reports («تقارير الشركة»), which opens them in a large dialog, Week and
+  Month, with a small line under each number, such as how long the oldest has
+  waited. Home gets no card. A red dot on the button says a report is new,
+  until that owner opens it.
+- **On a phone:** a notification with the numbers only, once for each report,
+  or one for both on the same day. It's sent by the web notifications planned
+  for all of Nizmo, a plan of its own.
+- **Off:** a switch for the company, off to start, and one for a person's
+  email.
+- **Not to be done:** an end date on an employee's contract for this, and
+  sending a report to an address outside Nizmo.
+
+**In six PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | An Overdue filter on Tasks and on Obligations | None | Built |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Not started |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
+| 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
+| 6 | The report's notification, after the web notifications' own base | None | Not started |
+
+**Built (PR 1):**
+
+- **Overdue** («متأخرة») is a choice in the status filter of both lists, in
+  the address as `?status=OVERDUE`, and in both lists' APIs. It isn't a status
+  of its own.
+- **What it is:** past the date that counts, the extension once there is one
+  (§7.34), and Pending or In progress. `isOverdue` and `overdueWork` in
+  `lib/deadline-extension.ts` say it once, for a row and for a query.
+- **The Obligations list** marked one handed in after its deadline passed as
+  overdue, while the obligation's own page and the Tasks list don't. It now
+  says the same as they do, so the red rows are the ones the filter finds.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6937,3 +6999,6 @@ No migration: the decision's column was there.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
+  owners, decided with the owner part by part. Its PR 1 built: an Overdue
+  filter on Tasks and Obligations. No migration.

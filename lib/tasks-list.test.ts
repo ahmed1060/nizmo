@@ -83,6 +83,13 @@ describe("the Tasks list", () => {
         expect(done).not.toContain('data-tone="overdue"')
     })
 
+    it("has Overdue among the statuses, picked from the address (LATER_CHANGES_PLAN.md §7.73)", async () => {
+        const html = await tasksList([task()], { query: "status=OVERDUE" })
+        expect(html).toMatch(/<option value="OVERDUE"[^>]*>ui_overdue<\/option>/)
+        expect(html).toContain('<option value="OVERDUE" selected="">')
+        expect((await tasksList([], { query: "status=OVERDUE" }))).toContain("tasks_empty_filters")
+    })
+
     it("says who assigned their own tasks, and who a task is for otherwise", async () => {
         const mine = await tasksList([task({ assignees: [me] })], { reach: null, view: "my" })
         expect(mine).toContain("assigned_by")
