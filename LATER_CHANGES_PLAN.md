@@ -5453,7 +5453,7 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #PRNUM built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 built on 24 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5498,7 +5498,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | # | What | Database | Status |
 |---|---|---|---|
 | 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
-| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Built, #PRNUM |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Built, #604 |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
@@ -7024,6 +7024,6 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
   owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
   filter on Tasks and Obligations. No migration.
-- **2026-12-24:** §7.73's PR 2 built (#PRNUM): which day a company report goes
+- **2026-12-24:** §7.73's PR 2 built (#604): which day a company report goes
   out, who gets it, each person's copy and the two switches. One migration,
   which only adds, waiting with the merge for the owner's own yes.
