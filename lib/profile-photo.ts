@@ -1,4 +1,5 @@
 import { apiErrorText } from '@/lib/api-error-text'
+import { pickMaxBytes, PROFILE_PHOTO_EDGE, smallerPhoto } from '@/lib/smaller-photo'
 
 /**
  * A person's photo (DESIGN.md §5.5, A person's photo): what can be picked,
@@ -9,15 +10,12 @@ import { apiErrorText } from '@/lib/api-error-text'
 /** The upload route's image kinds. */
 export const PHOTO_ACCEPT = '.jpg,.jpeg,.png,.gif,.webp'
 
-/** The largest file the upload route takes. */
-export const PHOTO_MAX_BYTES = 4 * 1024 * 1024
-
 /** What's wrong with a picked file, as a translation key, or null. */
 export function photoProblem(file: { name: string; size: number }): 'profile_photo_wrong_type' | 'profile_photo_too_large' | null {
     const dot = file.name.lastIndexOf('.')
     const ext = dot < 0 ? '' : file.name.slice(dot).toLowerCase()
     if (!PHOTO_ACCEPT.split(',').includes(ext)) return 'profile_photo_wrong_type'
-    if (file.size > PHOTO_MAX_BYTES) return 'profile_photo_too_large'
+    if (file.size > pickMaxBytes(file)) return 'profile_photo_too_large'
     return null
 }
 
@@ -31,7 +29,7 @@ const json = { 'Content-Type': 'application/json' }
 export async function savePhoto(userId: string, file: File, fallback: string): Promise<{ url: string } | { error: string }> {
     try {
         const form = new FormData()
-        form.append('file', file)
+        form.append('file', await smallerPhoto(file, PROFILE_PHOTO_EDGE))
         form.append('folder', 'avatars')
         const uploaded = await fetch('/api/upload', { method: 'POST', body: form })
         const text = await uploaded.text()

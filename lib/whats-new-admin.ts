@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [620],
+        en: "Photos are made smaller in the browser before they're uploaded, everywhere files are attached: 2,400 pixels on the longer side, JPEG at 80% quality, and 800 pixels for a person's own photo. The original isn't kept, nor what the phone wrote in it, such as where it was taken. A photo that's small already, see-through or moving, or that the browser can't read, goes as it is. Take a photo needs a new build of the check-in app on Android; until then it opens the phone's files there. The logo isn't changed. No migration and no new permission.",
+        ar: "يُصغَّر حجم الصور في المتصفح قبل رفعها في كل مكان تُرفق فيه الملفات: ٢٤٠٠ بكسل للجانب الأطول بصيغة JPEG وجودة ٨٠٪، و٨٠٠ بكسل للصورة الشخصية. ولا يُحتفظ بالأصل ولا بالبيانات التي يكتبها الهاتف داخله، مثل مكان التقاطها. أما الصورة الصغيرة أصلًا أو الشفافة أو المتحركة أو التي يتعذّر على المتصفح قراءتها فتُرفع كما هي. ويحتاج زر «التقاط صورة» إلى إصدار جديد من تطبيق الحضور على Android، وحتى ذلك الحين يفتح ملفات الهاتف هناك. ولا يتغيّر شعار الشركة. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [619],
         en: "Photos and PDFs open in a window over the page, with zoom, Download, Previous and Next. A PDF uses the browser's own viewer on computers, and opens in a tab on phones. Other files download under their own names. File names show without extensions everywhere, with the type in a badge. A task now saves an attachment's own name; one added before shows as Attachment 1, 2 and so on. File addresses may be framed by Nizmo's own pages only. No migration and no new permission.",
         ar: "تُفتح الصور وملفات PDF في نافذة فوق الصفحة، بها تكبير وتحميل والتنقل بين السابق والتالي. ويُعرض ملف PDF في عارض المتصفح نفسه على الكمبيوتر، ويُفتح في علامة تبويب على الهاتف. وتُحمَّل الملفات الأخرى بأسمائها. وتظهر أسماء الملفات دون امتداد في جميع الشاشات مع نوع الملف في شارة. وتحفظ المهمة الآن اسم المرفق الأصلي، ويظهر ما أُضيف قبل ذلك باسم «مرفق ١» و«مرفق ٢» وهكذا. ولا يمكن تضمين عناوين الملفات إلا داخل صفحات Nizmo نفسها. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

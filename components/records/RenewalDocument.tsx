@@ -5,10 +5,11 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Dialog, FileChip, FileChips, FilePicker } from '@/components/ui'
-import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, RECORD_FILE_MAX_BYTES, type RecordFile } from '@/lib/record-files'
+import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, type RecordFile } from '@/lib/record-files'
 import { discardUploads as discard } from './discard-uploads'
 import type { RecordItem } from './types'
 import { shownFileName } from '@/lib/file-kind'
+import { pickMaxBytes, pickMaxText, smallerPhoto } from '@/lib/smaller-photo'
 
 const KINDS = RECORD_FILE_ACCEPT.split(',')
 
@@ -22,7 +23,7 @@ export type RenewalDocument = { expiryDate: string; files: RecordFile[] }
  * removed again when it closes, as a record's form does.
  */
 export function useRenewalDocument(busy: boolean) {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     const [expiryDate, setExpiryDate] = useState('')
     const [uploaded, setUploaded] = useState<RecordFile[]>([])
     const [picked, setPicked] = useState<File[]>([])
@@ -49,7 +50,7 @@ export function useRenewalDocument(busy: boolean) {
         for (const f of files) {
             const kind = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
             if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', shownFileName(f.name))
-            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', shownFileName(f.name))
+            else if (f.size > pickMaxBytes(f)) problem = t('records_file_too_large').replace('{name}', shownFileName(f.name)).replace('{max}', pickMaxText(f, locale))
             else if (ok.length >= room) problem = t('records_too_many_files')
             else ok.push(f)
         }
@@ -59,12 +60,13 @@ export function useRenewalDocument(busy: boolean) {
 
     const upload = async (file: File): Promise<RecordFile> => {
         const form = new FormData()
-        form.append('file', file)
+        const sent = await smallerPhoto(file)
+        form.append('file', sent)
         form.append('folder', RECORD_FILES_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form })
         const body = await res.json().catch(() => null)
         if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', shownFileName(file.name)))
-        return { url: body.data.url, name: file.name, size: file.size, type: file.type || 'application/octet-stream', uploadedAt: new Date().toISOString() }
+        return { url: body.data.url, name: sent.name, size: sent.size, type: sent.type || 'application/octet-stream', uploadedAt: new Date().toISOString() }
     }
 
     /** Checked, and its files uploaded; null when something is missing, which is marked. Throws when an upload fails. */

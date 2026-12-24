@@ -5,6 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, ConfirmDialog, FilePicker, Photo } from '@/components/ui'
 import { PHOTO_ACCEPT, photoProblem, removePhoto, savePhoto } from '@/lib/profile-photo'
+import { pickMaxText, PROFILE_PHOTO_EDGE } from '@/lib/smaller-photo'
 
 /**
  * A person's photo at the top of their profile (DESIGN.md §5.5, A person's
@@ -34,7 +35,7 @@ export function PhotoRow({ name, src, canChange, uploading, error, onFiles, onRe
             <Photo name={name} src={src} alt={t('profile_photo_of').replace('{name}', name)} />
             {canChange && (
                 <div className="ui-photo-controls">
-                    <FilePicker label={t(src ? 'profile_photo_change' : 'profile_photo_upload')} hint={t('profile_photo_hint')} accept={PHOTO_ACCEPT} multiple={false} disabled={uploading} onFiles={onFiles} />
+                    <FilePicker label={t(src ? 'profile_photo_change' : 'profile_photo_upload')} hint={t('profile_photo_hint')} accept={PHOTO_ACCEPT} multiple={false} camera="user" photoEdge={PROFILE_PHOTO_EDGE} disabled={uploading} onFiles={onFiles} />
                     {/* There from the start, so a screen reader hears it when it speaks. */}
                     <p className="ui-hint" role="status">{uploading ? t('profile_photo_uploading') : ''}</p>
                     {error && <p className="ui-error" role="alert">{error}</p>}
@@ -55,7 +56,7 @@ export function ProfilePhoto({ userId, name, photo, canChange, own, onChange }: 
     /** The photo they have now, once it's saved. */
     onChange: (photo: string | null) => void
 }) {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const { update } = useSession()
     const [uploading, setUploading] = useState(false)
@@ -66,7 +67,7 @@ export function ProfilePhoto({ userId, name, photo, canChange, own, onChange }: 
         if (!file) return
         const problem = photoProblem(file)
         if (problem) {
-            setError(t(problem))
+            setError(t(problem).replace('{max}', pickMaxText(file, locale)))
             return
         }
         setError(null)

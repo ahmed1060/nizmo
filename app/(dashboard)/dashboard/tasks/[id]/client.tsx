@@ -51,6 +51,7 @@ import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
 import { nameOr, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
+import { pickMaxBytes, pickMaxText, smallerPhoto } from '@/lib/smaller-photo'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -301,7 +302,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 let receiptUrl: string | null = receipt ? uploadedReceipts.current.get(receipt) ?? null : null
                 if (receipt && !receiptUrl) {
                     const formData = new FormData()
-                    formData.append('file', receipt)
+                    formData.append('file', await smallerPhoto(receipt))
                     formData.append('folder', RECEIPTS_FOLDER)
                     const res = await fetch('/api/upload', { method: 'POST', headers: isEmergency ? { 'X-Emergency-Save': 'true' } : undefined, body: formData }).catch(() => null)
                     const result = res?.ok ? await res.json().catch(() => null) : null
@@ -319,12 +320,13 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             if (pendingFiles.length > 0 && !isFormer) {
                 for (const file of pendingFiles) {
                     const cached = uploadedFiles.current.get(file)
+                    const sent = await smallerPhoto(file)
                     if (cached) {
-                        uploadedFilesSent.push({ url: cached, name: file.name })
+                        uploadedFilesSent.push({ url: cached, name: sent.name })
                         continue
                     }
                     const formData = new FormData()
-                    formData.append('file', file)
+                    formData.append('file', sent)
                     formData.append('taskId', task.id)
 
                     try {
@@ -345,7 +347,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                             const data = result.data
                             if (result.success && data.url) {
                                 uploadedFiles.current.set(file, data.url)
-                                uploadedFilesSent.push({ url: data.url, name: file.name })
+                                uploadedFilesSent.push({ url: data.url, name: sent.name })
                             }
                         } else {
                             console.error(`Upload failed for ${file.name}`)
@@ -422,8 +424,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
 
         const validFiles = newFiles.filter(file => {
             // 1. Check Size
-            if (file.size > 4 * 1024 * 1024) {
-                showToast(t('failed_upload_files') || `File ${file.name} is too large (max 4MB)`, 'error')
+            if (file.size > pickMaxBytes(file)) {
+                showToast(t('records_file_too_large').replace('{name}', shownFileName(file.name)).replace('{max}', pickMaxText(file, locale)), 'error')
                 return false
             }
 
@@ -455,12 +457,12 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         setCostReceipt(null)
     }
 
-    // A photo or PDF the upload route takes, up to 4 MB.
+    // A photo or PDF the upload route takes.
     const handleCostReceipt = (files: File[]) => {
         const file = files[0]
         if (!file) return
-        if (file.size > 4 * 1024 * 1024) {
-            showToast(t('cost_receipt_too_large'), 'error')
+        if (file.size > pickMaxBytes(file)) {
+            showToast(t('cost_receipt_too_large').replace('{max}', pickMaxText(file, locale)), 'error')
             return
         }
         const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()

@@ -1371,6 +1371,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - adding files is a secondary "Attach files" button that opens the file
     picker. On computers, files can also be dropped on it. The hint says
     which kinds and how large they may be;
+  - where photos are taken, a phone or a tablet has Take a photo
+    («التقاط صورة») beside it, a secondary button with the camera icon that
+    opens the camera: the one facing the person for their own photo. What
+    it takes is named by when, "Photo 2026-12-24 09.05.07";
+  - a photo is made smaller in the browser before it's uploaded, with
+    nothing said about it, so one of up to 15 MB can be picked. Any other
+    file is sent as it is, up to 4 MB;
   - each file, picked or saved, is a chip with a file icon, its name with
     no extension, and under it its type in a neutral badge ("Photo", "PDF",
     "Word file", "Excel file", "PowerPoint file", "Text file", "CSV file",
@@ -5224,3 +5231,4 @@ changed:
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
 - **2026-12-24:** A file's window, and a file's type in place of its extension (§5.5, `LATER_CHANGES_PLAN.md` §7.77): photos and PDFs open inside Nizmo with zoom, Download, Previous and Next, and a chip has the file's name, then its type and size under it.
+- **2026-12-24:** Take a photo beside Attach files on phones and tablets, and photos made smaller before they're uploaded (§5.5, `LATER_CHANGES_PLAN.md` §7.77).

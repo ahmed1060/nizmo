@@ -98,7 +98,7 @@ describe("the window", () => {
 
 describe("a task's attachments", () => {
     it("are sent with their own names, who and when being the server's to say", () => {
-        expect(readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")).toContain("uploadedFilesSent.push({ url: data.url, name: file.name })")
+        expect(readFileSync("app/(dashboard)/dashboard/tasks/[id]/client.tsx", "utf8")).toContain("uploadedFilesSent.push({ url: data.url, name: sent.name })")
         const service = readFileSync("lib/services/task.service.ts", "utf8")
         const saved = service.slice(service.indexOf("const formattedNew ="), service.indexOf("finalAttachments = [...finalAttachments, ...formattedNew]"))
         expect(saved).toContain("attachmentsIn(newAttachments).map(({ url, name }) => ({")

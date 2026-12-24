@@ -5494,8 +5494,13 @@ they noticed that it opens at the storage's own address.
    (`DESIGN.md` §5.5, A file's window). A task keeps an upload's own name; one
    from before has a number by its place. Files Nizmo sends may be framed by
    its own pages alone, for the browser's PDF viewer. No migration.
-3. **Photos made smaller** as they're picked, and the camera button. The
-   check-in app needs a new build for the button on Android.
+3. **Photos made smaller (#620)** as they're picked, in every place that
+   uploads, and the camera button (`lib/smaller-photo.ts`). A photo goes as it
+   is where that saves less than a tenth, it's under 300 KB, it's see-through
+   or moving, or the browser can't read it. A person's own photo is made 800
+   pixels. Measured on eight phone photos of 1.9 to 4.3 MB: 387 to 865 KB
+   each, in under half a second. The check-in app needs a new build for the
+   button on Android; until then it opens the phone's files. No migration.
 4. **Scanned PDFs made smaller.**
 5. **The files already stored**, tried first without changing any.
 
@@ -6991,4 +6996,7 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
   carries it. No migration.
 - **2026-12-24:** §7.77's PR 2 built (#619): a photo or a PDF opens in a window
   inside Nizmo, and a file shows its type in place of its extension. No
+  migration.
+- **2026-12-24:** §7.77's PR 3 built (#620): photos made smaller in the browser
+  before they're uploaded, and Take a photo on phones and tablets. No
   migration.

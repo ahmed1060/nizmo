@@ -136,12 +136,14 @@ describe("their photo", () => {
         const { PhotoRow } = await import("@/components/profile/ProfilePhoto")
         const html = render(h(PhotoRow, { name: MONA, src: null, canChange: true, uploading: false, error: null, onFiles: () => {}, onRemove: () => {} }))
         expect(html).toContain('<div class="ui-photo-row">')
-        expect(html).toMatch(new RegExp(`<div class="ui-file-drop"><button type="button" class="ui-btn ui-btn-secondary">(?:(?!</button>).)*${esc(en.profile_photo_upload)}</button><span class="ui-hint">${esc(en.profile_photo_hint)}</span>`, "s"))
+        expect(html).toMatch(new RegExp(`<div class="ui-file-drop"><button type="button" class="ui-btn ui-btn-secondary">(?:(?!</button>).)*${esc(en.profile_photo_upload)}</button><button type="button" class="ui-btn ui-btn-secondary ui-file-camera">(?:(?!</button>).)*${esc(en.file_take_photo)}</button><span class="ui-hint">${esc(en.profile_photo_hint)}</span>`, "s"))
         expect(html).toContain('accept=".jpg,.jpeg,.png,.gif,.webp"')
+        // On a phone, the camera that faces them.
+        expect(html).toContain('accept="image/*" capture="user"')
         expect(html).not.toMatch(/<input[^>]*multiple/)
         // Nothing to remove yet.
         expect(html).not.toContain(esc(en.profile_photo_remove))
-        expect(en.profile_photo_hint).toBe("JPG, PNG, GIF or WebP, up to 4\u00A0MB. It's saved as soon as it's uploaded.")
+        expect(en.profile_photo_hint).toBe("JPG, PNG or WebP up to 15\u00A0MB, or GIF up to 4\u00A0MB. It's saved as soon as it's uploaded.")
     })
 
     // Web interface audit (PR 191): on a phone in Arabic, the hint broke
@@ -150,8 +152,9 @@ describe("their photo", () => {
     // where it was a 4 among them (browser flows, PR 193).
     it("keeps a size together on one line, its number with its unit", () => {
         for (const key of ["profile_photo_hint", "profile_photo_too_large"] as const) {
-            expect(en[key], key).toContain("4\u00A0MB")
-            expect(ar[key], key).toContain("٤\u00A0ميجابايت")
+            expect(en[key], key).toMatch(/(?:\d|\{max\})\u00A0MB/)
+            expect(ar[key], key).toMatch(/(?:[٠-٩]|\{max\})\u00A0ميجابايت/)
+            expect(en[key] + ar[key], key).not.toMatch(/ MB| ميجابايت/)
             expect(ar[key], key).not.toMatch(/[0-9]/)
         }
     })
@@ -195,17 +198,20 @@ describe("their photo", () => {
 
 describe("a photo picked", () => {
     it("is checked before it's sent, against what the upload route takes", async () => {
-        const { photoProblem, PHOTO_ACCEPT, PHOTO_MAX_BYTES } = await import("@/lib/profile-photo")
+        const { photoProblem, PHOTO_ACCEPT } = await import("@/lib/profile-photo")
+        const { PHOTO_PICK_MAX_BYTES, UPLOAD_MAX_BYTES } = await import("@/lib/smaller-photo")
         const route = readFileSync("app/api/upload/route.ts", "utf8")
         expect(route).toContain(`const MAX_SIZE = 4 * 1024 * 1024 // 4MB`)
-        expect(PHOTO_MAX_BYTES).toBe(4 * 1024 * 1024)
+        expect(UPLOAD_MAX_BYTES).toBe(4 * 1024 * 1024)
         // The route's image kinds, and nothing it would refuse.
         for (const ext of PHOTO_ACCEPT.split(",")) expect(route, ext).toContain(`'${ext}'`)
         expect(PHOTO_ACCEPT).toBe(".jpg,.jpeg,.png,.gif,.webp")
 
         expect(photoProblem({ name: "me.JPG", size: 1000 })).toBeNull()
-        expect(photoProblem({ name: "me.webp", size: PHOTO_MAX_BYTES })).toBeNull()
-        expect(photoProblem({ name: "me.png", size: PHOTO_MAX_BYTES + 1 })).toBe("profile_photo_too_large")
+        // A photo is made smaller before it's sent, so a larger one can be picked; a GIF goes as it is.
+        expect(photoProblem({ name: "me.webp", size: PHOTO_PICK_MAX_BYTES })).toBeNull()
+        expect(photoProblem({ name: "me.png", size: PHOTO_PICK_MAX_BYTES + 1 })).toBe("profile_photo_too_large")
+        expect(photoProblem({ name: "me.gif", size: UPLOAD_MAX_BYTES + 1 })).toBe("profile_photo_too_large")
         // An image the route doesn't take, and a file that's no image.
         for (const name of ["me.heic", "me.avif", "me.svg", "cv.pdf", "noext"]) expect(photoProblem({ name, size: 1000 }), name).toBe("profile_photo_wrong_type")
     })
@@ -292,7 +298,7 @@ describe("a photo picked", () => {
     // Web interface audit (PR 191): each said what was wrong, and left what
     // to do about it to be worked out.
     it("says what to do about a file that can't be used", () => {
-        expect(en.profile_photo_too_large).toBe("The photo is larger than 4\u00A0MB. Choose a smaller one.")
+        expect(en.profile_photo_too_large).toBe("The photo is larger than {max}\u00A0MB. Choose a smaller one.")
         expect(en.profile_photo_wrong_type).toBe("That file can't be used. Choose a JPG, PNG, GIF or WebP photo.")
         expect(ar.profile_photo_too_large).toContain("يُرجى اختيار صورة أصغر")
         expect(ar.profile_photo_wrong_type).toContain("يُرجى اختيار صورة JPG أو PNG أو GIF أو WebP")
