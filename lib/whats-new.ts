@@ -36,6 +36,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
         ar: "يمكن الآن عرض الأداء للفترة التي تختارها: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، في لوحة التحكم وصفحة الموظفين وصفحة كل موظف، مع إمكانية اختيار فترة مخصصة في الصفحتين الأخيرتين. وتُفتح صفحة الموظفين مرتبة حسب الأداء، الأعلى أولاً، ويظهر المركز بجوار اسم كل من لديه ٣ أعمال مُقيَّمة على الأقل في الفترة.",
     },
     {
+        on: "2026-12-24",
+        en: "Adding Nizmo to a phone's home screen now shows its proper icon and name, on iPhone and Android, and it opens full screen like an app. If you added it before, remove the old icon and add it again.",
+        ar: "عند إضافة Nizmo إلى الشاشة الرئيسية للهاتف يظهر الآن بأيقونته واسمه الصحيحين على iPhone وAndroid، ويُفتح بملء الشاشة كتطبيق. من أضافه من قبل يحذف الأيقونة القديمة ثم يضيفه مرة أخرى.",
+    },
+    {
         on: "2026-12-23",
         en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
         ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",

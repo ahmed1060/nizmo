@@ -5722,6 +5722,113 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **The Super Admin's Home** follows the company picked in the top bar, where
   only the records card did; with none picked it has no records.
 
+### 7.75 Nizmo's icon on a phone's home screen (Under way, #606 built on 24 December)
+
+Asked for by the owner on a call on 24 December: adding the site to a phone's
+home screen gave a wrong icon, on iPhone and on Android. The site had only a
+favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
+
+**Built:**
+
+- **iPhone:** `app/apple-icon.png`, full bleed and with nothing see-through,
+  and the name Nizmo under it whichever page it's added from.
+- **Android:** `app/manifest.ts`, with the icon at 192 and 512 pixels, as it
+  is and in the version a launcher cuts to its own shape.
+- **The same icon as the check-in app's**, all drawn from `app/icon.svg` by
+  the app's own `npm run assets`.
+- **It opens full screen**, like an app, at the page each person is sent to
+  when they sign in. Device notifications on iPhone need this as well, so they
+  use this one manifest.
+
+An icon already on a phone stays as it was until it's removed and added again.
+No migration.
+
+### 7.76 Notifications on people's devices (Under way, #607 built on 24 December)
+
+Asked for by the owner on a call on 24 December: what the bell says should
+also reach a phone or a computer with the site closed, through the browser's
+own notifications. The check-in app already gets pushes about a person's own
+attendance; this uses the same outbox for the rest, on any browser.
+
+**Decided, on the call of 24 December:**
+
+| Point | The owner's answer |
+|---|---|
+| What reaches a device | What asks something of the person, or answers what they asked for, grouped. The rest stays in the bell |
+| Quiet hours | 10 PM to 8 AM in the company's time zone. Each person can change or turn off their own. What gathers goes at 8 |
+| The lock screen | No names, amounts or titles |
+| Clients in the portal | In the same run of work, with no wait for a trial by staff. No client has an account yet, so a trial with a real client waits for the first one |
+
+**How it works:**
+
+- **Kinds a person can turn off:** assigned work, waiting for a decision,
+  answers to requests, attendance, company reports (owners), and running the
+  system. A client's people turn a device on or off instead.
+- **Grouping:** the first of a kind goes within about five minutes, on the
+  job that already runs. The ones after it in the same hour go as one.
+- **Not held for quiet hours:** the reminder to check in, and a client
+  account's security.
+- **Never twice:** a notice has one way out. One about a person's own
+  attendance goes to the check-in app where their phone is registered there,
+  and to their browsers otherwise. Read in the bell first, it isn't sent.
+- **Never late:** half an hour after it was due, it stays in the bell alone.
+- **A device stops** on signing out, when its session is ended, for a
+  suspended or deleted account, a locked company or maintenance, when its
+  browser gives it up, and after 30 days without opening Nizmo.
+- **A company's switch**, off to start, covers its people and its clients.
+- **Sent only to** the push services of Google, Apple, Microsoft and Mozilla,
+  encrypted for that browser. Needs two keys in Vercel's settings; without
+  them nothing is sent.
+- **iPhone** allows it only for a site on the home screen (§7.75), with the
+  one manifest.
+- **The company reports** (§7.73) send theirs through this, as a kind of its
+  own.
+
+| PR | What | Database | Status |
+|---|---|---|---|
+| 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | #607, built (24 December) |
+| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None |  #609, built (24 December) |
+| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
+| 4 | The same for clients, in the portal | None | |
+
+**Built, PR 1:**
+
+- `lib/device-notice.ts` decides for every notice in the translations: a kind
+  and a lock screen text, the bell alone, or not a notice. A new one doesn't
+  compile until it's decided.
+- `lib/device-timing.ts` says which of a person's notices go now, and which
+  go together.
+- `NoticeDevice` is a browser somebody turned it on in, `NoticeChoice` what a
+  person chose, and `Company.deviceNoticesOn` the switch.
+
+**Built, PR 2:**
+
+- `lib/services/device-notice.service.ts` runs after the check-in app's pushes,
+  in the same job, with the same two marks on a notice. A notice nothing took
+  keeps them empty and stays in the bell.
+- `lib/push/web.ts` encrypts and signs each message with Node's own crypto,
+  as the two phone services are reached, so no new dependency.
+- **The keys:** `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in Vercel, one pair
+  made once (`npx web-push generate-vapid-keys`). Changing them later stops
+  every device until it's turned on again.
+- **System health** says whether the keys are there, how many devices there
+  are, and how many notifications went in a day. A run where nothing got
+  through is an error in the audit log.
+
+**Built, PR 3** (needs the manifest of §7.75, #606):
+
+- **The bell** offers to turn them on for the device in hand, once: Not now
+  puts it away in that browser. An iPhone is told to add Nizmo to its home
+  screen first. A notification about several things opens the bell.
+- **Notification settings,** in the account menu: this device, with one to
+  try; the kinds, only those the person can get; quiet hours; other devices.
+- **The company's switch** is on Company Settings, General: its own Admin's
+  to turn on, and off to begin with. Until then nobody is offered anything.
+- **Signing out** stops the browser signed out of, and no other.
+- `public/sw.js` shows them. It answers no page's requests, so the site loads
+  as it did, and it never moves a tab somebody has open.
+- The privacy page names the browsers' own services that carry them.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7230,3 +7337,13 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.73's PR 5 built (#616): the month's report, in the dialog
   and by email, and the lists' filter by when work was completed or an expense
   approved. No migration of its own.
+- **2026-12-24:** §7.75 asked for and built (#606): the icon and name on a
+  phone's home screen, on iPhone and Android. No migration.
+- **2026-12-24:** §7.76 decided and begun: notifications on people's devices.
+  Its PR 1 built (#607): the tables, the company's switch, which notices
+  reach a device, their lock screen texts, and when each goes. One migration,
+  additions only, which needs the owner's own yes.
+- **2026-12-24:** §7.76's PR 2 built (#609): sending to browsers, and its
+  card on System health. No migration.
+- **2026-12-24:** §7.76's PR 3 built (#611): turning them on, each person's
+  settings and the company's switch. No migration.

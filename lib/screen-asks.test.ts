@@ -1055,7 +1055,7 @@ const OUTSIDE: Record<string, string> = {
     "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's",
     "usernames": "the Super Admin's", "who-can": "the Super Admin's", "ui-kit": "the Super Admin's",
     "cash-advances/mine": "one's own", "change-password": "one's own", "email-settings": "one's own", "mfa-settings": "one's own",
-    "security-settings": "one's own",
+    "security-settings": "one's own", "notification-settings": "one's own",
     "maintenance": "a notice", "subscription-expired": "a notice",
     "day-off-requests": `${SENDS_ON} to Requests`, "profile-requests": `${SENDS_ON} to Requests`, "requests/history": `${SENDS_ON} to Requests`,
     "records/[id]": `${SENDS_ON} to the record on its client's page`,

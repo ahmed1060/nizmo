@@ -7571,6 +7571,64 @@ a.ui-donut-row:focus-visible {
   font-size: var(--text-md);
   text-align: center;
 }
+/* The offer to turn notifications on for this device, under the panel's top
+   (LATER_CHANGES_PLAN.md §7.76). Its steps on an iPhone, and the settings
+   page's, are the same list. */
+.ui-notices-ask {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--rule);
+}
+.ui-notices-ask > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-notices-ask p,
+.ui-notices-steps p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.ui-notices-ask ol,
+.ui-notices-steps ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  list-style: none;
+}
+.ui-notices-ask li,
+.ui-notices-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-notices-ask li .ui-icon,
+.ui-notices-steps li .ui-icon {
+  flex: none;
+  color: var(--brand-text);
+}
+.ui-notices-ask-end {
+  display: flex;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+/* The quiet hours' two ends, side by side while there's room. */
+.ui-quiet-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+}
+.ui-quiet-hours > .ui-field {
+  flex: 1 1 120px;
+  max-inline-size: 180px;
+}
 /* As tall as its rows, up to 480px and less on a short screen, under its head. */
 .ui-notices-list {
   max-block-size: min(480px, calc(100vh - 160px));

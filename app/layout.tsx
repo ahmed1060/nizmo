@@ -20,6 +20,10 @@ import { fontVariables } from './fonts'
 export const metadata = {
   title: 'Nizmo',
   description: 'Operations platform for companies — tasks, workforce, leave, payroll and clients in one system.',
+  // The name under the icon on an iPhone's home screen. Without it, iOS offers
+  // the title of whichever page it was added from. Android's is in
+  // app/manifest.ts, and the icon itself is app/apple-icon.png.
+  appleWebApp: { title: 'Nizmo' },
 }
 
 export default async function RootLayout({

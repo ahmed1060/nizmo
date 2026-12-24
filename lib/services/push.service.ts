@@ -32,6 +32,10 @@ export const PUSHED_TYPES = ["ATTENDANCE_CHECK_IN", "ATTENDANCE_DAY", "ATTENDANC
  */
 export const NOT_PUSHED_KEYS = ["notice_att_phone_requested"] as const
 
+/** Whether a notice is the check-in app's to push: about the person's own attendance. */
+export const isForTheApp = (n: { type: string; messageKey: string | null }): boolean =>
+    (PUSHED_TYPES as readonly string[]).includes(n.type) && !(NOT_PUSHED_KEYS as readonly (string | null)[]).includes(n.messageKey)
+
 const FRESH_FOR_MS = 30 * 60_000
 /** A claim older than this was a run that died: the notice is free again. */
 const CLAIM_LAPSES_MS = 2 * 60_000
@@ -63,7 +67,8 @@ export function pushTarget<P extends { status: string; pushToken: string | null 
     return phone?.pushToken ? phone : null
 }
 
-export type Sender = (platform: "ANDROID" | "IOS", token: string, message: PushMessage) => Promise<PushOutcome | "NOT_CONFIGURED">
+export type Platform = "ANDROID" | "IOS"
+export type Sender = (platform: Platform, token: string, message: PushMessage) => Promise<PushOutcome | "NOT_CONFIGURED">
 
 /** The senders the server is set up for (FCM_SERVICE_ACCOUNT, APNS_*); a platform without one is skipped. */
 export function configuredSender(env: Record<string, string | undefined> = process.env): Sender | null {
@@ -73,6 +78,11 @@ export function configuredSender(env: Record<string, string | undefined> = proce
         if (platform === "ANDROID") return fcm ? sendFcm(fcm, token, message) : "NOT_CONFIGURED"
         return apns ? sendApns(apns, token, message) : "NOT_CONFIGURED"
     }
+}
+
+/** The kinds of phone the server can push to. */
+export function configuredPlatforms(env: Record<string, string | undefined> = process.env): ReadonlySet<Platform> {
+    return new Set<Platform>([...(fcmAccount(env) ? ["ANDROID" as const] : []), ...(apnsAccount(env) ? ["IOS" as const] : [])])
 }
 
 const DICTS = { en, ar } as Record<string, Record<TranslationKey, string>>
@@ -112,7 +122,7 @@ export class PushService {
             },
             select: {
                 id: true, type: true, message: true, messageKey: true, messageParams: true, relatedId: true,
-                user: { select: { language: true, companyId: true, checkInPhones: { where: LIVE, select: { id: true, status: true, platform: true, pushToken: true } } } },
+                user: { select: { language: true, companyId: true, noticeDevices: { take: 1, select: { id: true } }, checkInPhones: { where: LIVE, select: { id: true, status: true, platform: true, pushToken: true } } } },
             },
             orderBy: { createdAt: "asc" },
             take: BATCH,
@@ -127,6 +137,8 @@ export class PushService {
         let sent = 0, forgotten = 0, failed = 0
         for (const n of due) {
             if (!n.user?.companyId || !mobile.get(n.user.companyId)) {
+                // Their browsers may take it (device-notice.service.ts): left as it is.
+                if (n.user?.noticeDevices.length) continue
                 // Never to be pushed: marked, so it isn't looked at again.
                 await prisma.notification.updateMany({ where: { id: n.id, pushedAt: null }, data: { pushedAt: now } })
                 continue
@@ -159,8 +171,10 @@ export class PushService {
                 } else if (outcome === "FAILED") retry = true
             }
             if (delivered) sent++
-            if (retry && !delivered) {
-                if (target) failed++
+            // Their phone didn't get it and won't, but their browsers may (device-notice.service.ts).
+            const toBrowsers = !delivered && !retry && !!n.user?.noticeDevices.length
+            if ((retry && !delivered) || toBrowsers) {
+                if (target && retry) failed++
                 await prisma.notification.updateMany({ where: { id: n.id, pushClaimedAt: claimedAt }, data: { pushClaimedAt: null } })
             } else {
                 // Sent, or never to be: a dead token, no phone to send to, no service for its platform.
