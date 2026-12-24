@@ -4,8 +4,8 @@ The office's own program reads the Tax Authority's portal for every client
 and sends what it finds to Nizmo, in place of staff uploading a file for
 each client by hand.
 
-**Status:** design, waiting for the owner's approval. Nothing is built.
-Each screen gets a mockup, approved first.
+**Status:** design and mockups approved by the owner, 2026-12-24. Nothing
+is built. The steps are in `TAX_SERVER_BUILD_PLAN.md`.
 
 ---
 
@@ -76,14 +76,14 @@ site is left out, as it asks for a captcha each time.
 
 | Setting | Choices | To start |
 |---|---|---|
-| Official letters | Automatic, or When staff share it | Automatic |
-| Alerts | Automatic, or When staff share it | Automatic |
-| Bell notifications | Automatic, or When staff share it | Automatic |
+| Official letters | Automatic, or When staff show it | Automatic |
+| Alerts | Automatic, or When staff show it | Automatic |
+| Bell notifications | Automatic, or When staff show it | Automatic |
 
 - **Automatic:** a new one shows in the client's portal at once, with a
   notification.
-- **When staff share it:** it's for staff only until someone presses Share
-  with client. The client gets the notification then.
+- **When staff show it:** it's for staff only until someone presses Show to
+  client. The client gets the notification then.
 - With either, staff can press **Hide from client** on any line.
 - **Who changes them:** the company's owners. Where it has no owner, its
   Admins. Once an owner is marked, its Admins see the choices and can't
@@ -91,6 +91,10 @@ site is left out, as it asks for a captcha each time.
 - Changing one is for what comes after it. What clients already see stays.
 - Letters show the line only. To give a client the PDF, staff upload that
   one file to a records section shared with them, as they can today.
+
+- **Decided on the mockups (2026-12-24):** letters, alerts and bell
+  notifications are one list with a filter, for staff and for clients, and
+  the buttons are Show to client and Hide from client, as for records.
 
 ## 6. Each run
 
@@ -129,10 +133,10 @@ site is left out, as it asks for a captcha each time.
 | Add, move or revoke the server | The Super Admin; and with the switch on, whoever holds Set up the tax server |
 | Choose Bookmark or Office server | Whoever changes the Client portal tab's settings |
 | Choose what reaches clients automatically | An owner, or an Admin where there's no owner |
-| Match clients, share and hide | Whoever may update tax positions |
+| Match clients, show and hide | Whoever may update tax positions |
 | See letters, alerts and bell notifications | Whoever may see tax positions |
 
-Adding, removing, changing a setting, sharing and hiding are all in the
+Adding, removing, changing a setting, showing and hiding are all in the
 audit log.
 
 ## 9. The last day to pay (Decided, 2026-12-24)
@@ -158,7 +162,7 @@ audit log.
    alerts, for staff and in the portal.
 2. The connection, the setting, the tax number, Not matched, and claims.
 3. Letters, alerts and bell notifications for staff, with notifications.
-4. The same in the client portal, with the three settings, Share and Hide.
+4. The same in the client portal, with the three settings, Show and Hide.
 5. In the program's own repository: pairing, and sending after each run.
    A pull request for the owner's partner to review.
 
