@@ -22,22 +22,39 @@ Each screen gets a mockup, approved first.
 payments, the tax profile, VAT return figures and e-invoices. The old tax
 site is left out, as it asks for a captcha each time.
 
-## 2. The connection
+## 2. The connection (as the fingerprint program's, the owner's ask, 2026-12-24)
 
 - The program (SadekSapExtractor) runs on the office's server. The tax
   passwords stay there and never reach Nizmo.
-- An Admin adds the server in company settings and gets a code that works
-  once, for 30 minutes. It's typed into the program, which gets its own key
-  and sends with it after every run. It's how the fingerprint program is
-  paired, with a separate key.
+- It's set up as the fingerprint program is (`ATTENDANCE_PLAN.md` §17):
+  - the Super Admin's switch, **The company sets up its own tax server**,
+    off to start: until it's on, only the Super Admin sets it up;
+  - with it on, whoever holds a new permission, **Set up the tax server**,
+    which only the built-in Admin role gets;
+  - **Add**, with a name, asking for the authenticator code first where
+    the high-risk confirmation is on;
+  - a code shown once, that works once, for 30 minutes, typed into the
+    program, which gets its own key;
+  - a row with its state, the computer's name, the program's version and
+    when it last sent;
+  - its menu: New code, Move to another PC, and Revoke, which asks first
+    and stops it at once. What it sent stays;
+  - a round "i" that opens the setup steps on a page of their own.
+- **What differs:**
+  - one server at a time for a company, where the fingerprint can have
+    several programs;
+  - it runs once a day rather than calling every minute, so its state goes
+    by its last run: Connected, Waiting to connect, Not heard from after 3
+    days, or Last run had problems, naming what failed.
 - The program only calls out to Nizmo. Nothing is opened on the office's
-  network.
-- Removing the server in Nizmo stops its key at once. What it sent stays.
-- It needs the client portal in the company's package.
+  network. It needs the client portal in the company's package.
 
 ## 3. The company's setting: where figures come from
 
-- **Bookmark** (how it is today) or **Office server**. One of the two.
+- **Bookmark** (how it is today, and to start) or **Office server**. One of
+  the two.
+- An ordinary company setting: a card on the Client portal tab, changed by
+  whoever changes that tab's other settings, and in the audit log.
 - With Office server on, staff can't upload the file by hand.
 - Changing it keeps everything already there. With Bookmark on, what a
   server sends is refused.
@@ -54,7 +71,8 @@ site is left out, as it asks for a captcha each time.
 ## 5. What clients see
 
 - Claims show by themselves, as today.
-- In company settings, each of the other three has its own choice:
+- A new **Notifications** tab in company settings has a choice for each of
+  the other three:
 
 | Setting | Choices | To start |
 |---|---|---|
@@ -67,8 +85,9 @@ site is left out, as it asks for a captcha each time.
 - **When staff share it:** it's for staff only until someone presses Share
   with client. The client gets the notification then.
 - With either, staff can press **Hide from client** on any line.
-- The choices are on the page where the server is added, so they're made
-  before its first run.
+- **Who changes them:** the company's owners. Where it has no owner, its
+  Admins. Once an owner is marked, its Admins see the choices and can't
+  change them. The Super Admin can, as with every setting.
 - Changing one is for what comes after it. What clients already see stays.
 - Letters show the line only. To give a client the PDF, staff upload that
   one file to a records section shared with them, as they can today.
@@ -99,14 +118,17 @@ site is left out, as it asks for a captcha each time.
 - **The update email** is sent only when the claims really changed, still
   one a day at most. Today every upload sends one, which with a daily run
   would be an email every day.
-- **The server went quiet:** nothing for 3 days tells the same people who
-  may add a server.
+- **The server went quiet:** nothing for 3 days gives whoever may set the
+  server up a red notification, which goes by itself at its next run, as
+  the fingerprint's does.
 
 ## 8. Who may do what
 
 | Action | Who |
 |---|---|
-| Add or remove the server, and change these settings | A new permission, given to the built-in Admin role only |
+| Add, move or revoke the server | The Super Admin; and with the switch on, whoever holds Set up the tax server |
+| Choose Bookmark or Office server | Whoever changes the Client portal tab's settings |
+| Choose what reaches clients automatically | An owner, or an Admin where there's no owner |
 | Match clients, share and hide | Whoever may update tax positions |
 | See letters, alerts and bell notifications | Whoever may see tax positions |
 
@@ -132,7 +154,7 @@ audit log.
 
 ## 11. Steps
 
-1. Mockups: company settings, Not matched, and a client's letters and
+1. Mockups: the server, the two settings, Not matched, and a client's letters and
    alerts, for staff and in the portal.
 2. The connection, the setting, the tax number, Not matched, and claims.
 3. Letters, alerts and bell notifications for staff, with notifications.
