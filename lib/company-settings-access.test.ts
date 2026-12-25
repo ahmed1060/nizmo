@@ -139,15 +139,18 @@ describe("the Client portal tab (CLIENT_PORTAL_PLAN.md §7.1, PR 349)", () => {
     const holder = { id: "acc", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "client_messages.manage": "COMPANY" } as any) }
     const sa = { id: "sa", role: "SUPER_ADMIN" }
 
-    it("comes after Roles, in the client portal's module, for whoever holds client_messages.manage, never one the Super Admin ticks, with no fields", () => {
+    it("comes after Roles, in the client portal's module, for whoever holds client_messages.manage, never one the Super Admin ticks, with only their own switch as a field", () => {
         const keys = COMPANY_SETTINGS_TABS.map(t => t.key) as string[]
         expect(keys.indexOf("client_portal")).toBe(keys.indexOf("roles") + 1)
         expect(settingsTab("client_portal")).toEqual({
-            key: "client_portal", labelKey: "settings_tab_client_portal", adminEligible: false, fields: [], module: "TAX_POSITION", permission: "client_messages.manage",
+            key: "client_portal", labelKey: "settings_tab_client_portal", adminEligible: false, module: "TAX_POSITION",
+            // And Set up the tax server, where the Super Admin lets the company (TAX_SERVER_PLAN.md).
+            permissions: [{ permission: "client_messages.manage" }, { permission: "tax.manage_server", where: "taxServerSetupByCompany" }],
+            fields: ["taxServerSetupByCompany"], superAdminOnly: ["taxServerSetupByCompany"],
         })
         expect(ELIGIBLE_SETTINGS_TABS).not.toContain("client_portal")
         // The only tab a permission opens.
-        expect(COMPANY_SETTINGS_TABS.filter(t => "permission" in t).map(t => t.key)).toEqual(["client_portal"])
+        expect(COMPANY_SETTINGS_TABS.filter(t => "permissions" in t).map(t => t.key)).toEqual(["client_portal"])
     })
 
     it("shows to whoever holds the permission where the package has the client portal, whatever the switch and the ticks say", () => {

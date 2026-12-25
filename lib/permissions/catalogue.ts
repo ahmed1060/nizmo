@@ -290,6 +290,11 @@ export const PERMISSIONS = {
     // Keeping it up to date: uploading the portal's file, which replaces the
     // client's claims (§4.1). Useless without seeing what it replaces.
     "tax.manage":               { code: 69, module: "TAX_POSITION", scopes: COMPANY, implies: ["tax.view"] },
+    // Setting the office's tax server up (TAX_SERVER_PLAN.md): adding it, its
+    // one-time code, moving it to another computer and revoking it, where the
+    // Super Admin lets the company set its own up. High-risk: whatever holds
+    // the code sends clients' claims, which their people see.
+    "tax.manage_server":        { code: 138, module: "TAX_POSITION", scopes: COMPANY, implies: ["tax.view"], highRisk: "Changes what clients see" },
     // A client's people who sign in to the client portal (§5.2): seeing
     // them, inviting one (adding them, and sending their invitation again),
     // and removing one, split from client_accounts.manage by what is done
@@ -544,7 +549,9 @@ export type Permission = keyof typeof PERMISSIONS
 // 37: requests.reset_points (code 14) retired (PR 603, §7.72).
 // 38: dashboard.* (codes 127 to 137, §7.74), which their migration gives every
 // role by what kind of person it's for: what Home shows.
-export const CATALOGUE_VERSION = 38
+// 39: tax.manage_server (code 138, TAX_SERVER_PLAN.md), which its migration
+// gives the built-in Admin.
+export const CATALOGUE_VERSION = 39
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

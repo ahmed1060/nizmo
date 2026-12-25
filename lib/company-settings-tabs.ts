@@ -29,8 +29,10 @@ export type CompanySettingsTab = {
      * A permission that shows the tab to whoever holds it in the company,
      * whatever the Super Admin's switch and ticks say, where the tab exists
      * for it. Only the client portal's (CLIENT_PORTAL_PLAN.md §7.1, PR 349).
+     * One with a `where` opens it only while the Super Admin's switch it names
+     * is on for the company: without it, there's nothing on the tab to do.
      */
-    permission?: Permission
+    permissions?: readonly { permission: Permission; where?: "taxServerSetupByCompany" }[]
 }
 
 export const COMPANY_SETTINGS_TABS = [
@@ -77,10 +79,14 @@ export const COMPANY_SETTINGS_TABS = [
     // The company's copy of the client messages on WhatsApp
     // (CLIENT_PORTAL_PLAN.md §7.1, PR 349): for whoever holds
     // client_messages.manage, where the package has the client portal. Its
-    // changes go through /api/company-messages, never this tab's fields.
+    // changes go through /api/company-messages, never this tab's fields. And
+    // its tax server, for whoever holds tax.manage_server.
     {
-        key: "client_portal", labelKey: "settings_tab_client_portal", adminEligible: false, fields: [],
-        module: "TAX_POSITION", permission: "client_messages.manage",
+        key: "client_portal", labelKey: "settings_tab_client_portal", adminEligible: false, module: "TAX_POSITION",
+        permissions: [{ permission: "client_messages.manage" }, { permission: "tax.manage_server", where: "taxServerSetupByCompany" }],
+        // Whether the company sets its own tax server up, or the Super Admin
+        // does (TAX_SERVER_PLAN.md).
+        fields: ["taxServerSetupByCompany"], superAdminOnly: ["taxServerSetupByCompany"],
     },
     { key: "modules", labelKey: "settings_tab_modules", adminEligible: false, fields: [] },
     // Which of these the company's own people see: the Super Admin's switch.

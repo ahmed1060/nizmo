@@ -153,6 +153,9 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         // by PR 317's migration, once PR 315's role editor, which knows
         // it, was live.
         "tax.manage": "COMPANY",
+        // Setting the office's tax server up (TAX_SERVER_PLAN.md), where the
+        // Super Admin lets the company: the built-in Admin's alone.
+        "tax.manage_server": "COMPANY",
         // A client's people who sign in to the client portal
         // (CLIENT_PORTAL_PLAN.md §9): a new company's since PR 322, and
         // given to the companies there already by PR 330's migration, once

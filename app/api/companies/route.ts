@@ -24,6 +24,8 @@ export const GET = withStandardHandler(async (req, session) => {
                 id: true, name: true, nameAr: true, isBanned: true, autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true,
                 // The Attendance tab's two switches, the Super Admin's (ATTENDANCE_PLAN.md §17.10, §17.8).
                 terminalsSetupByCompany: true, terminalsDirectAllowed: true,
+                // The Client portal tab's switch, the Super Admin's (TAX_SERVER_PLAN.md).
+                taxServerSetupByCompany: true,
                 // Whether each person sees what's left of their permission hours (LATER_CHANGES_PLAN.md §7.18).
                 permissionLeftShown: true,
                 taskCheckInsCount: true,
