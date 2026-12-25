@@ -17,11 +17,17 @@ TypeScript, built with esbuild as `agent/` is, with `playwright-core` driving
 the Microsoft Edge already on Windows.
 
 **Spec:** `TAX_SERVER_PLAN.md`, and the canvas "Tax server mockups": 1 to
-16 approved 2026-12-24, 17 to 25 (setup steps, See the problems, a refused password) added after.
+16 approved 2026-12-24, 17 to 25 (setup steps, See the problems, a refused password) approved 2026-12-25.
 
 ## Global constraints
 
 - Five pull requests, in order. Each is merged only on the owner's word.
+- **PR 1 starts after the last pull request now waiting is merged** (the
+  owner, 2026-12-25): #598 to #622, 25 in all, in six stacks. It's built on
+  main as it is then, so what they change is read again first. Known already:
+  #615 takes permission codes 127 to 137 and catalogue version 38, the
+  settings page's tabs change in #611 and #614, and the latest migration is
+  `20270414000000_dashboard_sections`.
 - Migrations only add. New tables turn row level security on, in the same
   migration.
 - `TaxClaimsSource` starts as `BOOKMARK`, so nothing changes for a company
@@ -133,7 +139,7 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 - `taxServerHealth(server, now): "WAITING" | "CONNECTED" | "PROBLEMS" | "SILENT"`,
   `SILENT_AFTER_DAYS = 3`.
 - `mayTaxServer(actor, company): boolean`.
-- Permission `tax.manage_server`, code 127, module `TAX_POSITION`, scope
+- Permission `tax.manage_server`, the first code free then (138 after #615), module `TAX_POSITION`, scope
   company, implies `tax.view`, high risk.
 
 - [ ] Move the body reader, the maintenance answer and the failure answer
