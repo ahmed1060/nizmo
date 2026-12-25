@@ -1,0 +1,110 @@
+name: Tax agent
+
+# Builds Nizmo's tax agent for Windows (TAX_SERVER_PLAN.md): nizmo-tax-agent.exe
+# with Node inside, what drives Microsoft Edge beside it, the WinSW service
+# wrapper, and the steps, zipped as a build artifact. Run by hand (Actions →
+# this workflow → Run workflow) for the package an office installs.
+#
+# A pull request that changes the agent runs it too, to prove the package on a
+# real Windows before it's merged: Edge opened hidden, from the program and
+# from the Windows service, against stand-ins for the tax portal and Nizmo.
+#
+# Signing: as the Attendance agent's, with the same two secrets, and only for
+# a package made by hand.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tax-agent/**"
+      - ".github/workflows/tax-agent.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tax-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # A secret cannot be read in a step's `if`; whether one is set can.
+      SIGNS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_CERT_PFX != '' }}
+    defaults:
+      run:
+        working-directory: tax-agent
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tax-agent/package-lock.json
+
+      - name: Install the agent's packages
+        run: npm ci --no-audit --no-fund
+
+      # The website's packages, whose test runner and Excel writer the checks use.
+      - name: Install the test tools
+        working-directory: .
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test, with the Microsoft Edge on this Windows
+        working-directory: .
+        run: npx vitest run tax-agent
+
+      - name: Build nizmo-tax-agent.exe
+        run: npm run build:exe
+
+      - name: Add the service wrapper (WinSW 2.12.0)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile dist\nizmo-tax-agent-service.exe
+          # Pinned: the wrapper runs as a service on the office's server, beside its logins.
+          $hash = (Get-FileHash dist\nizmo-tax-agent-service.exe -Algorithm SHA256).Hash
+          if ($hash -ne "05B82D46AD331CC16BDC00DE5C6332C1EF818DF8CEEFCD49C726553209B3A0DA") { throw "WinSW does not match the pinned hash: $hash" }
+
+      - name: Sign
+        if: ${{ env.SIGNS == 'true' }}
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 dist\nizmo-tax-agent.exe dist\nizmo-tax-agent-service.exe
+          if ($LASTEXITCODE -ne 0) { throw "signing failed" }
+          Remove-Item $pfx
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package\node_modules | Out-Null
+          Copy-Item dist\nizmo-tax-agent.exe, dist\nizmo-tax-agent-service.exe, service\nizmo-tax-agent-service.xml, README.md package\
+          Copy-Item -Recurse node_modules\playwright-core package\node_modules\
+
+      # On a copy, so nothing of the proof is in the package.
+      - name: Prove it on this Windows
+        shell: pwsh
+        run: |
+          # The service runs once it's past 7:00: a time zone where it is, and not near midnight.
+          $hour = (Get-Date).ToUniversalTime().Hour
+          $zone = if ($hour -lt 12) { "Tokyo Standard Time" } elseif ($hour -lt 20) { "UTC" } else { "Hawaiian Standard Time" }
+          Set-TimeZone -Id $zone
+          Copy-Item -Recurse package "C:\Program Files\Nizmo Tax Agent"
+          node scripts\prove.mjs "C:\Program Files\Nizmo Tax Agent"
+          if ($LASTEXITCODE -ne 0) { throw "the package doesn't work" }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nizmo-tax-agent-windows
+          path: tax-agent/package
+          retention-days: 30

@@ -40,6 +40,8 @@
     "node_modules",
     "agent/node_modules",
     "agent/dist",
+    "tax-agent/node_modules",
+    "tax-agent/dist",
     "mobile"
   ]
 }

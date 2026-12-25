@@ -2450,6 +2450,11 @@ a.ui-file-open:focus-visible,
   flex-direction: column;
   gap: var(--space-4);
 }
+/* Its lines are spaced by their gaps, as in a dialog, whose paragraphs have
+   no margins of their own either. */
+:where(.ui-guide-page p) {
+  margin: 0;
+}
 .ui-guide-page .ui-guide-steps {
   gap: var(--space-4);
 }
@@ -2476,6 +2481,26 @@ a.ui-file-open:focus-visible,
 }
 .ui-guide-page strong {
   font-weight: 600;
+}
+/* A file's columns, with a made-up row, under its line: the tax server's
+   Excel file of logins (TAX_SERVER_PLAN.md). As wide as what's in it. */
+.ui-guide-table {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block-start: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+}
+/* Three short columns: still a table on a phone, where a list's is cards. */
+.ui-guide-table .ui-table {
+  display: table;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-guide-table .ui-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  white-space: normal;
 }
 /* Show me how (PR 357): a quiet button under its line, its caret turning
    down while open, the other way round in Arabic, and its clicks in a

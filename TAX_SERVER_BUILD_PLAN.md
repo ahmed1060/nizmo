@@ -175,7 +175,7 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 `lib/tax-server-screens.test.ts`; modify `components/CompanySettingsTabs.tsx`,
 the translations.
 
-- [ ] The round "i" comes with the setup steps, in Task 10.
+- [x] The round "i" comes with the setup steps, in Task 10.
 - [x] Super Admin's switch, as `TerminalsSetupCard`: turning it on asks
   first, turning it off doesn't.
 - [x] Empty state, name dialog, code dialog, the four states, and the menu:
@@ -326,29 +326,29 @@ Reuse by import: `agent/src/{lock,log,prompt}.ts`.
 `Vault.{get, set, remove, list}`; the commands `clients import FILE`,
 `clients set TAX-NUMBER`, `clients remove TAX-NUMBER`, `clients list`, `probe TAX-NUMBER`.
 
-- [ ] First, prove the build: `nizmo-tax-agent.exe` made by the workflow
+- [x] First, prove the build: `nizmo-tax-agent.exe` made by the workflow
   opens the Microsoft Edge already on Windows, hidden, through
   `playwright-core`, also from a Windows service. If it can't be one file,
   ship it as a folder; the guide's commands stay the same.
-- [ ] It only reads. Test: apart from signing in, the stand-in portal gets
+- [x] It only reads. Test: apart from signing in, the stand-in portal gets
   no request that changes anything.
-- [ ] Passwords are encrypted with Windows' own protection for this
+- [x] Passwords are encrypted with Windows' own protection for this
   computer, in a file only administrators and the service may open. Tests:
   the file doesn't hold the password; no password is in the log, an error
   or what's sent.
-- [ ] The Excel file has three columns: tax number, username, password. A
+- [x] The Excel file has three columns: tax number, username, password. A
   row missing one is named by its row number and the others are added.
   Tax numbers keep their zeros at the start.
-- [ ] A refused password isn't tried again until it's changed, so the
+- [x] A refused password isn't tried again until it's changed, so the
   portal doesn't lock the account. A login that opens another taxpayer
   sends nothing for that client.
-- [ ] An answer with no list in it is a failure, not an empty list: `{}`
+- [x] An answer with no list in it is a failure, not an empty list: `{}`
   fails, `{"data": {"items": []}}` gives no claims.
-- [ ] What remains is المبلغ المستحق; what's paid is قيمة المطالبة less it;
+- [x] What remains is المبلغ المستحق; what's paid is قيمة المطالبة less it;
   تاريخ انتهاء المطالبة is sent as `dueDate`. Dates are `YYYY-MM-DD`, "-" is null.
-- [ ] Where two bell notifications on one list have one number and
+- [x] Where two bell notifications on one list have one number and
   different texts, that list's numbers are made from title, text and date.
-- [ ] A subscription that needs renewing fails the claims alone. Commit.
+- [x] A subscription that needs renewing fails the claims alone. Commit.
 
 ### Task 9: pairing, sending and the daily run
 
@@ -357,13 +357,13 @@ Reuse by import: `agent/src/{lock,log,prompt}.ts`.
 **Produces:** the commands `enrol ADDRESS CODE`, `check` (one run by hand)
 and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
 
-- [ ] Each client is sent as soon as it's read, one at a time, then the
+- [x] Each client is sent as soon as it's read, one at a time, then the
   run's end. A 5xx, 429 or lost connection is tried 3 times. A 401 stops
   and says to pair again. Nothing is kept on the computer but the logins,
   the token and the last run's day.
-- [ ] Every day at 7:00 by the computer's clock. Off at 7:00: it runs once
+- [x] Every day at 7:00 by the computer's clock. Off at 7:00: it runs once
   it's on. Never twice in a day by itself. Tests with a clock of their own.
-- [ ] `enrol` while the service runs is refused, as the fingerprint's. Commit.
+- [x] `enrol` while the service runs is refused, as the fingerprint's. Commit.
 
 ### Task 10: the setup steps page, and the first real run (mockups 17, 19, 21)
 
@@ -372,10 +372,10 @@ and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
 `app/(dashboard)/dashboard/settings/tax-server-guide/page.tsx`; share
 `CodeBox` and `Sentence` from `components/TerminalSetupGuide.tsx`.
 
-- [ ] The "i" beside Tax server opens it. Command Prompt or PowerShell, and
+- [x] The "i" beside Tax server opens it. Command Prompt or PowerShell, and
   Print, as the fingerprint's. Test: every command in the guide is one the
   program has.
-- [ ] Browser check in both languages and at 390px. Commit, open PR 3.
+- [x] Browser check in both languages and at 390px. Commit, open PR 3.
 - [ ] After it's merged, with the owner, on one client: compare the claims,
   one claim's last day to pay, and the letters with the portal; look at the
   bell notifications' numbers and the alerts' field names

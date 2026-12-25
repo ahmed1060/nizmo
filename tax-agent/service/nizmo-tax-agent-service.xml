@@ -1,0 +1,36 @@
+<!--
+  The Windows service around nizmo-tax-agent.exe, run by WinSW (github.com/winsw/winsw),
+  which the Tax agent workflow bundles as nizmo-tax-agent-service.exe beside this file.
+
+    nizmo-tax-agent-service.exe install    (as administrator)
+    nizmo-tax-agent-service.exe start
+    nizmo-tax-agent-service.exe status
+    nizmo-tax-agent-service.exe stop
+    nizmo-tax-agent-service.exe uninstall
+-->
+<service>
+  <id>NizmoTaxAgent</id>
+  <name>Nizmo Tax Agent</name>
+  <description>Reads the office's clients on the tax portal every day at 7:00 and sends their claims to Nizmo.</description>
+  <executable>%BASE%\nizmo-tax-agent.exe</executable>
+  <arguments>run</arguments>
+  <env name="NIZMO_TAX_AGENT_HOME" value="%BASE%"/>
+  <!-- An account of its own, which Windows makes with the service and which has no password.
+       Not Local System: Microsoft Edge refuses to open for it. -->
+  <serviceaccount>
+    <domain>NT SERVICE</domain>
+    <user>NizmoTaxAgent</user>
+  </serviceaccount>
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="2 min"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>20 sec</stoptimeout>
+  <!-- That account may write here, and not beside the program. -->
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>5120</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>

@@ -7217,3 +7217,15 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-25:** §7.75's PR 2 built on #623: claims come from the office's tax
   server where a company chooses it, with the clients not matched, the last
   run's problems and an alert when the tax portal refuses a password.
+- **2026-12-25:** §7.75's PR 3 started on #624, with the owner's yes to
+  installing `playwright-core` and its build tools in `tax-agent/`: Nizmo's own
+  tax agent for the office's server, then the setup steps page. Tested against
+  a made-up tax portal; the first real client is read with the owner after the
+  merge.
+- **2026-12-25:** §7.75, found by the Tax agent workflow on a real Windows:
+  Microsoft Edge refuses to open for Local System (it closes with 1002,
+  whatever its settings), so the service would have read nothing. The service
+  runs under an account of its own instead, `NT SERVICE\NizmoTaxAgent`, which
+  Windows makes with it: Edge opens there with its sandbox on, and it has none
+  of an administrator's rights. `data` and `logs` are open only to
+  administrators, Windows itself and that account.

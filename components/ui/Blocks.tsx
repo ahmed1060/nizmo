@@ -169,14 +169,15 @@ export function Card({ title, subtitle, titleAside, actions, children, className
     /** status: read out when it appears, such as what became of a check-in. */
     role?: 'status'
 }) {
-    const heading = title && (subtitle
-        ? <div className="ui-card-heading"><h2 className="ui-card-title">{title}</h2><p className="ui-card-subtitle">{subtitle}</p></div>
+    const name = title && (titleAside
+        ? <div className="ui-card-title-group"><h2 className="ui-card-title">{title}</h2>{titleAside}</div>
         : <h2 className="ui-card-title">{title}</h2>)
+    const heading = name && (subtitle ? <div className="ui-card-heading">{name}<p className="ui-card-subtitle">{subtitle}</p></div> : name)
     return (
         <section className={cx('ui-panel ui-card', className)} data-tone={tone} role={role}>
             {(title || actions) && (
                 <div className="ui-card-head">
-                    {heading && titleAside ? <div className="ui-card-title-group">{heading}{titleAside}</div> : heading}
+                    {heading}
                     {actions}
                 </div>
             )}
