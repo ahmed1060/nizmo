@@ -12,10 +12,14 @@ export type Protector = { seal(secret: Buffer): Buffer; open(sealed: Buffer): Bu
 
 const system = (...path: string[]) => join(process.env.SystemRoot ?? "C:\\Windows", "System32", ...path)
 
+/** Runs a script, giving it the bytes through standard input: what's on a command line can be seen by others. */
+function powershell(script: string, bytes: Buffer) {
+    return spawnSync(system("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], { input: bytes.toString("base64"), encoding: "utf8", windowsHide: true, timeout: 60_000 })
+}
+
 function dpapi(call: "Protect" | "Unprotect", bytes: Buffer): Buffer {
-    // Through standard input: what's on a command line can be seen by others.
     const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Console]::Out.Write([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::${call}($b,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)))`
-    const ran = spawnSync(system("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], { input: bytes.toString("base64"), encoding: "utf8", windowsHide: true, timeout: 60_000 })
+    const ran = powershell(script, bytes)
     if (ran.status !== 0 || !ran.stdout) {
         throw new Error(call === "Protect"
             ? "Windows couldn't encrypt the logins on this computer."
@@ -34,11 +38,21 @@ export const windowsProtector: Protector = { seal: secret => dpapi("Protect", se
  */
 export const SERVICE_SID = "S-1-5-80-2557225840-3014449907-570318393-4180127794-477662082"
 
-/** A folder of what's private, made, and closed each time to all but administrators, Windows itself and the service. */
-export function privateFolder(path: string): void {
-    mkdirSync(path, { recursive: true, mode: 0o700 })
+/** Full rights, for what's in the folder too, and nothing from the folder above it. */
+export const PRIVATE = `D:P${["S-1-5-32-544", "S-1-5-18", SERVICE_SID].map(sid => `(A;OICI;FA;;;${sid})`).join("")}`
+
+/**
+ * Folders of what's private, made, and closed each time to all but
+ * administrators, Windows itself and the service. Not with icacls, which
+ * refuses the service's number until the service is installed.
+ */
+export function privateFolders(...paths: string[]): void {
+    for (const path of paths) mkdirSync(path, { recursive: true, mode: 0o700 })
     if (process.platform !== "win32") return
-    // By their numbers: the names are translated in an Arabic Windows.
-    const ran = spawnSync(system("icacls.exe"), [path, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", `*${SERVICE_SID}:(OI)(CI)F`], { encoding: "utf8", windowsHide: true })
-    if (ran.status !== 0) throw new Error("The agent's folders couldn't be closed to other people. Open Command Prompt as administrator and try again.")
+    const script = `$ErrorActionPreference='Stop'; $paths=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())).Split([char]10); foreach ($path in $paths) { $rights=New-Object System.Security.AccessControl.DirectorySecurity; $rights.SetSecurityDescriptorSddlForm('${PRIVATE}',[System.Security.AccessControl.AccessControlSections]::Access); [System.IO.Directory]::SetAccessControl($path,$rights) }`
+    const ran = powershell(script, Buffer.from(paths.join("\n"), "utf8"))
+    if (ran.status !== 0) {
+        const said = (ran.stderr || ran.error?.message || "").trim().split(/\r?\n/)[0]
+        throw new Error(`The agent's folders couldn't be closed to other people. Open Command Prompt as administrator and try again.${said ? ` (${said})` : ""}`)
+    }
 }

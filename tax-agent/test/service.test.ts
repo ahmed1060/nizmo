@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { whyClosed } from "../src/edge"
-import { SERVICE_SID } from "../src/protect"
+import { PRIVATE, SERVICE_SID } from "../src/protect"
 
 const xml = readFileSync(join(__dirname, "..", "service", "nizmo-tax-agent-service.xml"), "utf8")
 const inside = (tag: string) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml)?.[1]
@@ -17,6 +17,10 @@ describe("the Windows service", () => {
     it("is let into the agent's folders by the number Windows makes from its name", () => {
         const hash = createHash("sha1").update(Buffer.from(inside("id")!.toUpperCase(), "utf16le")).digest()
         expect(SERVICE_SID).toBe(`S-1-5-80-${[0, 4, 8, 12, 16].map(at => hash.readUInt32LE(at)).join("-")}`)
+    })
+
+    it("shares the agent's folders with administrators and Windows itself, and nobody else", () => {
+        expect(PRIVATE).toBe(`D:P(A;OICI;FA;;;S-1-5-32-544)(A;OICI;FA;;;S-1-5-18)(A;OICI;FA;;;${SERVICE_SID})`)
     })
 
     it("writes its own log where that account may", () => {

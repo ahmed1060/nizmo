@@ -12,7 +12,7 @@ import { ApiError, NizmoApi, serverOf } from "./api"
 import { readClients } from "./clients"
 import { openEdge, packaged } from "./edge"
 import { Portal, PORTAL, PortalProblem, type Addresses } from "./portal"
-import { privateFolder, windowsProtector, type Protector } from "./protect"
+import { privateFolders, windowsProtector, type Protector } from "./protect"
 import { newProgress, runOnce, type Outcome, type Progress, type Reader } from "./run"
 import { daily, runDay } from "./schedule"
 import { loadState, saveState } from "./state"
@@ -119,8 +119,7 @@ export async function main(argv: string[], replaced: Partial<Deps> = {}): Promis
     const dir = home()
     const data = join(dir, "data")
     try {
-        privateFolder(data)
-        privateFolder(join(dir, "logs"))
+        privateFolders(data, join(dir, "logs"))
         const vault = new Vault(data, deps.protector)
         if (command === "clients") return await clients(args, vault, deps)
         const log = fileLogger(join(dir, "logs", "agent.log"), deps.echo)
