@@ -51,7 +51,7 @@ const claim = (over: Partial<TaxPosition["claims"][number]>): TaxPosition["claim
 const NOOR: TaxPosition = {
     client: { id: "noor", name: "Al Noor", archived: false },
     today: "2026-11-17",
-    source: "BOOKMARK",
+    source: "BOOKMARK", passwordRefusedAt: null,
     position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One", sentAt: null },
     totals: { original: 1955.5, paid: 210.25, remaining: 1745.25, open: 7, late: 2 },
     claims: [

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { Prisma, type TaxClaimsSource } from '@prisma/client'
+import { TaxServerAlerts } from '@/lib/services/tax-server-alerts'
 import { AuditLogService } from '@/lib/services/audit-log.service'
 import { PACKAGE_FACTS } from '@/lib/services/company-package'
 import { hasModule, resolveBundles } from '@/lib/features/bundles'
@@ -336,6 +337,8 @@ export async function setTaxClaimsSource(by: Actor, companyId: string, source: T
         const old = source === 'BOOKMARK' ? 'OFFICE_SERVER' : 'BOOKMARK'
         const { count } = await tx.company.updateMany({ where: { id: company.id, taxClaimsSource: old }, data: { taxClaimsSource: source } })
         if (count === 0) return
+        // Nothing more is expected of the server, nor of a password it was refused with.
+        if (source === 'BOOKMARK') await TaxServerAlerts.stopped(tx, company.id)
         await AuditLogService.log('UPDATE_COMPANY', 'COMPANY', company.id, { tx, ...loggedBy(by), details: { taxClaimsSource: { old, new: source } } })
     })
     return source

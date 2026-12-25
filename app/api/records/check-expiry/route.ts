@@ -8,6 +8,7 @@ import { authOptions } from "@/lib/auth"
 import { isValidCronRequest } from "@/lib/cron-auth"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
+import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
 import { JobHeartbeatService } from "@/lib/services/job-heartbeat.service"
 
 // GET, not POST: Vercel Cron always dispatches with GET. A Super Admin can
@@ -31,6 +32,8 @@ export async function GET(req: Request) {
 
         const result = await JobHeartbeatService.run("check-expiry", () => RecordService.checkExpiries())
         after(() => sendDocumentReminderEmails(appOrigin(req.url)).catch(error => console.error("[document expiry email] job failed", error)))
+        // The office's tax servers not heard from for days (TAX_SERVER_PLAN.md): its failure is its own.
+        after(() => TaxServerAlerts.check().catch(error => console.error("[tax server alerts] check failed", error)))
         return ApiResponse.success(result)
     } catch (error: any) {
         if (isNextInternalError(error)) throw error

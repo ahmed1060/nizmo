@@ -409,6 +409,12 @@ editing or deleting a claim by hand. So a client's tax position is always
 what the portal showed on the file's day. (Planned earlier as Add claim,
 with Edit and Delete in each claim's row menu; the owner dropped it.)
 
+**Or from the office's tax server (Decided, 2026-12-25):** a company picks
+one of the two on its Client portal tab, the bookmark's file to start
+(`TAX_SERVER_PLAN.md`). With the office's server, nobody uploads a file, and
+the server's claims are held to the file's own rules. Still nothing is
+typed by hand.
+
 ### 4.3 Figures getting old (Decided, 2026-11-17)
 
 - The day the figures are from changes with each upload, to the day the

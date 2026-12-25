@@ -1,0 +1,220 @@
+import type { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { calendarDateStr } from "@/lib/time"
+import { can, type Actor } from "@/lib/permissions/can"
+import { taxNumberKey } from "@/lib/tax-number"
+import { clientShown, refuseTakenTaxNumber, savingTaxNumber } from "@/lib/services/client.service"
+import { passwordTaken, problemsOf, readClaims, readNotices, SECTION_FIELD, SECTIONS, type ClientSent, type RunProblem, type RunSent, type SentClient } from "@/lib/tax-server/received"
+import { changesOf } from "@/lib/audit-changes"
+import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
+import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
+import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailPlan } from "@/lib/services/tax-update-email.service"
+import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
+import { AuditLogService } from "@/lib/services/audit-log.service"
+
+/**
+ * What the office's tax server sends, saved (TAX_SERVER_BUILD_PLAN.md, Tasks
+ * 6 and 7): each client as its run reads it, then the run's end. The company
+ * is the server's own, and a client is found by its tax number alone.
+ *
+ * Whatever wasn't read whole leaves what was there before: a client's people
+ * see yesterday's figures, never half of today's.
+ */
+
+type Tx = Prisma.TransactionClient
+type Server = Pick<AuthenticatedTaxServer, "id" | "companyId" | "timeZone">
+/** saved: it's the client's now. refused: something in it isn't right. kept: left as it was, on purpose or for want of an answer. */
+export type SectionResult = "saved" | "refused" | "kept"
+type SectionResults = Partial<Record<(typeof SECTION_FIELD)[keyof typeof SECTION_FIELD], SectionResult>>
+
+/** Whoever the update email is from: no one to reply to, as from the Super Admin's own upload. */
+const NOBODY: Actor = { role: null }
+
+const LIMITS = { maxWait: 10_000, timeout: 30_000 }
+
+/** The number as the server last sent it, held until the save is made; and as it was before. */
+async function sentRow(tx: Tx, companyId: string, sent: SentClient, runId: string, now: Date) {
+    await tx.$executeRaw`INSERT INTO "TaxServerClient"("companyId", "taxNumberKey", "taxNumber", name, "lastRunId", "lastSentAt")
+        VALUES (${companyId}, ${sent.key}, ${sent.taxNumber}, ${sent.name}, '', ${now}) ON CONFLICT DO NOTHING`
+    await tx.$queryRaw`SELECT 1 FROM "TaxServerClient" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
+    const where = { companyId_taxNumberKey: { companyId, taxNumberKey: sent.key } }
+    const was = await tx.taxServerClient.findUniqueOrThrow({ where })
+    return { where, was }
+}
+
+/** What a run made of a client: its problems, and whether the portal takes its password. */
+async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, problems: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date) {
+    const { where, was } = await sentRow(tx, companyId, sent, runId, now)
+    const taken = passwordTaken(codes)
+    const passwordRefusedAt = taken === null ? was.passwordRefusedAt : taken ? null : was.passwordRefusedAt ?? now
+    await tx.taxServerClient.update({ where, data: { taxNumber: sent.taxNumber, name: sent.name, lastRunId: runId, lastSentAt: now, problems, passwordRefusedAt } })
+    if (client && taken === true) await TaxServerAlerts.passwordOver(tx, [client.id])
+    // Raised once: whoever has it isn't told again.
+    if (client && taken === false) await TaxServerAlerts.passwordRefused(tx, { ...client, companyId })
+}
+
+/** Nothing is taken where the company's claims come from uploaded files. Held, so a change of it waits. */
+async function fromServer(tx: Tx, companyId: string) {
+    if (await heldSource(tx, companyId) !== "OFFICE_SERVER") throw new Error("TAX_FROM_BOOKMARK")
+}
+
+export async function receiveClient(server: Server, sent: ClientSent, now: Date, origin: string, sendBy = Date.now() + TAX_EMAILS_WITHIN_MS): Promise<{ matched: boolean; sections: SectionResults }> {
+    const { companyId } = server
+    const today = calendarDateStr(now, server.timeZone)
+    // Figures from a day that hasn't come: the computer's clock is wrong, or it isn't this taxpayer's.
+    if (sent.readOn > today) throw new Error("TAX_DAY_AHEAD")
+
+    const { result, email } = await prisma.$transaction(async tx => {
+        // Held first, as an upload and archiving hold it. One query after another: a transaction has one connection.
+        const [client] = await tx.$queryRaw<{ id: string; name: string; archivedAt: Date | null }[]>`
+            SELECT id, name, "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
+        await fromServer(tx, companyId)
+
+        const sections: SectionResults = {}
+        const problems: RunProblem[] = []
+        const codes: (RunProblem["code"] | "OK")[] = []
+        const inUse = !!client && !client.archivedAt
+        let email: { plan: TaxEmailPlan; clientId: string } | null = null
+        for (const section of SECTIONS) {
+            const part = sent.sections[section]
+            if (!part) continue
+            if (!part.ok) {
+                problems.push({ section, code: part.error })
+                codes.push(part.error)
+                sections[SECTION_FIELD[section]] = "kept"
+                continue
+            }
+            // The portal answered, so it took the password, whatever is wrong in what it said.
+            codes.push("OK")
+            sections[SECTION_FIELD[section]] = "kept"
+            if (section === "CLAIMS") {
+                const read = readClaims(part.items)
+                if ("refused" in read) {
+                    problems.push({ section, ...read.refused })
+                    sections[SECTION_FIELD[section]] = "refused"
+                } else if (inUse) {
+                    const saved = await saveClaims(tx, server, client, sent, read.claims, now, today)
+                    if (saved) {
+                        sections[SECTION_FIELD[section]] = "saved"
+                        email = saved.email && { plan: saved.email, clientId: client.id }
+                    }
+                }
+            } else if ("refused" in readNotices(section, part.items)) {
+                // Checked here, and stored from the pull request that shows them.
+                problems.push({ section, code: "UNREADABLE" })
+                sections[SECTION_FIELD[section]] = "refused"
+            }
+        }
+        await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now)
+        return { result: { matched: !!client, sections }, email }
+    }, LIMITS)
+
+    // Saved, and only then sent: an email never tells of claims that weren't kept.
+    if (email?.plan.state === "send") await sendTaxUpdateEmails(email.plan, NOBODY, email.clientId, origin, sendBy)
+    return result
+}
+
+/** The client's claims, all of them, as an upload saves them. Null where what's there is newer. */
+async function saveClaims(tx: Tx, server: Server, client: { id: string; name: string }, sent: ClientSent, claims: Parameters<typeof replaceClaims>[2], now: Date, today: string): Promise<{ email: TaxEmailPlan | null } | null> {
+    const of = { id: client.id, companyId: server.companyId }
+    const was = await tx.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, emailedOn: true, fromServer: true } })
+    const readOn = dateOf(sent.readOn)
+    if (was && was.asOf > readOn) return null
+    const section = { clientId_kind: { clientId: client.id, kind: "CLAIMS" as const } }
+    // The first time a client's figures arrive from the server is quiet: they aren't news.
+    const first = !await tx.clientTaxSection.findUnique({ where: section, select: { kind: true } })
+    const counts = await replaceClaims(tx, of, claims)
+    const changed = counts.added + counts.changed + counts.gone > 0
+
+    // The same request again, its answer lost on the way: nothing moves.
+    const before = await tx.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: server.companyId, taxNumberKey: sent.key } }, select: { lastRunId: true } })
+    if (!changed && was?.fromServer && before?.lastRunId === sent.runId && +was.asOf === +readOn) return { email: null }
+
+    const email = changed && !first ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
+    const kept = {
+        asOf: readOn, uploadedById: null, uploadedByName: null, uploadedAt: now, fromServer: true,
+        // The day they were last emailed, the company's: one email a day however many times it's sent.
+        ...(email?.state === "send" ? { emailedOn: dateOf(today) } : {}),
+    }
+    await tx.clientTaxPosition.upsert({
+        where: { clientId: client.id },
+        create: { clientId: client.id, companyId: server.companyId, ...kept },
+        // Counted, so a file being checked as the source is changed back is checked against these.
+        update: { ...kept, uploads: { increment: 1 } },
+    })
+    await tx.clientTaxSection.upsert({ where: section, create: { clientId: client.id, companyId: server.companyId, kind: "CLAIMS", readOn }, update: { readOn } })
+    // Every day's run would be an entry for each client: only what changed is one.
+    if (changed || first) {
+        await AuditLogService.log("UPDATE_TAX_POSITION", "VENDOR", client.id, {
+            tx, companyId: server.companyId,
+            details: {
+                name: client.name, taxClaimsSource: "OFFICE_SERVER", asOf: sent.readOn,
+                added: counts.added, changed: counts.changed, removed: counts.gone, claims: claims.length,
+                ...(email?.state === "send" ? { emailed: email.people.length } : {}),
+            },
+        })
+    }
+    return { email }
+}
+
+/**
+ * A run's end. A run is every client on the server: each was sent, or is in
+ * `failed` for having failed whole. What an earlier run said of one that was
+ * neither no longer stands, since the office took it off the server.
+ */
+export async function finishRun(server: Server, run: RunSent, now: Date): Promise<{ unfinished: number; notMatched: number }> {
+    const { companyId } = server
+    return prisma.$transaction(async tx => {
+        await fromServer(tx, companyId)
+        await tx.$queryRaw`SELECT id FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`
+        const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { not: null } }, select: { id: true, name: true, taxNumberKey: true, archivedAt: true } })
+        const byKey = new Map(clients.map(client => [client.taxNumberKey!, client]))
+        const inUse = (key: string) => { const client = byKey.get(key); return client && !client.archivedAt ? client : null }
+
+        // In one order, so two runs' ends can't wait on each other.
+        for (const failed of [...run.failed].sort((a, b) => (a.key < b.key ? -1 : 1))) {
+            await noted(tx, companyId, failed, run.runId, [{ section: "ALL", code: failed.error }], [failed.error], inUse(failed.key), now)
+        }
+
+        const gone = { companyId, lastRunId: { not: run.runId } }
+        const refused = await tx.taxServerClient.findMany({ where: { ...gone, passwordRefusedAt: { not: null } }, select: { taxNumberKey: true } })
+        await tx.taxServerClient.updateMany({ where: gone, data: { problems: [], passwordRefusedAt: null } })
+        await TaxServerAlerts.passwordOver(tx, refused.flatMap(row => byKey.get(row.taxNumberKey)?.id ?? []))
+
+        const rows = await tx.taxServerClient.findMany({ where: { companyId, lastRunId: run.runId } })
+        const strangers = rows.filter(row => !byKey.has(row.taxNumberKey))
+        const untold = strangers.filter(row => !row.notMatchedToldAt)
+        if (untold.length) {
+            await TaxServerAlerts.notMatched(tx, companyId, untold.length)
+            await tx.taxServerClient.updateMany({ where: { companyId, taxNumberKey: { in: untold.map(row => row.taxNumberKey) } }, data: { notMatchedToldAt: now } })
+        }
+        const unfinished = rows.filter(row => inUse(row.taxNumberKey) && problemsOf(row.problems).length).length
+        await tx.taxServer.updateMany({ where: { id: server.id }, data: { lastRunId: run.runId, lastRunAt: now, lastRunFailed: unfinished } })
+        return { unfinished, notMatched: strangers.length }
+    }, LIMITS)
+}
+
+/** Which client a number is: saved on the client, and the next run brings its figures. */
+export async function matchClient(user: Actor, companyId: string, body: { taxNumber: string; clientId: string }): Promise<{ client: { id: string; name: string } }> {
+    if (!can(user, "tax.manage", { companyId })) throw new Error("TAX_MANAGE_REQUIRED")
+    const key = taxNumberKey(body.taxNumber)
+    const sent = key ? await prisma.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId, taxNumberKey: key } }, select: { taxNumber: true } }) : null
+    if (!sent) throw new Error("TAX_NUMBER_NOT_SENT")
+    return savingTaxNumber(() => prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${body.clientId} FOR NO KEY UPDATE`
+        const was = await tx.client.findUnique({ where: { id: body.clientId } })
+        if (!was || was.companyId !== companyId) throw new Error("CLIENT_NOT_FOUND")
+        if (was.archivedAt) throw new Error("CLIENT_ARCHIVED")
+        // Its own number is changed on the client, by whoever may edit it.
+        if (was.taxNumberKey && was.taxNumberKey !== key) throw new Error("CLIENT_HAS_TAX_NUMBER")
+        await refuseTakenTaxNumber(tx, companyId, sent.taxNumber, was.id)
+        if (!was.taxNumberKey) {
+            const saved = await tx.client.update({ where: { id: was.id }, data: { taxNumber: sent.taxNumber, taxNumberKey: key } })
+            const superAdmin = user.role === "SUPER_ADMIN"
+            await AuditLogService.log("UPDATE_VENDOR", "VENDOR", was.id, {
+                tx, userId: superAdmin ? null : user.id ?? null, superAdminId: superAdmin ? user.id ?? null : null, ...changesOf(clientShown(was), clientShown(saved)),
+            })
+        }
+        return { client: { id: was.id, name: was.name } }
+    }), companyId, sent.taxNumber, body.clientId)
+}

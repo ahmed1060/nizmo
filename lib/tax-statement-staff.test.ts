@@ -200,7 +200,7 @@ describe("its title, which names the PDF", () => {
 describe("Download the statement, on the client's Tax position", () => {
     const FILED: TaxPosition = {
         client: { id: "noor", name: "Al Noor Trading", archived: false }, today: TODAY,
-        source: "BOOKMARK",
+        source: "BOOKMARK", passwordRefusedAt: null,
         position: { asOf: AS_OF, uploadedOn: AS_OF, uploadedBy: "Amal One", sentAt: null },
         totals: { original: 7700, paid: 200, remaining: 7500, open: 2, late: 1 },
         claims: [claim("1", 7200, 0, "2026-10-31"), claim("2", 500, 200, "2026-12-15")],

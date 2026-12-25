@@ -37,6 +37,12 @@ const NO_ENTRY: Record<string, string> = {
     "attendance-ingest.service:store": "Punches as a terminal or an agent sent them, each kept as it came.",
     "app/(dashboard)/dashboard/tasks/[id]/page.tsx openAssignedTask": "A task opened by one of its people is in progress, as its status says.",
     // What a terminal, an agent or a phone says of itself as it calls.
+    // What the office's tax server sent, whatever became of it: a client's claims changing is its own entry.
+    "tax-server-receive.service:sentRow": "A number the tax server sent.",
+    "tax-server-receive.service:noted": "What a run made of a client, which the next one writes over.",
+    "tax-server-receive.service:finishRun": "When a run ended, and what it left.",
+    "TaxServerAlerts.heard": "Marks a tax server that called again.",
+    "TaxServerAlerts.check": "Marks a silent tax server as told about.",
     "TaxServerService.authenticate": "When a tax server last called.",
     "AttendanceAgentService.authenticate": "When an agent last called, and the token it now uses.",
     "AttendanceDeviceService.heartbeat": "When an agent last called, and how it is.",

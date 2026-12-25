@@ -60,8 +60,11 @@ const draftOf = (row: KeptRow): ClaimDraft => ({
 export async function taxPositionOf(user: Actor, clientId: string | null | undefined, paging: Paging, now: Date = new Date()): Promise<TaxPosition> {
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.view")) throw new Error("TAX_VIEW_REQUIRED")
-    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, company: { select: { taxClaimsSource: true } } } })
+    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, taxNumberKey: true, company: { select: { taxClaimsSource: true } } } })
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    const refused = client.taxNumberKey && !client.archivedAt && client.company.taxClaimsSource === "OFFICE_SERVER"
+        ? await prisma.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: client.companyId, taxNumberKey: client.taxNumberKey } }, select: { passwordRefusedAt: true } })
+        : null
 
     const timeZone = await filterTimeZone(client.companyId)
     const today = calendarDateStr(now, timeZone)
@@ -90,6 +93,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
         client: { id: client.id, name: client.name, archived: !!client.archivedAt },
         today,
         source: client.company.taxClaimsSource,
+        passwordRefusedAt: refused?.passwordRefusedAt?.toISOString() ?? null,
         position: position && {
             asOf: dayOf(position.asOf), uploadedOn: calendarDateStr(position.uploadedAt, timeZone), uploadedBy: position.uploadedByName,
             sentAt: position.fromServer ? position.uploadedAt.toISOString() : null,

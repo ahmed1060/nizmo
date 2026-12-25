@@ -4,10 +4,11 @@ import { Fragment } from 'react'
 import useSWR from 'swr'
 import { CalendarBlankIcon, CalendarCheckIcon, CoinsIcon, FileArrowDownIcon, HourglassIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, ButtonExternal, DataList, EmptyState, ListCard, Pager, pageInRange, Section, StatusBadge, TotalTiles, type Column } from '@/components/ui'
+import { Button, ButtonExternal, DataList, EmptyState, ListCard, Pager, pageInRange, ProblemNote, Section, StatusBadge, TotalTiles, type Column } from '@/components/ui'
 import { formatDay } from '@/components/records/types'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { countOf } from '@/lib/plural'
+import { useWhen } from '@/lib/useWhen'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useAddressPage } from '@/components/filters/useAddressState'
 import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
@@ -47,6 +48,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     editsProfile?: (person: { id: string; role: string }) => boolean
 }) {
     const { t, locale } = useLanguage()
+    const when = useWhen()
     const [page, setPage] = useAddressPage('tax.page')
     const url = taxClaimsUrl(clientId, page)
     // The claims on screen stay up while the next page loads, so what's read says which address and which client
@@ -84,9 +86,16 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     // How to get the portal's file, for whoever has the upload: after the line that names the file, not on the
     // heading, which the upload's button fills on a phone.
     const how = upload ? <> <TaxExportLink /></> : null
+    // The portal refused the client's password, so its figures stand still: over them, until it accepts one.
+    const refused = body.passwordRefusedAt && (
+        <ProblemNote title={t('tax_password_refused_title')}>
+            {t(position ? 'tax_password_refused_body' : 'tax_password_refused_no_figures').replace('{when}', when(body.passwordRefusedAt)).replace('{date}', position ? day(position.asOf) : '')}
+        </ProblemNote>
+    )
     if (!position) {
         return (
             <Section title={t('tax_position')} action={upload}>
+                {refused}
                 <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t(fromServer && !body.client.archived ? 'tax_position_none_server' : 'tax_position_none_detail')}{how}</>} /></div>
                 <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
             </Section>
@@ -141,6 +150,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     return (
         <Section title={t('tax_position')} action={actions}>
             <p className="ui-hint">{before}{position.uploadedBy && <bdi>{position.uploadedBy}</bdi>}{after}{old}{how}</p>
+            {refused}
             <TotalTiles items={[
                 { label: t('tax_owed'), value: money(totals.remaining) },
                 { label: t('tax_open_claims'), value: count(totals.open) },

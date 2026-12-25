@@ -27,6 +27,13 @@ export const clientMfaPolicyApi = (companyId: string | null) => `/api/company-me
 
 /** The office's tax server on the same tab (TAX_SERVER_PLAN.md). */
 export const taxServerApi = (companyId: string | null) => `/api/company-messages/server${named(companyId)}`
+/** What its last run didn't finish, and the page that says it. */
+export const taxRunApi = (companyId: string | null) => `/api/company-messages/server/problems${named(companyId)}`
+export const taxRunHref = (companyId: string, superAdmin: boolean) =>
+    superAdmin ? `/dashboard/companies/${encodeURIComponent(companyId)}/settings/tax-server-problems` : "/dashboard/settings/tax-server-problems"
+/** The clients it sent that no client here is, and their page: staff's own, or the company the Super Admin came from. */
+export const notMatchedApi = (companyId: string | null) => `/api/tax-server-clients${named(companyId)}`
+export const notMatchedHref = (companyId: string | null) => `/dashboard/clients/not-matched${named(companyId)}`
 /** Where clients' claims come from, on the same tab. */
 export const taxSourceApi = (companyId: string | null) => `/api/company-messages/tax-source${named(companyId)}`
 export const taxEmailsApi = (companyId: string | null) => `/api/company-messages/emails${named(companyId)}`

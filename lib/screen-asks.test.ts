@@ -602,6 +602,19 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/company-messages/[x]/[x]": needs("client_messages.manage"),
         },
     },
+    "settings/tax-server-problems": {
+        // What the tax server's last run didn't finish, from its card.
+        opens: ["tax.manage_server"],
+        asks: { "GET /api/company-messages/server/problems": { when: ["tax.manage_server"], routeChecks: TAX_SERVER, gates: [{ in: TAX_SERVER, code: 'return company.taxServerSetupByCompany === true && can(actor, "tax.manage_server", { companyId: company.id })' }] } },
+    },
+    "clients/not-matched": {
+        // The clients the tax server sent that no client here is.
+        opens: ["tax.manage"],
+        asks: {
+            "GET /api/tax-server-clients": needs("tax.manage"),
+            "POST /api/tax-server-clients": needs("tax.manage"),
+        },
+    },
     "settings/terminal-guide": {
         // How to set a terminal up, from the terminals panel.
         opens: ["attendance.manage_terminals"],
@@ -1049,7 +1062,7 @@ const OUTSIDE: Record<string, string> = {
     "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
     "check-ins": "the Super Admin's", "client-messages": "the Super Admin's", "companies": "the Super Admin's",
     "companies/[id]/payments": "the Super Admin's", "companies/[id]/settings": "the Super Admin's",
-    "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's",
+    "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's",
     "health": "the Super Admin's", "packages": "the Super Admin's", "policy-templates": "the Super Admin's",
     "public-holidays": "the Super Admin's", "role-templates": "the Super Admin's",
     "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's",

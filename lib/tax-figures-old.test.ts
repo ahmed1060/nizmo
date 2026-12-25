@@ -74,7 +74,7 @@ describe("how old a client's figures are (§4.3)", () => {
 
 const POSITION: TaxPosition = {
     client: { id: "noor", name: "Al Noor", archived: false }, today: "2026-11-18",
-    source: "BOOKMARK",
+    source: "BOOKMARK", passwordRefusedAt: null,
     position: { asOf: "2026-10-19", uploadedOn: "2026-10-20", uploadedBy: "Amal One", sentAt: null },
     totals: { original: 100, paid: 0, remaining: 100, open: 1, late: 0 },
     claims: [{
