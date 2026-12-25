@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "@/lib/api-response"
 import { createClientSchema, updateClientSchema } from "@/lib/validations/client.schema"
 import { ClientService } from "@/lib/services/client.service"
+import { KNOWN_REFUSALS } from "@/lib/api-errors"
 import { can } from "@/lib/permissions/can"
 import { sessionHasModule } from "@/lib/features/require"
 import { clientPortalPreviewAvailable } from "@/lib/services/client-portal-preview.service"
@@ -11,6 +12,10 @@ import { taxFiguresOld } from "@/lib/services/tax-claim.service"
 // Each client's HQ (CLIENTS_PLAN.md §2.2), for its details and its form.
 // Its name and pin: a client's form has no radius, which is the location's own form's (LATER_CHANGES_PLAN.md §7.22).
 const HQ = { where: { isHq: true }, select: { id: true, name: true, latitude: true, longitude: true } } as const
+
+/** Which client has the tax number already, for the form to name in the page's language. */
+const taxNumberTaken = (error: { client: { name: string; nameAr: string | null } }) =>
+    ApiResponse.refused(409, KNOWN_REFUSALS.CLIENT_TAX_NUMBER_TAKEN.message, "CLIENT_TAX_NUMBER_TAKEN", { client: error.client })
 
 // Read with clients.view — a Team Leader holds it (they pick a client when
 // creating a task) but none of adding, editing or deleting one; writes are
@@ -124,6 +129,7 @@ export const POST = withStandardHandler(async (req, session, json) => {
         if (error.message === 'COMPANY_SELECTION_REQUIRED') return ApiResponse.badRequest("Company selection required for Super Admin")
         if (error.message === 'USER_NO_COMPANY') return ApiResponse.forbidden("User is not assigned to a company")
         // Unique constraint on (name, companyId)
+        if (error.message === 'CLIENT_TAX_NUMBER_TAKEN') return taxNumberTaken(error)
         if (error.code === 'P2002') return ApiResponse.badRequest("A client with this name already exists")
 
         throw error
@@ -156,6 +162,7 @@ export const PUT = withStandardHandler(async (req, session, json) => {
         if (error.message === 'FORBIDDEN') return ApiResponse.forbidden()
         // Said under its field, as the schema's refusals are (PR 406).
         if (error.message === 'NAME_IN_BOTH_LANGUAGES') return ApiResponse.badRequest("Validation Error", { [error.field]: { _errors: [error.why] } })
+        if (error.message === 'CLIENT_TAX_NUMBER_TAKEN') return taxNumberTaken(error)
         if (error.code === 'P2002') return ApiResponse.badRequest("A client with this name already exists")
 
         throw error

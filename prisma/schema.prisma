@@ -1567,6 +1567,11 @@ model Client {
   nameAr       String?
   ownerNameAr  String?
   mobileNumber String
+  /// Its number on the tax portal, as typed in Latin digits, and what it's
+  /// compared by: its digits without the zeros at the start
+  /// (lib/tax-number.ts). One client's in a company, archived ones' too.
+  taxNumber    String?
+  taxNumberKey String?
   // Mirrors Task.location's {name, link} shape (stored there as JSON text)
   // so copying a client's location into a task at creation time is a direct
   // field-to-field copy, no reshaping needed on either side. Kept in step
@@ -1608,6 +1613,7 @@ model Client {
 
   @@unique([name, companyId])
   @@unique([nameAr, companyId])
+  @@unique([companyId, taxNumberKey])
   @@index([companyId])
   @@index([responsibleAccountantId])
 }

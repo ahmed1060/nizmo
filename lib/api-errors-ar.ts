@@ -11,6 +11,7 @@ import { TASK_COSTS_AT_ONCE_MAX } from "@/lib/task-costs"
  * the fields they're typed into do; "Nizmo" stays in Latin letters.
  */
 export const REFUSALS_AR: Record<string, string> = {
+    CLIENT_TAX_NUMBER_TAKEN: "رقم التسجيل الضريبي هذا مسجل لعميل آخر.",
     WORK_REVERT_NOT_ALLOWED: "إعادة العمل تتطلب صلاحية تشمل جميع المكلّفين به، وألّا يكون طالب الإعادة من بينهم.",
     WORK_REVERT_REASON_NEEDED: "يُرجى كتابة سبب من ٥٠٠ حرف أو أقل لإعادة العمل.",
     WORK_REVERT_STATUS: "لا يمكن إعادة العمل من حالته الحالية.",

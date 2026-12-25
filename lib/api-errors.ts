@@ -17,6 +17,8 @@ import { PASSWORD_RULES_REFUSAL } from "@/lib/password-rules"
  * route nor this map answers, other than the few listed there as faults.
  */
 export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; message: string }> = {
+    // Its form names the client that has it (app/api/clients/route.ts).
+    CLIENT_TAX_NUMBER_TAKEN: { status: 409, message: "Another client has this tax number." },
     // Rating finished work (LATER_CHANGES_PLAN.md §7.6).
     WORK_REVERT_NOT_ALLOWED: { status: 403, message: "Only someone who may send back everyone's work, and isn't on it, can do this." },
     WORK_REVERT_REASON_NEEDED: { status: 400, message: "Give a reason of up to 500 characters to send this work back." },
