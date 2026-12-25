@@ -14,6 +14,9 @@ import { standInProtector } from "./stand-ins"
 
 /** The program as it's typed at the office's server: every command, whole. Made-up clients. */
 
+// On Windows every command starts PowerShell to close its folders, and the first start on a new computer takes seconds.
+vi.setConfig({ testTimeout: 30_000 })
+
 const real = await testBrowser()
 afterAll(async () => { await real?.close() })
 
