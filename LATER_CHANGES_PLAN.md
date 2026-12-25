@@ -5677,6 +5677,24 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   a Team Leader's role doesn't see its team's performance, it has the company's
   top performers, or one it sees today would go.
 
+### 7.75 The office's tax server (Under way, PR 1 built on 25 December)
+
+Clients' claims come into Nizmo by themselves from the Tax Authority's portal,
+then the portal's letters, alerts and bell notifications. What was decided is in
+`TAX_SERVER_PLAN.md`, and how it's built, in five pull requests, in
+`TAX_SERVER_BUILD_PLAN.md`.
+
+- **PR 1, the connection and the tax number:** a client has an optional tax
+  number, one client's in a company whatever its zeros and dashes. The Client
+  portal tab has a Tax server card: add it, its one-time code, move it to
+  another computer, revoke it. One at a time in a company. A new high-risk
+  permission, Set up the tax server, for the built-in Admin, opens it only
+  where the Super Admin lets the company set its own up. Nothing is sent yet:
+  the program and what it sends come in PRs 2 and 3.
+- Three migrations, `20270415000000_client_tax_number`,
+  `20270416000000_tax_server` and `20270416000001_tax_server_permission`: they
+  only add, and wait for the owner's own yes.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7178,3 +7196,6 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
   in its permissions. Its migration gives the roles there are theirs, and waits
   for the owner's own yes.
+- **2026-12-25:** §7.75's PR 1 built on #615: a client's tax number, and the
+  office's tax server added and connected on the Client portal tab. Its three
+  migrations only add, and wait for the owner's own yes.

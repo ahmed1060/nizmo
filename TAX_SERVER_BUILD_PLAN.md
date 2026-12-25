@@ -22,11 +22,12 @@ the Microsoft Edge already on Windows.
 ## Global constraints
 
 - Five pull requests, in order. Each is merged only on the owner's word.
-- **PR 1 starts after the last pull request now waiting is merged** (the
-  owner, 2026-12-25): #598 to #622, 25 in all, in six stacks. It's built on
-  main as it is then, so what they change is read again first. Known already:
-  #615 takes permission codes 127 to 137 and catalogue version 38, the
-  settings page's tabs change in #611 and #614, and the latest migration is
+- **PR 1 is built on #615's branch as it is** (the owner, 2026-12-25), and
+  merges after it. #598 to #622, 25 in all, in six stacks, wait for their
+  reviews; none of them is joined to another or changed here. They were read
+  first, so PR 1 stays off the lines they change. #615 takes permission codes
+  127 to 137 and catalogue version 38, the settings page's tabs change in #611
+  and #614, and the latest migration before PR 1's is
   `20270414000000_dashboard_sections`.
 - Migrations only add. New tables turn row level security on, in the same
   migration.
@@ -107,16 +108,16 @@ form and page, `lib/api-errors.ts`, `lib/translations/{en,ar}.ts`.
 without zeros at the start, null where it can't be one; `Client.taxNumber`
 (as typed, Latin digits) and `Client.taxNumberKey`, unique in the company.
 
-- [ ] Test: `taxNumberKey("001-002-030") === "1002030"`; Arabic digits
+- [x] Test: `taxNumberKey("001-002-030") === "1002030"`; Arabic digits
   `"١٠٠٢٠٠٣٠١"` give `"100200301"`; `""`, `"000"`, `"12a"` and 21 digits give null.
-- [ ] Migration `client_tax_number`: both columns nullable,
+- [x] Migration `client_tax_number`: both columns nullable,
   `@@unique([companyId, taxNumberKey])`.
-- [ ] Optional field "Tax number" (رقم التسجيل الضريبي) in the form, shown on the
+- [x] Optional field "Tax number" (رقم التسجيل الضريبي) in the form, shown on the
   client's page. Two clients with one number: `CLIENT_TAX_NUMBER_TAKEN`,
   naming the other client.
-- [ ] Database test: `0100` and `100` clash in one company, not across two;
+- [x] Database test: `0100` and `100` clash in one company, not across two;
   clearing it saves null in both columns.
-- [ ] Run the checks, commit.
+- [x] Run the checks, commit.
 
 ### Task 2: the server, its code and its token
 
@@ -142,31 +143,31 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 - Permission `tax.manage_server`, the first code free then (138 after #615), module `TAX_POSITION`, scope
   company, implies `tax.view`, high risk.
 
-- [ ] Move the body reader, the maintenance answer and the failure answer
+- [x] Move the body reader, the maintenance answer and the failure answer
   from `agent-handler.ts` to `lib/program-api.ts`, with no change to what
   `/api/agent/*` answers: its tests pass untouched.
-- [ ] `newAgentToken` and `bearerToken` take a prefix, `mka_` unless said.
+- [x] `newAgentToken` and `bearerToken` take a prefix, `mka_` unless said.
   The tax server's is `mkt_`. Test: an `mka_` token is refused on
   `/api/tax-server/*`, and the other way round.
-- [ ] Tests for health: no enrolment, `WAITING`; heard 71 hours ago,
+- [x] Tests for health: no enrolment, `WAITING`; heard 71 hours ago,
   `CONNECTED`; 73 hours, `SILENT`; heard today with `lastRunFailed: 2`,
   `PROBLEMS`.
-- [ ] Database tests: a second server is refused (`TAX_SERVER_EXISTS`), also
+- [x] Database tests: a second server is refused (`TAX_SERVER_EXISTS`), also
   when two are added at once; a code works once and not after 30 minutes; a
   code used on another PC stops the first PC's token; revoking stops it at
   once and lets another be added; a banned company, or a package without
   the client portal, is refused.
-- [ ] Migrations: one for the table and column, a second granting the
+- [x] Migrations: one for the table and column, a second granting the
   permission to each company's built-in Admin role only (`"builtIn" =
   'ADMIN'`, as `20270322000000_cash_account_permissions`). `CATALOGUE_VERSION`
   goes to 39, with the tests that pin it.
-- [ ] Access tests: the Super Admin always; a holder only with the switch
+- [x] Access tests: the Super Admin always; a holder only with the switch
   on; a holder with it off gets 404; Add and New code ask for the
   authenticator code (`assertStepUp(session, "tax.manage_server")`).
-- [ ] The Client portal tab opens for either permission: `permission`
+- [x] The Client portal tab opens for either permission: `permission`
   becomes `permissions: readonly Permission[]`. Its message and email cards
   still show only to `client_messages.manage`.
-- [ ] Run the checks, commit.
+- [x] Run the checks, commit.
 
 ### Task 3: the server's card (mockups 1, 2, 3)
 
@@ -175,12 +176,12 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 the translations.
 
 - [ ] The round "i" comes with the setup steps, in Task 10.
-- [ ] Super Admin's switch, as `TerminalsSetupCard`: turning it on asks
+- [x] Super Admin's switch, as `TerminalsSetupCard`: turning it on asks
   first, turning it off doesn't.
-- [ ] Empty state, name dialog, code dialog, the four states, and the menu:
+- [x] Empty state, name dialog, code dialog, the four states, and the menu:
   New code, Move to another PC, Revoke, which asks first. The tiles come
   with Task 7.
-- [ ] Browser check in Arabic, English and at 390px. Commit, open PR 1.
+- [x] Browser check in Arabic, English and at 390px. Commit, open PR 1.
 
 ---
 
