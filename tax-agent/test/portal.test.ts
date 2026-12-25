@@ -1,10 +1,11 @@
-import { afterAll, afterEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { Portal, PortalProblem, said } from "../src/portal"
-import { testBrowser } from "./browser"
+import { BROWSER_TEST_MS, PORTAL_WAIT_MS, testBrowser } from "./browser"
 import { claim, DELTA, fakePortal, type FakeClient } from "./fake-portal"
 
 /** Reading a client in a real browser, from a stand-in for the tax portal (TAX_SERVER_BUILD_PLAN.md, Task 8). Made-up clients. */
 
+vi.setConfig({ testTimeout: BROWSER_TEST_MS })
 const browser = await testBrowser()
 afterAll(async () => { await browser?.close() })
 
@@ -14,7 +15,7 @@ afterEach(async () => { await site?.close(); site = null; log = [] })
 
 async function reads(client: FakeClient, login: Partial<{ taxNumber: string; password: string }> = {}) {
     site = await fakePortal([client])
-    const portal = new Portal(browser!, site.at, { timeoutMs: 3_000, waitMs: 20, log: line => log.push(line) })
+    const portal = new Portal(browser!, site.at, { timeoutMs: PORTAL_WAIT_MS, waitMs: 20, log: line => log.push(line) })
     return portal.readClient({ taxNumber: client.taxNumber, username: client.username, password: client.password, ...login })
 }
 const problem = async (client: FakeClient, login?: Parameters<typeof reads>[1]) => reads(client, login).then(() => null, (e: PortalProblem) => e.code)
@@ -121,7 +122,7 @@ describe.skipIf(!browser)("signing in", () => {
     })
     it("types the password on the portal's own sign-in page alone", async () => {
         site = await fakePortal([DELTA])
-        const portal = new Portal(browser!, { ...site.at, signIn: "https://auth.eta.gov.eg" }, { timeoutMs: 3_000, waitMs: 20 })
+        const portal = new Portal(browser!, { ...site.at, signIn: "https://auth.eta.gov.eg" }, { timeoutMs: PORTAL_WAIT_MS, waitMs: 20 })
         await expect(portal.readClient(DELTA)).rejects.toMatchObject({ code: "NO_ANSWER" })
         expect(site.signIns()).toBe(0)
     })

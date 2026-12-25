@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { COMMANDS, HELP, main, portalAddresses, type Deps } from "../src/main"
 import { PORTAL } from "../src/portal"
 import { TAX_AGENT_VERSION } from "../src/version"
-import { testBrowser } from "./browser"
+import { BROWSER_TEST_MS, PORTAL_WAIT_MS, testBrowser } from "./browser"
 import { DELTA, fakePortal } from "./fake-portal"
 import { fakeNizmo } from "./fake-nizmo"
 import { standInProtector } from "./stand-ins"
@@ -74,9 +74,10 @@ describe("pairing", () => {
     })
     it("is refused while the service runs", async () => {
         await type(["clients", "list"])
-        // Process 1 is another one, and always there.
-        writeFileSync(join(dir, "data", "agent.lock"), "1")
-        expect(await type(["enrol", "https://nizmo.vercel.app", "K7QD-2MXP"])).toBe(3)
+        // What started these tests is another process, and still there.
+        writeFileSync(join(dir, "data", "agent.lock"), String(process.ppid))
+        // An address nothing answers at, so a test never reaches a real Nizmo.
+        expect(await type(["enrol", "http://127.0.0.1:9", "K7QD-2MXP"])).toBe(3)
         expect(await type(["check"])).toBe(3)
         expect(log()).toContain("nizmo-tax-agent-service.exe stop")
         // A login is changed all the same.
@@ -95,7 +96,7 @@ describe.skipIf(!real)("the whole way, from the portal to Nizmo", () => {
         const NOUR = { ...DELTA, username: "nour", password: "Right-9", taxNumber: "100200417", name: "نور" }
         const site = await fakePortal([DELTA, NOUR]), nizmo = await fakeNizmo()
         vi.stubEnv("NIZMO_TAX_PORTAL_TEST", JSON.stringify(site.at))
-        const deps = { browser, portal: { timeoutMs: 4_000, waitMs: 20 } }
+        const deps = { browser, portal: { timeoutMs: PORTAL_WAIT_MS, waitMs: 20 } }
         await type(["clients", "set", DELTA.taxNumber], typed(DELTA.username, DELTA.password))
         await type(["clients", "set", NOUR.taxNumber], typed(NOUR.username, "Wrong-9"))
         await type(["enrol", nizmo.url, "K7QD-2MXP"])
@@ -120,7 +121,7 @@ describe.skipIf(!real)("the whole way, from the portal to Nizmo", () => {
         // Nowhere on this computer, in the log, or in what was sent.
         for (const secret of [DELTA.username, DELTA.password, "Wrong-9"]) expect(files() + nizmo.everything() + out.join()).not.toContain(secret)
         await Promise.all([site.close(), nizmo.close()])
-    })
+    }, BROWSER_TEST_MS)
 })
 
 describe("the program", () => {

@@ -2,6 +2,11 @@ import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import type { Browser, chromium } from "playwright-core"
 
+/** A test's limit where a real browser is opened: Edge's first page on a fresh Windows takes several seconds. */
+export const BROWSER_TEST_MS = 60_000
+/** How long the portal's parts are waited for, in those tests: enough for that Windows, and short here, where some wait it out. */
+export const PORTAL_WAIT_MS = process.platform === "win32" ? 10_000 : 3_000
+
 /**
  * A real browser for the tests that need one: Edge on Windows, or a Chromium
  * that's here. Null where neither is, or where the agent's own packages
