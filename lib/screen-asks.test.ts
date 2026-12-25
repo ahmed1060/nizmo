@@ -948,6 +948,7 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/charges/collect": when("charges.collect", ...CHARGE_COLLECT),
             "POST /api/charges/[x]/uncollect": when("charges.collect", ...CHARGE_UNCOLLECT),
             "GET /api/tax-claims": when("tax.view", "const seesTax = features.has('TAX_POSITION') && can('tax.view')", "{seesTax && <TaxPosition"),
+            "GET /api/tax-notices": when("tax.view", "const seesTax = features.has('TAX_POSITION') && can('tax.view')", "{seesTax && <TaxPosition"),
             "POST /api/client-accounts": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "DELETE /api/client-accounts/[x]": when("client_accounts.remove", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "DELETE /api/client-accounts/[x]/mfa": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY, "if (!archived && may.invite && person.state === 'active' && person.mfaEnabled)"),

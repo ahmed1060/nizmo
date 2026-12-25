@@ -9088,7 +9088,23 @@ a.ui-notice:focus-visible {
   padding: 0;
   list-style: none;
 }
-.ui-rating-tag {
+/* From the Tax Authority (§5.5): Show more starts where the text above it
+   does, and on a phone's card what's under a line is one under another. */
+.ui-notice-more {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+.ui-notice-foot {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+/* Filter pills (§5.5) look as a rating's tags do. */
+.ui-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ui-rating-tag,
+.ui-filter-pill {
   min-block-size: 32px;
   padding: 0 var(--space-3);
   border: 1px solid var(--field-line);
@@ -9100,16 +9116,19 @@ a.ui-notice:focus-visible {
   cursor: pointer;
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
-.ui-rating-tag:hover {
+.ui-rating-tag:hover,
+.ui-filter-pill:hover {
   color: var(--ink);
 }
-.ui-rating-tag[aria-pressed="true"] {
+.ui-rating-tag[aria-pressed="true"],
+.ui-filter-pill[aria-pressed="true"] {
   border-color: var(--brand);
   background: var(--brand-tint);
   color: var(--brand-text);
   font-weight: 500;
 }
-.ui-rating-tag:focus-visible {
+.ui-rating-tag:focus-visible,
+.ui-filter-pill:focus-visible {
   outline: 2px solid var(--brand-text);
   outline-offset: 1px;
 }
@@ -9119,7 +9138,8 @@ a.ui-notice:focus-visible {
 }
 /* Under a finger, a tag is a finger's size. */
 @media (pointer: coarse) {
-  .ui-rating-tag {
+  .ui-rating-tag,
+  .ui-filter-pill {
     min-block-size: 44px;
   }
 }

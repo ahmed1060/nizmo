@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-25",
+        prs: [626],
+        en: "Where a company's tax claims come from its office server, each client's page also lists the tax portal's letters, alerts and bell notifications, for staff who may see tax positions. A letter is a line only: its file stays on the office's server. What arrives for a client the first time is quiet. Changing a client's tax number deletes the old number's list. Clients see none of it yet. One migration, which only adds a table and a column.",
+        ar: "عندما تصل المطالبات الضريبية للشركة من خادم مكتبها، تعرض صفحة كل عميل أيضًا خطابات بوابة الضرائب وتنبيهاتها وإشعاراتها، لمن يمكنه عرض المواقف الضريبية من الموظفين. الخطاب سطر في القائمة فقط، ويبقى ملفه على خادم المكتب. وما يصل للعميل أول مرة لا يُرسل عنه إشعار. وتغيير رقم التسجيل الضريبي للعميل يحذف قائمة الرقم القديم. ولا يظهر شيء من ذلك للعملاء بعد. تحديث واحد لقاعدة البيانات يضيف جدولًا وعمودًا فقط.",
+    },
+    {
+        on: "2026-12-25",
         prs: [625],
         en: "Nizmo's tax agent, the program for the office's server, and its setup steps, opened from the round \"i\" beside Tax server. You get its package, nizmo-tax-agent-windows, from GitHub, under Actions, Tax agent, and send it to the company. It only reads the tax portal: it never files, pays or changes anything there. Try it on one client first, with probe, which sends nothing.",
         ar: "برنامج الضرائب من Nizmo لخادم المكتب، وخطوات إعداده التي تفتحها علامة «i» بجوار خادم الضرائب. حزمته nizmo-tax-agent-windows على GitHub، من Actions ثم Tax agent، ويرسلها المسؤول العام إلى الشركة. البرنامج يقرأ بوابة الضرائب فقط: لا يقدّم إقرارًا ولا يسدد ولا يغير شيئًا فيها. وتُستحسن تجربته أولًا على عميل واحد بأمر probe الذي لا يرسل شيئًا.",

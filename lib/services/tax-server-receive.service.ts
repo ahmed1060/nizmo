@@ -9,6 +9,8 @@ import { changesOf } from "@/lib/audit-changes"
 import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
 import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
 import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailPlan } from "@/lib/services/tax-update-email.service"
+import { saveNotices } from "@/lib/services/tax-notice.service"
+import type { NoticeKind } from "@/lib/tax-notices"
 import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 
@@ -42,15 +44,16 @@ async function sentRow(tx: Tx, companyId: string, sent: SentClient, runId: strin
     return { where, was }
 }
 
-/** What a run made of a client: its problems, and whether the portal takes its password. */
-async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, problems: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date) {
+/** What a run made of a client: its problems, whether the portal takes its password, and the claim staff are told of. Returns it as it was. */
+async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, problems: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date, claimTold?: string | null) {
     const { where, was } = await sentRow(tx, companyId, sent, runId, now)
     const taken = passwordTaken(codes)
     const passwordRefusedAt = taken === null ? was.passwordRefusedAt : taken ? null : was.passwordRefusedAt ?? now
-    await tx.taxServerClient.update({ where, data: { taxNumber: sent.taxNumber, name: sent.name, lastRunId: runId, lastSentAt: now, problems, passwordRefusedAt } })
+    await tx.taxServerClient.update({ where, data: { taxNumber: sent.taxNumber, name: sent.name, lastRunId: runId, lastSentAt: now, problems, passwordRefusedAt, claimTold } })
     if (client && taken === true) await TaxServerAlerts.passwordOver(tx, [client.id])
     // Raised once: whoever has it isn't told again.
     if (client && taken === false) await TaxServerAlerts.passwordRefused(tx, { ...client, companyId })
+    return was
 }
 
 /** Nothing is taken where the company's claims come from uploaded files. Held, so a change of it waits. */
@@ -75,6 +78,10 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         const codes: (RunProblem["code"] | "OK")[] = []
         const inUse = !!client && !client.archivedAt
         let email: { plan: TaxEmailPlan; clientId: string } | null = null
+        // New since the last run, of each kind, for whoever looks after the client.
+        const news: Partial<Record<NoticeKind, number>> = {}
+        // Undefined where the claims weren't read, null where they were.
+        let badClaim: RunProblem | null | undefined
         for (const section of SECTIONS) {
             const part = sent.sections[section]
             if (!part) continue
@@ -90,22 +97,36 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
             if (section === "CLAIMS") {
                 const read = readClaims(part.items)
                 if ("refused" in read) {
-                    problems.push({ section, ...read.refused })
+                    badClaim = { section, ...read.refused }
+                    problems.push(badClaim)
                     sections[SECTION_FIELD[section]] = "refused"
-                } else if (inUse) {
+                    continue
+                }
+                badClaim = null
+                if (inUse) {
                     const saved = await saveClaims(tx, server, client, sent, read.claims, now, today)
                     if (saved) {
                         sections[SECTION_FIELD[section]] = "saved"
                         email = saved.email && { plan: saved.email, clientId: client.id }
                     }
                 }
-            } else if ("refused" in readNotices(section, part.items)) {
-                // Checked here, and stored from the pull request that shows them.
+                continue
+            }
+            const read = readNotices(section, part.items)
+            if ("refused" in read) {
                 problems.push({ section, code: "UNREADABLE" })
                 sections[SECTION_FIELD[section]] = "refused"
+            } else if (inUse) {
+                const saved = await saveNotices(tx, { id: client.id, companyId }, section, read.notices, sent.readOn, now)
+                if (saved) sections[SECTION_FIELD[section]] = "saved"
+                // A client's first list can be years old: none of it is news.
+                if (saved?.added && !saved.first) news[section] = saved.added
             }
         }
-        await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now)
+        // The same claim fails every day until someone puts it right: told once.
+        const told = badClaim && `${badClaim.code} ${badClaim.claim ?? ""}`
+        const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, inUse ? told : undefined)
+        if (inUse) await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, news, badClaim && told !== was.claimTold ? badClaim : null)
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
 
@@ -178,7 +199,7 @@ export async function finishRun(server: Server, run: RunSent, now: Date): Promis
 
         const gone = { companyId, lastRunId: { not: run.runId } }
         const refused = await tx.taxServerClient.findMany({ where: { ...gone, passwordRefusedAt: { not: null } }, select: { taxNumberKey: true } })
-        await tx.taxServerClient.updateMany({ where: gone, data: { problems: [], passwordRefusedAt: null } })
+        await tx.taxServerClient.updateMany({ where: gone, data: { problems: [], passwordRefusedAt: null, claimTold: null } })
         await TaxServerAlerts.passwordOver(tx, refused.flatMap(row => byKey.get(row.taxNumberKey)?.id ?? []))
 
         const rows = await tx.taxServerClient.findMany({ where: { companyId, lastRunId: run.runId } })

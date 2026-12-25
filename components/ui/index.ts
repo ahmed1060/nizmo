@@ -13,6 +13,7 @@ export { CodeBoxes, CODE_BOXES, VERIFIED_PAUSE_MS, codeCells, codeComplete, digi
 export { ColourChoice } from './ColourChoice'
 export { Dialog, DialogActions, ConfirmDialog } from './Dialog'
 export { FilterBar } from './FilterBar'
+export { FilterPills } from './FilterPills'
 export { DataList, ItemTitle, DueDate, ListCard, visibleRow, type Column, type RowTone } from './DataList'
 export { Pager, pageInRange, pageOf, pageWindow, typedPage, usePaged } from './Pager'
 export { Tabs, TabLinks, type TabItem } from './Tabs'

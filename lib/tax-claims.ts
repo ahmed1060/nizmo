@@ -39,6 +39,8 @@ export type TaxPosition = {
     source: "BOOKMARK" | "OFFICE_SERVER"
     /** Since when the tax portal has refused the client's password, until it accepts one. Null otherwise. For staff alone. */
     passwordRefusedAt: string | null
+    /** Whether the client's page has From the Tax Authority (lib/tax-notices.ts): something came, or the office's server is to bring it. */
+    fromAuthority: boolean
     /**
      * Null until the client's figures first come. Its days are the company's.
      * `sentAt` is the moment the office's tax server sent them, null for a file's.
