@@ -26,11 +26,19 @@ function dpapi(call: "Protect" | "Unprotect", bytes: Buffer): Buffer {
 
 export const windowsProtector: Protector = { seal: secret => dpapi("Protect", secret), open: sealed => dpapi("Unprotect", sealed) }
 
-/** The folder of what's private, made, and closed each time to all but administrators and the service (Local System). */
+/**
+ * The number of the service's own account, NT SERVICE\NizmoTaxAgent, which
+ * Windows makes from the service's name, so it's the same everywhere and can
+ * be let in before the service is installed. Not Local System: Microsoft
+ * Edge refuses to open for it, and the service needs none of its rights.
+ */
+export const SERVICE_SID = "S-1-5-80-2557225840-3014449907-570318393-4180127794-477662082"
+
+/** A folder of what's private, made, and closed each time to all but administrators, Windows itself and the service. */
 export function privateFolder(path: string): void {
     mkdirSync(path, { recursive: true, mode: 0o700 })
     if (process.platform !== "win32") return
     // By their numbers: the names are translated in an Arabic Windows.
-    const ran = spawnSync(system("icacls.exe"), [path, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"], { encoding: "utf8", windowsHide: true })
-    if (ran.status !== 0) throw new Error("The data folder couldn't be closed to other people. Open Command Prompt as administrator and try again.")
+    const ran = spawnSync(system("icacls.exe"), [path, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", `*${SERVICE_SID}:(OI)(CI)F`], { encoding: "utf8", windowsHide: true })
+    if (ran.status !== 0) throw new Error("The agent's folders couldn't be closed to other people. Open Command Prompt as administrator and try again.")
 }

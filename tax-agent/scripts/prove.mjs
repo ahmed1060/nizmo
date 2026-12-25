@@ -17,10 +17,10 @@ const folder = resolve(process.argv[2])
 const site = join(here, "..", "..")
 const standIns = join(here, "..", "dist", "stand-ins.mjs")
 await build({
-    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"`, resolveDir: join(here, "..", "test"), loader: "ts" },
+    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"; export { SERVICE_SID } from "../src/protect"`, resolveDir: join(here, "..", "test"), loader: "ts" },
     bundle: true, platform: "node", format: "esm", outfile: standIns, alias: { "@": site }, logLevel: "error",
 })
-const { fakePortal, fakeNizmo, DELTA } = await import(pathToFileURL(standIns).href)
+const { fakePortal, fakeNizmo, DELTA, SERVICE_SID } = await import(pathToFileURL(standIns).href)
 const ExcelJS = createRequire(join(site, "package.json"))("exceljs")
 
 const portal = await fakePortal([DELTA])
@@ -56,8 +56,9 @@ try {
 
     ok("the Excel file is added", (await run("clients", "import", excel)).code === 0)
     ok("the login isn't in its file", ![DELTA.username, DELTA.password].some(secret => readFileSync(clients, "utf8").includes(secret)))
-    const allowed = ask(`(Get-Acl '${clients}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique`).split(/\s+/)
-    ok("only administrators and the service may open it", allowed.join() === "S-1-5-18,S-1-5-32-544", allowed.join())
+    const allowed = file => [...new Set(ask(`(Get-Acl '${file}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`).split(/\s+/))].sort().join()
+    const only = ["S-1-5-18", "S-1-5-32-544", SERVICE_SID].sort().join()
+    ok("only administrators and the service may open it", allowed(clients) === only, allowed(clients))
     ok("it pairs", (await run("enrol", nizmo.url, "K7QD-2MXP")).code === 0)
     const probe = await run("probe", DELTA.taxNumber)
     ok("Microsoft Edge reads a client, hidden", probe.code === 0 && probe.said.includes("2 claims"), probe.said)
@@ -72,9 +73,10 @@ try {
     installed = true
     execFileSync(service, ["start"], { stdio: "inherit" })
     const account = ask("(Get-CimInstance Win32_Service -Filter \"Name='NizmoTaxAgent'\").StartName")
-    ok("the service is Windows' own account", account === "LocalSystem", account)
+    ok("the service has an account of its own", account === "NT SERVICE\\NizmoTaxAgent", account)
     for (const until = Date.now() + 120_000; nizmo.runs.length < 2 && Date.now() < until;) await new Promise(go => setTimeout(go, 500))
     ok("the Windows service reads and sends it too", nizmo.runs.length === 2 && nizmo.sent.length === 2 && nizmo.runs[1].failed.length === 0, log())
+    ok("only they may open the log", allowed(join(folder, "logs", "agent.log")) === only, allowed(join(folder, "logs", "agent.log")))
     await new Promise(go => setTimeout(go, 1_000))
     ok("the day is kept, so it isn't run twice", JSON.parse(readFileSync(state, "utf8")).lastRunDay !== null)
     ok("pairing is refused while it runs", (await run("enrol", nizmo.url, "K7QD-2MXP")).code === 3)

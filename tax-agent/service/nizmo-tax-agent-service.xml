@@ -15,12 +15,20 @@
   <executable>%BASE%\nizmo-tax-agent.exe</executable>
   <arguments>run</arguments>
   <env name="NIZMO_TAX_AGENT_HOME" value="%BASE%"/>
+  <!-- An account of its own, which Windows makes with the service and which has no password.
+       Not Local System: Microsoft Edge refuses to open for it. -->
+  <serviceaccount>
+    <domain>NT SERVICE</domain>
+    <user>NizmoTaxAgent</user>
+  </serviceaccount>
   <startmode>Automatic</startmode>
   <delayedAutoStart>true</delayedAutoStart>
   <onfailure action="restart" delay="30 sec"/>
   <onfailure action="restart" delay="2 min"/>
   <resetfailure>1 hour</resetfailure>
   <stoptimeout>20 sec</stoptimeout>
+  <!-- That account may write here, and not beside the program. -->
+  <logpath>%BASE%\logs</logpath>
   <log mode="roll-by-size">
     <sizeThreshold>5120</sizeThreshold>
     <keepFiles>3</keepFiles>

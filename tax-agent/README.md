@@ -25,7 +25,8 @@ never sent to Nizmo.
 1. Get the package, `nizmo-tax-agent-windows`: in GitHub, **Actions → Tax
    agent → Run workflow**, and download it once it's done.
 2. Unzip all of it to `C:\Program Files\Nizmo Tax Agent`, its `node_modules`
-   folder included: it's what opens Microsoft Edge.
+   folder included: it's what opens Microsoft Edge. Not a person's own folder,
+   such as Downloads, which the service can't read.
 3. Open **Command Prompt as administrator** and go to that folder:
 
    ```
@@ -119,7 +120,12 @@ goes on half an hour later, up to five times in a day.
 | `data\state.json` | Nizmo's address, this computer's token, and the last run's day |
 | `logs\agent.log` | What it did, never with a username or a password |
 
-Only administrators and the service may open `data`.
+Only administrators and the service may open `data` and `logs`.
+
+The service runs under an account of its own, `NT SERVICE\NizmoTaxAgent`, which
+Windows makes with it: there's no password to look after, and it has none of the rights
+of an administrator. Don't change it to Local System, which Microsoft
+Edge refuses to open for.
 
 ## Working on it
 

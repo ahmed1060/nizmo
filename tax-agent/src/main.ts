@@ -23,8 +23,8 @@ import { TAX_AGENT_VERSION } from "./version"
  * nizmo-tax-agent: Nizmo's program on the office's server. Every day at 7:00
  * it reads each client's tax position on the tax portal and sends it to
  * Nizmo (TAX_SERVER_PLAN.md). Its files are beside the program, or in
- * NIZMO_TAX_AGENT_HOME: data, closed to all but administrators, with the
- * logins and the token; and logs\agent.log.
+ * NIZMO_TAX_AGENT_HOME, closed to all but administrators and the service:
+ * data, with the logins and the token; and logs\agent.log.
  */
 
 export const HELP = `Nizmo tax agent ${TAX_AGENT_VERSION}
@@ -120,6 +120,7 @@ export async function main(argv: string[], replaced: Partial<Deps> = {}): Promis
     const data = join(dir, "data")
     try {
         privateFolder(data)
+        privateFolder(join(dir, "logs"))
         const vault = new Vault(data, deps.protector)
         if (command === "clients") return await clients(args, vault, deps)
         const log = fileLogger(join(dir, "logs", "agent.log"), deps.echo)
