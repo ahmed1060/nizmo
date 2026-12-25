@@ -7222,3 +7222,10 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   tax agent for the office's server, then the setup steps page. Tested against
   a made-up tax portal; the first real client is read with the owner after the
   merge.
+- **2026-12-25:** §7.75, found by the Tax agent workflow on a real Windows:
+  Microsoft Edge refuses to open for Local System (it closes with 1002,
+  whatever its settings), so the service would have read nothing. The service
+  runs under an account of its own instead, `NT SERVICE\NizmoTaxAgent`, which
+  Windows makes with it: Edge opens there with its sandbox on, and it has none
+  of an administrator's rights. `data` and `logs` are open only to
+  administrators, Windows itself and that account.
