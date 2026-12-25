@@ -1,0 +1,21 @@
+{
+  "name": "nizmo-tax-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nizmo's tax agent: reads the office's clients on the tax portal, and sends their claims to Nizmo.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:exe": "node scripts/build.mjs --exe"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6"
+  }
+}
