@@ -391,35 +391,40 @@ and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
 **Produces:** `model TaxNotice { id, companyId, clientId, kind, number, title, text?, importance?, day?, fileReady, firstSeenAt, visibleAt?, createdAt, updatedAt }`,
 unique on `[clientId, kind, number]`, index on `[clientId, day]`.
 
-- [ ] Migration with row level security, and the audit coverage list.
+- [x] Migration with row level security, and the audit coverage list.
 
 ### Task 12: storing them, and telling staff
 
-**Files:** modify `tax-server-receive.service.ts`; create `lib/tax-notice-words.ts` and its test.
+**Files:** modify `tax-server-receive.service.ts`; create `lib/services/tax-notice.service.ts`. The words are `countParam` in
+`lib/plural.ts` and `TaxServerAlerts.fromRun`.
 
-**Produces:** `saveNotices(tx, client, kind, notices, now): Promise<{ added: TaxNotice[]; first: boolean }>`.
+**Produces:** `saveNotices(tx, client, kind, notices, readOn, now): Promise<{ added: number; first: boolean } | null>`,
+null where what's kept is newer.
 
-- [ ] Database tests: a number seen before is updated, never announced; one
+- [x] Database tests: a number seen before is updated, never announced; one
   that drops off the portal stays; a letter whose file arrives later only
   changes `fileReady`; a client's first list of each kind is quiet, and its
   second isn't; a refused kind doesn't stop the others.
-- [ ] One notification for each client in each run, "2 new letters, 3 new
+- [x] One notification for each client in each run, "2 new letters, 3 new
   alerts", or the claim that couldn't be read. To the client's responsible
   accountant while they're at work and may see tax positions, otherwise to
   holders of `tax.manage`. The same claim that can't be read is told once,
-  not every day (`ClientTaxSection.error` is compared). Counts use
+  not every day (`TaxServerClient.claimTold` is compared). Counts use
   `countOf`, all six Arabic forms.
-- [ ] Until PR 5, everything stays for staff only. Commit.
+- [x] Until PR 5, everything stays for staff only. Commit.
 
 ### Task 13: the list on a client's page (mockups 7, 11)
 
 **Files:** create `app/api/tax-notices/route.ts`, `components/tax/TaxNotices.tsx`; modify the client's page.
 
-- [ ] Paged, newest first, with the filter All, Letters, Alerts,
+- [x] Paged, newest first, with the filter All, Letters, Alerts,
   Notifications. Asks for `tax.view`. Another company's client: 404.
-- [ ] "Its file isn't on the server yet" under a letter with no file. A kind
+- [x] "Its file isn't on the server yet" under a letter with no file. A kind
   whose last read failed says so, with the date of what's shown.
-- [ ] Browser check. Commit, open PR 4.
+- [x] Browser check. Commit, open PR 4.
+- [x] Added while building: when a client's tax number changes, the old
+  number's lines are deleted and the next arrival is quiet, as the client is
+  another taxpayer to the portal.
 
 ---
 
