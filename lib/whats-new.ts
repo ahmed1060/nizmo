@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-25",
+        en: "The program for the office's server is ready. Every morning at 7 it reads the tax portal for each client and sends what's new, and the clients' tax passwords stay encrypted on that server. The round \"i\" beside Tax server opens the setup steps, to follow on screen or print.",
+        ar: "أصبح برنامج خادم المكتب جاهزًا. يقرأ كل يوم الساعة ٧ ص بوابة الضرائب لكل عميل ويرسل الجديد، وتبقى كلمات مرور العملاء مشفّرة على ذلك الخادم. وعلامة «i» بجوار خادم الضرائب تفتح خطوات الإعداد، لاتباعها على الشاشة أو طباعتها.",
+    },
+    {
+        on: "2026-12-25",
         en: "Clients' tax claims can come from a program on the office's server, instead of a file uploaded by hand. A client's page says when they were sent, and warns in red when the tax portal refuses that client's password. Whoever may update tax positions can match a client the server sent to the client here with one press.",
         ar: "يمكن أن تصل المطالبات الضريبية للعملاء من برنامج على خادم المكتب، بدلًا من ملف يُرفع يدويًا. وتوضح صفحة العميل موعد إرسالها، ويظهر تنبيه أحمر إذا رفضت بوابة الضرائب كلمة مرور هذا العميل. ولمن يمكنه تحديث المواقف الضريبية مطابقة العميل الذي أرسله الخادم مع العميل هنا بضغطة واحدة.",
     },

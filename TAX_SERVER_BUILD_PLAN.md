@@ -175,7 +175,7 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 `lib/tax-server-screens.test.ts`; modify `components/CompanySettingsTabs.tsx`,
 the translations.
 
-- [ ] The round "i" comes with the setup steps, in Task 10.
+- [x] The round "i" comes with the setup steps, in Task 10.
 - [x] Super Admin's switch, as `TerminalsSetupCard`: turning it on asks
   first, turning it off doesn't.
 - [x] Empty state, name dialog, code dialog, the four states, and the menu:
@@ -372,10 +372,10 @@ and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
 `app/(dashboard)/dashboard/settings/tax-server-guide/page.tsx`; share
 `CodeBox` and `Sentence` from `components/TerminalSetupGuide.tsx`.
 
-- [ ] The "i" beside Tax server opens it. Command Prompt or PowerShell, and
+- [x] The "i" beside Tax server opens it. Command Prompt or PowerShell, and
   Print, as the fingerprint's. Test: every command in the guide is one the
   program has.
-- [ ] Browser check in both languages and at 390px. Commit, open PR 3.
+- [x] Browser check in both languages and at 390px. Commit, open PR 3.
 - [ ] After it's merged, with the owner, on one client: compare the claims,
   one claim's last day to pay, and the letters with the portal; look at the
   bell notifications' numbers and the alerts' field names

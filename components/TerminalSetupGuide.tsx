@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { CaretRightIcon, CheckIcon, CopyIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { forShell, inlineCode, setupGuide, type CommandShell, type GuideHow, type GuideLine, type TerminalProtocol } from '@/lib/attendance/setup-guide'
+import { forShell, inlineCode, setupGuide, type CommandShell, type GuideHow, type GuideLine, type GuideStep, type TerminalProtocol } from '@/lib/attendance/setup-guide'
 import { mayConnect } from '@/lib/attendance/terminal-connections'
 import { Button, Choice, Icon } from '@/components/ui'
 
@@ -83,19 +83,27 @@ export function WayChoice({ brand, way, onChange }: { brand: GuideBrand; way: Wa
  * only plain HTTP can't be: Nizmo takes HTTPS alone (§17.1).
  */
 export function SetupGuideSteps({ brand, superAdmin, directAllowed = false, server, pushes = false, shell = 'CMD' }: { brand: GuideBrand; superAdmin: boolean; directAllowed?: boolean; server: string; pushes?: boolean; shell?: CommandShell }) {
-    const { t, locale } = useLanguage()
+    const { t } = useLanguage()
     const steps = setupGuide(brand.protocol, { superAdmin, server, pushes, shell })
-    const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const notes = (brand.notesEn || brand.notesAr) ? <ModelNotes brand={brand} /> : null
 
     const line = (l: GuideLine) => {
         if (l.notes) return notes && <li key={l.text}><p className="ui-guide-notes">{notes}</p></li>
         return <Line key={l.text} line={l} brand={brand.name} shell={shell} />
     }
-    // role="list": Safari stops reading a list as one once its markers are gone.
     return (<>
         {/* A model the agent reads that can be added straight to Nizmo too, where that's on (PR 297). */}
         {!pushes && mayConnect(brand.protocol, 'DIRECT', directAllowed) && <p className="ui-card-note">{t('att_guide_direct_too')}</p>}
+        <GuideStepList steps={steps} line={line} />
+    </>)
+}
+
+/** A guide's steps, numbered in the page's digits; the tax server's guide is drawn with it too (components/tax-server/TaxServerGuidePage.tsx). */
+export function GuideStepList<L extends GuideLine>({ steps, line }: { steps: (Omit<GuideStep, 'lines'> & { lines: L[] })[]; line: (line: L) => ReactNode }) {
+    const { t, locale } = useLanguage()
+    const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
+    // role="list": Safari stops reading a list as one once its markers are gone.
+    return (
         <ol className="ui-guide-steps" role="list">
             {steps.map((step, i) => (
                 <li key={step.key} className="ui-guide-step">
@@ -108,21 +116,23 @@ export function SetupGuideSteps({ brand, superAdmin, directAllowed = false, serv
                 </li>
             ))}
         </ol>
-    </>)
+    )
 }
 
 /**
  * One thing to do: its sentence; what's typed, in a box of its own; what's
  * seen once it's typed, under its box; a second sentence and box where the
  * line has one, such as the log after the service's status; and Show me how,
- * where its clicks aren't plain (PR 357).
+ * where its clicks aren't plain (PR 357). What a guide draws under a sentence
+ * of its own, such as a file's columns, is its `children`.
  */
-function Line({ line, brand, shell }: { line: GuideLine; brand: string; shell: CommandShell }) {
+export function Line({ line, brand = '', shell, children }: { line: GuideLine; brand?: string; shell: CommandShell; children?: ReactNode }) {
     const { t } = useLanguage()
     const id = useId()
     return (
         <li>
             <p id={id}><Sentence text={t(line.text)} brand={line.brand ? brand : undefined} shell={shell} /></p>
+            {children}
             {/* A box that scrolls sideways takes focus, to be scrolled from the keyboard. */}
             {line.code && <CodeBox code={line.code} scrolls={line.wide} />}
             {line.see && <p className="ui-guide-see"><Sentence text={t(line.see)} shell={shell} /></p>}

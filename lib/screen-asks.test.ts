@@ -607,6 +607,11 @@ const SCREENS: Record<string, Screen> = {
         opens: ["tax.manage_server"],
         asks: { "GET /api/company-messages/server/problems": { when: ["tax.manage_server"], routeChecks: TAX_SERVER, gates: [{ in: TAX_SERVER, code: 'return company.taxServerSetupByCompany === true && can(actor, "tax.manage_server", { companyId: company.id })' }] } },
     },
+    "settings/tax-server-guide": {
+        // How to set the tax server up, from its card.
+        opens: ["tax.manage_server"],
+        asks: { "GET /api/company-messages/server": { when: ["tax.manage_server"], routeChecks: TAX_SERVER, gates: [{ in: TAX_SERVER, code: 'return company.taxServerSetupByCompany === true && can(actor, "tax.manage_server", { companyId: company.id })' }] } },
+    },
     "clients/not-matched": {
         // The clients the tax server sent that no client here is.
         opens: ["tax.manage"],
@@ -1062,7 +1067,7 @@ const OUTSIDE: Record<string, string> = {
     "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
     "check-ins": "the Super Admin's", "client-messages": "the Super Admin's", "companies": "the Super Admin's",
     "companies/[id]/payments": "the Super Admin's", "companies/[id]/settings": "the Super Admin's",
-    "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's",
+    "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's", "companies/[id]/settings/tax-server-guide": "the Super Admin's",
     "health": "the Super Admin's", "packages": "the Super Admin's", "policy-templates": "the Super Admin's",
     "public-holidays": "the Super Admin's", "role-templates": "the Super Admin's",
     "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's",

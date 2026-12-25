@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-25",
+        prs: [625],
+        en: "Nizmo's tax agent, the program for the office's server, and its setup steps, opened from the round \"i\" beside Tax server. You get its package, nizmo-tax-agent-windows, from GitHub, under Actions, Tax agent, and send it to the company. It only reads the tax portal: it never files, pays or changes anything there. Try it on one client first, with probe, which sends nothing.",
+        ar: "برنامج الضرائب من Nizmo لخادم المكتب، وخطوات إعداده التي تفتحها علامة «i» بجوار خادم الضرائب. حزمته nizmo-tax-agent-windows على GitHub، من Actions ثم Tax agent، ويرسلها المسؤول العام إلى الشركة. البرنامج يقرأ بوابة الضرائب فقط: لا يقدّم إقرارًا ولا يسدد ولا يغير شيئًا فيها. وتُستحسن تجربته أولًا على عميل واحد بأمر probe الذي لا يرسل شيئًا.",
+    },
+    {
+        on: "2026-12-25",
         prs: [624],
         en: "Where tax claims come from is a setting on a company's Client portal tab: Bookmark, as every company starts, or Office server. With Office server, files aren't uploaded by hand; with Bookmark, what a server sends is refused. Changing it keeps everything already there. The Tax server section counts each run's clients updated, not finished and not matched, with a page for the last run's problems and one for matching. A server not heard from for 3 days, a refused password and new clients not matched each raise a notification. The program that sends is the next step, so nothing arrives yet. Three migrations: the setting, whether figures came from a server, and two tables for what each run left. No new permission.",
         ar: "أصبح مصدر المطالبات الضريبية إعدادًا في تبويب بوابة العملاء لكل شركة: زر التصدير، وبه تبدأ كل الشركات، أو خادم المكتب. مع خادم المكتب لا تُرفع الملفات يدويًا، ومع زر التصدير يُرفض ما يرسله الخادم. ولا يحذف تغيير الإعداد شيئًا موجودًا. ويعرض قسم خادم الضرائب لكل تشغيل عدد العملاء الذين وصلت بياناتهم، ومن لم تكتمل بياناتهم، ومن هم بلا مطابقة، مع صفحة لمشكلات آخر تشغيل وصفحة للمطابقة. ويصل إشعار عند انقطاع الخادم ٣ أيام، وعند رفض كلمة مرور، وعند وصول عملاء جدد بلا مطابقة. والبرنامج الذي يرسل البيانات هو الخطوة التالية، فلا يصل شيء بعد. وتُضاف ثلاثة تحديثات لقاعدة البيانات: الإعداد، وهل وصلت الأرقام من خادم، وجدولان لنتيجة كل تشغيل. دون صلاحية جديدة.",
