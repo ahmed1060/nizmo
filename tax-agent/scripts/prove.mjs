@@ -39,6 +39,11 @@ const run = (...args) => new Promise(done => {
     for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { said += chunk })
     child.on("close", code => { console.log(`> ${args.join(" ")}\n${said}`); done({ code, said }) })
 })
+// Windows' own PowerShell, asked something: without the module folders of the
+// newer one the workflow runs in, whose modules it can't load.
+const ask = script => execFileSync("powershell", ["-NoProfile", "-Command", script], {
+    encoding: "utf8", env: Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath")),
+}).trim()
 const log = () => { try { return readFileSync(join(folder, "logs", "agent.log"), "utf8") } catch { return "" } }
 const state = join(folder, "data", "state.json"), clients = join(folder, "data", "clients.json")
 const original = readFileSync(xml, "utf8")
@@ -51,7 +56,7 @@ try {
 
     ok("the Excel file is added", (await run("clients", "import", excel)).code === 0)
     ok("the login isn't in its file", ![DELTA.username, DELTA.password].some(secret => readFileSync(clients, "utf8").includes(secret)))
-    const allowed = execFileSync("powershell", ["-NoProfile", "-Command", `(Get-Acl '${clients}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique`], { encoding: "utf8" }).trim().split(/\s+/)
+    const allowed = ask(`(Get-Acl '${clients}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique`).split(/\s+/)
     ok("only administrators and the service may open it", allowed.join() === "S-1-5-18,S-1-5-32-544", allowed.join())
     ok("it pairs", (await run("enrol", nizmo.url, "K7QD-2MXP")).code === 0)
     const probe = await run("probe", DELTA.taxNumber)
@@ -66,7 +71,7 @@ try {
     execFileSync(service, ["install"], { stdio: "inherit" })
     installed = true
     execFileSync(service, ["start"], { stdio: "inherit" })
-    const account = execFileSync("powershell", ["-NoProfile", "-Command", "(Get-CimInstance Win32_Service -Filter \"Name='NizmoTaxAgent'\").StartName"], { encoding: "utf8" }).trim()
+    const account = ask("(Get-CimInstance Win32_Service -Filter \"Name='NizmoTaxAgent'\").StartName")
     ok("the service is Windows' own account", account === "LocalSystem", account)
     for (const until = Date.now() + 120_000; nizmo.runs.length < 2 && Date.now() < until;) await new Promise(go => setTimeout(go, 500))
     ok("the Windows service reads and sends it too", nizmo.runs.length === 2 && nizmo.sent.length === 2 && nizmo.runs[1].failed.length === 0, log())
