@@ -7217,3 +7217,8 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-25:** §7.75's PR 2 built on #623: claims come from the office's tax
   server where a company chooses it, with the clients not matched, the last
   run's problems and an alert when the tax portal refuses a password.
+- **2026-12-25:** §7.75's PR 3 started on #624, with the owner's yes to
+  installing `playwright-core` and its build tools in `tax-agent/`: Nizmo's own
+  tax agent for the office's server, then the setup steps page. Tested against
+  a made-up tax portal; the first real client is read with the owner after the
+  merge.
