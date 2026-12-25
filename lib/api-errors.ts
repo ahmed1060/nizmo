@@ -195,6 +195,9 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     TAX_TOO_MANY_CLAIMS: { status: 400, message: "A file can have up to 2,000 claims." },
     TAX_DAY_AFTER_TODAY: { status: 400, message: "The day the figures are from can't be after today." },
     // Another file was saved for the client since this one's check screen read its claims.
+    // One way in at a time (TAX_SERVER_PLAN.md).
+    TAX_FROM_OFFICE_SERVER: { status: 409, message: "The office server sends this company's tax claims, so files aren't uploaded." },
+    TAX_FROM_BOOKMARK: { status: 409, message: "This company's tax claims come from uploaded files, so nothing the office server sends is taken." },
     TAX_CLAIMS_CHANGED: { status: 409, message: "This client's claims changed since the file was checked. Check the file again." },
     // The file's company is neither the client's name nor the one its last file named.
     TAX_FILE_OTHER_COMPANY: { status: 409, message: "This file names another company. Confirm it's this client's file to save it." },

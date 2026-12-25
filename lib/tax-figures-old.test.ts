@@ -74,7 +74,8 @@ describe("how old a client's figures are (§4.3)", () => {
 
 const POSITION: TaxPosition = {
     client: { id: "noor", name: "Al Noor", archived: false }, today: "2026-11-18",
-    position: { asOf: "2026-10-19", uploadedOn: "2026-10-20", uploadedBy: "Amal One" },
+    source: "BOOKMARK",
+    position: { asOf: "2026-10-19", uploadedOn: "2026-10-20", uploadedBy: "Amal One", sentAt: null },
     totals: { original: 100, paid: 0, remaining: 100, open: 1, late: 0 },
     claims: [{
         id: "n1", claimNumber: "000101", item: "إقرار ضريبة الدخل", taxType: "دخل", registrationType: null, originalAmount: 100, paidAmount: 0, remainingAmount: 100,
@@ -115,7 +116,7 @@ describe("On a client's Tax position", () => {
     })
 
     it("goes once a new file's day is the day the figures are from", () => {
-        state.data = { ...POSITION, position: { asOf: "2026-11-18", uploadedOn: "2026-11-18", uploadedBy: "Amal One" } }
+        state.data = { ...POSITION, position: { asOf: "2026-11-18", uploadedOn: "2026-11-18", uploadedBy: "Amal One", sentAt: null } }
         expect(section(true)).not.toContain("ui-badge-waiting")
     })
 

@@ -27,6 +27,8 @@ export const clientMfaPolicyApi = (companyId: string | null) => `/api/company-me
 
 /** The office's tax server on the same tab (TAX_SERVER_PLAN.md). */
 export const taxServerApi = (companyId: string | null) => `/api/company-messages/server${named(companyId)}`
+/** Where clients' claims come from, on the same tab. */
+export const taxSourceApi = (companyId: string | null) => `/api/company-messages/tax-source${named(companyId)}`
 export const taxEmailsApi = (companyId: string | null) => `/api/company-messages/emails${named(companyId)}`
 
 /** A message's editor: on the company's own settings, or the Super Admin's for the company. */

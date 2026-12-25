@@ -571,6 +571,8 @@ const SCREENS: Record<string, Screen> = {
             "DELETE /api/company-messages/[x]": portal,
             "GET /api/company-messages/emails": portal,
             "PUT /api/company-messages/emails": portal,
+            "GET /api/company-messages/tax-source": portal,
+            "PUT /api/company-messages/tax-source": portal,
             "GET /api/company-messages/security": portal,
             "PUT /api/company-messages/security": portal,
             // The office's tax server, for whoever sets it up where the company sets its own up.

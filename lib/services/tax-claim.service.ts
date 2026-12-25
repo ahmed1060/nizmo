@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, type Actor } from "@/lib/permissions/can"
 import { filterTimeZone } from "@/lib/services/filter-zone"
@@ -16,7 +17,7 @@ import { PRODUCTION_ORIGIN } from "@/lib/app-origin"
 /** A date column's day, as it was written. */
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 /** A day as a date column keeps it. */
-const dateOf = (day: string) => new Date(`${day}T00:00:00Z`)
+export const dateOf = (day: string) => new Date(`${day}T00:00:00Z`)
 
 /** What's kept of a claim (CLIENT_PORTAL_PLAN.md §3.1). */
 const KEPT = {
@@ -59,7 +60,7 @@ const draftOf = (row: KeptRow): ClaimDraft => ({
 export async function taxPositionOf(user: Actor, clientId: string | null | undefined, paging: Paging, now: Date = new Date()): Promise<TaxPosition> {
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.view")) throw new Error("TAX_VIEW_REQUIRED")
-    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true } })
+    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, company: { select: { taxClaimsSource: true } } } })
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
 
     const timeZone = await filterTimeZone(client.companyId)
@@ -69,7 +70,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
     const late = { ...its, dueDate: { lt: new Date(`${today}T00:00:00Z`) } }
 
     const [position, rows, sums, lateCount, accountant] = await Promise.all([
-        prisma.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, uploadedAt: true, uploadedByName: true } }),
+        prisma.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, uploadedAt: true, uploadedByName: true, fromServer: true } }),
         prisma.taxClaim.findMany({
             where: its,
             select: { id: true, ...KEPT },
@@ -88,7 +89,11 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
     return {
         client: { id: client.id, name: client.name, archived: !!client.archivedAt },
         today,
-        position: position && { asOf: dayOf(position.asOf), uploadedOn: calendarDateStr(position.uploadedAt, timeZone), uploadedBy: position.uploadedByName },
+        source: client.company.taxClaimsSource,
+        position: position && {
+            asOf: dayOf(position.asOf), uploadedOn: calendarDateStr(position.uploadedAt, timeZone), uploadedBy: position.uploadedByName,
+            sentAt: position.fromServer ? position.uploadedAt.toISOString() : null,
+        },
         totals: { original: sum(sums._sum.originalAmount), paid: sum(sums._sum.paidAmount), remaining: sum(sums._sum.remainingAmount), open: total, late: lateCount },
         claims: rows.map(row => {
             const claim = draftOf(row)
@@ -194,14 +199,16 @@ const ID = /^[\w-]{1,64}$/
  * The client a file is uploaded for (§4.1): by whoever may upload, in the
  * client's own company, so another company's reads as not there whatever
  * the address says; and one in use, as an archived client's figures stay as
- * they were. The Super Admin uploads for any company's.
+ * they were. The Super Admin uploads for any company's. None where the
+ * office's tax server sends the company's claims (TAX_SERVER_PLAN.md).
  */
 async function clientToUpload(user: Actor, clientId: string | null | undefined) {
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.manage")) throw new Error("TAX_MANAGE_REQUIRED")
-    const client = ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true } }) : null
+    const client = ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, company: { select: { taxClaimsSource: true } } } }) : null
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
     if (client.archivedAt) throw new Error("CLIENT_ARCHIVED")
+    if (client.company.taxClaimsSource !== "BOOKMARK") throw new Error("TAX_FROM_OFFICE_SERVER")
     return client
 }
 
@@ -221,8 +228,54 @@ export async function taxClaimsNow(user: Actor, clientId: string | null | undefi
     return { client: { id: client.id, name: client.name }, today, uploads: position?.uploads ?? 0, fileCompany: position?.fileCompany ?? null, claims: rows.map(draftOf) }
 }
 
+/**
+ * Where the company's claims come from, held until the save is made: a
+ * change of it waits for the save, or the save finds it changed. Read after
+ * the client's row is held.
+ */
+export async function heldSource(tx: Prisma.TransactionClient, companyId: string) {
+    const [row] = await tx.$queryRaw<{ source: "BOOKMARK" | "OFFICE_SERVER" }[]>`SELECT "taxClaimsSource"::text AS source FROM "Company" WHERE id = ${companyId} FOR SHARE`
+    return row?.source
+}
+
 /** How many claims are written at a time. */
 const WRITTEN_AT_ONCE = 500
+
+/**
+ * Makes these the client's claims, whichever way they came: what isn't among
+ * them goes, and what changed is written again. A claim that didn't change
+ * keeps its row. The client's row is held by whoever calls it.
+ */
+export async function replaceClaims(tx: Prisma.TransactionClient, client: { id: string; companyId: string }, claims: ClaimDraft[]): Promise<{ added: number; changed: number; gone: number }> {
+    const rows = await tx.taxClaim.findMany({ where: { clientId: client.id }, select: { id: true, ...KEPT } })
+    const idOf = new Map(rows.map(row => [row.claimNumber, row.id] as const))
+    const { added, changed, gone } = compareClaims(rows.map(draftOf), claims)
+    const going = [...gone, ...changed.map(change => change.before)].map(claim => idOf.get(claim.claimNumber)!)
+    if (going.length) await tx.taxClaim.deleteMany({ where: { id: { in: going } } })
+    const coming = [...added, ...changed.map(change => change.after)]
+    for (let from = 0; from < coming.length; from += WRITTEN_AT_ONCE) {
+        await tx.taxClaim.createMany({
+            data: coming.slice(from, from + WRITTEN_AT_ONCE).map(claim => ({
+                companyId: client.companyId,
+                clientId: client.id,
+                claimNumber: claim.claimNumber,
+                item: claim.item,
+                taxType: claim.taxType,
+                registrationType: claim.registrationType,
+                // To the piastre, as they were checked.
+                originalAmount: claim.originalAmount.toFixed(2),
+                paidAmount: claim.paidAmount.toFixed(2),
+                remainingAmount: claim.remainingAmount.toFixed(2),
+                currency: claim.currency,
+                status: claim.status,
+                periodStart: claim.periodStart ? dateOf(claim.periodStart) : null,
+                periodEnd: claim.periodEnd ? dateOf(claim.periodEnd) : null,
+                dueDate: dateOf(claim.dueDate),
+            })),
+        })
+    }
+    return { added: added.length, changed: changed.length, gone: gone.length }
+}
 
 /**
  * Saves the claims read from the portal's file as the client's (§4.1): each
@@ -259,6 +312,7 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
         const held = await tx.$queryRaw<{ name: string; archivedAt: Date | null }[]>`SELECT name, "archivedAt" FROM "Client" WHERE id = ${client.id} FOR UPDATE`
         if (!held.length) throw new Error("CLIENT_NOT_FOUND")
         if (held[0].archivedAt) throw new Error("CLIENT_ARCHIVED")
+        if (await heldSource(tx, client.companyId) !== "BOOKMARK") throw new Error("TAX_FROM_OFFICE_SERVER")
 
         const position = await tx.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { uploads: true, fileCompany: true, emailedOn: true } })
         // Still as the check screen read them: no file saved since.
@@ -266,35 +320,7 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
         // One client's file isn't saved for another without being asked.
         if (!upload.confirmed && !fileNamesClient(upload.fileCompany, held[0].name, position?.fileCompany ?? null)) throw new Error("TAX_FILE_OTHER_COMPANY")
 
-        const rows = await tx.taxClaim.findMany({ where: { clientId: client.id }, select: { id: true, ...KEPT } })
-        const idOf = new Map(rows.map(row => [row.claimNumber, row.id] as const))
-        const { added, changed, gone } = compareClaims(rows.map(draftOf), upload.claims)
-        // What the file hasn't goes, and what changed is written again. A
-        // claim that didn't change keeps its row.
-        const going = [...gone, ...changed.map(change => change.before)].map(claim => idOf.get(claim.claimNumber)!)
-        if (going.length) await tx.taxClaim.deleteMany({ where: { id: { in: going } } })
-        const coming = [...added, ...changed.map(change => change.after)]
-        for (let from = 0; from < coming.length; from += WRITTEN_AT_ONCE) {
-            await tx.taxClaim.createMany({
-                data: coming.slice(from, from + WRITTEN_AT_ONCE).map(claim => ({
-                    companyId: client.companyId,
-                    clientId: client.id,
-                    claimNumber: claim.claimNumber,
-                    item: claim.item,
-                    taxType: claim.taxType,
-                    registrationType: claim.registrationType,
-                    // To the piastre, as they were checked.
-                    originalAmount: claim.originalAmount.toFixed(2),
-                    paidAmount: claim.paidAmount.toFixed(2),
-                    remainingAmount: claim.remainingAmount.toFixed(2),
-                    currency: claim.currency,
-                    status: claim.status,
-                    periodStart: claim.periodStart ? dateOf(claim.periodStart) : null,
-                    periodEnd: claim.periodEnd ? dateOf(claim.periodEnd) : null,
-                    dueDate: dateOf(claim.dueDate),
-                })),
-            })
-        }
+        const { added, changed, gone } = await replaceClaims(tx, client, upload.claims)
 
         // Whether the client's people are emailed (§4.4, PR 351), read while
         // the client is held, so two uploads at once email it once a day.
@@ -306,6 +332,7 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
             uploadedById: superAdmin ? null : user.id ?? null,
             uploadedByName: user.name ?? null,
             uploadedAt: now,
+            fromServer: false,
             // The name the last file that named a company gave: one that names none leaves it.
             fileCompany: namedCompany(upload.fileCompany) ?? position?.fileCompany ?? null,
             // The company's day the client is emailed, so a second upload that day emails none.
@@ -323,12 +350,12 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
             userId: superAdmin ? null : user.id,
             superAdminId: superAdmin ? user.id : null,
             details: {
-                name: held[0].name, fileName: upload.fileName, asOf: upload.asOf, added: added.length, changed: changed.length, removed: gone.length, claims: upload.claims.length,
+                name: held[0].name, fileName: upload.fileName, asOf: upload.asOf, added, changed, removed: gone, claims: upload.claims.length,
                 // How many of the client's people it's emailed to, where it emails any.
                 ...(email.state === "send" ? { emailed: email.people.length } : {}),
             },
         })
-        return { counts: { added: added.length, changed: changed.length, gone: gone.length, claims: upload.claims.length, uploads: saved.uploads }, email }
+        return { counts: { added, changed, gone, claims: upload.claims.length, uploads: saved.uploads }, email }
     }, { maxWait: 10_000, timeout: 30_000 })
 
     // Sent once the save is made, so no one is told of an upload that isn't kept.

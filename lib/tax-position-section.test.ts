@@ -51,7 +51,8 @@ const claim = (over: Partial<TaxPosition["claims"][number]>): TaxPosition["claim
 const NOOR: TaxPosition = {
     client: { id: "noor", name: "Al Noor", archived: false },
     today: "2026-11-17",
-    position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One" },
+    source: "BOOKMARK",
+    position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One", sentAt: null },
     totals: { original: 1955.5, paid: 210.25, remaining: 1745.25, open: 7, late: 2 },
     claims: [
         claim({ id: "n1", claimNumber: "000101", originalAmount: 1000, remainingAmount: 1000, periodStart: "2025-01-01", periodEnd: "2025-12-31", dueDate: "2026-04-30", daysLate: 201 }),
@@ -129,7 +130,7 @@ describe("the Tax position section", () => {
         shown({ ...NOOR, today: "2026-11-03" })
         expect(render()).toContain(`<p class="ui-hint">Figures as of 14 Oct 2026, from the portal&#x27;s file uploaded by <bdi>Amal One</bdi> on 15 Oct 2026.</p>`)
         // Without a name, as when a file was uploaded by someone whose name wasn't kept.
-        shown({ ...NOOR, today: "2026-11-03", position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: null } })
+        shown({ ...NOOR, today: "2026-11-03", position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: null, sentAt: null } })
         expect(render()).toContain(`<p class="ui-hint">Figures as of 14 Oct 2026, from the portal&#x27;s file uploaded on 15 Oct 2026.</p>`)
         // And 34 days on, as Al Noor's are: its words, then how long.
         shown(NOOR)

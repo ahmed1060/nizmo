@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { Prisma } from '@prisma/client'
+import { Prisma, type TaxClaimsSource } from '@prisma/client'
 import { AuditLogService } from '@/lib/services/audit-log.service'
 import { PACKAGE_FACTS } from '@/lib/services/company-package'
 import { hasModule, resolveBundles } from '@/lib/features/bundles'
@@ -316,6 +316,29 @@ export async function setTaxUpdateEmails(by: Actor, companyId: string, on: boole
         })
     })
     return on
+}
+
+/** Where the company's clients' claims come from: the bookmark's file, or the office's tax server (TAX_SERVER_PLAN.md). */
+export async function taxClaimsSource(companyId: string): Promise<TaxClaimsSource> {
+    const company = await portalCompany(companyId)
+    const { taxClaimsSource } = await prisma.company.findUniqueOrThrow({ where: { id: company.id }, select: { taxClaimsSource: true } })
+    return taxClaimsSource
+}
+
+/**
+ * Changes where claims come from, keeping every claim already there. The
+ * company's row is held while it changes, so an upload being saved then is
+ * saved before it, or refused after it.
+ */
+export async function setTaxClaimsSource(by: Actor, companyId: string, source: TaxClaimsSource): Promise<TaxClaimsSource> {
+    const company = await portalCompany(companyId)
+    await prisma.$transaction(async tx => {
+        const old = source === 'BOOKMARK' ? 'OFFICE_SERVER' : 'BOOKMARK'
+        const { count } = await tx.company.updateMany({ where: { id: company.id, taxClaimsSource: old }, data: { taxClaimsSource: source } })
+        if (count === 0) return
+        await AuditLogService.log('UPDATE_COMPANY', 'COMPANY', company.id, { tx, ...loggedBy(by), details: { taxClaimsSource: { old, new: source } } })
+    })
+    return source
 }
 
 export async function clientMfaRequired(companyId: string): Promise<boolean> {
