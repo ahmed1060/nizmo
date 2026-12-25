@@ -865,6 +865,13 @@ These are built once, in the building-blocks PR, and every page uses them
 - **On phones,** the filter bar becomes the search field plus a
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
+- **A list about a period,** as the Employees page is about performance over
+  one (§5.5, Employee appraisal), has the period in its filter bar, beside the
+  search, named for what it's the period of ("Performance: This month"), with
+  Reset filters at the end of that line. The selects are on the next line,
+  sharing its width, and on a narrower screen three and two. It isn't a
+  filter: it's neither counted nor reset, and on phones it stays beside the
+  Filters button.
 - **Which period a page is about,** such as the month on Payroll, is
   chosen in a panel straight under the page header:
   - a select for the month and one for the year, each with its visible
@@ -906,7 +913,10 @@ These are built once, in the building-blocks PR, and every page uses them
   - one line for each piece of detail, each with its icon;
   - the person, the date and small chips on the last line.
 - **An overdue item** gets the red start-edge bar, the warning icon, and the
-  word "Overdue" beside its date.
+  word "Overdue" beside its date. A task or an obligation is overdue past the
+  date that counts while it's Pending or In progress, not once it's handed
+  in. The status filter of both lists has Overdue («متأخرة») after All
+  statuses, and finds the same ones.
 
 ### 5.5 The other blocks
 
@@ -914,7 +924,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - the title (`--text-3xl`, or `--text-2xl` on phones);
   - an optional one-line subtitle in `--muted`;
   - the page's primary button on the end side, with at most one secondary
-    button beside it. On phones, the buttons go full width below the title.
+    button beside it. On phones, the buttons go full width below the title;
+    Home's, with more under them to reach, go two to a line, one alone or an
+    odd last one across.
   - On a page that belongs to another, such as a client's page under
     Clients, a quiet back link sits above the title: a back arrow, flipped
     in Arabic, and the other page's name.
@@ -1008,6 +1020,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - Escape closes it, and focus goes back to what opened it.
   - One that holds a long list of controls, such as a role's permissions,
     is up to 640px wide, so each control sits beside what it's for.
+    In a role's Dashboard group, a scope its other permissions don't reach is
+    greyed in the list, with what it needs under the section's name and a
+    button that adds it.
   - A guide, opened by its button beside a card's title (§5.2), is up to
     640px wide and changes nothing: Close is its only button.
     - Where the steps depend on a choice, such as the terminal's model, a
@@ -1279,6 +1294,63 @@ These are built once, in the building-blocks PR, and every page uses them
   - up to 4 in a row on computers, 2 on phones while their values fit
     half the row. A value is never broken, an amount from its currency
     least of all: a tile whose value needs more takes the row.
+  - Counts alone, as Home's Needs your decision, may be compact: 12px
+    inside and more to a row, up to 3 of them no wider than they need. On
+    phones two to a line, 52px tall, each label beside its count, and an
+    odd last one across.
+- **Line card:** a card of one line, for a few short facts that don't need
+  tiles, such as Home's client records, expired and expiring soon, or the
+  month's bonuses and deductions. Its title is in `--text-md`, weight 500,
+  on the start side, and the facts on the end side, 52px tall. A fact may be
+  a badge or words, and a link to what it counts, 44px tall on phones. Where
+  they don't fit beside the title, they go under it. With its own link, the
+  whole card is the target, and it may have an icon before its title.
+- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what a
+  role's Home doesn't have closing up. Which sections it has, and whether each
+  counts the company's, the team's or one's own, is picked in the role's
+  permissions, never told from its name, and shows no more than they let the
+  person see:
+  - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
+    attendance, for whoever has attendance of their own, so not an owner: the
+    time they came, the time they left once they have, with "—" until then,
+    and the day in a word. Late says by how long, only past the policy's
+    grace, less any permission hours or mission. Before the first punch it
+    says so, never "absent", as the day isn't over; on leave, a rest day, a
+    holiday or a mission it says that.
+  - **Needs your decision** («بحاجة لقرارك»): compact tiles, one for each
+    queue they decide with something waiting: task reviews, obligation
+    approvals, task requests, employee requests, employee and client
+    expenses, recurring fees, face photos, and ratings. A queue with none
+    isn't there. With none in any, a line card says "Nothing needs your
+    decision". `lib/services/decisions.service.ts` counts them for every
+    place that says them.
+  - **Overdue tasks beside Overdue obligations:** how many, in
+    `--problem-text` by the title, the three longest overdue, and View all,
+    opening the list on Overdue. A kind with none isn't there; with neither,
+    a line card says "Nothing is overdue". They're as far as someone's lists
+    reach, or one's own alone on the Home of someone who manages no one.
+  - **My work this week** («عملي هذا الأسبوع»): one's own tasks and
+    obligations due today and in the six days after it, by the company's
+    calendar, nearest first, each with its kind's icon, status and day. With
+    both kinds in the package, a link to each list. With nothing due, a line
+    card says so. For someone who manages others, their three longest overdue
+    come first, with how many more under the list, as the overdue above is
+    everyone's; with nothing of their own, it isn't there.
+  - **Client records,** a line card with both numbers: Expired, then
+    Expiring soon. It's there while either is above zero.
+  - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
+    people's attendance, as far as they see it: how many came, opening today's
+    punches, how many are on leave, on a mission where there are any, and
+    haven't punched yet. Someone with a day off isn't counted; with nobody due,
+    it says so.
+  - **Top performers beside the tasks' donut,** the donut compact.
+  - **Day off credit beside Your ratings:** the credit's donut, compact, with
+    the latest request under it, for whoever asks for leave of their own.
+  - **Bonuses and deductions this month,** a line card, last: everyone's, as
+    far as Salary view reaches, or one's own, titled as theirs.
+  - **With no section at all,** the greeting and the buttons.
+  - **The Super Admin's** starts with what needs attention, then the counts and
+    the donut. With a company picked in the top bar, it's that company's Home.
 - **Status counts:** how many of a list's people have each status, as a
   row of pills above the list that can show only one status, such as the
   Super Admin's All users (`LATER_CHANGES_PLAN.md` §6):
@@ -1329,6 +1401,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - The ring is 160px across and thin, a tenth of that. Its parts have
     rounded ends and a clear gap between them, with nothing drawn behind,
     and one part alone fills the ring.
+  - Home's is compact: the ring 132px and 16px around it, its legend's rows
+    32px tall on computers. Nothing else about it changes (the owner, 24
+    December).
   - Each part takes its meaning's chart colour (§2.3). A later part with
     the same meaning as an earlier one, such as Completed after Approved,
     takes a deeper shade of it (mixed 35% towards `--ink`), so the two read
@@ -2727,7 +2802,7 @@ These are built once, in the building-blocks PR, and every page uses them
     at the top of its page, until it's rated. The company's Rating optional
     setting is separate and unchanged.
   - **Waiting for your rating:** Home tells whoever may rate how many are
-    waiting for them, "3 waiting for your rating", opening Tasks or
+    waiting for them, under Needs your decision, opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
   - **The ratings,** on the page once it's completed: for each person, the
     points "8 / 10" and their word, the ten segments filled up to them, a
@@ -2782,20 +2857,39 @@ These are built once, in the building-blocks PR, and every page uses them
     in the company calendar month of completion. Unrated work contributes
     no appraisal score. Turning the setting off applies to later approvals.
 - **Employee appraisal** (`LATER_CHANGES_PLAN.md` §7.38): the company
-  switch starts off. When on, an Employees column shows all-time percentages,
+  switch starts off. When on, an Employees column shows percentages,
   with a thin bar and the number rated, and sorts across all pages. The
-  Performance card on profiles offers This month and All time, separates
-  tasks and obligations, and shows the recent ratings and any unrated work.
+  Performance card on profiles separates tasks and obligations, and shows
+  the recent ratings and any unrated work.
   A percentage is the rated points over 10 per rated item. Someone with no
-  ratings sees "Nothing finished yet." This month or All time is picked with
-  radio buttons, and points are counted in their right form ("1 point", «٣ نقاط»).
+  ratings in the period sees "No rated work in this period". Points are
+  counted in their right form ("1 point", «٣ نقاط»).
+  - **The period it's over** (§7.72) is picked on all three screens, with one
+    control: a field whose button says the period and opens a menu, the one
+    picked ticked. Custom period first, over a hairline, then Last month,
+    This month, Last year, This year and All time. Each opens on This month.
+    - Custom period opens the calendar from the same button, for the first
+      day and then the last. The button then says the days ("1–20 December"),
+      with their year only when it isn't all this one. Home has no custom one.
+    - It's kept in the page's address, and goes along to the Employees page
+      and to a person's page. While another loads, the last one's scores stay,
+      dimmed.
+    - On Home it's beside the section's link, under the title on a phone; on
+      the Performance card, at the end of its title; on the Employees page, in
+      the filter bar (§5.3).
+  - **The Employees page is the leaderboard.** Whoever sees performance finds
+    it sorted so, best first. Someone with at least 3 rated in the period has
+    their place in a round badge by their name, as on Home, among everyone the
+    viewer sees whatever is searched or filtered. Those with fewer come after,
+    with no place, and then those with none.
   - An employee can see their own profile score. Seeing other people's scores
     follows View employee appraisal at team or company scope. The migration
     takes the wider of Rate tasks and Rate obligations.
   - Home shows up to three people in scope with at least three ratings in the
-    company's current month, by percentage then count. A team's holder of
+    period, on the company's calendar, by percentage then count; with nobody
+    ranked in it, it says so, and another can be picked. A team's holder of
     View employee appraisal is ranked with their team (the owner, 10
-    December). This month's "not rated yet" counts work by the day it was
+    December). A period's "not rated yet" counts work by the day it was
     completed without a rating (§7.36). Owners stay out of
     ranking. Super Admin and owners can share a company leaderboard with
     employees when three people qualify. Profile links follow profile access.
@@ -2834,9 +2928,8 @@ These are built once, in the building-blocks PR, and every page uses them
     («موافقات الالتزامات») beside Task reviews, how many are handed in and
     waiting within what they decide, opening the Obligations list on
     Pending confirmation (a Team Leader's on My team's obligations).
-  - **My obligations on Home:** the open ones, waiting, in progress or
-    handed in, the nearest deadline first, up to five; finished ones
-    aren't there. With none, its empty line as now.
+  - **One's own on Home** are under My work this week, with their tasks
+    (`LATER_CHANGES_PLAN.md` §7.74).
   - **Adding someone to the owners with a repeating obligation** (the
     owner, 3 December): they're added at once, and that series leaves them
     off from its next one, with someone else in their place. Refused for
@@ -5197,3 +5290,9 @@ changed:
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
+- **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
+- **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
+- **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
+- **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
+- **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
+- **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.

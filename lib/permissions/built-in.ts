@@ -37,6 +37,16 @@ export type BuiltInRole = "ADMIN" | "TEAM_LEADER" | "EMPLOYEE"
 
 export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
     ADMIN: {
+        // What their Home shows (LATER_CHANGES_PLAN.md §7.74), given by its migration to the companies there before it.
+        "dashboard.punch": "OWN",
+        "dashboard.decisions": "COMPANY",
+        "dashboard.overdue": "COMPANY",
+        "dashboard.my_week": "OWN",
+        "dashboard.records": "COMPANY",
+        "dashboard.attendance": "COMPANY",
+        "dashboard.top_performers": "COMPANY",
+        "dashboard.task_status": "COMPANY",
+        "dashboard.pay": "COMPANY",
         // Payroll: an Admin manages their own company's payroll month and the
         // documents it produces. PAYROLL_MANAGERS in lib/payroll-scope.ts.
         "payroll.view": "COMPANY",
@@ -261,6 +271,17 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
     // owner rules on those routes, which are not permissions. Asking for
     // leave is one since UI_PLAN.md §2.3, part 2a: a company decides who may.
     TEAM_LEADER: {
+        // What their Home shows (LATER_CHANGES_PLAN.md §7.74), given by its migration to the companies there before it.
+        "dashboard.punch": "OWN",
+        "dashboard.decisions": "TEAM",
+        "dashboard.overdue": "TEAM",
+        "dashboard.my_week": "OWN",
+        "dashboard.records": "COMPANY",
+        "dashboard.top_performers": "TEAM",
+        "dashboard.task_status": "TEAM",
+        "dashboard.leave": "OWN",
+        "dashboard.ratings": "OWN",
+        "dashboard.pay": "OWN",
         "employees.view": "TEAM",
         "employees.view_appraisal": "TEAM",
 
@@ -335,6 +356,15 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
     // Everyone reads and adds to the company's records, and adds names to
     // the saved lists (CLIENTS_PLAN.md §5.7).
     EMPLOYEE: {
+        // What their Home shows (LATER_CHANGES_PLAN.md §7.74), given by its migration to the companies there before it.
+        "dashboard.punch": "OWN",
+        "dashboard.overdue": "OWN",
+        "dashboard.my_week": "OWN",
+        "dashboard.top_performers": "COMPANY",
+        "dashboard.task_status": "OWN",
+        "dashboard.leave": "OWN",
+        "dashboard.ratings": "OWN",
+        "dashboard.pay": "OWN",
         "records.view": "COMPANY",
         "records.contribute": "COMPANY",
         "lists.add": "COMPANY",

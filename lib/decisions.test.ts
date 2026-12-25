@@ -1,0 +1,204 @@
+import { beforeEach, describe, it, expect, vi } from "vitest"
+import { encodeGrants } from "./permissions/grants"
+import { withGrants } from "./permissions/test-actors"
+import { serializeAccess, type Bundle } from "./features/bundles"
+
+/**
+ * What waits for someone's own decision and what's overdue, counted in one
+ * place for Home and the company reports (LATER_CHANGES_PLAN.md §7.74): each
+ * queue only for whoever decides it, in a package that includes it, as far
+ * as they may, and opening the list that holds what it counted.
+ */
+
+const state = vi.hoisted(() => ({
+    asked: [] as { of: string; where?: any; args?: unknown[] }[],
+    review: true,
+    tasks: [] as unknown[],
+    obligations: [] as unknown[],
+}))
+vi.mock("@/lib/prisma", () => {
+    const count = (of: string, answer: number) => ({ count: async ({ where }: { where: unknown }) => { state.asked.push({ of, where }); return answer } })
+    return {
+        prisma: {
+            task: { ...count("task", 1), findMany: async ({ where }: { where: unknown }) => { state.asked.push({ of: "task.findMany", where }); return state.tasks } },
+            obligation: { findMany: async ({ where }: { where: unknown }) => { state.asked.push({ of: "obligation.findMany", where }); return state.obligations } },
+            clientExpense: count("clientExpense", 6),
+            clientFeeSchedule: count("clientFeeSchedule", 7),
+            faceReview: count("faceReview", 8),
+        },
+    }
+})
+const answers = (of: string, answer: unknown) => async (...args: unknown[]) => { state.asked.push({ of, args }); return answer }
+vi.mock("@/lib/requests/feed", () => ({ tabsFor: () => ({ mine: true, review: state.review }), waitingForReview: (...a: unknown[]) => answers("requests", 4)(...a) }))
+vi.mock("@/lib/services/obligation.service", () => ({ ObligationService: { waitingForApproval: (...a: unknown[]) => answers("obligationApprovals", 2)(...a) } }))
+vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { waitingCount: (...a: unknown[]) => answers("taskRequests", 3)(...a) } }))
+vi.mock("@/lib/services/expense.service", () => ({ ExpenseService: { waitingCount: (...a: unknown[]) => answers("expenses", 5)(...a) } }))
+vi.mock("@/lib/services/rating.service", () => ({ RatingService: { waitingFor: (...a: unknown[]) => answers("ratings", { tasks: 9, obligations: 10 })(...a) } }))
+
+const { waitingForDecision, DECISION_KEYS } = await import("./services/decisions.service")
+const { overdueFor } = await import("./services/overdue.service")
+const { myWeek } = await import("./services/my-week.service")
+
+const admin = { ...withGrants({ id: "a1", role: "ADMIN", companyId: "c1" }) }
+const holding = (grants: Record<string, string>, bundles?: Bundle[]) => ({
+    id: "u1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants(grants as any),
+    ...(bundles ? { featureAccess: serializeAccess({ unrestricted: false, bundles: new Set(bundles) }) } : {}),
+})
+const superAdmin = { id: "s1", role: "SUPER_ADMIN" }
+const whereOf = (of: string) => state.asked.find(a => a.of === of)?.where
+
+beforeEach(() => {
+    state.asked = []
+    state.review = true
+    state.tasks = []
+    state.obligations = []
+})
+
+describe("what waits for a decision", () => {
+    it("is every queue, in the order it's shown, for someone who decides them all", async () => {
+        const queues = await waitingForDecision(admin)
+        expect(queues.map(q => q.key)).toEqual(DECISION_KEYS)
+        expect(queues.map(q => q.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        expect(Object.fromEntries(queues.map(q => [q.key, q.href]))).toEqual({
+            taskReviews: "/dashboard/tasks?status=PENDING_CONFIRMATION",
+            obligationApprovals: "/dashboard/obligations?status=PENDING_CONFIRMATION",
+            taskRequests: "/dashboard/requests/task-requests",
+            requests: "/dashboard/requests?tab=review&show=waiting",
+            expenses: "/dashboard/costs?tab=expenses&status=WAITING",
+            clientExpenses: "/dashboard/costs?tab=client-expenses&status=pending",
+            clientFees: "/dashboard/costs?tab=client-expenses",
+            facePhotos: "/dashboard/attendance?tab=face",
+            taskRatings: "/dashboard/tasks?status=AWAITING_RATING",
+            obligationRatings: "/dashboard/obligations?status=AWAITING_RATING",
+        })
+    })
+
+    it("is only what each permission decides, and reads nothing else", async () => {
+        state.review = false
+        expect(await waitingForDecision(holding({ "tasks.view": "COMPANY", "expenses.add_own": "OWN" }))).toEqual([])
+        expect(state.asked).toEqual([])
+        const approver = await waitingForDecision(holding({ "expenses.approve": "TEAM" }))
+        expect(approver.map(q => q.key)).toEqual(["expenses"])
+        // What they may approve, not what they may only delete.
+        expect(state.asked).toEqual([{ of: "expenses", args: [{ user: expect.objectContaining({ id: "u1" }) }, "c1", { decides: true }] }])
+    })
+
+    it("has the requests of whoever decides requests alone, who sees no one's tasks", async () => {
+        const hr = await waitingForDecision(holding({ "dayoff.approve": "COMPANY" }))
+        expect(hr).toEqual([{ key: "requests", count: 4, href: "/dashboard/requests?tab=review&show=waiting" }])
+    })
+
+    it("has nothing of a module the package leaves out", async () => {
+        state.review = false
+        const grants = { "tasks.view": "COMPANY", "tasks.review": "COMPANY", "tasks.rate": "COMPANY", "expenses.approve": "COMPANY", "obligations.view": "COMPANY", "obligations.approve": "COMPANY" }
+        expect(await waitingForDecision(holding(grants, ["HR"]))).toEqual([])
+        expect(state.asked).toEqual([])
+    })
+
+    it("counts the tasks its reviewer may review: company-wide not their own, for a team their own among it", async () => {
+        await waitingForDecision(holding({ "tasks.view": "COMPANY", "tasks.review": "COMPANY" }))
+        const me = { some: { id: "u1" } }
+        expect(whereOf("task")).toEqual({ companyId: "c1", status: "PENDING_CONFIRMATION", AND: [{ NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } }] })
+        state.asked = []
+        const [reviews] = await waitingForDecision(holding({ "tasks.view": "TEAM", "tasks.review": "TEAM" }))
+        expect(whereOf("task")).toEqual({ companyId: "c1", status: "PENDING_CONFIRMATION", AND: [{ assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } }] })
+        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+    })
+
+    it("is the company the Super Admin looks at, with none to rate or approve as one of its people", async () => {
+        const keys = (await waitingForDecision(superAdmin, "c2")).map(q => q.key)
+        expect(keys).not.toContain("obligationApprovals")
+        expect(keys).not.toContain("taskRatings")
+        expect(whereOf("task")).toEqual({ companyId: "c2", status: "PENDING_CONFIRMATION" })
+        expect(whereOf("clientExpense")).toEqual({ companyId: "c2", approvedAt: null })
+        expect(state.asked.find(a => a.of === "requests")?.args?.[1]).toBe("c2")
+        expect(await waitingForDecision(superAdmin)).toEqual([])
+    })
+
+    it("is never another company's, whatever is asked for", async () => {
+        await waitingForDecision(admin, "c2")
+        expect(whereOf("task").companyId).toBe("c1")
+        expect(whereOf("faceReview")).toEqual({ companyId: "c1", status: "PENDING", userId: { not: "a1" } })
+    })
+})
+
+describe("what's overdue", () => {
+    const now = new Date("2026-12-24T10:00:00Z")
+    const late = { status: { in: ["PENDING", "IN_PROGRESS"] }, OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }] }
+    const row = (id: string, deadline: string, extendedTo: string | null = null) => ({ id, title: id, deadline: new Date(deadline), extendedTo: extendedTo ? new Date(extendedTo) : null })
+
+    it("is how many, the longest overdue first by the date that counts, and the lists' own filter", async () => {
+        state.tasks = [row("b", "2026-12-20T10:00:00Z"), row("extended", "2026-12-01T10:00:00Z", "2026-12-23T10:00:00Z"), row("a", "2026-12-18T10:00:00Z"), row("c", "2026-12-21T10:00:00Z")]
+        const { tasks, obligations } = await overdueFor(admin, null, 3, now)
+        expect(tasks).toEqual({
+            count: 4, href: "/dashboard/tasks?status=OVERDUE",
+            oldest: [
+                { id: "a", title: "a", due: new Date("2026-12-18T10:00:00Z") },
+                { id: "b", title: "b", due: new Date("2026-12-20T10:00:00Z") },
+                { id: "c", title: "c", due: new Date("2026-12-21T10:00:00Z") },
+            ],
+        })
+        expect(obligations).toEqual({ count: 0, oldest: [], href: "/dashboard/obligations?status=OVERDUE" })
+        expect(whereOf("task.findMany")).toEqual({ companyId: "c1", AND: [late] })
+    })
+
+    it("reaches as far as each list does: the team's, or one's own", async () => {
+        const leader = await overdueFor(holding({ "tasks.view": "TEAM", "obligations.view": "TEAM" }), null, 3, now)
+        expect(whereOf("task.findMany").AND[0]).toEqual({ assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } })
+        expect(leader.tasks!.href).toBe("/dashboard/tasks?view=team&status=OVERDUE")
+        // The team's tab of Obligations is the team's alone.
+        expect(whereOf("obligation.findMany").AND[0]).toEqual({ assignees: { some: { teamLeaderId: "u1" } } })
+        expect(leader.obligations!.href).toBe("/dashboard/obligations?view=active&status=OVERDUE")
+        state.asked = []
+        await overdueFor(holding({ "dayoff.request": "OWN" }), null, 3, now)
+        for (const of of ["task.findMany", "obligation.findMany"]) expect(whereOf(of).AND[0]).toEqual({ assignees: { some: { id: "u1" } } })
+    })
+
+    it("is one's own alone on one's own Home, however far they see", async () => {
+        const own = await overdueFor(holding({ "tasks.view": "COMPANY", "obligations.view": "COMPANY" }), null, 3, now, true)
+        for (const of of ["task.findMany", "obligation.findMany"]) expect(whereOf(of).AND[0]).toEqual({ assignees: { some: { id: "u1" } } })
+        expect(own.tasks!.href).toBe("/dashboard/tasks?view=my&status=OVERDUE")
+        // The company's list has no tab for one's own, so it's narrowed to them.
+        expect(own.obligations!.href).toBe("/dashboard/obligations?employeeId=u1&status=OVERDUE")
+        const leader = await overdueFor(holding({ "tasks.view": "TEAM", "obligations.view": "TEAM" }), null, 3, now, true)
+        expect(leader.obligations!.href).toBe("/dashboard/obligations?status=OVERDUE")
+    })
+
+    it("isn't read where the package leaves it out, nor without a company", async () => {
+        expect(await overdueFor(holding({ "tasks.view": "COMPANY" }, ["HR"]), null, 3, now)).toEqual({ tasks: null, obligations: null })
+        expect(await overdueFor(superAdmin, null, 3, now)).toEqual({ tasks: null, obligations: null })
+        expect(state.asked).toEqual([])
+    })
+})
+
+describe("one's own work this week", () => {
+    const now = new Date("2026-12-24T10:00:00Z")
+    const me = { assignees: { some: { id: "u1" } } }
+    const row = (id: string, deadline: string, extendedTo: string | null = null) => ({ id, title: id, status: "PENDING", deadline: new Date(deadline), extendedTo: extendedTo ? new Date(extendedTo) : null })
+    const cairo = { timeZone: "Africa/Cairo", now }
+
+    it("is their tasks and obligations together, nearest first by the date that counts, to the end of the seventh day where they are", async () => {
+        state.tasks = [row("later", "2026-12-28T10:00:00Z"), row("extended", "2026-12-01T10:00:00Z", "2026-12-26T10:00:00Z")]
+        state.obligations = [row("first", "2026-12-24T12:00:00Z")]
+        const week = await myWeek(holding({ "tasks.view": "COMPANY" }), { late: false, ...cairo })
+        expect(week!.items.map(i => `${i.kind} ${i.id}`)).toEqual(["obligation first", "task extended", "task later"])
+        expect(week!.items.every(i => !i.late)).toBe(true)
+        // Today and the six days after it: Cairo's 31 December starts at 22:00 UTC the day before.
+        const end = new Date("2026-12-30T22:00:00Z")
+        const due = { OR: [{ extendedTo: null, deadline: { gte: now, lt: end } }, { extendedTo: { gte: now, lt: end } }], status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }
+        expect(state.asked).toEqual([{ of: "task.findMany", where: { ...me, AND: [due] } }, { of: "obligation.findMany", where: { ...me, AND: [due] } }])
+    })
+
+    it("starts with their three longest overdue, and says how many more, only where that's asked for", async () => {
+        state.tasks = ["d", "b", "c", "a"].map(id => row(id, `2026-12-1${"abcd".indexOf(id)}T10:00:00Z`))
+        const week = await myWeek(holding({}), { late: true, ...cairo })
+        expect(week!.items.filter(i => i.late).map(i => i.id)).toEqual(["a", "b", "c"])
+        expect(week!.moreLate).toBe(1)
+        expect(state.asked).toHaveLength(4)
+    })
+
+    it("reads neither where the package has neither", async () => {
+        expect(await myWeek(holding({}, ["HR"]), { late: true, ...cairo })).toBeNull()
+        expect(state.asked).toEqual([])
+    })
+})

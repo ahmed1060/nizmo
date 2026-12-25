@@ -14,6 +14,36 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-24",
+        prs: [615],
+        en: "What Home shows is picked for each role: a Dashboard group in its permissions, with 11 sections, each on or off, for the company, the team or the person themselves. A section shows no more than the role's other permissions let the person see, and a scope that needs one of those is greyed, with a button that adds it. The built-in Admin role stays locked but for this group. A new role starts with the sections about oneself. Its migration gives every role and template its sections once, by its base role: client records no longer show on an Employee's Home, and a Team Leader's counts their team.",
+        ar: "أصبح ما تعرضه لوحة التحكم يُحدَّد لكل دور: مجموعة «لوحة التحكم» في صلاحياته، وفيها ١١ قسمًا، يُفعَّل كل منها أو يُوقف، على مستوى الشركة أو الفريق أو الشخص نفسه. ولا يعرض القسم أكثر مما تسمح به صلاحيات الدور الأخرى، ويظهر النطاق الذي يحتاج إلى إحداها معطلًا وبجانبه زر يضيفها. ويبقى دور المسؤول المدمج مقفلًا ما عدا هذه المجموعة. ويبدأ الدور الجديد بالأقسام الخاصة بالشخص نفسه. ويمنح ترحيل قاعدة البيانات كل دور وقالب أقسامه مرة واحدة حسب دوره الأساسي: لم تعد سجلات العملاء تظهر في لوحة الموظف، وتحسب لوحة قائد الفريق فريقه.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [613],
+        en: "Home has one's own punch today, for everyone with attendance, so not an owner, and Attendance today for whoever holds View others' attendance, at its scope. Both are read live by the attendance engine's own rules (lib/services/attendance-today.service.ts), and nothing is kept until the night. No migration and no new permission.",
+        ar: "أضيفت إلى لوحة التحكم بصمة الشخص اليوم، لكل من له حضور فلا تظهر للمالك، و«الحضور اليوم» لمن يملك صلاحية عرض حضور الآخرين وبنطاقها. ويُقرأ الاثنان مباشرة بقواعد حساب الحضور نفسها (lib/services/attendance-today.service.ts)، ولا يُحفظ شيء قبل الليل. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [608],
+        en: "Home is one page for everyone now, in one order. My work this week (lib/services/my-week.service.ts) puts someone's tasks and obligations together by their company's calendar, and starts with their own overdue for whoever manages others. A Team Leader's Home has their leave, ratings, and their own bonuses and deductions. The Super Admin's Home starts with what needs attention, and becomes a company's Home once it's picked in the top bar. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم صفحة واحدة للجميع بترتيب واحد. ويجمع «عملي هذا الأسبوع» (lib/services/my-week.service.ts) مهام الشخص والتزاماته بتقويم شركته، ويبدأ بالمتأخر عليه لمن يدير غيره. وفي لوحة قائد الفريق إجازاته وتقييماته ومكافآته وخصوماته. وتبدأ لوحة المسؤول العام بما يحتاج إلى انتباه، وتصبح لوحة الشركة عند اختيارها من الشريط العلوي. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [605],
+        en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [601],
+        en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
+        ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
         on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",

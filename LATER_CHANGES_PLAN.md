@@ -5453,6 +5453,230 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.72 The period performance is over, and Reset points gone (Under way, #601 built on 24 December)
+
+Asked for by the owner on a call on 24 December. Nobody uses Reset points,
+which was for the points before ratings (§7.38), when a company started them
+again at the end of a month or a year. Picking the period does that without
+losing anything. The mockup, approved the same day:
+https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
+
+**Decided:**
+
+- Three screens have the period: Home's top performers, the Employees page,
+  which is the leaderboard, and a person's Performance card.
+- The choices, in the owner's order: Custom period, Last month, This month,
+  Last year, This year, and All time last. Home has all but Custom period.
+- Every screen opens on This month. All time says how someone has done since
+  they started.
+- Fewer than 3 rated in the period: after the ranked, with no place.
+- The period picked on one screen goes along to the next.
+- The Employees page opens by performance, best first, for whoever may see it.
+- Its filters are one tidy bar, the period beside the search.
+
+**In two PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | The period on the three screens | None | Built, #601 |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Not started |
+
+**Built (PR 1):**
+
+- `lib/appraisal-period.ts` has the periods and turns one into days on the
+  company's own calendar. The score is worked out as before, over them.
+- **Someone's place** is among everyone at work whose performance the viewer
+  sees, as Home's are, so searching or filtering doesn't change it, and the
+  viewer's own place is counted though they aren't on the list. Someone
+  suspended keeps their score and has no place.
+- **A Team Leader's places** are their team's. Where the company shares its
+  top three with everyone, Home's are the company's, so the two can differ.
+- **Home's card stays** when nobody is ranked in the period, and says so.
+  Who has the card hasn't changed.
+- **A person's card** asks for itself, `GET /api/users/[id]/appraisal`, so
+  picking another period loads the card alone.
+- **With the appraisal off,** the Employees page keeps its Points column and
+  has no period.
+
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 built on 24 December)
+
+Asked for by the owner on a call on 24 December, and decided part by part the
+same day. An owner reads what matters in a minute, without going through the
+pages. The mockup and the plan in Arabic, approved the same day:
+https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
+
+**Decided:**
+
+- **Who gets it:** every owner of the company (`OwnerPeriod`), and its Admins
+  only while no owner is marked. No new permission: each line still follows
+  what its reader may see.
+- **When:** the weekly one on the first work day after the days off, by the
+  company's attendance policy, or Sunday to Thursday without one. The monthly
+  one on the month's first work day. Both at 05:00 UTC. A public holiday
+  moves them to the next work day.
+- **The weekly one:** what waits for the owner's own decision (reviews,
+  approvals, requests, expenses, fees, face photos, ratings), what's overdue,
+  client records expired or expiring within 30 days, and last week's top
+  three, from 2 rated works. Numbers with no names but the top three's, each
+  linking to its page already filtered. Not in it: approving the month's
+  payroll, approved task requests, client statements, attendance differences.
+- **The monthly one:** what was finished, how much of it on time, the expenses
+  approved, records that expired and weren't renewed, and the month's top
+  three, from 3 rated works, beside the month before; what waits now is one
+  line.
+- **Where:** an email with the numbers alone, and one button on Home, Company
+  reports («تقارير الشركة»), which opens them in a large dialog, Week and
+  Month, with a small line under each number, such as how long the oldest has
+  waited. Home gets no card. A red dot on the button says a report is new,
+  until that owner opens it.
+- **On a phone:** a notification with the numbers only, once for each report,
+  or one for both on the same day. It's sent by the web notifications planned
+  for all of Nizmo, a plan of its own.
+- **Off:** a switch for the company, off to start, and one for a person's
+  email.
+- **Not to be done:** an end date on an employee's contract for this, and
+  sending a report to an address outside Nizmo.
+
+**In six PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Not started |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
+| 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
+| 6 | The report's notification, after the web notifications' own base | None | Not started |
+
+**Built (PR 1):**
+
+- **Overdue** («متأخرة») is a choice in the status filter of both lists, in
+  the address as `?status=OVERDUE`, and in both lists' APIs. It isn't a status
+  of its own.
+- **What it is:** past the date that counts, the extension once there is one
+  (§7.34), and Pending or In progress. `isOverdue` and `overdueWork` in
+  `lib/deadline-extension.ts` say it once, for a row and for a query.
+- **The Obligations list** marked one handed in after its deadline passed as
+  overdue, while the obligation's own page and the Tasks list don't. It now
+  says the same as they do, so the red rows are the ones the filter finds.
+
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605, #608, #613 and #615 built on 24 December)
+
+Asked for by the owner on a call on 24 December: something about Home felt
+off. What waits for a decision and what's late were at the bottom or not on
+it, under big cards that aren't urgent. The review, the plan and the mockup in
+Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
+
+**Decided:**
+
+- **One order for every role,** what a role doesn't have closing up: one's own
+  punch today, Needs your decision, overdue work, one's own work this week,
+  client records and attendance today, top performers beside the tasks' donut,
+  leave and ratings, and the month's bonuses and deductions.
+- **Added:** expenses waiting for approval, overdue obligations, one line of
+  attendance today, and one's own punch today, for everyone but an owner.
+- **The two record expiry numbers** are one small card.
+- **Gone:** the all-time task completion number. The donut says it.
+- **The donut keeps its exact look.** Only its size may shrink a little.
+- **A Dashboard group in a role's permissions:** each section on or off, at the
+  company's, the team's or one's own reach, for any new role too. A section
+  never shows more than the role's own permissions let that person see.
+- **The built-in Admin role stays locked** but for that group.
+- **Client records start hidden** on an Employee's Home, which changes §7.45's
+  decision of 11 December. The Records page is as it was.
+
+**In four PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Built, #605 |
+| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Built, #608 |
+| 3 | One's own punch today, and attendance today | None | Built, #613 |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Built, #615, its migration not run |
+
+**Built (PR 1):**
+
+- **What waits** is counted in one place, `waitingForDecision` in
+  `lib/services/decisions.service.ts`, for Home and for the company reports
+  (§7.73). Each queue is there only for whoever decides it: task reviews no
+  longer show to whoever sees tasks without reviewing them, and don't count a
+  company-wide reviewer's own. Employee requests are every kind, the count
+  Requests has in the side bar, where only leave and name changes were counted.
+- **It's on one's own Home too,** so someone who only decides requests, or
+  expenses, sees what waits.
+- **What's overdue** is `overdueFor` in `lib/services/overdue.service.ts`: the
+  same rule and reach as each list's Overdue filter (§7.73's PR 1), so a number
+  is how many its list opens on. For a Team Leader, obligations are their
+  team's tab.
+- **Home greets by name** for everyone but the Super Admin.
+
+**Built (PR 2):**
+
+- **One page for everyone.** The overview and one's own dashboard were two
+  layouts; now each part asks whether it's about others or oneself, which is
+  what PR 4 hands to the role.
+- **My work this week** (`lib/services/my-week.service.ts`) is one's tasks and
+  obligations together, by the company's calendar and not the server's. Before,
+  a task was there from today on only, so one past its date showed nowhere, and
+  obligations were the five nearest with nothing marking the overdue.
+- **Whoever manages others** has their own overdue at the start of it, as a
+  Team Leader's own obligations aren't in their team's list.
+- **Two links, not one View all,** as tasks and obligations are two lists.
+- **Leave** is there for whoever holds Request leave, so not an Admin's.
+- **Their own bonuses and deductions** are titled as theirs, so a Team Leader
+  doesn't read them as the team's.
+- **The Super Admin's Home** follows the company picked in the top bar, where
+  only the records card did; with none picked it has no records.
+
+**Built (PR 3):**
+
+- **Before the permissions, not after,** so every section is there when the
+  Dashboard group is made, and production's roles change once.
+- **Today is read by the engine,** `liveDays` in
+  `lib/services/attendance-engine.service.ts`: the engine keeps a day the night
+  after it, so Home asks it for yesterday and today without keeping them. The
+  schedule, leave, missions, permission hours and owners count as they will in
+  the kept day. `attendanceToday` in `lib/services/attendance-today.service.ts`
+  reads it once for one's own punch and for how many came.
+- **A night shift** stays the day that's going on until a while after its end.
+- **A terminal's punches** reach Nizmo some minutes after they're made, so one's
+  own may take that long to show. A task's or the phone's show at once.
+
+**Built (PR 4):**
+
+- **Eleven permissions, `dashboard.*`,** one for each section, first in a
+  role's permissions: today's punch, needs your decision, overdue work, my work
+  this week, client records, attendance today, top performers, task status, day
+  off credit, ratings, and bonuses and deductions. The scope is the one it
+  counts at.
+- **They open nothing.** Home counts as if the person held everything no wider
+  than the scope picked (`seenAt` in `lib/permissions/home.ts`), so a section
+  shows the narrower of the two: picked for the company by a role that sees a
+  team's, it's the team's; that sees no one's, it's one's own, or not there.
+- **No role's name decides** what Home has any more. A role with none sees a
+  greeting and its buttons, and the role editor says so before saving.
+- **In the role editor,** a scope the role doesn't see as far as is greyed, with
+  what it needs and a button that adds it. Top performers for the company is
+  never greyed, as a company may show them to everyone. A new role starts with
+  the sections about oneself.
+- **Top performers for a team** are the team's even where the company shows its
+  three to everyone; a role wanting those has the section for the company.
+- **The locked Admin role** changes only here; the server refuses a save that
+  changes any other of its permissions with it.
+- **Tasks and Obligations** narrow to one's own or the team's for someone who
+  sees the company's, where a number on Home that counted those opens them.
+  Requests and Costs don't, so for a role that decides for the company with
+  Needs your decision picked for the team, those two lists open on more than
+  the number.
+- **What the roles there are get** (the migration, once, by base role): what the
+  mockup had. An Admin: everything but day off credit and ratings, for the
+  company. A Team Leader: their team's, their own pay, and client records;
+  decisions as far as the role decides. An Employee: their own, and the
+  company's top performers where they're shown. Attendance today goes to who
+  sees others' attendance, and pay for others to who sees their salaries. Where
+  a Team Leader's role doesn't see its team's performance, it has the company's
+  top performers, or one it sees today would go.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -6937,3 +7161,20 @@ No migration: the decision's column was there.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-24:** §7.72 added, and its PR 1 built (#601), at the owner's word:
+  performance over a period picked on Home, the Employees page and a person's
+  page, and the Employees page opens as the leaderboard. No migration. Its
+  PR 2, removing Reset points, is next.
+- **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
+  owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
+  filter on Tasks and Obligations. No migration.
+- **2026-12-24:** §7.74 added, and its PR 1 built (#605), at the owner's word:
+  Home in one order, what needs a decision and what's overdue first. No
+  migration.
+- **2026-12-24:** §7.74's PR 2 built (#608): one's own work on Home, for
+  employees and Team Leaders, and the Super Admin's Home. No migration.
+- **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
+  attendance today, on Home. No migration.
+- **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
+  in its permissions. Its migration gives the roles there are theirs, and waits
+  for the owner's own yes.

@@ -211,7 +211,7 @@ describe("the top bar's button for name changes alone", () => {
         expect(bootstrap).not.toContain("profileUpdateRequest.count")
     })
 
-    it("leaves the dashboard's tile for them, for whoever decides them", () => {
-        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting'")
+    it("leaves the dashboard's tile for them, with every other request, for whoever decides them", () => {
+        expect(readFileSync("lib/services/decisions.service.ts", "utf8")).toContain('href: "/dashboard/requests?tab=review&show=waiting"')
     })
 })

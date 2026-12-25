@@ -616,10 +616,14 @@ export class ExpenseService {
         throw new Error("FORBIDDEN")
     }
 
-    /** How many wait for approval in this person's Expenses tab: the count beside its name. None where it reaches none. */
-    static async waitingCount(actor: ExpenseActor, companyId?: string | null): Promise<number> {
+    /**
+     * How many wait for approval in this person's Expenses tab: the count
+     * beside its name. None where it reaches none. With `decides`, those
+     * they may approve, less what they may only delete (§7.74).
+     */
+    static async waitingCount(actor: ExpenseActor, companyId?: string | null, { decides = false }: { decides?: boolean } = {}): Promise<number> {
         try {
-            return await prisma.expense.count({ where: { ...this.reach(actor, { companyId }), status: "WAITING" } })
+            return await prisma.expense.count({ where: { ...this.reach(actor, { companyId, decides }), status: "WAITING" } })
         } catch (e) {
             if ((e as Error).message === "FORBIDDEN") return 0
             throw e

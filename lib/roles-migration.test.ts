@@ -180,6 +180,25 @@ const CLIENT_STATEMENT_PERMISSIONS = (() => {
     return { "client_statements.approve": "COMPANY", "client_statements.delete": "COMPANY" }
 })()
 
+/**
+ * And what each role's Home shows (LATER_CHANGES_PLAN.md §7.74), by what kind
+ * of person it's for. The migration works it out from what a role holds; run
+ * whole in lib/roles.db.test.ts, here for the built-in ones, its SQL checked
+ * to say so.
+ */
+function homeSections(role: string): Record<string, string> {
+    const sql = readFileSync("prisma/migrations/20270414000000_dashboard_sections/migration.sql", "utf8")
+    for (const piece of ["CASE base WHEN 'ADMIN' THEN 'COMPANY' WHEN 'TEAM_LEADER' THEN 'TEAM' ELSE 'OWN' END", "('dashboard.attendance', held ->> 'attendance.view_team')", "held ? 'records.view' AND base <> 'EMPLOYEE'", "coalesce(held ->> 'salary.view', 'OWN')"])
+        expect(sql).toContain(piece)
+    const wide = role === "ADMIN" ? "COMPANY" : role === "TEAM_LEADER" ? "TEAM" : "OWN"
+    return {
+        "dashboard.punch": "OWN", "dashboard.my_week": "OWN", "dashboard.overdue": wide, "dashboard.task_status": wide,
+        "dashboard.top_performers": role === "TEAM_LEADER" ? "TEAM" : "COMPANY", "dashboard.pay": role === "ADMIN" ? "COMPANY" : "OWN",
+        ...(role === "ADMIN" ? { "dashboard.attendance": "COMPANY" } : { "dashboard.leave": "OWN", "dashboard.ratings": "OWN" }),
+        ...(role === "EMPLOYEE" ? {} : { "dashboard.decisions": wide, "dashboard.records": "COMPANY" }),
+    }
+}
+
 function seeded(): Record<string, Record<string, string>> {
     const out: Record<string, Record<string, string>> = {}
     const rename = renamed()
@@ -232,6 +251,7 @@ function seeded(): Record<string, Record<string, string>> {
         if (CLIENT_FEE_PERMISSION && grants["client_expenses.approve"] === "COMPANY") grants["client_fees.approve"] = "COMPANY"
     }
     Object.assign(out.ADMIN, CLIENT_STATEMENT_PERMISSIONS)
+    for (const [role, grants] of Object.entries(out)) Object.assign(grants, homeSections(role))
     return out
 }
 

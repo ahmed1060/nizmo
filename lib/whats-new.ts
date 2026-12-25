@@ -11,6 +11,31 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-24",
+        en: "The dashboard starts with your punch today: when you came, when you left, and whether you were on time. A fingerprint terminal's punch can take a few minutes to show. Whoever sees other people's attendance also has how many came today, are on leave, and haven't punched yet.",
+        ar: "أصبحت لوحة التحكم تبدأ ببصمتك اليوم: وقت حضورك، ووقت انصرافك، وهل كنت في الموعد. وقد تستغرق بصمة الجهاز بضع دقائق حتى تظهر. ولمن يرى حضور الآخرين عدد من حضر اليوم، ومن في إجازة، ومن لم يسجّل بعد.",
+    },
+    {
+        on: "2026-12-24",
+        en: "The dashboard shows your own work first: what's overdue on you, then My work this week, your tasks and obligations together, nearest first. Whoever leads a team has theirs too, under the team's. Your day off credit has your latest request under it.",
+        ar: "أصبحت لوحة التحكم تعرض عملك أولاً: المتأخر عليك، ثم «عملي هذا الأسبوع» وفيه مهامك والتزاماتك معًا، الأقرب موعدًا أولاً. ولمن يقود فريقًا عمله هو أيضًا بعد عمل الفريق. وتحت رصيد إجازاتك آخر طلب لك.",
+    },
+    {
+        on: "2026-12-24",
+        en: "The dashboard has a new order. What needs your decision comes first, now with expenses waiting for approval and every kind of employee request, then overdue tasks beside overdue obligations, each with how many there are. Client records that expired or expire soon are one small line, and so are the month's bonuses and deductions.",
+        ar: "أصبحت لوحة التحكم بترتيب جديد: ما يحتاج إلى قرارك أولاً، ومعه الآن المصروفات بانتظار الاعتماد وكل أنواع طلبات الموظفين، ثم المهام المتأخرة وبجوارها الالتزامات المتأخرة مع عدد كل منها. وأصبحت سجلات العملاء المنتهية والتي تنتهي قريبًا في سطر واحد صغير، وكذلك مكافآت الشهر وخصوماته.",
+    },
+    {
+        on: "2026-12-24",
+        en: "Tasks and Obligations can be filtered by Overdue: past their deadline, or its extension, and not handed in yet. An obligation that has been handed in is no longer marked overdue in the list, as on its own page.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب «متأخرة»: ما تجاوز موعده النهائي أو موعد تمديده ولم يُسلَّم بعد. والالتزام الذي سُلِّم لم يعد يظهر متأخرًا في القائمة، كما في صفحته.",
+    },
+    {
+        on: "2026-12-24",
+        en: "Performance can now be seen for the period you pick: last month, this month, last year, this year or all time, on the dashboard, the Employees page and each employee's page. The last two also take a custom period. The Employees page opens with the best performance first, with each person's rank beside their name once 3 of their works are rated in the period.",
+        ar: "يمكن الآن عرض الأداء للفترة التي تختارها: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، في لوحة التحكم وصفحة الموظفين وصفحة كل موظف، مع إمكانية اختيار فترة مخصصة في الصفحتين الأخيرتين. وتُفتح صفحة الموظفين مرتبة حسب الأداء، الأعلى أولاً، ويظهر المركز بجوار اسم كل من لديه ٣ أعمال مُقيَّمة على الأقل في الفترة.",
+    },
+    {
         on: "2026-12-23",
         en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
         ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",

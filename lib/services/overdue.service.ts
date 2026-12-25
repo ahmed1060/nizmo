@@ -1,0 +1,57 @@
+import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
+import { grantFor, type Actor } from "@/lib/permissions/can"
+import { sessionHasModule } from "@/lib/features/require"
+import { and, assignedToReportsWhere, assignedToTeamWhere } from "@/lib/team-scope"
+import { byCountingDeadline, countingDeadline, OVERDUE, overdueWork } from "@/lib/deadline-extension"
+import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
+
+export type OverdueItem = { id: string; title: string; due: Date }
+/** How many are overdue, the longest overdue of them, and the list that holds them all. */
+export type OverdueList = { count: number; oldest: OverdueItem[]; href: string }
+
+type Viewer = Actor & { id: string; role?: string | null; companyId?: string | null; featureAccess?: unknown }
+
+/**
+ * The overdue tasks and obligations someone sees (LATER_CHANGES_PLAN.md
+ * §7.74): past the date that counts and still being worked on, as the two
+ * lists' Overdue filter finds them, and as far as each list reaches: the
+ * company's, a Team Leader's team's, or, seeing no one else's, one's own. So
+ * a number is always how many the list it opens has.
+ *
+ * Null for a kind the company's package leaves out, which isn't read.
+ * `companyId` is the company the Super Admin looks at. With `mine`, it's
+ * one's own alone, however far they see: their own dashboard's.
+ */
+export async function overdueFor(viewer: Viewer, companyId?: string | null, take = 3, now = new Date(), mine = false): Promise<{ tasks: OverdueList | null; obligations: OverdueList | null }> {
+    const company = viewer.role === "SUPER_ADMIN" ? companyId : viewer.companyId
+    if (!company) return { tasks: null, obligations: null }
+    const own = { assignees: { some: { id: viewer.id } } }
+    const select = { id: true, title: true, deadline: true, extendedTo: true } as const
+    const listed = (rows: { id: string; title: string; deadline: Date; extendedTo: Date | null }[], href: string): OverdueList => ({
+        count: rows.length, href,
+        oldest: byCountingDeadline(rows).slice(0, take).map(r => ({ id: r.id, title: r.title, due: countingDeadline(r) })),
+    })
+
+    const tasks = async () => {
+        if (!sessionHasModule({ user: viewer }, "TASKS")) return null
+        const scope = mine ? null : grantFor(viewer, "tasks.view")
+        const where: Prisma.TaskWhereInput = { companyId: company }
+        if (scope === null) and(where, own)
+        else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
+        and(where, overdueWork(now))
+        return listed(await prisma.task.findMany({ where, select }), tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine }))
+    }
+    const obligations = async () => {
+        if (!sessionHasModule({ user: viewer }, "OBLIGATIONS")) return null
+        const scope = mine ? null : grantFor(viewer, "obligations.view")
+        const where: Prisma.ObligationWhereInput = { companyId: company }
+        if (scope === null) and(where, own)
+        // The team's tab, which is their team's and not their own (§7.16).
+        else if (scope === "TEAM") and(where, assignedToReportsWhere(viewer.id))
+        and(where, overdueWork(now))
+        return listed(await prisma.obligation.findMany({ where, select }), obligationsListHref(viewer, OVERDUE, { mine }))
+    }
+    const [t, o] = await Promise.all([tasks(), obligations()])
+    return { tasks: t, obligations: o }
+}

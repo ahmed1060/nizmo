@@ -1,7 +1,7 @@
 'use client'
 
 import { NOT_RATED_YET } from '@/lib/rating'
-import { countingDeadline } from '@/lib/deadline-extension'
+import { countingDeadline, isOverdue, OVERDUE } from '@/lib/deadline-extension'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -72,10 +72,9 @@ interface TasksClientProps {
 }
 
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
-/** Statuses that a task past its deadline is overdue in. */
 const rowKey = (task: TaskRow) => task.group?.members[0]?.id ?? task.id
+/** Statuses a task is still being worked on in. */
 const OPEN = ['PENDING', 'IN_PROGRESS']
-
 
 /**
  * The Tasks list (DESIGN.md §5.4): the tasks this person sees, a table on
@@ -150,7 +149,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     }, [highlightId, highlightedRow])
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
-    const overdue = (task: TaskRow) => OPEN.includes(task.status) && countingDeadline(task).getTime() < now
+    const overdue = (task: TaskRow) => isOverdue(task, now)
     const mine = (task: TaskRow) => task.assignees.some(a => a.id === currentUserId)
     // What they're paid for a task they share with others.
     const myCost = (task: TaskRow) => {
@@ -255,7 +254,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+                                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />

@@ -450,6 +450,8 @@ const SCREENS: Record<string, Screen> = {
             // Their salary advances, what's paid back and what's left (§7.5, step 4): read where their salary is shown,
             // one's own too, as the route checks.
             "GET /api/users/[x]/salary-advances": ANYONE,
+            // Their performance over the period picked (§7.72): their own, or for whoever may see it, as the route checks.
+            "GET /api/users/[x]/appraisal": ANYONE,
             // Settling one early and moving its next installment (§7.5, step 5a, PR 454): its buttons for whoever the
             // card's route says may manage, which the service asks again.
             "POST /api/salary-advances/[x]/settle": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: ADVANCE_MANAGES },

@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs"
 const page = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")
 
 describe("the dashboard home", () => {
-    it("names itself with the page header, in all four of its views", () => {
-        expect(page.match(/<PageHeader\b/g)).toHaveLength(4)
+    it("names itself with the page header, in all three of its views", () => {
+        expect(page.match(/<PageHeader\b/g)).toHaveLength(3)
         expect(page).not.toContain("HeaderSetter")
     })
 
@@ -26,17 +26,24 @@ describe("the dashboard home", () => {
         const statuses = schema.match(/enum TaskStatus \{([^}]*)\}/)![1].split(/\s+/).filter(Boolean)
         const listed = page.match(/const TASK_STATUSES = \[([^\]]*)\]/)![1].match(/'([A-Z_]+)'/g)!.map(s => s.slice(1, -1))
         expect([...listed].sort()).toEqual([...statuses].sort())
-        // For a Team Leader, to the team's view of them (tasks/list-href.ts).
-        expect(page).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine })")
+        // For a Team Leader, to the team's view of them (lib/work-lists.ts).
+        expect(page).toContain("href: tasksListHref({ status, teamOnly, mine })")
         // As donuts, with the words and counts in their legends.
         expect(page.match(/<DonutChart\b/g)).toHaveLength(1)
         // And the day off credit as a donut too (components/DayOffCreditDonut.tsx).
         expect(page).toContain("<DayOffCreditDonut ")
     })
 
-    it("offers each review queue only to someone who can act on it, as before", () => {
-        expect(page).toMatch(/can\(viewer, 'dayoff\.approve'\) \? \[\{ label: t\('pending_day_off_requests'\)/)
-        expect(page).toMatch(/can\(viewer, 'profile_requests\.review'\) \? \[\{ label: t\('pending_profile_requests'\)/)
+    it("keeps the donut as it was, in the smaller size the owner asked for (24 December)", () => {
+        expect(page).toMatch(/<DonutChart\b[^]*?compact\n\s*\/>/)
+        const css = readFileSync("components/ui/ui.css", "utf8")
+        const compact = css.slice(css.indexOf("\n.ui-donut-compact {"), css.indexOf("/* ── Empty state (§5.5) ── */"))
+        // Its size and the room around it, never its colours, gaps, total or legend.
+        const set = [...compact.matchAll(/^\s+([a-z-]+):/gm)].map(m => m[1])
+        expect(new Set(set)).toEqual(new Set(["gap", "padding", "width", "height", "min-height"]))
+    })
+
+    it("offers adding someone only to someone who may, and each queue only to whoever decides it (lib/decisions.test.ts)", () => {
         expect(page).toContain("const mayAdd = can(viewer, 'employees.create')")
         expect(page).toMatch(/\{mayAdd && <ButtonLink href="\/dashboard\/employees\/new"/)
     })
@@ -47,7 +54,9 @@ describe("the dashboard home", () => {
         expect(page).toContain("expiryCounts.soon > 0 || expiryCounts.expired > 0")
         expect(page).toContain("href: expiryLink('soon')")
         expect(page).toContain("href: expiryLink('expired')")
-        expect(page.match(/\{recordExpiryCard\}/g)).toHaveLength(3)
+        // One line with both numbers (the owner, 24 December), not a card of two tiles.
+        expect(page).toContain("<LineCard title={t('home_client_records')}")
+        expect(page.match(/\{recordExpiryCard\}/g)).toHaveLength(1)
     })
 
     it("marks overdue tasks with the word, not only the colour", () => {
