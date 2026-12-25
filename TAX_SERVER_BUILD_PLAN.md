@@ -159,7 +159,7 @@ modify `lib/attendance/agent-handler.ts`, `lib/attendance/agent-credentials.ts`,
 - [ ] Migrations: one for the table and column, a second granting the
   permission to each company's built-in Admin role only (`"builtIn" =
   'ADMIN'`, as `20270322000000_cash_account_permissions`). `CATALOGUE_VERSION`
-  goes to 37, with the tests that pin it.
+  goes to 39, with the tests that pin it.
 - [ ] Access tests: the Super Admin always; a holder only with the switch
   on; a holder with it off gets 404; Add and New code ask for the
   authenticator code (`assertStepUp(session, "tax.manage_server")`).
