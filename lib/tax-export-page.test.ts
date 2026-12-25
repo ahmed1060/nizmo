@@ -26,19 +26,19 @@ vi.mock("@/context/LanguageContext", () => ({
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => h("div", { "data-denied": "" }) }))
 
-const PAGE = "app/(dashboard)/dashboard/tax-export/page.tsx"
+const PAGE = "components/tax/TaxExportPage.tsx"
 const LAYOUT = "app/(dashboard)/dashboard/tax-export/layout.tsx"
 const words = (locale: "en" | "ar") => (locale === "ar" ? ar : en) as Record<string, string>
 
-let Page: () => ReactElement
+let Page: (props: { fromServer: boolean }) => ReactElement
 beforeAll(async () => {
-    Page = (await import("@/app/(dashboard)/dashboard/tax-export/page")).default
+    Page = (await import("@/components/tax/TaxExportPage")).default
 }, 60_000)
 beforeEach(() => {
     state.locale = "en"
     state.perms = new Set(["tax.manage"])
 })
-const render = () => renderToStaticMarkup(h(Page))
+const render = (fromServer = false) => renderToStaticMarkup(h(Page, { fromServer }))
 /** A card by its title, up to the next card. */
 const card = (html: string, title: string) => {
     const from = html.indexOf(`<h2 class="ui-card-title">${title}</h2>`)
@@ -64,6 +64,14 @@ describe("The tax portal's export button's page: who has it", () => {
         const refused = render()
         expect(refused).toContain("data-denied")
         expect(refused).not.toContain("ui-page-title")
+    })
+
+    it("says the office server sends the figures where it does, with no button to drag", () => {
+        const html = render(true)
+        expect(html).toContain("The office server sends the figures")
+        expect(html).not.toContain("ui-btn-bookmark")
+        state.locale = "ar"
+        expect(render(true)).toContain("خادم المكتب يرسل الأرقام")
     })
 
     it("is decided on its first paint: the page is the button itself, so nobody without the permission has it for a moment", () => {

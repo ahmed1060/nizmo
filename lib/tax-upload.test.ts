@@ -97,7 +97,7 @@ describe("the save (§4.1)", () => {
         const lock = save().indexOf("FOR UPDATE")
         expect(lock).toBeGreaterThan(-1)
         expect(save().indexOf("tx.clientTaxPosition.findUnique")).toBeGreaterThan(lock)
-        expect(save().indexOf("tx.taxClaim.findMany")).toBeGreaterThan(lock)
+        expect(save().indexOf("replaceClaims(tx, client, upload.claims)")).toBeGreaterThan(lock)
         expect(save().indexOf('throw new Error("CLIENT_ARCHIVED")')).toBeGreaterThan(lock)
     })
 

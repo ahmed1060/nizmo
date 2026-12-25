@@ -315,6 +315,9 @@ model Company {
   /// server up, or the Super Admin alone does: the Super Admin's switch, off
   /// to start (TAX_SERVER_PLAN.md).
   taxServerSetupByCompany Boolean               @default(false)
+  /// Where every client's tax claims come from: a file staff upload, or what
+  /// the office's tax server sends (TAX_SERVER_PLAN.md). One at a time.
+  taxClaimsSource      TaxClaimsSource           @default(BOOKMARK)
   /// Cost names only from the saved list (CLIENTS_PLAN.md §6.9): while on, a
   /// cost added to a task is named from the company's saved cost names, so a
   /// client statement by cost name adds it up under the same name. Off until
@@ -424,6 +427,8 @@ model Company {
   /// (keys from lib/company-settings-tabs.ts), to whoever holds settings.view.
   adminSettingsEnabled Boolean                   @default(false)
   adminSettingsTabs    String[]                  @default([])
+  taxServerClients TaxServerClient[]
+  clientTaxSections ClientTaxSection[]
   /// The role a new account starts on (ROLES_PLAN.md §6.4). Null means the
   /// company's built-in Employee role — every company has one, so nobody is
   /// ever created without a role, even while a request for another waits.
@@ -1610,6 +1615,7 @@ model Client {
   taxPosition    ClientTaxPosition?
   /// Its people who sign in to the client portal (CLIENT_PORTAL_PLAN.md §5).
   accounts       ClientAccount[]
+  taxSections ClientTaxSection[]
   /// Its responsible accountant (CLIENT_PORTAL_PLAN.md §7, step 9b): one of
   /// its company's people, whom its people write to on WhatsApp. Kept when
   /// their contract ends, and no one's when they're deleted outright.
@@ -3157,6 +3163,14 @@ model AttendanceAgent {
   @@index([companyId])
 }
 
+/// Where a company's clients' tax claims come from (TAX_SERVER_PLAN.md).
+enum TaxClaimsSource {
+  /// The tax portal's file, made by the bookmark and uploaded by staff.
+  BOOKMARK
+  /// The office's tax server, every day.
+  OFFICE_SERVER
+}
+
 /// The office's tax server (TAX_SERVER_PLAN.md): Nizmo's program on a computer
 /// in the office that reads clients' tax portal accounts and sends what it
 /// finds. Paired as a Local Sync Agent is; only hashes of its code and token
@@ -3190,6 +3204,51 @@ model TaxServer {
   revokedById   String?
   company       Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([companyId])
+}
+
+/// What of a client the office's tax server reads on the tax portal.
+enum TaxSection {
+  CLAIMS
+  LETTERS
+  ALERTS
+  BELL
+}
+
+/// A taxpayer the office's tax server sends (TAX_SERVER_PLAN.md), whether or
+/// not a client here has the number: found by it, never by an id, so a client
+/// matched later is this one's.
+model TaxServerClient {
+  companyId         String
+  /// Its digits without zeros at the start (lib/tax-number.ts).
+  taxNumberKey      String
+  taxNumber         String
+  /// Its name on the tax portal.
+  name              String
+  lastRunId         String
+  lastSentAt        DateTime
+  /// What the last run didn't finish (lib/tax-server/received.ts): empty once a run does.
+  problems          Json      @default("[]")
+  /// Since when the tax portal has refused its password, until it accepts one.
+  passwordRefusedAt DateTime?
+  /// When it was told that no client has the number: once.
+  notMatchedToldAt  DateTime?
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, taxNumberKey])
+}
+
+/// The day a client's section was last read whole. None: it never was, so its
+/// first arrival is quiet.
+model ClientTaxSection {
+  clientId  String
+  kind      TaxSection
+  companyId String
+  readOn    DateTime   @db.Date
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, kind])
   @@index([companyId])
 }
 
@@ -3930,6 +3989,9 @@ model ClientTaxPosition {
   uploadedById   String?
   uploadedByName String?
   uploadedAt     DateTime @default(now())
+  /// Sent by the office's tax server, not uploaded (TAX_SERVER_PLAN.md):
+  /// uploadedAt is when it sent them, and no one uploaded them.
+  fromServer     Boolean  @default(false)
   /// The company the last file that named one was for, as the file wrote
   /// it: the next file's is matched to it, so one client's file isn't
   /// saved for another (§4.1).

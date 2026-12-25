@@ -4,10 +4,11 @@ import { Fragment } from 'react'
 import useSWR from 'swr'
 import { CalendarBlankIcon, CalendarCheckIcon, CoinsIcon, FileArrowDownIcon, HourglassIcon, ReceiptIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, ButtonExternal, DataList, EmptyState, ListCard, Pager, pageInRange, Section, StatusBadge, TotalTiles, type Column } from '@/components/ui'
+import { Button, ButtonExternal, DataList, EmptyState, ListCard, Pager, pageInRange, ProblemNote, Section, StatusBadge, TotalTiles, type Column } from '@/components/ui'
 import { formatDay } from '@/components/records/types'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { countOf } from '@/lib/plural'
+import { useWhen } from '@/lib/useWhen'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useAddressPage } from '@/components/filters/useAddressState'
 import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
@@ -23,7 +24,9 @@ import ResponsibleAccountant from './ResponsibleAccountant'
  * the Tax Authority's portal, the longest overdue first, 5 to a page, so the client's other sections stay in
  * reach.
  *
- * The claims come only from the portal's file (§4.2). Whoever may update
+ * The claims come from the portal's file, or from the office's tax server
+ * where the company chose it, which leaves nothing to upload
+ * (TAX_SERVER_PLAN.md). Whoever may update
  * tax positions uploads it from the section's heading (§4.1), before the
  * first file too; an archived client's figures stay as they were. With the
  * upload comes How to get the portal's file (§10, step 4c, PR 320), at the
@@ -45,6 +48,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     editsProfile?: (person: { id: string; role: string }) => boolean
 }) {
     const { t, locale } = useLanguage()
+    const when = useWhen()
     const [page, setPage] = useAddressPage('tax.page')
     const url = taxClaimsUrl(clientId, page)
     // The claims on screen stay up while the next page loads, so what's read says which address and which client
@@ -76,15 +80,23 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     }
 
     const { position, totals, claims, total } = body
-    // Saved, the section reads itself again.
-    const upload = manages && !body.client.archived ? <TaxUpload clientId={clientId} onSaved={() => { void mutate() }} /> : undefined
+    const fromServer = body.source === 'OFFICE_SERVER'
+    // Saved, the section reads itself again. No file where the office's server sends the claims.
+    const upload = manages && !body.client.archived && !fromServer ? <TaxUpload clientId={clientId} onSaved={() => { void mutate() }} /> : undefined
     // How to get the portal's file, for whoever has the upload: after the line that names the file, not on the
     // heading, which the upload's button fills on a phone.
     const how = upload ? <> <TaxExportLink /></> : null
+    // The portal refused the client's password, so its figures stand still: over them, until it accepts one.
+    const refused = body.passwordRefusedAt && (
+        <ProblemNote title={t('tax_password_refused_title')}>
+            {t(position ? 'tax_password_refused_body' : 'tax_password_refused_no_figures').replace('{when}', when(body.passwordRefusedAt)).replace('{date}', position ? day(position.asOf) : '')}
+        </ProblemNote>
+    )
     if (!position) {
         return (
             <Section title={t('tax_position')} action={upload}>
-                <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t('tax_position_none_detail')}{how}</>} /></div>
+                {refused}
+                <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t(fromServer && !body.client.archived ? 'tax_position_none_server' : 'tax_position_none_detail')}{how}</>} /></div>
                 <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
             </Section>
         )
@@ -95,7 +107,9 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     const age = body.client.archived ? null : figuresAge(position.asOf, body.today)
     const old = age !== null && <> <StatusBadge tone="waiting">{t('tax_not_updated').replace('{days}', countOf(t, locale, age, 'days'))}</StatusBadge></>
     // Who uploaded it is a name: kept apart from the words around it, whichever way they read.
-    const [before, after = ''] = t(position.uploadedBy ? 'tax_figures_from_by' : 'tax_figures_from')
+    const sentToday = position.sentAt && position.uploadedOn === body.today
+    const [before, after = ''] = t(position.sentAt ? (sentToday ? 'tax_figures_sent_today' : 'tax_figures_sent_on') : position.uploadedBy ? 'tax_figures_from_by' : 'tax_figures_from')
+        .replace('{time}', position.sentAt ? new Date(position.sentAt).toLocaleTimeString(intl, { hour: 'numeric', minute: '2-digit', hour12: true }) : '')
         .replace('{date}', day(position.asOf)).replace('{day}', day(position.uploadedOn)).split('{name}')
 
     const late = (c: TaxClaimRow) => countOf(t, locale, c.daysLate, 'days')
@@ -136,6 +150,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     return (
         <Section title={t('tax_position')} action={actions}>
             <p className="ui-hint">{before}{position.uploadedBy && <bdi>{position.uploadedBy}</bdi>}{after}{old}{how}</p>
+            {refused}
             <TotalTiles items={[
                 { label: t('tax_owed'), value: money(totals.remaining) },
                 { label: t('tax_open_claims'), value: count(totals.open) },

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-25",
+        en: "Clients' tax claims can come from a program on the office's server, instead of a file uploaded by hand. A client's page says when they were sent, and warns in red when the tax portal refuses that client's password. Whoever may update tax positions can match a client the server sent to the client here with one press.",
+        ar: "يمكن أن تصل المطالبات الضريبية للعملاء من برنامج على خادم المكتب، بدلًا من ملف يُرفع يدويًا. وتوضح صفحة العميل موعد إرسالها، ويظهر تنبيه أحمر إذا رفضت بوابة الضرائب كلمة مرور هذا العميل. ولمن يمكنه تحديث المواقف الضريبية مطابقة العميل الذي أرسله الخادم مع العميل هنا بضغطة واحدة.",
+    },
+    {
+        on: "2026-12-25",
         en: "A client can have a tax number. It's optional, it's in the form that adds or edits a client and on the client's page, and no two of your clients can have the same one.",
         ar: "يمكن إضافة رقم التسجيل الضريبي للعميل. الرقم اختياري، ويظهر في نموذج إضافة العميل وتعديله وفي صفحته، ولا يمكن أن يتكرر الرقم نفسه لدى عميلين.",
     },

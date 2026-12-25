@@ -28,6 +28,7 @@ import ReimbursementMethodsCard from '@/components/expenses/ReimbursementMethods
 import type { PayBackWay } from '@/lib/expenses'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
+import TaxSourceCard from '@/components/tax-server/TaxSourceCard'
 import TaxServerCard from '@/components/tax-server/TaxServerCard'
 import TaxServerSetupCard from '@/components/tax-server/TaxServerSetupCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
@@ -328,6 +329,7 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                     tax server (TAX_SERVER_PLAN.md), for whoever sets it up,
                     under the Super Admin's switch that lets the company. */}
                 {tab === 'client_portal' && <>
+                    {showMessages && <TaxSourceCard companyId={companyId} superAdmin={superAdmin} />}
                     {superAdmin && <TaxServerSetupCard companyId={companyId} on={company.taxServerSetupByCompany === true} onSaved={onSaved} />}
                     {showServer && <TaxServerCard companyId={companyId} superAdmin={superAdmin} />}
                     {showMessages && <>

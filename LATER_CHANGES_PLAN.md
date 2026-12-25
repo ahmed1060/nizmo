@@ -5677,7 +5677,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   a Team Leader's role doesn't see its team's performance, it has the company's
   top performers, or one it sees today would go.
 
-### 7.75 The office's tax server (Under way, PR 1 built on 25 December)
+### 7.75 The office's tax server (Under way, PRs 1 and 2 built on 25 December)
 
 Clients' claims come into Nizmo by themselves from the Tax Authority's portal,
 then the portal's letters, alerts and bell notifications. What was decided is in
@@ -5694,6 +5694,21 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - Three migrations, `20270415000000_client_tax_number`,
   `20270416000000_tax_server` and `20270416000001_tax_server_permission`: they
   only add, and wait for the owner's own yes.
+- **PR 2, the claims:** the Client portal tab has Where tax claims come from:
+  Bookmark, as every company starts, or Office server. With Office server no
+  file is uploaded, and with Bookmark nothing the server sends is taken;
+  changing it keeps everything. What the server sends for a client is checked
+  as a file is and replaces its claims in one go, and a section that isn't
+  right keeps the figures already there. A client's first figures arrive
+  quietly. A number no client has is on Clients not matched, told once to
+  whoever may update tax positions. Last run's problems says, for each client
+  not finished, what happened and what to do. A password the portal refuses is
+  a red notification and an alert on the client's page, for staff only, until
+  the portal accepts it; so is a server not heard from for 3 days.
+- Its migrations, `20270417000000_tax_claims_source`,
+  `20270417000001_tax_figures_from_server` and
+  `20270417000002_tax_server_clients`: they only add, and wait for the owner's
+  own yes.
 
 ## Not here
 
@@ -7199,3 +7214,6 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-25:** §7.75's PR 1 built on #615: a client's tax number, and the
   office's tax server added and connected on the Client portal tab. Its three
   migrations only add, and wait for the owner's own yes.
+- **2026-12-25:** §7.75's PR 2 built on #623: claims come from the office's tax
+  server where a company chooses it, with the clients not matched, the last
+  run's problems and an alert when the tax portal refuses a password.

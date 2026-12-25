@@ -3860,6 +3860,47 @@ tbody + tbody .ui-doc-group-row th {
   }
 }
 
+/* What's wrong with what a section shows, over it (TAX_SERVER_PLAN.md): all
+   of it in the problem's colours, as it's what to see first. */
+.ui-problem-note {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--problem-text);
+  border-radius: var(--radius-panel);
+  background: var(--status-problem-bg);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.ui-problem-note > svg {
+  flex-shrink: 0;
+  color: var(--problem-text);
+}
+.ui-problem-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ui-problem-note .ui-problem-note-title {
+  font-weight: 600;
+  color: var(--problem-text);
+}
+
+/* What a card's rows add up to, under them (the Tax server card). */
+.ui-rows + .ui-tiles {
+  margin-block-start: var(--space-4);
+}
+
+/* A list whose rows each have a searchable select (Clients not matched):
+   its list of options opens past the table, not cut off inside it. */
+.ui-list-open .ui-list,
+.ui-list-open .ui-table-scroll {
+  overflow: visible;
+}
+.ui-list-open .ui-searchselect {
+  min-inline-size: 220px;
+}
+
 /* Connection status (§5.5), as the approved mockup draws it: a badge in the
    top bar's end side, so it never covers a page's own buttons. Light red
    with a crossed-out Wi-Fi icon while offline, green with a Wi-Fi icon for
@@ -5501,6 +5542,15 @@ a.ui-row:focus-visible {
   line-height: var(--leading-sm);
   font-weight: 400;
   color: var(--muted);
+}
+/* A tile with a button: on its value's line, at the end side. */
+.ui-tiles dd.ui-tile-action {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-end: var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 /* A tile that links to what it counts: the label is the link, and its
    target covers the whole tile. */

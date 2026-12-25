@@ -35,8 +35,15 @@ export type TaxPosition = {
     client: { id: string; name: string; archived: boolean }
     /** Today where the company is, which late is counted to. */
     today: string
-    /** Null until the portal's file is uploaded for the client. Its days are the company's. */
-    position: { asOf: string; uploadedOn: string; uploadedBy: string | null } | null
+    /** Where the company's claims come from: a file staff upload, or the office's tax server (TAX_SERVER_PLAN.md). */
+    source: "BOOKMARK" | "OFFICE_SERVER"
+    /** Since when the tax portal has refused the client's password, until it accepts one. Null otherwise. For staff alone. */
+    passwordRefusedAt: string | null
+    /**
+     * Null until the client's figures first come. Its days are the company's.
+     * `sentAt` is the moment the office's tax server sent them, null for a file's.
+     */
+    position: { asOf: string; uploadedOn: string; uploadedBy: string | null; sentAt: string | null } | null
     /** Of all the client's claims, whichever page is asked for. */
     totals: { original: number; paid: number; remaining: number; open: number; late: number }
     claims: TaxClaimRow[]

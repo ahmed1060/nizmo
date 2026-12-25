@@ -44,6 +44,9 @@ export const ROUTE_TITLE_KEYS: ReadonlyArray<readonly [string, string]> = [
     ["/dashboard/maintenance", "maintenance_mode_header"],
     // How to set up a fingerprint terminal (PR 356).
     ["/dashboard/settings/terminal-guide", "att_guide_button"],
+    // What the office's tax server left to do (TAX_SERVER_PLAN.md).
+    ["/dashboard/settings/tax-server-problems", "tax_run_title"],
+    ["/dashboard/clients/not-matched", "tax_match_title"],
     ["/dashboard", "dashboard"],
 ] as const
 

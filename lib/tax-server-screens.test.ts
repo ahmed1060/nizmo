@@ -98,3 +98,71 @@ describe("the Client portal tab", () => {
         expect(await tab(person("client_messages.manage"), true)).toEqual({ switch: false, server: false, messages: true })
     })
 })
+
+describe("the last run on the card", () => {
+    const run = { updated: 43, unfinished: 4, notMatched: 1 }
+    it("counts its clients, and goes to what wasn't finished", async () => {
+        const html = await card(having(server({ health: "PROBLEMS", run })))
+        expect(text(html)).toContain("Last sent today at 7:12 am. 4 clients weren't finished, and keep their earlier figures.")
+        expect(text(html)).toContain("Clients updated 43 Clients not finished 4 Not matched 1")
+        expect(html).toContain('href="/dashboard/settings/tax-server-problems"')
+        // Setting the server up doesn't give updating tax positions.
+        expect(html).not.toContain("not-matched")
+    })
+    it("offers to match only whoever may update tax positions", async () => {
+        state.user = person("tax.manage_server", "tax.manage")
+        expect(await card(having(server({ health: "PROBLEMS", run })))).toContain('href="/dashboard/clients/not-matched"')
+        expect(await card(having(server({ run: { ...run, notMatched: 0 } })))).not.toContain("not-matched")
+    })
+})
+
+describe("the last run's problems", () => {
+    const page = async (data: unknown, locale: "en" | "ar" = "en") => {
+        state.locale = locale
+        state.swr = { "/api/company-messages/server/problems": data }
+        const { default: RunProblemsPage } = await import("@/components/tax-server/RunProblemsPage")
+        return renderToStaticMarkup(h(RunProblemsPage))
+    }
+    const client = (problems: unknown[], over = {}) => ({ id: "k1", name: "Delta", nameAr: "الدلتا", taxNumber: "100-200", problems, asOf: "2026-12-22", ...over })
+    const ran = (unfinished: unknown[]) => ({ data: { data: { run: { lastRunAt: new Date("2026-12-23T07:12:00").toISOString(), updated: 1, unfinished } } } })
+
+    it("says what happened to each client and what to do, one line for the sections it was the same in", async () => {
+        const html = text(await page(ran([client([{ section: "LETTERS", code: "NO_ANSWER" }, { section: "BELL", code: "NO_ANSWER" }, { section: "CLAIMS", code: "CLAIM_AMOUNTS", claim: "0012" }])])))
+        expect(html).toContain("The last run was yesterday at 7:12 am. 1 client was updated, and 1 wasn't finished.")
+        expect(html).toContain("Letters Bell notifications The tax portal didn't answer. Nothing. The agent tries again at the next run. 22 Dec 2026")
+        expect(html).toContain("Claims Claim no. 0012 's amounts don't add up. Check the claim on the portal.")
+    })
+    it("reads in Arabic, with a client's number as it's typed", async () => {
+        const html = await page(ran([client([{ section: "ALL", code: "PASSWORD_REFUSED" }], { asOf: null })]), "ar")
+        expect(text(html)).toContain("آخر تشغيل أمس ٧:١٢ ص. وصلت بيانات عميل واحد، ولم تكتمل بيانات عميل واحد.")
+        expect(text(html)).toContain("كل الأقسام رفضت بوابة الضرائب كلمة المرور.")
+        expect(html).toContain('<bdi dir="ltr" class="ui-num">100-200</bdi>')
+    })
+    it("says so when there's nothing, before a first run, and when it's refused", async () => {
+        expect(text(await page(ran([])))).toContain("No problems in the last run")
+        expect(text(await page({ data: { data: { run: null } } }))).toContain("No run has finished yet")
+        expect(text(await page({ error: { status: 404 } }))).not.toContain("Last run's problems")
+    })
+})
+
+describe("the clients not matched", () => {
+    const page = async (companyId: string | null, data: unknown) => {
+        state.swr = { [`/api/tax-server-clients${companyId ? `?companyId=${companyId}` : ""}`]: data }
+        const { default: NotMatchedPage } = await import("@/components/tax-server/NotMatchedPage")
+        return renderToStaticMarkup(h(NotMatchedPage, { companyId }))
+    }
+    const sent = { data: { data: { sent: [{ taxNumber: "0999", name: "Nile on the portal", lastSentAt: NOW.toISOString() }], clients: [{ id: "k2", name: "Nile", nameAr: null }] } } }
+    it("lists each with a client to pick, and goes back where the viewer may go", async () => {
+        state.user = person("tax.manage")
+        const html = await page(null, sent)
+        expect(text(html)).toContain("Nile on the portal 0999 Client here for Nile on the portal Pick the client")
+        expect(html).toContain('href="/dashboard/clients"')
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Match: Nile on the portal"|<button[^>]*aria-label="Match: Nile on the portal"[^>]*disabled=""/)
+    })
+    it("is refused without the permission, and to the Super Admin without a company", async () => {
+        expect(text(await page(null, sent))).not.toContain("Nile")
+        state.user = { id: "s1", role: "SUPER_ADMIN" }
+        expect(text(await page(null, sent))).not.toContain("Nile")
+        expect(text(await page("c1", sent))).toContain("Nile on the portal")
+    })
+})

@@ -1298,6 +1298,13 @@ These are built once, in the building-blocks PR, and every page uses them
     inside and more to a row, up to 3 of them no wider than they need. On
     phones two to a line, 52px tall, each label beside its count, and an
     odd last one across.
+  - A tile may have one small button for what it counts, on its value's
+    line at the end side, such as Match on the tax server's Not matched.
+- **Problem note:** what's wrong with what a section shows, over it, such as
+  the tax portal refusing a client's password over its tax position. In
+  `--status-problem-bg` with a `--problem-text` border and icon, its title in
+  weight 600, then what it means for what's below. Read out at once, and it
+  can't be closed: it goes when what it says is over.
 - **Line card:** a card of one line, for a few short facts that don't need
   tiles, such as Home's client records, expired and expiring soon, or the
   month's bonuses and deductions. Its title is in `--text-md`, weight 500,
@@ -5296,3 +5303,4 @@ changed:
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
 - **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
 - **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.
+- **2026-12-25:** The problem note, and a total tile's own button (§5.5), for the office's tax server (`TAX_SERVER_PLAN.md`), as the approved mockups draw them.

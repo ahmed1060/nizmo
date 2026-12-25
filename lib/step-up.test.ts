@@ -74,6 +74,8 @@ describe("every high-risk action asks", () => {
         "app/api/cash-advances/[userId]/purposes/route.ts": "cash_advances.give for the tasks and clients Give advance offers",
         // Who is told of a silent agent or terminal (ATTENDANCE_PLAN.md §17.10).
         "lib/services/attendance-terminal-alerts.ts": "attendance.manage_terminals for who is told of a silent agent or terminal",
+        // Who is told of a silent tax server, and of a password the tax portal refused (TAX_SERVER_PLAN.md).
+        "lib/services/tax-server-alerts.ts": "tax.manage_server for who is told; nothing is granted",
         // Same checks as the routes that call it, after the route asked; listing a client's people changes nothing.
         "lib/services/client-account.service.ts": "called by POST /api/client-accounts and POST /api/client-accounts/[id]/invitation, which ask",
         // Whether the Clients list says how many of a client's people go with it (CLIENT_PORTAL_PLAN.md §3.6, PR 329).

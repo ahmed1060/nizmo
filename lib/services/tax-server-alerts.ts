@@ -1,0 +1,149 @@
+import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
+import { calendarDateStr } from "@/lib/time"
+import { noticeRow } from "@/lib/notice-row"
+import type { NoticeText } from "@/lib/notice"
+import { holdersOf } from "@/lib/permissions/holders"
+import { ENDED_STATUSES } from "@/lib/client-accountant"
+import { clientPortalTabHref } from "@/lib/client-message-pages"
+import { hasModule, resolveBundles } from "@/lib/features/bundles"
+import { SILENT_AFTER_DAYS } from "@/lib/tax-server/health"
+
+/**
+ * What a person has to act on (TAX_SERVER_PLAN.md): the office's tax server
+ * not heard from for days, and a client's password the tax portal refused.
+ * Each is a CRITICAL notification, red at the top of the bell until what
+ * it's about is over, and then gone by itself, as a silent fingerprint
+ * terminal's is (attendance-terminal-alerts.ts). One is raised once: a later
+ * check reaches only whoever should be told by then and hasn't been.
+ */
+
+export const TAX_SERVER_ALERT = "TAX_SERVER"
+export const TAX_PASSWORD_ALERT = "TAX_PASSWORD"
+export const TAX_NOT_MATCHED = "TAX_NOT_MATCHED"
+
+type Tx = Prisma.TransactionClient
+type Recipients = { userIds: string[]; superAdminIds?: string[] }
+
+const AT_WORK = { status: { in: ["ACTIVE", "OFFLINE"] } } satisfies Prisma.UserWhereInput
+
+/** The company's people at work who hold a permission. */
+const holders = async (tx: Tx, companyId: string, permission: "tax.manage" | "tax.manage_server") =>
+    (await tx.user.findMany({ where: { companyId, ...AT_WORK, ...holdersOf(permission) }, select: { id: true } })).map(person => person.id)
+
+/** Raises it for whoever hasn't it already. Whatever it's about is held by the caller, so two at once raise it once. */
+async function raise(tx: Tx, type: string, relatedId: string, text: NoticeText, to: Recipients) {
+    const told = await tx.notification.findMany({ where: { type, relatedId, read: false }, select: { userId: true, superAdminId: true } })
+    const [users, admins] = [new Set(told.map(n => n.userId)), new Set(told.map(n => n.superAdminId))]
+    const base = { type, priority: "CRITICAL" as const, ...noticeRow(text), relatedId }
+    const data: Prisma.NotificationCreateManyInput[] = [
+        ...[...new Set(to.userIds)].filter(id => !users.has(id)).map(userId => ({ ...base, userId })),
+        ...(to.superAdminIds ?? []).filter(id => !admins.has(id)).map(superAdminId => ({ ...base, superAdminId })),
+    ]
+    if (data.length) await tx.notification.createMany({ data })
+}
+
+const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
+    tx.notification.updateMany({ where: { type, priority: "CRITICAL", read: false, relatedId }, data: { read: true } })
+
+const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
+
+export class TaxServerAlerts {
+    // --- a refused password ----------------------------------------------------
+
+    /**
+     * To the client's responsible accountant, or whoever may update tax
+     * positions where it has none at work; and to whoever may set the server
+     * up, who can reach it.
+     */
+    static async passwordRefused(tx: Tx, client: { id: string; name: string; companyId: string }) {
+        const { responsibleAccountant: accountant } = await tx.client.findUniqueOrThrow({
+            where: { id: client.id }, select: { responsibleAccountant: { select: { id: true, status: true } } },
+        })
+        const picked = accountant && !(ENDED_STATUSES as readonly string[]).includes(accountant.status) ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
+        const userIds = [...picked, ...await holders(tx, client.companyId, "tax.manage_server")]
+        await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), { key: "notice_tax_password_refused", params: { client: client.name } }, { userIds })
+    }
+
+    /** Taken by the portal, or no longer asked for: the client's archived, or its number changed. */
+    static async passwordOver(tx: Tx, clientIds: string[]) {
+        if (clientIds.length) await over(tx, TAX_PASSWORD_ALERT, { in: clientIds.map(clientHref) })
+    }
+
+    // --- the server ------------------------------------------------------------
+
+    /** Its silence is over: it called, it was revoked, or nothing is expected of it. */
+    static async heard(tx: Tx, serverId: string) {
+        const { count } = await tx.taxServer.updateMany({ where: { id: serverId, alertedAt: { not: null } }, data: { alertedAt: null } })
+        if (count) await over(tx, TAX_SERVER_ALERT, { endsWith: `highlight=${serverId}` })
+    }
+
+    /**
+     * The company's claims don't come from a server any more: it was revoked,
+     * or the bookmark was chosen. Nothing of what its runs said stands.
+     */
+    static async stopped(tx: Tx, companyId: string) {
+        for (const { id } of await tx.taxServer.findMany({ where: { companyId, alertedAt: { not: null } }, select: { id: true } })) await TaxServerAlerts.heard(tx, id)
+        const refused = await tx.taxServerClient.findMany({ where: { companyId, passwordRefusedAt: { not: null } }, select: { taxNumberKey: true } })
+        await tx.taxServerClient.updateMany({ where: { companyId }, data: { problems: [], passwordRefusedAt: null } })
+        const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { in: refused.map(row => row.taxNumberKey) } }, select: { id: true } })
+        await TaxServerAlerts.passwordOver(tx, clients.map(client => client.id))
+    }
+
+    /**
+     * Once a day (the records' daily job): raises what has gone silent, where
+     * the company's claims come from it, and clears what no longer is.
+     */
+    static async check(now = new Date()) {
+        const cutoff = new Date(now.getTime() - SILENT_AFTER_DAYS * 86_400_000)
+        const servers = await prisma.taxServer.findMany({
+            where: { OR: [{ alertedAt: { not: null } }, { status: "ACTIVE", lastHeardAt: { lte: cutoff } }] },
+            select: {
+                id: true, name: true, status: true, lastHeardAt: true, alertedAt: true,
+                company: {
+                    select: {
+                        id: true, name: true, timezone: true, isBanned: true, taxClaimsSource: true, taxServerSetupByCompany: true,
+                        package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
+                    },
+                },
+            },
+        })
+        let raised = 0
+        for (const { company, ...server } of servers) {
+            const expected = server.status === "ACTIVE" && !company.isBanned && company.taxClaimsSource === "OFFICE_SERVER" && hasModule(resolveBundles(company.package), "TAX_POSITION")
+            if (!expected || !server.lastHeardAt || server.lastHeardAt > cutoff) {
+                if (server.alertedAt) await prisma.$transaction(tx => TaxServerAlerts.heard(tx, server.id))
+                continue
+            }
+            const since = server.lastHeardAt
+            await prisma.$transaction(async tx => {
+                // One check at a time, and only while it's still silent.
+                const still = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "TaxServer" WHERE id = ${server.id} AND status = 'ACTIVE' AND "lastHeardAt" <= ${cutoff} FOR NO KEY UPDATE`
+                if (!still.length) return
+                await tx.taxServer.updateMany({ where: { id: server.id, alertedAt: null }, data: { alertedAt: now } })
+                const text: NoticeText = { key: "notice_tax_server_silent", params: { server: server.name, date: { date: calendarDateStr(since, company.timezone) } } }
+                // The company's own, where it sets its server up: the permission opens the tab it's on.
+                const own = company.taxServerSetupByCompany ? await holders(tx, company.id, "tax.manage_server") : []
+                const link = (superAdmin: boolean) => `${clientPortalTabHref(company.id, superAdmin)}&highlight=${server.id}`
+                if (own.length) {
+                    await raise(tx, TAX_SERVER_ALERT, link(false), text, { userIds: own })
+                } else {
+                    const [admins, users] = [await tx.superAdmin.findMany({ select: { id: true } }), await tx.user.findMany({ where: { role: "SUPER_ADMIN", status: "ACTIVE" }, select: { id: true } })]
+                    // They look after many companies: say which.
+                    await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_att_in_company", params: { company: company.name, notice: text } }, { userIds: users.map(u => u.id), superAdminIds: admins.map(a => a.id) })
+                }
+                raised += 1
+            })
+        }
+        return { silent: raised }
+    }
+
+    // --- clients not matched ---------------------------------------------------
+
+    /** Numbers no client here has, told once: one notice for all of a run's new ones, to whoever may match them. */
+    static async notMatched(tx: Tx, companyId: string, count: number) {
+        const userIds = await holders(tx, companyId, "tax.manage")
+        const row = noticeRow({ key: "notice_tax_not_matched", params: { count } })
+        if (userIds.length) await tx.notification.createMany({ data: userIds.map(userId => ({ userId, type: TAX_NOT_MATCHED, ...row, relatedId: "/dashboard/clients/not-matched" })) })
+    }
+}
