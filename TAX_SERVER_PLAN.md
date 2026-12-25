@@ -132,6 +132,12 @@ site is left out, as it asks for a captcha each time.
 - **The server went quiet:** nothing for 3 days gives whoever may set the
   server up a red notification, which goes by itself at its next run, as
   the fingerprint's does.
+- **The portal refused a client's password** (asked for by the owner,
+  2026-12-25): a red notification for that client, to its responsible
+  accountant, or to whoever may update tax positions where there's none,
+  and to whoever may set the server up. It stays at the top until the
+  portal accepts the password. The client's page shows staff the same
+  alert above the figures, with the day they're from. Clients see neither.
 
 ## 8. Who may do what
 

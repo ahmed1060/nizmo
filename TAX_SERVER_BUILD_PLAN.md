@@ -17,7 +17,7 @@ TypeScript, built with esbuild as `agent/` is, with `playwright-core` driving
 the Microsoft Edge already on Windows.
 
 **Spec:** `TAX_SERVER_PLAN.md`, and the canvas "Tax server mockups": 1 to
-16 approved 2026-12-24, 17 to 22 (setup steps, See the problems) added after.
+16 approved 2026-12-24, 17 to 25 (setup steps, See the problems, a refused password) added after.
 
 ## Global constraints
 
@@ -249,7 +249,7 @@ the translations.
 - [ ] Letters, alerts and bell are read and checked here, and stored from
   Task 12. Commit.
 
-### Task 7: the end of a run, silence, problems and Not matched (mockups 1, 3, 4, 7, 18, 20, 22)
+### Task 7: the end of a run, silence, problems and Not matched (mockups 1, 3, 4, 7, 18, 20, 22 to 25)
 
 **Files:** create `app/api/tax-server/runs/route.ts`,
 `app/api/tax-server-clients/route.ts`, `lib/services/tax-server-alerts.ts` and
@@ -280,6 +280,17 @@ its database test, `components/tax-server/NotMatchedPage.tsx`,
   a stable code (`PASSWORD_REFUSED`, `OTHER_TAXPAYER`, `SUBSCRIPTION`,
   `NO_ANSWER`), and Nizmo writes the sentence in the page's language; an
   unknown code reads as no answer. A client leaves once a run finishes it.
+- [ ] `PASSWORD_REFUSED` raises one CRITICAL notification for each client,
+  to its responsible accountant (holders of `tax.manage` where there's
+  none) and holders of `tax.manage_server`, opening the client's page.
+  Tests: the next run with the same refusal raises no second one; a run
+  where the portal accepts the password marks it read and removes the
+  page's alert, even if another section failed; so do archiving the
+  client, changing to Bookmark and revoking the server; no client account
+  gets it, and the portal's answer doesn't carry it.
+- [ ] The alert on the client's page, for staff who see its tax position:
+  when it was refused, the day the figures are from, and How to change it,
+  only for those who may open the setup steps. That link comes with Task 10.
 - [ ] The tiles, See the problems, Match, and "sent by the office server
   today at 7:12 am" on a client's page.
 - [ ] Send a made-up run with a script against the local app, then a browser
