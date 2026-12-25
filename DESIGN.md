@@ -1379,6 +1379,13 @@ These are built once, in the building-blocks PR, and every page uses them
     as a link-styled button;
   - between the tabs and the filter bar, wrapping onto more lines on a
     phone, never scrolling sideways.
+- **Filter pills:** the few kinds a short list is narrowed to, where they'd be
+  its filter bar's only choice, such as From the Tax Authority's letters,
+  alerts and notifications. On the list's heading, at the end side, and under
+  the title where they don't fit beside it. All is first; one is picked at a
+  time, in `--brand-tint` with a `--brand` border, and says it's pressed to
+  screen readers. 32px tall, 44px under a finger. No counts: that's Status
+  counts.
 - **The Owners list:** the company's owners (`LATER_CHANGES_PLAN.md`
   §7.3), on a page of its own under People in the side bar, after
   Employees, in the Employees list's look (§5.4). Its people leave the
@@ -2070,6 +2077,24 @@ These are built once, in the building-blocks PR, and every page uses them
         accountant."
     - What's beside the select, the number or the note, is read out when
       a pick changes it.
+- **From the Tax Authority, for the company's people:** a section of its own
+  under Tax position on a client's page (`TAX_SERVER_PLAN.md`), where the
+  company's claims come from the office's server, or once anything has come.
+  - One list of the portal's official letters, alerts and bell notifications,
+    the newest first, five to a page, with filter pills: All, Letters, Alerts,
+    Notifications.
+  - Each has its kind as a badge (a letter `progress`, an alert `waiting`, a
+    notification `neutral`), its subject in weight 500, and its date. Under the
+    subject: a letter's number, left to right as it's typed into the portal;
+    what an alert or a notification says, cut to two lines with Show more
+    where it's long; an alert's importance in the portal's word; and "Its file
+    isn't on the server yet" for a letter without one. The file itself never
+    comes to Nizmo.
+  - The portal's own words stay in its language, each kept to its own
+    direction.
+  - A kind the last run couldn't read has a line over the list saying so, with
+    the day what's shown is from. All three from the same day share one line.
+  - For staff only, until a line is shown to the client.
 - **Tax position statement:** a document of a client's tax position, to
   print or save as a PDF (`CLIENT_PORTAL_PLAN.md` §8), as the owner's
   mockup draws it (the Statement in the Client tax position canvas,

@@ -2,11 +2,13 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { noticeRow } from "@/lib/notice-row"
-import type { NoticeText } from "@/lib/notice"
+import type { NoticeParam, NoticeText } from "@/lib/notice"
 import { holdersOf } from "@/lib/permissions/holders"
 import { ENDED_STATUSES } from "@/lib/client-accountant"
 import { clientPortalTabHref } from "@/lib/client-message-pages"
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
+import { countParam } from "@/lib/plural"
+import { NOTICE_KINDS, type NoticeKind } from "@/lib/tax-notices"
 import { SILENT_AFTER_DAYS } from "@/lib/tax-server/health"
 
 /**
@@ -21,6 +23,7 @@ import { SILENT_AFTER_DAYS } from "@/lib/tax-server/health"
 export const TAX_SERVER_ALERT = "TAX_SERVER"
 export const TAX_PASSWORD_ALERT = "TAX_PASSWORD"
 export const TAX_NOT_MATCHED = "TAX_NOT_MATCHED"
+export const TAX_FROM_RUN = "TAX_FROM_RUN"
 
 type Tx = Prisma.TransactionClient
 type Recipients = { userIds: string[]; superAdminIds?: string[] }
@@ -45,6 +48,8 @@ async function raise(tx: Tx, type: string, relatedId: string, text: NoticeText, 
 
 const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
     tx.notification.updateMany({ where: { type, priority: "CRITICAL", read: false, relatedId }, data: { read: true } })
+
+const NEW_WORD = { LETTERS: "new_letters", ALERTS: "new_alerts", BELL: "new_bell" } as const satisfies Record<NoticeKind, string>
 
 const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
 
@@ -85,7 +90,7 @@ export class TaxServerAlerts {
     static async stopped(tx: Tx, companyId: string) {
         for (const { id } of await tx.taxServer.findMany({ where: { companyId, alertedAt: { not: null } }, select: { id: true } })) await TaxServerAlerts.heard(tx, id)
         const refused = await tx.taxServerClient.findMany({ where: { companyId, passwordRefusedAt: { not: null } }, select: { taxNumberKey: true } })
-        await tx.taxServerClient.updateMany({ where: { companyId }, data: { problems: [], passwordRefusedAt: null } })
+        await tx.taxServerClient.updateMany({ where: { companyId }, data: { problems: [], passwordRefusedAt: null, claimTold: null } })
         const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { in: refused.map(row => row.taxNumberKey) } }, select: { id: true } })
         await TaxServerAlerts.passwordOver(tx, clients.map(client => client.id))
     }
@@ -136,6 +141,31 @@ export class TaxServerAlerts {
             })
         }
         return { silent: raised }
+    }
+
+    // --- what a run brought ----------------------------------------------------
+
+    /**
+     * One notification for a client in a run (TAX_SERVER_PLAN.md §7): how many
+     * new letters, alerts and notifications came, and the claim that couldn't
+     * be read. To its responsible accountant, while they're at work and may
+     * see tax positions, or else to whoever may update them.
+     */
+    static async fromRun(tx: Tx, client: { id: string; name: string; companyId: string }, news: Partial<Record<NoticeKind, number>>, badClaim: { claim?: string } | null) {
+        const parts = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
+        if (!parts.length && !badClaim) return
+        const claim: NoticeParam = badClaim?.claim ? { key: "notice_tax_claim", params: { number: badClaim.claim } } : { key: "notice_tax_claim_no_number" }
+        const [a, b, c] = parts
+        const what: NoticeParam = c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a
+        const text: NoticeText = parts.length
+            ? badClaim
+                ? { key: "notice_tax_from_run_claim", params: { client: client.name, what, claim } }
+                : { key: "notice_tax_from_run", params: { client: client.name, what } }
+            : { key: "notice_tax_claim_unread", params: { client: client.name, claim } }
+        const accountant = await tx.user.findFirst({ where: { ...AT_WORK, ...holdersOf("tax.view"), accountantFor: { some: { id: client.id } } }, select: { id: true } })
+        const userIds = accountant ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
+        const row = noticeRow(text)
+        if (userIds.length) await tx.notification.createMany({ data: userIds.map(userId => ({ userId, type: TAX_FROM_RUN, ...row, relatedId: clientHref(client.id) })) })
     }
 
     // --- clients not matched ---------------------------------------------------

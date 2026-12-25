@@ -42,6 +42,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
     let settings: typeof import("@/lib/services/client-message-template.service")
     let clients: typeof import("@/lib/services/client.service").ClientService
     let tax: typeof import("@/lib/services/tax-claim.service")
+    let notices: typeof import("@/lib/services/tax-notice.service")
     let token = ""
     let serverId = ""
 
@@ -82,6 +83,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         settings = await import("@/lib/services/client-message-template.service")
         clients = (await import("@/lib/services/client.service")).ClientService
         tax = await import("@/lib/services/tax-claim.service")
+        notices = await import("@/lib/services/tax-notice.service")
     }, 180_000)
 
     beforeEach(async () => {
@@ -175,6 +177,118 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await entries()).toBe(1)
             await post("clients", one({ runId: "r3" }, { ok: true, items: [] }))
             expect(await entries()).toBe(2)
+        })
+    })
+
+    describe("letters, alerts and bell notifications", () => {
+        const letter = (number: string, over = {}) => ({ number, title: `Letter ${number}`, date: "2026-12-20", fileReady: true, ...over })
+        const alert = (number: string, over = {}) => ({ number, type: "Return due", importance: "High", text: "The November return is due", date: null, ...over })
+        const run = (runId: string, sections: Record<string, unknown>, over: Record<string, unknown> = {}) => post("clients", { ...one({ runId, ...over }), sections })
+        const all = (...items: unknown[]) => ({ ok: true, items })
+        const list = async (kind: any = null, as = admin, id = "k1") => notices.taxNoticesOf(as, id, kind, { page: 1, limit: 5, skip: 0 })
+        const numbers = async (kind: any = null) => (await list(kind)).notices.map(n => n.number)
+        const sentences = async () => (await db.query(`SELECT DISTINCT message, "createdAt" FROM "Notification" WHERE type = 'TAX_FROM_RUN' ORDER BY "createdAt"`)).rows.map(r => r.message)
+        const tellees = () => told("TAX_FROM_RUN")
+
+        it("are kept quietly the first time each kind comes, and told of as they're added after", async () => {
+            expect((await run("r1", { letters: all(letter("1"), letter("2")) })).body.data.sections).toEqual({ letters: "saved" })
+            expect(await sentences()).toEqual([])
+            // The letters aren't a first list any more; the alerts are.
+            await run("r2", { letters: all(letter("1"), letter("2"), letter("3"), letter("4")), alerts: all(alert("9")), bell: all() })
+            expect(await sentences()).toEqual(["From the Tax Authority for Delta: 2 new letters."])
+            await run("r3", { letters: all(letter("5")), alerts: all(alert("9"), alert("10")), bell: all({ number: "b", title: "Received", text: null, date: "2026-12-21" }) })
+            expect((await sentences())[1]).toBe("From the Tax Authority for Delta: 1 new letter, 1 new alert and 1 new notification.")
+            expect(await tellees()).toEqual(["a1", "a1", "a2", "a2"])
+            // Gone from the portal, still here. The newest day first, and those without one last.
+            expect((await list()).total).toBe(8)
+            expect((await numbers("LETTERS")).sort()).toEqual(["1", "2", "3", "4", "5"])
+            expect((await numbers())[0]).toBe("b")
+            expect(await numbers("ALERTS")).toEqual(["10", "9"])
+        })
+
+        it("are brought up to date without being told of, the same request sent again included", async () => {
+            await run("r1", { letters: all(letter("1", { fileReady: false })), alerts: all(alert("9")) })
+            expect((await list("LETTERS")).notices[0].fileReady).toBe(false)
+            await run("r2", { letters: all(letter("1")), alerts: all(alert("9", { text: "Due tomorrow" })) })
+            await run("r2", { letters: all(letter("1")), alerts: all(alert("9", { text: "Due tomorrow" })) })
+            expect((await list()).notices.map(n => [n.number, n.fileReady, n.text])).toEqual([["1", true, null], ["9", false, "Due tomorrow"]])
+            await run("r3", { letters: all(letter("1"), letter("2")) })
+            await run("r3", { letters: all(letter("1"), letter("2")) })
+            expect(await count(`SELECT count(*) FROM "Notification" WHERE type = 'TAX_FROM_RUN'`)).toBe(2)
+            // Nobody but staff sees any of it.
+            expect(await count(`SELECT count(*) FROM "TaxNotice" WHERE "visibleAt" IS NOT NULL`)).toBe(0)
+        })
+
+        it("don't stop each other: one refused or not read leaves its own as it was, and says from when", async () => {
+            const yesterday = dayOf(new Date(Date.now() - DAY))
+            await run("r1", { letters: all(letter("1")) }, { readOn: yesterday })
+            const twice = [letter("7"), letter("7", { title: "Another" })]
+            expect((await run("r2", { claims: all(CLAIM), letters: all(...twice), alerts: { ok: false, error: "NO_ANSWER" }, bell: all() })).body.data.sections)
+                .toEqual({ claims: "saved", letters: "refused", alerts: "kept", bell: "saved" })
+            expect(await numbers()).toEqual(["1"])
+            expect((await list()).stale).toEqual([{ kind: "LETTERS", readOn: yesterday }, { kind: "ALERTS", readOn: null }])
+            // An older day's list never replaces a newer one.
+            expect((await run("r3", { bell: all({ number: "b", title: "Old" }) }, { readOn: yesterday })).body.data.sections).toEqual({ bell: "kept" })
+            await settings.setTaxClaimsSource({ id: "s1", role: "SUPER_ADMIN" } as any, "c1", "BOOKMARK")
+            expect(await list()).toMatchObject({ total: 1, stale: [] })
+        })
+
+        it("are told to the accountant while they're at work and may see tax positions, or else to whoever may update them", async () => {
+            await db.query(`UPDATE "Client" SET "responsibleAccountantId" = 'a2' WHERE id = 'k1'`)
+            await run("r1", { letters: all() })
+            await run("r2", { letters: all(letter("1")) })
+            expect(await tellees()).toEqual(["a2"])
+            await db.query(`DELETE FROM "Notification"; UPDATE "Client" SET "responsibleAccountantId" = 'e1' WHERE id = 'k1'`)
+            await run("r3", { letters: all(letter("1"), letter("2")) })
+            expect(await tellees()).toEqual(["a1", "a2"])
+        })
+
+        it("say which claim couldn't be read, once until it's read, with what's new beside it", async () => {
+            const bad = all({ ...CLAIM, claimNumber: "0044", remainingAmount: 90 })
+            await run("r1", { claims: bad, letters: all() })
+            await run("r2", { claims: bad })
+            await run("r3", { claims: { ok: false, error: "NO_ANSWER" } })
+            await run("r4", { claims: bad })
+            const cannot = "Claim no. 0044 couldn't be read, so the claims shown are the last ones read. Check it on the tax portal."
+            expect(await sentences()).toEqual([`Tax claims for Delta: ${cannot}`])
+            await run("r5", { claims: all(CLAIM) })
+            await run("r6", { claims: bad, letters: all(letter("1")) })
+            expect((await sentences())[1]).toBe(`From the Tax Authority for Delta: 1 new letter. ${cannot}`)
+        })
+
+        it("go with the tax number they came for, and the next one's first list is quiet", async () => {
+            await run("r1", { letters: all(letter("1")) })
+            // The same number written another way.
+            await clients.update({ id: "k1", taxNumber: "100-200-300" } as any, { user: admin } as any)
+            expect(await numbers()).toEqual(["1"])
+            await clients.update({ id: "k1", taxNumber: "100200301" } as any, { user: admin } as any)
+            expect(await list()).toEqual({ notices: [], total: 0, stale: [] })
+            await run("r2", { letters: all(letter("80")) }, { taxNumber: "100200301" })
+            expect(await numbers()).toEqual(["80"])
+            expect(await tellees()).toEqual([])
+        })
+
+        it("are kept for no one unmatched or archived, and keep a client from being deleted at once", async () => {
+            await run("r1", { letters: all(letter("1")) }, { taxNumber: "999" })
+            await run("r1", { letters: all(letter("1")) }, { taxNumber: "777" })
+            expect(await count(`SELECT count(*) FROM "TaxNotice"`)).toBe(0)
+            await run("r1", { letters: all(letter("1")) })
+            await clients.delete("k1", { user: admin })
+            expect(await count(`SELECT count(*) FROM "Client" WHERE id = 'k1' AND "archivedAt" IS NOT NULL`)).toBe(1)
+            expect((await tax.taxPositionOf(admin, "k1", { page: 1, limit: 5, skip: 0 })).fromAuthority).toBe(true)
+        })
+
+        it("are read by whoever may see tax positions, in their own company", async () => {
+            await run("r1", { letters: all(letter("1")) })
+            await expect(list(null, employee)).rejects.toThrow("TAX_VIEW_REQUIRED")
+            await expect(list(null, withGrants({ id: "b1", role: "ADMIN", companyId: "c2", name: "Badr Two" }) as any)).rejects.toThrow("CLIENT_NOT_FOUND")
+            expect((await list(null, { id: "s1", role: "SUPER_ADMIN" } as any)).total).toBe(1)
+            // On the page where the server is to bring something, or did.
+            const shows = async (id: string) => (await tax.taxPositionOf(admin, id, { page: 1, limit: 5, skip: 0 })).fromAuthority
+            await settings.setTaxClaimsSource({ id: "s1", role: "SUPER_ADMIN" } as any, "c1", "BOOKMARK")
+            expect([await shows("k1"), await shows("k2")]).toEqual([true, false])
+            await db.query(`UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER'`)
+            expect([await shows("k2"), await shows("k3")]).toEqual([true, false])
         })
     })
 

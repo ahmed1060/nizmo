@@ -429,6 +429,7 @@ model Company {
   adminSettingsTabs    String[]                  @default([])
   taxServerClients TaxServerClient[]
   clientTaxSections ClientTaxSection[]
+  taxNotices        TaxNotice[]
   /// The role a new account starts on (ROLES_PLAN.md §6.4). Null means the
   /// company's built-in Employee role — every company has one, so nobody is
   /// ever created without a role, even while a request for another waits.
@@ -1616,6 +1617,7 @@ model Client {
   /// Its people who sign in to the client portal (CLIENT_PORTAL_PLAN.md §5).
   accounts       ClientAccount[]
   taxSections ClientTaxSection[]
+  taxNotices  TaxNotice[]
   /// Its responsible accountant (CLIENT_PORTAL_PLAN.md §7, step 9b): one of
   /// its company's people, whom its people write to on WhatsApp. Kept when
   /// their contract ends, and no one's when they're deleted outright.
@@ -3233,6 +3235,8 @@ model TaxServerClient {
   passwordRefusedAt DateTime?
   /// When it was told that no client has the number: once.
   notMatchedToldAt  DateTime?
+  /// The claim staff were told couldn't be read, until the claims are: told once.
+  claimTold         String?
   company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@id([companyId, taxNumberKey])
@@ -3249,6 +3253,39 @@ model ClientTaxSection {
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@id([clientId, kind])
+  @@index([companyId])
+}
+
+/// One of the Tax Authority's letters, alerts or bell notifications to a
+/// client, as the office's tax server sent it. One that drops off the portal
+/// stays. Another tax number is another taxpayer: the client's lines go with
+/// the old one (lib/services/tax-notice.service.ts).
+model TaxNotice {
+  id          String     @id @default(uuid())
+  companyId   String
+  clientId    String
+  /// LETTERS, ALERTS or BELL.
+  kind        TaxSection
+  /// Its number on the portal, which it's known again by.
+  number      String
+  /// An alert's is its type.
+  title       String
+  text        String?
+  /// An alert's, in the portal's word.
+  importance  String?
+  day         DateTime?  @db.Date
+  /// A letter's file is on the office's server. The file itself is never sent.
+  fileReady   Boolean    @default(false)
+  firstSeenAt DateTime
+  /// Since when the client's people see it. Null: staff only.
+  visibleAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client      Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, kind, number])
+  @@index([clientId, day])
   @@index([companyId])
 }
 

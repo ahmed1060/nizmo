@@ -5677,7 +5677,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   a Team Leader's role doesn't see its team's performance, it has the company's
   top performers, or one it sees today would go.
 
-### 7.75 The office's tax server (Under way, PRs 1 and 2 built on 25 December)
+### 7.75 The office's tax server (Under way, PRs 1 to 4 built on 25 December)
 
 Clients' claims come into Nizmo by themselves from the Tax Authority's portal,
 then the portal's letters, alerts and bell notifications. What was decided is in
@@ -5709,6 +5709,21 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   `20270417000001_tax_figures_from_server` and
   `20270417000002_tax_server_clients`: they only add, and wait for the owner's
   own yes.
+
+- **PR 3, Nizmo's tax agent:** the program for the office's server, in
+  `tax-agent/`, and its setup steps from the round "i" beside Tax server.
+- **PR 4, letters, alerts and bell notifications, for staff:** a client's page
+  has From the Tax Authority under its Tax position, one list of the three with
+  a filter, where Office server is chosen or something already came. Each line
+  is known again by its number, stays when the portal drops it, and never has
+  its file. One notification a client a run says how many are new, or which
+  claim couldn't be read, to its responsible accountant or else to whoever may
+  update tax positions; a client's first list of each kind is quiet. When a
+  client's tax number changes, the old number's lines go with it, as they're
+  another taxpayer's. Clients see none of it yet: showing and hiding come with
+  the portal's tab, in PR 5.
+- Its migration, `20270418000000_tax_notices`, only adds, and waits for the
+  owner's own yes.
 
 ## Not here
 
@@ -7229,3 +7244,7 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   Windows makes with it: Edge opens there with its sandbox on, and it has none
   of an administrator's rights. `data` and `logs` are open only to
   administrators, Windows itself and that account.
+- **2026-12-25:** §7.75's PR 4 built on #625: the Tax Authority's letters,
+  alerts and bell notifications on a client's page, for staff, with one
+  notification a client a run. Its migration only adds, and waits for the
+  owner's own yes. Clients see nothing of it until PR 5.

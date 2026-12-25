@@ -41,6 +41,8 @@ const NO_ENTRY: Record<string, string> = {
     "tax-server-receive.service:sentRow": "A number the tax server sent.",
     "tax-server-receive.service:noted": "What a run made of a client, which the next one writes over.",
     "tax-server-receive.service:finishRun": "When a run ended, and what it left.",
+    "tax-notice.service:saveNotices": "What the Tax Authority sent, each line with the day it first came.",
+    "tax-notice.service:forgetNotices": "Goes with a client's tax number, whose change is its own entry.",
     "TaxServerAlerts.heard": "Marks a tax server that called again.",
     "TaxServerAlerts.check": "Marks a silent tax server as told about.",
     "TaxServerService.authenticate": "When a tax server last called.",

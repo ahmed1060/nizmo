@@ -1,3 +1,4 @@
+import type { NoticeParam } from '@/lib/notice'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -8,7 +9,7 @@ import type { TranslationKey } from '@/lib/translations'
  * other; Arabic uses all six, and writes one and two without the digit.
  * A negative count (points can go below nothing) always shows its digits.
  */
-export type CountWord = 'days' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'task_costs' | 'run_kept' | 'run_updated' | 'run_unfinished'
+export type CountWord = 'days' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'task_costs' | 'run_kept' | 'run_updated' | 'run_unfinished' | 'new_letters' | 'new_alerts' | 'new_bell' | 'tax_notices'
 
 /** `places`: the most decimal places shown, two unless the count is kept finer, as a deduction's days are (PR 149). */
 export function countOf(t: (key: TranslationKey) => string, locale: string, n: number, word: CountWord, places = 2): string {
@@ -23,3 +24,11 @@ export function countOf(t: (key: TranslationKey) => string, locale: string, n: n
     if (n < 0 && !words.includes('{n}')) words = t(`count_${word}_other` as TranslationKey)
     return words.replace('{n}', digits)
 }
+
+/**
+ * A count inside a notification, written once and read in either language
+ * (lib/notice.ts). Arabic's forms are the finer: where it says one, English
+ * does too, and English writes the rest of its forms alike.
+ */
+export const countParam = (n: number, word: CountWord): NoticeParam =>
+    ({ key: `count_${word}_${new Intl.PluralRules('ar').select(n)}` as TranslationKey, params: { n } })
