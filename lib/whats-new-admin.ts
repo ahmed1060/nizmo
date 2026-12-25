@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-25",
+        prs: [623],
+        en: "The office's tax server can be added and connected, on a company's Client portal tab: a one-time code that works for 30 minutes, moving it to another computer, and revoking it. A company has one at a time, and its package needs the client portal. Nothing is sent yet: the program itself comes next. Your switch, The company sets up its own tax server, starts off for every company, and until it's on only you see the section. Three migrations: a client's tax number, the server's table with your switch, and the new permission Set up the tax server, given to the built-in Admin role only. It's high-risk, so adding the server and issuing a code ask for the authenticator code.",
+        ar: "أصبح من الممكن إضافة خادم الضرائب الخاص بالمكتب وتوصيله من تبويب بوابة العملاء في إعدادات الشركة: رمز يُستخدم مرة واحدة ويعمل لمدة ٣٠ دقيقة، ونقله إلى كمبيوتر آخر، وإلغاؤه. لكل شركة خادم واحد في الوقت نفسه، ويلزم أن تتضمن باقتها بوابة العملاء. ولا يُرسَل شيء بعد، فالبرنامج نفسه يأتي لاحقًا. ويبدأ مفتاح «الشركة تُعِدّ خادم الضرائب الخاص بها» متوقفًا لكل الشركات، وإلى أن يُشغَّل لا يرى القسم سوى المسؤول العام. وتُضاف ثلاثة تحديثات لقاعدة البيانات: رقم التسجيل الضريبي للعميل، وجدول الخادم مع المفتاح، وصلاحية «إعداد خادم الضرائب» الجديدة، وهي لدور المسؤول الأساسي فقط. والصلاحية عالية الخطورة، لذلك تتطلب إضافة الخادم وإصدار رمز له رمزَ تطبيق المصادقة.",
+    },
+    {
         on: "2026-12-24",
         prs: [615],
         en: "What Home shows is picked for each role: a Dashboard group in its permissions, with 11 sections, each on or off, for the company, the team or the person themselves. A section shows no more than the role's other permissions let the person see, and a scope that needs one of those is greyed, with a button that adds it. The built-in Admin role stays locked but for this group. A new role starts with the sections about oneself. Its migration gives every role and template its sections once, by its base role: client records no longer show on an Employee's Home, and a Team Leader's counts their team.",

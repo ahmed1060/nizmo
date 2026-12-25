@@ -11,6 +11,7 @@ import { TASK_COSTS_AT_ONCE_MAX } from "@/lib/task-costs"
  * the fields they're typed into do; "Nizmo" stays in Latin letters.
  */
 export const REFUSALS_AR: Record<string, string> = {
+    CLIENT_TAX_NUMBER_TAKEN: "رقم التسجيل الضريبي هذا مسجل لعميل آخر.",
     WORK_REVERT_NOT_ALLOWED: "إعادة العمل تتطلب صلاحية تشمل جميع المكلّفين به، وألّا يكون طالب الإعادة من بينهم.",
     WORK_REVERT_REASON_NEEDED: "يُرجى كتابة سبب من ٥٠٠ حرف أو أقل لإعادة العمل.",
     WORK_REVERT_STATUS: "لا يمكن إعادة العمل من حالته الحالية.",
@@ -428,6 +429,10 @@ export const REFUSALS_AR: Record<string, string> = {
     LOCATION_ARCHIVED: "هذا المكان مؤرشف. يُرجى استعادته أولًا.",
     LOCATION_NOT_ARCHIVED: "هذا المكان قيد الاستخدام؛ فلا شيء يُستعاد.",
     LOCATION_PEOPLE_NOT_IN_COMPANY: "يجب أن يعمل كل من يُختار في هذه الشركة.",
+    TAX_SERVER_EXISTS: "لدى الشركة خادم ضرائب بالفعل. يُرجى نقله إلى الكمبيوتر الآخر، أو إلغاؤه أولًا.",
+    TAX_SERVER_NAME_REQUIRED: "يُرجى تسمية الخادم، مثل المكتب الذي هو فيه.",
+    TAX_SERVER_NOT_FOUND: "خادم الضرائب غير موجود.",
+    TAX_SERVER_REVOKED: "أُلغي خادم الضرائب هذا. يُرجى إضافة خادم جديد بدلًا منه.",
     ENROLMENT_CODE_INVALID: "هذا الرمز غير صالح. ربما انتهت صلاحيته أو سبق استخدامه؛ يُرجى طلب رمز جديد.",
     SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED: "بعض هذه المهام غير موجود، أو ليس دفعها من شأنك.",
     MESSAGE_EMPTY: "لا يمكن أن تكون الرسالة فارغة.",

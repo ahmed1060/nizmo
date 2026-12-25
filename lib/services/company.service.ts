@@ -367,6 +367,8 @@ export class CompanyService {
             ...(confirmHighRisk !== undefined && { confirmHighRisk }),
             // Who sets the company's fingerprint terminals up (ATTENDANCE_PLAN.md §17.10).
             ...(terminalsSetupByCompany !== undefined && { terminalsSetupByCompany }),
+            // Who sets its tax server up (TAX_SERVER_PLAN.md).
+            ...(input.taxServerSetupByCompany !== undefined && { taxServerSetupByCompany: input.taxServerSetupByCompany }),
             // Whether its terminals may send their scans straight to Nizmo (§17.8, PR 295).
             ...(terminalsDirectAllowed !== undefined && { terminalsDirectAllowed }),
             ...(permissionLeftShown !== undefined && { permissionLeftShown }),
@@ -496,6 +498,9 @@ export class CompanyService {
         if (terminalsSetupByCompany !== undefined && terminalsSetupByCompany !== existing.terminalsSetupByCompany) {
             changes.terminalsSetupByCompany = { old: existing.terminalsSetupByCompany, new: terminalsSetupByCompany }
         }
+        if (input.taxServerSetupByCompany !== undefined && input.taxServerSetupByCompany !== existing.taxServerSetupByCompany) {
+            changes.taxServerSetupByCompany = { old: existing.taxServerSetupByCompany, new: input.taxServerSetupByCompany }
+        }
         if (terminalsDirectAllowed !== undefined && terminalsDirectAllowed !== existing.terminalsDirectAllowed) {
             changes.terminalsDirectAllowed = { old: existing.terminalsDirectAllowed, new: terminalsDirectAllowed }
         }
@@ -576,6 +581,8 @@ export class CompanyService {
                 // Whether its people set its fingerprint terminals up
                 // (ATTENDANCE_PLAN.md §17.10).
                 terminalsSetupByCompany: true,
+                // And its tax server (TAX_SERVER_PLAN.md).
+                taxServerSetupByCompany: true,
                 // A tab tied to a module exists only for a company holding it.
                 package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
             },

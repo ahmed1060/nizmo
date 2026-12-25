@@ -268,6 +268,11 @@ const CLIENT_TWO_FACTOR = "20270409000000_client_portal_two_factor"
 const AUDIT_LOG_BASE = "20270410000000_audit_log_base"
 // What each role's Home shows (LATER_CHANGES_PLAN.md §7.74).
 const DASHBOARD_SECTIONS = "20270414000000_dashboard_sections"
+/** That migration, which makes a function for its own connection: here one connection runs it more than once. */
+const dashboardSections = () => `DROP FUNCTION IF EXISTS pg_temp.home_sections(text, jsonb);\n${sql(DASHBOARD_SECTIONS)}`
+// Set up the tax server, for the built-in Admin (TAX_SERVER_PLAN.md), and the company's switch beside its table.
+const TAX_SERVER = "20270416000000_tax_server"
+const TAX_SERVER_PERMISSION = "20270416000001_tax_server_permission"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
 // See the portal as the client does (PR 571), given to every role holding
@@ -391,7 +396,11 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(RECORD_SHARING))
         await db.query(sql(CLIENT_TWO_FACTOR))
         await db.query(sql(AUDIT_LOG_BASE))
-        await db.query(sql(DASHBOARD_SECTIONS))
+        // A Team Leader sees its team's performance by then (§7.38), from the rating permissions this database gives in withLaterGrants.
+        await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) SELECT id, 'employees.view_appraisal', 'TEAM' FROM "Role" WHERE "builtIn" = 'TEAM_LEADER' ON CONFLICT DO NOTHING`)
+        await db.query(dashboardSections())
+        await db.query(sql(TAX_SERVER))
+        await db.query(sql(TAX_SERVER_PERMISSION))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -489,8 +498,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for the Admin role: client_statements.* (CLIENT_PORTAL_ROUND_2_PLAN.md §2).
             // And one for the Admin and Team Leader roles, which edit records: records.share (CLIENT_PORTAL_ROUND_2_PLAN.md §3, PR 570).
             // And one for every role: dashboard.* (LATER_CHANGES_PLAN.md §7.74).
+            // And one for the Admin role: tax.manage_server (TAX_SERVER_PLAN.md).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 29, TEAM_LEADER: 13, EMPLOYEE: 8 } as Record<string, number>
+            const version = { ADMIN: 30, TEAM_LEADER: 13, EMPLOYEE: 8 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([
@@ -1378,7 +1388,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
                 }
                 await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES ('t-h', 'Has no Home yet', 'EMPLOYEE', '[{"permission":"records.view","scope":"COMPANY"}]', now())`)
                 const was = await versions()
-                await db.query(sql(DASHBOARD_SECTIONS))
+                await db.query(dashboardSections())
                 // Decides for the company, so that far; the rest as any Team Leader's.
                 expect(await ofRole("r-h-lead")).toEqual({ punch: "OWN", decisions: "COMPANY", overdue: "TEAM", my_week: "OWN", records: "COMPANY", top_performers: "COMPANY", task_status: "TEAM", leave: "OWN", ratings: "OWN", pay: "OWN" })
                 // What it decides and sees of others', and its own; not client records, as an Employee's (the owner, 24 December).
@@ -1388,10 +1398,11 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
                 const template = async () => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't-h'`)).rows[0].grants
                 expect(homeOf(await template())).toEqual({ punch: "OWN", overdue: "OWN", my_week: "OWN", top_performers: "COMPANY", task_status: "OWN", leave: "OWN", ratings: "OWN", pay: "OWN" })
                 const now = await versions()
-                expect(Object.keys(now).filter(id => now[id] !== was[id]).sort()).toEqual(["r-h-hr", "r-h-lead"])
+                // Roles other tests here made without a Home get one too, so these alone.
+                expect(Object.keys(now).filter(id => id.startsWith("r-h-") && now[id] !== was[id]).sort()).toEqual(["r-h-hr", "r-h-lead"])
                 // Run again, it changes nothing.
                 const kept = await template()
-                await db.query(sql(DASHBOARD_SECTIONS))
+                await db.query(dashboardSections())
                 expect(await versions()).toEqual(now)
                 expect(await template()).toEqual(kept)
             } finally {

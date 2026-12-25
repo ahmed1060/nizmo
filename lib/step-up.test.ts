@@ -21,6 +21,8 @@ describe("step-up confirmation (ROLES_PLAN.md §6.15)", () => {
             // Lending a salary advance (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452), and settling one early or moving its next installment (step 5a, PR 454).
             "salary_advances.approve", "salary_advances.manage",
             "tasks.delete", "tasks.pay", "tasks.penalize",
+            // Setting the office's tax server up (TAX_SERVER_PLAN.md).
+            "tax.manage_server",
         ])
         expect(stepUpRefusal({ mfaEnabled: false }, "tasks.view", 60)).toBeNull()
     })

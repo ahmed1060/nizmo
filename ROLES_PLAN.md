@@ -282,6 +282,7 @@ them, as today.
 | | `locations.add` | Retired (#386): renamed `locations.create` (#378), as a split into one, and the grant for companies already there (#385) wrote it as `locations.create` in every role and template | — |
 | **Client portal** | `tax.view` | See a client's tax position on its page, and its tax position statement, in a company whose package has the client portal — implies `clients.view` (`CLIENT_PORTAL_PLAN.md` §8, §9) | `GET /tax-claims`; the page `/dashboard/clients/[id]/tax-statement` |
 | | `tax.manage` | Update a client's tax position by uploading the Tax Authority portal's file, which replaces its claims — implies `tax.view` (`CLIENT_PORTAL_PLAN.md` §4.1, §9) | `GET`, `POST /tax-claims/upload` |
+| | `tax.manage_server` | Set the office's tax server up: add it, issue its one-time code, move it to another computer and revoke it, where the Super Admin lets the company set its own up — high-risk (§6.15), implies `tax.view` (`TAX_SERVER_PLAN.md`) | `GET`, `POST /company-messages/server`, `DELETE /company-messages/server/[id]`, `POST /company-messages/server/[id]/code` |
 | | `client_accounts.view` | See a client's people who sign in to the client portal, on its page, and how many go with it where Delete permanently names them; implies `clients.view` (#381, split from `client_accounts.manage`, `LATER_CHANGES_PLAN.md` §2) | `GET /client-accounts` |
 | | `client_accounts.invite` | Add one of a client's people, as invited, and send their invitation again — **lets people from outside the company in**, high-risk (§6.15). Removing two-factor from a client account requires recent staff step-up even when the high-risk switches are off. Implies `client_accounts.view` (#381) | `POST /client-accounts`, `POST /client-accounts/[id]/invitation`, `DELETE /client-accounts/[id]/mfa` |
 | | `client_accounts.remove` | Remove one of a client's people, taking their sign-in away; not high-risk, as it takes access away; implies `client_accounts.view` (#381) | `DELETE /client-accounts/[id]` |
@@ -866,7 +867,8 @@ until #382, retired in #386), `payroll.approve`, `payroll.mark_paid`,
 §6.6), `cash_advances.give`, giving and settling employees' cash
 advances (`CLIENTS_PLAN.md` §7.7), `cash_accounts.manage`, setting up
 accounts, funding them, changing account access and reversing transfers
-(`LATER_CHANGES_PLAN.md` §7.48), and `attendance.manage_terminals`,
+(`LATER_CHANGES_PLAN.md` §7.48), `tax.manage_server`, setting the office's
+tax server up (`TAX_SERVER_PLAN.md`), and `attendance.manage_terminals`,
 setting up fingerprint terminals (`ATTENDANCE_PLAN.md` §17.10, round 9;
 Phase 4, part 2, built in #277, with the built-in Admin's grant for the
 companies already there in #278). One lets people from outside the
@@ -890,6 +892,13 @@ built-in Admin holds it, but it opens the Fingerprint terminals section
 only in a company whose setup switch the Super Admin has turned on. Adding
 an agent, issuing its code again and retiring a terminal ask for the code;
 seeing the section doesn't.
+
+Whatever holds the tax server's code sends clients' claims, which their
+people see, so `tax.manage_server` is marked "changes what clients see".
+The built-in Admin holds it, but it opens the Tax server section only in a
+company the Super Admin lets set its own up. Adding the server and issuing
+its code again ask for the code; revoking it, which only takes access
+away, doesn't.
 
 - **Marked in the catalogue as high-risk**, with the reason ("moves money",
   "cannot be undone"). The role editor shows the label — the "affects pay" label

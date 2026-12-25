@@ -37,6 +37,7 @@ const NO_ENTRY: Record<string, string> = {
     "attendance-ingest.service:store": "Punches as a terminal or an agent sent them, each kept as it came.",
     "app/(dashboard)/dashboard/tasks/[id]/page.tsx openAssignedTask": "A task opened by one of its people is in progress, as its status says.",
     // What a terminal, an agent or a phone says of itself as it calls.
+    "TaxServerService.authenticate": "When a tax server last called.",
     "AttendanceAgentService.authenticate": "When an agent last called, and the token it now uses.",
     "AttendanceDeviceService.heartbeat": "When an agent last called, and how it is.",
     "AttendanceIngestService.punches": "When an agent last sent punches, and how many wait on it.",

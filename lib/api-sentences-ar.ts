@@ -58,6 +58,8 @@ export const SENTENCES_AR: Record<string, string> = {
     "Admins cannot delete their own tasks": "لا يحذف المسؤولون مهامهم بأنفسهم.",
     "Admins cannot review their own tasks": "لا يراجع المسؤولون مهامهم بأنفسهم.",
     "Agent not found": "برنامج المزامنة غير موجود.",
+    "Tax server not found.": "خادم الضرائب غير موجود.",
+    "Send the pairing code.": "يُرجى إرسال رمز الاقتران.",
     "alternates must name one person for each obligation": "يجب أن تسمّي alternates شخصًا واحدًا لكل التزام.",
     "An obligation cannot be assigned outside its company": "لا يُسند الالتزام خارج شركته.",
     "Approve this month before marking it paid": "يُرجى اعتماد هذا الشهر قبل تسجيله مدفوعًا.",

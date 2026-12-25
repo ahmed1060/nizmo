@@ -17,6 +17,8 @@ import { PASSWORD_RULES_REFUSAL } from "@/lib/password-rules"
  * route nor this map answers, other than the few listed there as faults.
  */
 export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; message: string }> = {
+    // Its form names the client that has it (app/api/clients/route.ts).
+    CLIENT_TAX_NUMBER_TAKEN: { status: 409, message: "Another client has this tax number." },
     // Rating finished work (LATER_CHANGES_PLAN.md §7.6).
     WORK_REVERT_NOT_ALLOWED: { status: 403, message: "Only someone who may send back everyone's work, and isn't on it, can do this." },
     WORK_REVERT_REASON_NEEDED: { status: 400, message: "Give a reason of up to 500 characters to send this work back." },
@@ -492,6 +494,10 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     LOCATION_ARCHIVED: { status: 409, message: "That place is archived. Restore it first." },
     LOCATION_NOT_ARCHIVED: { status: 409, message: "That place is in use; there is nothing to restore." },
     LOCATION_PEOPLE_NOT_IN_COMPANY: { status: 400, message: "Everyone you choose must work for this company." },
+    TAX_SERVER_EXISTS: { status: 409, message: "This company already has a tax server. Move it to the other computer, or revoke it first." },
+    TAX_SERVER_NAME_REQUIRED: { status: 400, message: "Give the server a name, such as the office it is in." },
+    TAX_SERVER_NOT_FOUND: { status: 404, message: "Tax server not found." },
+    TAX_SERVER_REVOKED: { status: 409, message: "That tax server has been revoked. Add a new one instead." },
     ENROLMENT_CODE_INVALID: { status: 400, message: "That code isn't valid. It may have expired or already been used; ask for a new one." },
     SOME_TASKS_NOT_FOUND_OR_ACCESS_DENIED: { status: 403, message: "Some of these tasks don't exist, or aren't yours to pay." },
     // The client messages on WhatsApp (CLIENT_PORTAL_PLAN.md §7.1, PR 347).

@@ -28,9 +28,12 @@ import ReimbursementMethodsCard from '@/components/expenses/ReimbursementMethods
 import type { PayBackWay } from '@/lib/expenses'
 import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCard'
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
+import TaxServerCard from '@/components/tax-server/TaxServerCard'
+import TaxServerSetupCard from '@/components/tax-server/TaxServerSetupCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
+import { useCan } from '@/lib/useCan'
 import { COMPANY_SETTINGS_TABS, type CompanySettingsTabKey } from '@/lib/company-settings-tabs'
 import { UnsavedChangesProvider, useGuardLinks, useUnsavedState } from '@/lib/useUnsavedChanges'
 import type { ModuleOverrides } from '@/lib/modules'
@@ -85,6 +88,8 @@ export type CompanySettings = {
     terminalsOffered?: boolean
     /** Whether its terminals may send their scans straight to Nizmo (ATTENDANCE_PLAN.md §17.8, PR 295). */
     terminalsDirectAllowed?: boolean
+    /** Whether the company sets its own tax server up (TAX_SERVER_PLAN.md). */
+    taxServerSetupByCompany?: boolean
     /** Whether each person sees what's left of their own permission hours (LATER_CHANGES_PLAN.md §7.18). */
     permissionLeftShown?: boolean
     taskCheckInsCount?: boolean
@@ -160,6 +165,10 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
     }
 
     const companyId = company.id
+    // The Client portal tab's two parts, each its own permission's: one may hold either alone.
+    const { can } = useCan()
+    const showMessages = superAdmin || can('client_messages.manage')
+    const showServer = superAdmin || (company.taxServerSetupByCompany === true && can('tax.manage_server'))
     const leave = () => {
         const next = leavingFor
         setLeavingFor(null)
@@ -315,11 +324,17 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                 {/* The company's copy of the client messages on WhatsApp
                     (CLIENT_PORTAL_PLAN.md §7.1, PR 349): for whoever holds
                     client_messages.manage, which lets them change it, so
-                    settings.edit's read-only says nothing here. */}
+                    settings.edit's read-only says nothing here. And the office's
+                    tax server (TAX_SERVER_PLAN.md), for whoever sets it up,
+                    under the Super Admin's switch that lets the company. */}
                 {tab === 'client_portal' && <>
-                    <CompanyMessagesCard companyId={companyId} superAdmin={superAdmin} />
-                    <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} />
-                    <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} security />
+                    {superAdmin && <TaxServerSetupCard companyId={companyId} on={company.taxServerSetupByCompany === true} onSaved={onSaved} />}
+                    {showServer && <TaxServerCard companyId={companyId} superAdmin={superAdmin} />}
+                    {showMessages && <>
+                        <CompanyMessagesCard companyId={companyId} superAdmin={superAdmin} />
+                        <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} />
+                        <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} security />
+                    </>}
                 </>}
 
                 {/* Replaces the Clients-only rename this screen used to
