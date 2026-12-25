@@ -108,3 +108,39 @@ jobs:
           name: nizmo-tax-agent-windows
           path: tax-agent/package
           retention-days: 30
+
+  # Temporary: why Edge closes under the service's account.
+  why:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tax-agent
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\why\node_modules, C:\why\out | Out-Null
+          Copy-Item (Get-Command node).Source C:\why\node.exe
+          Copy-Item scripts\why.mjs C:\why\
+          Copy-Item -Recurse node_modules\playwright-core C:\why\node_modules\
+          icacls C:\why /grant "*S-1-1-0:(OI)(CI)F" /T /Q | Out-Null
+          Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile w.exe
+          if ((Get-FileHash w.exe -Algorithm SHA256).Hash -ne "05B82D46AD331CC16BDC00DE5C6332C1EF818DF8CEEFCD49C726553209B3A0DA") { throw "hash" }
+          $accounts = [ordered]@{ WhySystem = "LocalSystem"; WhyLocal = "NT AUTHORITY\LocalService"; WhyOwn = "NT SERVICE\WhyOwn" }
+          foreach ($n in $accounts.Keys) {
+            Copy-Item w.exe "C:\why\$n.exe"
+            "<service><id>$n</id><name>$n</name><description>x</description><executable>C:\why\node.exe</executable><arguments>C:\why\why.mjs C:\why\out\$n.txt</arguments><log mode='append'/></service>" | Set-Content "C:\why\$n.xml"
+            & "C:\why\$n.exe" install
+            if ($accounts[$n] -ne "LocalSystem") { sc.exe config $n obj= $accounts[$n] }
+            sc.exe start $n
+          }
+          & C:\why\node.exe C:\why\why.mjs C:\why\out\Administrator.txt
+          $until = (Get-Date).AddMinutes(6)
+          while ((Get-Date) -lt $until -and @(Select-String -Path C:\why\out\*.txt -Pattern "^DONE" -List).Count -lt 4) { Start-Sleep 3 }
+          foreach ($f in "Administrator", "WhySystem", "WhyLocal", "WhyOwn") { "######## $f"; if (Test-Path "C:\why\out\$f.txt") { Get-Content "C:\why\out\$f.txt" } else { "nothing written"; Get-Content "C:\why\$f.*.log" -ErrorAction SilentlyContinue } }
+          exit 0
