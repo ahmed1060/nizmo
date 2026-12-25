@@ -161,12 +161,14 @@ const ATTENDANCE_TAB: Gate[] = [SHOWS_TABS, "{tab === 'attendance' && ("]
 const PAYROLL_TAB: Gate[] = [SHOWS_TABS, "{tab === 'payroll' && ("]
 const TERMINALS = "lib/attendance/terminals-access.ts"
 const MANAGES_TERMINALS: Gate[] = [{ in: TERMINALS, code: 'return company.terminalsSetupByCompany && can(actor, "attendance.manage_terminals", { companyId: company.id })' }, "{data.sections.terminals && <AttendanceTerminalsPanel"]
-const CLIENT_PORTAL_TAB: Gate[] = [{ in: "lib/company-settings-tabs.ts", code: 'module: "TAX_POSITION", permission: "client_messages.manage",' }, "{tab === 'client_portal' && <>"]
+const CLIENT_PORTAL_TAB: Gate[] = [{ in: "lib/company-settings-tabs.ts", code: 'permissions: [{ permission: "client_messages.manage" }, { permission: "tax.manage_server", where: "taxServerSetupByCompany" }],' }, "{tab === 'client_portal' && <>"]
 const SUPER_ADMINS_TAB = notHere("if (superAdmin || refused) return <AccessDenied />", "superAdmin={false}",
     { in: SETTINGS_ACCESS, code: "export const ELIGIBLE_SETTINGS_TABS = COMPANY_SETTINGS_TABS.filter(t => t.adminEligible)" })
 const edits = (...extra: Gate[]): Ask => ({ when: ["settings.edit"], routeChecks: SETTINGS_ACCESS, gates: [...EDITS_ATTENDANCE, ...extra] })
 const reads: Ask = { when: ["settings.view"], routeChecks: SETTINGS_ACCESS, gates: ATTENDANCE_TAB }
 const terminals: Ask = { when: ["attendance.manage_terminals"], routeChecks: TERMINALS, gates: MANAGES_TERMINALS }
+const TAX_SERVER = "lib/tax-server/access.ts"
+const taxServer: Ask = { when: ["tax.manage_server"], routeChecks: TAX_SERVER, gates: [{ in: TAX_SERVER, code: 'return company.taxServerSetupByCompany === true && can(actor, "tax.manage_server", { companyId: company.id })' }, "{showServer && <TaxServerCard"] }
 const portal: Ask = { when: ["client_messages.manage"], gates: CLIENT_PORTAL_TAB }
 
 /** Check-in's (PR 393): it imports one dialog from attendance's Requests tab, asking for a permission when late. */
@@ -571,6 +573,11 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/company-messages/emails": portal,
             "GET /api/company-messages/security": portal,
             "PUT /api/company-messages/security": portal,
+            // The office's tax server, for whoever sets it up where the company sets its own up.
+            "GET /api/company-messages/server": taxServer,
+            "POST /api/company-messages/server": taxServer,
+            "DELETE /api/company-messages/server/[x]": taxServer,
+            "POST /api/company-messages/server/[x]/code": taxServer,
             // The Super Admin's tabs: roles, modules, and which tabs the company sees.
             "GET /api/roles": SUPER_ADMINS_TAB,
             "POST /api/roles": SUPER_ADMINS_TAB,

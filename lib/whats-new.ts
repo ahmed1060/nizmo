@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-25",
+        en: "A client can have a tax number. It's optional, it's in the form that adds or edits a client and on the client's page, and no two of your clients can have the same one.",
+        ar: "يمكن إضافة رقم التسجيل الضريبي للعميل. الرقم اختياري، ويظهر في نموذج إضافة العميل وتعديله وفي صفحته، ولا يمكن أن يتكرر الرقم نفسه لدى عميلين.",
+    },
+    {
         on: "2026-12-24",
         en: "The dashboard starts with your punch today: when you came, when you left, and whether you were on time. A fingerprint terminal's punch can take a few minutes to show. Whoever sees other people's attendance also has how many came today, are on leave, and haven't punched yet.",
         ar: "أصبحت لوحة التحكم تبدأ ببصمتك اليوم: وقت حضورك، ووقت انصرافك، وهل كنت في الموعد. وقد تستغرق بصمة الجهاز بضع دقائق حتى تظهر. ولمن يرى حضور الآخرين عدد من حضر اليوم، ومن في إجازة، ومن لم يسجّل بعد.",

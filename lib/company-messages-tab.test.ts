@@ -246,7 +246,9 @@ describe("the Client portal tab's card", () => {
 
     it("is the Client portal tab's, whoever opens it, whatever settings.edit says", () => {
         const tabs = source("components/CompanySettingsTabs.tsx")
-        expect(tabs).toMatch(/\{tab === 'client_portal' && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>/)
+        expect(tabs).toMatch(/\{showMessages && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>/)
+        // Its own permission's, as the tab holds the office's tax server too (TAX_SERVER_PLAN.md).
+        expect(tabs).toContain("const showMessages = superAdmin || can('client_messages.manage')")
         expect(en.settings_tab_client_portal).toBe("Client portal")
         expect(ar.settings_tab_client_portal).toBe("بوابة العملاء")
     })
@@ -419,7 +421,7 @@ describe("the update email's card (§4.4, step 11a; PR 350)", () => {
 
     it("is on the Client portal tab, under the messages' card", () => {
         const tabs = source("components/CompanySettingsTabs.tsx")
-        expect(tabs).toMatch(/\{tab === 'client_portal' && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} security \/>\s*<\/>\}/)
+        expect(tabs).toMatch(/\{showMessages && <>\s*<CompanyMessagesCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} \/>\s*<TaxEmailsCard companyId=\{companyId\} superAdmin=\{superAdmin\} security \/>\s*<\/>\}/)
     })
 
     it("in words for both languages, Arabic neutral", () => {
