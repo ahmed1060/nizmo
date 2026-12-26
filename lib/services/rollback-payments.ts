@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { changesOf } from "@/lib/audit-changes"
+import { cashAdvancesInUse } from "@/lib/cash-advances"
 import { asRecord } from "@/lib/costs-total"
 import { nameInArabic, personName } from "@/lib/names"
 import type { RollbackClosed } from "@/lib/rollback"
@@ -19,8 +20,9 @@ import { closed, dayOf, detailsOf, itemsOf, latestOf, type Db, type RollbackKind
 const PAYMENT = {
     id: true, companyId: true, userId: true, taskCostId: true, amount: true, spentOn: true, purpose: true, status: true, payWay: true, fromCustody: true,
     finalSettlementId: true, updatedAt: true,
+    company: { select: { cashAdvancesAllowed: true, cashAdvancesOn: true } },
     user: { select: { companyId: true, status: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
-    taskCost: { select: { taskId: true, task: { select: { status: true, paymentStatus: true, ratingDue: true, memberPaymentStatus: true } } } },
+    taskCost: { select: { taskId: true, task: { select: { status: true, paymentStatus: true, ratingDue: true, memberPaymentStatus: true, ratings: { select: { id: true }, take: 1 } } } } },
 } as const
 type Payment = Prisma.ExpenseGetPayload<{ select: typeof PAYMENT }>
 type Way = "CASH" | "CUSTODY" | "PAYSLIP"
@@ -31,12 +33,17 @@ const wayOf = (entry: { details?: unknown }): Way | null => {
 }
 
 /** Why a payment can't be undone, or null where it can. */
-export function paymentClosed(way: Way, payment: Pick<Payment, "status" | "payWay" | "finalSettlementId" | "companyId"> & { user: { status: string; companyId: string | null }; taskCost: { task: { status: string } } | null }): RollbackClosed | null {
+export function paymentClosed(way: Way, payment: Payment): RollbackClosed | null {
     if (payment.finalSettlementId || payment.payWay === "SETTLEMENT") return "SETTLEMENT"
     if (payment.payWay !== way) return "CHANGED"
     if (way === "PAYSLIP") return payment.status === "APPROVED" ? null : "MONTH_PAID"
-    if (payment.status !== "PAID" || payment.taskCost?.task.status === "ARCHIVED") return "CHANGED"
-    return way === "CUSTODY" && leftCompany(payment.user, payment.companyId) ? "LEFT" : null
+    const task = payment.taskCost?.task
+    if (payment.status !== "PAID") return "CHANGED"
+    // Rated once it was paid, the rating goes first: with its task unpaid it couldn't be rolled back (Codex on PR 599).
+    if (task?.paymentStatus === "PAID" && task.ratings.length > 0) return "RATED"
+    if (way !== "CUSTODY" || Number(payment.fromCustody ?? 0) <= 0) return null
+    // Custody goes off only while nobody holds any, so none comes back while it's off (Codex on PR 599).
+    return !cashAdvancesInUse(payment.company) ? "CUSTODY_OFF" : leftCompany(payment.user, payment.companyId) ? "LEFT" : null
 }
 
 /** What a task goes back to with a cost of it due again: approved, or rejected where that's how it was decided. */
@@ -99,7 +106,7 @@ export const PAYMENTS: RollbackKind<Payment> = {
                 where: { id: taskId },
                 data: {
                     memberPaymentStatus: { ...shares, [row.userId]: "PENDING_PAYMENT" } as Prisma.InputJsonObject,
-                    ...(task.paymentStatus === "PAID" && { paymentStatus: "PENDING_PAYMENT" as const, ...(isReviewed(task.status) && { status: await decidedAs(tx, taskId, task.ratingDue) }) }),
+                    ...(task.paymentStatus === "PAID" && { paymentStatus: "PENDING_PAYMENT" as const, ...(isReviewed(task.status) && { status: await decidedAs(tx, taskId, task.ratingDue), completedUnratedAt: null }) }),
                 },
             })
             // Off a payslip, nothing of the task's own changed to say so.

@@ -397,6 +397,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     ROLLBACK_NO_CREDIT: { status: 409, message: "It can't be rolled back: their leave balance no longer covers the days." },
     ROLLBACK_INSTALLMENT_TAKEN: { status: 409, message: "It can't be rolled back: an installment of the salary advance has been taken since." },
     ROLLBACK_WORKED: { status: 409, message: "It can't be rolled back: whoever the task went to has already worked on it. Transfer it back from its page." },
+    ROLLBACK_UNASSIGNABLE: { status: 409, message: "It can't be rolled back: someone the task goes back to can't be given tasks now." },
     ROLLBACK_CUSTODY_PASSED: { status: 409, message: "It can't be rolled back: custody held by several people was passed on with the task. Transfer it back from its page." },
     ROLLBACK_REASON_NEEDED: { status: 400, message: "Say why it's rolled back, in up to 300 characters." },
     ROLLBACK_CODE_WRONG: { status: 400, message: "That code isn't right. Enter the one your app shows now." },

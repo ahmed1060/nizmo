@@ -52,7 +52,7 @@ export function transferClosed(entry: Pick<Entry, "details">, task: Task): Rollb
     const handedIn = latestHandIns(task.assigneeHandIns), worked = [...task.costs.map(c => c.authorId), ...task.checkInPunches.map(p => p.userId), ...task.missions.map(m => m.userId)]
     if (last.to.some(id => worked.includes(id) || countsAsHandIn(handedIn.get(id)))) return "WORKED"
     const atWork = (id: string) => { const p = former.get(id)!; return p.companyId === task.companyId && ["ACTIVE", "OFFLINE"].includes(p.status) && p.ownerPeriods.length === 0 }
-    return last.from.every(atWork) ? null : "LEFT"
+    return last.from.every(atWork) ? null : "UNASSIGNABLE"
 }
 
 export const TRANSFERS: RollbackKind<Row> = {

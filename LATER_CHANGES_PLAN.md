@@ -5165,8 +5165,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Built, #598 |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Built, #599 |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Done, #599 (26 December) |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Built, #600 |
 
 **PR 4, as built:**
@@ -5316,14 +5316,14 @@ task cost's payment is its own record and goes with it.
 
 | Act | What rolling it back does | Closed once |
 |---|---|---|
-| An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left |
-| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task is archived |
+| An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
+| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
 | Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
-| Custody moved to the running balance by hand | Held for its task or client again | That's decided or archived, or it was spent |
+| Custody moved to the running balance by hand | Held for its task or client again | The task is decided or the client archived, or it was spent |
 | A cash account added to, or adjusted | The opposite movement, naming the one it reverses | It was reversed |
 
 - **Cash isn't collected by Nizmo.** What was handed over in cash is for the
@@ -5356,7 +5356,7 @@ can be rolled back in turn, but for a salary's.
 | A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, or they've left |
 | Its next installment moved | Back in the month it was due in | It was taken |
 | A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
-| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody of several people passed on with it, or the person has left |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody of several people passed on with it, or someone it goes back to can't be given tasks now |
 | A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
 | A company's settings changed | All of that change together | Any of them was changed since |
 
@@ -7054,3 +7054,9 @@ No migration: the decision's column was there.
   back on leave decided or re-evaluated, a salary advance decided or changed,
   a debt written off, a task transferred, and a salary or a company's
   settings changed. No migration.
+- **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
+  of its last fixes. #599 is next, then #600.
+- **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
+  found fixed: a payment from custody isn't rolled back while custody is off,
+  and a rated task's waits for its rating to be rolled back first. #600 is
+  next, the plan's last.

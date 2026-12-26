@@ -269,7 +269,7 @@ describe("a task's transfer", () => {
         ["WORKED", { costs: [{ authorId: "e2" }] }], ["WORKED", { checkInPunches: [{ userId: "e2" }] }], ["WORKED", { assigneeHandIns: [{ assigneeId: "e2", submittedAt: "2026-12-21T10:00:00.000Z" }] }],
         ["CHANGED", { status: "PENDING_CONFIRMATION" }], ["CHANGED", { assignees: [person("e2")] }], ["CHANGED", { formerParts: { e1: { status: "SUBMITTED" } } }],
         ["CHANGED", { comments: [moved(["e2"], ["e1"]), moved(["e1"], ["e2"])] }],
-        ["GROUP_FINISHED", { nestedUnder: { nestedFinishedAt: at } }], ["LEFT", { formerAssignees: [{ ...person("e1", { status: "SUSPENDED" }), ownerPeriods: [] }] }],
+        ["GROUP_FINISHED", { nestedUnder: { nestedFinishedAt: at } }], ["UNASSIGNABLE", { formerAssignees: [{ ...person("e1", { status: "SUSPENDED" }), ownerPeriods: [] }] }],
     ])("isn't undone once it's %s", async (why, more) => {
         state.rows = { task: [task(more)] }
         state.logs = [transferred()]

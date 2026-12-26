@@ -29,14 +29,15 @@ export const isRollbackAction = (action: string): action is RollbackAction => (R
  * doesn't use it any more. Leave: they've other leave or a mission on its
  * days, or their balance doesn't cover them again. A salary advance: an
  * installment of it was taken. A task's transfer: who it went to has worked on
- * it, or custody passed on with it from several people.
+ * it, someone it goes back to can't be given tasks now, or custody passed on
+ * with it from several people.
  */
 export const ROLLBACK_CLOSED = [
     "GONE", "CHANGED", "PAID", "PAYSLIP", "SETTLEMENT", "ISSUED",
     "STATEMENT_APPROVED", "STATEMENT_LATER", "STATEMENT_COLLECTED",
     "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
     "SPENT", "LEFT", "CUSTODY_OFF",
-    "OVERLAPS", "NO_CREDIT", "INSTALLMENT_TAKEN", "WORKED", "CUSTODY_PASSED",
+    "OVERLAPS", "NO_CREDIT", "INSTALLMENT_TAKEN", "WORKED", "UNASSIGNABLE", "CUSTODY_PASSED",
 ] as const
 export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 
