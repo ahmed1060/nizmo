@@ -1,3 +1,4 @@
+import { workCompletedIn } from "@/lib/completed-work"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { checkRatings, mayRate, ratingShown, monthOfRatings, type PersonRating, type RatingPage } from "@/lib/rating"
@@ -50,11 +51,6 @@ function withTakenOff<W extends { assignees: { id: string; teamLeaderId: string 
     // Each once: someone moved off and put back on is still one person to rate.
     const seen = new Set(work.assignees.map(person => person.id))
     return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }
-}
-
-/** Legacy ratings completed the work at the moment the rating was given. */
-export function workCompletedIn(period: { gte: Date; lt: Date }): Prisma.WorkRatingWhereInput {
-    return { OR: [{ workCompletedAt: period }, { workCompletedAt: null, createdAt: period }] }
 }
 
 function completedUnrated(work: { status: string; completedUnratedAt?: Date | null }) {

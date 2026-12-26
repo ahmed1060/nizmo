@@ -5617,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604 and #610 merged on 26 December, #614 built)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610 and #614 merged on 26 December, #616 built)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5664,8 +5664,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
-| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Built, #614 |
-| 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Done, #614 (26 December) |
+| 5 | The monthly report, and a filter for what was finished in a month | None | Built, #616 |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
 
 **Built (PR 1):**
@@ -5761,6 +5761,30 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   until that person opens it, on every device of theirs. An owner's doesn't
   change another's.
 - **Before it's turned on for both companies:** one company for a week first.
+
+**Built (PR 5):** the month's report, beside the week's everywhere it is.
+
+- **What it has** (`company-report-month.service.ts`): tasks and obligations
+  completed last month; how much of that was handed in by the date that counts;
+  what was due that month and still isn't done; staff and client expenses
+  approved, how many and how much; active clients' records whose date fell in
+  the month and is still that one; the top three, from 3 rated works; and how
+  many items wait for a decision now. The dialog has the month before's under
+  each.
+- **The day work was completed** is when it was approved without a rating, else
+  its rating's (`lib/completed-work.ts`), the same as performance uses. Work
+  completed before either was kept has no day, so no month counts it.
+- **No comparison** where the month before has none completed and no expense
+  approved, as a company's first month.
+- **On time** is out of what has a hand-in's time, and the small line says how
+  many that is.
+- **A filter by when**, for its links to open what they counted: Completed on
+  Tasks and Obligations, Approved on the Expenses and Client expenses tabs.
+  Overdue work and expired records open their lists' own filters, which have
+  those of other months too.
+- **Its email** goes out with the job on the month's first work day. Where a
+  week's is due the same day, each is an email of its own.
+- **Opened** is kept for each kind, so opening the week's leaves the month's dot.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Done, #605, #608, #613 and #615 merged on 26 December)
 
@@ -7401,6 +7425,9 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.73's PR 4 built (#614): the week's report by email, each
   person's switch for it, the daily job and the red dot. No migration of its
   own.
+- **2026-12-24:** §7.73's PR 5 built (#616): the month's report, in the dialog
+  and by email, and the lists' filter by when work was completed or an expense
+  approved. No migration of its own.
 - **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
   attendance today, on Home. No migration.
 - **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
@@ -7441,3 +7468,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   migration. Its PR 4 (#615), the last, is next, with one.
 - **2026-12-26:** §7.74's PR 4 (#615) merged with its migration, on the owner's
   word, so §7.74 is done. §7.73's PR 4 (#614) is next, with none.
+- **2026-12-26:** §7.73's PR 4 (#614) merged, on the owner's word, after a clean
+  Codex review, with no migration. Its PR 5 (#616) is next, with none.

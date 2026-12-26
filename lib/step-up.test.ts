@@ -80,6 +80,8 @@ describe("every high-risk action asks", () => {
         // Whom Add cost offers, for whoever may add one for someone else (LATER_CHANGES_PLAN.md §7.25, step 25a):
         // it moves no money. Paying one back asks, in ExpenseService.payBack (25b-1, Codex on PR 462).
         "app/api/expenses/route.ts": "expenses.pay for the people Add cost offers; adding is checked in ExpenseService",
+        // The month's company report adds up what was approved; it pays nothing (LATER_CHANGES_PLAN.md §7.73).
+        "lib/services/company-report-month.service.ts": "expenses.pay for whose approved expenses the month's report adds up, with no writes",
         // Which lists a team's count on Home opens narrowed (LATER_CHANGES_PLAN.md §7.74): it counts, and decides nothing.
         "lib/services/decisions.service.ts": "salary_advances.approve for whether a link says it's the team's alone; approving asks, in its own service",
         "app/api/users/[id]/salary-advances/route.ts": "salary_advances.manage for whether the card offers its buttons; settling and moving ask, in SalaryAdvanceManageService",

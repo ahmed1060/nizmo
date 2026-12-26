@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { firstWorkday, lastWeek, reportsDue, weekStart } from "@/lib/company-reports"
+import { firstWorkday, lastMonth, lastWeek, reportsDue, weekStart } from "@/lib/company-reports"
 import { weekdayOf } from "@/lib/attendance/calendar"
 
 /**
@@ -166,4 +166,12 @@ describe("a company's reports", () => {
         await Reports.due("c1", new Date("2027-01-03T05:00:00Z"))
         expect(state.asked).toEqual(["2026-12-28", "2027-01-03"])
     })
+})
+
+describe("the month the monthly report is about", () => {
+    it.each([
+        ["any day of a month", "2026-12-24", "2026-11-01", "2026-11-30"],
+        ["the first of a year", "2027-01-01", "2026-12-01", "2026-12-31"],
+        ["March, after a leap year's February", "2028-03-31", "2028-02-01", "2028-02-29"],
+    ])("on %s is the one before", (_, today, from, to) => expect(lastMonth(today)).toEqual({ from, to }))
 })

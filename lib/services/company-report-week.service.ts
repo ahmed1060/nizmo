@@ -34,19 +34,21 @@ export async function weekReport(reader: Reader & { companyId: string }, now = n
     const today = calendarDateStr(now, zone)
     const weeks = versions.map(v => ({ effectiveFrom: v.effectiveFrom, workWeek: v.body.workWeek }))
     const period = lastWeek(today, date => companyWeekOn(weeks, date))
-    /** How many of the company's days ago that was: a date, or a moment on one. */
-    const daysAgo = (at: Date | string | null | undefined) => {
-        if (!at) return null
-        const day = typeof at === "string" && at.length === 10 ? at : calendarDateStr(new Date(at), zone)
-        return Math.max(0, daysBetween(day, today))
-    }
+    const daysAgo = daysAgoOn(today, zone)
     const [decisions, overdue, records, top] = await Promise.all([
-        decisionsOf(reader, daysAgo, zone), overdueOf(reader, daysAgo, now), recordsOf(reader), topOf(reader, period, now),
+        decisionsOf(reader, daysAgo, zone), overdueOf(reader, daysAgo, now), recordsOf(reader), topOver(reader, period, now, WEEK_RANKED_FROM),
     ])
     return { period, decisions, overdue, records, top }
 }
 
 type DaysAgo = (at: Date | string | null | undefined) => number | null
+
+/** How many of the company's days ago something was: a date, or a moment on one. */
+export const daysAgoOn = (today: string, zone: string): DaysAgo => at => {
+    if (!at) return null
+    const day = typeof at === "string" && at.length === 10 ? at : calendarDateStr(new Date(at), zone)
+    return Math.max(0, daysBetween(day, today))
+}
 
 /** Null for someone who decides nothing; one with nothing waiting is an empty list. */
 async function decisionsOf(reader: Reader, daysAgo: DaysAgo, zone: string) {
@@ -87,17 +89,17 @@ async function recordsOf(reader: Reader) {
     }
 }
 
-/** Null with the company's appraisal off, or for someone it isn't shown to; empty with nobody rated enough. */
-async function topOf(reader: Reader & { companyId: string }, { from, to }: ReportPeriod, now: Date) {
-    const week = customPeriod(from, to)
-    const rows = await AppraisalService.top(reader, reader.companyId, week, now, { from: WEEK_RANKED_FROM })
+/** A report's top three. Null with the company's appraisal off, or for someone it isn't shown to; empty with nobody rated enough. */
+export async function topOver(reader: Reader & { companyId: string }, { from, to }: ReportPeriod, now: Date, rankedFrom?: number): Promise<WeekReport["top"]> {
+    const days = customPeriod(from, to)
+    const rows = await AppraisalService.top(reader, reader.companyId, days, now, { from: rankedFrom })
     if (!rows) return null
     return {
-        href: can(reader, "employees.view") ? withPeriod("/dashboard/employees?sort=performance_desc", week) : null,
+        href: can(reader, "employees.view") ? withPeriod("/dashboard/employees?sort=performance_desc", days) : null,
         people: rows.map(row => ({
             id: row.id, points: row.points, count: row.count,
             name: { firstName: row.name.firstName, lastName: row.name.lastName, firstNameAr: row.name.firstNameAr, lastNameAr: row.name.lastNameAr },
-            href: row.link ? withPeriod(`/dashboard/employees/${row.id}?mode=view`, week) : null,
+            href: row.link ? withPeriod(`/dashboard/employees/${row.id}?mode=view`, days) : null,
         })),
     }
 }

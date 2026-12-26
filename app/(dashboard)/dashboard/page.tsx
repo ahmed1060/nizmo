@@ -525,7 +525,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const mayCreateTask = tasks && can(viewer, 'tasks.create')
     // The company reports' button (§7.73), where the package leaves them something to say, whatever their Home shows.
     const reports = getsReports && (tasks || has('OBLIGATIONS') || (has('RECORDS') && can(viewer, 'records.view')) || decidesAnything(viewer, recordCompanyId))
-    const newReport = reports && (await CompanyReportService.unopened(viewer.companyId as string, userId)).includes("WEEKLY")
+    const newReports = reports ? await CompanyReportService.unopened(viewer.companyId as string, userId) : []
     const statusTitle = ownStatus ? t('task_distribution') : t('home_task_status')
     const donut = tasks && shows.status ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, { teamOnly: teamStatus, mine: ownStatus })}</Section> : null
     // One order for everyone (the owner, 24 December), what a role's Home
@@ -539,7 +539,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 action={mayCreateTask || mayAdd || reports ? <>
                     {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                     {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
-                    {reports && <CompanyReports isNew={newReport} />}
+                    {reports && <CompanyReports unopened={newReports} />}
                 </> : undefined}
                 actionsPaired
             />

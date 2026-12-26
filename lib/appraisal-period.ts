@@ -30,6 +30,9 @@ export const customPeriod = (a: string, b: string) => a <= b ? `${a}..${b}` : `$
 /** Whether an address or a request asks for a period there is. */
 export const isPeriod = (value: string | null | undefined): value is string => isNamedPeriod(value) || customDays(value) !== null
 
+/** Whether a list's filter asks for a period: any but the whole of it, which filters nothing. */
+export const isFilterPeriod = (value: string | null | undefined): value is string => value !== "all" && isPeriod(value)
+
 const dayOf = (year: number, month: number, day: number) =>
     `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
 

@@ -4,6 +4,8 @@ import { isValidTaskStatus } from "@/lib/valid-enums"
 import { assignedToTeamWhere } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
 import { dayRange } from "@/lib/day-range"
+import { isFilterPeriod, periodRange } from "@/lib/appraisal-period"
+import { tasksCompletedIn } from "@/lib/completed-work"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
 import { placeFilters } from "@/lib/place-filters"
 import { titleNamed, type FilterName } from "@/lib/saved-lists"
@@ -115,6 +117,10 @@ export function buildTaskWhereClause(
     // Days where the company is, not on the server's clock.
     const updatedAt = dayRange(dateFrom, dateTo, timeZone)
     if (updatedAt) filters.push({ updatedAt })
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    const completed = searchParams.get('completed')
+    const within = isFilterPeriod(completed) ? periodRange(completed, new Date(), timeZone) : null
+    if (within) filters.push(tasksCompletedIn(within))
 
     // Its client, or none, and where it's done (CLIENTS_PLAN.md §3).
     filters.push(...placeFilters(searchParams.get('clientId'), searchParams.get('locationId')))

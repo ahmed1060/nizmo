@@ -150,14 +150,13 @@ describe("the company reports' button (§7.73)", () => {
         }
     })
 
-    it("has a red dot, said to a screen reader too, while the week's isn't opened", async () => {
+    it("has a red dot, said to a screen reader too, while the week's or the month's isn't opened", async () => {
         state.getsReports = true
-        expect(await home(at("ADMIN"))).not.toContain("ui-reports-new")
-        // The month's isn't here yet.
-        state.newReports = ["MONTHLY"]
-        expect(await home(at("ADMIN"))).not.toContain("ui-reports-new")
-        state.newReports = ["WEEKLY"]
-        expect(await home(at("ADMIN"))).toContain(`${en.company_reports}<span class="ui-reports-new"><span class="ui-visually-hidden">${en.company_reports_new}</span></span></button>`)
+        expect(await home(at("ADMIN"))).not.toContain("ui-new-dot")
+        for (const kinds of [["WEEKLY"], ["MONTHLY"], ["WEEKLY", "MONTHLY"]]) {
+            state.newReports = kinds
+            expect(await home(at("ADMIN"))).toContain(`${en.company_reports}<span class="ui-new-dot"><span class="ui-visually-hidden">${en.company_reports_new}</span></span></button>`)
+        }
     })
 
     it("is there whatever sections their role's Home has (§7.74)", async () => {

@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma"
 import ObligationsClient from "./ObligationsClient"
 import { assignedToReportsWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
-import { dayRangeIn } from "@/lib/services/filter-zone"
+import { dayRangeIn, periodIn } from "@/lib/services/filter-zone"
+import { obligationsCompletedIn } from "@/lib/completed-work"
 import { redirect } from "next/navigation"
 import { askedPage, pageRedirect } from "@/lib/list-page"
 import { placeFilters } from "@/lib/place-filters"
@@ -110,6 +111,9 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
+    if (completed) and(whereClause, obligationsCompletedIn(completed))
 
     // What the list shows, and nothing else of the row.
     const shown = {

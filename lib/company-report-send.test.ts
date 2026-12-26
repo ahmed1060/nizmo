@@ -16,6 +16,7 @@ type Copy = { id: string; emailClaimedAt: Date | null; emailedAt: Date | null }
 const WEEKLY = { kind: "WEEKLY", period: { from: "2026-12-20", to: "2026-12-26" } }
 const MONTHLY = { kind: "MONTHLY", period: { from: "2026-11-01", to: "2026-11-30" } }
 const FULL = { period: WEEKLY.period, decisions: [], overdue: null, records: null, top: null }
+const MONTH = { period: MONTHLY.period, work: { tasks: { count: 3, href: "/dashboard/tasks", before: null }, obligations: null, onTime: null, lateTasks: null, lateObligations: null }, expenses: null, records: null, top: null, waiting: 0 }
 
 const state = vi.hoisted(() => ({
     session: null as unknown,
@@ -27,6 +28,7 @@ const state = vi.hoisted(() => ({
     people: {} as Record<string, any>,
     copies: new Map<string, any>(),
     report: null as unknown,
+    month: null as unknown,
     actors: [] as any[],
     sent: [] as any[],
     send: (async () => "SENT") as (message: any) => Promise<string>,
@@ -48,6 +50,7 @@ vi.mock("@/lib/page-brand-colour", () => ({ defaultBrandColour: async () => null
 vi.mock("@/lib/services/system-settings.service", () => ({ SystemSettingsService: { get: async () => ({ maintenanceMode: state.maintenance }) } }))
 vi.mock("@/lib/services/role.service", () => ({ RoleService: { forToken: async () => ({ roleId: "r1", roleVersion: 1, grants: "the role's" }) } }))
 vi.mock("@/lib/services/company-report-week.service", () => ({ weekReport: async (actor: unknown) => { state.actors.push(actor); if (state.report instanceof Error) throw state.report; return state.report } }))
+vi.mock("@/lib/services/company-report-month.service", () => ({ monthReport: async () => state.month }))
 vi.mock("@/lib/services/company-report.service", () => {
     const key = (...parts: string[]) => parts.join("/")
     return {
@@ -86,7 +89,7 @@ beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.stubEnv("VERCEL_ENV", "production")
     Object.assign(state, {
-        maintenance: false, where: null, report: FULL, actors: [], sent: [], send: async () => "SENT", emails: true, saved: [], swr: undefined, locale: "en",
+        maintenance: false, where: null, report: FULL, month: MONTH, actors: [], sent: [], send: async () => "SENT", emails: true, saved: [], swr: undefined, locale: "en",
         companies: [company("c1")], due: { c1: [WEEKLY], c2: [WEEKLY] }, readers: { c1: ["o1", "o2"], c2: ["b1"] },
         people: { o1: person("o1"), o2: person("o2", { language: "ar" }), b1: person("b1") },
     })
@@ -125,10 +128,24 @@ describe("the daily job", () => {
         expect((await run()).emails).toBe(3)
     })
 
-    it("does nothing on a day none is due, under maintenance or on a preview, and leaves the month's for later", async () => {
-        state.due = { c1: [] }
-        expect(await run()).toEqual({ reports: 0, emails: 0 })
+    it("sends the month's beside the week's where both are due, each once", async () => {
+        state.readers.c1 = ["o1"]
+        state.due = { c1: [WEEKLY, MONTHLY] }
+        expect(await run()).toEqual({ reports: 2, emails: 2 })
+        expect(state.sent.map(m => m.subject)).toEqual([en.company_reports_email_subject_none, "Report for November 2026: 3 items completed"])
+        expect([...state.copies.keys()]).toEqual(["c1/o1/WEEKLY/2026-12-20", "c1/o1/MONTHLY/2026-11-01"])
+        await run()
+        expect(state.sent).toHaveLength(2)
+    })
+
+    it("puts out no month's report with nothing in it its reader may see", async () => {
         state.due = { c1: [MONTHLY] }
+        state.month = { period: MONTHLY.period, work: null, expenses: null, records: null, top: null, waiting: null }
+        expect(await run()).toEqual({ reports: 0, emails: 0 })
+    })
+
+    it("does nothing on a day none is due, under maintenance or on a preview", async () => {
+        state.due = { c1: [] }
         expect(await run()).toEqual({ reports: 0, emails: 0 })
         state.due = { c1: [WEEKLY] }
         state.maintenance = true
@@ -235,13 +252,15 @@ describe("one's own switch and red dot", () => {
         expect(state.saved).toHaveLength(1)
     })
 
-    it("marks their own week's as opened, and nobody else's", async () => {
+    it("marks the one they opened, their own alone", async () => {
         state.session = { user: owner }
-        expect((await call("opened", "POST")).status).toBe(200)
-        expect(state.saved).toEqual([["c1", "o1", "WEEKLY"]])
+        expect((await call("opened", "POST", { kind: "WEEKLY" })).status).toBe(200)
+        expect((await call("opened", "POST", { kind: "MONTHLY" })).status).toBe(200)
+        expect((await call("opened", "POST", { kind: "YEARLY" })).status).toBe(400)
+        expect(state.saved).toEqual([["c1", "o1", "WEEKLY"], ["c1", "o1", "MONTHLY"]])
         state.session = { user: { ...owner, id: "a9" } }
-        expect((await call("opened", "POST")).status).toBe(403)
-        expect(state.saved).toHaveLength(1)
+        expect((await call("opened", "POST", { kind: "WEEKLY" })).status).toBe(403)
+        expect(state.saved).toHaveLength(2)
     })
 
     const card = async () => renderToStaticMarkup(h((await import("@/components/profile/CompanyReportsEmailCard")).default))

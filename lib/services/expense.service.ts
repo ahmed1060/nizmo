@@ -13,7 +13,7 @@ import {
     EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, custodyPartOf, dateAllowed, detailsOf, mayChange, purposeOf, reasonOf, receiptNeeded,
     type ExpensePage, type ExpenseTotal, type OwnTaskCostPage,
 } from "@/lib/expenses"
-import { filterTimeZone } from "./filter-zone"
+import { filterTimeZone, periodIn } from "./filter-zone"
 import { ListService } from "./list.service"
 import { expenseNamed } from "@/lib/saved-lists"
 import { statementPeriod } from "@/lib/client-statement"
@@ -118,6 +118,9 @@ function whyNotPayable(now: { status: string; payWay?: string | null } | null): 
     if (now.status === "PAID" || (now.status === "APPROVED" && now.payWay)) return "EXPENSE_ALREADY_PAID"
     return now.status === "APPROVED" ? "EXPENSE_CHANGED" : "EXPENSE_NOT_APPROVED"
 }
+
+/** Approved in a period, paid back since or not. */
+const approvedWithin = (period: { gte: Date; lt: Date }): Prisma.ExpenseWhereInput => ({ status: { in: ["APPROVED", "PAID"] }, decidedAt: period })
 
 export class ExpenseService {
     /**
@@ -639,6 +642,14 @@ export class ExpenseService {
         return { total: Number(_sum.amount ?? 0), oldest: _min.createdAt }
     }
 
+    /** How many of those they may approve were approved in a period, and what they add up to (LATER_CHANGES_PLAN.md §7.73). */
+    static async approvedTotal(actor: ExpenseActor, companyId: string, period: { gte: Date; lt: Date }): Promise<{ count: number; total: number }> {
+        const { _count, _sum } = await prisma.expense.aggregate({
+            where: { AND: [this.reach(actor, { companyId, decides: true }), approvedWithin(period)] }, _count: { _all: true }, _sum: { amount: true },
+        })
+        return { count: _count._all, total: Number(_sum.amount ?? 0) }
+    }
+
     /** The Expenses tab's reach, reported by date spent, with all claim statuses. */
     static async statement(actor: ExpenseActor, options: {
         companyId?: string | null; from?: string | null; to?: string | null; locale: Locale
@@ -685,7 +696,7 @@ export class ExpenseService {
      * whatever its status; the person filter lists everyone in reach.
      */
     static async list(actor: ExpenseActor, options: {
-        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown; costName?: unknown; team?: boolean
+        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown; costName?: unknown; approved?: string | null; team?: boolean
     }): Promise<ExpensePage> {
         const status = EXPENSE_STATUSES.find(s => s === options.status)
         const locale: Locale = options.locale === "ar" ? "ar" : "en"
@@ -698,9 +709,11 @@ export class ExpenseService {
         const costName = typeof options.costName === "string" && options.costName
             ? expenseNamed(await ListService.filterName("COST_NAME", options.costName, options.companyId ?? actor.user.companyId ?? null))
             : null
+        const approvedIn = await periodIn(options.approved, options.companyId ?? actor.user.companyId ?? null)
         const kept: Prisma.ExpenseWhereInput = {
             AND: [
                 reach,
+                ...(approvedIn ? [approvedWithin(approvedIn)] : []),
                 ...(person ? [{ userId: person }] : []),
                 ...(costName ? [costName] : []),
                 ...(q ? [{

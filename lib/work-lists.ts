@@ -17,8 +17,10 @@ import { grantFor, type Actor } from "@/lib/permissions/can"
  * see, so its links ask for `mine`'s own (review on PR 458): their own view,
  * or, for whoever sees the company's, whose list has no such view, its
  * employee filter, which it shows and lets them clear (review on PR 608).
+ *
+ * `completed` is the period its tasks were completed in (§7.73).
  */
-export function tasksListHref({ status, teamOnly, mine }: { status?: string; teamOnly: boolean; mine?: Actor | null }): string {
+export function tasksListHref({ status, teamOnly, mine, completed }: { status?: string; teamOnly: boolean; mine?: Actor | null; completed?: string }): string {
     const params = new URLSearchParams()
     if (mine) {
         const scope = grantFor(mine, "tasks.view")
@@ -26,6 +28,7 @@ export function tasksListHref({ status, teamOnly, mine }: { status?: string; tea
         else params.set('view', 'my')
     } else if (teamOnly) params.set('view', 'team')
     if (status) params.set('status', status)
+    if (completed) params.set('completed', completed)
     const query = params.toString()
     return query ? `/dashboard/tasks?${query}` : '/dashboard/tasks'
 }
@@ -38,12 +41,13 @@ export function tasksListHref({ status, teamOnly, mine }: { status?: string; tea
  * `mine` is one's own (§7.74): where the list opens, but for whoever sees the
  * company's, whose list has no tab for them and is narrowed to them instead.
  */
-export function obligationsListHref(viewer: Actor, status?: string, { mine = false }: { mine?: boolean } = {}): string {
+export function obligationsListHref(viewer: Actor, status?: string, { mine = false, completed }: { mine?: boolean; completed?: string } = {}): string {
     const scope = grantFor(viewer, "obligations.view")
     const params = new URLSearchParams()
     if (mine) { if (scope !== null && scope !== "TEAM" && viewer.id) params.set("employeeId", viewer.id) }
     else if (scope === "TEAM") params.set("view", "active")
     if (status) params.set("status", status)
+    if (completed) params.set("completed", completed)
     const query = params.toString()
     return query ? `/dashboard/obligations?${query}` : "/dashboard/obligations"
 }

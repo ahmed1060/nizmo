@@ -33,7 +33,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const list = await ExpenseService.list(session, {
             mine, companyId, locale,
             page: searchParams.get("page"), status: searchParams.get("status"), person: searchParams.get("person"), q: searchParams.get("q"),
-            costName: searchParams.get("costName"), team: searchParams.get("team") === "1",
+            costName: searchParams.get("costName"), approved: searchParams.get("approved"), team: searchParams.get("team") === "1",
         })
         const company = companyId ? await prisma.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true, costNamesFromListOnly: true } }) : null
         // Whoever may add one for someone else picks from the company's people, themselves first on the screen.

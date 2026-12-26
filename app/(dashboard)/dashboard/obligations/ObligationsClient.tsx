@@ -26,6 +26,7 @@ import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
 import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
@@ -94,6 +95,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         status: picked.get('status') || '',
         dateFrom: picked.get('dateFrom') || '',
         dateTo: picked.get('dateTo') || '',
+        completed: picked.get('completed') || '',
         search: picked.get('search') || '',
         clientId: picked.get('clientId') || '',
     }
@@ -106,10 +108,10 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     const employeeOptions = useEmployeeOptions(!ownObligationsOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
-    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + extraFilters.filter(f => f.value).length
+    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
@@ -227,6 +229,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                         )}</Field>
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
+                        <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
                                 options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
