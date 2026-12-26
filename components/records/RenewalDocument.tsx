@@ -109,7 +109,8 @@ export function useRenewalDocument(busy: boolean) {
             <span className="ui-label">{t('records_new_file')}</span>
             {(uploaded.length > 0 || picked.length > 0) && (
                 <FileChips label={t('records_new_file')}>
-                    {uploaded.map(f => <FileChip key={f.url} name={f.name} size={f.size} href={f.url} onRemove={busy ? undefined : () => setUploaded(k => k.filter(x => x.url !== f.url))} />)}
+                    {/* No link yet: a file opens once the record that carries it is saved. */}
+                    {uploaded.map(f => <FileChip key={f.url} name={f.name} size={f.size} onRemove={busy ? undefined : () => setUploaded(k => k.filter(x => x.url !== f.url))} />)}
                     {picked.map((f, i) => <FileChip key={`${f.name}-${i}`} name={f.name} size={f.size} onRemove={busy ? undefined : () => setPicked(p => p.filter((_, j) => j !== i))} />)}
                 </FileChips>
             )}

@@ -5617,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614 and #616 merged on 26 December, #617 built)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Done, #602, #604, #610, #614, #616 and #617 merged on 26 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5666,7 +5666,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Done, #614 (26 December) |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Done, #616 (26 December) |
-| 6 | The report's notification, after the web notifications' own base (§7.76) | None | Built, #617 |
+| 6 | The report's notification, after the web notifications' own base (§7.76) | None | Done, #617 (26 December) |
 
 **Built (PR 1):**
 
@@ -6055,6 +6055,53 @@ reached an iPhone and a laptop):
 - A phone or a Mac shows one line of a title, about 40 characters, so the
   texts that were longer are shorter or in two sentences. A test holds them to
   it.
+
+### 7.77 Attachments: who opens them, a window of their own, and smaller files (Decided, confirmed on 24 December, under way)
+
+Asked for by the owner on a call on 24 December: attachments should take less
+space with their quality kept, on the web and on phones. While reviewing one,
+they noticed that it opens at the storage's own address.
+
+**Found:**
+
+- Pages open a file at the storage's address, not through Nizmo's own checks.
+  Only the client's area opens its files through Nizmo.
+- Nine places upload, all through `/api/upload`, and nothing is made smaller.
+- A task or an obligation doesn't check that an attachment was uploaded here.
+- A task keeps an upload's made-up name, never the file's own.
+
+**Decided:**
+
+- The direct address is closed first. Then attachments open in a window inside
+  Nizmo, photos are made smaller, scanned PDFs too, and the files already
+  stored come last.
+- Photos: 2400 pixels on the longer side, JPEG at 0.80. The original isn't
+  kept.
+- On a phone, wherever photos are uploaded, a button takes one with the camera.
+- No file extension on screen: a file shows its type under its name, such as
+  Photo, PDF or PowerPoint file.
+
+**The PRs, in order:**
+
+1. **Who opens a file (#618).** Every file opens from Nizmo's own address, which
+   checks who's asking each time by the rule of what carries it: the task, the
+   obligation, the record, the cost, the expense, the statement or the cash
+   advance. A file nothing carries opens for nobody. A logo and a person's
+   photo open for their company's people, and the client's area has its own
+   address for its company's logo. What rows hold stays as it is, so nothing is
+   moved and there's no migration. A task and an obligation take only a file
+   uploaded here for their company's work; one they already have stays. A PDF
+   is sent without the sandbox header, in the client's area too, since Chrome's
+   viewer refuses a PDF that has it.
+2. **The window**, and a file's type in place of its extension. A task keeps
+   an upload's own name.
+3. **Photos made smaller** as they're picked, and the camera button. The
+   check-in app needs a new build for the button on Android.
+4. **Scanned PDFs made smaller.**
+5. **The files already stored**, tried first without changing any.
+
+**Outside the code:** once PR 1 is live, the bucket is made private. That waits
+for the owner's own yes, as running PR 5's tool on the stored files does.
 
 ## Not here
 
@@ -7598,6 +7645,9 @@ reached an iPhone and a laptop):
   settings and the company's switch. No migration.
 - **2026-12-24:** §7.76's PR 4 built (#612): the same for clients, in the
   portal. No migration.
+- **2026-12-24:** §7.77 added, on the owner's word, and its PR 1 built (#618):
+  every uploaded file opens from Nizmo's own address, for whoever may see what
+  carries it. No migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7662,3 +7712,5 @@ reached an iPhone and a laptop):
   clears.
 - **2026-12-26:** #630 merged, on the owner's word. §7.73's PR 6 (#617), its
   last, is next, with no migration.
+- **2026-12-26:** §7.73's PR 6 (#617) merged, on the owner's word, so §7.73 is
+  done. §7.77's PR 1 (#618) is next, with no migration.

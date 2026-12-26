@@ -26,6 +26,7 @@ import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { teamFilter } from '@/components/filters/extra-filters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
+import { fileHref } from '@/lib/stored-files'
 
 /**
  * The Costs page on its Expenses tab (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
@@ -92,7 +93,7 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
         {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
-        ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
+        ? <a href={fileHref(r.receiptUrl)} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
     // Outlined, so Add expense is the page's one filled button (DESIGN.md §2.2).
     // Review for one waiting, Pay back for one approved, View for the rest.

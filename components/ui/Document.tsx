@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { fileHref } from '@/lib/stored-files'
 import type { StatusTone } from './StatusBadge'
 
 /**
@@ -25,7 +26,7 @@ export function DocumentSheet({ title, company, children }: {
                 </div>
                 {company.logoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element -- the company's own logo, at whatever size it was uploaded
-                    <img src={company.logoUrl} alt="" className="ui-doc-logo" />
+                    <img src={fileHref(company.logoUrl)} alt="" className="ui-doc-logo" />
                 )}
             </header>
             {children}

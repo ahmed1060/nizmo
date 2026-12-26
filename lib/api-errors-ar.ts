@@ -35,6 +35,7 @@ export const REFUSALS_AR: Record<string, string> = {
     PERMISSION_OUT_OF_RANGE: "لا يمكن طلب ساعات إذن في هذا اليوم. يُرجى اختيار أحد الأيام التي يعرضها التقويم.",
     OWNER_NO_ATTENDANCE: "لا حضور للملاك، فلا شيء يُطلب عن هذه الأيام.",
     OVERLAPPING_REQUEST: "لديك طلب إجازة لهذا اليوم بالفعل.",
+    ATTACHMENT_INVALID: "تعذّر حفظ أحد المرفقات. يُرجى إرفاق الملف مرة أخرى من جهازك.",
     ATTACHMENT_LIMIT_EXCEEDED: "للمهمة أو الالتزام ٢٠ مرفقًا على الأكثر.",
     COST_LIMIT_EXCEEDED: `مجموع التكاليف المضافة مرة واحدة ${TASK_COSTS_AT_ONCE_MAX.toLocaleString("ar-EG")} على الأكثر.`,
     COST_DESCRIPTION_TOO_LONG: "وصف التكلفة ٢٠٠ حرف على الأكثر.",

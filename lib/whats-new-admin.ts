@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [618],
+        en: "Every uploaded file opens at /api/files, which checks each time that the person may see the task, obligation, record, cost, expense, statement or cash advance it's on, in place of the storage's public address. Logos and photos open for their company's people, and the client portal has its own address for the logo. A file nothing carries opens for nobody. Tasks and obligations take only files uploaded to Nizmo for their company. PDFs in the client portal open in Chrome's viewer. Making the storage bucket private is a separate step. No migration and no new permission.",
+        ar: "يُفتح كل ملف مرفوع من العنوان ‎/api/files الذي يتحقق في كل مرة من أن الشخص يحق له الاطلاع على المهمة أو الالتزام أو السجل أو التكلفة أو المصروف أو الكشف أو العهدة المرفق بها، بدلًا من عنوان التخزين العام. وتُفتح الشعارات والصور الشخصية لموظفي شركتها، ولبوابة العملاء عنوانها الخاص للشعار. والملف غير المرتبط بأي عنصر لا يُفتح لأحد. ولا تقبل المهام والالتزامات إلا الملفات المرفوعة إلى Nizmo لشركتها. وتُفتح ملفات PDF في بوابة العملاء داخل عارض Chrome. وتحويل مساحة التخزين إلى خاصة خطوة مستقلة. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [617],
         en: "A company report that has gone out is said in its reader's bell too, with how many items wait for their decision and how many are overdue, and reaches their devices where deviceNoticesOn is on, as a kind of its own they can turn off. It waits for their quiet hours, so 8 AM by default. A week's report with nothing that needs them has none. No migration and no new permission.",
         ar: "يظهر صدور تقرير الشركة في جرس التنبيهات أيضًا لمن يستلمه، ومعه عدد البنود بانتظار قراره وعدد الأعمال المتأخرة، ويصل إلى أجهزته حيث يكون deviceNoticesOn مشغَّلًا، كنوع مستقل يمكنه إيقافه. وينتظر انتهاء ساعات الهدوء، أي الساعة ٨ صباحًا افتراضيًا. ولا تنبيه لتقرير أسبوع لا يوجد فيه ما يحتاج إلى إجراء. دون ترحيل أو صلاحية جديدة.",

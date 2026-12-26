@@ -14,6 +14,7 @@ import { STATUS_KEYS, statusTone, type ExpenseRow, type OwnTaskCost } from '@/li
 import ExpenseDialog from './ExpenseDialog'
 import OwnActions from './OwnActions'
 import CostsHeader from '@/components/charges/CostsHeader'
+import { fileHref } from '@/lib/stored-files'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared'
 
@@ -65,7 +66,7 @@ export default function MyCosts({ tabs = [] }: { tabs?: CostsTab[] }) {
         {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
-        ? <a href={r.receiptUrl} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
+        ? <a href={fileHref(r.receiptUrl)} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
     // Change and Delete, for one still waiting that they added.
     const actions = (r: ExpenseRow, place: 'row' | 'card') => r.mayChange || r.mayDelete ? <OwnActions expense={r} place={place} onChange={setChanging} onDone={reload} /> : null

@@ -13,6 +13,7 @@ import { statementIssueOrder, statementsEnabled } from "./client-statement.servi
 import { filterTimeZone } from "./filter-zone"
 import { isPortalPreviewScope } from "./client-portal-preview.service"
 import { CLIENT_SESSION, clientPortalOpen } from "@/lib/client-sign-in"
+import { portalLogoHref } from "@/lib/stored-files"
 
 type Staff = Actor & { id: string }
 type PortalViewer = { id: string; companyId: string; clientId: string }
@@ -231,6 +232,7 @@ export async function portalIssuedStatement(viewer: PortalViewer, id: string) {
     const snapshot = copy.statement as unknown as Statement
     const statement: Statement = {
         ...snapshot,
+        company: { ...snapshot.company, logoUrl: portalLogoHref(snapshot.company.logoUrl) },
         charges: snapshot.charges.map(row => ({
             ...row,
             clientExpense: undefined,

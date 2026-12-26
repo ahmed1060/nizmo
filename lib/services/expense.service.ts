@@ -620,6 +620,20 @@ export class ExpenseService {
         throw new Error("FORBIDDEN")
     }
 
+    /** Whether this receipt is on an expense this person's lists reach, theirs or others' (LATER_CHANGES_PLAN.md §7.77). */
+    static async seesReceipt(actor: ExpenseActor, receiptUrl: string): Promise<boolean> {
+        for (const mine of [true, false]) {
+            let reach: Prisma.ExpenseWhereInput
+            try {
+                reach = this.reach(actor, { mine })
+            } catch {
+                continue // this list reaches none
+            }
+            if (await prisma.expense.findFirst({ where: { AND: [{ receiptUrl }, reach] }, select: { id: true } })) return true
+        }
+        return false
+    }
+
     /**
      * How many wait for approval in this person's Expenses tab: the count
      * beside its name. None where it reaches none. With `decides`, those

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "Attachments, receipts and documents now open from Nizmo itself, only for whoever may see the item they're on. A link you copy to one opens for those people alone, while they're signed in.",
+        ar: "تُفتح المرفقات والإيصالات والمستندات الآن من Nizmo نفسه، لمن يحق له الاطلاع على العنصر المرفقة به فقط. وإذا نسخت رابط أحدها، فلن يفتح إلا لهؤلاء أثناء تسجيل دخولهم.",
+    },
+    {
+        on: "2026-12-26",
         en: "Task requests and Recurring fees, under Needs your decision on the dashboard, now open on exactly what they count. Task requests has a new filter, Waiting on you: requests to review and approved ones ready to create. Client expenses can show the recurring fees waiting for approval on their own.",
         ar: "أصبح الضغط على «طلبات المهام» و«الأتعاب المتكررة» ضمن «بحاجة لقرارك» في لوحة التحكم يفتح ما يعدّه الرقم بالضبط. وفي صفحة طلبات المهام تصفية جديدة باسم «بانتظارك» تجمع الطلبات بانتظار المراجعة والجاهزة للإنشاء. ويمكن في مصروفات العملاء عرض الأتعاب المتكررة بانتظار الاعتماد وحدها.",
     },

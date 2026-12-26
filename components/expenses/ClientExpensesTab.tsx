@@ -33,6 +33,7 @@ import ExpenseDialog from './ExpenseDialog'
 import { AddFeeButton, ClientFeeDialog, ClientFeesSection, useClientFees } from './ClientFees'
 import { feesWaiting, mayKeepClientFees } from '@/lib/client-fees'
 import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
+import { fileHref } from '@/lib/stored-files'
 import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
 import { moneyIn, refusalWords } from './shared'
@@ -137,7 +138,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         return [
             ...(statement ? [{ key: 'statement', icon: FileTextIcon, label: t('client_expense_on_statement').replace('{n}', statement.number.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')),
                 href: `/dashboard/clients/${encodeURIComponent(row.client.id)}/statement?${new URLSearchParams({ issued: statement.id })}` }] : []),
-            ...(receipt ? [{ key: 'receipt', icon: PaperclipIcon, label: t('expenses_receipt'), onSelect: () => { window.open(receipt, '_blank', 'noopener,noreferrer') } }] : []),
+            ...(receipt ? [{ key: 'receipt', icon: PaperclipIcon, label: t('expenses_receipt'), onSelect: () => { window.open(fileHref(receipt), '_blank', 'noopener,noreferrer') } }] : []),
             ...(row.mayEdit ? [{ key: 'edit', icon: PencilSimpleIcon, label: t('edit'), onSelect: () => setForm(row) }] : []),
             ...(row.mayCorrect ? [{ key: 'correct', icon: NotePencilIcon, label: t('client_expense_correct'), onSelect: () => setDecision({ row, command: 'correct' }) }] : []),
             ...(row.mayCollect ? [{ key: 'collect', icon: row.collectedAt ? ArrowUUpLeftIcon : CheckCircleIcon, label: t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected'),
