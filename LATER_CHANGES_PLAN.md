@@ -6111,8 +6111,10 @@ they noticed that it opens at the storage's own address.
    (`lib/smaller-pdf.ts`, with `pdf-lib`, loaded once a PDF is picked). Only
    the photos its pages are made of change: 2000 pixels on the longer side of
    an A4 page, more for a larger page, JPEG at 0.75. A signed or locked PDF, a
-   printer's colours, and one that would save less than a tenth go as they
-   are, and the result is opened and its pages compared before it's sent.
+   printer's colours, a grey with a colour profile of its own, and one that
+   would save less than a tenth go as they are. The rest keep the colours the
+   file gives them, and the result is opened and its pages compared before it's
+   sent.
    Measured on made-up scans: 0.5 to 3 MB came to 190 to 650 KB. What it saves
    on real ones isn't measured. No migration.
 5. **The files already stored**, tried first without changing any.

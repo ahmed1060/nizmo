@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFString, degrees } from "pdf-lib"
 import { readFileSync } from "node:fs"
-import { pagePhotoEdge, PDF_PHOTO_EDGE, signedOrLocked, smallerPdf, withoutExif, type DrawJpeg } from "./smaller-pdf"
+import { bareJpeg, pagePhotoEdge, PDF_PHOTO_EDGE, signedOrLocked, smallerPdf, type DrawJpeg } from "./smaller-pdf"
 
 /** Scanned PDFs made smaller before they're uploaded (LATER_CHANGES_PLAN.md §7.77, PR 4). */
 
@@ -56,19 +56,25 @@ describe("a scanned PDF", () => {
         expect(pdf.getForm().getTextField("name").getText()).toBe("Mona")
     })
 
-    it("a grey one is drawn too, by its name or its profile", async () => {
-        const profile = (pdf: PDFDocument, colours: number) => pdf.context.register(pdf.context.stream(new Uint8Array(4), { N: colours }))
-        for (const colours of [1, 3, 4]) {
+    it("keeps the colours the file gives a photo, by their profile or measures", async () => {
+        for (const colours of ["profile", "measured"]) {
             const before = await scan([{}], {
                 change: pdf => {
                     const photo = pdf.context.enumerateIndirectObjects().map(([, o]) => o).find((o): o is PDFRawStream => o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))!
-                    photo.dict.set(PDFName.of("ColorSpace"), pdf.context.obj([PDFName.of("ICCBased"), profile(pdf, colours)]))
+                    photo.dict.set(PDFName.of("ColorSpace"), colours === "profile"
+                        ? pdf.context.obj([PDFName.of("ICCBased"), pdf.context.register(pdf.context.stream(new Uint8Array(4), { N: 3 }))])
+                        : pdf.context.obj([PDFName.of("CalRGB"), { WhitePoint: [0.95, 1, 1.09], Gamma: [2.2, 2.2, 2.2] }]))
                 },
             })
-            // Four colours are a printer's, which a browser may draw otherwise.
-            expect(await smallerPdf(before, drawing().draw) !== null, String(colours)).toBe(colours !== 4)
+            const [was] = await photosIn(before), [now] = await photosIn((await smallerPdf(before, drawing().draw))!)
+            expect(now.contents.length, colours).toBeLessThan(was.contents.length)
+            expect(String(now.dict.get(PDFName.of("ColorSpace"))), colours).toBe(String(was.dict.get(PDFName.of("ColorSpace"))))
         }
-        expect(await smallerPdf(await scan([{ space: "DeviceGray" }]), drawing().draw)).not.toBeNull()
+    })
+
+    it("a plain grey one is drawn too, as what's drawn is: red, green and blue", async () => {
+        const [photo] = await photosIn((await smallerPdf(await scan([{ space: "DeviceGray" }]), drawing().draw))!)
+        expect(photo.dict.get(PDFName.of("ColorSpace"))).toBe(PDFName.of("DeviceRGB"))
     })
 })
 
@@ -84,6 +90,19 @@ describe("a PDF that goes as it is", () => {
     it("locked", () => {
         expect(signedOrLocked(new TextEncoder().encode("trailer << /Encrypt 5 0 R >>"))).toBe(true)
         expect(signedOrLocked(new TextEncoder().encode("trailer << /Root 1 0 R >>"))).toBe(false)
+    })
+
+    it("in a printer's four colours, or a grey of its own", async () => {
+        for (const colours of [1, 4]) {
+            const before = await scan([{}], {
+                change: pdf => {
+                    const photo = pdf.context.enumerateIndirectObjects().map(([, o]) => o).find((o): o is PDFRawStream => o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))!
+                    photo.dict.set(PDFName.of("ColorSpace"), pdf.context.obj([PDFName.of("ICCBased"), pdf.context.register(pdf.context.stream(new Uint8Array(4), { N: colours }))]))
+                },
+            })
+            expect(await smallerPdf(before, drawing().draw), String(colours)).toBeNull()
+        }
+        expect(await smallerPdf(await scan([{ space: ["CalGray", { WhitePoint: [0.95, 1, 1.09] }] }]), drawing().draw)).toBeNull()
     })
 
     it("with nothing in it drawn as a plain photo, or whose photos don't get smaller", async () => {
@@ -124,13 +143,13 @@ describe("how a page's photo is drawn", () => {
         expect(pagePhotoEdge(3508, 3508)).toBe(PDF_PHOTO_EDGE)
     })
 
-    it("as it lies in the file, whichever way its camera was held", () => {
-        const exif = [0xff, 0xe1, 0, 6, 1, 2, 3, 4], tables = [0xff, 0xdb, 0, 3, 9], scanned = [0xff, 0xda, 5, 5, 5]
-        expect([...withoutExif(new Uint8Array([0xff, 0xd8, ...exif, ...tables, ...scanned]))]).toEqual([0xff, 0xd8, ...tables, ...scanned])
+    it("as it lies in the file, whichever way its camera was held, and with no colours of its own", () => {
+        const exif = [0xff, 0xe1, 0, 6, 1, 2, 3, 4], profile = [0xff, 0xe2, 0, 4, 1, 2], tables = [0xff, 0xdb, 0, 3, 9], scanned = [0xff, 0xda, 5, 5, 5]
+        expect([...bareJpeg(new Uint8Array([0xff, 0xd8, ...exif, ...profile, ...tables, ...scanned]))]).toEqual([0xff, 0xd8, ...tables, ...scanned])
         const odd = new Uint8Array([1, 2, 3])
-        expect(withoutExif(odd)).toBe(odd)
+        expect(bareJpeg(odd)).toBe(odd)
         const cut = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff, 1])
-        expect(withoutExif(cut)).toBe(cut)
+        expect(bareJpeg(cut)).toBe(cut)
     })
 
     it("pdf-lib is loaded only once a PDF is picked", () => {
