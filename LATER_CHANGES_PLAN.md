@@ -5558,6 +5558,51 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.72 The period performance is over, and Reset points gone (Under way, #601 built on 24 December)
+
+Asked for by the owner on a call on 24 December. Nobody uses Reset points,
+which was for the points before ratings (§7.38), when a company started them
+again at the end of a month or a year. Picking the period does that without
+losing anything. The mockup, approved the same day:
+https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
+
+**Decided:**
+
+- Three screens have the period: Home's top performers, the Employees page,
+  which is the leaderboard, and a person's Performance card.
+- The choices, in the owner's order: Custom period, Last month, This month,
+  Last year, This year, and All time last. Home has all but Custom period.
+- Every screen opens on This month. All time says how someone has done since
+  they started.
+- Fewer than 3 rated in the period: after the ranked, with no place.
+- The period picked on one screen goes along to the next.
+- The Employees page opens by performance, best first, for whoever may see it.
+- Its filters are one tidy bar, the period beside the search.
+
+**In two PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | The period on the three screens | None | Built, #601 |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Not started |
+
+**Built (PR 1):**
+
+- `lib/appraisal-period.ts` has the periods and turns one into days on the
+  company's own calendar. The score is worked out as before, over them.
+- **Someone's place** is among everyone at work whose performance the viewer
+  sees, as Home's are, so searching or filtering doesn't change it, and the
+  viewer's own place is counted though they aren't on the list. Someone
+  suspended keeps their score and has no place.
+- **A Team Leader's places** are their team's. Where the company shares its
+  top three with everyone, Home's are the company's, so the two can differ.
+- **Home's card stays** when nobody is ranked in the period, and says so.
+  Who has the card hasn't changed.
+- **A person's card** asks for itself, `GET /api/users/[id]/appraisal`, so
+  picking another period loads the card alone.
+- **With the appraisal off,** the Employees page keeps its Points column and
+  has no period.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7054,6 +7099,10 @@ No migration: the decision's column was there.
   back on leave decided or re-evaluated, a salary advance decided or changed,
   a debt written off, a task transferred, and a salary or a company's
   settings changed. No migration.
+- **2026-12-24:** §7.72 added, and its PR 1 built (#601), at the owner's word:
+  performance over a period picked on Home, the Employees page and a person's
+  page, and the Employees page opens as the leaderboard. No migration. Its
+  PR 2, removing Reset points, is next.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex

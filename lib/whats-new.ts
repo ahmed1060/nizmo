@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-24",
+        en: "Performance can now be seen for the period you pick: last month, this month, last year, this year or all time, on the dashboard, the Employees page and each employee's page. The last two also take a custom period. The Employees page opens with the best performance first, with each person's rank beside their name once 3 of their works are rated in the period.",
+        ar: "يمكن الآن عرض الأداء للفترة التي تختارها: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، في لوحة التحكم وصفحة الموظفين وصفحة كل موظف، مع إمكانية اختيار فترة مخصصة في الصفحتين الأخيرتين. وتُفتح صفحة الموظفين مرتبة حسب الأداء، الأعلى أولاً، ويظهر المركز بجوار اسم كل من لديه ٣ أعمال مُقيَّمة على الأقل في الفترة.",
+    },
+    {
         on: "2026-12-23",
         en: "Suspended days can now be decided on the Payroll page while the person is still suspended: deducted from the salary or paid, for that month only. A month can't be approved until everyone's suspended days are decided, and a decision can be changed until then.",
         ar: "يمكن الآن تحديد أجر أيام الإيقاف من صفحة الرواتب والحساب ما زال موقوفًا: تُخصم من الراتب أو تُدفع، لذلك الشهر فقط. ولا يمكن اعتماد الشهر قبل تحديد أيام الإيقاف لكل موظف، ويمكن تغيير القرار حتى ذلك الحين.",

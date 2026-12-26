@@ -23,7 +23,7 @@ export { PageHeader, PageNote, Page, Columns, Section, SectionLink, PeriodBar, R
 export { DisclosureRow } from './DisclosureRow'
 export { FileChip, FileChips, FilePicker } from './Files'
 export { ExpiryDate, ExpiryBadge } from './Expiry'
-export { RowMenu, type MenuItem } from './Menu'
+export { MenuPopup, RowMenu, type MenuItem } from './Menu'
 export { Segmented, type SegmentedOption } from './Segmented'
 export { NamePicker, pickerKey, shownSuggestions, addLands, addAndFill, type PickedName, type ListedName } from './NamePicker'
 export { NameFields } from './NameFields'
