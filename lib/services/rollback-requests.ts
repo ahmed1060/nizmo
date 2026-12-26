@@ -203,6 +203,8 @@ export const SALARY_ADVANCES: RollbackKind<Advance> = {
         const data: Prisma.SalaryAdvanceUncheckedUpdateManyInput = decided ? {
             status: "PENDING", decidedAt: null, decidedById: null, payMethod: null, rejectionReason: null,
             months: row.askedMonths ?? row.months, firstYear: row.askedFirstYear ?? row.firstYear, firstMonth: row.askedFirstMonth ?? row.firstMonth,
+            // An installment moved and moved back leaves its month here, which would come before a new approval's own (Codex on PR 600).
+            movedYear: null, movedMonth: null,
         } : action === "SETTLE_SALARY_ADVANCE" ? {
             settleBy: null, settledAt: null, settledFrom: null,
             ...(received && { installmentsPaid: row.settledFrom! - 1, repaidAt: null }),

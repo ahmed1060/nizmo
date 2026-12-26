@@ -687,7 +687,7 @@ export const en = {
         rollback_closed_INSTALLMENT_TAKEN: "It can't be rolled back: an installment of the salary advance has been taken since.",
         rollback_closed_WORKED: "It can't be rolled back: whoever the task went to has already worked on it. Transfer it back from its page.",
         rollback_closed_UNASSIGNABLE: "It can't be rolled back: someone the task goes back to can't be given tasks now.",
-        rollback_closed_CUSTODY_PASSED: "It can't be rolled back: custody held by several people was passed on with the task. Transfer it back from its page.",
+        rollback_closed_CUSTODY_PASSED: "It can't be rolled back: the custody passed on with the task can't go back by itself. Transfer the task back from its page, then check who holds its custody.",
         rollback_will_APPROVE_EXPENSE: "The approval is removed and the expense goes back to waiting for approval. It can't be paid back until it's approved again, and it can be deleted meanwhile. {name} is notified.",
         rollback_will_REJECT_EXPENSE: "The rejection and its reason are removed, and the expense goes back to waiting for approval, to be approved, rejected or deleted. {name} is notified.",
         rollback_will_APPROVE_CLIENT_EXPENSE: "The approval is removed and the expense goes back to waiting for approval, with its amounts as they are now. It isn't put on {name}'s statement until it's approved again, and it can be changed or deleted meanwhile.",

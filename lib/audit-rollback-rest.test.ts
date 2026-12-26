@@ -176,7 +176,7 @@ describe("a salary advance", () => {
         expect(await rollBack("l1")).toBeNull()
         expect(state.written).toEqual([{
             on: "salaryAdvance", where: { id: "s1", updatedAt: at },
-            data: { status: "PENDING", decidedAt: null, decidedById: null, payMethod: null, rejectionReason: null, months: 6, firstYear: 2027, firstMonth: 1 },
+            data: { status: "PENDING", decidedAt: null, decidedById: null, payMethod: null, rejectionReason: null, months: 6, firstYear: 2027, firstMonth: 1, movedYear: null, movedMonth: null },
         }])
         expect(state.told).toEqual([{ to: ["e1"], type: "SALARY_ADVANCE_RESULT", key: "notice_salary_advance_rolled_back" }])
     })
@@ -285,6 +285,18 @@ describe("a task's transfer", () => {
         await closedAs("l1", "CUSTODY_PASSED")
         state.rows.held = []
         expect(await standing("l1")).toEqual({ state: "open" })
+    })
+
+    it("isn't where custody passed on to someone who was on it already", async () => {
+        const passed = (more: Row = {}, details: Row = {}) => log("p1", "TRANSFER_CASH_ADVANCE", "e3", { amount: 200, taskId: "t1", fromUserId: "e1", toUserId: "e3", ...details }, more)
+        state.rows = { task: [task({ comments: [moved(["e1"], ["e2"], { date: at.toISOString() })] })] }
+        state.logs = [transferred(), passed()]
+        await closedAs("l1", "CUSTODY_PASSED")
+        // Another task's, or an earlier transfer's, isn't this one's.
+        for (const other of [passed({}, { taskId: "t2" }), passed({ createdAt: new Date("2026-12-10T10:00:00Z") }), passed({ entityId: "e2" })]) {
+            state.logs = [transferred(), other]
+            expect(await standing("l1")).toEqual({ state: "open" })
+        }
     })
 
     it("before one rolled back stands again", async () => {

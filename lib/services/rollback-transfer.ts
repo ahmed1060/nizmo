@@ -23,7 +23,7 @@ const TASK = {
     costs: { select: { authorId: true } }, checkInPunches: { select: { userId: true } }, missions: { select: { userId: true } },
 } as const
 type Task = Prisma.TaskGetPayload<{ select: typeof TASK }>
-type Transfer = { from: string[]; to: string[] }
+type Transfer = { from: string[]; to: string[]; at: number }
 type Row = { task: Task; removed: Task["formerAssignees"]; added: Task["assignees"]; previous: string[] }
 
 const idsIn = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(v => typeof v === "string" ? v : typeof v?.id === "string" ? v.id : []) : []
@@ -35,7 +35,7 @@ export function transfersOf(comments: unknown): Transfer[] {
     for (const c of Array.isArray(comments) ? comments as Record<string, unknown>[] : []) {
         if (c?.type !== "TASK_TRANSFERRED") continue
         if (c.rolledBack) standing.pop()
-        else standing.push({ from: idsIn(c.from), to: idsIn(c.to) })
+        else standing.push({ from: idsIn(c.from), to: idsIn(c.to), at: Date.parse(String(c.date)) || 0 })
     }
     return standing
 }
@@ -65,17 +65,25 @@ export const TRANSFERS: RollbackKind<Row> = {
             standingLatest(db, ids, ["TRANSFER_TASK"]),
             db.cashAdvanceEntry.groupBy({ by: ["forTaskId", "userId"], where: { forTaskId: { in: ids } }, _sum: { amount: true } }),
         ])
+        // Custody that passed on with a task, by who has it now.
+        const people = [...new Set(rows.flatMap(t => t.assignees.map(a => a.id)))]
+        const passes = people.length ? await db.auditLog.findMany({ where: { action: "TRANSFER_CASH_ADVANCE", entityId: { in: people } }, select: { entityId: true, details: true, createdAt: true } }) : []
+        /** Whether this transfer passed any to someone who was on the task already: they stay, so going back moves none of it (Codex on PR 600). The minute allows for two clocks. */
+        const passedToKept = (taskId: string, last: Transfer) => passes.some(p => {
+            const { taskId: of, fromUserId } = detailsOf(p)
+            return of === taskId && last.from.includes(String(fromUserId)) && !last.to.includes(p.entityId) && p.createdAt.getTime() >= last.at - 60_000
+        })
         const byId = new Map(rows.map(t => [t.id, t]))
         return entry => {
             const task = byId.get(entry.entityId)
             if (!task) return closed("GONE")
-            const last = transfersOf(task.comments).at(-1) ?? { from: [], to: [] }
+            const last = transfersOf(task.comments).at(-1) ?? { from: [], to: [], at: 0 }
             const added = task.assignees.filter(a => last.to.includes(a.id)), removed = task.formerAssignees.filter(p => last.from.includes(p.id))
             const holds = held.some(h => h.forTaskId === task.id && last.to.includes(h.userId) && cents(Number(h._sum.amount ?? 0)) > 0)
             const about = removed.length > 0 ? removed : added
             const why = latest.get(task.id) !== entry.id ? "CHANGED" : transferClosed(entry, task)
                 // It passed to one of them from several: which had what isn't kept with the task.
-                ?? (holds && removed.length > 1 ? "CUSTODY_PASSED" : null)
+                ?? ((holds && removed.length > 1) || passedToKept(task.id, last) ? "CUSTODY_PASSED" : null)
             return {
                 why, row: { task, removed, added, previous: [...task.assignees.filter(a => !last.to.includes(a.id)).map(a => a.id), ...removed.map(p => p.id)] },
                 item: {

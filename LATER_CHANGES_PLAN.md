@@ -5356,7 +5356,7 @@ can be rolled back in turn, but for a salary's.
 | A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, or they've left |
 | Its next installment moved | Back in the month it was due in | It was taken |
 | A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
-| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody of several people passed on with it, or someone it goes back to can't be given tasks now |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or someone it goes back to can't be given tasks now |
 | A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
 | A company's settings changed | All of that change together | Any of them was changed since |
 
