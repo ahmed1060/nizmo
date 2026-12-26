@@ -135,8 +135,17 @@ describe("notifications on somebody's devices", () => {
         const at = new Date("2026-12-24T09:00:00Z")
         expect(await s.seen(user, { sid: "sid-9", sessionVersion: 4 }, browser(1).endpoint, at)).toMatchObject({ id })
         expect(db.devices[0]).toMatchObject({ sid: "sid-9", sessionVersion: 4, lastUsedAt: at })
-        expect(await s.seen(other, session, browser(1).endpoint)).toBeNull()
+        db.companies.c1.deviceNoticesOn = false
+        expect(await s.seen(user, session, browser(1).endpoint)).toBeNull()
         expect(db.devices[0].sid).toBe("sid-9")
+    })
+
+    it("stop where somebody else opens Nizmo in that browser, even with their company's switch off", async () => {
+        const s = await service()
+        await s.turnOn(user, session, browser(1), CHROME)
+        await s.turnOn(user, session, browser(2), CHROME)
+        expect(await s.seen({ ...other, companyId: "c2" }, { sid: "sid-9", sessionVersion: 0 }, browser(1).endpoint)).toBeNull()
+        expect(db.devices.map(d => d.endpoint)).toEqual([browser(2).endpoint])
     })
 
     it("are removed only by whoever they belong to", async () => {
@@ -165,6 +174,9 @@ describe("notifications on somebody's devices", () => {
         expect(await s.test(user, id, message, send)).toBe("SENT")
         expect(send).toHaveBeenCalledWith(expect.objectContaining({ endpoint: browser(1).endpoint }), { ...message, notices: [], read: null }, 60)
         expect(await s.test(other, id, message, send)).toBe("NOT_FOUND")
+        db.companies.c1.deviceNoticesOn = false
+        expect(await s.test(user, id, message, send)).toBe("NOT_FOUND")
+        db.companies.c1.deviceNoticesOn = true
         expect(await s.test(user, id, message, async () => "INVALID_TOKEN")).toBe("INVALID_TOKEN")
         expect(db.devices).toEqual([])
     })
