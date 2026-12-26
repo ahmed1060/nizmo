@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [629],
+        en: "A notification on a device now has the news as its title, such as \"You have a new task\", where it had Nizmo's name, which an iPhone writes under it anyway. Clients' still come under the company's name. The longer texts are shorter, to fit a title's one line. No migration, and no new permission.",
+        ar: "أصبح عنوان التنبيه على الأجهزة هو الخبر نفسه، مثل «أُسندت إليك مهمة جديدة»، بدلًا من اسم Nizmo الذي يكتبه iPhone أسفل العنوان على أي حال. وتظل تنبيهات العملاء باسم الشركة. واختُصرت النصوص الطويلة لتظهر كاملة في سطر العنوان. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [612],
         en: "Clients can turn on notifications on their devices too. Where a company has its switch on, the portal's bell offers it, and the portal's notification settings have this device above the emails. They come under the company's name. No migration, and no new permission.",
         ar: "أصبح بإمكان العملاء أيضًا تفعيل التنبيهات على أجهزتهم. وعند تشغيل الشركة لتنبيهات الأجهزة يعرض ذلك جرس البوابة، ويظهر «هذا الجهاز» في إعدادات التنبيهات بالبوابة أعلى البريد. وتصل التنبيهات باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
