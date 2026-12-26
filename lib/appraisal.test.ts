@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { appraisalOrder, appraisalScore, latestWork } from "@/lib/appraisal"
+import { appraisalOrder, appraisalScore, byPlace, latestWork } from "@/lib/appraisal"
 import { countOf } from "@/lib/plural"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 
 /**
  * Employee appraisal's score and words (LATER_CHANGES_PLAN.md §7.38), with
- * the fixes from reviewing PR 494: the period picked with radio buttons, and
- * points counted in the right form in both languages.
+ * points counted in the right form in both languages, as PR 494's review
+ * found. Its period is lib/appraisal-period.test.ts's.
  */
 const tr = (dict: Record<string, string>) => (key: string) => dict[key] ?? key
 
@@ -20,10 +20,10 @@ describe("employee appraisal", () => {
         expect([appraisalScore(16, 2), appraisalScore(40, 5), appraisalScore(9, 1)].sort(appraisalOrder).map(s => s.count)).toEqual([1, 5, 2])
     })
 
-    it("picks the card's period with radio buttons, not a dropdown, as a choice between two (review on PR 494)", () => {
-        const card = readFileSync("components/appraisal/AppraisalCard.tsx", "utf8")
-        expect(card).toMatch(/<Choice\b/)
-        expect(card).not.toMatch(/<Select\b/)
+    it("lists those with a place by it, then the rest best first, however few they were rated for (§7.72)", () => {
+        const score = (id: string, points: number, count: number) => ({ id, ...appraisalScore(points, count) })
+        const scores = [score("once", 10, 1), score("good", 27, 3), score("twice", 18, 2), score("best", 38, 4)]
+        expect(byPlace(scores, new Map([["best", 1], ["good", 2]])).map(s => s.id)).toEqual(["best", "good", "once", "twice"])
     })
 
     it("counts points in the right form in English and Arabic (review on PR 494)", () => {
@@ -86,12 +86,12 @@ describe("employee appraisal", () => {
 
         it("numbers Home's top performers, links to everyone's scores, and says who is ranked", () => {
             expect(HOME).toContain("<span className=\"ui-appraisal-rank\" aria-label={t('appraisal_rank').replace('{rank}', num(i + 1))}>{num(i + 1)}</span>")
-            expect(HOME).toContain("<SectionLink href=\"/dashboard/employees?sort=performance_desc\">{t('appraisal_all_employees')}</SectionLink>")
+            expect(readFileSync("components/appraisal/TopPerformers.tsx", "utf8")).toContain("<SectionLink href={withPeriod('/dashboard/employees?sort=performance_desc', picked)}>{t('appraisal_all_employees')}</SectionLink>")
             expect(HOME).toContain("<p className=\"ui-hint\">{t('appraisal_top_note')}</p>")
-            expect(en.appraisal_top_note).toContain("at least 3 this month")
+            expect(en.appraisal_top_note).toContain("at least 3 rated in the period picked")
             // The link lands on Employees already sorted by performance.
             const EMPLOYEES = readFileSync("app/(dashboard)/dashboard/employees/page.tsx", "utf8")
-            expect(EMPLOYEES).toContain("useAddressState<SortKey>('sort', 'name_asc', raw => raw in SORTS)")
+            expect(EMPLOYEES).toContain("useAddressState<SortKey | ''>('sort', '', raw => raw in SORTS)")
         })
     })
 })

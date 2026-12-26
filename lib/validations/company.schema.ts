@@ -159,6 +159,8 @@ export const updateCompanySchema = z.object({
     taskRatingOptional: z.boolean().optional(),
     obligationRatingOptional: z.boolean().optional(),
     appraisalTopForEveryone: z.boolean().optional(),
+    // Its owners' reports (LATER_CHANGES_PLAN.md §7.73).
+    companyReportsOn: z.boolean().optional(),
     // Ask for receipts, and from what amount in EGP: 0 for every expense (LATER_CHANGES_PLAN.md §7.25).
     reimbursementMethods: z.array(z.enum(["CASH", "CUSTODY", "PAYSLIP"])).min(1).max(3)
         .refine(methods => new Set(methods).size === methods.length).optional(),

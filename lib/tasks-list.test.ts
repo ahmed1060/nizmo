@@ -83,6 +83,13 @@ describe("the Tasks list", () => {
         expect(done).not.toContain('data-tone="overdue"')
     })
 
+    it("has Overdue among the statuses, picked from the address (LATER_CHANGES_PLAN.md §7.73)", async () => {
+        const html = await tasksList([task()], { query: "status=OVERDUE" })
+        expect(html).toMatch(/<option value="OVERDUE"[^>]*>ui_overdue<\/option>/)
+        expect(html).toContain('<option value="OVERDUE" selected="">')
+        expect((await tasksList([], { query: "status=OVERDUE" }))).toContain("tasks_empty_filters")
+    })
+
     it("says who assigned their own tasks, and who a task is for otherwise", async () => {
         const mine = await tasksList([task({ assignees: [me] })], { reach: null, view: "my" })
         expect(mine).toContain("assigned_by")
@@ -131,6 +138,13 @@ describe("the Tasks list", () => {
         expect(html).toContain('href="/dashboard/tasks?status=PENDING&amp;view=my&amp;page=1"')
         expect(html).toMatch(/aria-current="page"[^>]*>tasks_tab_team/)
         expect(await tasksList([task()])).not.toContain("ui-tablinks")
+    })
+
+    it("says it's narrowed to one's team, as a number on Home opened it, for whoever sees the company's (§7.74)", async () => {
+        const html = await tasksList([task()], { query: "view=team&status=OVERDUE" })
+        expect(html).not.toContain("ui-tablinks")
+        expect(html).toContain("tasks_tab_team")
+        expect(await tasksList([task()], { query: "status=OVERDUE" })).not.toContain("tasks_tab_team")
     })
 
     it("says why a Team Leader's team list is empty, and offers Reset when filters empty it", async () => {

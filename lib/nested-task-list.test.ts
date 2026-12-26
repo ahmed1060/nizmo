@@ -10,7 +10,7 @@ vi.mock('next-auth', () => ({
 }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: { task: { findMany } } }))
-vi.mock('@/lib/services/filter-zone', () => ({ dayRangeIn: async () => undefined }))
+vi.mock('@/lib/services/filter-zone', () => ({ dayRangeIn: async () => undefined, periodIn: async () => null }))
 vi.mock('@/lib/services/list.service', () => ({ ListService: {} }))
 vi.mock('@/app/(dashboard)/dashboard/tasks/TasksClient', () => ({ default: () => null }))
 vi.mock('@/components/AccessDenied', () => ({ default: () => null }))

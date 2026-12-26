@@ -10,7 +10,8 @@ import { newUserSchema, updateUserSchema } from "@/lib/validations/user.schema"
 import { ContractStartService } from "@/lib/services/contract-start.service"
 import { OwnerService } from "@/lib/services/owner.service"
 import { AppraisalService } from "@/lib/services/appraisal.service"
-import { appraisalScore } from "@/lib/appraisal"
+import { appraisalScore, byPlace } from "@/lib/appraisal"
+import { isPeriod, OPENING_PERIOD, periodRange } from "@/lib/appraisal-period"
 import { lockedUntil } from "@/lib/sign-in-lock"
 import { ownPasswordPausedUntil } from "@/lib/own-password"
 import { UserService } from "@/lib/services/user.service"
@@ -118,17 +119,13 @@ export const GET = withStandardHandler(async (req, session) => {
             // (LATER_CHANGES_PLAN.md §7.2, PR 425).
             const start = await ContractStartService.of(user.id)
             // And since when they're an owner (LATER_CHANGES_PLAN.md §7.3, PR 426).
-            const [owner, appraisal] = await Promise.all([
-                OwnerService.of(user.id),
-                searchParams.get('appraisal') === '1' ? AppraisalService.profile(session.user, user) : null,
-            ])
+            const owner = await OwnerService.of(user.id)
             return ApiResponse.success({
                 ...shapeUser(session.user, profile),
                 ...(mayEditNumber ? { whatsappNumber } : {}),
                 ...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {}),
                 contractStart: start?.date ?? null,
                 ownerSince: owner?.since ?? null,
-                ...(appraisal ? { appraisal } : {}),
                 ...(session.user.role === 'SUPER_ADMIN' ? { accountMadeAt: start?.recordedAt.toISOString() ?? null } : {}),
             })
         }
@@ -184,7 +181,11 @@ export const GET = withStandardHandler(async (req, session) => {
     const built = buildUserWhereClause(session as any, searchParams, filterCompanyId, VALID_ROLES, VALID_STATUSES, now, missingIds)
     const company = session.user.role === 'SUPER_ADMIN' ? filterCompanyId : session.user.companyId
     const asksAppraisal = searchParams.get('appraisal') === '1'
-    const enabled = !!(asksAppraisal && company && (await AppraisalService.settings(company))?.employeeAppraisal)
+    const settings = asksAppraisal && company ? await AppraisalService.settings(company) : null
+    const enabled = !!settings?.employeeAppraisal
+    // The period its scores are over (LATER_CHANGES_PLAN.md §7.72), on the company's own calendar.
+    const periodAsked = searchParams.get('period')
+    const period = settings ? periodRange(isPeriod(periodAsked) ? periodAsked : OPENING_PERIOD, now, settings.timezone) : null
     const appraisalScope = enabled ? AppraisalService.scope(session.user) : null
     const appraisalInfo = asksAppraisal ? { appraisalEnabled: enabled, appraisalVisible: !!appraisalScope } : {}
     if (built.empty) return ApiResponse.success({ data: [], total: 0, page: 1, totalPages: 0, ...appraisalInfo })
@@ -203,8 +204,10 @@ export const GET = withStandardHandler(async (req, session) => {
     // screens for everybody) with limit=1000.
     const { page, limit, skip } = parsePaging(searchParams, 10, 1000)
 
-    const appraisalSort = enabled && searchParams.get('sort') === 'performance'
-    const orderBy = buildUserOrderBy(appraisalSort || (enabled && searchParams.get('sort') === 'points')
+    // Not told how, the Employees list is by performance, for whoever sees it, or else by name (§7.72).
+    const sortAsked = searchParams.get('sort')
+    const appraisalSort = enabled && (sortAsked === 'performance' || sortAsked === 'default')
+    const orderBy = buildUserOrderBy(sortAsked === 'default' || appraisalSort || (enabled && sortAsked === 'points')
         ? new URLSearchParams({ sort: 'name', lang: searchParams.get('lang') ?? 'en' })
         : searchParams)
     const listSelect = {
@@ -225,8 +228,14 @@ export const GET = withStandardHandler(async (req, session) => {
     const matching = (base: Prisma.UserWhereInput, scope: Prisma.UserWhereInput): Prisma.UserWhereInput => ({
         AND: [base, scope],
     })
-    const ranked = appraisalSort && appraisalScope && company
-        ? await AppraisalService.ranked(company, matching(whereClause, appraisalScope)) : []
+    // Each one's place is among everyone whose performance the viewer sees, as Home's are, whatever the list is
+    // searched for or filtered by; so the viewer's own is counted, though they aren't listed.
+    const [listed, placed] = await Promise.all([
+        appraisalSort && appraisalScope && company ? AppraisalService.ranked(company, matching(whereClause, appraisalScope), period) : [],
+        appraisalSort && appraisalScope && company ? AppraisalService.placed(company, appraisalScope, period) : [],
+    ])
+    const places = new Map(placed.map((score, i) => [score.id, i + 1]))
+    const ranked = byPlace(listed, places)
     const rankedIds = ranked.map(r => r.id)
     const inPage = rankedIds.slice(skip, skip + limit)
     const pageUsers = async () => {
@@ -244,7 +253,7 @@ export const GET = withStandardHandler(async (req, session) => {
     }
     const [users, total] = await Promise.all([pageUsers(), prisma.user.count({ where: whereClause })])
     const pageScores = !appraisalSort && appraisalScope && company && users.length
-        ? await AppraisalService.ranked(company, matching(appraisalScope, { id: { in: users.map(u => u.id) } })) : ranked
+        ? await AppraisalService.ranked(company, matching(appraisalScope, { id: { in: users.map(u => u.id) } }), period) : ranked
     const scores = new Map(pageScores.map(r => [r.id, appraisalScore(r.points, r.count)]))
 
     // Who's locked out of signing in, and until when, for whoever may unlock
@@ -297,7 +306,7 @@ export const GET = withStandardHandler(async (req, session) => {
             ...(enabled ? { totalDifficultyPoints: undefined } : {}),
             ...(appraisalScope && AppraisalService.maySee(session.user, {
                 id: user.id, companyId: user.company?.id ?? null, teamLeaderId: user.teamLeaderId,
-            }) ? { performance: scores.get(user.id) ?? appraisalScore(0, 0) } : {}),
+            }) ? { performance: scores.get(user.id) ?? appraisalScore(0, 0), place: places.get(user.id) } : {}),
             ...(locks ? { signInLockedUntil: locks?.get(user.id)?.toISOString() ?? null } : {}),
             ...(paused ? { ownPasswordPausedUntil: paused?.get(user.id)?.toISOString() ?? null } : {}),
             ...(owners ? { ownerSince: owners.get(user.id)?.since ?? null, thisMonth: owners.get(user.id)?.month ?? null } : {}),

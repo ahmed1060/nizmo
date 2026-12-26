@@ -282,6 +282,9 @@ model Company {
   /// (LATER_CHANGES_PLAN.md §7.24, 24a): off unless turned on. Only a location
   /// sent while it's on is stamped to count, so turning it changes no past day.
   taskCheckInsCount Boolean @default(false)
+  /// Whether its owners get the weekly and the monthly report
+  /// (LATER_CHANGES_PLAN.md §7.73): off to start.
+  companyReportsOn Boolean @default(false)
   /// The first month whose attendance reaches payroll (ATTENDANCE_PLAN.md
   /// §20, Phase 1): the 1st of that month. Null: attendance is measured and
   /// priced, and the register shows what it would cost, but nothing is
@@ -374,6 +377,7 @@ model Company {
   faceReviews              FaceReview[]
   checkInRefusals          CheckInRefusal[]
   checkInReminders         CheckInReminder[]
+  companyReportCopies      CompanyReportCopy[]
   companyHolidays      CompanyHoliday[]
   holidayExclusions    CompanyHolidayExclusion[]
   publicHolidaysChanges PublicHolidaysChange[]
@@ -732,6 +736,10 @@ model User {
   openTabs                   OpenTab[]
   checkInRefusals            CheckInRefusal[]
   checkInReminders           CheckInReminder[]
+  /// Whether their company's reports are emailed to them (LATER_CHANGES_PLAN.md
+  /// §7.73). Off, the reports are still there to open.
+  companyReportEmails        Boolean                    @default(true)
+  companyReportCopies        CompanyReportCopy[]
 
   @@index([email])
   @@index([companyId])
@@ -4108,4 +4116,33 @@ model Release {
   recordedAt DateTime @default(now())
 
   @@index([major, seq])
+}
+
+enum CompanyReportKind {
+  WEEKLY
+  MONTHLY
+}
+
+/// One person's copy of one of their company's reports (LATER_CHANGES_PLAN.md
+/// §7.73): that it went out, by email or not, and whether they've opened it.
+/// Never what it said. Kept for 90 days.
+model CompanyReportCopy {
+  id             String            @id @default(uuid())
+  companyId      String
+  userId         String
+  kind           CompanyReportKind
+  /// The first day it covers, in the company's calendar, which names it.
+  periodStart    DateTime          @db.Date
+  createdAt      DateTime          @default(now())
+  /// Taken to email, before anything is sent, so it's never sent twice.
+  /// Emptied where the email was refused outright, to be tried again.
+  emailClaimedAt DateTime?
+  emailedAt      DateTime?
+  /// When they opened it, which clears the red dot.
+  openedAt       DateTime?
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId, kind, periodStart])
+  @@index([userId])
 }

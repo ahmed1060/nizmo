@@ -9,6 +9,7 @@ import { MEASURE_ONLY, SIX_DAY_FACTORY, STANDARD_OFFICE, policyBodySchema } from
 import { MISSION_MAX_DAYS, datesOf, missionDays, missionKey, missionSpan, missionScans } from "@/lib/attendance/missions"
 import { missionRow, missionWhere } from "@/lib/requests/feed"
 import { REQUEST_KINDS, type FeedRow } from "@/lib/requests/kinds"
+import { KIND_LABEL } from "@/lib/requests/kind-labels"
 import { attendanceNoticeTarget } from "@/lib/attendance-notice-target"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -312,7 +313,7 @@ describe("the Requests page", () => {
 
     it("lists missions after permission hours in its kind filter", () => {
         expect(REQUEST_KINDS.indexOf("mission")).toBe(REQUEST_KINDS.indexOf("permission") + 1)
-        expect(client).toContain("mission: 'requests_kind_mission'")
+        expect(KIND_LABEL.mission).toBe("requests_kind_mission")
     })
 
     it("reads a mission as any request: its kind, dates, who asked and its status", async () => {

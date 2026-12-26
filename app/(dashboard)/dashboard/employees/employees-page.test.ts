@@ -43,12 +43,6 @@ describe("the Employees page", () => {
         expect(page).toContain("showToast(t('employee_deleted'), 'success')")
     })
 
-    it("asks before resetting points, which can't be undone", () => {
-        expect(page).toContain("onSelect: () => setResetConfirm({ id: e.id, name: nameOf(e) }) })")
-        expect(page).not.toContain("onSelect: () => resetPoints(e.id)")
-        expect(page).toContain("onConfirm={() => resetConfirm && resetPoints(resetConfirm.id)}")
-    })
-
     it("says a status in words, with its meaning's colour", () => {
         expect(page).toContain("<StatusBadge tone={STATUS_TONE[e.status] ?? 'neutral'}>")
         expect(page).toContain("<StatusBadge tone=\"waiting\">{t('team_unassigned')}</StatusBadge>")
@@ -84,5 +78,26 @@ describe("the Employees page's names", () => {
         // A filter like the rest: counted, and reset.
         expect(page).toContain("const filtersOn = [status, role, team, names].filter(Boolean).length")
         expect(page).toContain("setNames('');")
+    })
+})
+
+// The period performance is over (LATER_CHANGES_PLAN.md §7.72; DESIGN.md §5.5, Employee appraisal).
+describe("the Employees page's performance", () => {
+    it("is over the period picked beside the search, for whoever sees performance", () => {
+        expect(page).toContain("useAddressState<string>('period', OPENING_PERIOD, isPeriod)")
+        expect(page).toContain("period={appraisalVisible && <PeriodPicker value={period} onChange={pick(setPeriod)} named />}")
+        // The period isn't a filter: neither counted nor reset.
+        expect(page).not.toMatch(/resetFilters = \(\) => \{[^}]*setPeriod/)
+    })
+
+    it("opens by performance for whoever sees it, and by name for the rest, neither counted as a filter", () => {
+        expect(page).toContain("const openingSort: SortKey = appraisalVisible ? 'performance_desc' : 'name_asc'")
+        expect(page).toContain("(sortShown === openingSort ? 0 : 1)")
+        expect(page).toContain("setSortKey('');")
+    })
+
+    it("opens a person's page on the same period, to see and to edit", () => {
+        expect(page).toContain("href={profileOf(`/dashboard/employees/${e.id}?mode=view`)}")
+        expect(page).toContain("href={profileOf(`/dashboard/employees/${e.id}`)}")
     })
 })

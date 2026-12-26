@@ -2,7 +2,7 @@
 
 import { NOT_RATED_YET } from '@/lib/rating'
 import { useEffect } from 'react'
-import { countingDeadline } from '@/lib/deadline-extension'
+import { countingDeadline, isOverdue, OVERDUE } from '@/lib/deadline-extension'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CircleHalfIcon, ListChecksIcon, PlusIcon, RepeatIcon, SortAscendingIcon, StorefrontIcon, UserCheckIcon, UserIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
@@ -23,9 +23,10 @@ import SafeDate from '@/components/SafeDate'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
-import { pickExtra } from '@/components/filters/extra-filters'
+import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
 import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import {
     Button, ButtonLink, DataList, DueDate, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, Person,
@@ -65,7 +66,7 @@ interface ObligationsClientProps {
 }
 
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
-/** Statuses an obligation is decided in: past its deadline in any other, it's overdue. */
+/** Statuses an obligation is decided in. */
 const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
 /**
@@ -94,19 +95,23 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         status: picked.get('status') || '',
         dateFrom: picked.get('dateFrom') || '',
         dateTo: picked.get('dateTo') || '',
+        completed: picked.get('completed') || '',
         search: picked.get('search') || '',
         clientId: picked.get('clientId') || '',
     }
     // Its client, or none, for whoever may see clients (LATER_CHANGES_PLAN.md §7.7, 7a).
     const clientFilter = usePlaceFilters({ clientId: filters.clientId })
-    const pickFilter = (key: string, value: string) => go(pickExtra(clientFilter, { clientId: filters.clientId }, key, value))
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const whose = teamFilter(permissions.scope('obligations.view') === 'COMPANY' && picked.get('view') === 'active' ? 'active' : null, t('obligations_tabs_label'), t('all_employees'), t('obligations_tab_team'))
+    const extraFilters = [...whose, ...clientFilter]
+    const pickFilter = (key: string, value: string) => go(pickExtra(extraFilters, Object.fromEntries(extraFilters.map(f => [f.key, f.value])), key, value))
     const employeeOptions = useEmployeeOptions(!ownObligationsOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
-    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + clientFilter.filter(f => f.value).length
+    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '' })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
@@ -130,7 +135,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         visibleRow(highlightId)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
     }, [highlightId, highlightShown])
 
-    const overdue = (o: ObligationRow) => !DECIDED.includes(o.status) && countingDeadline(o).getTime() < now
+    const overdue = (o: ObligationRow) => isOverdue(o, now)
     const mine = (o: ObligationRow) => o.assignees.some(a => a.id === currentUserId)
     // In the page's language, or the one they have (PR 415).
     const names = (o: ObligationRow) => o.assignees.map(a => personName(a, locale))
@@ -220,10 +225,11 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+                                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
-                        <ExtraFilterSelects filters={clientFilter} onPick={pickFilter} />
+                        <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
+                        <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
                                 options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
