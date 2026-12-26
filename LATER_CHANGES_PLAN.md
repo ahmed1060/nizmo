@@ -6105,8 +6105,9 @@ they noticed that it opens at the storage's own address.
 4. **Scanned PDFs made smaller.**
 5. **The files already stored**, tried first without changing any.
 
-**Outside the code:** once PR 1 is live, the bucket is made private. That waits
-for the owner's own yes, as running PR 5's tool on the stored files does.
+**Outside the code:** once PR 1 was live, the bucket was made private, on the
+owner's own yes (26 December). Running PR 5's tool on the stored files waits for
+theirs too.
 
 ## Not here
 
@@ -7725,4 +7726,8 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
 - **2026-12-26:** §7.77's PR 1 (#618) merged, on the owner's word, with the one
   problem Codex found fixed: the client's area didn't show the company's logo
   while someone set up their two-step code. Its PR 2 (#619) is next, with no
-  migration. The bucket stays as it is until the owner's own yes.
+  migration.
+- **2026-12-26:** The `app-assets` bucket is private since 22:54 Cairo time, on
+  the owner's word (§7.77), after they opened a task's attachment, a receipt
+  and a client record's file on the live site. No file was moved or changed. A
+  file opens through Nizmo alone.
