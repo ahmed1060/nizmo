@@ -5165,7 +5165,7 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Built, #598 |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Built, #599 |
 | 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
 
@@ -7013,3 +7013,5 @@ No migration: the decision's column was there.
   on top of #598: Roll back on an expense or a task's cost paid, custody given,
   returned, corrected, settled or moved, and a cash account added to or
   adjusted. No migration.
+- **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
+  of its last fixes. #599 is next, then #600.
