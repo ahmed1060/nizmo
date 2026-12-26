@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "Adding Nizmo to a phone's home screen now shows its proper icon and name, on iPhone and Android, and it opens full screen like an app. If you added it before, remove the old icon and add it again.",
+        ar: "عند إضافة Nizmo إلى الشاشة الرئيسية للهاتف يظهر الآن بأيقونته واسمه الصحيحين على iPhone وAndroid، ويُفتح بملء الشاشة كتطبيق. من أضافه من قبل يحذف الأيقونة القديمة ثم يضيفه مرة أخرى.",
+    },
+    {
+        on: "2026-12-26",
         en: "Tasks and Obligations can be filtered by when they were completed: this month, last month, this year or last year. The Expenses and Client expenses tabs can be filtered the same way by when an expense was approved.",
         ar: "يمكن الآن تصفية المهام والالتزامات حسب وقت اكتمالها: هذا الشهر أو الشهر الماضي أو هذا العام أو العام الماضي. ويمكن كذلك تصفية تبويبي المصروفات ومصروفات العملاء حسب وقت اعتماد المصروف.",
     },
