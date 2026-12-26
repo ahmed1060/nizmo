@@ -74,6 +74,19 @@ export function rangeText(from: string, to: string, locale: Lang, words: { from:
 }
 
 /**
+ * A period picked by its days, in the button that picks it: "1–20 December",
+ * and its year only where it isn't all in this one, so it's short enough for
+ * half of a phone's width.
+ */
+export function periodText(from: string, to: string, locale: Lang, today: string): string {
+    const year = today.slice(0, 4)
+    const format = from.startsWith(year) && to.startsWith(year)
+        ? new Intl.DateTimeFormat(intl(locale), { day: "numeric", month: "long" })
+        : dayFormat(locale)
+    return from === to ? format.format(calendarDay(from)) : rangeIn(format, calendarDay(from), calendarDay(to))
+}
+
+/**
  * A date and a time as Intl joins them, "6 Nov 2026, 5:00 pm", «٦ نوفمبر
  * ٢٠٢٦، ٥:٠٠ م», on the browser's clock. Null for a value that names no
  * moment, as an upload can hold, for the field to say what to pick.
