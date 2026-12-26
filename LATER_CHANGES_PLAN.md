@@ -13,10 +13,9 @@ Each part is marked:
 - **Open**: a question that needs answering before that part is built.
 - **Moved**: carried to another plan.
 
-**Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, confirmed on 23 December and
-being built.
+**Where it stands on 26 December 2026:** each part's heading says its own
+status. Done: §2, §4, §5, §6, and §7 but for §7.35, to be reviewed again
+before it's built.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -1129,7 +1128,7 @@ Approved by the owner as written on 2026-11-22.
 | `settlements.manage` | `employees.view` | On an employee's history only |
 | `debts.view` | `employees.view` | On an employee's history only, unless brought by "Waive debts" |
 | `costs.view` | `employees.view` | Somebody else's costs show on their history only |
-| `requests.reset_points` | `employees.view` | On the Employees list only |
+| `requests.reset_points` | `employees.view` | On the Employees list only. Retired since (§7.72) |
 | `debts.waive` | `payroll.view` | Waived on the Payroll page only |
 
 Each held at least as wide: all of these are for the company.
@@ -5109,11 +5108,11 @@ statements (#574), notifications (#575), documents (#576), seeing the portal
 as the client does (#577), two-factor for the clients' people (#578) and a
 mobile number for every employee (#579).
 
-### 7.66 Delete, the audit log, rollback and the client page (Decided, confirmed on 23 December, under way)
+### 7.66 Delete, the audit log, rollback and the client page (Done, #586 to #588 and #594 to #600, merged from 23 to 26 December)
 
 **Status:** the owner decided the points below on a call on 23 December,
-then reviewed the plan part by part and confirmed it the same day. It's
-built in the ten PRs under Order, each with its status there. The readable
+then reviewed the plan part by part and confirmed it the same day. It was
+built in the ten PRs under Order, all merged on the owner's word. The readable
 copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 **Decided:**
@@ -5164,10 +5163,10 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
-| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Built, #597 |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
-| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Done, #599 (26 December) |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Done, #600 (26 December) |
 
 **PR 4, as built:**
 
@@ -5273,6 +5272,112 @@ expense, and for approving a client expense, have a Roll back button.
   showed it. The rollback's own entry keeps the reason and is linked to the
   one it undid, which can't be undone twice.
 - **Entries from before this** have it too, for as long as they're kept.
+
+No permission and no migration.
+
+**PR 8, as built.** The same button and dialog on the acts that already had a
+way to undo them, each undone as its own page does it:
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Charges marked collected | All of them due again, together | One was marked uncollected, or collected again for this client or another |
+| A client expense collected | Due again, still on its statement | It was marked uncollected |
+| A statement issued | Deleted, its expenses free for another | It's approved, a later one is issued, or something on it is collected |
+| A statement approved | Waiting for approval again, and off the portal | It was unapproved |
+| A task or an obligation reviewed | Pending confirmation again, as it was handed in | A task's costs are paid, it's rated, its nested tasks are finished, it was given to someone who never handed it in, or it moved on |
+| A task or an obligation rated | Awaiting its rating again, its points taken back | It moved on |
+| A bonus or a deduction added by hand | Taken off its month | The month's payroll is approved, or a final settlement counted it |
+| A punch added by hand, or a file of them | Withdrawn, and attendance worked out again | A month they're in is paid, or a settlement counted their day |
+
+- **A review isn't a return.** Returning work sends it back to its people to
+  be done again; rolling its review back leaves it handed in, for another
+  review. An obligation sent back before its deadline is in progress again,
+  with no decision left on it, so its entry has no button. Neither has a
+  review of work that wasn't waiting for one, nor a change to an obligation
+  that did more than decide it.
+- **What doesn't come back:** a statement's email already sent, and custody
+  held for a task that moved to someone's balance as it was approved. The
+  dialog says so.
+- **Who's told:** a reviewed or rated work's people, and whoever's bonus or
+  deduction it was.
+- **An obligation's history** says its review was rolled back, and when.
+- **A file of punches** is asked whether its months are paid as the dialog
+  opens, not in the list, as a file can hold thousands.
+- **Each kind of act** has its own rules in `lib/services/rollback-*.ts`; who
+  may, the reason, the code and the locks stay the same for all. The pages'
+  own ways to undo stay as they are, with their permissions.
+
+No permission and no migration.
+
+**PR 9, as built.** Money goes back by a movement the other way, dated today,
+with the reason as its note. No movement is changed or deleted, except that a
+task cost's payment is its own record and goes with it.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
+| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
+| Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
+| A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
+| Negative custody settled | Below zero again | They've left |
+| Custody moved to the running balance by hand | Held for its task or client again | The task is decided or the client archived, or it was spent |
+| A cash account added to, or adjusted | The opposite movement, naming the one it reverses | It was reversed |
+
+- **Cash isn't collected by Nizmo.** What was handed over in cash is for the
+  company to collect; the dialog says so.
+- **After it,** an expense's approval can be rolled back too, as it's closed as
+  paid only while it's paid. Where a company pays by itself, a payment rolled
+  back isn't made again by itself: it's paid from Employee costs.
+- **Never below zero:** custody is taken back only as far as they still hold
+  it, first from what it was given for. A cash account may go below zero, as
+  it may when it's used.
+- **No button** on what a final settlement paid or settled, on custody moved
+  because its task was decided or its client archived, on money passed on with
+  a transfer, on an account opened or who may use it, or on a task's payment
+  status from before costs were paid one by one. None of the custody or
+  account acts has one while the company has custody turned off.
+- **Who's told:** whoever was paid. Custody's own acts tell nobody, as
+  recording them doesn't.
+
+No permission and no migration.
+
+**PR 10, as built.** What's left of the plan. An act before one rolled back
+can be rolled back in turn, but for a salary's.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Leave approved | Waits for a decision again, its days back on the balance or the salary, and attendance worked out again | Its month is paid, a final settlement reached it, their balance was renewed for a new year since, or they've left |
+| Leave rejected | Waits for a decision again | They've other leave or a mission on its days, or they've left |
+| Leave's days re-evaluated | The days it took before | As approved, or their balance doesn't cover the days again |
+| A salary advance approved or rejected | Waits for a decision again, as it was asked for | An installment was taken, it was changed since, they've left, or one rejected would be open beside another where the company allows one at a time |
+| A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, they've left, or it would be open beside another where the company allows one at a time |
+| Its next installment moved | Back in the month it was due in | It was taken |
+| A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or isn't all that's held for the task now, or someone it goes back to can't be given tasks now |
+| A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
+| A company's settings changed | All of that change together | Any of them was changed since, or together with what was changed since they'd break a rule saving them asks for |
+
+- **Cash isn't collected by Nizmo:** a salary advance paid out is for the
+  company to collect, and what was received to settle one early is for it to
+  return. The dialog says so.
+- **A transfer's extension stays,** as its new date may have been told to
+  others. Custody comes back to be confirmed, as any passed on is; what was
+  given for the task since stays with whoever it was given to.
+- **A salary's history keeps both.** The change stays, with the rollback
+  recorded after it.
+- **Writing off a debt** now keeps in the audit log why the debt arose, which
+  writing it off replaces.
+- **No button** on a profile edit that changed anything besides the salary; on
+  settings that move days between months (the time zone, the day payroll
+  closes), that change what's there as they're switched (custody, ratings),
+  or that guard accounts, nor on a name or a logo; on hours off, missions,
+  missing punches and overtime decided; on payroll deductions, whose entry
+  keeps only their descriptions; or on a request withdrawn by whoever asked.
+- **Who's told:** whoever the leave or the salary advance is for, and
+  everyone the task goes back to or leaves. A salary, a debt and settings
+  tell nobody, as changing them doesn't.
 
 No permission and no migration.
 
@@ -5453,7 +5558,7 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
-### 7.72 The period performance is over, and Reset points gone (Under way, #601 built on 24 December)
+### 7.72 The period performance is over, and Reset points gone (Done, #601 and #603, merged on 26 December)
 
 Asked for by the owner on a call on 24 December. Nobody uses Reset points,
 which was for the points before ratings (§7.38), when a company started them
@@ -5478,8 +5583,8 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | The period on the three screens | None | Built, #601 |
-| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Not started |
+| 1 | The period on the three screens | None | Done, #601 (26 December) |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Done, #603 (26 December) |
 
 **Built (PR 1):**
 
@@ -5498,7 +5603,19 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 - **With the appraisal off,** the Employees page keeps its Points column and
   has no period.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 built on 24 December)
+**Built (PR 2):**
+
+- **Gone:** Reset points in the Employees list's row menu, its route and its
+  dialog, and the Super Admin's route for a whole company, which no screen
+  asked.
+- **Its permission** (`requests.reset_points`, code 14) is retired as §7.59's
+  were: its migration takes it off every role and template, whose holders
+  reload what they may do once.
+- **Kept:** everyone's points and ratings, and the audit log's entries for past
+  resets, still in words.
+- **With the appraisal off,** points add up with no way to start them again.
+
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 merged on 26 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5513,7 +5630,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **When:** the weekly one on the first work day after the days off, by the
   company's attendance policy, or Sunday to Thursday without one. The monthly
   one on the month's first work day. Both at 05:00 UTC. A public holiday
-  moves them to the next work day.
+  moves them to the next work day. The weekly one still covers the seven days
+  before its week started, so a holiday leaves no day out.
 - **The weekly one:** what waits for the owner's own decision (reviews,
   approvals, requests, expenses, fees, face photos, ratings), what's overdue,
   client records expired or expiring within 30 days, and last week's top
@@ -5541,8 +5659,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
-| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Not started |
+| 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
@@ -5559,6 +5677,27 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **The Obligations list** marked one handed in after its deadline passed as
   overdue, while the obligation's own page and the Tasks list don't. It now
   says the same as they do, so the red rows are the ones the filter finds.
+
+**Built (PR 2):** nothing on any screen yet, and no job runs.
+
+- **The day** (`lib/company-reports.ts`): the first work day after the longest
+  run of days off, and where two runs are as long, the one after Friday's;
+  Saturday for a company working every day. Each day follows the work week in
+  force on it. The work day after is a second chance, once, as the same report.
+  A week that's all holidays has no weekly report; the monthly one waits.
+- **Who** (`CompanyReportService.readers`): the owners now who can sign in, or
+  the company's Admins where there's none, less anyone only acting as one. No
+  one while the company's switch is off.
+- **A copy for each person** (`CompanyReportCopy`): once for each report,
+  however many runs. It's taken before its email is sent, so two runs send
+  one; a refused email can be tried again, and one whose end isn't known
+  isn't. When it's opened clears that person's red dot for its kind. It never
+  holds what the report said, and the nightly clean-up deletes it after 90
+  days.
+- **The switches:** `Company.companyReportsOn`, off to start, and
+  `User.companyReportEmails`, on, which stops the email alone.
+- **The migration** (`20270412000000_company_reports`) only adds. It runs on
+  production with the merge, so it waits for the owner's own yes.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 built on 24 December)
 
@@ -7094,13 +7233,51 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-23:** #597 merged, on the owner's word. §7.66's PR 8 built (#598):
+  Roll back on collection, a client's statements, reviews and ratings, bonuses
+  and deductions, and punches, in the audit log. No migration.
+- **2026-12-23:** The owner chose to wait for Codex's last review of #598, and
+  to build the rest meanwhile with nothing merged. §7.66's PR 9 built (#599),
+  on top of #598: Roll back on an expense or a task's cost paid, custody given,
+  returned, corrected, settled or moved, and a cash account added to or
+  adjusted. No migration.
+- **2026-12-23:** §7.66's PR 10 built (#600), its last, on top of #599: Roll
+  back on leave decided or re-evaluated, a salary advance decided or changed,
+  a debt written off, a task transferred, and a salary or a company's
+  settings changed. No migration.
 - **2026-12-24:** §7.72 added, and its PR 1 built (#601), at the owner's word:
   performance over a period picked on Home, the Employees page and a person's
   page, and the Employees page opens as the leaderboard. No migration. Its
   PR 2, removing Reset points, is next.
+- **2026-12-24:** §7.72's PR 2 built (#603), at the owner's word: Reset points
+  and its permission are gone. One migration takes the permission off every
+  role and template, which waits for the owner's own yes.
 - **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
   owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
   filter on Tasks and Obligations. No migration.
+- **2026-12-24:** §7.73's PR 2 built (#604): which day a company report goes
+  out, who gets it, each person's copy and the two switches. One migration,
+  which only adds, waiting with the merge for the owner's own yes.
 - **2026-12-24:** §7.74 added, and its PR 1 built (#605), at the owner's word:
   Home in one order, what needs a decision and what's overdue first. No
   migration.
+- **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
+  of its last fixes. #599 is next, then #600.
+- **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
+  found fixed: a payment from custody isn't rolled back while custody is off,
+  and a rated task's waits for its rating to be rolled back first. #600 is
+  next, the plan's last.
+- **2026-12-26:** #600 merged, on the owner's word, so §7.66 is done, all ten
+  of its PRs. Codex's findings on it were fixed first: a transfer rolled back
+  returns only the custody it passed on, and is closed once whoever it went to
+  has done anything on the task; settings aren't put back against a rule saving
+  them asks for; and leave isn't put back on a balance renewed for a new year.
+- **2026-12-26:** §7.72's PR 1 (#601) merged, on the owner's word, after a
+  clean Codex review. Its PR 2 (#603) is next, with its migration.
+- **2026-12-26:** §7.73's PR 1 (#602) merged, on the owner's word, after a
+  clean Codex review.
+- **2026-12-26:** §7.72's PR 2 (#603) merged with its migration, on the owner's
+  word, after a clean Codex review, so §7.72 is done. §7.73's PR 2 (#604) is
+  next, with its own.
+- **2026-12-26:** §7.73's PR 2 (#604) merged with its migration, on the owner's
+  word, after a clean Codex review. §7.74's PR 1 (#605) is next, with none.

@@ -14,16 +14,40 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         prs: [605],
         en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
         ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
     },
     {
         on: "2026-12-24",
+        prs: [603],
+        en: "Reset points is removed: the button on the Employees list, its route, and the Super Admin's route for a whole company, which no screen used. Its permission, Reset performance points (requests.reset_points), is retired. Migration 20270411000000_reset_points_removed takes it off every role and template, and changes nothing else: points, ratings and the audit log's entries for past resets stay. No new permission.",
+        ar: "أُزيلت إعادة تعيين النقاط: الزر في قائمة الموظفين ومساره، ومسار المسؤول العام لشركة كاملة، ولم تكن أي شاشة تستخدمه. وأُلغيت صلاحية «إعادة تعيين نقاط الأداء» (requests.reset_points). ويزيلها ترحيل قاعدة البيانات reset_points_removed من كل الأدوار والقوالب دون أي تغيير آخر: تبقى النقاط والتقييمات وإدخالات سجل المراجعة السابقة كما هي. ولا توجد صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [601],
         en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
         ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [600],
+        en: "More can be rolled back from its entry in the audit log, by a Super Admin only: a decision on leave or a change to its days, a decision on a salary advance or a change to it, a debt written off, a task's transfer, and a change to a salary or to most company settings. A request goes back to waiting for a decision, and anything else to what it was before. The button is closed, with the reason, once it can't be undone, such as after the month's payroll is approved or once whoever a task went to has worked on it.",
+        ar: "يمكن التراجع عن إجراءات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: القرار بشأن الإجازة أو تعديل أيامها، والقرار بشأن سلفة الراتب أو تعديلها، والتنازل عن دين، ونقل المهمة، وتعديل الراتب ومعظم إعدادات الشركة. يعود الطلب إلى انتظار القرار، ويعود ما عداه إلى ما كان عليه. ويُغلق الزر مع توضيح السبب متى تعذّر التراجع، مثل اعتماد رواتب الشهر أو بدء العمل على المهمة ممن نُقلت إليه.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [599],
+        en: "Money can be rolled back from its entry in the audit log, by a Super Admin only: an expense or a task's cost paid back or added to a payslip, custody given, returned, corrected, settled or moved to the running balance, and a cash account added to or adjusted. Each is undone by an opposite movement with its reason, so nothing disappears from the history. The button is closed once the money can't come back, such as custody already spent or an approved payroll. Cash already handed over is for the company to collect.",
+        ar: "يمكن التراجع عن الحركات المالية من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: سداد المصروف أو تكلفة المهمة أو إضافتهما إلى قسيمة راتب، وصرف العهدة وردّها وتصحيحها وتسويتها ونقلها إلى الرصيد الجاري، وإضافة رصيد إلى حساب نقدي أو تسويته. يتم كل تراجع بحركة عكسية مع سببها، فلا يختفي شيء من السجل. ويُغلق الزر متى تعذّر استرداد المبلغ، مثل عهدة أُنفقت أو رواتب اعتُمدت. أما ما دُفع نقدًا فتسترده الشركة بنفسها.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [598],
+        en: "More actions can be rolled back from their entries in the audit log, by a Super Admin only: charges and client expenses marked collected, a client statement issued or approved, a task or an obligation reviewed or rated, a bonus or a deduction added by hand, and a punch added by hand or a file of them. Each asks for a reason and an authenticator code, says what will happen, and is closed with its reason once something later depends on it, such as an approved payroll or paid costs. A review rolled back leaves the work handed in, waiting for another review.",
+        ar: "يمكن التراجع عن عمليات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: تحصيل المستحقات ومصروفات العملاء، وإصدار كشف حساب العميل أو اعتماده، ومراجعة المهمة أو الالتزام أو تقييمهما، والمكافأة أو الخصم المضاف يدويًا، والبصمة المضافة يدويًا أو ملف البصمات المستورد. يُطلب لكل تراجع سبب ورمز تطبيق المصادقة مع توضيح ما سيحدث، ويُغلق الزر مع ذكر السبب متى اعتمد عليه شيء لاحق، مثل رواتب معتمدة أو تكاليف مسددة. وبعد التراجع عن المراجعة يبقى العمل مُسلّمًا بانتظار مراجعة أخرى.",
     },
     {
         on: "2026-12-23",

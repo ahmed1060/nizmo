@@ -11,6 +11,7 @@ import { sweepExpiredCounts } from "@/lib/sign-in-lock"
 import { UserService } from "@/lib/services/user.service"
 import { sweepClientPortalPreviews } from "@/lib/services/client-portal-preview.service"
 import { TerminalFirstContactService } from "@/lib/services/terminal-first-contact.service"
+import { CompanyReportService } from "@/lib/services/company-report.service"
 
 // F-18: pruneOldLogs/pruneOldNotifications existed already (used by the
 // manual maintenance-page buttons) but nothing scheduled them, so audit
@@ -45,6 +46,8 @@ export async function GET(req: Request) {
             // A terminal's first contacts, 7 days after each came (ATTENDANCE_PLAN.md §17.8).
             TerminalFirstContactService.prune(),
             sweepClientPortalPreviews(),
+            // Who was sent which company report, after 90 days (LATER_CHANGES_PLAN.md §7.73).
+            CompanyReportService.prune(),
         ]))
 
         return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts })
