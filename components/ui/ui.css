@@ -2385,6 +2385,11 @@ a.ui-file-open:focus-visible,
   height: 100%;
   border: 0;
 }
+/* Where Tab lands after the viewer, never seen. */
+.ui-file-window-end {
+  position: absolute;
+  inset-block-start: 0;
+}
 .ui-file-window-pan {
   position: absolute;
   inset: 0;

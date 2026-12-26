@@ -67,6 +67,7 @@ describe("how a file opens", () => {
         expect(downloadName("Invoice.pdf", "/api/files/c1/misc/1-a.pdf")).toBe("Invoice.pdf")
         expect(downloadName("Receipt", "/api/files/c1/receipts/1-a.jpg")).toBe("Receipt.jpg")
         expect(downloadName("Licence", "/api/portal/documents/r1/0")).toBe("Licence")
+        expect(downloadName("Receipt 3", "/api/portal/statements/s1/receipts/3", "pdf")).toBe("Receipt 3.pdf")
     })
 
     it("only Nizmo's own pages may frame a file, and nothing else of Nizmo's may be framed", () => {
@@ -88,6 +89,16 @@ describe("the window", () => {
 
     it("leaves a press with a key held to the browser, which opens a tab", () => {
         expect(WINDOW).toContain("if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return\n        e.preventDefault()")
+    })
+
+    it("Tab reaches a PDF's viewer, and goes round to the start after it", () => {
+        expect(WINDOW).toContain('className="ui-file-window-end" tabIndex={0} aria-hidden="true"')
+    })
+
+    it("a statement's PDF receipt opens in it for a client too, whose address doesn't say it's one", () => {
+        expect(fileKind("Receipt 3", "/api/portal/statements/s1/receipts/3")).toBe("file")
+        expect(fileOpens("/api/portal/statements/s1/receipts/3", "pdf")).toBe("window")
+        expect(readFileSync("components/charges/ClientStatement.tsx", "utf8")).toContain('<FileChip name={receiptName(n)} kind="pdf" href={receipt.url} />')
     })
 
     it("a receipt opens in it from every list of costs", () => {

@@ -501,7 +501,7 @@ describe("the words", () => {
         "statement_card_amounts", "statement_charged", "statement_collected", "statement_due_before", "statement_due",
         "statement_note_both", "statement_note_period", "statement_note_before", "statement_note_clear",
         "statement_receipts", "statement_receipts_for", "statement_receipt_what", "statement_receipt_paid", "statement_receipt_alt",
-        "statement_receipt_pdf", "statement_receipt_open", "statement_too_many",
+        "statement_receipt_pdf", "statement_too_many",
         "statement_view_label", "statement_view_every", "statement_view_by_name", "statement_view_every_hint", "statement_view_by_name_hint",
         "statement_kind_every", "statement_kind_by_name", "statement_charges_by_name", "statement_col_cost_name", "statement_col_count",
         "statement_no_name", "statement_receipts_group", "statement_receipt_when", "statement_no_receipt_for",

@@ -112,9 +112,9 @@ export function StatementSheet({ statement, withReceipts, view = 'every', portal
                 </figcaption>
                 {receipt.pdf
                     ? (
-                        // A file of its own: opened from here, and not printed.
+                        // A file of its own: opened from here, and not printed. The client's area's address for it doesn't say it's a PDF.
                         <div className="ui-doc-receipt-file">
-                            <span className="ui-doc-screen-only"><FileChip name={t('statement_receipt_open')} href={receipt.url} /></span>
+                            <span className="ui-doc-screen-only"><FileChip name={receiptName(n)} kind="pdf" href={receipt.url} /></span>
                             <p className="ui-doc-print-only">{t('statement_receipt_pdf')}</p>
                         </div>
                     )

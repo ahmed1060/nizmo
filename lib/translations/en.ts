@@ -5407,7 +5407,6 @@ export const en = {
         statement_receipt_paid: "Paid {amount}",
         statement_receipt_alt: "Photo of receipt {n}",
         statement_receipt_pdf: "A PDF file of its own, not printed here.",
-        statement_receipt_open: "Open the PDF",
         statement_too_many: "This period has more than {max} charges, more than one statement holds. Pick a shorter period.",
         statement_view_label: "Which statement",
         statement_view_every: "Every charge",

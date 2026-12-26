@@ -5381,7 +5381,6 @@ export const ar = {
         statement_receipt_paid: "المدفوع {amount}",
         statement_receipt_alt: "صورة الإيصال {n}",
         statement_receipt_pdf: "ملف PDF منفصل، لا يُطبع هنا.",
-        statement_receipt_open: "فتح ملف PDF",
         statement_too_many: "في هذه الفترة أكثر من {max} مستحق، وهذا أكثر مما يتسع له كشف واحد. يُرجى اختيار فترة أقصر.",
         statement_view_label: "نوع الكشف",
         statement_view_every: "كل المستحقات",
