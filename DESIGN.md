@@ -1543,7 +1543,9 @@ These are built once, in the building-blocks PR, and every page uses them
     including the day itself;
   - nothing when it's further off, or has no date.
 
-  An "Expiring soon" filter finds exactly the items with that badge.
+  An "Expiring soon" filter finds exactly the items with that badge, of active
+  clients on the Records page, whose filter also has Expired, Reminder due and
+  Archived clients.
 - **An item opened from a list:** where a list cuts an item's text short,
   such as a record's text cut to 2 lines, the item's title opens it in a
   dialog. The dialog shows all of it, with the actions the person may take

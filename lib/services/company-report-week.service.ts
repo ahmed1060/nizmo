@@ -74,16 +74,16 @@ async function recordsOf(reader: Reader) {
     const session = { user: reader } as never
     const { soon, expired } = await RecordService.expiryAlertCounts(session)
     const [nearest, longest] = await Promise.all([
-        soon > 0 ? RecordService.list(session, { expiryAlert: "alert-soon", page: 1, limit: NEXT_RECORDS }) : null,
+        soon > 0 ? RecordService.list(session, { expiry: "soon", page: 1, limit: NEXT_RECORDS }) : null,
         // That list starts with the last to expire, so the longest ago is at its end.
-        expired > 0 ? RecordService.list(session, { expiryAlert: "alert-expired", page: expired, limit: 1 }) : null,
+        expired > 0 ? RecordService.list(session, { expiry: "expired", page: expired, limit: 1 }) : null,
     ])
     return {
         soon: {
-            count: soon, href: "/dashboard/records?expiry=alert-soon",
+            count: soon, href: "/dashboard/records?expiry=soon",
             next: (nearest?.data ?? []).map(r => ({ client: { name: r.client.name, nameAr: r.client.nameAr }, section: r.section.title, days: r.daysToExpiry ?? 0 })),
         },
-        expired: { count: expired, href: "/dashboard/records?expiry=alert-expired", oldestDays: longest?.data[0] ? Math.abs(longest.data[0].daysToExpiry ?? 0) : null },
+        expired: { count: expired, href: "/dashboard/records?expiry=expired", oldestDays: longest?.data[0] ? Math.abs(longest.data[0].daysToExpiry ?? 0) : null },
     }
 }
 

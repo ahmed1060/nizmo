@@ -4504,11 +4504,11 @@ client-permission split); the owner asked for the fixes on 11 December.
   day. **Expired:** past its expiry day. Each by the record's company's own
   calendar day. Records of archived clients aren't counted. (Since 26 December,
   expiring soon is within 30 days, whatever the reminder: §7.73.)
-- **On Records:** two filters for these lists, "Reminder due" (since then
-  "Expiring soon, active clients only") and "Expired, active clients only",
-  beside the existing 30-day ones. A row in them shows how far its expiry is
-  ("Expires in 3 days", "Expired 5 days ago") under the date, never joined to
-  it with " · ".
+- **On Records:** two filters for these lists, "Reminder due" and "Expired,
+  active clients only", beside the existing 30-day ones. A row in them shows
+  how far its expiry is ("Expires in 3 days", "Expired 5 days ago") under
+  the date, never joined to it with " · ". (Four choices since 26 December:
+  §7.73.)
 - No database change.
 
 ### 7.46 Client expenses billed on a client's statement (Done, #528 and #543, merged 11 to 14 December)
@@ -5723,6 +5723,11 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   its own reminder day until now, and one with no reminder on its last day alone
   (§7.45); the owner chose 30 days in both on 26 December. The reminders
   themselves still go out on each record's own days.
+- **The Records page's filter** has four choices (the owner, 26 December), all
+  records without one: Expiring soon, within 30 days; Expired; Reminder due,
+  within a record's own reminder days; and Archived clients, theirs whether
+  expired or not. The first three are active clients' alone. An older link still
+  opens its list. A client's own page keeps its two, archived or not.
 - **The top three** need 2 rated works in the week, an owner not among them. The
   part isn't there with nobody rated enough, or the company's appraisal off.
 - **The company's switch** is a card on its settings' General tab, kept in the
@@ -7343,4 +7348,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   problems Codex found fixed. §7.73's PR 3 (#610) is next, with no migration.
 - **2026-12-26:** Client records expiring soon are those within 30 days, on Home
   and in the company reports alike (§7.73), where Home went by each record's own
-  reminder days (§7.45). The owner's choice, with #610.
+  reminder days (§7.45), and the Records page's filter has Archived clients. The
+  owner's choices, with #610.

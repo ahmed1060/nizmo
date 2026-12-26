@@ -172,7 +172,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ? await RecordService.expiryAlertCounts({ user: viewer }, recordCompanyId)
         : null
     const expiryLink = (state: 'soon' | 'expired') => {
-        const params = new URLSearchParams({ expiry: `alert-${state}` })
+        const params = new URLSearchParams({ expiry: state })
         if (superAdmin && recordCompanyId) params.set('companyId', recordCompanyId)
         return `/dashboard/records?${params}`
     }

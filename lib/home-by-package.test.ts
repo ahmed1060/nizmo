@@ -333,8 +333,8 @@ describe("a role the company changed", () => {
         state.expiryCounts = { soon: 2, expired: 1 }
         const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY" }))
         expect(allowed).toContain(line(en.home_client_records))
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-soon"')
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-expired"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=soon"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=expired"')
         expect(state.read).toContain("records.expiryAlertCounts")
 
         const denied = await home(custom("EMPLOYEE", { "tasks.view": "OWN" }))
