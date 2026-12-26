@@ -70,6 +70,7 @@ const DEVICE = { id: true, userId: true, superAdminId: true, clientAccountId: tr
 const NOTICE = { id: true, userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, relatedId: true, createdAt: true } as const
 type Device = Prisma.NoticeDeviceGetPayload<{ select: typeof DEVICE }>
 type Notice = Prisma.NotificationGetPayload<{ select: typeof NOTICE }>
+type Told = Pick<Notice, "type" | "messageKey">
 
 const group = <T extends Owned>(rows: readonly T[]) => {
     const by = new Map<string, T[]>()
@@ -135,16 +136,16 @@ export class DeviceNoticeService {
             // What went in the last hour, for the ones after it to wait and go together.
             prisma.notification.findMany({
                 where: { ...theirs, messageKey: { in: DEVICE_NOTICE_KEYS }, pushedAt: { gte: new Date(now.getTime() - TOGETHER_FOR_MS) } },
-                select: { userId: true, superAdminId: true, clientAccountId: true, messageKey: true, pushedAt: true },
+                select: { userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, pushedAt: true },
                 orderBy: { pushedAt: "asc" },
             }),
         ])
         const state = { maintenanceMode: system?.maintenanceMode ?? false, defaultTimezone: system?.defaultTimezone ?? null }
         const last = group(gone)
-        const people: { owner: string; to: Recipient; notApps: (n: Notice) => boolean }[] = [
+        const people: { owner: string; to: Recipient; notApps: (n: Told) => boolean }[] = [
             ...users.map(user => {
                 const taken = appTakes(user, app)
-                return { owner: `userId:${user.id}`, to: userRecipient(user, state, now), notApps: (n: Notice) => !(taken && isForTheApp(n)) }
+                return { owner: `userId:${user.id}`, to: userRecipient(user, state, now), notApps: (n: Told) => !(taken && isForTheApp(n)) }
             }),
             ...admins.map(admin => ({ owner: `superAdminId:${admin.id}`, to: superAdminRecipient(admin, state), notApps: () => true })),
             ...clients.map(client => ({ owner: `clientAccountId:${client.id}`, to: clientRecipient(client, state, now), notApps: () => true })),
@@ -165,9 +166,10 @@ export class DeviceNoticeService {
                 const since = Math.min(...standing.map(d => d.createdAt.getTime()))
                 const theirWaiting = (waiting.get(owner) ?? []).filter(n => n.createdAt.getTime() >= since && notApps(n))
                 const lastOf = new Map<DeviceKind, Date>()
-                for (const { messageKey, pushedAt } of last.get(owner) ?? []) {
-                    const rule = deviceRule(messageKey)
-                    if (rule && !rule.atOnce && pushedAt) lastOf.set(rule.kind, pushedAt)
+                for (const went of last.get(owner) ?? []) {
+                    const rule = deviceRule(went.messageKey)
+                    // What the check-in app pushed didn't go here, in quiet hours or out of them.
+                    if (rule && !rule.atOnce && went.pushedAt && notApps(went)) lastOf.set(rule.kind, went.pushedAt)
                 }
                 for (const batch of batchesDue(theirWaiting, { now, timeZone: to.timeZone, choices: to.choices, last: lastOf })) {
                     await this.sendBatch(batch, to, standing, send, now, result)
