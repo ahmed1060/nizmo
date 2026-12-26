@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-26",
+        prs: [605],
+        en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count, less any kind someone sees and can't decide. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية، دون الطلبات التي يراها الشخص ولا يملك قرارها. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
         on: "2026-12-24",
         prs: [603],
         en: "Reset points is removed: the button on the Employees list, its route, and the Super Admin's route for a whole company, which no screen used. Its permission, Reset performance points (requests.reset_points), is retired. Migration 20270411000000_reset_points_removed takes it off every role and template, and changes nothing else: points, ratings and the audit log's entries for past resets stay. No new permission.",

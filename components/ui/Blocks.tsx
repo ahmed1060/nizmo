@@ -21,10 +21,12 @@ import { cx } from './cx'
  * the client's area, can name it above the title instead (DESIGN.md §5.5, A
  * client's tax position).
  */
-export function PageHeader({ title, subtitle, action, back, overline }: {
+export function PageHeader({ title, subtitle, action, actionsPaired, back, overline }: {
     title: ReactNode
     subtitle?: ReactNode
     action?: ReactNode
+    /** On phones, the actions two to a line, as Home's: a page with more under them to reach. */
+    actionsPaired?: boolean
     back?: { href: string; label: ReactNode }
     overline?: ReactNode
 }) {
@@ -36,7 +38,7 @@ export function PageHeader({ title, subtitle, action, back, overline }: {
                 <h1 className="ui-page-title">{title}</h1>
                 {subtitle && <p className="ui-page-subtitle">{subtitle}</p>}
             </div>
-            {action && <div className="ui-page-actions">{action}</div>}
+            {action && <div className={actionsPaired ? 'ui-page-actions ui-page-actions-paired' : 'ui-page-actions'}>{action}</div>}
         </header>
     )
 }
@@ -246,7 +248,7 @@ export type DonutPart = {
  * order, so legend row n and arc n are the same part: pointing at a row fades
  * the other arcs in the stylesheet, with no script.
  */
-export function DonutChart({ label, parts, total, totalLabel, emptyLabel }: {
+export function DonutChart({ label, parts, total, totalLabel, emptyLabel, compact }: {
     /** What the chart shows, naming the legend for screen readers. */
     label: string
     parts: DonutPart[]
@@ -255,6 +257,8 @@ export function DonutChart({ label, parts, total, totalLabel, emptyLabel }: {
     totalLabel: ReactNode
     /** Said in place of the legend when there's nothing to count. */
     emptyLabel: ReactNode
+    /** Home's: a smaller ring and less room around it, everything else the same. */
+    compact?: boolean
 }) {
     const values = parts.map(p => Math.max(0, p.value))
     // A total with its unit, such as "12 days", steps down a size to stay
@@ -272,7 +276,7 @@ export function DonutChart({ label, parts, total, totalLabel, emptyLabel }: {
         return again ? '2' : undefined
     })
     return (
-        <div className="ui-panel ui-donut">
+        <div className={compact ? 'ui-panel ui-donut ui-donut-compact' : 'ui-panel ui-donut'}>
             <div className="ui-donut-ring">
                 <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
                     {sum === 0
@@ -357,10 +361,14 @@ export function donutArcs(values: number[]): ({ dash?: string; offset?: number }
 
 const round = (n: number) => Math.round(n * 1000) / 1000
 
-/** Totals above a list: up to four in a row on computers, two on phones. */
-export function TotalTiles({ items }: { items: Tile[] }) {
+/**
+ * Totals above a list: up to four in a row on computers, two on phones.
+ * `compact`, for counts alone, as Home's Needs your decision: more to a row,
+ * and on phones each label beside its count.
+ */
+export function TotalTiles({ items, compact }: { items: Tile[]; compact?: boolean }) {
     return (
-        <dl className="ui-tiles">
+        <dl className={compact ? 'ui-tiles ui-tiles-compact' : 'ui-tiles'}>
             {items.map((item, i) => (
                 <div key={i} className="ui-panel ui-tile">
                     <dt>{item.href ? <Link href={item.href} className="ui-tile-link">{item.label}</Link> : item.label}</dt>
@@ -369,6 +377,24 @@ export function TotalTiles({ items }: { items: Tile[] }) {
                 </div>
             ))}
         </dl>
+    )
+}
+
+/**
+ * A card of one line (DESIGN.md §5.5, Line card): its title, and a few short
+ * facts on the end side, such as the client records expired and expiring
+ * soon. Each fact with `href` is a link.
+ */
+export function LineCard({ title, items }: { title: ReactNode; items: { key: string; content: ReactNode; href?: string }[] }) {
+    return (
+        <section className="ui-panel ui-line-card">
+            <h2 className="ui-line-card-title">{title}</h2>
+            <ul className="ui-line-card-items">
+                {items.map(item => (
+                    <li key={item.key}>{item.href ? <Link href={item.href} className="ui-line-card-link">{item.content}</Link> : item.content}</li>
+                ))}
+            </ul>
+        </section>
     )
 }
 

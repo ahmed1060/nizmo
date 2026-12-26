@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { can, grantFor, type Actor, type Target } from "@/lib/permissions/can"
+import type { Permission } from "@/lib/permissions/catalogue"
 import { and, assignedToTeamWhere, teamMemberWhere } from "@/lib/team-scope"
 import { sessionHasModule } from "@/lib/features/require"
 import { dayOffListFilters } from "@/lib/services/day-off-query"
@@ -46,6 +47,8 @@ export type FeedQuery = {
     /** Day off's dates of leave, as calendar days (§2.3, part 2d): those starting from and to. */
     from?: string
     to?: string
+    /** On To review, only what this person may decide, less what they only see. */
+    decides?: boolean
     page: number
     limit: number
 }
@@ -63,6 +66,18 @@ type Source = {
     complete?: (rows: FeedRow[]) => Promise<FeedRow[]>
 }
 
+/**
+ * How far this person has a kind on To review whose seeing and deciding are
+ * two permissions: as far as they see it, or, with `decides`, as far as both
+ * reach. Every other kind is there for whoever decides it alone.
+ */
+function reviewReach(v: Viewer, q: Pick<FeedQuery, "decides">, sees: Permission, decides: Permission): ReturnType<typeof grantFor> {
+    const seen = grantFor(v, sees)
+    if (!q.decides || !seen) return seen
+    const decided = grantFor(v, decides)
+    return seen === "TEAM" && decided ? seen : decided
+}
+
 // --- Internal requests: a title and details, started then done ----------
 
 const WAITING = ["PENDING", "IN_PROGRESS"]
@@ -72,14 +87,14 @@ const WAITING = ["PENDING", "IN_PROGRESS"]
  * rule: Mine is their own; To review is everyone else's they see with
  * requests.view, at its reach. Null when they have none there.
  */
-export function internalWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId">): Record<string, any> | null {
+export function internalWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId" | "decides">): Record<string, any> | null {
     const where: Record<string, any> = {}
     if (q.tab === "mine") {
         // The Super Admin isn't anyone's employee, so asks for nothing in a company.
         if (v.role === "SUPER_ADMIN") return null
         where.userId = v.id
     } else {
-        const reach = grantFor(v, "requests.view")
+        const reach = reviewReach(v, q, "requests.view", "requests.review")
         if (!reach) return null
         if (reach === "ALL") {
             if (q.companyId) where.companyId = q.companyId
@@ -181,14 +196,14 @@ const DECIDED = ["APPROVED", "REJECTED"]
  * still ask; To review is everyone else's they see with dayoff.view, at its
  * reach. Null when they have none there.
  */
-export function dayOffWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId" | "from" | "to">): Record<string, any> | null {
+export function dayOffWhere(v: Viewer, q: Pick<FeedQuery, "tab" | "show" | "search" | "personId" | "companyId" | "from" | "to" | "decides">): Record<string, any> | null {
     if (!sessionHasModule({ user: v }, "DAY_OFF")) return null
     const where: Record<string, any> = {}
     if (q.tab === "mine") {
         if (v.role === "SUPER_ADMIN") return null
         where.userId = v.id
     } else {
-        const reach = grantFor(v, "dayoff.view")
+        const reach = reviewReach(v, q, "dayoff.view", "dayoff.approve")
         if (!reach) return null
         if (reach === "ALL") {
             if (q.companyId) where.user = { companyId: q.companyId }
@@ -1422,16 +1437,24 @@ export function tabsFor(v: Viewer): Record<RequestsTab, boolean> {
     }
 }
 
+/** Whether some kind of request is this person's to decide, not only to see. */
+export function decidesRequests(v: Viewer): boolean {
+    const probe: FeedQuery = { tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId: null, decides: true, page: 1, limit: 1 }
+    return SOURCES.some(s => s.where(v, probe) !== null)
+}
+
 /**
  * How many wait on this person under To review: the list the page opens on,
  * with every kind and no filter. The Super Admin's is the company they're
  * looking at (`companyId`), or every company's when they look at none, as the
  * page opens on it; the feed reads `companyId` for no one else. The side
  * bar's count on Requests (DESIGN.md §5.1). Each kind's own rule and list, as
- * the page's total is, asked for no rows, so the two can't drift apart.
+ * the page's total is, asked for no rows, so the two can't drift apart. With
+ * `decides`, only those they may decide, as Home's Needs your decision says
+ * (LATER_CHANGES_PLAN.md §7.74).
  */
-export async function waitingForReview(v: Viewer, companyId: string | null = null): Promise<number> {
-    const q: FeedQuery = { tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, page: 1, limit: 0 }
+export async function waitingForReview(v: Viewer, companyId: string | null = null, { decides = false }: { decides?: boolean } = {}): Promise<number> {
+    const q: FeedQuery = { tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, decides, page: 1, limit: 0 }
     const lists = await Promise.all(SOURCES.map(source => {
         const where = source.where(v, q)
         return where ? source.list(v, q, where, 0) : null

@@ -83,7 +83,7 @@ describe("the count's own address", () => {
     it("counts the To review tab that waits, as the page opens it, with every kind and no filter", () => {
         const feed = stripComments(readFileSync("lib/requests/feed.ts", "utf8"))
         const counted = feed.slice(feed.indexOf("export async function waitingForReview"))
-        expect(counted).toContain('tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId,')
+        expect(counted).toContain('tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, decides,')
         // No company unless the Super Admin's route asks for the one they're looking at.
         expect(counted).toContain("companyId: string | null = null")
         // Through each kind's own rule and list, as the page's total is, so the two can't drift apart.
@@ -211,7 +211,7 @@ describe("the top bar's button for name changes alone", () => {
         expect(bootstrap).not.toContain("profileUpdateRequest.count")
     })
 
-    it("leaves the dashboard's tile for them, for whoever decides them", () => {
-        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting'")
+    it("leaves the dashboard's tile for them, with every other request, for whoever decides them", () => {
+        expect(readFileSync("lib/services/decisions.service.ts", "utf8")).toContain('href: "/dashboard/requests?tab=review&show=waiting"')
     })
 })

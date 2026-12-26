@@ -149,15 +149,16 @@ describe("record screens offer only what the server allows", () => {
 
 describe("the dashboard's approval queues follow the approval permissions", () => {
     const page = source("app/(dashboard)/dashboard/page.tsx")
+    // Counted in one place for every screen that says them (LATER_CHANGES_PLAN.md §7.74).
+    const queues = source("lib/services/decisions.service.ts")
 
-    it("counts and links leave by dayoff.approve", () => {
-        expect(page.match(/can\(viewer, 'dayoff\.approve'\)/g)).toHaveLength(2)
-    })
-    it("counts and links name changes by profile_requests.review", () => {
-        expect(page.match(/can\(viewer, 'profile_requests\.review'\)/g)).toHaveLength(2)
+    it("counts and links leave and name changes with every other request, by each kind's own rule of who decides it", () => {
+        expect(page).toContain("waitingForDecision(viewer, id)")
+        expect(queues).toContain("mine: decidesRequests(viewer),")
+        expect(queues).toContain("waitingForReview(viewer, superAdmin ? company : null, { decides: true })")
     })
     it("no longer names ADMIN for them", () => {
-        expect(page).not.toMatch(/userRole === 'ADMIN'/)
+        for (const text of [page, queues]) expect(text).not.toMatch(/['"]ADMIN['"]/)
     })
 })
 

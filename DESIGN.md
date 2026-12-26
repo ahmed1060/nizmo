@@ -924,7 +924,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - the title (`--text-3xl`, or `--text-2xl` on phones);
   - an optional one-line subtitle in `--muted`;
   - the page's primary button on the end side, with at most one secondary
-    button beside it. On phones, the buttons go full width below the title.
+    button beside it. On phones, the buttons go full width below the title;
+    Home's, with more under them to reach, go two to a line, one alone or an
+    odd last one across.
   - On a page that belongs to another, such as a client's page under
     Clients, a quiet back link sits above the title: a back arrow, flipped
     in Arabic, and the other page's name.
@@ -1289,6 +1291,33 @@ These are built once, in the building-blocks PR, and every page uses them
   - up to 4 in a row on computers, 2 on phones while their values fit
     half the row. A value is never broken, an amount from its currency
     least of all: a tile whose value needs more takes the row.
+  - Counts alone, as Home's Needs your decision, may be compact: 12px
+    inside and more to a row, up to 3 of them no wider than they need. On
+    phones two to a line, 52px tall, each label beside its count, and an
+    odd last one across.
+- **Line card:** a card of one line, for a few short facts that don't need
+  tiles, such as Home's client records, expired and expiring soon, or the
+  month's bonuses and deductions. Its title is in `--text-md`, weight 500,
+  on the start side, and the facts on the end side, 52px tall. A fact may be
+  a badge or words, and a link to what it counts, 44px tall on phones. Where
+  they don't fit beside the title, they go under it.
+- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
+  someone doesn't have closing up:
+  - **Needs your decision** («بحاجة لقرارك»): compact tiles, one for each
+    queue they decide with something waiting: task reviews, obligation
+    approvals, task requests, employee requests, employee and client
+    expenses, recurring fees, face photos, and ratings. A queue with none
+    isn't there. With none in any, a line card says "Nothing needs your
+    decision". `lib/services/decisions.service.ts` counts them for every
+    place that says them.
+  - **Overdue tasks beside Overdue obligations:** how many, in
+    `--problem-text` by the title, the three longest overdue, and View all,
+    opening the list on Overdue. A kind with none isn't there; with neither,
+    a line card says "Nothing is overdue".
+  - **Client records,** a line card with both numbers: Expired, then
+    Expiring soon. It's there while either is above zero.
+  - **Top performers beside the tasks' donut,** the donut compact.
+  - **Bonuses and deductions this month,** a line card, last.
 - **Status counts:** how many of a list's people have each status, as a
   row of pills above the list that can show only one status, such as the
   Super Admin's All users (`LATER_CHANGES_PLAN.md` §6):
@@ -1339,6 +1368,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - The ring is 160px across and thin, a tenth of that. Its parts have
     rounded ends and a clear gap between them, with nothing drawn behind,
     and one part alone fills the ring.
+  - Home's is compact: the ring 132px and 16px around it, its legend's rows
+    32px tall on computers. Nothing else about it changes (the owner, 24
+    December).
   - Each part takes its meaning's chart colour (§2.3). A later part with
     the same meaning as an earlier one, such as Completed after Approved,
     takes a deeper shade of it (mixed 35% towards `--ink`), so the two read
@@ -2737,7 +2769,7 @@ These are built once, in the building-blocks PR, and every page uses them
     at the top of its page, until it's rated. The company's Rating optional
     setting is separate and unchanged.
   - **Waiting for your rating:** Home tells whoever may rate how many are
-    waiting for them, "3 waiting for your rating", opening Tasks or
+    waiting for them, under Needs your decision, opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
   - **The ratings,** on the page once it's completed: for each person, the
     points "8 / 10" and their word, the ten segments filled up to them, a
@@ -5228,3 +5260,4 @@ changed:
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
 - **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
+- **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.

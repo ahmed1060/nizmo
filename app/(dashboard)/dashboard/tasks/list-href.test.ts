@@ -29,9 +29,12 @@ describe("a link to the tasks a dashboard number counts", () => {
 
     it("is every task link on the dashboard", () => {
         expect(dashboard).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine })")
-        expect(dashboard).toContain("href: tasksListHref({ teamOnly: tasksTeamOnly })")
         expect(dashboard).toContain("href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true })")
-        expect(dashboard).toContain("href: tasksListHref({ status: 'PENDING_CONFIRMATION', teamOnly: tasksTeamOnly })")
+        // What waits for a decision and what's overdue, counted for more than the dashboard.
+        const decisions = readFileSync("lib/services/decisions.service.ts", "utf8")
+        expect(decisions).toContain('href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly })')
+        expect(readFileSync("lib/services/overdue.service.ts", "utf8")).toContain('tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM" })')
+        expect(decisions).not.toMatch(/href: ['"`]\/dashboard\/tasks[?'"`]/)
         expect(dashboard).not.toMatch(/href: ['`]\/dashboard\/tasks[?'`]/)
         expect(dashboard).toContain("const tasksTeamOnly = grantFor(viewer, 'tasks.view') === 'TEAM'")
     })
