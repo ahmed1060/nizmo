@@ -62,7 +62,7 @@ function overdueWheres(viewer: Viewer, companyId: string | null | undefined, now
         if (scope === null) and(where, own)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
         and(where, overdueWork(now))
-        return { where, href: tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine }) }
+        return { where, href: tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine: mine ? viewer : null }) }
     }
     const obligations = () => {
         const scope = mine ? null : grantFor(viewer, "obligations.view")

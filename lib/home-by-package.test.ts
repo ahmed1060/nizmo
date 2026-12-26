@@ -43,7 +43,7 @@ vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding
 vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => state.getsReports } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
-    tabsFor: (v: { role?: string }) => ({ mine: true, review: v.role === "ADMIN" }),
+    decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
     waitingForReview: async () => { state.read.push("requests.waiting"); return state.requests },
 }))
 // Each read, by its table and kind, so what isn't read can be told.
@@ -221,6 +221,12 @@ describe("the overview, for whoever sees others' tasks", () => {
         expect(html).not.toContain(en.home_overdue_obligations)
     })
 
+    it("says what's overdue by the company's day, not the server's", async () => {
+        // Half past midnight on the 11th in Cairo.
+        state.late = [{ ...LATE(1)[0], deadline: new Date("2026-11-10T22:30:00Z") }]
+        expect(await home(at("ADMIN"))).toContain("11 Nov 2026")
+    })
+
     it("puts what needs a decision and what's late first, then records, performance and the money", async () => {
         state.late = LATE(1)
         state.expiryCounts = { soon: 2, expired: 1 }
@@ -268,7 +274,7 @@ describe("one's own dashboard", () => {
         state.mine = { late: LATE(4).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [{ ...LATE(1)[0], id: "w1", title: "This week", status: "IN_PROGRESS", deadline: new Date(Date.now() + 864e5) }] }
         const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "tasks.view": "COMPANY", "dayoff.request": "OWN" } as any) } })
         expect(html).toContain('<span class="ui-section-count">4</span>')
-        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=OVERDUE"')
+        expect(html).toContain('href="/dashboard/tasks?employeeId=e1&amp;status=OVERDUE"')
         expect(html).not.toContain("Late 0")
         const order = [en.overdue_tasks, en.home_my_week, en.task_distribution, en.credit_overview, en.home_my_pay_month].map(title => html.indexOf(`>${title}`))
         expect(order).toEqual([...order].sort((a, b) => a - b))
@@ -349,7 +355,7 @@ describe("a role the company changed", () => {
         // What it counts is their own tasks, and so is what it opens (review on PR 458).
         const tasksLinks = [...html.matchAll(/href="(\/dashboard\/tasks[^"]*)"/g)].map(m => m[1].replace(/&amp;/g, "&"))
         expect(tasksLinks.length).toBeGreaterThan(0)
-        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?view=my(&|$)/)
+        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?employeeId=e1(&|$)/)
     })
 
     it("an overview's task links still open the tasks it counts", async () => {

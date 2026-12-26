@@ -58,7 +58,6 @@ const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 /** How many of one series the overnight run makes at most, catching up (§7.39). */
 export const CATCH_UP = 31
 
-/** The ones its people are still working on, or that wait for a decision. */
 /** Decided or done: nobody moves these, so marking an owner waits on their next one. */
 const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
