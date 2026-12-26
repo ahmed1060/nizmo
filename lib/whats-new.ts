@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "Client records expiring soon on the dashboard are now those that expire within 30 days, reminder or not. Before, a record counted only from its reminder day. Reminders are still sent on the days set for each record.",
+        ar: "أصبحت سجلات العملاء التي تنتهي قريبًا في لوحة التحكم هي ما ينتهي خلال ٣٠ يومًا، سواء حُدِّد لها تذكير أم لا. وكان السجل لا يُحتسب قبل ذلك إلا من يوم تذكيره. وتُرسل التذكيرات كما هي في الأيام المحددة لكل سجل.",
+    },
+    {
+        on: "2026-12-26",
         en: "The dashboard shows your own work first: what's overdue on you, then My work this week, your tasks and obligations together, nearest first. Whoever leads a team has theirs too, under the team's. Your day off credit has your latest request under it.",
         ar: "أصبحت لوحة التحكم تعرض عملك أولاً: المتأخر عليك، ثم «عملي هذا الأسبوع» وفيه مهامك والتزاماتك معًا، الأقرب موعدًا أولاً. ولمن يقود فريقًا عمله هو أيضًا بعد عمل الفريق. وتحت رصيد إجازاتك آخر طلب لك.",
     },

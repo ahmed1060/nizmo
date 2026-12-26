@@ -228,7 +228,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         { value: 'soon', label: t('records_expiry_soon') },
         { value: 'expired', label: t('records_expiry_expired') },
         ...(showClient ? [
-            { value: 'alert-soon', label: t('records_expiry_reminder_window') },
+            { value: 'alert-soon', label: t('records_expiry_soon_active_clients') },
             { value: 'alert-expired', label: t('records_expiry_active_clients') },
         ] : []),
     ]

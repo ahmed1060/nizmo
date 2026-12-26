@@ -11,7 +11,7 @@ import { can } from "@/lib/permissions/can"
 import { changesOf } from "@/lib/audit-changes"
 import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
-import { addDays, daysBetween, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
+import { addDays, daysBetween, EXPIRES_SOON_DAYS, expiryDay, expiryRange, expiryState, parseExpiryDay, type ExpiryAlertFilter, type ExpiryState } from "@/lib/record-expiry"
 import { ownFilePath, parseEarlierFiles, parseRecordFiles, storeEarlierFiles, storeRecordFiles, type EarlierRecordFile, type RecordFile } from "@/lib/record-files"
 import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, RenewalInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
@@ -349,8 +349,7 @@ function expiryAlertRows(
     const pattern = search ? `%${likeText(search)}%` : null
     return Prisma.sql`
         SELECT n.id, n."expiryDate", n."createdAt",
-            n."expiryDate"::date - d.today AS "daysLeft",
-            COALESCE(n."reminderDays", 0) AS "reminderDays"
+            n."expiryDate"::date - d.today AS "daysLeft"
         FROM "ClientNote" n
         JOIN "ClientSection" s ON s.id = n."sectionId"
         JOIN "Client" c ON c.id = s."clientId"
@@ -365,9 +364,11 @@ function expiryAlertRows(
     `
 }
 
-const upcomingExpiry = Prisma.sql`"daysLeft" BETWEEN 0 AND "reminderDays"`
+/** The badge's own days for every record; its reminder days are its reminder's alone (the owner, 26 December). */
+const upcomingExpiry = Prisma.sql`"daysLeft" BETWEEN 0 AND ${EXPIRES_SOON_DAYS}`
 
 export class RecordService {
+    /** How many active clients' records expire soon and have expired, for Home and the company reports. */
     static async expiryAlertCounts(session: Session, selectedCompany?: string | null) {
         const sa = isSuperAdmin(session)
         const companyId = (sa ? selectedCompany : session.user.companyId) ?? null

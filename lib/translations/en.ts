@@ -6817,7 +6817,7 @@ export const en = {
         records_subtitle: "Notes and files kept for your clients, with their expiry dates.",
         records_search: "Search records",
         records_all_sections: "All sections",
-        records_expiry_reminder_window: "Reminder due",
+        records_expiry_soon_active_clients: "Expiring soon, active clients only",
         records_expiry_active_clients: "Expired, active clients only",
         records_expires_today: "Expires today",
         records_expires_in: "Expires in {days}",

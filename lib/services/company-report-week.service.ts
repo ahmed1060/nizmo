@@ -66,8 +66,8 @@ async function overdueOf(reader: Reader, daysAgo: DaysAgo, now: Date) {
 
 /**
  * Home's own two numbers (the owner, 26 December): active clients' records
- * within their own reminder days, and those expired, by the company's day.
- * Each opens the Records filter Home's opens, which finds the same ones.
+ * expiring within 30 days, and those expired, by the company's day. Each opens
+ * the Records filter Home's opens, which finds the same ones.
  */
 async function recordsOf(reader: Reader) {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null

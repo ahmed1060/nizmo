@@ -126,10 +126,10 @@ describe("the records list", () => {
         expect(times(await list("en"), "<bdi>Al Noor Trading</bdi>")).toBe(2)
     })
 
-    it("opens the dashboard's reminder window for the linked company and explains today's expiry", async () => {
+    it("opens the dashboard's Expiring soon for the linked company and explains today's expiry", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-08", daysToExpiry: 0 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        // The reminder's link: its filter is read from the address.
+        // The dashboard's link: its filter is read from the address.
         state.search = "expiry=alert-soon"
         const props = { linkedCompanyId: "c1" }
         expect(render(h(RecordsList, props), "en")).toContain(en.records_expires_today)
@@ -140,7 +140,7 @@ describe("the records list", () => {
     it("shows how far a record's expiry is under its date, never joined with a middle dot (§7.45)", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-11", daysToExpiry: 3 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        // The reminder's link: its filter is read from the address.
+        // The dashboard's link: its filter is read from the address.
         state.search = "expiry=alert-soon"
         const props = { linkedCompanyId: "c1" }
         for (const locale of ["en", "ar"] as const) {
@@ -148,8 +148,8 @@ describe("the records list", () => {
             expect(html).toContain(locale === "en" ? "Expires in 3 days" : "تنتهي خلال ٣ أيام")
             expect(html).not.toContain(" · ")
         }
-        expect(render(h(RecordsList, props), "en")).toContain("Reminder due")
-        expect(render(h(RecordsList, props), "ar")).toContain("حان التذكير")
+        expect(render(h(RecordsList, props), "en")).toContain("Expiring soon, active clients only")
+        expect(render(h(RecordsList, props), "ar")).toContain("تنتهي قريبًا، للعملاء النشطين فقط")
     })
 
     it("and who added it", async () => {

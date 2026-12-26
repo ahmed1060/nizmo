@@ -4502,11 +4502,13 @@ client-permission split); the owner asked for the fixes on 11 December.
 - **Expiring soon:** a record with a reminder counts from its reminder day
   until its expiry day; a dated record with no reminder counts on its expiry
   day. **Expired:** past its expiry day. Each by the record's company's own
-  calendar day. Records of archived clients aren't counted.
-- **On Records:** two filters for these lists, "Reminder due" and "Expired,
-  active clients only", beside the existing 30-day ones. A row in them shows
-  how far its expiry is ("Expires in 3 days", "Expired 5 days ago") under
-  the date, never joined to it with " · ".
+  calendar day. Records of archived clients aren't counted. (Since 26 December,
+  expiring soon is within 30 days, whatever the reminder: §7.73.)
+- **On Records:** two filters for these lists, "Reminder due" (since then
+  "Expiring soon, active clients only") and "Expired, active clients only",
+  beside the existing 30-day ones. A row in them shows how far its expiry is
+  ("Expires in 3 days", "Expired 5 days ago") under the date, never joined to
+  it with " · ".
 - No database change.
 
 ### 7.46 Client expenses billed on a client's statement (Done, #528 and #543, merged 11 to 14 December)
@@ -5634,8 +5636,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   before its week started, so a holiday leaves no day out.
 - **The weekly one:** what waits for the owner's own decision (reviews,
   approvals, requests, expenses, fees, face photos, ratings), what's overdue,
-  client records expired or within their own reminder days, as Home counts
-  them (the owner, 26 December; 30 days until then), and last week's top
+  client records expired or expiring within 30 days, and last week's top
   three, from 2 rated works. Numbers with no names but the top three's, each
   linking to its page already filtered. Not in it: approving the month's
   payroll, approved task requests, client statements, attendance differences.
@@ -5716,9 +5717,12 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   company's own.
 - **Overdue work names nobody:** how many, how late the oldest is, and how many
   people it's with.
-- **Client records** are Home's two numbers: active clients' records within
-  each one's own reminder days, and those expired. Each opens the Records
-  filter Home's opens. The Records page's four filters stay as they are.
+- **Client records** are Home's two numbers, by one count: active clients'
+  records expiring within 30 days, and those expired. Each opens the Records
+  filter Home's opens, which finds the same ones. Home counted each record from
+  its own reminder day until now, and one with no reminder on its last day alone
+  (§7.45); the owner chose 30 days in both on 26 December. The reminders
+  themselves still go out on each record's own days.
 - **The top three** need 2 rated works in the week, an owner not among them. The
   part isn't there with nobody rated enough, or the company's appraisal off.
 - **The company's switch** is a card on its settings' General tab, kept in the
@@ -7337,5 +7341,6 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   not what they only see. PR 2 (#608) is next.
 - **2026-12-26:** §7.74's PR 2 (#608) merged, on the owner's word, with the three
   problems Codex found fixed. §7.73's PR 3 (#610) is next, with no migration.
-- **2026-12-26:** The company reports count client records as Home does (§7.73),
-  each by its own reminder days and not 30 for all, so the two always agree.
+- **2026-12-26:** Client records expiring soon are those within 30 days, on Home
+  and in the company reports alike (§7.73), where Home went by each record's own
+  reminder days (§7.45). The owner's choice, with #610.

@@ -6784,7 +6784,7 @@ export const ar = {
         records_subtitle: "الملاحظات والملفات المحفوظة لعملائك، مع تواريخ انتهائها.",
         records_search: "البحث في السجلات",
         records_all_sections: "كل الأقسام",
-        records_expiry_reminder_window: "حان التذكير",
+        records_expiry_soon_active_clients: "تنتهي قريبًا، للعملاء النشطين فقط",
         records_expiry_active_clients: "منتهية، للعملاء النشطين فقط",
         records_expires_today: "تنتهي اليوم",
         records_expires_in: "تنتهي خلال {days}",

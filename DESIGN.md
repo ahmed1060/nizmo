@@ -1333,8 +1333,9 @@ These are built once, in the building-blocks PR, and every page uses them
     card says so. For someone who manages others, their three longest overdue
     come first, with how many more under the list, as the overdue above is
     everyone's; with nothing of their own, it isn't there.
-  - **Client records,** a line card with both numbers: Expired, then
-    Expiring soon. It's there while either is above zero.
+  - **Client records,** a line card with both numbers, of active clients:
+    Expired, then Expiring soon, within 30 days as the badge is. It's there
+    while either is above zero.
   - **Top performers beside the tasks' donut,** the donut compact.
   - **Day off credit beside Your ratings:** the credit's donut, compact, with
     the latest request under it, for whoever asks for leave of their own.
