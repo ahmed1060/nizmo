@@ -97,7 +97,7 @@ const added = (name: string) => state.written.filter(w => w.on === name && w.add
 describe("an expense paid back", () => {
     const expense = (more: Row = {}) => ({
         id: "x1", companyId: "c1", userId: "e1", taskCostId: null, taskCost: null, amount: money(150), spentOn: new Date("2026-12-18"), purpose: "Taxi",
-        status: "PAID", payWay: "CUSTODY", fromCustody: money(100), finalSettlementId: null, updatedAt: at, user: person("e1"), ...more,
+        status: "PAID", payWay: "CUSTODY", fromCustody: money(100), finalSettlementId: null, updatedAt: at, user: person("e1"), company, ...more,
     })
     const paid = (way: string, id = "l1", more: Row = {}) => log(id, "PAY_EXPENSE", "x1", { way }, more)
 
@@ -157,8 +157,18 @@ describe("an expense paid back", () => {
         expect(await standing("l1")).toBeUndefined()
     })
 
+    it("from custody isn't undone while custody is off, and in cash alone it is", async () => {
+        const off = { ...company, cashAdvancesOn: false }
+        state.rows = { expense: [expense({ company: off })] }
+        state.logs = [paid("CUSTODY")]
+        await closedAs("l1", "CUSTODY_OFF")
+        state.rows = { expense: [expense({ company: off, payWay: "CASH", fromCustody: null })] }
+        state.logs = [paid("CASH")]
+        expect(await standing("l1")).toEqual({ state: "open" })
+    })
+
     describe("for a task", () => {
-        const cost = (task: Row = {}, more: Row = {}) => expense({ taskCostId: "k1", taskCost: { taskId: "t1", task: { status: "COMPLETED", paymentStatus: "PAID", ratingDue: true, memberPaymentStatus: { e1: "PAID", e2: "PAID" }, ...task } }, ...more })
+        const cost = (task: Row = {}, more: Row = {}) => expense({ taskCostId: "k1", taskCost: { taskId: "t1", task: { status: "COMPLETED", paymentStatus: "PAID", ratingDue: true, memberPaymentStatus: { e1: "PAID", e2: "PAID" }, ratings: [], ...task } }, ...more })
 
         it("can be paid again, with its share and its task unpaid", async () => {
             state.rows = { expense: [cost()] }
@@ -168,9 +178,18 @@ describe("an expense paid back", () => {
             expect(added("cashAdvanceEntry")).toMatchObject([{ kind: "SPENT", amount: 100, taskId: "t1" }])
             expect(state.written).toContainEqual({ on: "cashAdvanceEntry", where: { expenseId: "x1" }, data: { taskId: "t1" } })
             expect(state.written).toContainEqual({ on: "expense", gone: "x1" })
-            expect(state.written.at(-1)).toEqual({ on: "task", id: "t1", data: { memberPaymentStatus: { e1: "PENDING_PAYMENT", e2: "PAID" }, paymentStatus: "PENDING_PAYMENT", status: "APPROVED" } })
+            expect(state.written.at(-1)).toEqual({ on: "task", id: "t1", data: { memberPaymentStatus: { e1: "PENDING_PAYMENT", e2: "PAID" }, paymentStatus: "PENDING_PAYMENT", status: "APPROVED", completedUnratedAt: null } })
             expect(state.logged[0].details).toMatchObject({ taskId: "t1", costId: "k1" })
             expect(state.locks).toContain("Task t1")
+        })
+
+        it("rated since waits for its rating to be rolled back first", async () => {
+            state.rows = { expense: [cost({ ratings: [{ id: "w1" }] })] }
+            state.logs = [paid("CUSTODY")]
+            await closedAs("l1", "RATED")
+            // A share paid while the task itself isn't leaves its status, and its rating, as they are.
+            state.rows = { expense: [cost({ ratings: [{ id: "w1" }], paymentStatus: "PENDING_PAYMENT" })] }
+            expect(await standing("l1")).toEqual({ state: "open" })
         })
 
         it("rejected and paid goes back to rejected", async () => {
