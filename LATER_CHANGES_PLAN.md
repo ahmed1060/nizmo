@@ -7248,3 +7248,9 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   alerts and bell notifications on a client's page, for staff, with one
   notification a client a run. Its migration only adds, and waits for the
   owner's own yes. Clients see nothing of it until PR 5.
+- **2026-12-26:** §7.75's PR 5, the last, built on #626: what's shown from
+  the Tax Authority in the client's portal, Show to client and Hide from
+  client for staff, and the settings' Notifications tab, which the company's
+  owner changes, or its Admins while it has none. Its migration only adds,
+  and waits for the owner's own yes. A first real client is still to be
+  tried once the server's program is merged.
