@@ -115,12 +115,14 @@ export const LEAVES: RollbackKind<Leave> = {
             }
         }
     },
-    // Their dates, as asking for leave or a mission takes them, then the months, as payroll does, then the request.
+    // Their dates, as asking for leave or a mission takes them, then the months, as payroll does, then the request,
+    // then the person, whose balance the yearly renewal changes holding only them (Codex on PR 600).
     lock: async (tx, _entry, row) => {
         await lockPersonDates(tx, row.userId)
         const { holdLeaveMonths } = await import("./day-off-salary")
         await holdLeaveMonths(tx, row)
         await tx.$queryRaw`SELECT id FROM "DayOffRequest" WHERE id = ${row.id} FOR UPDATE`
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${row.userId} FOR NO KEY UPDATE`
     },
     async undo(entry, row, { by, reason }) {
         const { tx } = by, days = Number(row.daysDeducted ?? 0), changed = entry.action === "REEVALUATE_DAY_OFF_REQUEST" ? daysChanged(entry) : null

@@ -302,6 +302,9 @@ describe("a task's transfer", () => {
 
     it.each<[string, Row]>([
         ["WORKED", { costs: [{ authorId: "e2" }] }], ["WORKED", { checkInPunches: [{ userId: "e2" }] }], ["WORKED", { assigneeHandIns: [{ assigneeId: "e2", submittedAt: "2026-12-21T10:00:00.000Z" }] }],
+        ["WORKED", { assigneeHandIns: [{ assigneeId: "e2", submittedAt: "2026-12-21T10:00:00.000Z" }, { assigneeId: "e2", submittedAt: null, resubmission: true }] }],
+        ["WORKED", { comments: [moved(["e1"], ["e2"]), { type: "LOCATION_ADDED", authorId: "e2", date: "2026-12-21T10:00:00.000Z" }] }],
+        ["WORKED", { attachments: [{ url: "u", uploadedById: "e2", uploadedAt: "2026-12-21T10:00:00.000Z" }] }],
         ["CHANGED", { status: "PENDING_CONFIRMATION" }], ["CHANGED", { assignees: [person("e2")] }], ["CHANGED", { formerParts: { e1: { status: "SUBMITTED" } } }],
         ["CHANGED", { comments: [moved(["e2"], ["e1"]), moved(["e1"], ["e2"])] }],
         ["GROUP_FINISHED", { nestedUnder: { nestedFinishedAt: at } }], ["UNASSIGNABLE", { formerAssignees: [{ ...person("e1", { status: "SUSPENDED" }), ownerPeriods: [] }] }],
@@ -346,6 +349,16 @@ describe("a task's transfer", () => {
             state.rows = { task: [task()], held }
             await closedAs("l1", "CUSTODY_PASSED")
         }
+    })
+
+    it("is undone where what they did on it came before it was theirs", async () => {
+        const before = "2026-12-19T10:00:00.000Z"
+        state.rows = { task: [task({
+            comments: [{ type: "SUBMISSION_NOTE", authorId: "e2", date: before }, moved(["e1"], ["e2"], { date: at.toISOString() })], attachments: [{ url: "u", uploadedById: "e2", uploadedAt: before }],
+            assigneeHandIns: [{ assigneeId: "e1", submittedAt: null }, { assigneeId: "e2", submittedAt: null }],
+        })] }
+        state.logs = [transferred()]
+        expect(await standing("l1")).toEqual({ state: "open" })
     })
 
     it("before one rolled back stands again", async () => {

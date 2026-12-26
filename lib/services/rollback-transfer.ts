@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client"
-import { countsAsHandIn, latestHandIns, reassignedHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
+import { countsAsHandIn, handInHistory, reassignedHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { changesOf } from "@/lib/audit-changes"
 import { partsOf } from "@/lib/former-parts"
 import { nameInArabic, personName } from "@/lib/names"
@@ -17,7 +17,7 @@ import { closed, detailsOf, itemsOf, standingLatest, type Entry, type RollbackKi
 
 const PERSON = { id: true, companyId: true, status: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
 const TASK = {
-    id: true, title: true, status: true, companyId: true, comments: true, assigneeHandIns: true, formerParts: true, recordId: true, renewalSettledAt: true, updatedAt: true,
+    id: true, title: true, status: true, companyId: true, comments: true, attachments: true, assigneeHandIns: true, formerParts: true, recordId: true, renewalSettledAt: true, updatedAt: true,
     nestedUnderTaskId: true, nestedFinishedAt: true, nestedUnder: { select: { nestedFinishedAt: true } },
     assignees: { select: PERSON }, formerAssignees: { select: { ...PERSON, ownerPeriods: { where: { endsAt: null }, select: { id: true } } } },
     costs: { select: { authorId: true } }, checkInPunches: { select: { userId: true } }, missions: { select: { userId: true } },
@@ -41,6 +41,22 @@ export function transfersOf(comments: unknown): Transfer[] {
     return standing
 }
 
+/**
+ * Who has done something on it since this transfer: a cost, a check-in, a
+ * mission, a note or a file, or handed it in, though it was sent back to them
+ * since (Codex on PR 600).
+ */
+function workedSince(task: Task, last: Transfer): string[] {
+    const listOf = (value: unknown) => Array.isArray(value) ? value as Record<string, unknown>[] : []
+    const since = (date: unknown) => !(Date.parse(String(date)) < last.at)
+    return [
+        ...task.costs.map(c => c.authorId), ...task.checkInPunches.map(p => p.userId), ...task.missions.map(m => m.userId),
+        ...handInHistory(task.assigneeHandIns).filter(e => countsAsHandIn(e) || e.resubmission).map(e => e.assigneeId),
+        ...listOf(task.comments).filter(c => ["SUBMISSION_NOTE", "LOCATION_ADDED"].includes(String(c?.type)) && since(c.date)).map(c => String(c.authorId)),
+        ...listOf(task.attachments).filter(a => a?.uploadedById && since(a.uploadedAt)).map(a => String(a.uploadedById)),
+    ].flatMap(id => id ?? [])
+}
+
 /** Why a transfer can't be undone, but for later ones and what's held for the task, or null where it can. */
 export function transferClosed(entry: Pick<Entry, "details">, task: Task): RollbackClosed | null {
     const { newAssigneeIds, removedIds } = detailsOf(entry), transfers = transfersOf(task.comments), last = transfers.at(-1)
@@ -50,8 +66,8 @@ export function transferClosed(entry: Pick<Entry, "details">, task: Task): Rollb
     // Someone put back on it had a part of their own, which putting them on changed.
     if (last.to.some(id => parts[id] || transfers.slice(0, -1).some(t => t.from.includes(id)))) return "CHANGED"
     if (last.from.some(id => !former.has(id) || parts[id]?.status !== "OPEN")) return "CHANGED"
-    const handedIn = latestHandIns(task.assigneeHandIns), worked = [...task.costs.map(c => c.authorId), ...task.checkInPunches.map(p => p.userId), ...task.missions.map(m => m.userId)]
-    if (last.to.some(id => worked.includes(id) || countsAsHandIn(handedIn.get(id)))) return "WORKED"
+    const worked = workedSince(task, last)
+    if (last.to.some(id => worked.includes(id))) return "WORKED"
     const atWork = (id: string) => { const p = former.get(id)!; return p.companyId === task.companyId && ["ACTIVE", "OFFLINE"].includes(p.status) && p.ownerPeriods.length === 0 }
     return last.from.every(atWork) ? null : "UNASSIGNABLE"
 }
