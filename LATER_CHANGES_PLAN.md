@@ -5349,22 +5349,23 @@ can be rolled back in turn, but for a salary's.
 
 | Act | What rolling it back does | Closed once |
 |---|---|---|
-| Leave approved | Waits for a decision again, its days back on the balance or the salary, and attendance worked out again | Its month is paid, a final settlement reached it, or they've left |
+| Leave approved | Waits for a decision again, its days back on the balance or the salary, and attendance worked out again | Its month is paid, a final settlement reached it, their balance was renewed for a new year since, or they've left |
 | Leave rejected | Waits for a decision again | They've other leave or a mission on its days, or they've left |
 | Leave's days re-evaluated | The days it took before | As approved, or their balance doesn't cover the days again |
-| A salary advance approved or rejected | Waits for a decision again, as it was asked for | An installment was taken, it was changed since, or they've left |
-| A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, or they've left |
+| A salary advance approved or rejected | Waits for a decision again, as it was asked for | An installment was taken, it was changed since, they've left, or one rejected would be open beside another where the company allows one at a time |
+| A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, they've left, or it would be open beside another where the company allows one at a time |
 | Its next installment moved | Back in the month it was due in | It was taken |
 | A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
-| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or someone it goes back to can't be given tasks now |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or isn't all that's held for the task now, or someone it goes back to can't be given tasks now |
 | A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
-| A company's settings changed | All of that change together | Any of them was changed since |
+| A company's settings changed | All of that change together | Any of them was changed since, or together with what was changed since they'd break a rule saving them asks for |
 
 - **Cash isn't collected by Nizmo:** a salary advance paid out is for the
   company to collect, and what was received to settle one early is for it to
   return. The dialog says so.
 - **A transfer's extension stays,** as its new date may have been told to
-  others. Custody comes back to be confirmed, as any passed on is.
+  others. Custody comes back to be confirmed, as any passed on is; what was
+  given for the task since stays with whoever it was given to.
 - **A salary's history keeps both.** The change stays, with the rollback
   recorded after it.
 - **Writing off a debt** now keeps in the audit log why the debt arose, which

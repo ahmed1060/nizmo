@@ -684,6 +684,8 @@ export const en = {
         rollback_closed_CUSTODY_OFF: "It can't be rolled back: custody is turned off for the company.",
         rollback_closed_OVERLAPS: "It can't be rolled back: they have other leave or a mission on the same days.",
         rollback_closed_NO_CREDIT: "It can't be rolled back: their leave balance no longer covers the days.",
+        rollback_closed_CREDIT_RENEWED: "It can't be rolled back: their leave balance was renewed for a new year since. Change the balance from their page if it needs it.",
+        rollback_closed_ADVANCE_OPEN: "It can't be rolled back: they have another salary advance open, and the company allows one at a time.",
         rollback_closed_INSTALLMENT_TAKEN: "It can't be rolled back: an installment of the salary advance has been taken since.",
         rollback_closed_WORKED: "It can't be rolled back: whoever the task went to has already worked on it. Transfer it back from its page.",
         rollback_closed_UNASSIGNABLE: "It can't be rolled back: someone the task goes back to can't be given tasks now.",

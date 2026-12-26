@@ -24,7 +24,8 @@ const TASK = {
 } as const
 type Task = Prisma.TaskGetPayload<{ select: typeof TASK }>
 type Transfer = { from: string[]; to: string[]; at: number }
-type Row = { task: Task; removed: Task["formerAssignees"]; added: Task["assignees"]; previous: string[] }
+/** `passed`: whoever holds what this transfer passed on, just as it did. */
+type Row = { task: Task; removed: Task["formerAssignees"]; added: Task["assignees"]; previous: string[]; passed: string[] }
 
 const idsIn = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(v => typeof v === "string" ? v : typeof v?.id === "string" ? v.id : []) : []
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(id => b.includes(id))
@@ -63,29 +64,41 @@ export const TRANSFERS: RollbackKind<Row> = {
         const [rows, latest, held] = await Promise.all([
             db.task.findMany({ where: { id: { in: ids } }, select: TASK }),
             standingLatest(db, ids, ["TRANSFER_TASK"]),
-            db.cashAdvanceEntry.groupBy({ by: ["forTaskId", "userId"], where: { forTaskId: { in: ids } }, _sum: { amount: true } }),
+            db.cashAdvanceEntry.groupBy({ by: ["forTaskId", "userId", "kind"], where: { forTaskId: { in: ids } }, _sum: { amount: true } }),
         ])
-        // Custody that passed on with a task, by who has it now.
+        // Custody that passed on with a task, by who it passed to.
         const people = [...new Set(rows.flatMap(t => t.assignees.map(a => a.id)))]
         const passes = people.length ? await db.auditLog.findMany({ where: { action: "TRANSFER_CASH_ADVANCE", entityId: { in: people } }, select: { entityId: true, details: true, createdAt: true } }) : []
-        /** Whether this transfer passed any to someone who was on the task already: they stay, so going back moves none of it (Codex on PR 600). The minute allows for two clocks. */
-        const passedToKept = (taskId: string, last: Transfer) => passes.some(p => {
-            const { taskId: of, fromUserId } = detailsOf(p)
-            return of === taskId && last.from.includes(String(fromUserId)) && !last.to.includes(p.entityId) && p.createdAt.getTime() >= last.at - 60_000
-        })
+        /**
+         * Who this transfer passed custody to, or null where it can't go back by
+         * itself (Codex on PR 600): it came from several, it went to someone who
+         * stays on the task, or what they hold for it isn't only what passed. The
+         * minute allows for two clocks.
+         */
+        const passedTo = (taskId: string, last: Transfer): string[] | null => {
+            const sums = new Map<string, number>()
+            for (const p of passes) {
+                const { taskId: of, fromUserId, amount } = detailsOf(p)
+                if (of !== taskId || !last.from.includes(String(fromUserId)) || p.createdAt.getTime() < last.at - 60_000) continue
+                sums.set(p.entityId, cents((sums.get(p.entityId) ?? 0) + Number(amount)))
+            }
+            const asPassed = ([userId, sum]: [string, number]) => {
+                const theirs = held.filter(h => h.forTaskId === taskId && h.userId === userId)
+                return last.to.includes(userId) && theirs.every(h => h.kind === "TRANSFERRED") && cents(theirs.reduce((all, h) => all + Number(h._sum.amount ?? 0), 0)) === sum
+            }
+            return sums.size === 0 || (last.from.length === 1 && [...sums].every(asPassed)) ? [...sums.keys()] : null
+        }
         const byId = new Map(rows.map(t => [t.id, t]))
         return entry => {
             const task = byId.get(entry.entityId)
             if (!task) return closed("GONE")
             const last = transfersOf(task.comments).at(-1) ?? { from: [], to: [], at: 0 }
             const added = task.assignees.filter(a => last.to.includes(a.id)), removed = task.formerAssignees.filter(p => last.from.includes(p.id))
-            const holds = held.some(h => h.forTaskId === task.id && last.to.includes(h.userId) && cents(Number(h._sum.amount ?? 0)) > 0)
-            const about = removed.length > 0 ? removed : added
+            const passed = passedTo(task.id, last), about = removed.length > 0 ? removed : added
             const why = latest.get(task.id) !== entry.id ? "CHANGED" : transferClosed(entry, task)
-                // It passed to one of them from several: which had what isn't kept with the task.
-                ?? ((holds && removed.length > 1) || passedToKept(task.id, last) ? "CUSTODY_PASSED" : null)
+                ?? (passed ? null : "CUSTODY_PASSED")
             return {
-                why, row: { task, removed, added, previous: [...task.assignees.filter(a => !last.to.includes(a.id)).map(a => a.id), ...removed.map(p => p.id)] },
+                why, row: { task, removed, added, passed: passed ?? [], previous: [...task.assignees.filter(a => !last.to.includes(a.id)).map(a => a.id), ...removed.map(p => p.id)] },
                 item: {
                     seenAt: task.updatedAt.toISOString(), will: removed.length > 0 ? "TRANSFER_TASK" : "TRANSFER_TASK_ADDED", purpose: task.title,
                     name: about.map(p => personName(p, "en")).join(", "), nameAr: about.map(p => nameInArabic(p) ?? personName(p, "en")).join("، "),
@@ -99,7 +112,7 @@ export const TRANSFERS: RollbackKind<Row> = {
         await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${task.id} FOR UPDATE`
         await holdAssignees(tx, removed.map(p => p.id))
     },
-    async undo(entry, { task, removed, added, previous }, { by, reason, name }) {
+    async undo(entry, { task, removed, added, previous, passed }, { by, reason, name }) {
         const { tx } = by, now = new Date(), current = task.assignees.map(a => a.id)
         const named = (p: Row["added"][number]) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, firstNameAr: p.firstNameAr, lastNameAr: p.lastNameAr })
         const parts = partsOf(task.formerParts)
@@ -123,12 +136,12 @@ export const TRANSFERS: RollbackKind<Row> = {
                 ...(ready ? await leaveRenewalAwaiting(tx, task, now) : {}),
             } as unknown as Prisma.TaskUpdateInput,
         })
-        // What passed on with it comes back, to be confirmed as any custody passed; given since to someone it goes back from, with none before them, it's theirs.
+        // What passed on with it comes back, to be confirmed as any custody passed; anything given since to someone it goes back from is theirs, as running custody.
         if (task.companyId) {
             const { CashAdvanceService } = await import("./cash-advance.service")
             const back = removed.length === 1 ? removed[0].id : null
             await CashAdvanceService.followTransfer(tx, {
-                companyId: task.companyId, taskId: task.id, current, next: previous, picked: back, mayPass: () => back !== null, assertCode: async () => {},
+                companyId: task.companyId, taskId: task.id, current, next: previous, picked: back, mayPass: p => p.id === back || passed.includes(p.id), assertCode: async () => {},
                 by: { id: by.superAdminId, name, role: "SUPER_ADMIN" },
             })
         }

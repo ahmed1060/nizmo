@@ -395,6 +395,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     ROLLBACK_CUSTODY_OFF: { status: 409, message: "It can't be rolled back: custody is turned off for the company." },
     ROLLBACK_OVERLAPS: { status: 409, message: "It can't be rolled back: they have other leave or a mission on the same days." },
     ROLLBACK_NO_CREDIT: { status: 409, message: "It can't be rolled back: their leave balance no longer covers the days." },
+    ROLLBACK_CREDIT_RENEWED: { status: 409, message: "It can't be rolled back: their leave balance was renewed for a new year since. Change the balance from their page if it needs it." },
+    ROLLBACK_ADVANCE_OPEN: { status: 409, message: "It can't be rolled back: they have another salary advance open, and the company allows one at a time." },
     ROLLBACK_INSTALLMENT_TAKEN: { status: 409, message: "It can't be rolled back: an installment of the salary advance has been taken since." },
     ROLLBACK_WORKED: { status: 409, message: "It can't be rolled back: whoever the task went to has already worked on it. Transfer it back from its page." },
     ROLLBACK_UNASSIGNABLE: { status: 409, message: "It can't be rolled back: someone the task goes back to can't be given tasks now." },

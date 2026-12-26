@@ -65,6 +65,17 @@ const daysChanged = (entry: Pick<Entry, "details">): { from: number; to: number 
     return typeof oldDays === "number" && typeof newDays === "number" ? { from: oldDays, to: newDays } : null
 }
 
+/** Which of these came before their person's balance was renewed for a new year: what it took or gave back was the old one's. */
+async function beforeRenewal(db: Db, entries: Entry[], leave: Leave[]): Promise<Set<string>> {
+    const userOf = new Map(leave.filter(l => l.deductionType !== "SALARY").map(l => [l.id, l.userId])), those = entries.filter(e => userOf.has(e.entityId))
+    if (those.length === 0) return new Set()
+    const [made, renewed] = await Promise.all([
+        db.auditLog.findMany({ where: { id: { in: those.map(e => e.id) } }, select: { id: true, entityId: true, createdAt: true } }),
+        db.auditLog.findMany({ where: { entityId: { in: [...new Set(userOf.values())] }, action: { in: ["SYSTEM_DAY_OFF_RESET"] } }, select: { entityId: true, createdAt: true } }),
+    ])
+    return new Set(made.filter(e => renewed.some(r => r.entityId === userOf.get(e.entityId) && r.createdAt > e.createdAt)).map(e => e.id))
+}
+
 /** What leave took out of salary, set to these days. Refused as a month that's paid where one took it, or a settlement did. */
 async function deductFromSalary(tx: Prisma.TransactionClient, leave: Leave, days: number) {
     const { changeLeaveDeduction } = await import("./day-off-salary")
@@ -83,7 +94,8 @@ export const LEAVES: RollbackKind<Leave> = {
             db.dayOffRequest.findMany({ where: { id: { in: ids } }, select: LEAVE }),
             standingLatest(db, ids, ["APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST"]),
         ])
-        const [counted, taken] = await Promise.all([countedLeave(db, rows.filter(r => r.status === "APPROVED")), overlapped(db, rows.filter(r => r.status === "REJECTED"))])
+        const approved = rows.filter(r => r.status === "APPROVED")
+        const [counted, taken, old] = await Promise.all([countedLeave(db, approved), overlapped(db, rows.filter(r => r.status === "REJECTED")), beforeRenewal(db, entries, approved)])
         const byId = new Map(rows.map(r => [r.id, r]))
         return entry => {
             const row = byId.get(entry.entityId), action = entry.action as LeaveAction
@@ -92,7 +104,8 @@ export const LEAVES: RollbackKind<Leave> = {
             const why: RollbackClosed | null = row.status !== (action === "REJECT_DAY_OFF_REQUEST" ? "REJECTED" : "APPROVED") || latest.get(row.id) !== entry.id || (changed && changed.to !== days) ? "CHANGED"
                 : ["ARCHIVED", "DELETED"].includes(row.user.status) ? "LEFT"
                     : taken.has(row.id) ? "OVERLAPS" : counted.has(row.id) ? "MONTH_PAID"
-                        : changed && row.deductionType !== "SALARY" && Number(row.user.dayOffCredit) < changed.from - changed.to ? "NO_CREDIT" : null
+                        : old.has(entry.id) && days !== (changed?.from ?? 0) ? "CREDIT_RENEWED"
+                            : changed && row.deductionType !== "SALARY" && Number(row.user.dayOffCredit) < changed.from - changed.to ? "NO_CREDIT" : null
             return {
                 row, why,
                 item: {
@@ -172,6 +185,16 @@ export function advanceClosed(entry: Pick<Entry, "action" | "details">, row: Pic
     return row.installmentsPaid !== move.installment - 1 ? "INSTALLMENT_TAKEN" : null
 }
 
+/** Whoever of these people has a salary advance open, where their company lets each have one: asking for another is refused, so one rejected, or settled early, isn't open again beside it. */
+async function openAdvances(db: Db, over: Advance[]): Promise<{ userId: string }[]> {
+    if (over.length === 0) return []
+    const one = await db.company.findMany({ where: { id: { in: [...new Set(over.map(r => r.companyId))] }, salaryAdvanceOneOpen: true }, select: { id: true } })
+    if (one.length === 0) return []
+    return db.salaryAdvance.findMany({
+        where: { companyId: { in: one.map(c => c.id) }, userId: { in: [...new Set(over.map(r => r.userId))] }, status: { in: ["PENDING", "APPROVED"] }, repaidAt: null }, select: { userId: true },
+    })
+}
+
 /** A salary advance decided waits for a decision again, as it was asked; one settled early or with an installment moved is paid back as before. */
 export const SALARY_ADVANCES: RollbackKind<Advance> = {
     actions: ["APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT"],
@@ -181,12 +204,14 @@ export const SALARY_ADVANCES: RollbackKind<Advance> = {
             db.salaryAdvance.findMany({ where: { id: { in: ids } }, select: ADVANCE }),
             standingLatest(db, ids, ["APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT"]),
         ])
-        const byId = new Map(rows.map(r => [r.id, r]))
+        const isOver = (r: Advance) => r.status === "REJECTED" || r.repaidAt !== null
+        const byId = new Map(rows.map(r => [r.id, r])), open = await openAdvances(db, rows.filter(isOver))
         return entry => {
             const row = byId.get(entry.entityId)
             if (!row) return closed("GONE")
             return {
-                row, why: latest.get(row.id) !== entry.id ? "CHANGED" : leftCompany(row.user, row.companyId) ? "LEFT" : advanceClosed(entry, row),
+                row, why: latest.get(row.id) !== entry.id ? "CHANGED" : leftCompany(row.user, row.companyId) ? "LEFT"
+                    : advanceClosed(entry, row) ?? (isOver(row) && open.some(a => a.userId === row.userId) ? "ADVANCE_OPEN" : null),
                 item: { seenAt: row.updatedAt.toISOString(), will: entry.action as AdvanceAction, amount: row.amount.toFixed(2), date: dayOf(row.createdAt), ...namesOf(row.user) },
             }
         }

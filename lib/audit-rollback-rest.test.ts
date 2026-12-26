@@ -23,7 +23,7 @@ const table = (name: string) => ({
     updateMany: async ({ where, data }: Row) => { state.written.push({ on: name, where, data }); return { count: rowsOf(name, where).length } },
 })
 const db: any = {
-    ...Object.fromEntries(["dayOffRequest", "salaryAdjustment", "finalSettlement", "missionRequest", "user", "salaryAdvance", "debt", "task", "salaryChange", "company"].map(name => [name, table(name)])),
+    ...Object.fromEntries(["dayOffRequest", "salaryAdjustment", "finalSettlement", "missionRequest", "user", "salaryAdvance", "debt", "task", "salaryChange", "company", "listEntry"].map(name => [name, table(name)])),
     payrollRun: { findMany: async () => state.rows.payrollRun ?? [] },
     cashAdvanceEntry: { groupBy: async () => state.rows.held ?? [] },
     auditLog: {
@@ -52,7 +52,7 @@ vi.mock("@/lib/services/day-off-salary", () => ({
 }))
 vi.mock("@/lib/services/owner.service", () => ({ holdAssignees: async () => new Set() }))
 vi.mock("@/lib/services/task.service", () => ({ leaveRenewalAwaiting: async () => ({}) }))
-vi.mock("@/lib/services/cash-advance.service", () => ({ CashAdvanceService: { followTransfer: async (_tx: unknown, { mayPass, current, next, picked }: Row) => { state.did.push({ follow: { current, next, picked, passes: mayPass({ id: "x", teamLeaderId: null }) } }) } } }))
+vi.mock("@/lib/services/cash-advance.service", () => ({ CashAdvanceService: { followTransfer: async (_tx: unknown, { mayPass, current, next, picked }: Row) => { state.did.push({ follow: { current, next, picked, passes: current.filter((id: string) => mayPass({ id, teamLeaderId: null })) } }) } } }))
 vi.mock("@/lib/services/work-notices", () => ({ tellTaskReviewers: async (_tx: unknown, id: string) => { state.did.push({ reviewers: id }) } }))
 vi.mock("@/lib/services/notification.service", () => ({ NotificationService: {
     notify: async (to: string, type: string, said: Row) => { state.told.push({ to: [to], type, key: said.key }) },
@@ -163,6 +163,27 @@ describe("leave", () => {
     })
 })
 
+describe("leave from before the balance was renewed", () => {
+    const leave = (more: Row = {}) => ({ id: "r1", userId: "e1", status: "APPROVED", date: new Date("2026-12-21T00:00:00Z"), endDate: null, daysDeducted: 1, deductionType: "CREDIT", rejectionReason: null, updatedAt: at, user: person(), ...more })
+    const renewed = (createdAt: Date) => log("y1", "SYSTEM_DAY_OFF_RESET", "e1", {}, { createdAt })
+
+    it("isn't undone, unless it took nothing from it", async () => {
+        state.rows = { dayOffRequest: [leave()] }
+        state.logs = [log("l1", "APPROVE_DAY_OFF_REQUEST", "r1"), renewed(later)]
+        await closedAs("l1", "CREDIT_RENEWED")
+        for (const more of [{ daysDeducted: 0 }, { deductionType: "SALARY" }]) {
+            state.rows = { dayOffRequest: [leave(more)] }
+            expect(await standing("l1")).toEqual({ state: "open" })
+        }
+    })
+
+    it("is once its act came after", async () => {
+        state.rows = { dayOffRequest: [leave()] }
+        state.logs = [log("l1", "APPROVE_DAY_OFF_REQUEST", "r1"), renewed(new Date("2026-01-01T00:00:00Z"))]
+        expect(await standing("l1")).toEqual({ state: "open" })
+    })
+})
+
 describe("a salary advance", () => {
     const advance = (more: Row = {}) => ({
         id: "s1", companyId: "c1", userId: "e1", status: "APPROVED", amount: new Prisma.Decimal(6000), months: 4, firstYear: 2027, firstMonth: 2, askedMonths: 6, askedFirstYear: 2027, askedFirstMonth: 1,
@@ -207,6 +228,17 @@ describe("a salary advance", () => {
         await closedAs("l1", "INSTALLMENT_TAKEN")
     })
 
+    it("rejected, or settled early, isn't open again beside another where each may have one", async () => {
+        const other = advance({ id: "s2", status: "PENDING" })
+        for (const [action, more, details] of [["REJECT_SALARY_ADVANCE", { status: "REJECTED" }, {}], ["SETTLE_SALARY_ADVANCE", { installmentsPaid: 4, repaidAt: at, settleBy: "CASH", settledFrom: 3 }, { settledBy: "CASH" }]] as const) {
+            state.rows = { salaryAdvance: [advance(more), other], company: [{ id: "c1", salaryAdvanceOneOpen: true }] }
+            state.logs = [log("l1", action, "s1", details)]
+            await closedAs("l1", "ADVANCE_OPEN")
+            state.rows.company = []
+            expect(await standing("l1")).toEqual({ state: "open" })
+        }
+    })
+
     it("with an installment moved has it back in its month, until it's taken", async () => {
         state.rows = { salaryAdvance: [advance({ installmentsPaid: 1, movedYear: 2027, movedMonth: 5 })] }
         state.logs = [log("l1", "MOVE_SALARY_ADVANCE_INSTALLMENT", "s1", { installment: 2, nextInstallment: { from: "2027-03", to: "2027-05" } })]
@@ -239,17 +271,20 @@ describe("a task's transfer", () => {
         id: "t1", title: "Fix the gate", status: "IN_PROGRESS", companyId: "c1", comments: [moved(["e1"], ["e2"])], assigneeHandIns: null, formerParts: { e1: { status: "OPEN" } }, recordId: null, renewalSettledAt: null, updatedAt: at,
         nestedUnderTaskId: null, nestedFinishedAt: null, nestedUnder: null, assignees: [person("e2"), person("e3")], formerAssignees: [{ ...person(), ownerPeriods: [] }], costs: [], checkInPunches: [], missions: [], ...more,
     })
+    /** Custody this transfer passed on, and what someone holds for the task. */
+    const passed = (more: Row = {}, details: Row = {}) => log("p1", "TRANSFER_CASH_ADVANCE", "e2", { amount: 200, taskId: "t1", fromUserId: "e1", toUserId: "e2", ...details }, more)
+    const holding = (amount: number, kind = "TRANSFERRED", userId = "e2") => ({ forTaskId: "t1", userId, kind, _sum: { amount } })
     const transferred = (more: Row = {}) => log("l1", "TRANSFER_TASK", "t1", { newAssigneeIds: ["e2", "e3"], removedIds: ["e1"], ...more })
 
     it("goes back to whoever had it, with what passed with it", async () => {
-        state.rows = { task: [task()], held: [{ forTaskId: "t1", userId: "e2", _sum: { amount: 200 } }] }
-        state.logs = [transferred()]
+        state.rows = { task: [task()], held: [holding(200)] }
+        state.logs = [transferred(), passed()]
         expect(await shown("l1")).toMatchObject({ will: "TRANSFER_TASK", purpose: "Fix the gate", name: "Mona Hany" })
         expect(await rollBack("l1")).toBeNull()
         const { data } = state.written[0]
         expect(data).toMatchObject({ assignees: { set: [{ id: "e3" }, { id: "e1" }] }, formerAssignees: { disconnect: [{ id: "e1" }] }, formerParts: {}, status: "IN_PROGRESS" })
         expect(data.comments.at(-1)).toMatchObject({ type: "TASK_TRANSFERRED", rolledBack: true, from: [{ id: "e2" }], to: [{ id: "e1" }], reason: "By mistake", author: "Super Admin" })
-        expect(state.did).toEqual([{ follow: { current: ["e2", "e3"], next: ["e3", "e1"], picked: "e1", passes: true } }])
+        expect(state.did).toEqual([{ follow: { current: ["e2", "e3"], next: ["e3", "e1"], picked: "e1", passes: ["e2"] } }])
         expect(state.told).toEqual([{ to: ["e1"], type: "TASK_ASSIGNED", key: "notice_task_transfer_back" }, { to: ["e2"], type: "TASK_TRANSFERRED_AWAY", key: "notice_task_transfer_undone" }])
         expect(state.logged[0]).toMatchObject({ before: { assigneeIds: ["e2", "e3"] }, after: { assigneeIds: ["e3", "e1"] }, details: { rolledBack: "TRANSFER_TASK" } })
     })
@@ -261,7 +296,7 @@ describe("a task's transfer", () => {
         expect((await shown("l1"))).toMatchObject({ will: "TRANSFER_TASK_ADDED", name: "Ali Hany" })
         expect(await rollBack("l1")).toBeNull()
         expect(state.written[0].data).toMatchObject({ assignees: { set: [{ id: "e3" }] }, status: "PENDING_CONFIRMATION" })
-        expect(state.did).toEqual([{ follow: { current: ["e2", "e3"], next: ["e3"], picked: null, passes: false } }, { reviewers: "t1" }])
+        expect(state.did).toEqual([{ follow: { current: ["e2", "e3"], next: ["e3"], picked: null, passes: [] } }, { reviewers: "t1" }])
         expect(state.told.map(t => t.to)).toEqual([["e2"]])
     })
 
@@ -279,23 +314,37 @@ describe("a task's transfer", () => {
     it("isn't where custody of several people passed on with it", async () => {
         state.rows = {
             task: [task({ comments: [moved(["e1", "e4"], ["e2"])], formerParts: { e1: { status: "OPEN" }, e4: { status: "OPEN" } }, formerAssignees: ["e1", "e4"].map(id => ({ ...person(id), ownerPeriods: [] })) })],
-            held: [{ forTaskId: "t1", userId: "e2", _sum: { amount: 200 } }],
+            held: [holding(200)],
         }
-        state.logs = [transferred({ removedIds: ["e1", "e4"] })]
+        state.logs = [transferred({ removedIds: ["e1", "e4"] }), passed()]
         await closedAs("l1", "CUSTODY_PASSED")
-        state.rows.held = []
+        state.logs = [transferred({ removedIds: ["e1", "e4"] })]
         expect(await standing("l1")).toEqual({ state: "open" })
     })
 
     it("isn't where custody passed on to someone who was on it already", async () => {
-        const passed = (more: Row = {}, details: Row = {}) => log("p1", "TRANSFER_CASH_ADVANCE", "e3", { amount: 200, taskId: "t1", fromUserId: "e1", toUserId: "e3", ...details }, more)
-        state.rows = { task: [task({ comments: [moved(["e1"], ["e2"], { date: at.toISOString() })] })] }
-        state.logs = [transferred(), passed()]
+        state.rows = { task: [task({ comments: [moved(["e1"], ["e2"], { date: at.toISOString() })] })], held: [holding(200, "TRANSFERRED", "e3")] }
+        state.logs = [transferred(), passed({ entityId: "e3" })]
         await closedAs("l1", "CUSTODY_PASSED")
         // Another task's, or an earlier transfer's, isn't this one's.
-        for (const other of [passed({}, { taskId: "t2" }), passed({ createdAt: new Date("2026-12-10T10:00:00Z") }), passed({ entityId: "e2" })]) {
+        for (const other of [passed({ entityId: "e3" }, { taskId: "t2" }), passed({ entityId: "e3", createdAt: new Date("2026-12-10T10:00:00Z") })]) {
             state.logs = [transferred(), other]
             expect(await standing("l1")).toEqual({ state: "open" })
+        }
+    })
+
+    it("leaves custody given since with whoever it was given to", async () => {
+        state.rows = { task: [task()], held: [holding(500, "GIVEN")] }
+        state.logs = [transferred()]
+        expect(await rollBack("l1")).toBeNull()
+        expect(state.did).toEqual([{ follow: { current: ["e2", "e3"], next: ["e3", "e1"], picked: "e1", passes: [] } }])
+    })
+
+    it("isn't undone where what passed isn't all they hold for it, or some of it went since", async () => {
+        state.logs = [transferred(), passed()]
+        for (const held of [[holding(200), holding(500, "GIVEN")], [holding(200), holding(-50, "RETURNED")], [holding(200), holding(200, "GIVEN"), holding(-200, "RETURNED")], []]) {
+            state.rows = { task: [task()], held }
+            await closedAs("l1", "CUSTODY_PASSED")
         }
     })
 
@@ -382,6 +431,27 @@ describe("a company's settings", () => {
             state.logs = [saved({ receiptsAsked: { old: false, new: true }, [key]: { old: 1, new: 2 } })]
             expect(await standing("l1")).toBeUndefined()
         }
+    })
+
+    it("keep to the rules saving them asks for, with what was changed since", async () => {
+        const policy = { salaryAdvanceMaxMonths: new Prisma.Decimal(2), salaryAdvanceMinServiceMonths: 3, salaryAdvanceOneOpen: true, salaryAdvanceInstallmentPercent: new Prisma.Decimal(10), debtsLimitPercent: new Prisma.Decimal(15), salaryAdvanceOverLimit: "BLOCK" }
+        state.logs = [log("l1", "UPDATE_SALARY_ADVANCE_POLICY", "c1", { salaryAdvanceInstallmentPercent: { old: 20, new: 10 } })]
+        state.rows = { company: [company(policy)] }
+        await closedAs("l1", "CHANGED")
+        state.rows = { company: [company({ ...policy, debtsLimitPercent: new Prisma.Decimal(25) })] }
+        expect(await standing("l1")).toEqual({ state: "open" })
+
+        state.logs = [saved({ appraisalTopForEveryone: { old: true, new: false } })]
+        state.rows = { company: [company({ appraisalTopForEveryone: false, employeeAppraisal: false })] }
+        await closedAs("l1", "CHANGED")
+        state.rows = { company: [company({ appraisalTopForEveryone: false, employeeAppraisal: true })] }
+        expect(await standing("l1")).toEqual({ state: "open" })
+
+        state.logs = [saved({ costNamesFromListOnly: { old: true, new: false } })]
+        state.rows = { company: [company({ costNamesFromListOnly: false })] }
+        await closedAs("l1", "CHANGED")
+        state.rows.listEntry = [{ companyId: "c1", kind: "COST_NAME", archivedAt: null }]
+        expect(await standing("l1")).toEqual({ state: "open" })
     })
 
     it("keep payday after the month closes", async () => {
