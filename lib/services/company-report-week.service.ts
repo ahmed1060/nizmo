@@ -41,7 +41,7 @@ export async function weekReport(reader: Reader & { companyId: string }, now = n
         return Math.max(0, daysBetween(day, today))
     }
     const [decisions, overdue, records, top] = await Promise.all([
-        decisionsOf(reader, daysAgo), overdueOf(reader, daysAgo, now), recordsOf(reader), topOf(reader, period, now),
+        decisionsOf(reader, daysAgo, zone), overdueOf(reader, daysAgo, now), recordsOf(reader), topOf(reader, period, now),
     ])
     return { period, decisions, overdue, records, top }
 }
@@ -49,8 +49,8 @@ export async function weekReport(reader: Reader & { companyId: string }, now = n
 type DaysAgo = (at: Date | string | null | undefined) => number | null
 
 /** Null for someone who decides nothing; one with nothing waiting is an empty list. */
-async function decisionsOf(reader: Reader, daysAgo: DaysAgo) {
-    const queues = await waitingInDetail(reader)
+async function decisionsOf(reader: Reader, daysAgo: DaysAgo, zone: string) {
+    const queues = await waitingInDetail(reader, zone)
     if (queues.length === 0) return null
     return queues.filter(q => q.count > 0).map(({ oldest, ...queue }) => ({ ...queue, oldestDays: daysAgo(oldest) }))
 }

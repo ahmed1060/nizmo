@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { encodeGrants } from "@/lib/permissions/grants"
 import { withGrants } from "@/lib/permissions/test-actors"
-import { dayOffRow, dayOffWhere, decidesRequests, feedOrder, flaggedRow, flaggedWhere, internalRow, nameChangeRow, nameChangeWhere, internalWhere, missingPunchRow, missingPunchWhere, overtimeDecisionRow, overtimeDayRow, overtimeWhere, pageOf, permissionRow, permissionWhere, phoneRow, phoneWhere, type FeedRow } from "./feed"
+import { dayOffRow, dayOffWhere, decidesRequests, feedOrder, firstDay, flaggedRow, flaggedWhere, internalRow, nameChangeRow, nameChangeWhere, internalWhere, missingPunchRow, missingPunchWhere, overtimeDecisionRow, overtimeDayRow, overtimeWhere, pageOf, permissionRow, permissionWhere, phoneRow, phoneWhere, type FeedRow } from "./feed"
 
 /**
  * The one Requests page's feed (UI_PLAN.md §2.3): every kind read through
@@ -776,5 +776,18 @@ describe("the page of rows", () => {
 
     it("has a page even with nothing on it", () => {
         expect(pageOf([], 1, 10)).toEqual({ rows: [], total: 0, totalPages: 1 })
+    })
+})
+
+describe("the day the oldest has waited since (LATER_CHANGES_PLAN.md §7.73)", () => {
+    const overtime = (date: string) => ({ sortAt: `${date}T00:00:00.000Z`, overtime: { date } as FeedRow["overtime"] })
+
+    it("is the company's own day, and overtime's as it is in every time zone (Codex on PR 610)", () => {
+        for (const zone of ["Africa/Cairo", "America/New_York"]) expect(firstDay([overtime("2026-12-25"), overtime("2026-12-26")], zone)).toBe("2026-12-25")
+        // Sent at 11 pm on the 24th in New York, and on the 25th already in Cairo.
+        const sent = { sortAt: "2026-12-25T04:00:00.000Z" }
+        expect(firstDay([overtime("2026-12-25"), sent], "America/New_York")).toBe("2026-12-24")
+        expect(firstDay([overtime("2026-12-25"), sent], "Africa/Cairo")).toBe("2026-12-25")
+        expect(firstDay([], "Africa/Cairo")).toBeNull()
     })
 })

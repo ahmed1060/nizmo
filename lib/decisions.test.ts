@@ -139,11 +139,11 @@ describe("what waits for a decision", () => {
 })
 
 describe("the same, in detail, for the company reports (§7.73)", () => {
-    const detail = async () => Object.fromEntries((await waitingInDetail(admin)).map(({ key, ...rest }) => [key, rest]))
+    const detail = async () => Object.fromEntries((await waitingInDetail(admin, "Africa/Cairo")).map(({ key, ...rest }) => [key, rest]))
 
     it("has the same queues, numbers and lists as Home, but for task requests: only those to review", async () => {
         const home = await waitingForDecision(admin)
-        const report = await waitingInDetail(admin)
+        const report = await waitingInDetail(admin, "Africa/Cairo")
         const plain = report.map(({ key, count, href }) => ({ key, count, href }))
         expect(plain.filter(q => q.key !== "taskRequests")).toEqual(home.filter(q => q.key !== "taskRequests"))
         expect(plain.find(q => q.key === "taskRequests")).toEqual({ key: "taskRequests", count: 2, href: "/dashboard/requests/task-requests?state=waiting" })
@@ -155,6 +155,8 @@ describe("the same, in detail, for the company reports (§7.73)", () => {
         expect(queues.expenses).toMatchObject({ count: 5, total: 3250 })
         expect(queues.clientExpenses).toMatchObject({ count: 6, total: 800.5, oldest: new Date("2026-12-22T09:00:00Z") })
         expect(queues.requests).toMatchObject({ count: 4, kinds: [{ kind: "dayOff", count: 3 }, { kind: "permission", count: 1 }], oldest: "2026-12-19" })
+        // Since when, by the company's own day.
+        expect(state.asked.find(a => a.of === "requests.kinds")!.args[2]).toBe("Africa/Cairo")
         for (const of of ["task", "clientExpense", "clientFeeSchedule", "faceReview"]) expect(whereOf(`${of}.aggregate`), of).toEqual(whereOf(of))
     })
 
@@ -165,7 +167,7 @@ describe("the same, in detail, for the company reports (§7.73)", () => {
 
     it("reads nothing more of a queue with nothing waiting", async () => {
         state.none = true
-        const report = await waitingInDetail(admin)
+        const report = await waitingInDetail(admin, "Africa/Cairo")
         expect(report.map(q => q.count)).toEqual(DECISION_KEYS.map(() => 0))
         expect(state.asked.filter(a => /[.]/.test(a.of))).toEqual([])
     })

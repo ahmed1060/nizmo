@@ -9,6 +9,7 @@ import { mayApproveClientExpenses } from "@/lib/client-expenses"
 import { mayApproveClientFees } from "@/lib/client-fees"
 import { decidesRequests, waitingByKind, waitingForReview } from "@/lib/requests/feed"
 import type { RequestKind } from "@/lib/requests/kinds"
+import { DEFAULT_TIME_ZONE } from "@/lib/time"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { ExpenseService } from "./expense.service"
 import { ObligationService } from "./obligation.service"
@@ -22,7 +23,7 @@ export type Decision = { key: DecisionKey; count: number; href: string }
 
 /** A little more about a queue, for the company reports. */
 export type DecisionDetail = {
-    /** When the one that has waited longest came; null where that isn't known of every one. */
+    /** When the one that has waited longest came, a moment or a day ("2026-12-25"); null where that isn't known of every one. */
     oldest: Date | string | null
     /** What they add up to, where they're money. */
     total?: number
@@ -60,7 +61,7 @@ type Queue = {
 }
 
 /** The queues someone decides, each with how it's counted: nothing is read here. */
-function queuesOf(viewer: Viewer, companyId?: string | null): Queue[] {
+function queuesOf(viewer: Viewer, companyId?: string | null, timeZone = DEFAULT_TIME_ZONE): Queue[] {
     const superAdmin = viewer.role === "SUPER_ADMIN"
     const company = superAdmin ? companyId : viewer.companyId
     if (!company) return []
@@ -107,7 +108,7 @@ function queuesOf(viewer: Viewer, companyId?: string | null): Queue[] {
             // Every kind on To review, each by its own rule and package, less what they see there and can't decide.
             key: "requests", mine: decidesRequests(viewer),
             count: () => waitingForReview(viewer, superAdmin ? company : null, { decides: true }),
-            detail: () => waitingByKind(viewer, superAdmin ? company : null),
+            detail: () => waitingByKind(viewer, superAdmin ? company : null, timeZone),
             href: "/dashboard/requests?tab=review&show=waiting",
         },
         {
@@ -172,8 +173,8 @@ export async function waitingForDecision(viewer: Viewer, companyId?: string | nu
  * waiting for a review, where Home also counts the approved ones waiting for
  * their task to be made.
  */
-export async function waitingInDetail(viewer: Viewer): Promise<(Decision & DecisionDetail)[]> {
-    return Promise.all(queuesOf(viewer).map(async ({ key, count, href, detail }) => {
+export async function waitingInDetail(viewer: Viewer, timeZone: string): Promise<(Decision & DecisionDetail)[]> {
+    return Promise.all(queuesOf(viewer, null, timeZone).map(async ({ key, count, href, detail }) => {
         const waiting = await count()
         return { key, count: waiting, href, ...(waiting > 0 ? await detail() : { oldest: null }) }
     }))
