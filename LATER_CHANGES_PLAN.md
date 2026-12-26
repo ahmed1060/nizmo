@@ -7655,4 +7655,10 @@ reached an iPhone and a laptop):
   iPhone and a Windows laptop. PR 5 (#629) follows from it: the news as the
   title. No migration.
 - **2026-12-26:** §7.76's PR 5 (#629) merged, on the owner's word, so §7.76 is
-  done. §7.73's PR 6 (#617), its last, is next, with no migration.
+  done.
+- **2026-12-26:** A fix to §7.74 (#630), reported by the owner: Home's Task
+  requests number opened its page with no filter on, and so did recurring
+  fees'. Each now opens on exactly what it counts, by a filter that shows and
+  clears.
+- **2026-12-26:** #630 merged, on the owner's word. §7.73's PR 6 (#617), its
+  last, is next, with no migration.

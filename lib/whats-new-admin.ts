@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-26",
+        prs: [630],
+        en: "The dashboard's Task requests and Recurring fees numbers opened their pages with no filter on. They now open on /dashboard/requests/task-requests?state=on_me, listed by the same condition the number is counted by, and /dashboard/costs?tab=client-expenses&fees=pending. No migration, and no new permission.",
+        ar: "كان رقما طلبات المهام والأتعاب المتكررة في لوحة التحكم يفتحان صفحتيهما دون تصفية. أصبحا يفتحان على /dashboard/requests/task-requests?state=on_me بالشرط نفسه الذي يُحسب به الرقم، و/dashboard/costs?tab=client-expenses&fees=pending. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [629],
         en: "A notification on a device now has the news as its title, such as \"You have a new task\", where it had Nizmo's name, which an iPhone writes under it anyway. Clients' still come under the company's name. The longer texts are shorter, to fit a title's one line. No migration, and no new permission.",
         ar: "أصبح عنوان التنبيه على الأجهزة هو الخبر نفسه، مثل «أُسندت إليك مهمة جديدة»، بدلًا من اسم Nizmo الذي يكتبه iPhone أسفل العنوان على أي حال. وتظل تنبيهات العملاء باسم الشركة. واختُصرت النصوص الطويلة لتظهر كاملة في سطر العنوان. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",

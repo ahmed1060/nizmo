@@ -79,16 +79,24 @@ export function taskRequestStateOf(value: string | null | undefined): TaskReques
 }
 
 /**
+ * The filter's own choice beside the states: what waits on the viewer, as the
+ * side bar and Home count it (§7.55, §7.74): those waiting for a review they
+ * may give, and the approved ones ready for a task they may create.
+ */
+export const WAITING_ON_ME = "on_me"
+export type TaskRequestStateFilter = TaskRequestState | typeof WAITING_ON_ME
+
+/**
  * The Task requests page's filter bar (§7.55): one list, narrowed by where a
  * request stands (none is every one), the days it was sent between, and words
  * in its title, client or who asked.
  */
-export type TaskRequestFilters = { state?: TaskRequestState; from?: string; to?: string; search?: string }
+export type TaskRequestFilters = { state?: TaskRequestStateFilter; from?: string; to?: string; search?: string }
 
 export function taskRequestFiltersOf(params: Record<string, string | undefined>): TaskRequestFilters {
     const day = (value: string | undefined) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
     const search = params.search?.trim().slice(0, 100)
-    return { state: taskRequestStateOf(params.state), from: day(params.from), to: day(params.to), search: search || undefined }
+    return { state: params.state === WAITING_ON_ME ? WAITING_ON_ME : taskRequestStateOf(params.state), from: day(params.from), to: day(params.to), search: search || undefined }
 }
 
 /**
