@@ -82,7 +82,7 @@ const GATES: Gate[] = [
 
     // --- Requests and name changes ---------------------------------------------
     // The one Requests page (UI_PLAN.md §2.3) asks these on the server, in its feed, for each row.
-    { what: "requests: To review, others' requests", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "requests.view")', before: managers, now: p => p.can("requests.view") },
+    { what: "requests: To review, others' requests", file: "lib/requests/feed.ts", uses: 'const reach = reviewReach(v, q, "requests.view", "requests.review")', before: managers, now: p => p.can("requests.view") },
     { what: "requests: decide one", file: "lib/requests/feed.ts", uses: 'can(v, "requests.view", target) && can(v, "requests.review", target)', before: managers, now: p => p.can("requests.view") && p.can("requests.review") },
     // On the one Requests page since UI_PLAN.md §2.3, part 5a: To review has others' name changes for whoever decides them.
     { what: "name changes: page", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "profile_requests.review")', before: r => r === "ADMIN" || r === "SUPER_ADMIN", now: p => p.can("profile_requests.review") },
@@ -104,7 +104,7 @@ const GATES: Gate[] = [
     // --- Day off and payroll ---------------------------------------------------
     // On the one Requests page since UI_PLAN.md §2.3, part 2d: To review has
     // others' leave for whoever sees it, and its buttons where they may decide.
-    { what: "day off: the company's requests", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "dayoff.view")', before: admins, now: p => p.can("dayoff.view") },
+    { what: "day off: the company's requests", file: "lib/requests/feed.ts", uses: 'const reach = reviewReach(v, q, "dayoff.view", "dayoff.approve")', before: admins, now: p => p.can("dayoff.view") },
     { what: "day off: decide", file: "lib/requests/feed.ts", uses: 'can(v, "dayoff.approve", target)', before: admins, now: p => p.can("dayoff.approve") },
     // Added in Part B: the buttons on one request, never one's own.
     { what: "day off: decide this one (flag: one's own)", file: "lib/requests/feed.ts", uses: 'const mayDecide = !decided && can(v, "dayoff.view", target) && can(v, "dayoff.approve", target)', before: (r, own) => admins(r) && !own, now: (p, own, role) => p.canFor("dayoff.approve", own ? ACTOR[role].id : "someone-else") },
