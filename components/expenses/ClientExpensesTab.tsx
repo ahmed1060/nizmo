@@ -14,6 +14,8 @@ import { fetcher } from '@/lib/swr-fetcher'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
+import { isFilterPeriod } from '@/lib/appraisal-period'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { clientName } from '@/lib/client-list'
 import { fill } from '@/components/attendance-calendar/fill'
@@ -66,12 +68,13 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const [page, setPage] = useAddressPage()
     const [status, setStatus] = useAddressState<ClientExpenseStatus | 'all'>('status', 'all', raw => CLIENT_EXPENSE_STATUSES.some(s => s === raw))
     const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
+    const [approved, setApproved] = useAddressState<string>('approved', '', isFilterPeriod)
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
     const [deleting, setDeleting] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
-    const startAfresh = () => { setPage(1); setStatus('all'); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
+    const startAfresh = () => { setPage(1); setStatus('all'); setApproved(''); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
     useCompanyChange(companyId, startAfresh)
     useAdjustOnChange([expenseId], startAfresh)
     const params = new URLSearchParams({ page: String(page) })
@@ -79,9 +82,10 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     if (expenseId) params.set('expense', expenseId)
     if (status !== 'all') params.set('status', status)
     if (search) params.set('q', search)
-    const filtersOn = status !== 'all' ? 1 : 0
+    if (approved) params.set('approved', approved)
+    const filtersOn = (status !== 'all' ? 1 : 0) + (approved ? 1 : 0)
     const filtered = filtersOn > 0 || !!search
-    const reset = () => { clearSearch(); setStatus('all'); setPage(1) }
+    const reset = () => { clearSearch(); setStatus('all'); setApproved(''); setPage(1) }
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
@@ -185,6 +189,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                     ...CLIENT_EXPENSE_STATUSES.map(s => ({ value: s, label: t(STATUS_WORDS[s]) })),
                 ]} />
             )}</Field>
+            <PeriodSelect about={t('approved_when')} value={approved} onChange={period => { setApproved(period); setPage(1) }} />
         </FilterBar>}
         {fees && !expenseId && <ClientFeesSection fees={fees} onEdit={row => setFeeForm(row)} onChanged={refresh} />}
         <div>

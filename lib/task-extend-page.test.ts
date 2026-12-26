@@ -156,10 +156,12 @@ describe("the tasks list", () => {
 describe("Home's tasks", () => {
     it("are overdue and due this week by the date that counts, and show it", () => {
         const home = read("app/(dashboard)/dashboard/page.tsx")
-        expect(home).toContain("where: and({ ...baseWhere, status: { in: ['PENDING', 'IN_PROGRESS'] } }, pastCounting(new Date())),")
-        expect(home).toContain("...countingWithin(today, weekFromNow),")
-        expect(home).toContain("byCountingDeadline(upcomingTasks).map(")
-        expect(home).toContain("end={<DueDate overdue>{day(countingDeadline(task))}</DueDate>}")
-        expect(home).toContain("countingDeadline(task) < tomorrow ? t('today') : day(countingDeadline(task),")
+        // Overdue: lib/services/overdue.service.ts, as the lists' filter finds it.
+        expect(read("lib/services/overdue.service.ts")).toContain("and(tasks.where, overdueWork(now))")
+        expect(read("lib/services/my-week.service.ts")).toContain("...countingWithin(start, end),")
+        expect(read("lib/services/overdue.service.ts")).toContain("due: countingDeadline(r)")
+        expect(home).toContain("end={<DueDate overdue>{day(item.due, {")
+        expect(read("lib/services/my-week.service.ts")).toContain("due: countingDeadline(r)")
+        expect(home).toContain("calendarDateStr(item.due, timeZone) === today ? t('today') : dayThere(item.due,")
     })
 })

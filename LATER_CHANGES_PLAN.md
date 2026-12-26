@@ -13,10 +13,9 @@ Each part is marked:
 - **Open**: a question that needs answering before that part is built.
 - **Moved**: carried to another plan.
 
-**Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, confirmed on 23 December and
-being built.
+**Where it stands on 26 December 2026:** each part's heading says its own
+status. Done: §2, §4, §5, §6, and §7 but for §7.35, to be reviewed again
+before it's built.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -1129,7 +1128,7 @@ Approved by the owner as written on 2026-11-22.
 | `settlements.manage` | `employees.view` | On an employee's history only |
 | `debts.view` | `employees.view` | On an employee's history only, unless brought by "Waive debts" |
 | `costs.view` | `employees.view` | Somebody else's costs show on their history only |
-| `requests.reset_points` | `employees.view` | On the Employees list only |
+| `requests.reset_points` | `employees.view` | On the Employees list only. Retired since (§7.72) |
 | `debts.waive` | `payroll.view` | Waived on the Payroll page only |
 
 Each held at least as wide: all of these are for the company.
@@ -4503,11 +4502,13 @@ client-permission split); the owner asked for the fixes on 11 December.
 - **Expiring soon:** a record with a reminder counts from its reminder day
   until its expiry day; a dated record with no reminder counts on its expiry
   day. **Expired:** past its expiry day. Each by the record's company's own
-  calendar day. Records of archived clients aren't counted.
+  calendar day. Records of archived clients aren't counted. (Since 26 December,
+  expiring soon is within 30 days, whatever the reminder: §7.73.)
 - **On Records:** two filters for these lists, "Reminder due" and "Expired,
   active clients only", beside the existing 30-day ones. A row in them shows
   how far its expiry is ("Expires in 3 days", "Expired 5 days ago") under
-  the date, never joined to it with " · ".
+  the date, never joined to it with " · ". (Four choices since 26 December:
+  §7.73.)
 - No database change.
 
 ### 7.46 Client expenses billed on a client's statement (Done, #528 and #543, merged 11 to 14 December)
@@ -5109,11 +5110,11 @@ statements (#574), notifications (#575), documents (#576), seeing the portal
 as the client does (#577), two-factor for the clients' people (#578) and a
 mobile number for every employee (#579).
 
-### 7.66 Delete, the audit log, rollback and the client page (Decided, confirmed on 23 December, under way)
+### 7.66 Delete, the audit log, rollback and the client page (Done, #586 to #588 and #594 to #600, merged from 23 to 26 December)
 
 **Status:** the owner decided the points below on a call on 23 December,
-then reviewed the plan part by part and confirmed it the same day. It's
-built in the ten PRs under Order, each with its status there. The readable
+then reviewed the plan part by part and confirmed it the same day. It was
+built in the ten PRs under Order, all merged on the owner's word. The readable
 copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 **Decided:**
@@ -5164,10 +5165,10 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 4 | The audit log's base: company, before and after, its filter | New empty columns, with the owner's own yes | Done, #594 (23 December) |
 | 5 | Lines for money, contracts and requests | None | Done, #595 (23 December) |
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
-| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Built, #597 |
-| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None expected | Not started |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None expected | Not started |
-| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
+| 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
+| 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Done, #599 (26 December) |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Done, #600 (26 December) |
 
 **PR 4, as built:**
 
@@ -5273,6 +5274,112 @@ expense, and for approving a client expense, have a Roll back button.
   showed it. The rollback's own entry keeps the reason and is linked to the
   one it undid, which can't be undone twice.
 - **Entries from before this** have it too, for as long as they're kept.
+
+No permission and no migration.
+
+**PR 8, as built.** The same button and dialog on the acts that already had a
+way to undo them, each undone as its own page does it:
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Charges marked collected | All of them due again, together | One was marked uncollected, or collected again for this client or another |
+| A client expense collected | Due again, still on its statement | It was marked uncollected |
+| A statement issued | Deleted, its expenses free for another | It's approved, a later one is issued, or something on it is collected |
+| A statement approved | Waiting for approval again, and off the portal | It was unapproved |
+| A task or an obligation reviewed | Pending confirmation again, as it was handed in | A task's costs are paid, it's rated, its nested tasks are finished, it was given to someone who never handed it in, or it moved on |
+| A task or an obligation rated | Awaiting its rating again, its points taken back | It moved on |
+| A bonus or a deduction added by hand | Taken off its month | The month's payroll is approved, or a final settlement counted it |
+| A punch added by hand, or a file of them | Withdrawn, and attendance worked out again | A month they're in is paid, or a settlement counted their day |
+
+- **A review isn't a return.** Returning work sends it back to its people to
+  be done again; rolling its review back leaves it handed in, for another
+  review. An obligation sent back before its deadline is in progress again,
+  with no decision left on it, so its entry has no button. Neither has a
+  review of work that wasn't waiting for one, nor a change to an obligation
+  that did more than decide it.
+- **What doesn't come back:** a statement's email already sent, and custody
+  held for a task that moved to someone's balance as it was approved. The
+  dialog says so.
+- **Who's told:** a reviewed or rated work's people, and whoever's bonus or
+  deduction it was.
+- **An obligation's history** says its review was rolled back, and when.
+- **A file of punches** is asked whether its months are paid as the dialog
+  opens, not in the list, as a file can hold thousands.
+- **Each kind of act** has its own rules in `lib/services/rollback-*.ts`; who
+  may, the reason, the code and the locks stay the same for all. The pages'
+  own ways to undo stay as they are, with their permissions.
+
+No permission and no migration.
+
+**PR 9, as built.** Money goes back by a movement the other way, dated today,
+with the reason as its note. No movement is changed or deleted, except that a
+task cost's payment is its own record and goes with it.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
+| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
+| Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
+| A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
+| Negative custody settled | Below zero again | They've left |
+| Custody moved to the running balance by hand | Held for its task or client again | The task is decided or the client archived, or it was spent |
+| A cash account added to, or adjusted | The opposite movement, naming the one it reverses | It was reversed |
+
+- **Cash isn't collected by Nizmo.** What was handed over in cash is for the
+  company to collect; the dialog says so.
+- **After it,** an expense's approval can be rolled back too, as it's closed as
+  paid only while it's paid. Where a company pays by itself, a payment rolled
+  back isn't made again by itself: it's paid from Employee costs.
+- **Never below zero:** custody is taken back only as far as they still hold
+  it, first from what it was given for. A cash account may go below zero, as
+  it may when it's used.
+- **No button** on what a final settlement paid or settled, on custody moved
+  because its task was decided or its client archived, on money passed on with
+  a transfer, on an account opened or who may use it, or on a task's payment
+  status from before costs were paid one by one. None of the custody or
+  account acts has one while the company has custody turned off.
+- **Who's told:** whoever was paid. Custody's own acts tell nobody, as
+  recording them doesn't.
+
+No permission and no migration.
+
+**PR 10, as built.** What's left of the plan. An act before one rolled back
+can be rolled back in turn, but for a salary's.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Leave approved | Waits for a decision again, its days back on the balance or the salary, and attendance worked out again | Its month is paid, a final settlement reached it, their balance was renewed for a new year since, or they've left |
+| Leave rejected | Waits for a decision again | They've other leave or a mission on its days, or they've left |
+| Leave's days re-evaluated | The days it took before | As approved, or their balance doesn't cover the days again |
+| A salary advance approved or rejected | Waits for a decision again, as it was asked for | An installment was taken, it was changed since, they've left, or one rejected would be open beside another where the company allows one at a time |
+| A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, they've left, or it would be open beside another where the company allows one at a time |
+| Its next installment moved | Back in the month it was due in | It was taken |
+| A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or isn't all that's held for the task now, or someone it goes back to can't be given tasks now |
+| A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
+| A company's settings changed | All of that change together | Any of them was changed since, or together with what was changed since they'd break a rule saving them asks for |
+
+- **Cash isn't collected by Nizmo:** a salary advance paid out is for the
+  company to collect, and what was received to settle one early is for it to
+  return. The dialog says so.
+- **A transfer's extension stays,** as its new date may have been told to
+  others. Custody comes back to be confirmed, as any passed on is; what was
+  given for the task since stays with whoever it was given to.
+- **A salary's history keeps both.** The change stays, with the rollback
+  recorded after it.
+- **Writing off a debt** now keeps in the audit log why the debt arose, which
+  writing it off replaces.
+- **No button** on a profile edit that changed anything besides the salary; on
+  settings that move days between months (the time zone, the day payroll
+  closes), that change what's there as they're switched (custody, ratings),
+  or that guard accounts, nor on a name or a logo; on hours off, missions,
+  missing punches and overtime decided; on payroll deductions, whose entry
+  keeps only their descriptions; or on a request withdrawn by whoever asked.
+- **Who's told:** whoever the leave or the salary advance is for, and
+  everyone the task goes back to or leaves. A salary, a debt and settings
+  tell nobody, as changing them doesn't.
 
 No permission and no migration.
 
@@ -5453,6 +5560,372 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
+### 7.72 The period performance is over, and Reset points gone (Done, #601 and #603, merged on 26 December)
+
+Asked for by the owner on a call on 24 December. Nobody uses Reset points,
+which was for the points before ratings (§7.38), when a company started them
+again at the end of a month or a year. Picking the period does that without
+losing anything. The mockup, approved the same day:
+https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
+
+**Decided:**
+
+- Three screens have the period: Home's top performers, the Employees page,
+  which is the leaderboard, and a person's Performance card.
+- The choices, in the owner's order: Custom period, Last month, This month,
+  Last year, This year, and All time last. Home has all but Custom period.
+- Every screen opens on This month. All time says how someone has done since
+  they started.
+- Fewer than 3 rated in the period: after the ranked, with no place.
+- The period picked on one screen goes along to the next.
+- The Employees page opens by performance, best first, for whoever may see it.
+- Its filters are one tidy bar, the period beside the search.
+
+**In two PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | The period on the three screens | None | Done, #601 (26 December) |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Done, #603 (26 December) |
+
+**Built (PR 1):**
+
+- `lib/appraisal-period.ts` has the periods and turns one into days on the
+  company's own calendar. The score is worked out as before, over them.
+- **Someone's place** is among everyone at work whose performance the viewer
+  sees, as Home's are, so searching or filtering doesn't change it, and the
+  viewer's own place is counted though they aren't on the list. Someone
+  suspended keeps their score and has no place.
+- **A Team Leader's places** are their team's. Where the company shares its
+  top three with everyone, Home's are the company's, so the two can differ.
+- **Home's card stays** when nobody is ranked in the period, and says so.
+  Who has the card hasn't changed.
+- **A person's card** asks for itself, `GET /api/users/[id]/appraisal`, so
+  picking another period loads the card alone.
+- **With the appraisal off,** the Employees page keeps its Points column and
+  has no period.
+
+**Built (PR 2):**
+
+- **Gone:** Reset points in the Employees list's row menu, its route and its
+  dialog, and the Super Admin's route for a whole company, which no screen
+  asked.
+- **Its permission** (`requests.reset_points`, code 14) is retired as §7.59's
+  were: its migration takes it off every role and template, whose holders
+  reload what they may do once.
+- **Kept:** everyone's points and ratings, and the audit log's entries for past
+  resets, still in words.
+- **With the appraisal off,** points add up with no way to start them again.
+
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610 and #614 merged on 26 December, #616 built)
+
+Asked for by the owner on a call on 24 December, and decided part by part the
+same day. An owner reads what matters in a minute, without going through the
+pages. The mockup and the plan in Arabic, approved the same day:
+https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
+
+**Decided:**
+
+- **Who gets it:** every owner of the company (`OwnerPeriod`), and its Admins
+  only while no owner is marked. No new permission: each line still follows
+  what its reader may see.
+- **When:** the weekly one on the first work day after the days off, by the
+  company's attendance policy, or Sunday to Thursday without one. The monthly
+  one on the month's first work day. Both at 05:00 UTC. A public holiday
+  moves them to the next work day. The weekly one still covers the seven days
+  before its week started, so a holiday leaves no day out.
+- **The weekly one:** what waits for the owner's own decision (reviews,
+  approvals, requests, expenses, fees, face photos, ratings), what's overdue,
+  client records expired or expiring within 30 days, and last week's top
+  three, from 2 rated works. Numbers with no names but the top three's, each
+  linking to its page already filtered. Not in it: approving the month's
+  payroll, approved task requests, client statements, attendance differences.
+- **The monthly one:** what was finished, how much of it on time, the expenses
+  approved, records that expired and weren't renewed, and the month's top
+  three, from 3 rated works, beside the month before; what waits now is one
+  line.
+- **Where:** an email with the numbers alone, and one button on Home, Company
+  reports («تقارير الشركة»), which opens them in a large dialog, Week and
+  Month, with a small line under each number, such as how long the oldest has
+  waited. Home gets no card. A red dot on the button says a report is new,
+  until that owner opens it.
+- **On a phone:** a notification with the numbers only, once for each report,
+  or one for both on the same day. It's sent by the web notifications planned
+  for all of Nizmo, a plan of its own.
+- **Off:** a switch for the company, off to start, and one for a person's
+  email.
+- **Not to be done:** an end date on an employee's contract for this, and
+  sending a report to an address outside Nizmo.
+
+**In six PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Done, #614 (26 December) |
+| 5 | The monthly report, and a filter for what was finished in a month | None | Built, #616 |
+| 6 | The report's notification, after the web notifications' own base | None | Not started |
+
+**Built (PR 1):**
+
+- **Overdue** («متأخرة») is a choice in the status filter of both lists, in
+  the address as `?status=OVERDUE`, and in both lists' APIs. It isn't a status
+  of its own.
+- **What it is:** past the date that counts, the extension once there is one
+  (§7.34), and Pending or In progress. `isOverdue` and `overdueWork` in
+  `lib/deadline-extension.ts` say it once, for a row and for a query.
+- **The Obligations list** marked one handed in after its deadline passed as
+  overdue, while the obligation's own page and the Tasks list don't. It now
+  says the same as they do, so the red rows are the ones the filter finds.
+
+**Built (PR 2):** nothing on any screen yet, and no job runs.
+
+- **The day** (`lib/company-reports.ts`): the first work day after the longest
+  run of days off, and where two runs are as long, the one after Friday's;
+  Saturday for a company working every day. Each day follows the work week in
+  force on it. The work day after is a second chance, once, as the same report.
+  A week that's all holidays has no weekly report; the monthly one waits.
+- **Who** (`CompanyReportService.readers`): the owners now who can sign in, or
+  the company's Admins where there's none, less anyone only acting as one. No
+  one while the company's switch is off.
+- **A copy for each person** (`CompanyReportCopy`): once for each report,
+  however many runs. It's taken before its email is sent, so two runs send
+  one; a refused email can be tried again, and one whose end isn't known
+  isn't. When it's opened clears that person's red dot for its kind. It never
+  holds what the report said, and the nightly clean-up deletes it after 90
+  days.
+- **The switches:** `Company.companyReportsOn`, off to start, and
+  `User.companyReportEmails`, on, which stops the email alone.
+- **The migration** (`20270412000000_company_reports`) only adds. It runs on
+  production with the merge, so it waits for the owner's own yes.
+
+**Built (PR 3):** the week's report, on the screen alone; no email yet.
+
+- **The button** («تقارير الشركة») is the last of Home's header, only for
+  whoever `readers` names, and where the package leaves the report something to
+  say. It opens a large dialog. That it's open is in the address
+  (`?report=week`), so Back from a list finds it open.
+- **What it says** (`weekReport`, `GET /api/company-reports/week`, which asks
+  again who's reading): every number is as it is now, and the top three are
+  last week's. The numbers are Home's own (§7.74), by the same queries, but
+  task requests, which are those to review alone.
+- **Under a number:** how long the oldest has waited, what expenses add up to,
+  the two kinds of request there are most of, and the nearest three records to
+  expire. How long isn't said where one of them has no date. Days are the
+  company's own.
+- **Overdue work names nobody:** how many, how late the oldest is, and how many
+  people it's with.
+- **Client records** are Home's two numbers, by one count: active clients'
+  records expiring within 30 days, and those expired. Each opens the Records
+  filter Home's opens, which finds the same ones. Home counted each record from
+  its own reminder day until now, and one with no reminder on its last day alone
+  (§7.45); the owner chose 30 days in both on 26 December. The reminders
+  themselves still go out on each record's own days.
+- **The Records page's filter** has four choices (the owner, 26 December), all
+  records without one: Expiring soon, within 30 days; Expired; Reminder due,
+  within a record's own reminder days; and Archived clients, theirs whether
+  expired or not. The first three are active clients' alone. An older link still
+  opens its list. A client's own page keeps its two, archived or not.
+- **The top three** need 2 rated works in the week, an owner not among them. The
+  part isn't there with nobody rated enough, or the company's appraisal off.
+- **The company's switch** is a card on its settings' General tab, kept in the
+  audit log, where the Super Admin can roll it back (§7.66). It's off until
+  someone who may change that tab turns it on.
+
+**Built (PR 4):** the week's report goes out by itself.
+
+- **The job** (`/api/cron/company-reports`, daily at 05:00 UTC, in System
+  health as Company reports; `company-report-send.service.ts`): for each
+  company with the reports on, on the day one is due, it puts out each reader's
+  copy and emails it. Not for a company that's banned or out of its
+  subscription, nor while Nizmo is under maintenance, nor from a preview. A
+  trial and the days of grace count as in.
+- **The email** (`lib/company-report-email.ts`), in the language its reader's
+  account keeps: how many of each, each a link to its list, and last week's top
+  three. No amounts, no client's or record's name, and nobody late is named.
+  Its numbers are the dialog's, so client records are Home's too. What the
+  reader's role shows on Home (§7.74) doesn't change it.
+  With nothing to do it says so in a line, so it's known to be working. It's
+  worked out from the reader's own role, as their session would be.
+- **Only to a verified address.** Without one, or with the email off, the
+  report is still behind the button, with its dot.
+- **An email that didn't go:** one the mail server refused, or never got, is
+  sent on the second chance. One that may have been delivered isn't sent
+  again. Either way the others go, and System health says the job failed.
+- **One's own switch** is a card on their profile, there only for whoever the
+  reports go to. It stops the email alone, and writes no audit entry, as
+  one's own language doesn't.
+- **The red dot** on Home's button is there from when the report goes out
+  until that person opens it, on every device of theirs. An owner's doesn't
+  change another's.
+- **Before it's turned on for both companies:** one company for a week first.
+
+**Built (PR 5):** the month's report, beside the week's everywhere it is.
+
+- **What it has** (`company-report-month.service.ts`): tasks and obligations
+  completed last month; how much of that was handed in by the date that counts;
+  what was due that month and still isn't done; staff and client expenses
+  approved, how many and how much; active clients' records whose date fell in
+  the month and is still that one; the top three, from 3 rated works; and how
+  many items wait for a decision now. The dialog has the month before's under
+  each.
+- **The day work was completed** is when it was approved without a rating, else
+  its rating's (`lib/completed-work.ts`), the same as performance uses. Work
+  completed before either was kept has no day, so no month counts it.
+- **No comparison** where the month before has none completed and no expense
+  approved, as a company's first month.
+- **On time** is out of what has a hand-in's time, and the small line says how
+  many that is.
+- **A filter by when**, for its links to open what they counted: Completed on
+  Tasks and Obligations, Approved on the Expenses and Client expenses tabs.
+  Overdue work and expired records open their lists' own filters, which have
+  those of other months too.
+- **Its email** goes out with the job on the month's first work day. Where a
+  week's is due the same day, each is an email of its own.
+- **Opened** is kept for each kind, so opening the week's leaves the month's dot.
+
+### 7.74 Home in one order, picked for each role from its permissions (Done, #605, #608, #613 and #615 merged on 26 December)
+
+Asked for by the owner on a call on 24 December: something about Home felt
+off. What waits for a decision and what's late were at the bottom or not on
+it, under big cards that aren't urgent. The review, the plan and the mockup in
+Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
+
+**Decided:**
+
+- **One order for every role,** what a role doesn't have closing up: one's own
+  punch today, Needs your decision, overdue work, one's own work this week,
+  client records and attendance today, top performers beside the tasks' donut,
+  leave and ratings, and the month's bonuses and deductions.
+- **Added:** expenses waiting for approval, overdue obligations, one line of
+  attendance today, and one's own punch today, for everyone but an owner.
+- **The two record expiry numbers** are one small card.
+- **Gone:** the all-time task completion number. The donut says it.
+- **The donut keeps its exact look.** Only its size may shrink a little.
+- **A Dashboard group in a role's permissions:** each section on or off, at the
+  company's, the team's or one's own reach, for any new role too. A section
+  never shows more than the role's own permissions let that person see.
+- **The built-in Admin role stays locked** but for that group.
+- **Client records start hidden** on an Employee's Home, which changes §7.45's
+  decision of 11 December. The Records page is as it was.
+
+**In four PRs, each merged on its own word:**
+
+| # | What | Database | Status |
+|---|---|---|---|
+| 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Done, #605 (26 December) |
+| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Done, #608 (26 December) |
+| 3 | One's own punch today, and attendance today | None | Done, #613 (26 December) |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Done, #615 (26 December) |
+
+**Built (PR 1):**
+
+- **What waits** is counted in one place, `waitingForDecision` in
+  `lib/services/decisions.service.ts`, for Home and for the company reports
+  (§7.73). Each queue is there only for whoever decides it: task reviews no
+  longer show to whoever sees tasks without reviewing them, and don't count a
+  company-wide reviewer's own. Employee requests are every kind, where only
+  leave and name changes were counted: what Requests counts in the side bar,
+  less what someone sees there and can't decide.
+- **It's on one's own Home too,** so someone who only decides requests, or
+  expenses, sees what waits.
+- **What's overdue** is `overdueFor` in `lib/services/overdue.service.ts`: the
+  same rule and reach as each list's Overdue filter (§7.73's PR 1), so a number
+  is how many its list opens on. For a Team Leader, obligations are their
+  team's tab.
+- **Home greets by name** for everyone but the Super Admin.
+
+**Built (PR 2):**
+
+- **One page for everyone.** The overview and one's own dashboard were two
+  layouts; now each part asks whether it's about others or oneself, which is
+  what PR 4 hands to the role.
+- **My work this week** (`lib/services/my-week.service.ts`) is one's tasks and
+  obligations together, by the company's calendar and not the server's. Before,
+  a task was there from today on only, so one past its date showed nowhere, and
+  obligations were the five nearest with nothing marking the overdue. What's
+  overdue says the company's day too.
+- **Whoever manages others** has their own overdue at the start of it, as a
+  Team Leader's own obligations aren't in their team's list.
+- **Two links, not one View all,** as tasks and obligations are two lists.
+- **Leave** is there for whoever holds Request leave, so not an Admin's.
+- **Their own bonuses and deductions** are titled as theirs, so a Team Leader
+  doesn't read them as the team's.
+- **The Super Admin's Home** follows the company picked in the top bar, where
+  only the records card did; with none picked it has no records.
+
+**Built (PR 3):**
+
+- **Before the permissions, not after,** so every section is there when the
+  Dashboard group is made, and production's roles change once.
+- **Today is read by the engine,** `liveDays` in
+  `lib/services/attendance-engine.service.ts`: the engine keeps a day the night
+  after it, so Home asks it for yesterday and today without keeping them. The
+  schedule, leave, missions, permission hours and owners count as they will in
+  the kept day. `attendanceToday` in `lib/services/attendance-today.service.ts`
+  reads it once for one's own punch and for how many came.
+- **A night shift** stays the day that's going on until a while after its end.
+- **A terminal's punches** reach Nizmo some minutes after they're made, so one's
+  own may take that long to show. A task's or the phone's show at once.
+
+**Built (PR 4):**
+
+- **Eleven permissions, `dashboard.*`,** one for each section, first in a
+  role's permissions: today's punch, needs your decision, overdue work, my work
+  this week, client records, attendance today, top performers, task status, day
+  off credit, ratings, and bonuses and deductions. The scope is the one it
+  counts at.
+- **They open nothing.** Home counts as if the person held everything no wider
+  than the scope picked (`seenAt` in `lib/permissions/home.ts`), so a section
+  shows the narrower of the two: picked for the company by a role that sees a
+  team's, it's the team's; that sees no one's, it's one's own, or not there.
+- **No role's name decides** what Home has any more. A role with none sees a
+  greeting and its buttons, and the role editor says so before saving.
+- **In the role editor,** a scope the role doesn't see as far as is greyed, with
+  what it needs and a button that adds it. Top performers for the company is
+  never greyed, as a company may show them to everyone. A new role starts with
+  the sections about oneself.
+- **Top performers for a team** are the team's even where the company shows its
+  three to everyone; a role wanting those has the section for the company.
+- **The locked Admin role** changes only here; the server refuses a save that
+  changes any other of its permissions with it.
+- **Tasks and Obligations** narrow to one's own or the team's for someone who
+  sees the company's, where a number on Home that counted those opens them.
+  Requests and Costs don't, so for a role that decides for the company with
+  Needs your decision picked for the team, those two lists open on more than
+  the number.
+- **What the roles there are get** (the migration, once, by base role): what the
+  mockup had. An Admin: everything but day off credit and ratings, for the
+  company. A Team Leader: their team's, their own pay, and client records;
+  decisions as far as the role decides. An Employee: their own, and the
+  company's top performers where they're shown. Attendance today goes to who
+  sees others' attendance, and pay for others to who sees their salaries. Where
+  a Team Leader's role doesn't see its team's performance, it has the company's
+  top performers, or one it sees today would go.
+
+### 7.75 Nizmo's icon on a phone's home screen (Under way, #606 built on 24 December)
+
+Asked for by the owner on a call on 24 December: adding the site to a phone's
+home screen gave a wrong icon, on iPhone and on Android. The site had only a
+favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
+
+**Built:**
+
+- **iPhone:** `app/apple-icon.png`, full bleed and with nothing see-through,
+  and the name Nizmo under it whichever page it's added from.
+- **Android:** `app/manifest.ts`, with the icon at 192 and 512 pixels, as it
+  is and in the version a launcher cuts to its own shape.
+- **The same icon as the check-in app's**, all drawn from `app/icon.svg` by
+  the app's own `npm run assets`.
+- **It opens full screen**, like an app, at the page each person is sent to
+  when they sign in. Device notifications on iPhone need this as well, so they
+  use this one manifest.
+
+An icon already on a phone stays as it was until it's removed and added again.
+No migration.
+
 ### 7.76 Notifications on people's devices (Under way, #607 built on 24 December)
 
 Asked for by the owner on a call on 24 December: what the bell says should
@@ -5505,7 +5978,9 @@ attendance; this uses the same outbox for the rest, on any browser.
 
 - `lib/device-notice.ts` decides for every notice in the translations: a kind
   and a lock screen text, the bell alone, or not a notice. A new one doesn't
-  compile until it's decided.
+  compile until it's decided. So the rollback notices (§7.66) are decided
+  too: a decision or a payment that was undone reaches whoever it was for,
+  and a rating, a review or pay stays in the bell.
 - `lib/device-timing.ts` says which of a person's notices go now, and which
   go together.
 - `NoticeDevice` is a browser somebody turned it on in, `NoticeChoice` what a
@@ -7009,9 +7484,92 @@ attendance; this uses the same outbox for the rest, on any browser.
 - **2026-12-23:** #596 merged, on the owner's word. §7.66's PR 7 built (#597):
   Roll back on the audit log's own entries, for approving and rejecting an
   expense and approving a client expense. No migration.
+- **2026-12-23:** #597 merged, on the owner's word. §7.66's PR 8 built (#598):
+  Roll back on collection, a client's statements, reviews and ratings, bonuses
+  and deductions, and punches, in the audit log. No migration.
+- **2026-12-23:** The owner chose to wait for Codex's last review of #598, and
+  to build the rest meanwhile with nothing merged. §7.66's PR 9 built (#599),
+  on top of #598: Roll back on an expense or a task's cost paid, custody given,
+  returned, corrected, settled or moved, and a cash account added to or
+  adjusted. No migration.
+- **2026-12-23:** §7.66's PR 10 built (#600), its last, on top of #599: Roll
+  back on leave decided or re-evaluated, a salary advance decided or changed,
+  a debt written off, a task transferred, and a salary or a company's
+  settings changed. No migration.
+- **2026-12-24:** §7.72 added, and its PR 1 built (#601), at the owner's word:
+  performance over a period picked on Home, the Employees page and a person's
+  page, and the Employees page opens as the leaderboard. No migration. Its
+  PR 2, removing Reset points, is next.
+- **2026-12-24:** §7.72's PR 2 built (#603), at the owner's word: Reset points
+  and its permission are gone. One migration takes the permission off every
+  role and template, which waits for the owner's own yes.
+- **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
+  owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
+  filter on Tasks and Obligations. No migration.
+- **2026-12-24:** §7.73's PR 2 built (#604): which day a company report goes
+  out, who gets it, each person's copy and the two switches. One migration,
+  which only adds, waiting with the merge for the owner's own yes.
+- **2026-12-24:** §7.74 added, and its PR 1 built (#605), at the owner's word:
+  Home in one order, what needs a decision and what's overdue first. No
+  migration.
+- **2026-12-24:** §7.74's PR 2 built (#608): one's own work on Home, for
+  employees and Team Leaders, and the Super Admin's Home. No migration.
+- **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
+  on Home, and the company's switch for it. No migration of its own; it's on
+  top of #604's.
+- **2026-12-24:** §7.73's PR 4 built (#614): the week's report by email, each
+  person's switch for it, the daily job and the red dot. No migration of its
+  own.
+- **2026-12-24:** §7.73's PR 5 built (#616): the month's report, in the dialog
+  and by email, and the lists' filter by when work was completed or an expense
+  approved. No migration of its own.
+- **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
+  attendance today, on Home. No migration.
+- **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
+  in its permissions. Its migration gives the roles there are theirs, and waits
+  for the owner's own yes.
+- **2026-12-24:** §7.75 asked for and built (#606): the icon and name on a
+  phone's home screen, on iPhone and Android. No migration.
 - **2026-12-24:** §7.76 decided and begun: notifications on people's devices.
   Its PR 1 built (#607): the tables, the company's switch, which notices
   reach a device, their lock screen texts, and when each goes. One migration,
   additions only, which needs the owner's own yes.
 - **2026-12-24:** §7.76's PR 2 built (#609): sending to browsers, and its
   card on System health. No migration.
+- **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
+  of its last fixes. #599 is next, then #600.
+- **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
+  found fixed: a payment from custody isn't rolled back while custody is off,
+  and a rated task's waits for its rating to be rolled back first. #600 is
+  next, the plan's last.
+- **2026-12-26:** #600 merged, on the owner's word, so §7.66 is done, all ten
+  of its PRs. Codex's findings on it were fixed first: a transfer rolled back
+  returns only the custody it passed on, and is closed once whoever it went to
+  has done anything on the task; settings aren't put back against a rule saving
+  them asks for; and leave isn't put back on a balance renewed for a new year.
+- **2026-12-26:** §7.72's PR 1 (#601) merged, on the owner's word, after a
+  clean Codex review. Its PR 2 (#603) is next, with its migration.
+- **2026-12-26:** §7.73's PR 1 (#602) merged, on the owner's word, after a
+  clean Codex review.
+- **2026-12-26:** §7.72's PR 2 (#603) merged with its migration, on the owner's
+  word, after a clean Codex review, so §7.72 is done. §7.73's PR 2 (#604) is
+  next, with its own.
+- **2026-12-26:** §7.73's PR 2 (#604) merged with its migration, on the owner's
+  word, after a clean Codex review. §7.74's PR 1 (#605) is next, with none.
+- **2026-12-26:** §7.74's PR 1 (#605) merged, on the owner's word, with the one
+  problem Codex found fixed: Employee requests counts what someone may decide,
+  not what they only see. PR 2 (#608) is next.
+- **2026-12-26:** §7.74's PR 2 (#608) merged, on the owner's word, with the three
+  problems Codex found fixed. §7.73's PR 3 (#610) is next, with no migration.
+- **2026-12-26:** Client records expiring soon are those within 30 days, on Home
+  and in the company reports alike (§7.73), where Home went by each record's own
+  reminder days (§7.45), and the Records page's filter has Archived clients. The
+  owner's choices, with #610.
+- **2026-12-26:** §7.73's PR 3 (#610) merged, on the owner's word, with no
+  migration. §7.74's PR 3 (#613) is next, with none.
+- **2026-12-26:** §7.74's PR 3 (#613) merged, on the owner's word, with no
+  migration. Its PR 4 (#615), the last, is next, with one.
+- **2026-12-26:** §7.74's PR 4 (#615) merged with its migration, on the owner's
+  word, so §7.74 is done. §7.73's PR 4 (#614) is next, with none.
+- **2026-12-26:** §7.73's PR 4 (#614) merged, on the owner's word, after a clean
+  Codex review, with no migration. Its PR 5 (#616) is next, with none.

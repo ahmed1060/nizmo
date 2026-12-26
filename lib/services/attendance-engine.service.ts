@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { addDays, expectedDay, observedHolidays, scheduleIdOn, toDateString, versionOn, companyWeekOn, type ExpectedDay, type Schedule } from "@/lib/attendance/calendar"
 import { policyOn, type PolicyBody } from "@/lib/attendance/policy"
-import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
+import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type DayStatus, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { employmentSpans, suspensionSpans } from "@/lib/employment"
 import { rateAt } from "@/lib/salary-history"
@@ -91,25 +91,33 @@ type DerivedDay = {
     deductionDays: number; deductionMinor: number; overtimeMinor: number; missionAllowanceMinor: number
 }
 
+/** A day as it stands, not kept: its wall-clock times, and its shift's end in minutes from its midnight. */
+export type LiveDay = {
+    userId: string; date: string; status: DayStatus; firstIn: string | null; lastOut: string | null
+    punches: number; lateMinutes: number; endMinutes: number | null
+}
+
 type TaskCheckIn = { key: string; userId: string; local: string }
 type CheckInDay = { key: string; date: string; movesBoundary: boolean }
 
 /**
  * Derives a month's days for a company — everyone, or only these people —
  * and writes nothing. With a draft policy, every day is priced under it
- * instead of the versions in force.
+ * instead of the versions in force. With `only`, just those dates, today
+ * among them if asked for, as far as it has gone (liveDays).
  */
 async function deriveMonth(
     tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string,
     userIds?: readonly string[], draft?: PolicyBody,
     checkIns?: { candidates: readonly TaskCheckIn[]; from: string; days: CheckInDay[] },
+    only?: { from: string; through: string },
 ): Promise<{ from: string; through: string; days: DerivedDay[] }> {
     const first = await tx.attendancePunch.findFirst({
         where: { companyId, status: "ACCEPTED", voidedAt: null }, orderBy: { punchAtLocal: "asc" }, select: { punchAtLocal: true },
     })
     const earliest = first ? wallClockText(first.punchAtLocal).slice(0, 10) : "9999-12-31"
-    const from = [`${month}-01`, checkIns && checkIns.from < earliest ? checkIns.from : earliest].sort()[1]
-    const through = [monthEnd(month), addDays(today, -1)].sort()[0]
+    const from = [only?.from ?? `${month}-01`, checkIns && checkIns.from < earliest ? checkIns.from : earliest].sort()[1]
+    const through = only?.through ?? [monthEnd(month), addDays(today, -1)].sort()[0]
     const scope = userIds ? { userId: { in: [...userIds] } } : {}
 
     if (from > through) return { from, through, days: [] }
@@ -493,6 +501,23 @@ export class AttendanceEngineService {
             }
         }
         return minor
+    }
+
+    /**
+     * Yesterday and today as they stand, for Home (LATER_CHANGES_PLAN.md
+     * §7.74): read as every day is, schedule, leave, missions, permission
+     * hours and all, but today isn't over, so its ABSENT is no punch yet and
+     * its INCOMPLETE an arrival with no departure yet. Nothing is written.
+     */
+    static async liveDays(companyId: string, today: string, tz: string, userIds?: readonly string[]): Promise<LiveDay[]> {
+        const { days } = await deriveMonth(prisma, companyId, today.slice(0, 7), tz, today, userIds, undefined, undefined, { from: addDays(today, -1), through: today })
+        return days.map(({ userId, date, row }) => ({
+            userId, date, status: row.status as DayStatus,
+            firstIn: row.firstInAt ? wallClockText(row.firstInAt as Date) : null,
+            lastOut: row.lastOutAt ? wallClockText(row.lastOutAt as Date) : null,
+            punches: row.punchCount ?? 0, lateMinutes: row.lateMinutes ?? 0,
+            endMinutes: row.expectedEndMinutes ?? null,
+        }))
     }
 
     /** Uses the same calendar, punch assignment and boundaries as payroll's attendance days. */

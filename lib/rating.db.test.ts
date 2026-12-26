@@ -132,7 +132,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             const e2 = { id: "e2", companyId: "c1", teamLeaderId: "t1" }
             const outside = { id: "e3", companyId: "c1", teamLeaderId: null }
             const e1Actor = as(e1.id, "EMPLOYEE").user
-            expect(await service.profile(e1Actor, e1, now)).toBeNull()
+            expect(await service.profile(e1Actor, e1, "month", now)).toBeNull()
             expect(await service.mayShare(ADMIN.user, "c1")).toBe(false)
             await db.query(`UPDATE "Company" SET "employeeAppraisal" = true, timezone = 'Africa/Cairo' WHERE id = 'c1'`)
             await db.query(`INSERT INTO "OwnerPeriod" (id, "userId", "startsAt")
@@ -140,10 +140,10 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
             try {
                 expect(await service.mayShare(ADMIN.user, "c1")).toBe(true)
                 expect(await service.mayShare(OTHER_ADMIN.user, "c1")).toBe(false)
-                expect(await service.profile(e1Actor, e2, now)).toBeNull()
-                expect(await service.profile(LEADER.user, outside, now)).toBeNull()
-                expect(await service.profile(OTHER_ADMIN.user, e1, now)).toBeNull()
-                expect((await service.profile(e1Actor, e1, now))?.month.overall.percent).toBeNull()
+                expect(await service.profile(e1Actor, e2, "month", now)).toBeNull()
+                expect(await service.profile(LEADER.user, outside, "month", now)).toBeNull()
+                expect(await service.profile(OTHER_ADMIN.user, e1, "month", now)).toBeNull()
+                expect((await service.profile(e1Actor, e1, "month", now))?.overall.percent).toBeNull()
                 for (const n of [1, 2, 3, 4]) {
                     const id = `appraisal-task-${n}`
                     await task(id, ['a1', 'e1', 'e2', 'e3'], { status: "COMPLETED", ratingDue: true })
@@ -160,52 +160,69 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 await obligation("appraisal-obligation", ["e1"], { status: "COMPLETED" })
                 await db.query(`INSERT INTO "WorkRating"(id,"obligationId","userId",points,tags,"createdAt")
                     VALUES ('appraisal-ob', 'appraisal-obligation', 'e1', 8, ARRAY['ON_TIME'], '2026-11-10T12:00:00Z')`)
-                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({
-                    month: { overall: { points: 32, count: 4, percent: 80 }, tasks: { count: 3 }, obligations: { count: 1 } },
-                    all: { overall: { count: 5 }, unrated: 1 },
+                expect(await service.profile(LEADER.user, e1, "month", now)).toMatchObject({
+                    overall: { points: 32, count: 4, percent: 80 }, tasks: { count: 3 }, obligations: { count: 1 },
                 })
-                expect((await service.top(ADMIN.user, "c1", now)).map(r => r.id)).toEqual(["e3", "e1", "e2"])
+                expect(await service.profile(LEADER.user, e1, "all", now)).toMatchObject({ overall: { count: 5 }, unrated: 1 })
+                // Rated at 23:59 on 31 October in Cairo: last month's, and this year's; nothing was last year (§7.72).
+                expect(await service.profile(LEADER.user, e1, "last_month", now)).toMatchObject({ overall: { points: 8, count: 1 } })
+                expect(await service.profile(LEADER.user, e1, "year", now)).toMatchObject({ overall: { count: 5 } })
+                expect(await service.profile(LEADER.user, e1, "last_year", now)).toMatchObject({ overall: { count: 0, percent: null }, recent: [] })
+                // A custom period has both of its days whole.
+                expect(await service.profile(LEADER.user, e1, "2026-10-31..2026-10-31", now)).toMatchObject({ overall: { count: 1 } })
+                expect(await service.profile(LEADER.user, e1, "2026-11-01..2026-11-10", now)).toMatchObject({ overall: { count: 4 } })
+                expect((await service.top(ADMIN.user, "c1", "month", now))?.map(r => r.id)).toEqual(["e3", "e1", "e2"])
+                // One rated each last month: nobody's ranked in it, and who sees the card still does.
+                expect(await service.top(ADMIN.user, "c1", "last_month", now)).toEqual([])
                 const { GET } = await import("@/app/api/users/route")
-                const list = async (actor: typeof ADMIN, page: number) => {
+                const list = async (actor: typeof ADMIN, page: number, more = "&sort=performance") => {
                     route.session = actor
-                    const res = await GET(new Request(`http://localhost/api/users?appraisal=1&owners=leave&sort=performance&limit=1&page=${page}`))
+                    const res = await GET(new Request(`http://localhost/api/users?appraisal=1&owners=leave&period=2026-11-01..2026-11-30&limit=1&page=${page}${more}`))
                     expect(res.status).toBe(200)
                     return (await res.json()).data
                 }
                 const first = await list(ADMIN, 1)
-                expect(first.data).toMatchObject([{ id: "e3", performance: { percent: 90 } }])
+                expect(first.data).toMatchObject([{ id: "e3", performance: { percent: 90 }, place: 1 }])
                 expect(first.data[0]).not.toHaveProperty("totalDifficultyPoints")
-                expect((await list(ADMIN, 2)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
+                expect((await list(ADMIN, 2)).data).toMatchObject([{ id: "e1", performance: { percent: 80 }, place: 2 }])
+                // Not told how to sort, by performance for whoever sees it; a filter leaves each one's place as it was (§7.72).
+                expect((await list(ADMIN, 1, "&sort=default")).data).toMatchObject([{ id: "e3", place: 1 }])
+                expect((await list(ADMIN, 1, "&sort=default&teamLeaderId=t1")).data).toMatchObject([{ id: "e1", place: 2 }])
+                expect((await list(ADMIN, 1, "&sort=name")).data[0]).not.toHaveProperty("place")
                 expect((await list(LEADER, 1)).data).toMatchObject([{ id: "e1", performance: { percent: 80 } }])
-                expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["e1", "e2"])
+                expect((await service.top(LEADER.user, "c1", "month", now))?.map(r => r.id)).toEqual(["e1", "e2"])
                 // A team's holder is ranked with their team (the owner, 10 December).
                 for (const n of [1, 2, 3]) await db.query(`INSERT INTO "WorkRating"(id,"taskId","userId",points,tags,"createdAt")
                     VALUES ($1,$2,'t1',9,ARRAY['ON_TIME'],'2026-11-05T12:00:00Z')`, [`appraisal-task-${n}-t1`, `appraisal-task-${n}`])
-                expect((await service.top(LEADER.user, "c1", now)).map(r => r.id)).toEqual(["t1", "e1", "e2"])
+                expect((await service.top(LEADER.user, "c1", "month", now))?.map(r => r.id)).toEqual(["t1", "e1", "e2"])
                 await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 't1' AND id LIKE 'appraisal-%'`)
                 // This month's unrated work is counted by when it was completed unrated, not when it last changed (PR 494, PR 495).
                 await db.query(`UPDATE "Task" SET "completedUnratedAt" = '2026-11-05T12:00:00Z', "updatedAt" = '2026-12-02T12:00:00Z' WHERE id = 'appraisal-unrated'`)
-                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 } })
+                expect(await service.profile(LEADER.user, e1, "month", now)).toMatchObject({ unrated: 1 })
                 await task("appraisal-unrated-october", ["e1"], { status: "COMPLETED", ratingDue: true })
                 await db.query(`UPDATE "Task" SET "completedUnratedAt" = '2026-10-20T12:00:00Z', "updatedAt" = '2026-11-12T12:00:00Z' WHERE id = 'appraisal-unrated-october'`)
-                expect(await service.profile(LEADER.user, e1, now)).toMatchObject({ month: { unrated: 1 }, all: { unrated: 2 } })
+                expect(await service.profile(LEADER.user, e1, "month", now)).toMatchObject({ unrated: 1 })
+                expect(await service.profile(LEADER.user, e1, "all", now)).toMatchObject({ unrated: 2 })
                 await db.query(`DELETE FROM "Task" WHERE id = 'appraisal-unrated-october'`)
-                expect(await service.top(e1Actor, "c1", now)).toEqual([])
+                expect(await service.top(e1Actor, "c1", "month", now)).toBeNull()
                 await db.query(`UPDATE "Company" SET "appraisalTopForEveryone" = true WHERE id = 'c1'`)
-                expect((await service.top(e1Actor, "c1", now)).map(r => [r.id, r.link])).toEqual([
+                expect((await service.top(e1Actor, "c1", "month", now))?.map(r => [r.id, r.link])).toEqual([
                     ["e3", false], ["e1", true], ["e2", false],
                 ])
-                const beforeArchive = await service.profile(LEADER.user, e1, now)
-                const topBeforeArchive = await service.top(ADMIN.user, "c1", now)
+                // Picked for the team, a Team Leader's Home has their team's, and someone with no team has none (§7.74).
+                expect((await service.top(LEADER.user, "c1", "month", now, { teamOnly: true }))?.map(r => r.id)).toEqual(["e1", "e2"])
+                expect(await service.top(e1Actor, "c1", "month", now, { teamOnly: true })).toBeNull()
+                const beforeArchive = await service.profile(LEADER.user, e1, "month", now)
+                const topBeforeArchive = await service.top(ADMIN.user, "c1", "month", now)
                 const listBeforeArchive = await list(ADMIN, 2)
                 await Obligations.update("appraisal-obligation", { status: "ARCHIVED" }, ADMIN)
-                expect(await service.profile(LEADER.user, e1, now)).toEqual(beforeArchive)
-                expect(await service.top(ADMIN.user, "c1", now)).toEqual(topBeforeArchive)
+                expect(await service.profile(LEADER.user, e1, "month", now)).toEqual(beforeArchive)
+                expect(await service.top(ADMIN.user, "c1", "month", now)).toEqual(topBeforeArchive)
                 expect((await list(ADMIN, 2)).data[0].performance).toEqual(listBeforeArchive.data[0].performance)
 
                 await db.query(`DELETE FROM "WorkRating" WHERE "userId" = 'e3' AND id LIKE 'appraisal-%'`)
-                expect(await service.top(e1Actor, "c1", now)).toEqual([])
-                expect(await service.profile(e1Actor, e2, now)).toBeNull()
+                expect(await service.top(e1Actor, "c1", "month", now)).toEqual([])
+                expect(await service.profile(e1Actor, e2, "month", now)).toBeNull()
             } finally {
                 await db.query(`DELETE FROM "Task" WHERE id LIKE 'appraisal-%'`)
                 await db.query(`DELETE FROM "Obligation" WHERE id = 'appraisal-obligation'`)
@@ -294,7 +311,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
 
                 await db.query(`UPDATE "Task" SET "completedUnratedAt" = $1 WHERE id = $2`, [at, id("waiting")])
                 const e1 = { id: "e1", companyId: "c1", teamLeaderId: "t1" }
-                expect((await AppraisalService.profile(ADMIN.user, e1, november))?.month).toMatchObject({
+                expect(await AppraisalService.profile(ADMIN.user, e1, "month", november)).toMatchObject({
                     overall: { count: 0, percent: null }, unrated: 1,
                 })
                 await Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)])
@@ -302,7 +319,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await listUnrated("tasks")).toEqual(["bulk", "costly"].map(id))
                 expect(await refusal(Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)]))).toBe("RATING_NOT_AWAITING")
                 expect(await Rating.monthFor("e1", "Africa/Cairo", november)).toMatchObject({ points: 8, count: 1 })
-                expect((await AppraisalService.profile(ADMIN.user, e1, november))?.month).toMatchObject({
+                expect(await AppraisalService.profile(ADMIN.user, e1, "month", november)).toMatchObject({
                     overall: { count: 1, percent: 80 }, unrated: 0,
                 })
                 expect(await Rating.monthFor("e1", "Africa/Cairo", new Date("2026-12-02T12:00:00Z"))).toMatchObject({ points: 0, count: 0 })
