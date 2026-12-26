@@ -131,7 +131,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     count: num(count(status)),
                     share: percent(count(status), all),
                     tone: taskStatusTone(status),
-                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine }),
+                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine: mine ? viewer : null }),
                 }))}
                 total={num(all)}
                 totalLabel={t('total_label')}
@@ -279,7 +279,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const today = calendarDateStr(new Date(), timeZone)
         // Two lists hold them, so with both there, each has its link.
         const lists = [
-            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
+            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: viewer }) }] : []),
             ...(has('OBLIGATIONS') ? [{ key: 'obligations', label: modules.label('obligations'), href: obligationsListHref(viewer, undefined, { mine: true }) }] : []),
         ]
         return (

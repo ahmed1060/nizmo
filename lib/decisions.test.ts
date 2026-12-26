@@ -159,8 +159,8 @@ describe("what's overdue", () => {
     it("is one's own alone on one's own Home, however far they see", async () => {
         const own = await overdueFor(holding({ "tasks.view": "COMPANY", "obligations.view": "COMPANY" }), null, 3, now, true)
         for (const of of ["task.findMany", "obligation.findMany"]) expect(whereOf(of).AND[0]).toEqual({ assignees: { some: { id: "u1" } } })
-        expect(own.tasks!.href).toBe("/dashboard/tasks?view=my&status=OVERDUE")
-        // The company's list has no tab for one's own, so it's narrowed to them.
+        expect(own.tasks!.href).toBe("/dashboard/tasks?employeeId=u1&status=OVERDUE")
+        // Neither of the company's lists has a tab for one's own, so each is filtered to them.
         expect(own.obligations!.href).toBe("/dashboard/obligations?employeeId=u1&status=OVERDUE")
         const leader = await overdueFor(holding({ "tasks.view": "TEAM", "obligations.view": "TEAM" }), null, 3, now, true)
         expect(leader.obligations!.href).toBe("/dashboard/obligations?status=OVERDUE")
@@ -187,8 +187,21 @@ describe("one's own work this week", () => {
         expect(week!.items.every(i => !i.late)).toBe(true)
         // Today and the six days after it: Cairo's 31 December starts at 22:00 UTC the day before.
         const end = new Date("2026-12-30T22:00:00Z")
-        const due = { OR: [{ extendedTo: null, deadline: { gte: now, lt: end } }, { extendedTo: { gte: now, lt: end } }], status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }
-        expect(state.asked).toEqual([{ of: "task.findMany", where: { ...me, AND: [due] } }, { of: "obligation.findMany", where: { ...me, AND: [due] } }])
+        const start = new Date("2026-12-23T22:00:00Z")
+        const due = { OR: [{ extendedTo: null, deadline: { gte: start, lt: end } }, { extendedTo: { gte: start, lt: end } }] }
+        expect(state.asked).toEqual([
+            { of: "task.findMany", where: { ...me, AND: [{ ...due, status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }] } },
+            // Never an archived or a rejected one, which nobody has anything left to do on.
+            { of: "obligation.findMany", where: { ...me, AND: [{ ...due, status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } }] } },
+        ])
+    })
+
+    it("keeps what was due earlier today and waits for a decision, and leaves out what's overdue, said as overdue", async () => {
+        state.tasks = [{ ...row("waiting", "2026-12-24T08:00:00Z"), status: "PENDING_CONFIRMATION" }, row("overdue", "2026-12-24T09:00:00Z")]
+        const week = await myWeek(holding({}), { late: false, ...cairo })
+        expect(week!.items.map(i => i.id)).toEqual(["waiting"])
+        const manager = await myWeek(holding({}), { late: true, now: new Date("2026-12-24T08:30:00Z"), timeZone: cairo.timeZone })
+        expect(manager!.items.filter(i => !i.late).map(i => i.id)).toEqual(["waiting", "overdue"])
     })
 
     it("starts with their three longest overdue, and says how many more, only where that's asked for", async () => {

@@ -259,7 +259,7 @@ describe("one's own dashboard", () => {
         state.mine = { late: LATE(4).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [{ ...LATE(1)[0], id: "w1", title: "This week", status: "IN_PROGRESS", deadline: new Date(Date.now() + 864e5) }] }
         const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "tasks.view": "COMPANY", "dayoff.request": "OWN" } as any) } })
         expect(html).toContain('<span class="ui-section-count">4</span>')
-        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=OVERDUE"')
+        expect(html).toContain('href="/dashboard/tasks?employeeId=e1&amp;status=OVERDUE"')
         expect(html).not.toContain("Late 0")
         const order = [en.overdue_tasks, en.home_my_week, en.task_distribution, en.credit_overview, en.home_my_pay_month].map(title => html.indexOf(`>${title}`))
         expect(order).toEqual([...order].sort((a, b) => a - b))
@@ -340,7 +340,7 @@ describe("a role the company changed", () => {
         // What it counts is their own tasks, and so is what it opens (review on PR 458).
         const tasksLinks = [...html.matchAll(/href="(\/dashboard\/tasks[^"]*)"/g)].map(m => m[1].replace(/&amp;/g, "&"))
         expect(tasksLinks.length).toBeGreaterThan(0)
-        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?view=my(&|$)/)
+        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?employeeId=e1(&|$)/)
     })
 
     it("an overview's task links still open the tasks it counts", async () => {

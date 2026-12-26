@@ -40,7 +40,7 @@ export async function overdueFor(viewer: Viewer, companyId?: string | null, take
         if (scope === null) and(where, own)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
         and(where, overdueWork(now))
-        return listed(await prisma.task.findMany({ where, select }), tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine }))
+        return listed(await prisma.task.findMany({ where, select }), tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine: mine ? viewer : null }))
     }
     const obligations = async () => {
         if (!sessionHasModule({ user: viewer }, "OBLIGATIONS")) return null
