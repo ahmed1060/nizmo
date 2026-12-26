@@ -5926,7 +5926,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Under way, #607, #609, #611 and #612 merged on 26 December, #PRNUM built)
+### 7.76 Notifications on people's devices (Under way, #607, #609, #611 and #612 merged on 26 December, #629 built)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5973,7 +5973,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | Done, #609 (26 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
-| 5 | The news itself as the title, in place of Nizmo's name | None | #PRNUM, built (26 December) |
+| 5 | The news itself as the title, in place of Nizmo's name | None | #629, built (26 December) |
 
 **Built, PR 1:**
 
@@ -7630,5 +7630,5 @@ reached an iPhone and a laptop):
   assigns roles, nor for whoever creates tasks. Its last, PR 4 (#612), is next.
 - **2026-12-26:** §7.76's PR 4 (#612) merged, on the owner's word, after a clean
   Codex review. The keys are in Vercel, and the test notification reached an
-  iPhone and a Windows laptop. PR 5 (#PRNUM) follows from it: the news as the
+  iPhone and a Windows laptop. PR 5 (#629) follows from it: the news as the
   title. No migration.

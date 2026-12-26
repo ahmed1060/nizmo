@@ -61,7 +61,7 @@ export async function testDevice(req: Request, session: Session, _json: unknown,
     const language = requestLocale(req) === "ar" ? "ar" : "en"
     const client = isClientAccount(session.user)
     const outcome = await NoticeDeviceService.test(session.user, id, {
-        ...titled((language === "ar" ? ar : en).device_notices_test_body, client ? sessionCompanyName(language, session.user) || null : null),
+        ...titled((language === "ar" ? ar : en).device_notices_test_body, client ? sessionCompanyName(language, session.user) : null),
         language,
         page: client ? `${CLIENT_AREA}/notification-preferences` : "/dashboard/notification-settings",
     })
