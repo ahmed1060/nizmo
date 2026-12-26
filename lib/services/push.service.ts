@@ -85,6 +85,20 @@ export function configuredPlatforms(env: Record<string, string | undefined> = pr
     return new Set<Platform>([...(fcmAccount(env) ? ["ANDROID" as const] : []), ...(apnsAccount(env) ? ["IOS" as const] : [])])
 }
 
+/**
+ * Whether the check-in app takes a person's own attendance notices, so their
+ * browsers don't: their phone is registered with it, their company still has
+ * the add-on, and the server can send to that kind of phone.
+ */
+export function appTakes(user: {
+    checkInPhones: readonly { status: string; platform: Platform; pushToken: string | null }[]
+    company: { package: Parameters<typeof resolveBundles>[0] } | null
+}, sendsTo: ReadonlySet<Platform>): boolean {
+    if (sendsTo.size === 0 || !user.company || !hasBundle(resolveBundles(user.company.package), "ATTENDANCE_MOBILE")) return false
+    const phone = pushTarget(user.checkInPhones)
+    return !!phone && sendsTo.has(phone.platform)
+}
+
 const DICTS = { en, ar } as Record<string, Record<TranslationKey, string>>
 
 /** The notice as its reader reads it in the bell, in their language. */
@@ -108,11 +122,23 @@ export class PushService {
      * that failed for another reason is released, to try again next run
      * while the notice is still fresh.
      */
-    static async flush(now = new Date(), sender: Sender | null = configuredSender()) {
+    static async flush(now = new Date(), sender: Sender | null = configuredSender(), sendsTo: ReadonlySet<Platform> = configuredPlatforms()) {
         if (!sender) return { sent: 0, skipped: "NOT_CONFIGURED" as const }
         const lapsed = new Date(now.getTime() - CLAIM_LAPSES_MS)
+        // Those whose browsers get them instead (device-notice.service.ts) are
+        // left out, not taken and put back: enough of theirs, waiting for
+        // quiet hours to end, would fill every batch.
+        const withBrowsers = await prisma.user.findMany({
+            where: { AND: [REACHABLE, { noticeDevices: { some: {} } }] },
+            select: {
+                id: true, checkInPhones: { where: LIVE, select: { status: true, platform: true, pushToken: true } },
+                company: { select: { package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } } } },
+            },
+        })
+        const toBrowsersAlone = withBrowsers.filter(user => !appTakes(user, sendsTo)).map(user => user.id)
         const due = await prisma.notification.findMany({
             where: {
+                ...(toBrowsersAlone.length > 0 ? { userId: { notIn: toBrowsersAlone } } : {}),
                 pushedAt: null, createdAt: { gte: new Date(now.getTime() - FRESH_FOR_MS) }, type: { in: [...PUSHED_TYPES] },
                 AND: [
                     { OR: [{ messageKey: null }, { messageKey: { notIn: [...NOT_PUSHED_KEYS] } }] },
@@ -137,7 +163,7 @@ export class PushService {
         let sent = 0, forgotten = 0, failed = 0
         for (const n of due) {
             if (!n.user?.companyId || !mobile.get(n.user.companyId)) {
-                // Their browsers may take it (device-notice.service.ts): left as it is.
+                // Turned on in a browser since the query: left for it.
                 if (n.user?.noticeDevices.length) continue
                 // Never to be pushed: marked, so it isn't looked at again.
                 await prisma.notification.updateMany({ where: { id: n.id, pushedAt: null }, data: { pushedAt: now } })

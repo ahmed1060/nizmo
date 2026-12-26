@@ -7,16 +7,15 @@ import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, type DeviceKind } from "@/l
 import { batchesDue, type DeviceBatch } from "@/lib/device-timing"
 import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
-    type DeviceUser, type Recipient,
+    type Recipient,
 } from "@/lib/device-recipient"
 import { CLIENT_AREA } from "@/lib/client-session"
 import { openBell } from "@/lib/open-bell"
-import { hasBundle, resolveBundles } from "@/lib/features/bundles"
 import { noticeTarget } from "@/lib/notice-target"
 import type { PushOutcome } from "@/lib/push/fcm"
 import { sendWebPush, webPushAccount, type WebPushDevice } from "@/lib/push/web"
 import { AuditLogService } from "./audit-log.service"
-import { configuredPlatforms, isForTheApp, pushTarget, type Platform } from "./push.service"
+import { appTakes, configuredPlatforms, isForTheApp, type Platform } from "./push.service"
 
 /**
  * The bell's notices, sent to the browsers people turned them on in
@@ -102,17 +101,6 @@ export function deviceMessage(batch: DeviceBatch<Notice>, to: Pick<Recipient, "l
         read: alone ? `/api${client ? "/portal" : ""}/notifications` : null,
         notices: batch.notices.slice(0, IDS_IN_MESSAGE).map(n => n.id),
     }
-}
-
-/**
- * Whether the check-in app takes a person's own attendance notices, so their
- * browsers don't: their phone is registered with it, their company still has
- * the add-on, and the server can send to that kind of phone.
- */
-export function appTakes(user: Pick<DeviceUser, "checkInPhones" | "company">, sendsTo: ReadonlySet<Platform>): boolean {
-    if (sendsTo.size === 0 || !user.company || !hasBundle(resolveBundles(user.company.package), "ATTENDANCE_MOBILE")) return false
-    const phone = pushTarget(user.checkInPhones)
-    return !!phone && sendsTo.has(phone.platform)
 }
 
 export class DeviceNoticeService {
@@ -215,8 +203,8 @@ export class DeviceNoticeService {
         // Taken first, so two runs at once never send one twice; what another
         // run took, or was read meanwhile, isn't in the message.
         const claimedAt = new Date()
-        await prisma.notification.updateMany({ where: { id: { in: batch.notices.map(n => n.id) }, ...this.free(now) }, data: { pushClaimedAt: claimedAt } })
-        const mine = new Set((await prisma.notification.findMany({ where: { id: { in: batch.notices.map(n => n.id) }, pushClaimedAt: claimedAt }, select: { id: true } })).map(n => n.id))
+        const taken = await prisma.notification.updateManyAndReturn({ where: { id: { in: batch.notices.map(n => n.id) }, ...this.free(now) }, data: { pushClaimedAt: claimedAt }, select: { id: true } })
+        const mine = new Set(taken.map(n => n.id))
         const notices = batch.notices.filter(n => mine.has(n.id))
         if (notices.length === 0) return
 
