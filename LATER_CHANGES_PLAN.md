@@ -5617,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610 and #614 merged on 26 December, #616 built)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614 and #616 merged on 26 December)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5665,7 +5665,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Done, #614 (26 December) |
-| 5 | The monthly report, and a filter for what was finished in a month | None | Built, #616 |
+| 5 | The monthly report, and a filter for what was finished in a month | None | Done, #616 (26 December) |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
 
 **Built (PR 1):**
@@ -5905,7 +5905,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   a Team Leader's role doesn't see its team's performance, it has the company's
   top performers, or one it sees today would go.
 
-### 7.75 Nizmo's icon on a phone's home screen (Under way, #606 built on 24 December)
+### 7.75 Nizmo's icon on a phone's home screen (Done, #606, merged on 26 December)
 
 Asked for by the owner on a call on 24 December: adding the site to a phone's
 home screen gave a wrong icon, on iPhone and on Android. The site had only a
@@ -7573,3 +7573,7 @@ attendance; this uses the same outbox for the rest, on any browser.
   word, so §7.74 is done. §7.73's PR 4 (#614) is next, with none.
 - **2026-12-26:** §7.73's PR 4 (#614) merged, on the owner's word, after a clean
   Codex review, with no migration. Its PR 5 (#616) is next, with none.
+- **2026-12-26:** §7.73's PR 5 (#616) merged, on the owner's word, with no
+  migration. §7.75 (#606) is next, with none.
+- **2026-12-26:** §7.75 (#606) merged, on the owner's word, after a clean Codex
+  review, so it's done. §7.76's PR 1 (#607) is next, with its migration.
