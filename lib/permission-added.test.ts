@@ -116,7 +116,7 @@ describe("the role editor's matrix", () => {
         expect(source).toContain("t(asking.also.length === 1 ? 'roles_remove_needs_one' : 'roles_remove_needs_many').replace('{names}', names(asking.also))")
         expect(source).toContain("t(asking && asking.also.length > 1 ? 'roles_remove_all' : 'roles_remove_both')")
         // Greyed only while it waits for another area's (rule 1), never because another needs it.
-        expect(source).toContain("disabled={disabled || (!scope && missing.length > 0)}")
+        expect(source).toContain("disabled={disabled || (!scope && (missing.length > 0 || noneOpen))}")
     })
 })
 

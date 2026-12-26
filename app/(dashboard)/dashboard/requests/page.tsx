@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { askedPage, pageRedirect } from "@/lib/list-page"
 import { accountRefusal } from "@/lib/account-refusal"
 import { can } from "@/lib/permissions/can"
+import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import { usedDayOffCredit } from "@/lib/day-off-credit"
 import { AttendanceRequestService } from "@/lib/services/attendance-request.service"
@@ -70,7 +71,10 @@ export default async function RequestsPage(props: { searchParams: Promise<Record
 
     const { asked, page } = askedPage(searchParams.page)
     const limit = 10
-    const feed = await requestFeed(viewer, {
+    // Their team's alone, opened from a number on Home that counted those
+    // (LATER_CHANGES_PLAN.md §7.74), with a filter that says so. Narrowing only.
+    const seen = tab === "review" && searchParams.view === "team" ? seenAt(viewer, "TEAM") : viewer
+    const feed = await requestFeed(seen, {
         tab, show, kind, page, limit,
         search: searchParams.search?.trim() ?? "",
         personId: tab === "review" ? searchParams.employeeId ?? "" : "",

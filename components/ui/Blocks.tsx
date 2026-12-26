@@ -383,12 +383,18 @@ export function TotalTiles({ items, compact }: { items: Tile[]; compact?: boolea
 /**
  * A card of one line (DESIGN.md §5.5, Line card): its title, and a few short
  * facts on the end side, such as the client records expired and expiring
- * soon. Each fact with `href` is a link.
+ * soon. Each fact with `href` is a link; with the card's own, all of it is one.
  */
-export function LineCard({ title, items }: { title: ReactNode; items: { key: string; content: ReactNode; href?: string }[] }) {
+export function LineCard({ title, icon, href, items }: {
+    title: ReactNode
+    icon?: PhosphorIcon
+    href?: string
+    items: { key: string; content: ReactNode; href?: string }[]
+}) {
+    const name = <>{icon && <Icon icon={icon} size={18} />}{title}</>
     return (
         <section className="ui-panel ui-line-card">
-            <h2 className="ui-line-card-title">{title}</h2>
+            <h2 className="ui-line-card-title">{href ? <Link href={href} className="ui-line-card-whole">{name}</Link> : name}</h2>
             <ul className="ui-line-card-items">
                 {items.map(item => (
                     <li key={item.key}>{item.href ? <Link href={item.href} className="ui-line-card-link">{item.content}</Link> : item.content}</li>

@@ -47,8 +47,6 @@ const managers = (r: Role) => ["ADMIN", "SUPER_ADMIN", "TEAM_LEADER"].includes(r
 const admins = (r: Role) => ["ADMIN", "SUPER_ADMIN"].includes(r)
 
 const D = "app/(dashboard)/dashboard/"
-/** Who has the home page's overview: View tasks, and Review tasks or View employees (LATER_CHANGES_PLAN.md §7.26). */
-const overview = (p: Can) => p.can("tasks.view") && (p.can("tasks.review") || p.can("employees.view"))
 const TASK = D + "tasks/[id]/client.tsx"
 const OBL = D + "obligations/[id]/client.tsx"
 // What a person's profile shows and changes, for its view and its form (PRs 192 and 193).
@@ -82,7 +80,7 @@ const GATES: Gate[] = [
 
     // --- Requests and name changes ---------------------------------------------
     // The one Requests page (UI_PLAN.md §2.3) asks these on the server, in its feed, for each row.
-    { what: "requests: To review, others' requests", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "requests.view")', before: managers, now: p => p.can("requests.view") },
+    { what: "requests: To review, others' requests", file: "lib/requests/feed.ts", uses: 'const reach = reviewReach(v, q, "requests.view", "requests.review")', before: managers, now: p => p.can("requests.view") },
     { what: "requests: decide one", file: "lib/requests/feed.ts", uses: 'can(v, "requests.view", target) && can(v, "requests.review", target)', before: managers, now: p => p.can("requests.view") && p.can("requests.review") },
     // On the one Requests page since UI_PLAN.md §2.3, part 5a: To review has others' name changes for whoever decides them.
     { what: "name changes: page", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "profile_requests.review")', before: r => r === "ADMIN" || r === "SUPER_ADMIN", now: p => p.can("profile_requests.review") },
@@ -94,17 +92,18 @@ const GATES: Gate[] = [
     { what: "sidebar: employees", file: "lib/side-bar.ts", uses: "employees: 'employees.view'", before: managers, now: p => p.can("employees.view") },
     { what: "sidebar: clients", file: "lib/side-bar.ts", uses: "clients: 'clients.view'", before: managers, now: p => p.can("clients.view") },
     { what: "sidebar: payroll", file: "lib/side-bar.ts", uses: "case 'payroll': return v.can('payroll.view')", before: admins, now: p => p.can("payroll.view") },
-    { what: "dashboard: overview", file: D + "page.tsx", uses: "const managesOthers = can(viewer, 'tasks.view') && (can(viewer, 'tasks.review') || can(viewer, 'employees.view'))", before: managers, now: overview },
-    { what: "dashboard: team title", file: D + "page.tsx", uses: "grantFor(viewer, 'tasks.view') === 'TEAM'", before: r => r === "TEAM_LEADER", now: p => p.scope("tasks.view") === "TEAM" },
+    // How far each section counts is picked for the role (LATER_CHANGES_PLAN.md §7.74), and no further than what it sees.
+    { what: "dashboard: others' tasks by status", file: D + "page.tsx", uses: "const ownStatus = shows.status === 'OWN' || !can(statusViewer, 'tasks.view')", before: managers, now: p => p.can("dashboard.task_status") && p.scope("dashboard.task_status") !== "OWN" && p.can("tasks.view") },
+    { what: "dashboard: a team's tasks by status", file: D + "page.tsx", uses: "const teamStatus = !ownStatus && scopesToTeam(statusViewer, 'tasks.view')", before: r => r === "TEAM_LEADER", now: p => p.scope("dashboard.task_status") === "TEAM" && p.can("tasks.view") },
     { what: "dashboard: add employee", file: D + "page.tsx", uses: "const mayAdd = can(viewer, 'employees.create')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => p.can("employees.create") },
     // A built-in Team Leader, who holds no Salary view, no longer sees their team's: they're pay (the owner, 29 Nov).
-    { what: "dashboard: others' bonuses and deductions (in the overview)", file: D + "page.tsx", uses: "const teamPay = managesOthers && pay && can(viewer, 'salary.view')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => overview(p) && p.can("salary.view") },
+    { what: "dashboard: others' bonuses and deductions ", file: D + "page.tsx", uses: "const teamPay = pay && !!shows.pay && shows.pay !== 'OWN' && can(payViewer, 'salary.view')", before: r => managers(r) && r !== "TEAM_LEADER", now: p => p.scope("dashboard.pay") !== "OWN" && p.can("salary.view") },
     { what: "dashboard: create new task", file: D + "page.tsx", uses: "const mayCreateTask = tasks && can(viewer, 'tasks.create')", before: managers, now: p => p.can("tasks.create") },
 
     // --- Day off and payroll ---------------------------------------------------
     // On the one Requests page since UI_PLAN.md §2.3, part 2d: To review has
     // others' leave for whoever sees it, and its buttons where they may decide.
-    { what: "day off: the company's requests", file: "lib/requests/feed.ts", uses: 'const reach = grantFor(v, "dayoff.view")', before: admins, now: p => p.can("dayoff.view") },
+    { what: "day off: the company's requests", file: "lib/requests/feed.ts", uses: 'const reach = reviewReach(v, q, "dayoff.view", "dayoff.approve")', before: admins, now: p => p.can("dayoff.view") },
     { what: "day off: decide", file: "lib/requests/feed.ts", uses: 'can(v, "dayoff.approve", target)', before: admins, now: p => p.can("dayoff.approve") },
     // Added in Part B: the buttons on one request, never one's own.
     { what: "day off: decide this one (flag: one's own)", file: "lib/requests/feed.ts", uses: 'const mayDecide = !decided && can(v, "dayoff.view", target) && can(v, "dayoff.approve", target)', before: (r, own) => admins(r) && !own, now: (p, own, role) => p.canFor("dayoff.approve", own ? ACTOR[role].id : "someone-else") },
@@ -140,7 +139,7 @@ const GATES: Gate[] = [
     { what: "employees: page", file: PEOPLE, uses: "if (viewer && !can('employees.view'))", before: r => r !== "EMPLOYEE", now: p => p.can("employees.view") },
     { what: "employees: assign teams", file: PEOPLE, uses: "const canAssignTeams = can('employees.assign_team')", before: admins, now: p => p.can("employees.assign_team") },
     { what: "employees: add", file: PEOPLE, uses: "can('employees.create') && <ButtonLink href=\"/dashboard/employees/new\"", before: admins, now: p => p.can("employees.create") },
-    { what: "employees: actions row", file: PEOPLE, uses: "...(canActOnPeople ? [{ key: 'actions'", before: admins, now: p => seesHistory(p) || ["employees.edit", "salary_adjustments.add", "requests.reset_points", "employees.delete"].some(x => p.can(x as any)) },
+    { what: "employees: actions row", file: PEOPLE, uses: "...(canActOnPeople ? [{ key: 'actions'", before: admins, now: p => seesHistory(p) || ["employees.edit", "salary_adjustments.add", "employees.delete"].some(x => p.can(x as any)) },
     { what: "employees: edit", file: PEOPLE, uses: "const canEdit = (e: Employee) => can('employees.edit') && (e.role", before: admins, now: p => p.can("employees.edit") },
     // Offered by "See salaries" alone until PR 370, though its tabs are for day off, costs, debts and settlements too.
     { what: "employees: history", file: PEOPLE, uses: "const seesHistory = features.has('PAYROLL') && historyParts({ own: false, can, has: features.has }).tabs.length > 0", before: admins, now: seesHistory },
@@ -149,7 +148,6 @@ const GATES: Gate[] = [
     { what: "employees: history link", file: PEOPLE, uses: "if (historyOf(e) && notAdmin) items.push({ key: 'history'", before: admins, now: seesHistory },
     { what: "employees: actions row asks the history's", file: PEOPLE, uses: "const canActOnPeople = can('employees.edit') || seesHistory", before: admins, now: seesHistory },
     { what: "employees: bonus and deduction", file: PEOPLE, uses: "if (features.has('SALARY_ADJUSTMENTS') && can('salary_adjustments.add') && notAdmin)", before: admins, now: p => p.can("salary_adjustments.add") },
-    { what: "employees: reset points", file: PEOPLE, uses: "if (can('requests.reset_points') && notAdmin)", before: admins, now: p => p.can("requests.reset_points") },
     { what: "employees: delete", file: PEOPLE, uses: "if (can('employees.delete') && e.role", before: admins, now: p => p.can("employees.delete") },
     { what: "profile: sends salary", file: ACCESS, uses: "changeSalary: can('salary.edit') && !own", before: r => r === "ADMIN" || r === "SUPER_ADMIN", now: p => p.can("salary.edit") },
     { what: "profile: sends day-off credit", file: ACCESS, uses: "changeDayOffCredit: can('dayoff.adjust_credit') && !own", before: r => r === "ADMIN" || r === "SUPER_ADMIN", now: p => p.can("dayoff.adjust_credit") },

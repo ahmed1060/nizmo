@@ -54,6 +54,11 @@ describe("covers — you can only hand out what you hold", () => {
         expect(covers(BUILT_IN_GRANTS.ADMIN, BUILT_IN_GRANTS.EMPLOYEE)).toBe(true)
     })
 
+    it("nor what a role's Home shows, which opens nothing: an Admin whose Home hasn't a section still gives a role that has (§7.74)", () => {
+        expect(covers({ "tasks.view": "COMPANY" }, { "tasks.view": "TEAM", "dashboard.overdue": "TEAM", "dashboard.pay": "OWN" })).toBe(true)
+        expect(covers({ "dashboard.pay": "COMPANY" }, { "salary.view": "TEAM" })).toBe(false)
+    })
+
     it("but not a personal permission, which is no access over anybody: an Admin who may not ask for leave still gives a role that may", () => {
         expect(isPersonal("dayoff.request")).toBe(true)
         expect(covers({ "tasks.view": "COMPANY" }, { "tasks.view": "TEAM", "dayoff.request": "OWN" })).toBe(true)
@@ -62,7 +67,9 @@ describe("covers — you can only hand out what you hold", () => {
         expect(isPersonal("expenses.add_own")).toBe(true)
         // Nor asking for more time on one's own obligation (§7.34, 34b-1).
         expect(isPersonal("obligations.ask_time")).toBe(true)
-        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual(["task_requests.create", "tasks.ask_time", "obligations.ask_time", "cash_advances.hold", "expenses.add_own", "dayoff.request"])
+        // One's own sections of Home, which show nobody else's (§7.74).
+        const home = ["dashboard.punch", "dashboard.my_week", "dashboard.leave", "dashboard.ratings"]
+        expect(ALL_PERMISSIONS.filter(isPersonal)).toEqual([...home, "task_requests.create", "tasks.ask_time", "obligations.ask_time", "cash_advances.hold", "expenses.add_own", "dayoff.request"])
         // And a personal one is offered only at Own: it reaches nobody else.
         for (const p of ALL_PERMISSIONS.filter(isPersonal)) expect(PERMISSIONS[p].scopes, p).toEqual(["OWN"])
     })

@@ -5641,6 +5641,7 @@ a.ui-row:focus-visible {
 
 /* ── Line card (§5.5) ── */
 .ui-line-card {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5656,6 +5657,31 @@ a.ui-row:focus-visible {
   line-height: var(--leading-md);
   font-weight: 500;
   color: var(--ink);
+}
+.ui-line-card-title .ui-icon {
+  margin-inline-end: var(--space-2);
+  color: var(--muted);
+}
+/* A card that's one link: its title's, over all of it. */
+.ui-line-card-whole {
+  color: inherit;
+  text-decoration: none;
+}
+.ui-line-card-whole::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ui-line-card:has(> .ui-line-card-title > .ui-line-card-whole:hover) {
+  background: var(--brand-tint);
+}
+.ui-line-card-whole:focus-visible {
+  outline: none;
+}
+.ui-line-card:has(> .ui-line-card-title > .ui-line-card-whole:focus-visible) {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
 }
 .ui-line-card-items {
   display: flex;

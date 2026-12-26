@@ -426,6 +426,8 @@ function MonthSummary({ days, rules, balance }: { days: Day[]; rules: Rules | nu
 
 /** The Person select's choice for the punches whose number is nobody's yet. */
 const UNMATCHED = 'unmatched'
+/** The viewer's team's alone, opened from a number on Home that counted those (LATER_CHANGES_PLAN.md §7.74). */
+const MY_TEAM = 'team'
 /** What a punch that doesn't count, or no longer does, is, as a badge (DESIGN.md §2.3). */
 const PUNCH_BADGE: Record<string, { tone: StatusTone; label: TranslationKey }> = {
     FLAGGED: { tone: 'waiting', label: 'punch_badge_FLAGGED' },
@@ -468,7 +470,7 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
     const from = day ? `${month}-${pad(day)}` : `${month}-01`
     const to = day ? from : lastDayOf(month)
-    const listUrl = `/api/attendance/punches?${q}from=${from}&to=${to}${who === UNMATCHED ? '&unmatched=1' : who ? `&userId=${encodeURIComponent(who)}` : ''}`
+    const listUrl = `/api/attendance/punches?${q}from=${from}&to=${to}${who === UNMATCHED ? '&unmatched=1' : who === MY_TEAM ? '&team=1' : who ? `&userId=${encodeURIComponent(who)}` : ''}`
     const { data: body, error, isValidating, mutate } = useSWR(listUrl, fetcher)
     const punches: Punch[] | null = body ? body.data?.punches ?? [] : null
     const truncated: boolean = !!body?.data?.truncated
@@ -513,6 +515,7 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
 
     const whoOptions = [
         { value: '', label: t('punch_everyone') },
+        ...(who === MY_TEAM ? [{ value: MY_TEAM, label: t('team_filter_mine') }] : []),
         ...(correctsCompany ? [{ value: UNMATCHED, label: t('punch_no_person') }] : []),
         ...(seesOthers ? personChoices(people, locale) : []),
     ]

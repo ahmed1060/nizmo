@@ -4,7 +4,7 @@ import { customPeriod, withPeriod } from "@/lib/appraisal-period"
 import { companyWeekOn } from "@/lib/attendance/calendar"
 import type { WeekReport } from "@/lib/company-report-week"
 import { lastWeek, WEEK_RANKED_FROM, type ReportPeriod } from "@/lib/company-reports"
-import { daysBetween, type ExpiryState } from "@/lib/record-expiry"
+import { daysBetween } from "@/lib/record-expiry"
 import { calendarDateStr } from "@/lib/time"
 import { AppraisalService } from "./appraisal.service"
 import { AttendancePolicyService } from "./attendance-policy.service"
@@ -41,7 +41,7 @@ export async function weekReport(reader: Reader & { companyId: string }, now = n
         return Math.max(0, daysBetween(day, today))
     }
     const [decisions, overdue, records, top] = await Promise.all([
-        decisionsOf(reader, daysAgo), overdueOf(reader, daysAgo, now), recordsOf(reader), topOf(reader, period, now),
+        decisionsOf(reader, daysAgo, zone), overdueOf(reader, daysAgo, now), recordsOf(reader), topOf(reader, period, now),
     ])
     return { period, decisions, overdue, records, top }
 }
@@ -49,8 +49,8 @@ export async function weekReport(reader: Reader & { companyId: string }, now = n
 type DaysAgo = (at: Date | string | null | undefined) => number | null
 
 /** Null for someone who decides nothing; one with nothing waiting is an empty list. */
-async function decisionsOf(reader: Reader, daysAgo: DaysAgo) {
-    const queues = await waitingInDetail(reader)
+async function decisionsOf(reader: Reader, daysAgo: DaysAgo, zone: string) {
+    const queues = await waitingInDetail(reader, zone)
     if (queues.length === 0) return null
     return queues.filter(q => q.count > 0).map(({ oldest, ...queue }) => ({ ...queue, oldestDays: daysAgo(oldest) }))
 }
@@ -64,25 +64,33 @@ async function overdueOf(reader: Reader, daysAgo: DaysAgo, now: Date) {
     return { ...lines, people: lines.tasks || lines.obligations ? await overduePeople(reader, now) : 0 }
 }
 
-/** As the Records page's own filters find them, so each number is how many its list has. */
+/**
+ * Home's own two numbers (the owner, 26 December): active clients' records
+ * expiring within 30 days, and those expired, by the company's day. Each opens
+ * the Records filter Home's opens, which finds the same ones.
+ */
 async function recordsOf(reader: Reader) {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null
-    const list = async (expiry: ExpiryState, limit: number) => {
-        const { data, total, today } = await RecordService.list({ user: reader } as never, { expiry, page: 1, limit })
-        return {
-            count: total, href: `/dashboard/records?expiry=${expiry}`,
-            // The first to expire first; for those expired, the longest ago.
-            next: data.map(r => ({ client: { name: r.client.name, nameAr: r.client.nameAr }, section: r.section.title, days: Math.abs(daysBetween(today, r.expiryDate!)) })),
-        }
+    const session = { user: reader } as never
+    const { soon, expired } = await RecordService.expiryAlertCounts(session)
+    const [nearest, longest] = await Promise.all([
+        soon > 0 ? RecordService.list(session, { expiry: "soon", page: 1, limit: NEXT_RECORDS }) : null,
+        // That list starts with the last to expire, so the longest ago is at its end.
+        expired > 0 ? RecordService.list(session, { expiry: "expired", page: expired, limit: 1 }) : null,
+    ])
+    return {
+        soon: {
+            count: soon, href: "/dashboard/records?expiry=soon",
+            next: (nearest?.data ?? []).map(r => ({ client: { name: r.client.name, nameAr: r.client.nameAr }, section: r.section.title, days: r.daysToExpiry ?? 0 })),
+        },
+        expired: { count: expired, href: "/dashboard/records?expiry=expired", oldestDays: longest?.data[0] ? Math.abs(longest.data[0].daysToExpiry ?? 0) : null },
     }
-    const [soon, expired] = await Promise.all([list("soon", NEXT_RECORDS), list("expired", 1)])
-    return { soon, expired: { count: expired.count, href: expired.href, oldestDays: expired.next[0]?.days ?? null } }
 }
 
 /** Null with the company's appraisal off, or for someone it isn't shown to; empty with nobody rated enough. */
 async function topOf(reader: Reader & { companyId: string }, { from, to }: ReportPeriod, now: Date) {
     const week = customPeriod(from, to)
-    const rows = await AppraisalService.top(reader, reader.companyId, week, now, WEEK_RANKED_FROM)
+    const rows = await AppraisalService.top(reader, reader.companyId, week, now, { from: WEEK_RANKED_FROM })
     if (!rows) return null
     return {
         href: can(reader, "employees.view") ? withPeriod("/dashboard/employees?sort=performance_desc", week) : null,
