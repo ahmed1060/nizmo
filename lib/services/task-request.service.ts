@@ -225,6 +225,14 @@ export const TaskRequestService = {
         return prisma.taskRequest.count({ where: { AND: [picked, { OR: parts }] } })
     },
 
+    /** Of those, the ones waiting for a review they may give, and when the first of them was sent (§7.73). */
+    async toReview(viewer: Viewer, companyId: string): Promise<{ count: number; oldest: Date | null }> {
+        const review = scopeWhere(viewer, "task_requests.approve")
+        if (!review) return { count: 0, oldest: null }
+        const { _count, _min } = await prisma.taskRequest.aggregate({ where: { AND: [{ companyId }, review, STATE_WHERE.waiting] }, _count: true, _min: { createdAt: true } })
+        return { count: _count, oldest: _min.createdAt }
+    },
+
     /** The viewer's own newest requests, under the form that sends a new one. */
     mine(viewer: Viewer, take = 10) {
         if (!sessionHasModule({ user: viewer }, "TASKS") || !viewer.companyId || !viewer.id) return Promise.resolve([])

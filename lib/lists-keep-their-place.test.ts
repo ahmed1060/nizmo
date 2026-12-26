@@ -122,7 +122,9 @@ describe("a list opened at an address with its place", () => {
     it("Records and Locations on their own pages, and a reminder's link still opens on its filter", async () => {
         const records = () => import("@/components/records/RecordsList")
         expect(await asks(records, "/api/records", "page=2&search=licence&expiry=soon")).toMatchObject({ page: "2", search: "licence", expiry: "soon" })
-        expect(await asks(records, "/api/records", "expiry=alert-expired")).toMatchObject({ page: "1", expiry: "alert-expired" })
+        expect(await asks(records, "/api/records", "expiry=alert-expired")).toMatchObject({ page: "1", expiry: "expired" })
+        expect(await asks(records, "/api/records", "expiry=alert-soon")).toMatchObject({ expiry: "alert-soon" })
+        expect(await asks(records, "/api/records", "expiry=archived")).toMatchObject({ expiry: "archived" })
         expect(await asks(() => import("@/components/locations/LocationsList"), "/api/locations", "page=5&archived=1&client=k7")).toMatchObject({ page: "5", archived: "1", clientId: "k7" })
     })
 

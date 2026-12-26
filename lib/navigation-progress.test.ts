@@ -59,7 +59,7 @@ describe("the bar", () => {
         // is a link, as every page form's is: going back, it did nothing in a tab opened onto the form (PR 193).
         const profile = readFileSync("components/EmployeeProfileForm.tsx", "utf8")
         expect(profile).not.toMatch(/startNavigationProgress\(\); router\.back\(\)/)
-        expect(profile).toContain("cancelHref={`/dashboard/employees/${userId}?mode=view`}")
+        expect(profile).toContain("cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}")
         expect(readFileSync("components/profile/ProfileForm.tsx", "utf8")).toContain("<ButtonLink href={cancelHref} prefetch={false}>{t('cancel')}</ButtonLink>")
     })
 

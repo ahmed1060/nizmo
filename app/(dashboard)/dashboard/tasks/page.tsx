@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -12,7 +13,8 @@ import { grantFor } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
 import { activeFirst, deadlineFirst, listSortOf, orderByOf } from '@/lib/list-sort'
 import { nestedTaskPageKeys, type NestedTaskListGroup } from '@/lib/nested-task-list'
-import { dayRangeIn } from '@/lib/services/filter-zone'
+import { dayRangeIn, periodIn } from '@/lib/services/filter-zone'
+import { tasksCompletedIn } from '@/lib/completed-work'
 import { placeFilters } from '@/lib/place-filters'
 import { titleNamed } from '@/lib/saved-lists'
 import { ListService } from '@/lib/services/list.service'
@@ -98,6 +100,9 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         // An Admin still sees all company tasks
         if (!userCompanyId) return <TasksClient tasks={[]} total={0} page={1} totalPages={0} currentUserId={userId} view={view} now={now} />
         whereClause.companyId = userCompanyId
+        // A number on Home that counted their team's tasks alone opens those
+        // (LATER_CHANGES_PLAN.md §7.74), with a filter that says so. Narrowing only.
+        if (searchParams.view === 'team') and(whereClause, assignedToTeamWhere(userId))
     } else {
         // Super Admin can filter by company or see everything
         if (companyId) {
@@ -110,6 +115,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     // Apply Filters from searchParams
     if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    // By the same clock the rows are marked by.
+    else if (searchParams.status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
     else if (searchParams.status) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless
@@ -149,6 +156,9 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
+    if (completed) and(whereClause, tasksCompletedIn(completed))
 
     // What the list shows, and nothing else of the row.
     const shown = {

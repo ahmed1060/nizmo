@@ -194,6 +194,13 @@ describe("one way out for each notice", () => {
         expect(sent.map(s => s.message.body)).toEqual(["أُسندت إليك مهمة جديدة."])
     })
 
+    it("isn't held, or taken for too late, by what the app pushed", async () => {
+        notice(E1, "notice_att_permission_approved", { type: "ATTENDANCE_REQUEST", pushedAt: minutesAgo(15), createdAt: minutesAgo(20) })
+        notice(E1, "notice_expense_approved")
+        await run(NOW, new Set(["ANDROID"]))
+        expect(sent.map(s => s.message.body)).toEqual(["تم اعتماد مصروفك."])
+    })
+
     it("sends it to their browsers where the app doesn't: no phone, no add-on, or no way to send to that phone", async () => {
         for (const [platforms, change] of [[["IOS"], {}], [["ANDROID"], { checkInPhones: [] }], [["ANDROID"], { company: company({ package: { ...FULL, hasAttendanceMobile: false } }) }]] as const) {
             Object.assign(db.notices[0], { pushedAt: null, pushClaimedAt: null })

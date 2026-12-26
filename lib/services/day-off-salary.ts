@@ -80,6 +80,12 @@ async function lockAndReadOpen(tx: Tx, companyId: string | null, dates: readonly
     return open
 }
 
+/** Holds the months changing what this leave took out of salary would, before its request is read (LATER_CHANGES_PLAN.md §7.66). */
+export async function holdLeaveMonths(tx: Tx, leave: Leave): Promise<void> {
+    const before = await tx.salaryAdjustment.findMany({ where: { userId: leave.userId, source: "DAY_OFF", sourceId: leave.id }, select: { year: true, month: true } })
+    await lockAndReadOpen(tx, leave.user.companyId, countedDates(iso(leave.date), leave.endDate ? iso(leave.endDate) : null), before.map(keyOf))
+}
+
 type Settled = { lastDay: string; month: string; madeAt: Date }
 
 /** The final settlements people have had, by person: the last working day of each in its company's zone, its month, and when it was made. */
