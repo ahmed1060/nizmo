@@ -9,7 +9,7 @@ import { describe, it, expect, vi } from "vitest"
  */
 const storage = { fails: true }
 
-vi.mock("@/lib/prisma", () => ({ prisma: { auditLog: { count: async () => 7 }, notification: { count: async () => 3 } } }))
+vi.mock("@/lib/prisma", () => ({ prisma: { auditLog: { count: async () => 7 }, notification: { count: async () => 3 }, noticeDevice: { count: async () => 2 } } }))
 vi.mock("@/lib/storage", () => ({
     supabase: { storage: { from: () => ({ list: async () => storage.fails ? { data: null, error: new Error("fetch failed") } : { data: [{ id: "1", name: "a.png" }], error: null } }) } },
 }))
@@ -22,6 +22,8 @@ describe("the health check", () => {
         const stats = await MaintenanceService.getStats()
         expect(stats.storage).toEqual({ totalFiles: null, reachable: false })
         expect(stats.auditing.total).toBe(7)
+        // And how notifications to devices are going, with no keys set up here.
+        expect(stats.devices).toEqual({ configured: false, devices: 2, sentLastDay: 3 })
     })
 
     it("counts the files when storage answers", async () => {

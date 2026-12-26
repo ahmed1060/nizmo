@@ -1,4 +1,5 @@
-import { fileKind } from '@/lib/file-kind'
+import { fileKind, shownFileName } from '@/lib/file-kind'
+import type { TranslationKey } from '@/lib/translations'
 
 /**
  * Photos and scanned PDFs made smaller in the browser before they're uploaded
@@ -7,14 +8,15 @@ import { fileKind } from '@/lib/file-kind'
  * pages the same way (lib/smaller-pdf.ts). Every place that
  * uploads sends what `smallerFile` gives; the picker starts it as a file is
  * picked, so it's mostly done by the time the form is sent. It never stands
- * in the way of an upload: whatever goes wrong, the file goes as it is.
+ * in the way of an upload: whatever goes wrong, the file goes as it is, or,
+ * where that's more than the upload route takes, `fileToSend` says why not.
  */
 
 /** The largest file the upload route takes (app/api/upload/route.ts). */
 export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024
 
 /** The largest photo that can be picked, since it's made smaller before it's sent. */
-export const PHOTO_PICK_MAX_BYTES = 15 * 1024 * 1024
+export const PHOTO_PICK_MAX_BYTES = 10 * 1024 * 1024
 
 /** The longer side of a photo that's kept: an A4 page's small print stays readable. */
 export const PHOTO_EDGE = 2400
@@ -36,7 +38,7 @@ const isPdf = (file: { name: string }) => fileKind(file.name) === 'pdf'
 /** The largest size a picked file may have. */
 export const pickMaxBytes = (file: { name: string }): number => canShrink(file) ? PHOTO_PICK_MAX_BYTES : UPLOAD_MAX_BYTES
 
-/** What a message says that limit is: "15", or «١٥». */
+/** What a message says that limit is: "10", or «١٠». */
 export function pickMaxText(file: { name: string }, locale: string): string {
     return (pickMaxBytes(file) / 1024 / 1024).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
 }
@@ -52,11 +54,25 @@ export function worthIt(before: number, after: number): boolean {
     return before > UPLOAD_MAX_BYTES ? after < before : after <= before * 0.9
 }
 
-/** Whether these first bytes are a moving PNG's or WebP's, which would keep only its first picture. */
-export function moves(head: Uint8Array): boolean {
-    const text = String.fromCharCode(...head)
+const bytesOf = async (file: Blob, from: number, length: number) => new Uint8Array(await file.slice(from, from + length).arrayBuffer())
+const textOf = (bytes: Uint8Array) => String.fromCharCode(...bytes)
+
+/** Whether this is a moving PNG or WebP, which would keep only its first picture. */
+export async function moves(file: Blob): Promise<boolean> {
+    const head = await bytesOf(file, 0, 21)
+    const text = textOf(head)
     if (text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X') return (head[20] & 0x02) !== 0
-    return text.startsWith('\x89PNG') && text.includes('acTL')
+    if (!text.startsWith('\x89PNG')) return false
+    // A PNG's parts, one after another: a moving one says so before its first picture, however much is written before that.
+    for (let at = 8; at + 8 <= file.size;) {
+        const part = await bytesOf(file, at, 8)
+        const kind = textOf(part.subarray(4))
+        if (kind === 'acTL') return true
+        if (kind === 'IDAT' || kind === 'IEND') return false
+        // Its length, its kind, what's in it, and its check.
+        at += 12 + new DataView(part.buffer).getUint32(0)
+    }
+    return false
 }
 
 async function opened(file: Blob): Promise<{ picture: CanvasImageSource; width: number; height: number; done: () => void }> {
@@ -130,7 +146,7 @@ async function shrink(file: File, edge: number): Promise<File> {
     if (file.size <= SMALL_ENOUGH) return file
     if (isPdf(file)) return shrinkPdf(file)
     const jpeg = /\.jpe?g$/i.test(file.name)
-    if (!jpeg && moves(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))) return file
+    if (!jpeg && await moves(file)) return file
     const { picture, width, height, done } = await opened(file)
     try {
         if (!width || !height) return file
@@ -164,4 +180,19 @@ export function smallerFile(file: File, edge: number = PHOTO_EDGE): Promise<File
     last = making
     made.set(file, making)
     return making
+}
+
+/** Why what's made of a picked file can't be uploaded, in words, or null: a photo that couldn't be made smaller, or a file larger than its kind may be. */
+export function sendProblem(picked: File, sent: File, t: (key: TranslationKey) => string, locale: string): string | null {
+    if (sent.size <= UPLOAD_MAX_BYTES) return null
+    const said = canShrink(picked) && picked.size <= PHOTO_PICK_MAX_BYTES ? t('photo_not_smaller') : t('records_file_too_large')
+    return said.replace('{name}', shownFileName(picked.name)).replace('{max}', pickMaxText(picked, locale))
+}
+
+/** `smallerFile`, for a form that shows what's thrown: refused here, since the server's own answer to one this large isn't in words. */
+export async function fileToSend(file: File, t: (key: TranslationKey) => string, locale: string): Promise<File> {
+    const sent = await smallerFile(file)
+    const problem = sendProblem(file, sent, t, locale)
+    if (problem) throw new Error(problem)
+    return sent
 }

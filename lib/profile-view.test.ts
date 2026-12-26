@@ -164,7 +164,7 @@ describe("the profile, as the form draws it", () => {
     })
 
     it("offers Edit in the page header, to whoever may edit them, where it had only Close", () => {
-        expect(FORM).toContain("action={access.edit ? <ButtonLink variant=\"primary\" icon={PencilSimpleIcon} href={`/dashboard/employees/${userId}`} prefetch={false}>{t('edit')}</ButtonLink> : undefined}")
+        expect(FORM).toContain("action={access.edit ? <ButtonLink variant=\"primary\" icon={PencilSimpleIcon} href={withPeriod(`/dashboard/employees/${userId}`, period)} prefetch={false}>{t('edit')}</ButtonLink> : undefined}")
         // The view goes back by its back link; the form's Close is its Cancel now (PR 193).
         expect(FORM).not.toContain("t('close_button')")
     })

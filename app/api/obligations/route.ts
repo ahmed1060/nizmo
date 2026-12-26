@@ -1,4 +1,5 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { withStandardHandler } from "@/lib/api-utils"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "@/lib/api-response"
@@ -7,7 +8,8 @@ import { ObligationService } from "@/lib/services/obligation.service"
 import { assignedToTeamWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
 import { parsePaging } from "@/lib/pagination"
-import { dayRangeIn } from "@/lib/services/filter-zone"
+import { dayRangeIn, periodIn } from "@/lib/services/filter-zone"
+import { obligationsCompletedIn } from "@/lib/completed-work"
 import { placeFilters } from "@/lib/place-filters"
 
 export const GET = withStandardHandler(async (req, session) => {
@@ -54,6 +56,7 @@ export const GET = withStandardHandler(async (req, session) => {
     }
 
     if (statusFilter === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    else if (statusFilter === OVERDUE) and(whereClause, overdueWork(new Date()))
     else if (statusFilter) whereClause.status = statusFilter
 
     // Its client, or none (LATER_CHANGES_PLAN.md §7.7, 7a): narrowing what's
@@ -75,6 +78,8 @@ export const GET = withStandardHandler(async (req, session) => {
     // obligations has no company in the search, but they still have one.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, (session.user as any).companyId ?? whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
+    const completed = await periodIn(searchParams.get('completed'), (session.user as any).companyId ?? whereClause.companyId)
+    if (completed) and(whereClause, obligationsCompletedIn(completed))
 
     const { page, limit, skip } = parsePaging(searchParams, 10)
 

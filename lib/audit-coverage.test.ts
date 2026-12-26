@@ -21,7 +21,7 @@ const WORKING_TABLES = [
     // Signing in, and asking too often.
     "rateLimit", "verificationCode", "openTab",
     // Its jobs, and what it tells people.
-    "jobHeartbeat", "lockedModuleAttempt", "notification", "documentReminderEmail", "ratingLater",
+    "jobHeartbeat", "lockedModuleAttempt", "notification", "documentReminderEmail", "ratingLater", "companyReportCopy",
     // Terminals and phones talking to it.
     "attendanceAgentPendingToken", "attendanceChallenge", "terminalFirstContact", "checkInRefusal", "faceFrame",
     // Worked out from punches and names, and worked out again as they change.
@@ -49,12 +49,21 @@ const NO_ENTRY: Record<string, string> = {
     "TerminalAlerts.clear": "Marks a terminal that called again.",
     "app/api/attendance/phone/push-token/route.ts POST": "Where a phone takes its notifications.",
     "PushService.flush": "Forgets a phone's address for notifications that no longer works.",
+    "DeviceNoticeService.flush": "Forgets a browser nobody has opened Nizmo on for 30 days.",
+    "DeviceNoticeService.forget": "Forgets a browser that gave up its notifications, or whose session was ended.",
+    // One's own devices and what reaches them; the settings page lists them.
+    "NoticeDeviceService.turnOn": "A browser its person turned notifications on in.",
+    "NoticeDeviceService.seen": "When a browser with notifications on last opened Nizmo.",
+    "NoticeDeviceService.remove": "A browser its person turned notifications off in.",
+    "NoticeDeviceService.signedOut": "Stops notifications in a browser signed out of.",
+    "NoticeDeviceService.choose": "Which of their notifications reach somebody's devices, and when.",
     // A face check's keys, made and given up by the phone; destroying them is the act of whoever withdrew or purged.
     "FaceKeyService.fetch": "A phone's key, made as it asks for one.",
     "FaceKeyService.acknowledgeDeletion": "A phone saying it deleted what it held.",
     "FaceKeyService.destroyForUser": "Nothing calls it.",
     // One's own screen.
     "client-notifications.service:setClientEmailPreference": "Which emails one of a client's people takes.",
+    "CompanyReportService.setEmails": "Whether one's own company reports are emailed to them.",
     "UserService.updateLanguage": "One's own language.",
     "app/api/user/language/route.ts POST": "One's own language.",
     "app/api/portal/language/route.ts POST": "One's own language.",
@@ -69,6 +78,7 @@ const NO_ENTRY: Record<string, string> = {
     // Worked out from what was decided elsewhere, with its entry there.
     "SalaryService.ensureRecordExists": "A month's salary record, opened at the salary in force.",
     "SalaryService.ensureRecordsThrough": "The same, for the months up to one.",
+    "RoleService.forToken": "Reads what a person may do now. Only a company with no role at all, from before they were kept, gets its built-in ones on the way.",
     "SalaryHistoryService.recordFromChoice": "Nothing calls it.",
     "release.service:recordRelease": "Which version is live, for What's new.",
 }

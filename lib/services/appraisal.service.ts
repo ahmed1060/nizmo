@@ -1,19 +1,18 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
-import { appraisalOrder, appraisalScore, latestWork, type AppraisalDetail, type AppraisalProfile } from "@/lib/appraisal"
+import { appraisalOrder, appraisalScore, latestWork, RANKED_FROM, type AppraisalDetail } from "@/lib/appraisal"
+import { OPENING_PERIOD, periodRange } from "@/lib/appraisal-period"
 import { can, grantFor, type Actor } from "@/lib/permissions/can"
 import { notOwnerNow } from "@/lib/owners"
-import { calendarMonth } from "@/lib/time"
-import { startOfDate } from "@/lib/contract-start"
-import { monthKeyOf as monthKey } from "@/lib/payroll-period"
 
-import { workCompletedIn } from "./rating.service"
+import { workCompletedIn } from "@/lib/completed-work"
 
 type AppraisalPerson = { id: string; companyId: string | null; teamLeaderId: string | null }
 const personName = { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } as const
 
 /** Excluded from rating (§7.57): 0 of 0, out of a score and its count. */
 const counted = { excluded: false } as const
+const active = { status: { in: ["ACTIVE", "OFFLINE"] } } satisfies Prisma.UserWhereInput
 
 function finished(companyId: string): Prisma.WorkRatingWhereInput {
     return { OR: [
@@ -21,12 +20,6 @@ function finished(companyId: string): Prisma.WorkRatingWhereInput {
         // Archiving finished obligations preserves their ratings.
         { obligation: { companyId, status: { in: ["COMPLETED", "ARCHIVED"] } } },
     ] }
-}
-
-function thisMonth(now: Date, zone: string) {
-    const { year, month } = calendarMonth(now, zone)
-    const end = month === 12 ? monthKey(year + 1, 1) : monthKey(year, month + 1)
-    return { gte: startOfDate(`${monthKey(year, month)}-01`, zone), lt: startOfDate(`${end}-01`, zone) }
 }
 
 export class AppraisalService {
@@ -49,55 +42,51 @@ export class AppraisalService {
         })
     }
 
-    static async profile(actor: Actor, person: AppraisalPerson, now = new Date()): Promise<AppraisalProfile | null> {
+    /** Someone's performance over a period (lib/appraisal-period.ts); null for whoever may not see it, or where it's off. */
+    static async profile(actor: Actor, person: AppraisalPerson, period: string = OPENING_PERIOD, now = new Date()): Promise<AppraisalDetail | null> {
         const companyId = person.companyId
         if (!companyId || !this.maySee(actor, person)) return null
         const settings = await this.settings(companyId)
         if (!settings?.employeeAppraisal) return null
 
-        const period = thisMonth(now, settings.timezone)
-        const ratings = { userId: person.id, ...finished(companyId) }
-        const pending = {
+        const within = periodRange(period, now, settings.timezone)
+        const where = { userId: person.id, ...finished(companyId), ...(within ? { AND: [workCompletedIn(within)] } : {}) }
+        // A period's unrated work by when it was completed unrated (PR 494, PR 495).
+        const unrated = {
             companyId, status: "COMPLETED" as const, ratingDue: true,
             assignees: { some: { id: person.id } }, ratings: { none: { userId: person.id } },
+            ...(within ? { completedUnratedAt: within } : {}),
         }
-        const detail = async (monthly: boolean): Promise<AppraisalDetail> => {
-            const where = { ...ratings, ...(monthly ? { AND: [workCompletedIn(period)] } : {}) }
-            // This month's unrated work by when it was completed unrated (PR 494, PR 495).
-            const unrated = { ...pending, ...(monthly ? { completedUnratedAt: period } : {}) }
-            const unratedSelect = { id: true, title: true, completedUnratedAt: true, updatedAt: true } as const
-            const unratedOrder = [{ completedUnratedAt: { sort: "desc" as const, nulls: "last" as const } }, { updatedAt: "desc" as const }]
-            const [tasks, obligations, excluded, unratedTasks, unratedObligations, recent, latestTasks, latestObligations] = await Promise.all([
-                prisma.workRating.aggregate({ where: { ...where, ...counted, taskId: { not: null } }, _count: true, _sum: { points: true } }),
-                prisma.workRating.aggregate({ where: { ...where, ...counted, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
-                prisma.workRating.count({ where: { ...where, excluded: true } }),
-                prisma.task.count({ where: unrated }),
-                prisma.obligation.count({ where: unrated }),
-                prisma.workRating.findMany({
-                    where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 5,
-                    select: { id: true, points: true, excluded: true, createdAt: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
-                }),
-                prisma.task.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
-                prisma.obligation.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
-            ])
-            const taskScore = appraisalScore(tasks._sum.points ?? 0, tasks._count)
-            const obligationScore = appraisalScore(obligations._sum.points ?? 0, obligations._count)
-            return {
-                overall: appraisalScore(taskScore.points + obligationScore.points, taskScore.count + obligationScore.count),
-                tasks: taskScore, obligations: obligationScore, unrated: unratedTasks + unratedObligations,
-                unratedTasks, unratedObligations, excluded,
-                recent: latestWork(
-                    recent.map(r => ({ id: r.id, points: r.points, excluded: r.excluded, at: r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "" })),
-                    [...latestTasks, ...latestObligations].map(w => ({ id: w.id, title: w.title, at: w.completedUnratedAt ?? w.updatedAt })),
-                ),
-            }
+        const unratedSelect = { id: true, title: true, completedUnratedAt: true, updatedAt: true } as const
+        const unratedOrder = [{ completedUnratedAt: { sort: "desc" as const, nulls: "last" as const } }, { updatedAt: "desc" as const }]
+        const [tasks, obligations, excluded, unratedTasks, unratedObligations, recent, latestTasks, latestObligations] = await Promise.all([
+            prisma.workRating.aggregate({ where: { ...where, ...counted, taskId: { not: null } }, _count: true, _sum: { points: true } }),
+            prisma.workRating.aggregate({ where: { ...where, ...counted, obligationId: { not: null } }, _count: true, _sum: { points: true } }),
+            prisma.workRating.count({ where: { ...where, excluded: true } }),
+            prisma.task.count({ where: unrated }),
+            prisma.obligation.count({ where: unrated }),
+            prisma.workRating.findMany({
+                where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 5,
+                select: { id: true, points: true, excluded: true, createdAt: true, task: { select: { title: true } }, obligation: { select: { title: true } } },
+            }),
+            prisma.task.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
+            prisma.obligation.findMany({ where: unrated, orderBy: unratedOrder, take: 5, select: unratedSelect }),
+        ])
+        const taskScore = appraisalScore(tasks._sum.points ?? 0, tasks._count)
+        const obligationScore = appraisalScore(obligations._sum.points ?? 0, obligations._count)
+        return {
+            overall: appraisalScore(taskScore.points + obligationScore.points, taskScore.count + obligationScore.count),
+            tasks: taskScore, obligations: obligationScore, unrated: unratedTasks + unratedObligations,
+            unratedTasks, unratedObligations, excluded,
+            recent: latestWork(
+                recent.map(r => ({ id: r.id, points: r.points, excluded: r.excluded, at: r.createdAt, title: r.task?.title ?? r.obligation?.title ?? "" })),
+                [...latestTasks, ...latestObligations].map(w => ({ id: w.id, title: w.title, at: w.completedUnratedAt ?? w.updatedAt })),
+            ),
         }
-        const [month, all] = await Promise.all([detail(true), detail(false)])
-        return { month, all }
     }
 
-    /** All-time list candidates and monthly leaderboard candidates share the rating filter. */
-    static async ranked(companyId: string, people: Prisma.UserWhereInput, period?: ReturnType<typeof thisMonth>) {
+    /** The scores of whoever was rated in a period, best first: the list's and the leaderboard's alike; over all of it with none. */
+    static async ranked(companyId: string, people: Prisma.UserWhereInput, period: { gte: Date; lt: Date } | null) {
         const rows = await prisma.workRating.groupBy({
             by: ["userId"],
             where: {
@@ -117,16 +106,27 @@ export class AppraisalService {
         return null
     }
 
-    static async top(actor: Actor, companyId: string, now = new Date()) {
-        if (!actor.id || (actor.role !== "SUPER_ADMIN" && actor.companyId !== companyId)) return []
+    /** Whoever has a place by performance in a period, best first: at work now, and with enough rated in it. */
+    static async placed(companyId: string, audience: Prisma.UserWhereInput, period: { gte: Date; lt: Date } | null, from = RANKED_FROM) {
+        return (await this.ranked(companyId, { AND: [active, audience] }, period)).filter(r => r.count >= from)
+    }
+
+    /**
+     * Home's top three over a period. None is an answer, for whoever sees
+     * them to pick another period; null is for whoever doesn't see them. The
+     * weekly company report's asks for fewer rated works (§7.73).
+     */
+    static async top(actor: Actor, companyId: string, period: string = OPENING_PERIOD, now = new Date(), { teamOnly = false, from = RANKED_FROM }: { teamOnly?: boolean; from?: number } = {}) {
+        if (!actor.id || (actor.role !== "SUPER_ADMIN" && actor.companyId !== companyId)) return null
         const settings = await this.settings(companyId)
-        if (!settings?.employeeAppraisal) return []
+        if (!settings?.employeeAppraisal) return null
         const scope = this.scope(actor)
-        const active = { status: { in: ["ACTIVE", "OFFLINE"] } } satisfies Prisma.UserWhereInput
-        const month = thisMonth(now, settings.timezone)
-        const eligible = async (audience: Prisma.UserWhereInput) =>
-            (await this.ranked(companyId, { AND: [active, audience] }, month)).filter(r => r.count >= 3).slice(0, 3)
-        const publicTop = settings.appraisalTopForEveryone ? await eligible({}) : []
+        // Where the company shows its three to everyone, everyone has those, unless their role's Home has its team's (§7.74).
+        const forEveryone = settings.appraisalTopForEveryone && !teamOnly
+        if (!scope && !forEveryone) return null
+        const within = periodRange(period, now, settings.timezone)
+        const eligible = async (audience: Prisma.UserWhereInput) => (await this.placed(companyId, audience, within, from)).slice(0, 3)
+        const publicTop = forEveryone ? await eligible({}) : []
         const all = publicTop.length === 3
         // A team's holder ranks their team and themselves (the owner, 10 December).
         const ranked = all ? publicTop : scope ? await eligible(scope) : []

@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { cameraPhoto } from "./camera-photo"
-import { drawnSize, moves, pickMaxBytes, pickMaxText, smallerFile, worthIt } from "./smaller-file"
+import { drawnSize, fileToSend, moves, pickMaxBytes, pickMaxText, smallerFile, worthIt } from "./smaller-file"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -77,6 +77,24 @@ describe("a photo to upload", () => {
     })
 })
 
+describe("one that still can't go", () => {
+    const words = (key: string) => (en as Record<string, string>)[key]
+    const arabic = (key: string) => (ar as Record<string, string>)[key]
+
+    it("is refused in words where it couldn't be made smaller", async () => {
+        vi.stubGlobal("createImageBitmap", async () => { throw new Error("unreadable") })
+        await expect(fileToSend(file("gate.jpg", 6 * MB), words, "en")).rejects.toThrow("gate couldn't be made smaller, and it's larger than 4 MB. Choose a smaller photo.")
+        // Small enough as it is, it goes.
+        const small = file("gate.jpg", 2 * MB)
+        expect(await fileToSend(small, words, "en")).toBe(small)
+    })
+
+    it("is refused by its kind's own limit where it was never to be made smaller", async () => {
+        await expect(fileToSend(file("scan.pdf", 6 * MB), words, "en")).rejects.toThrow("scan is larger than 4 MB.")
+        await expect(fileToSend(file("gate.jpg", 11 * MB), arabic, "ar")).rejects.toThrow("حجم gate أكبر من ١٠ ميجابايت.")
+    })
+})
+
 describe("what decides it", () => {
     it("never draws a photo larger than it was", () => {
         expect(drawnSize(1200, 900, 2400)).toEqual({ width: 1200, height: 900 })
@@ -90,20 +108,32 @@ describe("what decides it", () => {
         expect(worthIt(5 * MB, 5 * MB - 1)).toBe(true)
     })
 
-    it("a moving WebP or PNG is told by its first bytes", () => {
-        const webp = (flags: number) => new Uint8Array([..."RIFF\0\0\0\0WEBPVP8X\0\0\0\0"].map(c => c.charCodeAt(0)).concat(flags))
-        expect(moves(webp(0x02))).toBe(true)
-        expect(moves(webp(0x10))).toBe(false)
-        const png = (chunk: string) => new Uint8Array([0x89, ...[..."PNG....IHDR" + chunk].map(c => c.charCodeAt(0))])
-        expect(moves(png("acTL"))).toBe(true)
-        expect(moves(png("IDAT"))).toBe(false)
+    it("a moving WebP or PNG is told by what it says before its first picture", async () => {
+        const bytes = (text: string) => new Uint8Array([...text].map(c => c.charCodeAt(0)))
+        const webp = (flags: number) => new Blob([bytes("RIFF\0\0\0\0WEBPVP8X\0\0\0\0"), new Uint8Array([flags])])
+        expect(await moves(webp(0x02))).toBe(true)
+        expect(await moves(webp(0x10))).toBe(false)
+        const part = (kind: string, length: number) => {
+            const whole = new Uint8Array(12 + length)
+            new DataView(whole.buffer).setUint32(0, length)
+            whole.set(bytes(kind), 4)
+            return whole
+        }
+        const png = (...parts: Uint8Array<ArrayBuffer>[]) => new Blob([bytes("\x89PNG\r\n\x1a\n"), part("IHDR", 13), ...parts])
+        expect(await moves(png(part("acTL", 8), part("IDAT", 100)))).toBe(true)
+        // However much is written before it (Codex on PR 620).
+        expect(await moves(png(part("iCCP", 9000), part("acTL", 8), part("IDAT", 100)))).toBe(true)
+        // Not one said inside another part, or after the picture.
+        expect(await moves(png(part("IDAT", 100), part("acTL", 8)))).toBe(false)
+        expect(await moves(png(part("tEXt", 50)))).toBe(false)
+        expect(await moves(new Blob([bytes("not one")]))).toBe(false)
     })
 
-    it("a photo can be picked up to 15 MB, and anything else up to what the route takes", () => {
+    it("a photo can be picked up to 10 MB, and anything else up to what the route takes", () => {
         expect(readFileSync("app/api/upload/route.ts", "utf8")).toContain("const MAX_SIZE = 4 * 1024 * 1024")
-        for (const name of ["a.jpg", "a.PNG", "a.webp"]) expect(pickMaxBytes({ name }), name).toBe(15 * MB)
+        for (const name of ["a.jpg", "a.PNG", "a.webp"]) expect(pickMaxBytes({ name }), name).toBe(10 * MB)
         for (const name of ["a.gif", "a.pdf", "a.xlsx"]) expect(pickMaxBytes({ name }), name).toBe(4 * MB)
-        expect([pickMaxText({ name: "a.jpg" }, "en"), pickMaxText({ name: "a.pdf" }, "ar")]).toEqual(["15", "٤"])
+        expect([pickMaxText({ name: "a.jpg" }, "en"), pickMaxText({ name: "a.pdf" }, "ar")]).toEqual(["10", "٤"])
     })
 })
 
@@ -117,9 +147,20 @@ describe("every place that uploads", () => {
             const src = readFileSync(place, "utf8")
             const sent = src.match(/\.append\('file', .*/g) ?? []
             expect(sent.length, place).toBeGreaterThan(0)
-            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await smallerFile\(.+\)|sent)\)$/)
-            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toContain("const sent = await smallerFile(file)")
+            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await (?:smallerFile|fileToSend)\(.+\)|sent)\)$/)
+            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toMatch(/const sent = await \(?(?:smallerFile|fileToSend|isEmergency \? smallerFile\(file\) : fileToSend)\(/)
+            // One still too large to go is said in words: here, or by the page that calls lib/profile-photo.ts.
+            const says = place.endsWith("profile-photo.ts") ? readFileSync("components/profile/ProfilePhoto.tsx", "utf8") : src
+            expect(says, place).toMatch(/(?:fileToSend|sendProblem)\(/)
         }
+    })
+})
+
+describe("what's started as it's picked", () => {
+    it("is only what the form took, where it may refuse some (Codex on PR 620)", () => {
+        const picker = readFileSync("components/ui/Files.tsx", "utf8")
+        expect(picker).toContain("const took = onFiles(files)")
+        for (const [form, took] of [["components/records/RecordForm.tsx", "return ok"], ["components/records/RenewalDocument.tsx", "return ok"], ["app/(dashboard)/dashboard/obligations/[id]/client.tsx", "return fits"], ["app/(dashboard)/dashboard/tasks/[id]/client.tsx", "return validFiles"]]) expect(readFileSync(form, "utf8"), form).toContain(took)
     })
 })
 

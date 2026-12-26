@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { createPortal } from 'react-dom'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { DotsThreeIcon } from '@phosphor-icons/react/ssr'
 import { growsFrom } from '@/lib/grows-from'
 import { Icon, type PhosphorIcon } from './Icon'
@@ -22,16 +22,6 @@ export type MenuItem = {
 }
 
 /**
- * The actions on one item that don't fit in its row (DESIGN.md §5.5), behind a
- * quiet "More actions" button.
- *
- * The pop-up is put on the page's body, so the list's panel, which clips its
- * corners, can't cut it off at the last row. It opens on the end side of the
- * button, below it, or above it when there's no room below. The arrow keys
- * move through it, Escape closes it and returns to the button, and Tab, a
- * scroll or a click elsewhere closes it.
- */
-/**
  * Whether a scroll or a resize leaves the menu behind: a scroll inside it
  * doesn't. A resize's target is the window, not a node in the page, and
  * contains() throws on it, so it's asked only of a node.
@@ -40,33 +30,34 @@ export function movedAway(menu: { contains(node: Node): boolean } | null, target
     return !(target && 'nodeType' in target && menu?.contains(target as Node))
 }
 
-export function RowMenu({ label, items, tooltip }: {
-    /** The button's name, saying whose actions they are: "More actions for Sara Hassan". */
+/**
+ * A button's menu, there while it's open. It's put on the page's body, so a
+ * list's panel, which clips its corners, can't cut it off at the last row. It
+ * opens on the end side of the button, below it, or above it when there's no
+ * room below, on the item that's picked, if one is, or else its first. The
+ * arrow keys move through it, Escape closes it and returns to the button, and
+ * Tab, a scroll or a click elsewhere closes it.
+ */
+export function MenuPopup({ id, label, button, onClose, wide = false, children }: {
+    id: string
     label: string
-    items: MenuItem[]
-    /** Shown on hover, as the button shows only its icon: "More actions". */
-    tooltip: string
+    button: RefObject<HTMLButtonElement | null>
+    /** Closed, and whether the focus goes back to the button. */
+    onClose: (refocus: boolean) => void
+    /** At least as wide as its button, as a field's choices are. */
+    wide?: boolean
+    /** Its items: `role="menuitem"`, or `menuitemradio` for one to pick. */
+    children: ReactNode
 }) {
-    const [open, setOpen] = useState(false)
     const [place, setPlace] = useState<CSSProperties | null>(null)
-    const button = useRef<HTMLButtonElement>(null)
     const menu = useRef<HTMLDivElement>(null)
-    const id = useId()
-
-    const ordered = [...items.filter(i => !i.danger), ...items.filter(i => i.danger)]
-    const firstDanger = ordered.findIndex(i => i.danger)
-
-    const close = (refocus: boolean) => {
-        setOpen(false)
-        setPlace(null)
-        if (refocus) button.current?.focus()
-    }
+    const close = useEffectEvent(onClose)
 
     // Placed against the button once the list's height is known: below it,
     // or above it when it would run off the bottom of the screen. It grows
     // from its corner by the button as it comes in (DESIGN.md §8).
     useLayoutEffect(() => {
-        if (!open || !button.current || !menu.current) return
+        if (!button.current || !menu.current) return
         const at = button.current.getBoundingClientRect()
         const height = menu.current.offsetHeight
         const rtl = getComputedStyle(button.current).direction === 'rtl'
@@ -74,17 +65,19 @@ export function RowMenu({ label, items, tooltip }: {
         setPlace({
             insetInlineEnd: rtl ? at.left : window.innerWidth - at.right,
             ...(below ? { top: at.bottom + 4 } : { bottom: window.innerHeight - at.top + 4 }),
+            ...(wide ? { minWidth: at.width } : {}),
             transformOrigin: growsFrom('end', below, rtl),
         })
-    }, [open])
+    }, [button, wide])
 
     useEffect(() => {
-        if (!open || !place) return
-        menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus()
-    }, [open, place])
+        if (!place) return
+        const items = '[role^="menuitem"]:not([aria-disabled="true"])'
+        const first = menu.current?.querySelector<HTMLElement>(`${items}[aria-checked="true"]`) ?? menu.current?.querySelector<HTMLElement>(items)
+        first?.focus()
+    }, [place])
 
     useEffect(() => {
-        if (!open) return
         const outside = (e: Event) => {
             const target = e.target as Node
             if (!menu.current?.contains(target) && !button.current?.contains(target)) close(false)
@@ -98,19 +91,60 @@ export function RowMenu({ label, items, tooltip }: {
             window.removeEventListener('scroll', scrolled, true)
             window.removeEventListener('resize', scrolled)
         }
-    }, [open])
+    }, [button])
 
     const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-        const all = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? [])]
+        const all = [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])]
         const at = all.indexOf(document.activeElement as HTMLElement)
         if (e.key === 'ArrowDown') all[(at + 1) % all.length]?.focus()
         else if (e.key === 'ArrowUp') all[(at - 1 + all.length) % all.length]?.focus()
         else if (e.key === 'Home') all[0]?.focus()
         else if (e.key === 'End') all[all.length - 1]?.focus()
-        else if (e.key === 'Escape') close(true)
-        else if (e.key === 'Tab') { close(false); return }
+        else if (e.key === 'Escape') onClose(true)
+        else if (e.key === 'Tab') { onClose(false); return }
         else return
         e.preventDefault()
+    }
+
+    return createPortal(
+        <div
+            ref={menu}
+            id={id}
+            role="menu"
+            aria-label={label}
+            className="ui-menu"
+            style={place ?? { visibility: 'hidden', top: 0, insetInlineEnd: 0 }}
+            onKeyDown={onKeyDown}
+        >
+            {children}
+        </div>,
+        document.body,
+    )
+}
+
+/**
+ * The actions on one item that don't fit in its row (DESIGN.md §5.5), behind a
+ * quiet "More actions" button.
+ *
+ * The pop-up is MenuPopup, on the end side of the button.
+ */
+export function RowMenu({ label, items, tooltip }: {
+    /** The button's name, saying whose actions they are: "More actions for Sara Hassan". */
+    label: string
+    items: MenuItem[]
+    /** Shown on hover, as the button shows only its icon: "More actions". */
+    tooltip: string
+}) {
+    const [open, setOpen] = useState(false)
+    const button = useRef<HTMLButtonElement>(null)
+    const id = useId()
+
+    const ordered = [...items.filter(i => !i.danger), ...items.filter(i => i.danger)]
+    const firstDanger = ordered.findIndex(i => i.danger)
+
+    const close = (refocus: boolean) => {
+        setOpen(false)
+        if (refocus) button.current?.focus()
     }
 
     const choose = (item: MenuItem) => {
@@ -134,16 +168,8 @@ export function RowMenu({ label, items, tooltip }: {
             >
                 <Icon icon={DotsThreeIcon} size={20} weight="bold" />
             </button>
-            {open && createPortal(
-                <div
-                    ref={menu}
-                    id={id}
-                    role="menu"
-                    aria-label={label}
-                    className="ui-menu"
-                    style={place ?? { visibility: 'hidden', top: 0, insetInlineEnd: 0 }}
-                    onKeyDown={onKeyDown}
-                >
+            {open && (
+                <MenuPopup id={id} label={label} button={button} onClose={close}>
                     {ordered.map((item, i) => {
                         const names = cx('ui-menu-item', item.danger && 'ui-menu-item-danger')
                         const inside = <>{item.icon && <Icon icon={item.icon} size={16} />}{item.label}</>
@@ -156,8 +182,7 @@ export function RowMenu({ label, items, tooltip }: {
                             </div>
                         )
                     })}
-                </div>,
-                document.body,
+                </MenuPopup>
             )}
         </>
     )

@@ -29,9 +29,6 @@ type Found = { path: string; name?: string; keep?: boolean }
 /** A Super Admin's own uploads, whichever company they were given to. */
 const PLATFORM = "platform"
 
-/** At most this many tasks or obligations of one file are looked at: one, in all but copies. */
-const CARRIERS = 20
-
 export async function fileFor(session: Session, parts: readonly string[] | undefined): Promise<Found | null> {
     const file = storedPath(parts)
     if (!file) return null
@@ -81,7 +78,6 @@ async function onTask(session: Session, url: string, companyId: string | undefin
             ],
         },
         select: { ...TASK_REACH, attachments: true },
-        take: CARRIERS,
     })
     for (const task of tasks) {
         if (await seesTask(session, task)) {
@@ -111,7 +107,6 @@ async function onObligation(session: Session, url: string, companyId: string | u
     const obligations = await prisma.obligation.findMany({
         where: { ...(companyId && { companyId }), attachments: { contains: url } },
         select: { id: true, attachments: true },
-        take: CARRIERS,
     })
     for (const obligation of obligations) {
         const file = attachmentsIn(obligation.attachments).find(a => a.url === url)
@@ -129,7 +124,6 @@ async function onRecord(session: Session, url: string, companyId: string | undef
             OR: [{ attachment: { contains: url } }, { earlierFiles: { contains: url } }],
         },
         select: { attachment: true, earlierFiles: true, section: { select: { client: { select: { companyId: true } } } } },
-        take: CARRIERS,
     })
     for (const record of records) {
         const file = [...parseRecordFiles(record.attachment), ...parseEarlierFiles(record.earlierFiles)].find(f => f.url === url)

@@ -5,7 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { Button, ConfirmDialog, FilePicker, Photo } from '@/components/ui'
 import { PHOTO_ACCEPT, photoProblem, removePhoto, savePhoto } from '@/lib/profile-photo'
-import { pickMaxText, PROFILE_PHOTO_EDGE } from '@/lib/smaller-file'
+import { pickMaxText, PROFILE_PHOTO_EDGE, sendProblem, smallerFile } from '@/lib/smaller-file'
 
 /**
  * A person's photo at the top of their profile (DESIGN.md §5.5, A person's
@@ -73,6 +73,12 @@ export function ProfilePhoto({ userId, name, photo, canChange, own, onChange }: 
         setError(null)
         setUploading(true)
         try {
+            // Made once: savePhoto sends this same one.
+            const tooLarge = sendProblem(file, await smallerFile(file, PROFILE_PHOTO_EDGE), t, locale)
+            if (tooLarge) {
+                setError(tooLarge)
+                return
+            }
             const saved = await savePhoto(userId, file, t('profile_photo_failed'))
             if ('error' in saved) {
                 setError(saved.error)
