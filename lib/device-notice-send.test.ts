@@ -20,6 +20,7 @@ const { db, table } = vi.hoisted(() => {
     const table = (of: () => Row[], keep?: (rows: Row[]) => void) => ({
         findMany: async ({ where }: Row = {}) => of().filter(r => matches(r, where)).map(r => ({ ...r })),
         count: async ({ where }: Row = {}) => of().filter(r => matches(r, where)).length,
+        updateManyAndReturn: async ({ where, data }: Row) => { const rows = of().filter(r => matches(r, where)); rows.forEach(r => Object.assign(r, data)); return rows.map(r => ({ id: r.id })) },
         updateMany: async ({ where, data }: Row) => { const rows = of().filter(r => matches(r, where)); rows.forEach(r => Object.assign(r, data)); return { count: rows.length } },
         deleteMany: async ({ where }: Row) => { const rows = of().filter(r => matches(r, where)); keep?.(of().filter(r => !rows.includes(r))); return { count: rows.length } },
     })
