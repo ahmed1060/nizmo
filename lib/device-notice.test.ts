@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import type { TranslationKey } from "@/lib/translations"
-import { DEVICE_KINDS, DEVICE_NOTICE_KEYS, DEVICE_RULES, deviceRule, deviceText } from "@/lib/device-notice"
+import { DEVICE_KINDS, DEVICE_NOTICE_KEYS, DEVICE_RULES, deviceRule, deviceText, titled, TITLE_LENGTH } from "@/lib/device-notice"
 
 const EN = en as Record<string, string>
 const AR = ar as Record<string, string>
@@ -71,6 +71,17 @@ describe("what a lock screen says", () => {
                 expect(deviceText(keys, tAr, "ar"), `${key} ${n}`).toMatch(/\.$/)
             }
         }
+    })
+
+    it("stands as the title, whole on one line of any of them, with the rest below", () => {
+        expect(titled("You have a new task.", null)).toEqual({ title: "You have a new task", body: "" })
+        expect(titled(AR.push_part_needed, null)).toEqual({ title: "نُقلت إحدى مهامك إلى موظفين آخرين", body: "مطلوب تسليم الجزء الخاص بك." })
+        expect(titled("Up 1.5 points. Two. Three.", null)).toEqual({ title: "Up 1.5 points", body: "Two. Three." })
+        // Under a company's name, it's all below.
+        expect(titled(EN.push_client_statement, "Delta")).toEqual({ title: "Delta", body: EN.push_client_statement })
+        const seen = (text: string) => [...text.normalize("NFD").replace(/\p{Mn}/gu, "")].length
+        const titles = pushKeys.filter(key => !/^push_(many_)?client_/.test(key)).flatMap(key => [EN[key], AR[key]]).map(text => titled(text.replace("{n}", "99"), null).title)
+        expect(titles.filter(title => seen(title) > TITLE_LENGTH)).toEqual([])
     })
 
     it("says how many went together, in the language's own digits and forms", () => {

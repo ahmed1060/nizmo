@@ -264,3 +264,18 @@ export function deviceText(messageKeys: readonly string[], t: (key: TranslationK
     const form = new Intl.PluralRules(lang).select(rules.length)
     return t(`${stem}_${form}` as TranslationKey).replace("{n}", rules.length.toLocaleString(lang === "ar" ? "ar-EG" : "en-GB"))
 }
+
+/**
+ * A lock screen text as a notification has it: under a name, whole, or with
+ * none, the news itself as the title. Its first sentence then stands there,
+ * without its full stop, and whatever follows goes below. A phone says whose
+ * it is beside it anyway ("from Nizmo"), and shows one line of a title, so a
+ * first sentence is kept to TITLE_LENGTH.
+ */
+export function titled(text: string, name: string | null): { title: string; body: string } {
+    if (name) return { title: name, body: text }
+    const [, title, body = ""] = /^(.+?)\.(?:\s+(.+))?$/s.exec(text) ?? ["", text]
+    return { title, body }
+}
+/** About what the narrowest of them shows. */
+export const TITLE_LENGTH = 40
