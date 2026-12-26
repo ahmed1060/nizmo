@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import vm from "node:vm"
 import { deviceKindsFor } from "./device-kinds"
+import { DEVICE_RULES } from "./device-notice"
+import type { Permission } from "./permissions/catalogue"
 import { bellAskedFor, openBell } from "./open-bell"
 
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
@@ -116,6 +118,33 @@ describe("the kinds on somebody's settings", () => {
         expect(deviceKindsFor({ ...all, can: () => false, has: m => m === "TASKS" })).toEqual(["ASSIGNED_WORK", "RESULTS"])
         expect(deviceKindsFor({ ...all, can: p => p === "expenses.approve", has: () => false })).toEqual(["DECISIONS", "RESULTS"])
         expect(deviceKindsFor({ ...all, superAdmin: true })).toEqual(["DECISIONS", "SYSTEM"])
+    })
+
+    it("list what waits for them for everybody told of it", () => {
+        // Whose notice each one is, as the service that makes it asks. A new
+        // one is added here, and to lib/device-kinds.ts where it isn't there.
+        const told: Record<string, Permission[]> = {
+            notice_task_submitted: ["tasks.review", "tasks.create"],
+            notice_task_all_handed_in: ["tasks.review", "tasks.create"],
+            notice_part_submitted: ["tasks.review", "tasks.create"],
+            notice_obligation_handed_in: ["obligations.approve"],
+            notice_obligation_all_handed_in: ["obligations.approve"],
+            // Paying expenses comes with approving them (the catalogue's implies).
+            notice_expense_sent: ["expenses.approve"],
+            notice_dayoff_requested: ["dayoff.approve"],
+            notice_task_request_new: ["task_requests.approve"],
+            notice_salary_advance_requested: ["salary_advances.approve"],
+            notice_request_new: ["requests.review"],
+            notice_more_time_asked: ["tasks.extend", "obligations.extend"],
+            notice_att_phone_requested: ["attendance.approve_devices"],
+            notice_face_review: ["attendance.approve_face"],
+            notice_acting_held: ["employees.assign_role"],
+        }
+        const decided = Object.entries(DEVICE_RULES).filter(([, rule]) => typeof rule === "object" && "kind" in rule && rule.kind === "DECISIONS").map(([key]) => key)
+        expect(Object.keys(told).sort()).toEqual(decided.sort())
+        for (const permission of Object.values(told).flat()) {
+            expect(deviceKindsFor({ ...all, can: p => p === permission }), permission).toContain("DECISIONS")
+        }
     })
 })
 
