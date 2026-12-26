@@ -1,8 +1,7 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
-import { encodeGrants } from "./permissions/grants"
-import { withGrants } from "./permissions/test-actors"
+import { changedRole, withGrants } from "./permissions/test-actors"
 
 /**
  * Ratings on Home (LATER_CHANGES_PLAN.md §7.6; DESIGN.md §5.5): whoever may
@@ -15,30 +14,35 @@ const state = vi.hoisted(() => ({
     session: null as unknown,
     waiting: { tasks: 3, obligations: 1 },
     month: { year: 2026, month: 11, points: 0, count: 0, recent: [] as unknown[] },
+    picked: "",
     asked: [] as string[],
 }))
 
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("next/headers", () => ({
-    cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : undefined) }),
+    cookies: async () => ({ get: (name: string) => (name === "NEXT_LOCALE" ? { value: "en" } : name === "scopedCompanyId" && state.picked ? { value: state.picked } : undefined) }),
     headers: async () => ({ get: () => null }),
 }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => false } }))
 vi.mock("@/lib/services/rating.service", () => ({
     RatingService: {
         waitingFor: async () => { state.asked.push("waitingFor"); return state.waiting },
         monthFor: async () => { state.asked.push("monthFor"); return state.month },
     },
 }))
+vi.mock("@/lib/services/attendance-today.service", () => ({ attendanceToday: async () => ({ own: null, team: null }) }))
+vi.mock("@/lib/requests/feed", () => ({ decidesRequests: () => false, waitingForReview: async () => 0 }))
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         $queryRaw: async () => [{ soon: 0, expired: 0 }],
-        task: { groupBy: async () => [], findMany: async () => [] },
+        task: { groupBy: async () => [], findMany: async () => [], count: async () => 0 },
+        taskRequest: { count: async () => 0 }, expense: { count: async () => 0 }, clientExpense: { count: async () => 0 },
+        clientFeeSchedule: { count: async () => 0 }, faceReview: { count: async () => 0 },
         salaryRecord: { aggregate: async () => ({ _sum: { bonusDays: 0, deductions: 0 } }), findUnique: async () => null },
-        dayOffRequest: { count: async () => 0, findFirst: async () => null },
-        profileUpdateRequest: { count: async () => 0 },
+        dayOffRequest: { findFirst: async () => null },
         obligation: { findMany: async () => [], count: async () => 0 },
         user: { findUnique: async () => ({ dayOffCredit: 15, baseDayOffCredit: 21 }) },
         // The company a Super Admin looks at, by its name.
@@ -89,7 +93,7 @@ describe("waiting for your rating", () => {
     })
 
     it("is there on someone's own dashboard too, for whoever may rate without the overview (review on PR 457)", async () => {
-        const rater = (grants: Record<string, string>) => ({ user: { id: "e9", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants(grants as any) } })
+        const rater = (grants: Record<string, string>) => ({ user: { id: "e9", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: changedRole("EMPLOYEE", { "dashboard.decisions": "TEAM", ...grants }) } })
         const obligationsOnly = await home(rater({ "obligations.view": "TEAM", "obligations.rate": "TEAM", "dayoff.request": "OWN" }))
         expect(obligationsOnly).not.toContain(en.admin_overview)
         expect(obligationsOnly).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING"))
@@ -112,6 +116,21 @@ describe("waiting for your rating", () => {
     })
 })
 
+describe("the Super Admin's Home", () => {
+    it("is a company's overview once it's picked in the top bar (LATER_CHANGES_PLAN.md §7.74)", async () => {
+        state.picked = "c1"
+        try {
+            const html = await home(superAdmin)
+            expect(html).toContain(en.admin_overview)
+            expect(html).toContain(section(en.home_task_status))
+            // They've no work, leave or pay of their own.
+            for (const words of [en.home_my_week, en.credit_overview, en.home_my_pay_month]) expect(html).not.toContain(words)
+        } finally {
+            state.picked = ""
+        }
+    })
+})
+
 describe("this month's ratings", () => {
     const recent = [
         { points: 8, createdAt: new Date("2026-11-25T10:00:00Z"), title: "Fix the gate", taskId: "t1", obligationId: null },
@@ -120,7 +139,7 @@ describe("this month's ratings", () => {
 
     it("shows the month's points, from how many, and the last few, each opening its work", async () => {
         state.month = { year: 2026, month: 11, points: 14, count: 2, recent }
-        for (const session of [at("EMPLOYEE"), at("ADMIN")]) {
+        for (const session of [at("EMPLOYEE"), at("TEAM_LEADER")]) {
             const html = (await home(session)).replace(/&#x27;/g, "'")
             expect(html).toContain(section(en.rating_month_title))
             expect(html).toContain("November 2026")
@@ -129,6 +148,12 @@ describe("this month's ratings", () => {
             expect(html).toContain('href="/dashboard/obligations/o1"')
             expect(html).toContain("+8 points")
         }
+    })
+
+    it("isn't on an Admin's unless their Home is given it (the owner, 24 December), nor read", async () => {
+        state.month = { year: 2026, month: 11, points: 14, count: 2, recent }
+        expect(await home(at("ADMIN"))).not.toContain(section(en.rating_month_title))
+        expect(state.asked).not.toContain("monthFor")
     })
 
     it("isn't there for someone not rated this month, nor read for the Super Admin", async () => {

@@ -10,4 +10,5 @@ export const GET = withStandardHandler(async (_req, { user, portalPreview }, _bo
     const file = viewer.companyId ? storedPath([viewer.companyId, "logos", name]) : null
     if (!file) return new NextResponse(null, { status: 404 })
     return sendStoredFile(file.path, undefined, { keep: true })
-}, { clientArea: true, portalPreviewRead: true })
+    // The page where a company asks its clients for two-factor shows the logo before they have it.
+}, { clientArea: true, portalPreviewRead: true, allowClientMfaSetup: true })

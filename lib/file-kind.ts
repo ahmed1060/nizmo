@@ -64,8 +64,8 @@ export function fileOpens(href: string, kind: FileKind): 'window' | 'download' |
     return kind === 'photo' || kind === 'pdf' ? 'window' : 'download'
 }
 
-/** What a download is named: with the extension its stored file has, where its name is words such as Receipt. */
-export function downloadName(name: string, href: string): string {
+/** What a download is named: with the extension its stored file has, where its name is words such as Receipt; or a PDF's, where only what sends it knows it's one. */
+export function downloadName(name: string, href: string, kind?: FileKind): string {
     if (kindIn(name)) return name
-    return name + (/\.[a-z0-9]+$/i.exec(href.split(/[?#]/)[0])?.[0] ?? '')
+    return name + (/\.[a-z0-9]+$/i.exec(href.split(/[?#]/)[0])?.[0] ?? (kind === 'pdf' ? '.pdf' : ''))
 }

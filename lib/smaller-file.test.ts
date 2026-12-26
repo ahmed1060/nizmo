@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { cameraPhoto } from "./camera-photo"
-import { drawnSize, moves, pickMaxBytes, pickMaxText, smallerFile, worthIt } from "./smaller-file"
+import { drawnSize, fileToSend, moves, pickMaxBytes, pickMaxText, smallerFile, worthIt } from "./smaller-file"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -77,6 +77,24 @@ describe("a photo to upload", () => {
     })
 })
 
+describe("one that still can't go", () => {
+    const words = (key: string) => (en as Record<string, string>)[key]
+    const arabic = (key: string) => (ar as Record<string, string>)[key]
+
+    it("is refused in words where it couldn't be made smaller", async () => {
+        vi.stubGlobal("createImageBitmap", async () => { throw new Error("unreadable") })
+        await expect(fileToSend(file("gate.jpg", 6 * MB), words, "en")).rejects.toThrow("gate couldn't be made smaller, and it's larger than 4 MB. Choose a smaller photo.")
+        // Small enough as it is, it goes.
+        const small = file("gate.jpg", 2 * MB)
+        expect(await fileToSend(small, words, "en")).toBe(small)
+    })
+
+    it("is refused by its kind's own limit where it was never to be made smaller", async () => {
+        await expect(fileToSend(file("scan.pdf", 6 * MB), words, "en")).rejects.toThrow("scan is larger than 4 MB.")
+        await expect(fileToSend(file("gate.jpg", 16 * MB), arabic, "ar")).rejects.toThrow("حجم gate أكبر من ١٥ ميجابايت.")
+    })
+})
+
 describe("what decides it", () => {
     it("never draws a photo larger than it was", () => {
         expect(drawnSize(1200, 900, 2400)).toEqual({ width: 1200, height: 900 })
@@ -117,8 +135,11 @@ describe("every place that uploads", () => {
             const src = readFileSync(place, "utf8")
             const sent = src.match(/\.append\('file', .*/g) ?? []
             expect(sent.length, place).toBeGreaterThan(0)
-            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await smallerFile\(.+\)|sent)\)$/)
-            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toContain("const sent = await smallerFile(file)")
+            for (const line of sent) expect(line, place).toMatch(/\.append\('file', (?:await (?:smallerFile|fileToSend)\(.+\)|sent)\)$/)
+            if (sent.some(line => line.endsWith("'file', sent)"))) expect(src, place).toMatch(/const sent = await \(?(?:smallerFile|fileToSend|isEmergency \? smallerFile\(file\) : fileToSend)\(/)
+            // One still too large to go is said in words: here, or by the page that calls lib/profile-photo.ts.
+            const says = place.endsWith("profile-photo.ts") ? readFileSync("components/profile/ProfilePhoto.tsx", "utf8") : src
+            expect(says, place).toMatch(/(?:fileToSend|sendProblem)\(/)
         }
     })
 })

@@ -1068,57 +1068,6 @@ export class UserService {
         return updated
     }
 
-    static async resetPoints(userId: string, session: any) {
-        const requesterRole = session.user.role
-        if (!can(session.user, "requests.reset_points")) {
-            throw new Error("FORBIDDEN")
-        }
-
-        const existingUser = await prisma.user.findUnique({ where: { id: userId }, select: { totalDifficultyPoints: true } })
-        if (!existingUser) throw new Error("USER_NOT_FOUND")
-
-        const updated = await prisma.user.update({
-            where: { id: userId },
-            data: { totalDifficultyPoints: 0 },
-            select: { id: true, totalDifficultyPoints: true }
-        })
-
-        // Audit Log (Centralized)
-        const { AuditLogService } = await import("./audit-log.service")
-        await AuditLogService.log('RESET_USER_POINTS', 'USER', userId, {
-            userId: requesterRole !== 'SUPER_ADMIN' ? session.user.id : null,
-            superAdminId: requesterRole === 'SUPER_ADMIN' ? session.user.id : null,
-            details: { points: { old: existingUser.totalDifficultyPoints, new: 0 } }
-        })
-
-        return updated
-    }
-
-    static async resetAllPoints(companyId: string, session: any) {
-        if (session.user.role !== 'SUPER_ADMIN') throw new Error("FORBIDDEN")
-        await assertRecentStepUp(session)
-
-        const { AuditLogService } = await import("./audit-log.service")
-        return prisma.$transaction(async tx => {
-            // All of them held, those with none too, so points given meanwhile are kept below or come after.
-            const had = await tx.$queryRaw<{ userId: string; points: number }[]>`SELECT id AS "userId", "totalDifficultyPoints" AS points FROM "User" WHERE "companyId" = ${companyId} AND status <> 'DELETED' ORDER BY id FOR NO KEY UPDATE`
-            const result = await tx.user.updateMany({
-                where: { companyId, status: { not: 'DELETED' } },
-                data: { totalDifficultyPoints: 0 }
-            })
-
-            // Whose points they were, which nothing else keeps.
-            await AuditLogService.log('RESET_ALL_POINTS', 'COMPANY', companyId, {
-                tx,
-                superAdminId: session.user.id,
-                ...changesOf({ points: had.filter(one => one.points !== 0).map(({ userId, points }) => ({ userId, points })) }, null),
-                details: { count: result.count }
-            })
-
-            return result
-        })
-    }
-
     static async getDayOffHistory(userId: string) {
         const user = await prisma.user.findUnique({
             where: { id: userId },

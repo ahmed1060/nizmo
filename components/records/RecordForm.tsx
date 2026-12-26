@@ -15,7 +15,7 @@ import type { RecordItem, SectionItem } from './types'
 import { useClients } from './useClients'
 import { discardUploads as discard } from './discard-uploads'
 import { shownFileName } from '@/lib/file-kind'
-import { pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
+import { fileToSend, pickMaxBytes, pickMaxText } from '@/lib/smaller-file'
 
 const NEW_SECTION = '__new__'
 const KINDS = RECORD_FILE_ACCEPT.split(',')
@@ -136,7 +136,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
 
     const upload = async (file: File): Promise<RecordFile> => {
         const form = new FormData()
-        const sent = await smallerFile(file)
+        const sent = await fileToSend(file, t, locale)
         form.append('file', sent)
         form.append('folder', RECORD_FILES_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form })

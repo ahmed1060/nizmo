@@ -25,8 +25,8 @@ describe("the migration", () => {
 
     it("writes only permissions the catalogue has, in place of exactly those retired since (PR 386)", () => {
         for (const [, part] of pairs) expect(isPermission(part), part).toBe(true)
-        // Retired by removing their feature, not by a split (LATER_CHANGES_PLAN.md §7.59): no part replaces them.
-        const removed = ["employees.request_role", "employees.review_access"]
+        // Retired by removing their feature, not by a split (LATER_CHANGES_PLAN.md §7.59, §7.72): no part replaces them.
+        const removed = ["employees.request_role", "employees.review_access", "requests.reset_points"]
         expect([...new Set(pairs.map(([old]) => old))].sort()).toEqual(Object.keys(RETIRED).filter(name => !removed.includes(name)).sort())
     })
 

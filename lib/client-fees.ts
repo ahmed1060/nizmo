@@ -109,4 +109,13 @@ export type ClientFeeRow = {
     mayDelete: boolean
 }
 
+/**
+ * The fees waiting for approval, as Home counts them for whoever approves
+ * them: an archived client's isn't approved until the client is back, so it's
+ * left out. Whoever can't approve has every one still pending.
+ */
+export function feesWaiting(fees: Pick<ClientFeeList, "rows" | "approves">): ClientFeeRow[] {
+    return fees.rows.filter(row => fees.approves ? row.mayApprove : row.status === "pending")
+}
+
 export type ClientFeeList = { rows: ClientFeeRow[]; approves: boolean; today: string; clients: (ClientName & { id: string })[] }

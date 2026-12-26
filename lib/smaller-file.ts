@@ -1,4 +1,5 @@
-import { fileKind } from '@/lib/file-kind'
+import { fileKind, shownFileName } from '@/lib/file-kind'
+import type { TranslationKey } from '@/lib/translations'
 
 /**
  * Photos made smaller in the browser before they're uploaded
@@ -6,7 +7,8 @@ import { fileKind } from '@/lib/file-kind'
  * some hundreds of KB with small print still readable. Every place that
  * uploads sends what `smallerFile` gives; the picker starts it as a file is
  * picked, so it's mostly done by the time the form is sent. It never stands
- * in the way of an upload: whatever goes wrong, the file goes as it is.
+ * in the way of an upload: whatever goes wrong, the file goes as it is, or,
+ * where that's more than the upload route takes, `fileToSend` says why not.
  */
 
 /** The largest file the upload route takes (app/api/upload/route.ts). */
@@ -140,4 +142,19 @@ export function smallerFile(file: File, edge: number = PHOTO_EDGE): Promise<File
     last = making
     made.set(file, making)
     return making
+}
+
+/** Why what's made of a picked file can't be uploaded, in words, or null: a photo that couldn't be made smaller, or a file larger than its kind may be. */
+export function sendProblem(picked: File, sent: File, t: (key: TranslationKey) => string, locale: string): string | null {
+    if (sent.size <= UPLOAD_MAX_BYTES) return null
+    const said = canShrink(picked) && picked.size <= PHOTO_PICK_MAX_BYTES ? t('photo_not_smaller') : t('records_file_too_large')
+    return said.replace('{name}', shownFileName(picked.name)).replace('{max}', pickMaxText(picked, locale))
+}
+
+/** `smallerFile`, for a form that shows what's thrown: refused here, since the server's own answer to one this large isn't in words. */
+export async function fileToSend(file: File, t: (key: TranslationKey) => string, locale: string): Promise<File> {
+    const sent = await smallerFile(file)
+    const problem = sendProblem(file, sent, t, locale)
+    if (problem) throw new Error(problem)
+    return sent
 }

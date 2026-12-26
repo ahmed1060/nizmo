@@ -51,7 +51,7 @@ import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
 import { nameOr, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
-import { pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
+import { fileToSend, pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -302,7 +302,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 let receiptUrl: string | null = receipt ? uploadedReceipts.current.get(receipt) ?? null : null
                 if (receipt && !receiptUrl) {
                     const formData = new FormData()
-                    formData.append('file', await smallerFile(receipt))
+                    formData.append('file', await fileToSend(receipt, t, locale))
                     formData.append('folder', RECEIPTS_FOLDER)
                     const res = await fetch('/api/upload', { method: 'POST', headers: isEmergency ? { 'X-Emergency-Save': 'true' } : undefined, body: formData }).catch(() => null)
                     const result = res?.ok ? await res.json().catch(() => null) : null
@@ -320,7 +320,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             if (pendingFiles.length > 0 && !isFormer) {
                 for (const file of pendingFiles) {
                     const cached = uploadedFiles.current.get(file)
-                    const sent = await smallerFile(file)
+                    // An emergency save leaves behind one that can't go, rather than stop for it.
+                    const sent = await (isEmergency ? smallerFile(file) : fileToSend(file, t, locale))
                     if (cached) {
                         uploadedFilesSent.push({ url: cached, name: sent.name })
                         continue
@@ -416,7 +417,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             setUploading(false)
             setLoadingType(null)
         }
-    }, [uploading, pendingFiles, task.id, note, costEntries, location, showToast, t, router, isFormer])
+    }, [uploading, pendingFiles, task.id, note, costEntries, location, showToast, t, locale, router, isFormer])
 
 
     const handleFiles = (newFiles: File[]) => {

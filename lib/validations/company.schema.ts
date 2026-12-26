@@ -46,6 +46,7 @@ export const updateCompanySchema = z.object({
     // Company Settings: whether task-location auto-verify runs at all for
     // this company's tasks. See the matching comment on the Company model.
     autoVerifyLocation: z.boolean().optional(),
+    deviceNoticesOn: z.boolean().optional(),
     // This company's names and icons for its modules, sent as whole maps
     // rather than one key at a time — the settings form holds all nine and
     // saves them together, so a partial PATCH shape would only invite the two
@@ -159,6 +160,8 @@ export const updateCompanySchema = z.object({
     taskRatingOptional: z.boolean().optional(),
     obligationRatingOptional: z.boolean().optional(),
     appraisalTopForEveryone: z.boolean().optional(),
+    // Its owners' reports (LATER_CHANGES_PLAN.md §7.73).
+    companyReportsOn: z.boolean().optional(),
     // Ask for receipts, and from what amount in EGP: 0 for every expense (LATER_CHANGES_PLAN.md §7.25).
     reimbursementMethods: z.array(z.enum(["CASH", "CUSTODY", "PAYSLIP"])).min(1).max(3)
         .refine(methods => new Set(methods).size === methods.length).optional(),

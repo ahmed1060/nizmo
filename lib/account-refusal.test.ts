@@ -42,7 +42,7 @@ describe("an account's refusal", () => {
         expect(readFileSync("lib/api-utils.ts", "utf8")).toContain("const refusal = isHeartbeat ? null : accountRefusal(session.user)")
         const page = readFileSync("app/(dashboard)/dashboard/requests/page.tsx", "utf8")
         expect(page).toContain("if (accountRefusal(viewer)) return <AccessDenied />")
-        expect(page.indexOf("accountRefusal(viewer)")).toBeLessThan(page.indexOf("requestFeed(viewer,"))
+        expect(page.indexOf("accountRefusal(viewer)")).toBeLessThan(page.indexOf("requestFeed(seen,"))
     })
 
     it("is every page's that reads the database itself, before it reads or writes anything", () => {
