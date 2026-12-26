@@ -4539,7 +4539,7 @@ export const ar = {
         company_reports_late: "متأخرة {days}",
         company_reports_late_today: "انتهى الموعد اليوم",
         company_reports_people: "عدد الأشخاص: {count}",
-        company_reports_records_soon: "تنتهي خلال ٣٠ يومًا",
+        company_reports_records_soon: "تنتهي قريبًا",
         company_reports_records_expired: "منتهية بالفعل",
         company_reports_record_in: "{client}، {section}: بعد {days}",
         company_reports_record_today: "{client}، {section}: اليوم",

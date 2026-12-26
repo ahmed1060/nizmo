@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
     session: null as unknown,
     readers: ["o1"] as string[],
     queues: [] as unknown[],
+    records: { soon: 5, expired: 59 },
     overdue: { tasks: null, obligations: null } as { tasks: unknown; obligations: unknown },
     top: null as unknown,
     asked: [] as { of: string; args: unknown[] }[],
@@ -36,9 +37,9 @@ vi.mock("@/lib/services/decisions.service", () => ({ waitingInDetail: async () =
 vi.mock("@/lib/services/overdue.service", () => ({ overdueFor: async () => state.overdue, overduePeople: asks("people", () => 4) }))
 vi.mock("@/lib/services/record.service", () => ({
     RecordService: {
-        list: asks("records", (_session, { expiry }) => ({
-            today: "2026-12-27", total: expiry === "soon" ? 5 : 59,
-            data: [{ expiryDate: expiry === "soon" ? "2027-01-01" : "2026-12-07", client: { id: "cl1", name: "Hope Co", nameAr: "شركة الأمل" }, section: { id: "s1", title: "Licences" }, content: "Licence no. 123" }],
+        expiryAlertCounts: asks("records.counts", () => state.records),
+        list: asks("records", (_session, { expiryAlert }) => ({
+            data: [{ daysToExpiry: expiryAlert === "alert-soon" ? 5 : -20, client: { id: "cl1", name: "Hope Co", nameAr: "شركة الأمل" }, section: { id: "s1", title: "Licences" }, content: "Licence no. 123" }],
         })),
     },
 }))
@@ -56,6 +57,7 @@ beforeEach(() => {
     state.readers = ["o1"]
     state.asked = []
     state.locale = "en"
+    state.records = { soon: 5, expired: 59 }
     state.queues = [
         { key: "taskReviews", count: 4, href: "/dashboard/tasks?status=PENDING_CONFIRMATION", oldest: new Date("2026-12-21T23:30:00Z") },
         { key: "requests", count: 4, href: "/dashboard/requests?tab=review&show=waiting", oldest: "2026-12-23", kinds: [{ kind: "dayOff", count: 2 }, { kind: "permission", count: 1 }, { kind: "mission", count: 1 }] },
@@ -89,13 +91,22 @@ describe("what the week's report says", () => {
         expect(sent).not.toContain("teamLeaderId")
     })
 
-    it("has the records as the Records page's filters find them, the nearest three by client and section", async () => {
+    it("has Home's own two numbers of records, each opening what it counted, with the nearest three and the longest expired", async () => {
         const { records } = await weekReport(owner, NOW)
         expect(records).toEqual({
-            soon: { count: 5, href: "/dashboard/records?expiry=soon", next: [{ client: { name: "Hope Co", nameAr: "شركة الأمل" }, section: "Licences", days: 5 }] },
-            expired: { count: 59, href: "/dashboard/records?expiry=expired", oldestDays: 20 },
+            soon: { count: 5, href: "/dashboard/records?expiry=alert-soon", next: [{ client: { name: "Hope Co", nameAr: "شركة الأمل" }, section: "Licences", days: 5 }] },
+            expired: { count: 59, href: "/dashboard/records?expiry=alert-expired", oldestDays: 20 },
         })
-        expect(state.asked.filter(a => a.of === "records").map(a => a.args[1])).toEqual([{ expiry: "soon", page: 1, limit: 3 }, { expiry: "expired", page: 1, limit: 1 }])
+        // The expired list starts with the last to expire, so the longest ago is the 59th.
+        expect(state.asked.filter(a => a.of === "records").map(a => a.args[1])).toEqual([{ expiryAlert: "alert-soon", page: 1, limit: 3 }, { expiryAlert: "alert-expired", page: 59, limit: 1 }])
+    })
+
+    it("reads no record where none is counted", async () => {
+        state.records = { soon: 0, expired: 0 }
+        expect((await weekReport(owner, NOW)).records).toEqual({
+            soon: { count: 0, href: "/dashboard/records?expiry=alert-soon", next: [] }, expired: { count: 0, href: "/dashboard/records?expiry=alert-expired", oldestDays: null },
+        })
+        expect(state.asked.some(a => a.of === "records")).toBe(false)
     })
 
     it("ranks last week's from 2 rated works, each opening on that week", async () => {
@@ -142,7 +153,7 @@ describe("the dialog", () => {
 
     it("says each number with a little under it, linking to its list", async () => {
         const html = await draw(await weekReport(owner, NOW))
-        for (const href of ["/dashboard/tasks?status=PENDING_CONFIRMATION", "/dashboard/requests?tab=review&amp;show=waiting", "/dashboard/tasks?status=OVERDUE", "/dashboard/records?expiry=soon", "/dashboard/records?expiry=expired"]) {
+        for (const href of ["/dashboard/tasks?status=PENDING_CONFIRMATION", "/dashboard/requests?tab=review&amp;show=waiting", "/dashboard/tasks?status=OVERDUE", "/dashboard/records?expiry=alert-soon", "/dashboard/records?expiry=alert-expired"]) {
             expect(html).toContain(`href="${href}"`)
         }
         const said = words(html)

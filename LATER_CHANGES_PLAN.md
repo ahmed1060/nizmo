@@ -5634,7 +5634,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   before its week started, so a holiday leaves no day out.
 - **The weekly one:** what waits for the owner's own decision (reviews,
   approvals, requests, expenses, fees, face photos, ratings), what's overdue,
-  client records expired or expiring within 30 days, and last week's top
+  client records expired or within their own reminder days, as Home counts
+  them (the owner, 26 December; 30 days until then), and last week's top
   three, from 2 rated works. Numbers with no names but the top three's, each
   linking to its page already filtered. Not in it: approving the month's
   payroll, approved task requests, client statements, attendance differences.
@@ -5715,8 +5716,9 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   company's own.
 - **Overdue work names nobody:** how many, how late the oldest is, and how many
   people it's with.
-- **Client records** are the Records page's 30 days, not each record's own
-  reminder as on Home, so the two numbers can differ.
+- **Client records** are Home's two numbers: active clients' records within
+  each one's own reminder days, and those expired. Each opens the Records
+  filter Home's opens. The Records page's four filters stay as they are.
 - **The top three** need 2 rated works in the week, an owner not among them. The
   part isn't there with nobody rated enough, or the company's appraisal off.
 - **The company's switch** is a card on its settings' General tab, kept in the
@@ -7335,3 +7337,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   not what they only see. PR 2 (#608) is next.
 - **2026-12-26:** §7.74's PR 2 (#608) merged, on the owner's word, with the three
   problems Codex found fixed. §7.73's PR 3 (#610) is next, with no migration.
+- **2026-12-26:** The company reports count client records as Home does (§7.73),
+  each by its own reminder days and not 30 for all, so the two always agree.

@@ -4563,7 +4563,7 @@ export const en = {
         company_reports_late: "{days} late",
         company_reports_late_today: "deadline passed today",
         company_reports_people: "People: {count}",
-        company_reports_records_soon: "Expiring within 30 days",
+        company_reports_records_soon: "Expiring soon",
         company_reports_records_expired: "Already expired",
         company_reports_record_in: "{client}, {section}: in {days}",
         company_reports_record_today: "{client}, {section}: today",
