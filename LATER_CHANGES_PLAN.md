@@ -5617,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 merged on 26 December, #610 built)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604 and #610 merged on 26 December, #614 built)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5663,8 +5663,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 |---|---|---|---|
 | 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
-| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Built, #610 |
-| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
+| 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Built, #614 |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
 
@@ -5734,7 +5734,35 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   audit log, where the Super Admin can roll it back (§7.66). It's off until
   someone who may change that tab turns it on.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605, #608 and #613 merged on 26 December, #615 built)
+**Built (PR 4):** the week's report goes out by itself.
+
+- **The job** (`/api/cron/company-reports`, daily at 05:00 UTC, in System
+  health as Company reports; `company-report-send.service.ts`): for each
+  company with the reports on, on the day one is due, it puts out each reader's
+  copy and emails it. Not for a company that's banned or out of its
+  subscription, nor while Nizmo is under maintenance, nor from a preview. A
+  trial and the days of grace count as in.
+- **The email** (`lib/company-report-email.ts`), in the language its reader's
+  account keeps: how many of each, each a link to its list, and last week's top
+  three. No amounts, no client's or record's name, and nobody late is named.
+  Its numbers are the dialog's, so client records are Home's too. What the
+  reader's role shows on Home (§7.74) doesn't change it.
+  With nothing to do it says so in a line, so it's known to be working. It's
+  worked out from the reader's own role, as their session would be.
+- **Only to a verified address.** Without one, or with the email off, the
+  report is still behind the button, with its dot.
+- **An email that didn't go:** one the mail server refused, or never got, is
+  sent on the second chance. One that may have been delivered isn't sent
+  again. Either way the others go, and System health says the job failed.
+- **One's own switch** is a card on their profile, there only for whoever the
+  reports go to. It stops the email alone, and writes no audit entry, as
+  one's own language doesn't.
+- **The red dot** on Home's button is there from when the report goes out
+  until that person opens it, on every device of theirs. An owner's doesn't
+  change another's.
+- **Before it's turned on for both companies:** one company for a week first.
+
+### 7.74 Home in one order, picked for each role from its permissions (Done, #605, #608, #613 and #615 merged on 26 December)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5766,7 +5794,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Done, #605 (26 December) |
 | 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Done, #608 (26 December) |
 | 3 | One's own punch today, and attendance today | None | Done, #613 (26 December) |
-| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Built, #615, its migration not run |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Done, #615 (26 December) |
 
 **Built (PR 1):**
 
@@ -7370,6 +7398,9 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
   on Home, and the company's switch for it. No migration of its own; it's on
   top of #604's.
+- **2026-12-24:** §7.73's PR 4 built (#614): the week's report by email, each
+  person's switch for it, the daily job and the red dot. No migration of its
+  own.
 - **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
   attendance today, on Home. No migration.
 - **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
@@ -7408,3 +7439,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   migration. §7.74's PR 3 (#613) is next, with none.
 - **2026-12-26:** §7.74's PR 3 (#613) merged, on the owner's word, with no
   migration. Its PR 4 (#615), the last, is next, with one.
+- **2026-12-26:** §7.74's PR 4 (#615) merged with its migration, on the owner's
+  word, so §7.74 is done. §7.73's PR 4 (#614) is next, with none.

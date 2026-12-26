@@ -49,6 +49,8 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["lib/profile-access.ts", "addOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role === 'ADMIN',", ADMIN_ROLE],
     // The company reports go to its owners, or its Admins while it has none, and nobody else is asked about (LATER_CHANGES_PLAN.md §7.73).
     ["lib/services/company-report.service.ts", 'if (user.role !== "ADMIN" || !user.id || !user.companyId) return false', ADMIN_ROLE],
+    // Nobody but an Admin is ever sent one, so nobody else is asked about the switch for its email.
+    ["lib/profile-access.ts", "companyReports: own && person.role === 'ADMIN',", ADMIN_ROLE],
     // The Owners list's Remove from owners, as a profile's (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
     ["app/(dashboard)/dashboard/owners/page.tsx", "const canRemove = (e: Owner) => !own(e) && can('employees.set_owner') && (isSuperAdmin || userRole === 'ADMIN')", ADMIN_ROLE],
     ["app/(dashboard)/dashboard/owners/page.tsx", "const actsOnOwners = isSuperAdmin || can('employees.edit') || (can('employees.set_owner') && userRole === 'ADMIN')", ADMIN_ROLE],

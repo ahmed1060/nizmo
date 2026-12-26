@@ -23,6 +23,7 @@ import { RoleFields } from '@/components/profile/RoleFields'
 import { WhatsAppCard } from '@/components/profile/WhatsAppCard'
 import PersonDeductionsCard from '@/components/profile/PersonDeductionsCard'
 import SalaryAdvancesCard from '@/components/profile/SalaryAdvancesCard'
+import CompanyReportsEmailCard from '@/components/profile/CompanyReportsEmailCard'
 import { EndContractDialog } from './profile/EndContractDialog'
 import { ContractStartDialog } from './profile/ContractStartDialog'
 import { OwnerDialog } from './profile/OwnerDialog'
@@ -835,6 +836,8 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             {/* Their WhatsApp number, for their clients, saved on its own
                 (CLIENT_PORTAL_PLAN.md §7, PR 340). */}
             {access.whatsapp && <WhatsAppCard userId={userId} saved={whatsappNumber} clients={accountantFor} />}
+            {/* Whether their company's reports are emailed to them (LATER_CHANGES_PLAN.md §7.73, PR 4). */}
+            {access.companyReports && <CompanyReportsEmailCard />}
 
             {/* Where their team goes, asked before a change that takes a
                 leader from it; open until the save with the answer settles. */}

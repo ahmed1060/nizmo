@@ -9,7 +9,8 @@ import { PayrollPeriodService } from "./payroll-period.service"
 /**
  * Company reports, the base (LATER_CHANGES_PLAN.md §7.73, PR 2): which are due
  * for a company, who gets them, and each person's copy: that it went out, and
- * whether they've opened it. What a report says, and sending it, come after.
+ * whether they've opened it. What a report says is in
+ * company-report-week.service.ts, and sending it in company-report-send.service.ts.
  */
 
 /** How long a copy is kept: it says only who was sent which report, and when. */
@@ -53,6 +54,24 @@ export class CompanyReportService {
         // The Super Admin gets no company's, and nobody but an Admin is ever one.
         if (user.role !== "ADMIN" || !user.id || !user.companyId) return false
         return (await this.readers(user.companyId)).includes(user.id)
+    }
+
+    /** Whether this person's reports are emailed to them. */
+    static async emails(userId: string): Promise<boolean> {
+        return (await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { companyReportEmails: true } })).companyReportEmails
+    }
+
+    /** One's own switch for that, which leaves the button on Home as it is. */
+    static async setEmails(userId: string, on: boolean): Promise<void> {
+        await prisma.user.update({ where: { id: userId }, data: { companyReportEmails: on } })
+    }
+
+    /** This person's copy of a report, or null before it's put out to them. */
+    static async copyOf(companyId: string, userId: string, kind: ReportKind, periodStart: string) {
+        return prisma.companyReportCopy.findUnique({
+            where: { companyId_userId_kind_periodStart: { companyId, userId, kind, periodStart: dateOnly(periodStart) } },
+            select: { id: true, emailClaimedAt: true },
+        })
     }
 
     /** Puts a report out to these people, once each: a second run adds nothing. */

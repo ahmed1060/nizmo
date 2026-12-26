@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
     attendance: { own: null, team: null } as { own: unknown; team: unknown },
     late: [] as unknown[],
     getsReports: false,
+    newReports: [] as string[],
     mine: { late: [] as unknown[], week: [] as unknown[] },
 }))
 
@@ -41,7 +42,7 @@ vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en"
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
 // Who the company reports go to is their own (lib/company-reports.test.ts).
-vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => state.getsReports } }))
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => state.getsReports, unopened: async () => state.newReports } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
     decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
@@ -125,6 +126,7 @@ beforeEach(() => {
     state.attendance = { own: null, team: null }
     state.late = []
     state.getsReports = false
+    state.newReports = []
     state.mine = { late: [], week: [] }
 })
 
@@ -146,6 +148,16 @@ describe("the company reports' button (§7.73)", () => {
             const header = (await home(session)).match(/<header[^]*?<\/header>/)![0]
             expect(header).toMatch(new RegExp(`${esc(en.company_reports)}</button></div></header>$`))
         }
+    })
+
+    it("has a red dot, said to a screen reader too, while the week's isn't opened", async () => {
+        state.getsReports = true
+        expect(await home(at("ADMIN"))).not.toContain("ui-reports-new")
+        // The month's isn't here yet.
+        state.newReports = ["MONTHLY"]
+        expect(await home(at("ADMIN"))).not.toContain("ui-reports-new")
+        state.newReports = ["WEEKLY"]
+        expect(await home(at("ADMIN"))).toContain(`${en.company_reports}<span class="ui-reports-new"><span class="ui-visually-hidden">${en.company_reports_new}</span></span></button>`)
     })
 
     it("is there whatever sections their role's Home has (§7.74)", async () => {
