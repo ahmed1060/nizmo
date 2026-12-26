@@ -7,6 +7,9 @@ import { CLIENT_EXPENSES, EXPENSES } from "./rollback-expenses"
 import type { AnyKind, Db, Entry } from "./rollback-kind"
 import { ADJUSTMENTS, CHARGES, STATEMENTS } from "./rollback-money"
 import { PAYMENTS } from "./rollback-payments"
+import { DEBTS, LEAVES, SALARY_ADVANCES } from "./rollback-requests"
+import { COMPANIES, SALARIES } from "./rollback-settings"
+import { TRANSFERS } from "./rollback-transfer"
 import { OBLIGATIONS, TASKS } from "./rollback-work"
 
 /**
@@ -21,7 +24,10 @@ import { OBLIGATIONS, TASKS } from "./rollback-work"
 
 type Session = { user: CodeAsker & { role?: string | null; name?: string | null } }
 
-export const ROLLBACK_KINDS: readonly AnyKind[] = [EXPENSES, CLIENT_EXPENSES, CHARGES, STATEMENTS, TASKS, OBLIGATIONS, ADJUSTMENTS, PUNCHES, IMPORTS, PAYMENTS, CUSTODY, MOVED, ACCOUNTS]
+export const ROLLBACK_KINDS: readonly AnyKind[] = [
+    EXPENSES, CLIENT_EXPENSES, CHARGES, STATEMENTS, TASKS, OBLIGATIONS, ADJUSTMENTS, PUNCHES, IMPORTS, PAYMENTS, CUSTODY, MOVED, ACCOUNTS,
+    LEAVES, SALARY_ADVANCES, DEBTS, TRANSFERS, SALARIES, COMPANIES,
+]
 
 /** How an entry is rolled back, or null for one that isn't. */
 const kindOf = (entry: Entry): AnyKind | null =>

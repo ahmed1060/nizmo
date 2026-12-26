@@ -53,4 +53,15 @@ export async function latestOf(db: Db, entityIds: string[], actions: string[], i
     return new Map(all.filter(is).map(e => [e.entityId, e.id]))
 }
 
+/** The same, leaving out those rolled back since: the one before stands again. */
+export async function standingLatest(db: Db, entityIds: string[], actions: RollbackAction[], is: (entry: Entry) => boolean = () => true): Promise<Map<string, string>> {
+    if (entityIds.length === 0) return new Map()
+    const all = await db.auditLog.findMany({
+        where: { entityId: { in: entityIds }, action: { in: actions } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, entityId: true, details: true },
+    })
+    const undone = new Set((await db.auditLog.findMany({ where: { rollbackOfId: { in: all.map(e => e.id) } }, select: { rollbackOfId: true } })).map(e => e.rollbackOfId))
+    return new Map(all.filter(e => !undone.has(e.id) && is(e)).map(e => [e.entityId, e.id]))
+}
+
 export const dayOf = (at: Date) => at.toISOString().slice(0, 10)

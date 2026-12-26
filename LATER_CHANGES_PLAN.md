@@ -5166,8 +5166,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 6 | Lines for the rest, and the test | None | Done, #596 (23 December) |
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
-| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Built, #599 |
-| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None expected | Not started |
+| 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Done, #599 (26 December) |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Built, #600 |
 
 **PR 4, as built:**
 
@@ -5341,6 +5341,44 @@ task cost's payment is its own record and goes with it.
   account acts has one while the company has custody turned off.
 - **Who's told:** whoever was paid. Custody's own acts tell nobody, as
   recording them doesn't.
+
+No permission and no migration.
+
+**PR 10, as built.** What's left of the plan. An act before one rolled back
+can be rolled back in turn, but for a salary's.
+
+| Act | What rolling it back does | Closed once |
+|---|---|---|
+| Leave approved | Waits for a decision again, its days back on the balance or the salary, and attendance worked out again | Its month is paid, a final settlement reached it, their balance was renewed for a new year since, or they've left |
+| Leave rejected | Waits for a decision again | They've other leave or a mission on its days, or they've left |
+| Leave's days re-evaluated | The days it took before | As approved, or their balance doesn't cover the days again |
+| A salary advance approved or rejected | Waits for a decision again, as it was asked for | An installment was taken, it was changed since, they've left, or one rejected would be open beside another where the company allows one at a time |
+| A salary advance settled early | The installments left are taken by payroll again | Payroll took it, a final settlement did, they've left, or it would be open beside another where the company allows one at a time |
+| Its next installment moved | Back in the month it was due in | It was taken |
+| A debt written off | Owed again, for what was left, with why it arose | It's no longer written off |
+| A task transferred | Back with whoever had it, off whoever it went to, custody passed on with it back too | Whoever it went to has worked on it or handed in, the people on it changed, custody passed on with it from several people or to someone already on it, or isn't all that's held for the task now, or someone it goes back to can't be given tasks now |
+| A salary changed | What held before, from the same month, with what was set for later months kept | Its month is paid, it was changed again, or they've left |
+| A company's settings changed | All of that change together | Any of them was changed since, or together with what was changed since they'd break a rule saving them asks for |
+
+- **Cash isn't collected by Nizmo:** a salary advance paid out is for the
+  company to collect, and what was received to settle one early is for it to
+  return. The dialog says so.
+- **A transfer's extension stays,** as its new date may have been told to
+  others. Custody comes back to be confirmed, as any passed on is; what was
+  given for the task since stays with whoever it was given to.
+- **A salary's history keeps both.** The change stays, with the rollback
+  recorded after it.
+- **Writing off a debt** now keeps in the audit log why the debt arose, which
+  writing it off replaces.
+- **No button** on a profile edit that changed anything besides the salary; on
+  settings that move days between months (the time zone, the day payroll
+  closes), that change what's there as they're switched (custody, ratings),
+  or that guard accounts, nor on a name or a logo; on hours off, missions,
+  missing punches and overtime decided; on payroll deductions, whose entry
+  keeps only their descriptions; or on a request withdrawn by whoever asked.
+- **Who's told:** whoever the leave or the salary advance is for, and
+  everyone the task goes back to or leaves. A salary, a debt and settings
+  tell nobody, as changing them doesn't.
 
 No permission and no migration.
 
@@ -7013,5 +7051,13 @@ No migration: the decision's column was there.
   on top of #598: Roll back on an expense or a task's cost paid, custody given,
   returned, corrected, settled or moved, and a cash account added to or
   adjusted. No migration.
+- **2026-12-23:** §7.66's PR 10 built (#600), its last, on top of #599: Roll
+  back on leave decided or re-evaluated, a salary advance decided or changed,
+  a debt written off, a task transferred, and a salary or a company's
+  settings changed. No migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
+- **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
+  found fixed: a payment from custody isn't rolled back while custody is off,
+  and a rated task's waits for its rating to be rolled back first. #600 is
+  next, the plan's last.
