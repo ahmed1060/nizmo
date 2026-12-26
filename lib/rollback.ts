@@ -4,30 +4,66 @@
  */
 
 /** The acts that can be rolled back. Any other has no button. */
-export const ROLLBACK_ACTIONS = ["APPROVE_EXPENSE", "REJECT_EXPENSE", "APPROVE_CLIENT_EXPENSE"] as const
+export const ROLLBACK_ACTIONS = [
+    "APPROVE_EXPENSE", "REJECT_EXPENSE", "APPROVE_CLIENT_EXPENSE",
+    "COLLECT_CHARGES", "COLLECT_CLIENT_EXPENSE", "ISSUE_CLIENT_STATEMENT", "APPROVE_CLIENT_STATEMENT",
+    "REVIEW_TASK", "RATE_TASK", "UPDATE_OBLIGATION", "RATE_OBLIGATION",
+    "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
+] as const
 export type RollbackAction = typeof ROLLBACK_ACTIONS[number]
 export const isRollbackAction = (action: string): action is RollbackAction => (ROLLBACK_ACTIONS as readonly string[]).includes(action)
 
 /**
- * Why one of those can't be, as its item stands: it's gone; it was paid back;
- * it's on a payslip or in a final settlement; it's on a statement the client
- * has; or it isn't as the act left it.
+ * Why one of those can't be, as its item stands. Any item: it's gone, or it
+ * isn't as the act left it. An expense: it was paid back, it's on a payslip or
+ * in a final settlement, or it's on a statement the client has. A statement:
+ * it was approved since, there's a later one, or something on it was
+ * collected. A task: its costs were paid, it was rated since, or the tasks it's
+ * with are finished. A bonus, a deduction or a punch: its month is paid.
  */
-export type RollbackClosed = "GONE" | "PAID" | "PAYSLIP" | "SETTLEMENT" | "ISSUED" | "CHANGED"
+export const ROLLBACK_CLOSED = [
+    "GONE", "CHANGED", "PAID", "PAYSLIP", "SETTLEMENT", "ISSUED",
+    "STATEMENT_APPROVED", "STATEMENT_LATER", "STATEMENT_COLLECTED",
+    "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
+] as const
+export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 
 /** An entry's rollback: it can be done, it can't and why, or it was, when and by whom. */
 export type RollbackState = { state: "open" } | { state: "closed"; why: RollbackClosed } | { state: "done"; at: string; by: string | null }
 
-/** What the dialog says it's about, and the item's last change, which rolling back sends. */
+/** What will happen, by the words the dialog says it in: an act decided one of two ways has one for each. */
+export const ROLLBACK_WILL = [
+    "APPROVE_EXPENSE", "REJECT_EXPENSE", "APPROVE_CLIENT_EXPENSE",
+    "COLLECT_CHARGES", "COLLECT_CLIENT_EXPENSE", "ISSUE_CLIENT_STATEMENT", "APPROVE_CLIENT_STATEMENT",
+    "APPROVE_TASK", "REJECT_TASK", "RATE_TASK", "APPROVE_OBLIGATION", "REJECT_OBLIGATION", "RATE_OBLIGATION",
+    "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
+] as const
+export type RollbackWill = typeof ROLLBACK_WILL[number]
+
+/** What the dialog says it's about, and how the item was as it's shown, which rolling back sends. */
 export type RollbackItem = {
+    /** Its last change, or what stands for one: the same again, or it isn't the item that was shown. */
     seenAt: string
-    purpose: string
+    will: RollbackWill
+    /** What it's for, its title or its file, as a person wrote it. */
+    purpose?: string | null
     /** What it comes to: a client expense's with its fee. */
-    amount: string
-    date: string
+    amount?: string | null
+    /** A bonus or a deduction in days. */
+    days?: number | null
+    /** How many charges, or punches, it's on. */
+    charges?: number
+    punches?: number
+    /** Its day, or its first and last. */
+    date?: string | null
+    dateTo?: string | null
+    /** Its month, 'YYYY-MM'. */
+    month?: string | null
+    /** A punch's time, "08:05". */
+    time?: string | null
     /** Whose it is, or the client it's for. */
-    name: string
-    nameAr: string | null
+    name?: string | null
+    nameAr?: string | null
 }
 
 /** The longest reason. */
