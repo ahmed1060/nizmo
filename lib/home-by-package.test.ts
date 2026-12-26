@@ -40,7 +40,7 @@ vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
-    tabsFor: (v: { role?: string }) => ({ mine: true, review: v.role === "ADMIN" }),
+    decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
     waitingForReview: async () => { state.read.push("requests.waiting"); return state.requests },
 }))
 // Each read, by its table and kind, so what isn't read can be told.
@@ -204,6 +204,12 @@ describe("the overview, for whoever sees others' tasks", () => {
         expect(html).not.toContain('href="/dashboard/tasks/t3"')
         // No obligation is overdue, so there's no empty box for them.
         expect(html).not.toContain(en.home_overdue_obligations)
+    })
+
+    it("says what's overdue by the company's day, not the server's", async () => {
+        // Half past midnight on the 11th in Cairo.
+        state.late = [{ ...LATE(1)[0], deadline: new Date("2026-11-10T22:30:00Z") }]
+        expect(await home(at("ADMIN"))).toContain("11 Nov 2026")
     })
 
     it("puts what needs a decision and what's late first, then records, performance and the money", async () => {

@@ -11,19 +11,24 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         en: "The dashboard shows your own work first: what's overdue on you, then My work this week, your tasks and obligations together, nearest first. Whoever leads a team has theirs too, under the team's. Your day off credit has your latest request under it.",
         ar: "أصبحت لوحة التحكم تعرض عملك أولاً: المتأخر عليك، ثم «عملي هذا الأسبوع» وفيه مهامك والتزاماتك معًا، الأقرب موعدًا أولاً. ولمن يقود فريقًا عمله هو أيضًا بعد عمل الفريق. وتحت رصيد إجازاتك آخر طلب لك.",
     },
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         en: "The dashboard has a new order. What needs your decision comes first, now with expenses waiting for approval and every kind of employee request, then overdue tasks beside overdue obligations, each with how many there are. Client records that expired or expire soon are one small line, and so are the month's bonuses and deductions.",
         ar: "أصبحت لوحة التحكم بترتيب جديد: ما يحتاج إلى قرارك أولاً، ومعه الآن المصروفات بانتظار الاعتماد وكل أنواع طلبات الموظفين، ثم المهام المتأخرة وبجوارها الالتزامات المتأخرة مع عدد كل منها. وأصبحت سجلات العملاء المنتهية والتي تنتهي قريبًا في سطر واحد صغير، وكذلك مكافآت الشهر وخصوماته.",
     },
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         en: "Tasks and Obligations can be filtered by Overdue: past their deadline, or its extension, and not handed in yet. An obligation that has been handed in is no longer marked overdue in the list, as on its own page.",
         ar: "يمكن الآن تصفية المهام والالتزامات حسب «متأخرة»: ما تجاوز موعده النهائي أو موعد تمديده ولم يُسلَّم بعد. والالتزام الذي سُلِّم لم يعد يظهر متأخرًا في القائمة، كما في صفحته.",
+    },
+    {
+        on: "2026-12-24",
+        en: "Reset points is gone from the Employees page. To see how someone did in one month or one year, pick the period instead: nobody's points or ratings are lost.",
+        ar: "أُزيل خيار إعادة تعيين النقاط من صفحة الموظفين. ولمعرفة أداء الموظف في شهر أو عام معين، تُختار الفترة بدلاً من ذلك، دون فقدان أي نقاط أو تقييمات.",
     },
     {
         on: "2026-12-24",

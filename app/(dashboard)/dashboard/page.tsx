@@ -213,8 +213,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     // What's overdue, how many and the longest overdue, tasks beside
     // obligations (§7.74), or `mine` alone. A kind with none isn't shown; with neither, one line says so.
-    const overdueWorkOf = async (id: string | null | undefined, mine: boolean) => {
-        const { tasks: lateTasks, obligations: lateObligations } = await overdueFor(viewer, id, 3, new Date(), mine)
+    const overdueWorkOf = async (id: string | null | undefined, mine: boolean, zone: Promise<string> | null) => {
+        const [{ tasks: lateTasks, obligations: lateObligations }, timeZone] = await Promise.all([overdueFor(viewer, id, 3, new Date(), mine), zone])
         if (!lateTasks && !lateObligations) return null
         const kinds: { key: string; title: string; path: string; list: OverdueList }[] = []
         if (lateTasks?.count) kinds.push({ key: 'tasks', title: t('overdue_tasks'), path: '/dashboard/tasks', list: lateTasks })
@@ -235,7 +235,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                     href={`${path}/${item.id}`}
                                     title={item.title}
                                     tone="overdue"
-                                    end={<DueDate overdue>{day(item.due)}</DueDate>}
+                                    end={<DueDate overdue>{day(item.due, { day: 'numeric', month: 'short', year: 'numeric', timeZone: timeZone ?? undefined })}</DueDate>}
                                 />
                             ))}
                         </Rows>
@@ -426,18 +426,22 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     // One's own week and ratings, by their company's day. Both are of tasks
     // and obligations: none without either, and none of the Super Admin's.
-    const ownWork = async () => {
-        if (superAdmin || !(tasks || has('OBLIGATIONS'))) return [null, null]
-        const timeZone = await filterTimeZone(viewer.companyId)
+    const ownWork = async (zone: Promise<string> | null) => {
+        if (superAdmin || !zone) return [null, null]
+        const timeZone = await zone
         return Promise.all([weekOf(managesOthers, timeZone), ratingsMonth(timeZone)])
     }
+
+    // Every day said of tasks and obligations is the company's, so one overdue
+    // both among everyone's and among one's own has one date.
+    const zone = tasks || has('OBLIGATIONS') ? filterTimeZone(recordCompanyId) : null
 
     // Each part asks for its own permission, and what it can't show it doesn't
     // read. Together, so the page waits for the slowest alone.
     const [decisions, overdue, [week, myRatings], top, taskStats, daysOff, teamSums, ownSums] = await Promise.all([
         needsDecision(recordCompanyId),
-        overdueWorkOf(recordCompanyId, !managesOthers),
-        ownWork(),
+        overdueWorkOf(recordCompanyId, !managesOthers, zone),
+        ownWork(zone),
         topPerformers(recordCompanyId),
         tasks ? prisma.task.groupBy({ where: counted, by: ['status'], _count: true }) : [],
         ownLeave ? leaveOf() : null,

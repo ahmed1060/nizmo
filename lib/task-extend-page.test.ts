@@ -160,7 +160,7 @@ describe("Home's tasks", () => {
         expect(read("lib/services/overdue.service.ts")).toContain("and(where, overdueWork(now))")
         expect(read("lib/services/my-week.service.ts")).toContain("...countingWithin(now, end),")
         expect(read("lib/services/overdue.service.ts")).toContain("due: countingDeadline(r)")
-        expect(home).toContain("end={<DueDate overdue>{day(item.due)}</DueDate>}")
+        expect(home).toContain("end={<DueDate overdue>{day(item.due, {")
         expect(read("lib/services/my-week.service.ts")).toContain("due: countingDeadline(r)")
         expect(home).toContain("calendarDateStr(item.due, timeZone) === today ? t('today') : dayThere(item.due,")
     })
