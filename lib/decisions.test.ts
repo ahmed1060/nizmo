@@ -46,7 +46,7 @@ vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { wa
 vi.mock("@/lib/services/expense.service", () => ({ ExpenseService: { waitingCount: (...a: unknown[]) => answers("expenses", state.none ? 0 : 5)(...a), waitingToApprove: answers("expenses.total", { total: 3250, oldest: null }) } }))
 vi.mock("@/lib/services/rating.service", () => ({ RatingService: { waitingFor: (...a: unknown[]) => answers("ratings", state.none ? { tasks: 0, obligations: 0 } : { tasks: 9, obligations: 10 })(...a), longestWaiting: (...a: unknown[]) => answers("ratings.longest", null)(...a) } }))
 
-const { waitingForDecision, waitingInDetail, DECISION_KEYS } = await import("./services/decisions.service")
+const { decidesAnything, waitingForDecision, waitingInDetail, DECISION_KEYS } = await import("./services/decisions.service")
 const { overdueFor, overduePeople } = await import("./services/overdue.service")
 const { myWeek } = await import("./services/my-week.service")
 
@@ -121,6 +121,34 @@ describe("what waits for a decision", () => {
         expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
     })
 
+    it("counts the team's alone where Home has that, still not what a company-wide reviewer may not decide: their own (review on PR 615)", async () => {
+        const me = { some: { id: "u1" } }
+        const reviewer = holding({ "tasks.view": "COMPANY", "tasks.review": "COMPANY", "obligations.view": "COMPANY", "obligations.approve": "COMPANY" })
+        const [reviews] = await waitingForDecision(reviewer, null, "TEAM")
+        expect(whereOf("task")).toEqual({ companyId: "c1", status: "PENDING_CONFIRMATION", AND: [
+            { assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } },
+            { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } },
+        ] })
+        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+        // Each list that would show the company's opens on the team's too; one that reaches the team alone needs no telling.
+        const hrefs = async (viewer: ReturnType<typeof holding>) => Object.fromEntries((await waitingForDecision(viewer, null, "TEAM")).map(q => [q.key, q.href]))
+        const wide = { "expenses.approve": "COMPANY", "dayoff.approve": "COMPANY", "task_requests.approve": "COMPANY" }
+        expect(await hrefs(holding(wide))).toEqual({
+            taskRequests: "/dashboard/requests/task-requests?view=team",
+            requests: "/dashboard/requests?tab=review&show=waiting&view=team",
+            expenses: "/dashboard/costs?tab=expenses&status=WAITING&view=team",
+        })
+        expect(await hrefs(holding(Object.fromEntries(Object.keys(wide).map(p => [p, "TEAM"]))))).toEqual({
+            taskRequests: "/dashboard/requests/task-requests",
+            requests: "/dashboard/requests?tab=review&show=waiting",
+            expenses: "/dashboard/costs?tab=expenses&status=WAITING",
+        })
+        // Obligations are asked for the team's, by who they really are.
+        const [counted, self] = state.asked.find(a => a.of === "obligationApprovals")!.args as { grants: string }[]
+        expect(counted.grants).not.toBe(reviewer.grants)
+        expect(self.grants).toBe(reviewer.grants)
+    })
+
     it("is the company the Super Admin looks at, with none to rate or approve as one of its people", async () => {
         const keys = (await waitingForDecision(superAdmin, "c2")).map(q => q.key)
         expect(keys).not.toContain("obligationApprovals")
@@ -191,6 +219,13 @@ describe("what's overdue", () => {
         })
         expect(obligations).toEqual({ count: 0, oldest: [], href: "/dashboard/obligations?status=OVERDUE" })
         expect(whereOf("task.findMany")).toEqual({ companyId: "c1", AND: [late] })
+    })
+
+    it("says whether anyone decides anything, reading nothing", () => {
+        state.review = false
+        expect(decidesAnything(admin, "c1")).toBe(true)
+        expect(decidesAnything(holding({ "tasks.view": "COMPANY" }), "c1")).toBe(false)
+        expect(state.asked).toEqual([])
     })
 
     it("reaches as far as each list does: the team's, or one's own", async () => {

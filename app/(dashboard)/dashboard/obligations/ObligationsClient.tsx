@@ -23,7 +23,7 @@ import SafeDate from '@/components/SafeDate'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
-import { pickExtra } from '@/components/filters/extra-filters'
+import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
@@ -99,14 +99,17 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     }
     // Its client, or none, for whoever may see clients (LATER_CHANGES_PLAN.md §7.7, 7a).
     const clientFilter = usePlaceFilters({ clientId: filters.clientId })
-    const pickFilter = (key: string, value: string) => go(pickExtra(clientFilter, { clientId: filters.clientId }, key, value))
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const whose = teamFilter(permissions.scope('obligations.view') === 'COMPANY' && picked.get('view') === 'active' ? 'active' : null, t('obligations_tabs_label'), t('all_employees'), t('obligations_tab_team'))
+    const extraFilters = [...whose, ...clientFilter]
+    const pickFilter = (key: string, value: string) => go(pickExtra(extraFilters, Object.fromEntries(extraFilters.map(f => [f.key, f.value])), key, value))
     const employeeOptions = useEmployeeOptions(!ownObligationsOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
-    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + clientFilter.filter(f => f.value).length
+    const filtersOn = ownObligationsOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + extraFilters.filter(f => f.value).length
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '' })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
@@ -222,7 +225,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
                                 options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
-                        <ExtraFilterSelects filters={clientFilter} onPick={pickFilter} />
+                        <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}

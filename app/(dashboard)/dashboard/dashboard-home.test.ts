@@ -27,7 +27,7 @@ describe("the dashboard home", () => {
         const listed = page.match(/const TASK_STATUSES = \[([^\]]*)\]/)![1].match(/'([A-Z_]+)'/g)!.map(s => s.slice(1, -1))
         expect([...listed].sort()).toEqual([...statuses].sort())
         // For a Team Leader, to the team's view of them (lib/work-lists.ts).
-        expect(page).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine: mine ? viewer : null })")
+        expect(page).toContain("href: tasksListHref({ status, teamOnly, mine: mine ? viewer : null })")
         // As donuts, with the words and counts in their legends.
         expect(page.match(/<DonutChart\b/g)).toHaveLength(1)
         // And the day off credit as a donut too (components/DayOffCreditDonut.tsx).

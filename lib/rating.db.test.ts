@@ -209,6 +209,9 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect((await service.top(e1Actor, "c1", "month", now))?.map(r => [r.id, r.link])).toEqual([
                     ["e3", false], ["e1", true], ["e2", false],
                 ])
+                // Picked for the team, a Team Leader's Home has their team's, and someone with no team has none (§7.74).
+                expect((await service.top(LEADER.user, "c1", "month", now, { teamOnly: true }))?.map(r => r.id)).toEqual(["e1", "e2"])
+                expect(await service.top(e1Actor, "c1", "month", now, { teamOnly: true })).toBeNull()
                 const beforeArchive = await service.profile(LEADER.user, e1, "month", now)
                 const topBeforeArchive = await service.top(ADMIN.user, "c1", "month", now)
                 const listBeforeArchive = await list(ADMIN, 2)

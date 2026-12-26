@@ -90,7 +90,7 @@ async function recordsOf(reader: Reader) {
 /** Null with the company's appraisal off, or for someone it isn't shown to; empty with nobody rated enough. */
 async function topOf(reader: Reader & { companyId: string }, { from, to }: ReportPeriod, now: Date) {
     const week = customPeriod(from, to)
-    const rows = await AppraisalService.top(reader, reader.companyId, week, now, WEEK_RANKED_FROM)
+    const rows = await AppraisalService.top(reader, reader.companyId, week, now, { from: WEEK_RANKED_FROM })
     if (!rows) return null
     return {
         href: can(reader, "employees.view") ? withPeriod("/dashboard/employees?sort=performance_desc", week) : null,

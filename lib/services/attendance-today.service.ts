@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { grantFor, type Actor } from "@/lib/permissions/can"
+import type { Scope } from "@/lib/permissions/catalogue"
+import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import { teamMemberWhere } from "@/lib/team-scope"
 import { LATE_MARGIN_MINUTES } from "@/lib/attendance/engine"
@@ -28,15 +30,17 @@ type Viewer = Actor & { id: string; companyId?: string | null; featureAccess?: u
  *
  * `own` is null for whoever has no attendance: an owner, as they have no My
  * attendance, someone not employed, or a company with no punches yet. `team`
- * is null for whoever sees no one else's. `companyId` is the company the
+ * is null for whoever sees no one else's. `show` is what their Home has: their
+ * own, and others' at the scope picked, or none. `companyId` is the company the
  * Super Admin looks at, who has none of their own.
  */
-export async function attendanceToday(viewer: Viewer, companyId: string | null | undefined, timeZone: string, now = new Date()): Promise<{ own: OwnToday | null; team: TeamToday | null }> {
+export async function attendanceToday(viewer: Viewer, companyId: string | null | undefined, timeZone: string, now = new Date(), show: { own: boolean; team: Scope | null } = { own: true, team: "COMPANY" }): Promise<{ own: OwnToday | null; team: TeamToday | null }> {
     const superAdmin = viewer.role === "SUPER_ADMIN"
     const company = superAdmin ? companyId : viewer.companyId
     if (!company || !sessionHasModule({ user: viewer }, "ATTENDANCE")) return { own: null, team: null }
-    const scope = grantFor(viewer, "attendance.view_team")
-    if (superAdmin && scope === null) return { own: null, team: null }
+    const scope = show.team === null ? null : grantFor(seenAt(viewer, show.team), "attendance.view_team")
+    const showOwn = show.own && !superAdmin
+    if (!showOwn && scope === null) return { own: null, team: null }
 
     const local = new Date(now.getTime() + offsetMsIn(now, timeZone)).toISOString().slice(0, 19)
     const today = local.slice(0, 10)
@@ -51,7 +55,7 @@ export async function attendanceToday(viewer: Viewer, companyId: string | null |
     const days = await AttendanceEngineService.liveDays(company, today, timeZone, people)
 
     const team = scope === null ? null : teamOf(days.filter(d => d.date === today))
-    const mine = superAdmin ? undefined : ownDay(days.filter(d => d.userId === viewer.id), today, local)
+    const mine = !showOwn ? undefined : ownDay(days.filter(d => d.userId === viewer.id), today, local)
     if (!mine) return { own: null, team }
     const [versions, waiting] = await Promise.all([
         AttendancePolicyService.versions(company),

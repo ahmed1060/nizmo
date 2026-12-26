@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [615],
+        en: "What Home shows is picked for each role: a Dashboard group in its permissions, with 11 sections, each on or off, for the company, the team or the person themselves. A section shows no more than the role's other permissions let the person see, and a scope that needs one of those is greyed, with a button that adds it. The built-in Admin role stays locked but for this group. A new role starts with the sections about oneself. Its migration gives every role and template its sections once, by its base role: client records no longer show on an Employee's Home, and a Team Leader's counts their team.",
+        ar: "أصبح ما تعرضه لوحة التحكم يُحدَّد لكل دور: مجموعة «لوحة التحكم» في صلاحياته، وفيها ١١ قسمًا، يُفعَّل كل منها أو يُوقف، على مستوى الشركة أو الفريق أو الشخص نفسه. ولا يعرض القسم أكثر مما تسمح به صلاحيات الدور الأخرى، ويظهر النطاق الذي يحتاج إلى إحداها معطلًا وبجانبه زر يضيفها. ويبقى دور المسؤول المدمج مقفلًا ما عدا هذه المجموعة. ويبدأ الدور الجديد بالأقسام الخاصة بالشخص نفسه. ويمنح ترحيل قاعدة البيانات كل دور وقالب أقسامه مرة واحدة حسب دوره الأساسي: لم تعد سجلات العملاء تظهر في لوحة الموظف، وتحسب لوحة قائد الفريق فريقه.",
+    },
+    {
+        on: "2026-12-26",
         prs: [613],
         en: "Home has one's own punch today, for everyone with attendance, so not an owner, and Attendance today for whoever holds View others' attendance, at its scope. Both are read live by the attendance engine's own rules (lib/services/attendance-today.service.ts), and nothing is kept until the night. No migration and no new permission.",
         ar: "أضيفت إلى لوحة التحكم بصمة الشخص اليوم، لكل من له حضور فلا تظهر للمالك، و«الحضور اليوم» لمن يملك صلاحية عرض حضور الآخرين وبنطاقها. ويُقرأ الاثنان مباشرة بقواعد حساب الحضور نفسها (lib/services/attendance-today.service.ts)، ولا يُحفظ شيء قبل الليل. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

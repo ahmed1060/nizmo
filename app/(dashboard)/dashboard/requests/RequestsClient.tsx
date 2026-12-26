@@ -23,6 +23,7 @@ import { DayOffCreditDonut } from '@/components/DayOffCreditDonut'
 import { FlaggedFaceDialog } from '@/components/FacePhoto'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { withChanges } from '@/components/filters/address'
+import TeamOnlyFilter from '@/components/filters/TeamOnlyFilter'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
@@ -180,13 +181,15 @@ export default function RequestsClient({
     const filters = { kind: picked.get('kind') || '', employeeId: picked.get('employeeId') || '', from: picked.get('from') || '', to: picked.get('to') || '' }
     // Day off's dates of leave are offered with Day off alone (decided on 2026-10-31).
     const dayOffOnly = filters.kind === 'dayOff'
-    const filtersOn = (filters.kind ? 1 : 0) + (review && filters.employeeId ? 1 : 0) + (dayOffOnly && (filters.from || filters.to) ? 1 : 0)
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const teamOnly = review && picked.get('view') === 'team'
+    const filtersOn = (teamOnly ? 1 : 0) + (filters.kind ? 1 : 0) + (review && filters.employeeId ? 1 : 0) + (dayOffOnly && (filters.from || filters.to) ? 1 : 0)
     // The tab and Waiting or Done stay: they're which list, not a filter.
     const resetFilters = () => {
         clear()
-        go({ kind: '', employeeId: '', search: '', from: '', to: '' })
+        go({ kind: '', employeeId: '', search: '', from: '', to: '', view: '' })
     }
-    const tabHref = (to: RequestsTab) => `/dashboard/requests?${withChanges(picked.toString(), { tab: to, employeeId: '', highlight: '' })}`
+    const tabHref = (to: RequestsTab) => `/dashboard/requests?${withChanges(picked.toString(), { tab: to, employeeId: '', highlight: '', view: '' })}`
 
     const decide = (r: FeedRow, to: string) => action.run(r.id, async () => {
         try {
@@ -510,6 +513,7 @@ export default function RequestsClient({
                             options={[{ value: '', label: t('requests_kind_all') }, ...kinds.map(k => ({ value: k, label: kindName(k) }))]} />
                     )}</Field>
                 )}
+                <TeamOnlyFilter on={teamOnly} onClear={() => go({ view: '' })} />
                 {employeeOptions && (
                     <Field label={t('requests_col_who')} hideLabel>{p => (
                         <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />

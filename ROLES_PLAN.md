@@ -215,6 +215,17 @@ them, as today.
 
 | Module | Permission | What it allows | Routes today |
 |---|---|---|---|
+| **Dashboard** | `dashboard.punch` | One's own punch today; Own only. What a role's Home shows, no further than its other permissions reach: these open nothing (`LATER_CHANGES_PLAN.md` §7.74) | The home page |
+| | `dashboard.decisions` | What waits for their decision, each queue by its own permission; Team or Company | The home page |
+| | `dashboard.overdue` | Overdue tasks and obligations; Own, Team or Company | The home page |
+| | `dashboard.my_week` | One's own tasks and obligations of the week; Own only | The home page |
+| | `dashboard.records` | Client records expired or expiring soon; Company only | The home page |
+| | `dashboard.attendance` | How many came today; Team or Company | The home page |
+| | `dashboard.top_performers` | The top three; Team or Company | The home page |
+| | `dashboard.task_status` | Tasks by status; Own, Team or Company | The home page |
+| | `dashboard.leave` | One's own day off credit; Own only | The home page |
+| | `dashboard.ratings` | One's own ratings this month; Own only | The home page |
+| | `dashboard.pay` | The month's bonuses and deductions; Own, Team or Company | The home page |
 | **Employees** | `employees.view` | See employee profiles and lists; held for the whole company, the Owners list too, which owners leave Employees for (`LATER_CHANGES_PLAN.md` §7.3, PR 429) | `GET /users` |
 | | `employees.create` | Add an employee | `POST /users` |
 | | `employees.edit` | Edit profile fields (not role, not salary) | `PUT /users` |
@@ -519,7 +530,9 @@ a role (§4.1). The remaining rules:
 7. **The built-in Admin role is locked.** Its permissions cannot be edited for any
    company. It is the one role guaranteed to be able to fix all the others; a
    client wanting a narrower admin gets a separate ADMIN-based role such as
-   "Deputy Admin".
+   "Deputy Admin". The one part that can change is what its Home shows, the
+   `dashboard.*` group, as that opens nothing (the owner, 24 December;
+   `LATER_CHANGES_PLAN.md` §7.74). For the same reason rule 4 doesn't ask for it.
 8. **The last Admin cannot be removed.** A company always keeps at least one
    active user on the built-in Admin role, or it could lock itself out of
    assigning roles at all.

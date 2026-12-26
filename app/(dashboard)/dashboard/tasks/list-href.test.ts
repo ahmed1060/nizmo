@@ -32,15 +32,15 @@ describe("a link to the tasks a dashboard number counts", () => {
     })
 
     it("is every task link on the dashboard", () => {
-        expect(dashboard).toContain("href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine: mine ? viewer : null })")
-        expect(dashboard).toContain("href: tasksListHref({ teamOnly: tasksTeamOnly, mine: viewer })")
+        expect(dashboard).toContain("href: tasksListHref({ status, teamOnly, mine: mine ? viewer : null })")
+        expect(dashboard).toContain("href: tasksListHref({ teamOnly: false, mine: viewer })")
         // What waits for a decision and what's overdue, counted for more than the dashboard.
         const decisions = readFileSync("lib/services/decisions.service.ts", "utf8")
         expect(decisions).toContain('href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly })')
         expect(readFileSync("lib/services/overdue.service.ts", "utf8")).toContain('tasksListHref({ status: OVERDUE, teamOnly: scope === "TEAM", mine: mine ? viewer : null })')
         expect(decisions).not.toMatch(/href: ['"`]\/dashboard\/tasks[?'"`]/)
         expect(dashboard).not.toMatch(/href: ['`]\/dashboard\/tasks[?'`]/)
-        expect(dashboard).toContain("const tasksTeamOnly = grantFor(viewer, 'tasks.view') === 'TEAM'")
+        expect(dashboard).toContain("{ teamOnly: teamStatus, mine: ownStatus }")
     })
 })
 
@@ -57,5 +57,12 @@ describe("the Tasks page's team view", () => {
         const at = tasks.indexOf("} else if (view === 'team') {")
         expect(at).toBeGreaterThan(team)
         expect(at).toBeLessThan(company)
+    })
+
+    it("narrows whoever sees the company's to the team's, where a number on Home counted those, with a filter to clear (§7.74)", () => {
+        const company = tasks.slice(tasks.indexOf("} else if (scope === 'COMPANY') {"), tasks.indexOf("// Super Admin can filter"))
+        expect(company).toContain("if (searchParams.view === 'team') and(whereClause, assignedToTeamWhere(userId))")
+        expect(company).not.toContain("searchParams.view === 'my'")
+        expect(readFileSync("app/(dashboard)/dashboard/tasks/TasksClient.tsx", "utf8")).toContain("teamFilter(reach === 'COMPANY' && picked.get('view') === 'team' ? 'team' : null, t('tasks_tabs_label'), t('all_employees'), t('tasks_tab_team'))")
     })
 })

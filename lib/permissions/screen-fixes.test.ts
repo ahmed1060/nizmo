@@ -153,7 +153,7 @@ describe("the dashboard's approval queues follow the approval permissions", () =
     const queues = source("lib/services/decisions.service.ts")
 
     it("counts and links leave and name changes with every other request, by each kind's own rule of who decides it", () => {
-        expect(page).toContain("waitingForDecision(viewer, id)")
+        expect(page).toContain("waitingForDecision(viewer, id, shows.decisions)")
         expect(queues).toContain("mine: decidesRequests(viewer),")
         expect(queues).toContain("waitingForReview(viewer, superAdmin ? company : null, { decides: true })")
     })

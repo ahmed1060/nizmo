@@ -101,11 +101,27 @@ type PermissionDefinition = {
 const TEAM_OR_COMPANY = ["TEAM", "COMPANY"] as const
 const COMPANY = ["COMPANY"] as const
 const OWN = ["OWN"] as const
+const OWN_TEAM_OR_COMPANY = ["OWN", "TEAM", "COMPANY"] as const
 const MOVES_MONEY = "Moves money"
 const CANNOT_BE_UNDONE = "Cannot be undone"
 const LETS_OUTSIDERS_IN = "Lets outsiders in"
 
 export const PERMISSIONS = {
+    // --- Home (LATER_CHANGES_PLAN.md §7.74) ---------------------------------
+    // Which sections a role's Home shows, and how far each counts. They open
+    // nothing: a section shows no more than its own permissions let the person
+    // see (./home.ts), whatever scope it's picked at.
+    "dashboard.punch":          { code: 127, module: "ATTENDANCE", scopes: OWN, personal: true },
+    "dashboard.decisions":      { code: 128, module: null, scopes: TEAM_OR_COMPANY },
+    "dashboard.overdue":        { code: 129, module: null, scopes: OWN_TEAM_OR_COMPANY },
+    "dashboard.my_week":        { code: 130, module: null, scopes: OWN, personal: true },
+    "dashboard.records":        { code: 131, module: "RECORDS", scopes: COMPANY },
+    "dashboard.attendance":     { code: 132, module: "ATTENDANCE", scopes: TEAM_OR_COMPANY },
+    "dashboard.top_performers": { code: 133, module: null, scopes: TEAM_OR_COMPANY },
+    "dashboard.task_status":    { code: 134, module: "TASKS", scopes: OWN_TEAM_OR_COMPANY },
+    "dashboard.leave":          { code: 135, module: "DAY_OFF", scopes: OWN, personal: true },
+    "dashboard.ratings":        { code: 136, module: null, scopes: OWN, personal: true },
+    "dashboard.pay":            { code: 137, module: "PAYROLL", scopes: OWN_TEAM_OR_COMPANY },
     // --- Employees --------------------------------------------------------
     "employees.view":           { code: 1, module: "EMPLOYEES", scopes: TEAM_OR_COMPANY },
     "employees.create":         { code: 2, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
@@ -526,7 +542,9 @@ export type Permission = keyof typeof PERMISSIONS
 // role: the owner picks who holds it.
 // 37: requests.reset_points (code 14) retired (LATER_CHANGES_PLAN.md §7.72),
 // which its migration takes off every role and template.
-export const CATALOGUE_VERSION = 37
+// 38: dashboard.* (codes 127 to 137, §7.74), which their migration gives every
+// role by what kind of person it's for: what Home shows.
+export const CATALOGUE_VERSION = 38
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
@@ -581,6 +599,15 @@ export function isPermission(value: string): value is Permission {
 /** Whether a permission is only ever about oneself (see `personal`). */
 export function isPersonal(permission: Permission): boolean {
     return (PERMISSIONS[permission] as PermissionDefinition).personal === true
+}
+
+/**
+ * Whether a permission only says what someone's Home shows (`dashboard.*`):
+ * it opens nothing, so anyone may give a role holding it (grant-rules.ts,
+ * covers), and the locked built-in Admin role may change it (role.service.ts).
+ */
+export function isHomeSection(permission: string): permission is Extract<Permission, `dashboard.${string}`> {
+    return permission.startsWith("dashboard.") && isPermission(permission)
 }
 
 /** Another area's permissions this one can't work without (see `requires`). */

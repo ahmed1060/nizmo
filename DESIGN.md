@@ -865,6 +865,11 @@ These are built once, in the building-blocks PR, and every page uses them
 - **On phones,** the filter bar becomes the search field plus a
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
+- **A list a number on Home narrowed** to the viewer's team, where they see
+  the whole company's, has a filter saying so ("My team's tasks", or "My
+  team" on Requests, Task requests and Expenses, and as whose punches they
+  are), counted with the others. It goes with "All employees" or Reset filters, and isn't
+  there otherwise (`LATER_CHANGES_PLAN.md` §7.74).
 - **A list about a period,** as the Employees page is about performance over
   one (§5.5, Employee appraisal), has the period in its filter bar, beside the
   search, named for what it's the period of ("Performance: This month"), with
@@ -1020,6 +1025,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - Escape closes it, and focus goes back to what opened it.
   - One that holds a long list of controls, such as a role's permissions,
     is up to 640px wide, so each control sits beside what it's for.
+    In a role's Dashboard group, a scope its other permissions don't reach is
+    greyed in the list, with what it needs under the section's name and a
+    button that adds it.
   - A guide, opened by its button beside a card's title (§5.2), is up to
     640px wide and changes nothing: Close is its only button.
     - Where the steps depend on a choice, such as the terminal's model, a
@@ -1313,8 +1321,11 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
-- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
-  someone doesn't have closing up:
+- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what a
+  role's Home doesn't have closing up. Which sections it has, and whether each
+  counts the company's, the team's or one's own, is picked in the role's
+  permissions, never told from its name, and shows no more than they let the
+  person see:
   - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
     attendance, for whoever has attendance of their own, so not an owner: the
     time they came, the time they left once they have, with "—" until then,
@@ -1354,6 +1365,7 @@ These are built once, in the building-blocks PR, and every page uses them
     the latest request under it, for whoever asks for leave of their own.
   - **Bonuses and deductions this month,** a line card, last: everyone's, as
     far as Salary view reaches, or one's own, titled as theirs.
+  - **With no section at all,** the greeting and the buttons.
   - **The Super Admin's** starts with what needs attention, then the counts and
     the donut. With a company picked in the top bar, it's that company's Home.
 - **Status counts:** how many of a list's people have each status, as a
@@ -5302,3 +5314,4 @@ changed:
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
 - **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
+- **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.

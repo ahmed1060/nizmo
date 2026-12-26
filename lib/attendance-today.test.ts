@@ -109,6 +109,20 @@ describe("today, read by the engine", () => {
         expect(state.asked.find(a => a.of === "user")!.where).toEqual({ companyId: "c1", status: { notIn: ["DELETED", "ARCHIVED", "SUSPENDED"] }, OR: [{ teamLeaderId: "u1" }, { id: "u1" }] })
     })
 
+    it("counts the team alone where a role's Home has the team's, and leaves out what it hasn't (§7.74)", async () => {
+        const company = holding({ "attendance.view_team": "COMPANY" })
+        state.rows = { attendancePunch: [punch("u2", "2026-12-01T09:00:00"), punch("u2", `${today}T08:52:00`)], user: [person("u1"), person("u2")] }
+        state.asked = []
+        const { own, team } = await attendanceToday(company, null, "Africa/Cairo", now, { own: false, team: "TEAM" })
+        expect(own).toBeNull()
+        expect(team).not.toBeNull()
+        expect(state.asked.find(a => a.of === "user")!.where).toMatchObject({ OR: [{ teamLeaderId: "u1" }, { id: "u1" }] })
+        expect((await attendanceToday(company, null, "Africa/Cairo", now, { own: true, team: null })).team).toBeNull()
+        state.asked = []
+        expect(await attendanceToday(company, null, "Africa/Cairo", now, { own: false, team: null })).toEqual({ own: null, team: null })
+        expect(state.asked).toEqual([])
+    })
+
     it("is nothing for an owner, a company with no punches yet, or a package without Attendance", async () => {
         // The engine has no days for an owner.
         state.rows = { attendancePunch: [punch("u2", "2026-12-01T09:00:00")] }

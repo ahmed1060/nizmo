@@ -116,15 +116,17 @@ export class AppraisalService {
      * them to pick another period; null is for whoever doesn't see them. The
      * weekly company report's asks for fewer rated works (§7.73).
      */
-    static async top(actor: Actor, companyId: string, period: string = OPENING_PERIOD, now = new Date(), from = RANKED_FROM) {
+    static async top(actor: Actor, companyId: string, period: string = OPENING_PERIOD, now = new Date(), { teamOnly = false, from = RANKED_FROM }: { teamOnly?: boolean; from?: number } = {}) {
         if (!actor.id || (actor.role !== "SUPER_ADMIN" && actor.companyId !== companyId)) return null
         const settings = await this.settings(companyId)
         if (!settings?.employeeAppraisal) return null
         const scope = this.scope(actor)
-        if (!scope && !settings.appraisalTopForEveryone) return null
+        // Where the company shows its three to everyone, everyone has those, unless their role's Home has its team's (§7.74).
+        const forEveryone = settings.appraisalTopForEveryone && !teamOnly
+        if (!scope && !forEveryone) return null
         const within = periodRange(period, now, settings.timezone)
         const eligible = async (audience: Prisma.UserWhereInput) => (await this.placed(companyId, audience, within, from)).slice(0, 3)
-        const publicTop = settings.appraisalTopForEveryone ? await eligible({}) : []
+        const publicTop = forEveryone ? await eligible({}) : []
         const all = publicTop.length === 3
         // A team's holder ranks their team and themselves (the owner, 10 December).
         const ranked = all ? publicTop : scope ? await eligible(scope) : []

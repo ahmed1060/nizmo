@@ -111,7 +111,7 @@ describe("what the week's report says", () => {
 
     it("ranks last week's from 2 rated works, each opening on that week", async () => {
         const { top } = await weekReport(owner, NOW)
-        expect(state.asked.find(a => a.of === "top")!.args.slice(1)).toEqual(["c1", "2026-12-20..2026-12-26", NOW, 2])
+        expect(state.asked.find(a => a.of === "top")!.args.slice(1)).toEqual(["c1", "2026-12-20..2026-12-26", NOW, { from: 2 }])
         expect(top!.href).toBe("/dashboard/employees?sort=performance_desc&period=2026-12-20..2026-12-26")
         expect(top!.people[0]).toMatchObject({ id: "e1", points: 19, count: 2, href: "/dashboard/employees/e1?mode=view&period=2026-12-20..2026-12-26" })
     })
