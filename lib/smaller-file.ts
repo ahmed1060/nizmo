@@ -2,9 +2,10 @@ import { fileKind, shownFileName } from '@/lib/file-kind'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
- * Photos made smaller in the browser before they're uploaded
- * (LATER_CHANGES_PLAN.md §7.77, PR 3): a phone's photo of 2 to 4 MB comes to
- * some hundreds of KB with small print still readable. Every place that
+ * Photos and scanned PDFs made smaller in the browser before they're uploaded
+ * (LATER_CHANGES_PLAN.md §7.77, PRs 3 and 4): a phone's photo of 2 to 4 MB
+ * comes to some hundreds of KB with small print still readable, and a scan's
+ * pages the same way (lib/smaller-pdf.ts). Every place that
  * uploads sends what `smallerFile` gives; the picker starts it as a file is
  * picked, so it's mostly done by the time the form is sent. It never stands
  * in the way of an upload: whatever goes wrong, the file goes as it is, or,
@@ -31,6 +32,8 @@ const PATIENCE_MS = 20_000
 
 /** A photo this makes smaller. A GIF may move, so it goes as it is. */
 const canShrink = (file: { name: string }) => fileKind(file.name) === 'photo' && !/\.gif$/i.test(file.name)
+
+const isPdf = (file: { name: string }) => fileKind(file.name) === 'pdf'
 
 /** The largest size a picked file may have. */
 export const pickMaxBytes = (file: { name: string }): number => canShrink(file) ? PHOTO_PICK_MAX_BYTES : UPLOAD_MAX_BYTES
@@ -72,7 +75,7 @@ export async function moves(file: Blob): Promise<boolean> {
     return false
 }
 
-async function opened(file: File): Promise<{ picture: CanvasImageSource; width: number; height: number; done: () => void }> {
+async function opened(file: Blob): Promise<{ picture: CanvasImageSource; width: number; height: number; done: () => void }> {
     try {
         // Upright, whichever way the phone was held.
         const picture = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -112,8 +115,36 @@ function seeThrough(picture: CanvasImageSource, width: number, height: number): 
     return false
 }
 
+/** Drawn on white with its longer side at most `edge`, as a JPEG. */
+async function drawnJpeg(picture: CanvasImageSource, width: number, height: number, edge: number, quality: number) {
+    const size = drawnSize(width, height, edge)
+    const { canvas, pen } = canvasOf(size.width, size.height)
+    pen.fillStyle = '#fff'
+    pen.fillRect(0, 0, size.width, size.height)
+    pen.drawImage(picture, 0, 0, size.width, size.height)
+    const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality))
+    // Lets a phone have its memory back before the next one.
+    canvas.width = canvas.height = 0
+    return jpeg?.type === 'image/jpeg' ? { jpeg, ...size } : null
+}
+
+async function shrinkPdf(file: File): Promise<File> {
+    const { smallerPdf } = await import('@/lib/smaller-pdf')
+    const smaller = await smallerPdf(new Uint8Array(await file.arrayBuffer()), async (page, edge, quality) => {
+        const { picture, width, height, done } = await opened(new Blob([page as BlobPart], { type: 'image/jpeg' }))
+        try {
+            const drawn = width && height ? await drawnJpeg(picture, width, height, edge, quality) : null
+            return drawn && { bytes: new Uint8Array(await drawn.jpeg.arrayBuffer()), width: drawn.width, height: drawn.height }
+        } finally {
+            done()
+        }
+    })
+    return smaller ? new File([smaller as BlobPart], file.name, { type: 'application/pdf', lastModified: file.lastModified }) : file
+}
+
 async function shrink(file: File, edge: number): Promise<File> {
     if (file.size <= SMALL_ENOUGH) return file
+    if (isPdf(file)) return shrinkPdf(file)
     const jpeg = /\.jpe?g$/i.test(file.name)
     if (!jpeg && await moves(file)) return file
     const { picture, width, height, done } = await opened(file)
@@ -121,16 +152,9 @@ async function shrink(file: File, edge: number): Promise<File> {
         if (!width || !height) return file
         // A logo or a stamp with nothing behind it stays so, where it can be sent as it is.
         if (!jpeg && file.size <= UPLOAD_MAX_BYTES && seeThrough(picture, width, height)) return file
-        const size = drawnSize(width, height, edge)
-        const { canvas, pen } = canvasOf(size.width, size.height)
-        pen.fillStyle = '#fff'
-        pen.fillRect(0, 0, size.width, size.height)
-        pen.drawImage(picture, 0, 0, size.width, size.height)
-        const smaller = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', QUALITY))
-        // Lets a phone have its memory back before the next one.
-        canvas.width = canvas.height = 0
-        if (!smaller || smaller.type !== 'image/jpeg' || !worthIt(file.size, smaller.size)) return file
-        return new File([smaller], file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified })
+        const smaller = await drawnJpeg(picture, width, height, edge, QUALITY)
+        if (!smaller || !worthIt(file.size, smaller.jpeg.size)) return file
+        return new File([smaller.jpeg], file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified })
     } finally {
         done()
     }
@@ -140,13 +164,13 @@ const made = new WeakMap<File, Promise<File>>()
 let last: Promise<unknown> = Promise.resolve()
 
 /**
- * What to upload for a picked file: a photo made smaller, or the file itself
- * where it's another kind, small enough already or couldn't be read. Each is
+ * What to upload for a picked file: a photo or a scanned PDF made smaller, or
+ * the file itself where it's another kind, small enough already or couldn't be read. Each is
  * done once, however often it's asked for, and one at a time, since a phone's
  * photo takes some 50 MB of memory while it's drawn.
  */
 export function smallerFile(file: File, edge: number = PHOTO_EDGE): Promise<File> {
-    if (!canShrink(file) || file.size > PHOTO_PICK_MAX_BYTES) return Promise.resolve(file)
+    if (!(canShrink(file) || isPdf(file)) || file.size > PHOTO_PICK_MAX_BYTES) return Promise.resolve(file)
     const before = made.get(file)
     if (before) return before
     const making = last.then(() => Promise.race([

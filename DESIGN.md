@@ -1503,8 +1503,9 @@ These are built once, in the building-blocks PR, and every page uses them
     opens the camera: the one facing the person for their own photo. What
     it takes is named by when, "Photo 2026-12-24 09.05.07";
   - a photo is made smaller in the browser before it's uploaded, with
-    nothing said about it, so one of up to 10 MB can be picked. Any other
-    file is sent as it is, up to 4 MB;
+    nothing said about it, so one of up to 10 MB can be picked. So are a
+    scanned PDF's pages, its text, links and forms kept; a signed PDF is
+    sent as it is, as is any other file. Each is up to 4 MB;
   - each file, picked or saved, is a chip with a file icon, its name with
     no extension, and under it its type in a neutral badge ("Photo", "PDF",
     "Word file", "Excel file", "PowerPoint file", "Text file", "CSV file",
@@ -5388,3 +5389,4 @@ changed:
 - **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
 - **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.
 - **2026-12-26:** Home's Task requests and recurring fees open their lists on exactly what they count (§5.5, `LATER_CHANGES_PLAN.md` §7.74), by a Waiting on you choice in Task requests' status filter and one on the Client expenses tab. The filter bar's search may be left out, where what's picked has nothing to search.
+- **2026-12-26:** A scanned PDF's pages made smaller before it's uploaded, a signed one sent as it is (§5.5, `LATER_CHANGES_PLAN.md` §7.77).

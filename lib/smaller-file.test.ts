@@ -62,7 +62,7 @@ describe("a photo to upload", () => {
         const near = file("a.jpg", 1000 * KB)
         expect(await smallerFile(near)).toBe(near)
         browser({ bytes: 10 })
-        for (const same of [file("a.jpg", 200 * KB), file("a.gif", 2 * MB), file("a.pdf", 2 * MB), file("a.docx", 2 * MB)]) expect(await smallerFile(same), same.name).toBe(same)
+        for (const same of [file("a.jpg", 200 * KB), file("a.gif", 2 * MB), file("a.docx", 2 * MB)]) expect(await smallerFile(same), same.name).toBe(same)
         browser({ through: true })
         const stamp = file("stamp.png", 2 * MB)
         expect(await smallerFile(stamp)).toBe(stamp)

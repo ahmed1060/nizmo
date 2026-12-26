@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-27",
+        prs: [621],
+        en: "The photos a scanned PDF's pages are made of are made smaller in the browser before it's uploaded: 2,000 pixels on an A4 page's longer side, more for a larger page, JPEG at 75% quality. Its pages, text, links, forms and attached files stay. The original isn't kept. A signed or locked PDF, one in a printer's colours, and one that would save less than a tenth go as they are. The limit stays 4 MB. No migration and no new permission.",
+        ar: "تُصغَّر الصور التي تتكوّن منها صفحات ملف PDF الممسوح ضوئيًا في المتصفح قبل رفعه: ٢٠٠٠ بكسل للجانب الأطول من الصفحة العادية، وأكثر للصفحة الأكبر، بصيغة JPEG وجودة ٧٥٪. وتبقى الصفحات والنصوص والروابط والنماذج والملفات المضمّنة كما هي. ولا يُحتفظ بالأصل. أما الملف الموقّع أو المحمي أو المعدّ بألوان الطباعة أو الذي لن يقل حجمه بمقدار العُشر فيُرفع كما هو. ويبقى الحد ٤ ميجابايت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
         on: "2026-12-26",
         prs: [620],
         en: "Photos are made smaller in the browser before they're uploaded, everywhere files are attached: 2,400 pixels on the longer side, JPEG at 80% quality, and 800 pixels for a person's own photo. The original isn't kept, nor what the phone wrote in it, such as where it was taken. A photo that's small already, see-through or moving, or that the browser can't read, goes as it is. Take a photo needs a new build of the check-in app on Android; until then it opens the phone's files there. The logo isn't changed. No migration and no new permission.",

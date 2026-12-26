@@ -6107,7 +6107,16 @@ they noticed that it opens at the storage's own address.
    words that say so. A person's own photo is made 800 pixels. Measured on seven phone photos of 1.9 to 4.3 MB: 387 to 865 KB
    each, in under half a second. The check-in app needs a new build for the
    button on Android; until then it opens the phone's files. No migration.
-4. **Scanned PDFs made smaller.**
+4. **Scanned PDFs made smaller (#621)**, in the same places and the same way
+   (`lib/smaller-pdf.ts`, with `pdf-lib`, loaded once a PDF is picked). Only
+   the photos its pages are made of change: 2000 pixels on the longer side of
+   an A4 page, more for a larger page, JPEG at 0.75. A signed or locked PDF, a
+   printer's colours, a grey with a colour profile of its own, and one that
+   would save less than a tenth go as they are. The rest keep the colours the
+   file gives them, and the result is opened and its pages compared before it's
+   sent.
+   Measured on made-up scans: 0.5 to 3 MB came to 190 to 650 KB. What it saves
+   on real ones isn't measured. No migration.
 5. **The files already stored**, tried first without changing any.
 
 **Outside the code:** once PR 1 was live, the bucket was made private, on the
@@ -7665,6 +7674,8 @@ theirs too.
 - **2026-12-24:** §7.77's PR 3 built (#620): photos made smaller in the browser
   before they're uploaded, and Take a photo on phones and tablets. No
   migration.
+- **2026-12-24:** §7.77's PR 4 built (#621): scanned PDFs made smaller in the
+  browser before they're uploaded. No migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7746,3 +7757,7 @@ theirs too.
 - **2026-12-26:** A photo picked in Nizmo can be up to 10 MB, not the 15 #620
   first had: the owner's choice (§7.77). It's made smaller before it's sent, and
   what's sent is still at most 4 MB.
+- **2026-12-27:** §7.77's PR 3 (#620) merged, on the owner's word, with the two
+  problems Codex found fixed: a photo a form refused was still made smaller and
+  held up the ones after it, and some moving PNGs would have stopped moving. PR
+  4 (#621) is next, with no migration.
