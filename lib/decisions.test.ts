@@ -156,7 +156,7 @@ describe("the same, in detail, for the company reports (§7.73)", () => {
         expect(queues.clientExpenses).toMatchObject({ count: 6, total: 800.5, oldest: new Date("2026-12-22T09:00:00Z") })
         expect(queues.requests).toMatchObject({ count: 4, kinds: [{ kind: "dayOff", count: 3 }, { kind: "permission", count: 1 }], oldest: "2026-12-19" })
         // Since when, by the company's own day.
-        expect(state.asked.find(a => a.of === "requests.kinds")!.args[2]).toBe("Africa/Cairo")
+        expect(state.asked.find(a => a.of === "requests.kinds")!.args![2]).toBe("Africa/Cairo")
         for (const of of ["task", "clientExpense", "clientFeeSchedule", "faceReview"]) expect(whereOf(`${of}.aggregate`), of).toEqual(whereOf(of))
     })
 
