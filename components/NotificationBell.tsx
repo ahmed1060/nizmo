@@ -176,7 +176,8 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
         return () => cancelAnimationFrame(frame)
     }, [])
     // Says this device is still in use, and what was read elsewhere goes from its lock screen.
-    const devices = portal ? null : '/api/notice-devices'
+    // Not in a preview of the portal: the device in hand is the previewer's, not the client's.
+    const devices = readOnly ? null : portal ? '/api/portal/notice-devices' : '/api/notice-devices'
     useThisDevice(devices)
     useEffect(() => { if (data?.data && !readOnly) clearRead(data.data).catch(() => undefined) }, [data, readOnly])
 
@@ -229,7 +230,7 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
             {isOpen && (
                 <NotificationsPanel id={panelId} notices={notices} status={data ? 'ready' : error ? 'failed' : 'loading'} now={now}
                     onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} readOnly={readOnly}
-                    offer={devices && <DeviceAsk api={devices} settings="/dashboard/notification-settings" onNotNow={() => headingRef.current?.focus()} />} />
+                    offer={devices && <DeviceAsk api={devices} settings={portal ? '/portal/notification-preferences' : '/dashboard/notification-settings'} onNotNow={() => headingRef.current?.focus()} />} />
             )}
         </div>
     )

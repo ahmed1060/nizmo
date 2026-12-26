@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [612],
+        en: "Clients can turn on notifications on their devices too. Where a company has its switch on, the portal's bell offers it, and the portal's notification settings have this device above the emails. They come under the company's name. No migration, and no new permission.",
+        ar: "أصبح بإمكان العملاء أيضًا تفعيل التنبيهات على أجهزتهم. وعند تشغيل الشركة لتنبيهات الأجهزة يعرض ذلك جرس البوابة، ويظهر «هذا الجهاز» في إعدادات التنبيهات بالبوابة أعلى البريد. وتصل التنبيهات باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [611],
         en: "Notifications on people's devices can be turned on. Company Settings, General has a switch for each company, off to begin with, which its own Admin can change too. With it on, the bell offers each person to turn them on for the device in hand, and the account menu has Notification settings: a test, the kinds that reach their devices, quiet hours, and their other devices. An iPhone needs Nizmo on its home screen first. The server's two keys have to be added first, and nobody sees any of this until they are. No migration, and no new permission.",
         ar: "أصبح تفعيل تنبيهات الأجهزة متاحًا. في إعدادات الشركة، تبويب عام، مفتاح لكل شركة متوقف في البداية، ويمكن لمسؤول الشركة تغييره أيضًا. وعند تشغيله يعرض الجرس على كل شخص تفعيلها على الجهاز الذي يستخدمه، وتظهر في قائمة الحساب «إعدادات التنبيهات»: تنبيه تجريبي، وأنواع ما يصل إلى الأجهزة، وساعات الهدوء، والأجهزة الأخرى. ويلزم أولًا على iPhone إضافة Nizmo إلى الشاشة الرئيسية. وتلزم إضافة مفتاحي الخادم أولًا، ولا يظهر شيء من ذلك قبل إضافتهما. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",

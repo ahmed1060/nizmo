@@ -5422,6 +5422,7 @@ export const en = {
         audit_action_UNAPPROVE_CLIENT_STATEMENT: "Undid approval of a client statement",
         audit_action_DELETE_CLIENT_STATEMENT: "Deleted a client statement",
         portal_notification_preferences: "Notification settings",
+        portal_notification_email_title: "Email",
         portal_notification_email: "Notification email",
         portal_notification_email_hint: "You can turn off notification emails. Notifications will still be available in the portal, and security emails will still reach you.",
         notice_client_statement_approved: "A new statement was approved: Statement {n} for {period}.",
