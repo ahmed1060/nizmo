@@ -45,8 +45,9 @@ describe("the catalogue", () => {
 
     it("retires each one's code, never to be handed out again", () => {
         // The nine, and since, asking for a role (10) and answering access
-        // reviews (95), retired with their features (LATER_CHANGES_PLAN.md §7.59).
-        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual([...Object.values(OLD), 10, 95].sort((a, b) => a - b))
+        // reviews (95), retired with their features (LATER_CHANGES_PLAN.md §7.59),
+        // and resetting points (14, §7.72).
+        expect([...RETIRED_CODES].sort((a, b) => a - b)).toEqual([...Object.values(OLD), 10, 95, 14].sort((a, b) => a - b))
         const codes = ALL_PERMISSIONS.map(p => PERMISSIONS[p].code)
         expect(codes.filter(c => RETIRED_CODES.includes(c))).toEqual([])
     })

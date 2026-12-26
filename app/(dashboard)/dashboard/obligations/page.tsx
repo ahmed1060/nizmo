@@ -82,7 +82,7 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
         // shared with someone on the team is on both.
         if (scope === 'TEAM') and(whereClause, view === 'active' ? assignedToReportsWhere(userId) : { assignees: { some: { id: userId } } })
         // The company's, opened from a number on Home that counted their
-        // team's alone (§7.74): those it counted. Narrowing only.
+        // team's alone (§7.74): those it counted, with a filter that says so. Narrowing only.
         else if (searchParams.view === 'active') and(whereClause, assignedToReportsWhere(userId))
     }
 

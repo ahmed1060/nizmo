@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useEffectEvent, useRef, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useToast } from '@/context/ToastContext'
 import { useLanguage } from '@/context/LanguageContext'
@@ -37,6 +37,7 @@ import { mistakeText } from '@/lib/new-employee-form'
 import { askedNameRefused, dayAfter, PROFILE_FIELDS, profileErrors, refusedField, salaryChanged, salaryMonths, type ProfileField } from '@/lib/profile-form'
 import { ownPasswordRefusal, resetRefusal } from '@/lib/profile-password'
 import AppraisalCard from '@/components/appraisal/AppraisalCard'
+import { isPeriod, OPENING_PERIOD, withPeriod } from '@/lib/appraisal-period'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
 
@@ -147,6 +148,9 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // no save that would otherwise bring it up to date.
     const [reloadKey, setReloadKey] = useState(0)
     const router = useRouter()
+    // From the view to the edit and back, their performance stays on the period picked (LATER_CHANGES_PLAN.md §7.72).
+    const periodAsked = useSearchParams()?.get('period')
+    const period = isPeriod(periodAsked) ? periodAsked : OPENING_PERIOD
     const { data: session, update } = useSession()
     const { showToast } = useToast()
     const userRole = session?.user?.role || ''
@@ -682,7 +686,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         return (
             <Page>
                 <ProfileHeader own={own} editing={false} name={name}
-                    action={access.edit ? <ButtonLink variant="primary" icon={PencilSimpleIcon} href={`/dashboard/employees/${userId}`} prefetch={false}>{t('edit')}</ButtonLink> : undefined} />
+                    action={access.edit ? <ButtonLink variant="primary" icon={PencilSimpleIcon} href={withPeriod(`/dashboard/employees/${userId}`, period)} prefetch={false}>{t('edit')}</ButtonLink> : undefined} />
                 {pendingRequest && <NameChangeWaiting name={askedName} requestId={pendingRequest.id} />}
                 <ProfileView
                     name={name}
@@ -818,7 +822,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                         />
                     )}
                     onSubmit={handleSubmit}
-                    cancelHref={`/dashboard/employees/${userId}?mode=view`}
+                    cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}
                 />
             </Card>
             <AppraisalCard key={userId} userId={userId} />

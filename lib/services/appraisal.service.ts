@@ -107,15 +107,16 @@ export class AppraisalService {
     }
 
     /** Whoever has a place by performance in a period, best first: at work now, and with enough rated in it. */
-    static async placed(companyId: string, audience: Prisma.UserWhereInput, period: { gte: Date; lt: Date } | null) {
-        return (await this.ranked(companyId, { AND: [active, audience] }, period)).filter(r => r.count >= RANKED_FROM)
+    static async placed(companyId: string, audience: Prisma.UserWhereInput, period: { gte: Date; lt: Date } | null, from = RANKED_FROM) {
+        return (await this.ranked(companyId, { AND: [active, audience] }, period)).filter(r => r.count >= from)
     }
 
     /**
      * Home's top three over a period. None is an answer, for whoever sees
-     * them to pick another period; null is for whoever doesn't see them.
+     * them to pick another period; null is for whoever doesn't see them. The
+     * weekly company report's asks for fewer rated works (§7.73).
      */
-    static async top(actor: Actor, companyId: string, period: string = OPENING_PERIOD, now = new Date(), { teamOnly = false }: { teamOnly?: boolean } = {}) {
+    static async top(actor: Actor, companyId: string, period: string = OPENING_PERIOD, now = new Date(), { teamOnly = false, from = RANKED_FROM }: { teamOnly?: boolean; from?: number } = {}) {
         if (!actor.id || (actor.role !== "SUPER_ADMIN" && actor.companyId !== companyId)) return null
         const settings = await this.settings(companyId)
         if (!settings?.employeeAppraisal) return null
@@ -124,7 +125,7 @@ export class AppraisalService {
         const forEveryone = settings.appraisalTopForEveryone && !teamOnly
         if (!scope && !forEveryone) return null
         const within = periodRange(period, now, settings.timezone)
-        const eligible = async (audience: Prisma.UserWhereInput) => (await this.placed(companyId, audience, within)).slice(0, 3)
+        const eligible = async (audience: Prisma.UserWhereInput) => (await this.placed(companyId, audience, within, from)).slice(0, 3)
         const publicTop = forEveryone ? await eligible({}) : []
         const all = publicTop.length === 3
         // A team's holder ranks their team and themselves (the owner, 10 December).

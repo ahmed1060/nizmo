@@ -16,6 +16,7 @@ import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
 import { bothLanguages, hasArabic } from '@/lib/names'
 import type { TranslationKey } from '@/lib/translations'
 import { REQUEST_KINDS, WAITING_FOR_REVIEW_KEY, named, type FeedRow, type RequestKind, type RequestsShow, type RequestsTab } from '@/lib/requests/kinds'
+import { KIND_LABEL } from '@/lib/requests/kind-labels'
 import SafeDate from '@/components/SafeDate'
 import DateRangePicker from '@/components/DateRangePicker'
 import { DayOffCreditDonut } from '@/components/DayOffCreditDonut'
@@ -73,24 +74,6 @@ const MISSION_CANCELLED: { tone: StatusTone; label: TranslationKey } = { tone: '
 
 /** A phone revoked because a new one of theirs was approved: no problem. */
 const REPLACED: { tone: StatusTone; label: TranslationKey } = { tone: 'neutral', label: 'requests_phone_replaced' }
-
-/** Each kind's name, in the filter, on its rows, and in New request. */
-const KIND_LABEL: Record<RequestKind, TranslationKey> = {
-    internal: 'requests_kind_internal',
-    // A kind, "Day off", not the side bar's name for its page (found in the browser).
-    dayOff: 'requests_kind_day_off',
-    permission: 'requests_kind_permission',
-    mission: 'requests_kind_mission',
-    missingPunch: 'requests_kind_missing_punch',
-    overtime: 'requests_kind_overtime',
-    phone: 'requests_kind_phone',
-    flagged: 'requests_kind_flagged',
-    nameChange: 'requests_kind_name_change',
-    // LATER_CHANGES_PLAN.md §7.5, step 3a, PR 449.
-    salaryAdvance: 'requests_kind_salary_advance',
-    // LATER_CHANGES_PLAN.md §7.34, 34b-1.
-    moreTime: 'requests_kind_more_time',
-}
 
 /** A missing punch's name: which punch, if they said (§2.3, part 3b). */
 const MISSING_LABEL: Record<string, TranslationKey> = { IN: 'requests_missing_in', OUT: 'requests_missing_out' }

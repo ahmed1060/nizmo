@@ -152,10 +152,10 @@ describe("the dashboard's approval queues follow the approval permissions", () =
     // Counted in one place for every screen that says them (LATER_CHANGES_PLAN.md §7.74).
     const queues = source("lib/services/decisions.service.ts")
 
-    it("counts and links leave and name changes with every other request, by the Requests page's own rules", () => {
+    it("counts and links leave and name changes with every other request, by each kind's own rule of who decides it", () => {
         expect(page).toContain("waitingForDecision(seenAt(viewer, shows.decisions), id)")
-        expect(queues).toContain("mine: tabsFor(viewer).review,")
-        expect(queues).toContain("waitingForReview(viewer, superAdmin ? company : null)")
+        expect(queues).toContain("mine: decidesRequests(viewer),")
+        expect(queues).toContain("waitingForReview(viewer, superAdmin ? company : null, { decides: true })")
     })
     it("no longer names ADMIN for them", () => {
         for (const text of [page, queues]) expect(text).not.toMatch(/['"]ADMIN['"]/)

@@ -26,6 +26,7 @@ vi.mock("next/headers", () => ({
 }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => false } }))
 vi.mock("@/lib/services/rating.service", () => ({
     RatingService: {
         waitingFor: async () => { state.asked.push("waitingFor"); return state.waiting },
@@ -33,7 +34,7 @@ vi.mock("@/lib/services/rating.service", () => ({
     },
 }))
 vi.mock("@/lib/services/attendance-today.service", () => ({ attendanceToday: async () => ({ own: null, team: null }) }))
-vi.mock("@/lib/requests/feed", () => ({ tabsFor: () => ({ mine: true, review: false }), waitingForReview: async () => 0 }))
+vi.mock("@/lib/requests/feed", () => ({ decidesRequests: () => false, waitingForReview: async () => 0 }))
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         $queryRaw: async () => [{ soon: 0, expired: 0 }],

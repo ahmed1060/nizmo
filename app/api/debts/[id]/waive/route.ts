@@ -30,7 +30,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
 
     const debt = await prisma.debt.findUnique({
         where: { id: params.id },
-        select: { id: true, companyId: true, status: true, amount: true, recoveredAmount: true },
+        select: { id: true, companyId: true, status: true, amount: true, recoveredAmount: true, reason: true },
     })
     if (!debt) return ApiResponse.notFound("Debt not found")
 
@@ -49,9 +49,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
         data: {
             status: "WAIVED",
             settledAt: new Date(),
-            // Appended rather than replacing whatever the debt was raised with:
-            // why it arose and why it was forgiven are two different facts and
-            // the second does not cancel the first.
+            // In place of why it arose, which the audit log keeps below.
             reason: reason,
         },
     })
@@ -65,6 +63,7 @@ export const POST = withStandardHandler(async (_req, session, json, { params }) 
             recovered: Number(debt.recoveredAmount),
             writtenOff: Number(debt.amount) - Number(debt.recoveredAmount),
             reason,
+            originalReason: debt.reason,
         },
     })
 

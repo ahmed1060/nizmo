@@ -47,6 +47,8 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["app/api/users/[id]/owner/route.ts", 'if (session.user.role !== "SUPER_ADMIN" && session.user.role !== "ADMIN") return ApiResponse.forbidden("Only an Admin or the Super Admin sets owners")', ADMIN_ROLE],
     ["lib/profile-access.ts", "setOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role !== 'SUPER_ADMIN' && person.role !== '',", ADMIN_ROLE],
     ["lib/profile-access.ts", "addOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role === 'ADMIN',", ADMIN_ROLE],
+    // The company reports go to its owners, or its Admins while it has none, and nobody else is asked about (LATER_CHANGES_PLAN.md §7.73).
+    ["lib/services/company-report.service.ts", 'if (user.role !== "ADMIN" || !user.id || !user.companyId) return false', ADMIN_ROLE],
     // The Owners list's Remove from owners, as a profile's (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
     ["app/(dashboard)/dashboard/owners/page.tsx", "const canRemove = (e: Owner) => !own(e) && can('employees.set_owner') && (isSuperAdmin || userRole === 'ADMIN')", ADMIN_ROLE],
     ["app/(dashboard)/dashboard/owners/page.tsx", "const actsOnOwners = isSuperAdmin || can('employees.edit') || (can('employees.set_owner') && userRole === 'ADMIN')", ADMIN_ROLE],

@@ -630,6 +630,14 @@ export class ExpenseService {
         }
     }
 
+    /** What those someone may approve add up to, and when the first of them was added (LATER_CHANGES_PLAN.md §7.73). */
+    static async waitingToApprove(actor: ExpenseActor, companyId: string): Promise<{ total: number; oldest: Date | null }> {
+        const { _sum, _min } = await prisma.expense.aggregate({
+            where: { ...this.reach(actor, { companyId, decides: true }), status: "WAITING" }, _sum: { amount: true }, _min: { createdAt: true },
+        })
+        return { total: Number(_sum.amount ?? 0), oldest: _min.createdAt }
+    }
+
     /** The Expenses tab's reach, reported by date spent, with all claim statuses. */
     static async statement(actor: ExpenseActor, options: {
         companyId?: string | null; from?: string | null; to?: string | null; locale: Locale

@@ -242,7 +242,7 @@ them, as today.
 | **Profile requests** | `profile_requests.review` | Approve / reject name-change requests | `profile-requests/[id]/approve\|reject` |
 | **Requests** | `requests.view` | See internal requests | `GET /requests` |
 | | `requests.review` | Decide requests and award performance points | `PATCH /requests/[id]` |
-| | `requests.reset_points` | Reset performance points (one person or all) | `users/[id]/reset-points` |
+| | `requests.reset_points` | Reset performance points. Retired with it (LATER_CHANGES_PLAN.md §7.72) | — |
 | **Tasks** | `tasks.view` | See tasks beyond their own | `GET /tasks` |
 | | `tasks.create` | Create tasks, including bulk upload from the template | `POST /tasks`, `tasks/bulk`, `templates/*`, `GET /assignees` |
 | | `tasks.edit` | Edit details, items and locations | `tasks/[id]/details\|items\|locations` |
@@ -967,8 +967,8 @@ Proposed, as the build does it (#240):
     system's is on.
 - **Still asked whatever the switches say:**
   - the Super Admin's own actions that aren't permissions: deleting a
-    company, face verification and its key, resetting points, and setting
-    an Admin's password;
+    company, face verification and its key, and setting an Admin's
+    password;
   - turning a switch itself. Whoever turns one needs two-factor sign-in,
     even to turn it off.
 - **How long a code lasts** stays on System settings, as it still counts

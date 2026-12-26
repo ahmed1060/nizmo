@@ -146,7 +146,6 @@ export const PERMISSIONS = {
     "profile_requests.review":  { code: 11, module: "PROFILE_REQUESTS", scopes: COMPANY, notOnOwn: true },
     "requests.view":            { code: 12, module: "REQUESTS", scopes: TEAM_OR_COMPANY },
     "requests.review":          { code: 13, module: "REQUESTS", scopes: TEAM_OR_COMPANY, implies: ["requests.view"] },
-    "requests.reset_points":    { code: 14, module: "REQUESTS", scopes: COMPANY, implies: ["requests.view"], requires: ["employees.view"] },
 
     "task_requests.create":     { code: 115, module: "TASKS", scopes: OWN, personal: true },
     "task_requests.approve":    { code: 116, module: "TASKS", scopes: TEAM_OR_COMPANY },
@@ -541,7 +540,8 @@ export type Permission = keyof typeof PERMISSIONS
 // its migration gives every role holding client_accounts.view.
 // 36: costs.delete_waiting (code 126, LATER_CHANGES_PLAN.md §7.66), given to no
 // role: the owner picks who holds it.
-// 37: requests.reset_points (code 14) retired (PR 603, §7.72).
+// 37: requests.reset_points (code 14) retired (LATER_CHANGES_PLAN.md §7.72),
+// which its migration takes off every role and template.
 // 38: dashboard.* (codes 127 to 137, §7.74), which their migration gives every
 // role by what kind of person it's for: what Home shows.
 export const CATALOGUE_VERSION = 38
@@ -560,11 +560,15 @@ export const CATALOGUE_VERSION = 38
  * (employees.review_access): retired with role requests and access reviews
  * (LATER_CHANGES_PLAN.md §7.59), its migration taking them off every role
  * and template. Roles are given directly, with employees.assign_role.
+ *
+ * Reset performance points (requests.reset_points): retired with it
+ * (LATER_CHANGES_PLAN.md §7.72), the same way.
  */
 export const RETIRED = {
     "obligations.manage": 24, "clients.manage": 30, "salary_adjustments.manage": 37, "settlements.manage": 43,
     "locations.add": 56, "locations.manage": 57, "lists.manage": 59, "charges.manage": 61, "client_accounts.manage": 70,
     "employees.request_role": 10, "employees.review_access": 95,
+    "requests.reset_points": 14,
 } as const
 
 export type RetiredPermission = keyof typeof RETIRED

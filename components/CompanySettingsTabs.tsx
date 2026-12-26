@@ -20,6 +20,7 @@ import TerminalsDirectCard from '@/components/TerminalsDirectCard'
 import PermissionLeftCard from '@/components/PermissionLeftCard'
 import TaskCheckInsCard from '@/components/TaskCheckInsCard'
 import AppraisalSettingsCard from '@/components/appraisal/AppraisalSettingsCard'
+import CompanyReportsSettingsCard from '@/components/reports/CompanyReportsSettingsCard'
 import OptionalRatingCard from '@/components/rating/OptionalRatingCard'
 import RatingsShownCard from '@/components/RatingsShownCard'
 import ClientExpenseCorrectionsCard from '@/components/expenses/ClientExpenseCorrectionsCard'
@@ -94,6 +95,7 @@ export type CompanySettings = {
     employeeAppraisal?: boolean
     appraisalTopForEveryone?: boolean
     mayShareAppraisal?: boolean
+    companyReportsOn?: boolean
     /** Ask for receipts, and from what amount in EGP (LATER_CHANGES_PLAN.md §7.25). */
     clientExpenseCorrections?: boolean
     receiptsAsked?: boolean
@@ -227,6 +229,8 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         <RatingsShownCard companyId={companyId} detailsShown={company.ratingDetailsShown !== false} readOnly={readOnly} onSaved={onSaved} />
                         <AppraisalSettingsCard key={companyId} companyId={companyId} enabled={!!company.employeeAppraisal}
                             shared={!!company.appraisalTopForEveryone} mayShare={!!company.mayShareAppraisal} readOnly={readOnly} onSaved={onSaved} />
+                        {/* Its owners' reports (LATER_CHANGES_PLAN.md §7.73). */}
+                        <CompanyReportsSettingsCard companyId={companyId} on={!!company.companyReportsOn} readOnly={readOnly} onSaved={onSaved} />
                         {/* Ask for receipts, for a company with Costs (LATER_CHANGES_PLAN.md §7.25). */}
                         {company.costNamesOffered && <ClientExpenseCorrectionsCard companyId={companyId} enabled={!!company.clientExpenseCorrections} readOnly={readOnly} onSaved={onSaved} />}
                         {company.costNamesOffered && <ReceiptsAskedCard companyId={companyId} asked={!!company.receiptsAsked} from={company.receiptFrom ?? 0} readOnly={readOnly} onSaved={onSaved} />}

@@ -266,6 +266,9 @@ const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 const CLIENT_TWO_FACTOR = "20270409000000_client_portal_two_factor"
 // The company an audit entry names, which every act on a role is logged with (§7.66, PR 4).
 const AUDIT_LOG_BASE = "20270410000000_audit_log_base"
+// Company.companyReportsOn and User.companyReportEmails, which every read of a
+// company's or a person's whole row now carries (LATER_CHANGES_PLAN.md §7.73).
+const COMPANY_REPORTS = "20270412000000_company_reports"
 // What each role's Home shows (LATER_CHANGES_PLAN.md §7.74).
 const DASHBOARD_SECTIONS = "20270414000000_dashboard_sections"
 // Share records with the client (PR 570), given to every role holding records.edit.
@@ -391,6 +394,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(RECORD_SHARING))
         await db.query(sql(CLIENT_TWO_FACTOR))
         await db.query(sql(AUDIT_LOG_BASE))
+        await db.query(sql(COMPANY_REPORTS))
         await db.query(sql(DASHBOARD_SECTIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
