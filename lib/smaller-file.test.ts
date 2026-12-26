@@ -108,13 +108,25 @@ describe("what decides it", () => {
         expect(worthIt(5 * MB, 5 * MB - 1)).toBe(true)
     })
 
-    it("a moving WebP or PNG is told by its first bytes", () => {
-        const webp = (flags: number) => new Uint8Array([..."RIFF\0\0\0\0WEBPVP8X\0\0\0\0"].map(c => c.charCodeAt(0)).concat(flags))
-        expect(moves(webp(0x02))).toBe(true)
-        expect(moves(webp(0x10))).toBe(false)
-        const png = (chunk: string) => new Uint8Array([0x89, ...[..."PNG....IHDR" + chunk].map(c => c.charCodeAt(0))])
-        expect(moves(png("acTL"))).toBe(true)
-        expect(moves(png("IDAT"))).toBe(false)
+    it("a moving WebP or PNG is told by what it says before its first picture", async () => {
+        const bytes = (text: string) => new Uint8Array([...text].map(c => c.charCodeAt(0)))
+        const webp = (flags: number) => new Blob([bytes("RIFF\0\0\0\0WEBPVP8X\0\0\0\0"), new Uint8Array([flags])])
+        expect(await moves(webp(0x02))).toBe(true)
+        expect(await moves(webp(0x10))).toBe(false)
+        const part = (kind: string, length: number) => {
+            const whole = new Uint8Array(12 + length)
+            new DataView(whole.buffer).setUint32(0, length)
+            whole.set(bytes(kind), 4)
+            return whole
+        }
+        const png = (...parts: Uint8Array<ArrayBuffer>[]) => new Blob([bytes("\x89PNG\r\n\x1a\n"), part("IHDR", 13), ...parts])
+        expect(await moves(png(part("acTL", 8), part("IDAT", 100)))).toBe(true)
+        // However much is written before it (Codex on PR 620).
+        expect(await moves(png(part("iCCP", 9000), part("acTL", 8), part("IDAT", 100)))).toBe(true)
+        // Not one said inside another part, or after the picture.
+        expect(await moves(png(part("IDAT", 100), part("acTL", 8)))).toBe(false)
+        expect(await moves(png(part("tEXt", 50)))).toBe(false)
+        expect(await moves(new Blob([bytes("not one")]))).toBe(false)
     })
 
     it("a photo can be picked up to 15 MB, and anything else up to what the route takes", () => {
@@ -141,6 +153,14 @@ describe("every place that uploads", () => {
             const says = place.endsWith("profile-photo.ts") ? readFileSync("components/profile/ProfilePhoto.tsx", "utf8") : src
             expect(says, place).toMatch(/(?:fileToSend|sendProblem)\(/)
         }
+    })
+})
+
+describe("what's started as it's picked", () => {
+    it("is only what the form took, where it may refuse some (Codex on PR 620)", () => {
+        const picker = readFileSync("components/ui/Files.tsx", "utf8")
+        expect(picker).toContain("const took = onFiles(files)")
+        for (const [form, took] of [["components/records/RecordForm.tsx", "return ok"], ["components/records/RenewalDocument.tsx", "return ok"], ["app/(dashboard)/dashboard/obligations/[id]/client.tsx", "return fits"], ["app/(dashboard)/dashboard/tasks/[id]/client.tsx", "return validFiles"]]) expect(readFileSync(form, "utf8"), form).toContain(took)
     })
 })
 

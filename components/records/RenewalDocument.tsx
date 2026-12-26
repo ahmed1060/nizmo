@@ -56,6 +56,7 @@ export function useRenewalDocument(busy: boolean) {
         }
         setPicked(p => [...p, ...ok])
         setErrors(e => ({ ...e, files: problem }))
+        return ok
     }
 
     const upload = async (file: File): Promise<RecordFile> => {

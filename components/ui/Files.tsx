@@ -62,13 +62,14 @@ export function FileChips({ label, children }: { label: string; children: ReactN
  * camera, `camera` being which: the one facing them for a person's own photo.
  *
  * Each photo starts being made smaller as it's picked, to `photoEdge`: the
- * form that uploads it asks `smallerFile` for the same one.
+ * form that uploads it asks `smallerFile` for the same one. A form that may
+ * refuse some gives back those it took, so no time goes on the others.
  */
 export function FilePicker({ label, hint, accept, onFiles, disabled = false, multiple = true, camera = 'environment', photoEdge }: {
     label: string
     hint: ReactNode
     accept: string
-    onFiles: (files: File[]) => void
+    onFiles: (files: File[]) => File[] | void
     disabled?: boolean
     multiple?: boolean
     camera?: 'environment' | 'user'
@@ -80,8 +81,8 @@ export function FilePicker({ label, hint, accept, onFiles, disabled = false, mul
     const [over, setOver] = useState(false)
     const takesPhotos = accept.split(',').includes('.jpg')
     const give = (files: File[]) => {
-        if (takesPhotos) for (const file of files) void smallerFile(file, photoEdge)
-        onFiles(files)
+        const took = onFiles(files)
+        if (takesPhotos) for (const file of Array.isArray(took) ? took : files) void smallerFile(file, photoEdge)
     }
     return (
         <div

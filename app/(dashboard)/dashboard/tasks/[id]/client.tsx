@@ -440,6 +440,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             return true
         })
         setPendingFiles(prev => [...prev, ...validFiles])
+        return validFiles
     }
 
     const removePendingFile = (index: number) => {
@@ -461,17 +462,18 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // A photo or PDF the upload route takes.
     const handleCostReceipt = (files: File[]) => {
         const file = files[0]
-        if (!file) return
+        if (!file) return []
         if (file.size > pickMaxBytes(file)) {
             showToast(t('cost_receipt_too_large').replace('{max}', pickMaxText(file, locale)), 'error')
-            return
+            return []
         }
         const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
         if (!RECEIPT_ACCEPT.split(',').includes(ext)) {
             showToast(t('cost_receipt_wrong_type'), 'error')
-            return
+            return []
         }
         setCostReceipt(file)
+        return [file]
     }
 
     const removeCostEntry = (index: number) => {

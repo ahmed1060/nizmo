@@ -51,11 +51,25 @@ export function worthIt(before: number, after: number): boolean {
     return before > UPLOAD_MAX_BYTES ? after < before : after <= before * 0.9
 }
 
-/** Whether these first bytes are a moving PNG's or WebP's, which would keep only its first picture. */
-export function moves(head: Uint8Array): boolean {
-    const text = String.fromCharCode(...head)
+const bytesOf = async (file: Blob, from: number, length: number) => new Uint8Array(await file.slice(from, from + length).arrayBuffer())
+const textOf = (bytes: Uint8Array) => String.fromCharCode(...bytes)
+
+/** Whether this is a moving PNG or WebP, which would keep only its first picture. */
+export async function moves(file: Blob): Promise<boolean> {
+    const head = await bytesOf(file, 0, 21)
+    const text = textOf(head)
     if (text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X') return (head[20] & 0x02) !== 0
-    return text.startsWith('\x89PNG') && text.includes('acTL')
+    if (!text.startsWith('\x89PNG')) return false
+    // A PNG's parts, one after another: a moving one says so before its first picture, however much is written before that.
+    for (let at = 8; at + 8 <= file.size;) {
+        const part = await bytesOf(file, at, 8)
+        const kind = textOf(part.subarray(4))
+        if (kind === 'acTL') return true
+        if (kind === 'IDAT' || kind === 'IEND') return false
+        // Its length, its kind, what's in it, and its check.
+        at += 12 + new DataView(part.buffer).getUint32(0)
+    }
+    return false
 }
 
 async function opened(file: File): Promise<{ picture: CanvasImageSource; width: number; height: number; done: () => void }> {
@@ -101,7 +115,7 @@ function seeThrough(picture: CanvasImageSource, width: number, height: number): 
 async function shrink(file: File, edge: number): Promise<File> {
     if (file.size <= SMALL_ENOUGH) return file
     const jpeg = /\.jpe?g$/i.test(file.name)
-    if (!jpeg && moves(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))) return file
+    if (!jpeg && await moves(file)) return file
     const { picture, width, height, done } = await opened(file)
     try {
         if (!width || !height) return file

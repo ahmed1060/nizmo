@@ -119,6 +119,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
         }
         setPicked(p => [...p, ...ok])
         setErrors(e => ({ ...e, files: problem }))
+        return ok
     }
 
     const check = (): Errors => {

@@ -308,6 +308,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             else fits.push(file)
         }
         setPendingFiles(prev => [...prev, ...fits])
+        return fits
     }
 
     // Before its deadline, rejecting sends it back to be done again; past it, it stays rejected.
