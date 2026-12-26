@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -110,6 +111,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
 
     // Apply Filters from searchParams
     if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    // By the same clock the rows are marked by.
+    else if (searchParams.status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
     else if (searchParams.status) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless

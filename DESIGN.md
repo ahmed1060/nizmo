@@ -913,7 +913,10 @@ These are built once, in the building-blocks PR, and every page uses them
   - one line for each piece of detail, each with its icon;
   - the person, the date and small chips on the last line.
 - **An overdue item** gets the red start-edge bar, the warning icon, and the
-  word "Overdue" beside its date.
+  word "Overdue" beside its date. A task or an obligation is overdue past the
+  date that counts while it's Pending or In progress, not once it's handed
+  in. The status filter of both lists has Overdue («متأخرة») after All
+  statuses, and finds the same ones.
 
 ### 5.5 The other blocks
 
@@ -5224,3 +5227,4 @@ changed:
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
 - **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
+- **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
