@@ -1,4 +1,5 @@
 import { isDocumentNotice } from "@/lib/portal-document"
+import { CLIENT_TAX_NOTICE, PORTAL_TAX_NOTICES } from "@/lib/tax-notices"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
 import { attendanceNoticeTarget } from "@/lib/attendance-notice-target"
 
@@ -42,6 +43,8 @@ const inApp = (path: string) => path.startsWith("/") && !path.startsWith("//") &
  */
 export function noticeTarget(n: NoticeForTarget): string | null {
     if (n.type === "CLIENT_PORTAL_SECURITY") return "/portal/security"
+    // Before what it's about: one that says how many came is about no one line.
+    if (n.type === CLIENT_TAX_NOTICE) return PORTAL_TAX_NOTICES
     const related = n.relatedId
     if (!related) return null
     const type = n.type.toUpperCase()

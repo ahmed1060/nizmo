@@ -441,14 +441,14 @@ null where what's kept is newer.
 `mayChangeTaxNoticeSettings(actor, ownerIds: readonly string[]): boolean`;
 `setNoticeVisible(user, id, visible: boolean)`.
 
-- [ ] Who may change them, tests: the Super Admin; an owner; an Admin where
+- [x] Who may change them, tests: the Super Admin; an owner; an Admin where
   there's no owner; not an Admin once there's one; nobody else.
-- [ ] Database tests: with Automatic, a new line is visible at once and the
+- [x] Database tests: with Automatic, a new line is visible at once and the
   client gets one portal notification a run, naming the kind and the title
   for one line, counts for more; with When staff show it, neither, until
   Show to client is pressed; a client's first list is never automatic;
   changing a setting changes no line already there.
-- [ ] Show and Hide ask for `tax.manage` and are in the audit log. Hiding
+- [x] Show and Hide ask for `tax.manage` and are in the audit log. Hiding
   deletes the client's notification that names that line. Pressing Show
   twice notifies once. Commit.
 
@@ -459,13 +459,13 @@ null where what's kept is newer.
 `app/api/company-messages/tax-notices/route.ts`; modify `PortalTabs.tsx`,
 `lib/company-settings-tabs.ts`, `lib/company-settings-access.ts`.
 
-- [ ] The portal page takes its viewer from `portalPageViewer()`, so the
+- [x] The portal page takes its viewer from `portalPageViewer()`, so the
   staff preview works, and reads only lines with `visibleAt`. Test: a hidden
   line, another client's line and "file not on the server" never reach it.
-- [ ] "New" on a line for 3 days after it was shown. The tab shows only once
+- [x] "New" on a line for 3 days after it was shown. The tab shows only once
   the client has had a line shown, so a company on Bookmark sees no change.
-- [ ] The settings tab `notifications` opens for the company's Admins, where
+- [x] The settings tab `notifications` opens for the company's Admins, where
   the package has the client portal. With an owner, other Admins see it
   locked: "The company's owner changes these: …", naming every owner.
-- [ ] Browser check of every mockup, the staff preview included. Commit,
+- [x] Browser check of every mockup, the staff preview included. Commit,
   open PR 5.

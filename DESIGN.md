@@ -2094,7 +2094,27 @@ These are built once, in the building-blocks PR, and every page uses them
     direction.
   - A kind the last run couldn't read has a line over the list saying so, with
     the day what's shown is from. All three from the same day share one line.
-  - For staff only, until a line is shown to the client.
+  - For the client says Visible to client, as a `good` badge, or Staff only,
+    as a `neutral` one. At the row's end, for whoever may update tax
+    positions: Show to client, or Hide from client. An archived client's
+    lines can only be hidden.
+- **From the Tax Authority, in the client's portal:** a tab after Tax
+  position, there only once a line has been shown to the client.
+  - The page header has the client's name above the title, "Letters, alerts
+    and notifications from the Tax Authority's portal, newest first. Last
+    updated {date}." under it, and Contact the accountant at the end side.
+  - The same filter pills, then rows, ten to a page: the kind's badge with
+    New beside it, a `good` badge for 3 days after the line is shown; the
+    subject; a letter's number, or what an alert or a notification says; and
+    the date at the end side.
+  - Under the list: "For a copy of any letter, contact the accountant." The
+    client isn't told of files, importance or hidden lines.
+- **What reaches clients from the Tax Authority:** the card on the company
+  settings' Notifications tab. A row each for official letters, Tax Authority
+  alerts and bell notifications, with two radios at its end side, under it on
+  phones: Automatic, and When staff show it. Save is under them. Where the
+  company has an owner, its other Admins see the radios disabled, without
+  Save, under a tinted note naming who changes them.
 - **Tax position statement:** a document of a client's tax position, to
   print or save as a PDF (`CLIENT_PORTAL_PLAN.md` §8), as the owner's
   mockup draws it (the Statement in the Client tax position canvas,
@@ -5330,3 +5350,4 @@ changed:
 - **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.
 - **2026-12-25:** The problem note, and a total tile's own button (§5.5), for the office's tax server (`TAX_SERVER_PLAN.md`), as the approved mockups draw them.
 - **2026-12-25:** How to set up the tax server (§5.5, A guide's page; `TAX_SERVER_PLAN.md` §2), as the approved mockup draws it: the fingerprint terminals' guide with only the program to pick, opened from the round "i" beside Tax server, and a small bordered table under a line that describes a file. It stays a table on a phone. A guide's lines are spaced by their gaps alone, the fingerprint terminals' too, and where a card's title has a line under it the "i" sits right after the title.
+- **2026-12-26:** From the Tax Authority in the client's portal, Show to client and Hide from client on the staff's list, and the settings' Notifications tab (§5.5; `TAX_SERVER_PLAN.md` §5), as the approved mockups draw them.

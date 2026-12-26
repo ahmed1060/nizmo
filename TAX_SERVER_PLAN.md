@@ -102,6 +102,11 @@ site is left out, as it asks for a captcha each time.
 - **Decided on the mockups (2026-12-24):** letters, alerts and bell
   notifications are one list with a filter, for staff and for clients, and
   the buttons are Show to client and Hide from client, as for records.
+- **Built (2026-12-26):** the Notifications tab asks for no permission. It
+  shows to every Admin of a company whose package has the client portal, and
+  an owner who has left the company no longer counts. Hiding a line takes its
+  notification back from the client too, and hiding the last one takes the
+  tab away. An archived client's lines can be hidden, not shown.
 
 ## 6. Each run
 

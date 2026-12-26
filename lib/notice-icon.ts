@@ -1,5 +1,6 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react"
-import { BellIcon, ReceiptIcon, FolderIcon, CalendarBlankIcon, IdentificationBadgeIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
+import { BellIcon, EnvelopeSimpleIcon, ReceiptIcon, FolderIcon, CalendarBlankIcon, IdentificationBadgeIcon, UserCircleIcon } from "@phosphor-icons/react/ssr"
+import { CLIENT_TAX_NOTICE } from "./tax-notices"
 import { ITEM_ICONS } from "./side-bar-icons"
 
 /**
@@ -15,6 +16,7 @@ export function noticeIcon(type: string): PhosphorIcon {
     const t = type.toUpperCase()
     if (t.startsWith("CLIENT_DOCUMENT_")) return FolderIcon
     if (t === "CLIENT_STATEMENT_APPROVED") return ReceiptIcon
+    if (t === CLIENT_TAX_NOTICE) return EnvelopeSimpleIcon
     if (t.startsWith("ATTENDANCE") || t === "LATE_ARRIVAL") return ITEM_ICONS.attendance
     if (t.includes("DAY_OFF")) return CalendarBlankIcon
     if (t.includes("TASK")) return ITEM_ICONS.tasks

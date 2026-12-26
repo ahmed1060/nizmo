@@ -27,7 +27,31 @@ export type TaxNoticeRow = {
     day: string | null
     /** A letter's file is on the office's server. */
     fileReady: boolean
+    /** The client's people see it. */
+    visible: boolean
 }
+
+/** One line as the client's people see it: only what's for them, never whether its file is on the office's server. */
+export type PortalTaxNotice = Pick<TaxNoticeRow, "id" | "kind" | "title" | "text" | "day"> & {
+    /** A letter's own number; null for the others, whose number the program may have made up. */
+    number: string | null
+    isNew: boolean
+}
+export type PortalTaxNotices = {
+    notices: PortalTaxNotice[]
+    total: number
+    /** The day all of it is up to date as of; null where nothing came. */
+    updatedOn: string | null
+}
+
+/** Where a client's people read them. */
+export const PORTAL_TAX_NOTICES = "/portal/tax-authority"
+/** How many to a page there. */
+export const PORTAL_NOTICES_PAGE = 10
+/** A client's own notification of them: one line, or how many came in a run. */
+export const CLIENT_TAX_NOTICE = "CLIENT_TAX_NOTICE"
+/** How long a line is new to the client, from when they could first see it. */
+export const NEW_FOR_MS = 3 * 86_400_000
 
 /** A kind the last run couldn't read, and the day what's kept of it is from: null where none ever came. */
 export type StaleKind = { kind: NoticeKind; readOn: string | null }

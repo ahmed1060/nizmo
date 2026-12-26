@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-26",
+        prs: [627],
+        en: "Company settings have a Notifications tab, where the package has the client portal. For official letters, alerts and bell notifications each, it's Automatic, as every company starts, or When staff show it. The company's owner changes it, or its Admins while it has no owner; you always can. The first list that arrives for a client is never shown by itself. No new permission: Show and Hide ask for the one to update tax positions. One migration, which only adds three columns.",
+        ar: "في إعدادات الشركة تبويب «التنبيهات»، عندما تشمل الباقة بوابة العملاء. لكل من الخطابات الرسمية والتنبيهات وإشعارات الجرس اختيار: تلقائيًا، وهو ما تبدأ به كل شركة، أو عندما يُظهرها الموظف. يغيّره مالك الشركة، أو المسؤولون فيها إن لم يكن لها مالك، ويمكنك تغييره دائمًا. وأول قائمة تصل للعميل لا تظهر له تلقائيًا أبدًا. لا توجد صلاحية جديدة: الإظهار والإخفاء لمن يمكنه تحديث المواقف الضريبية. تحديث واحد لقاعدة البيانات يضيف ثلاثة أعمدة فقط.",
+    },
+    {
         on: "2026-12-25",
         prs: [626],
         en: "Where a company's tax claims come from its office server, each client's page also lists the tax portal's letters, alerts and bell notifications, for staff who may see tax positions. A letter is a line only: its file stays on the office's server. What arrives for a client the first time is quiet. Changing a client's tax number deletes the old number's list. Clients see none of it yet. One migration, which only adds a table and a column.",

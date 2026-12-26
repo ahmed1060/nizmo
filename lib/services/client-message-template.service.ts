@@ -116,7 +116,7 @@ type Db = Prisma.TransactionClient | typeof prisma
  * portal (§7.1): read from the company itself, not from whoever acts, as the
  * Super Admin's session has every module whatever the company bought.
  */
-async function portalCompany(companyId: string): Promise<{ id: string; name: string }> {
+export async function portalCompany(companyId: string): Promise<{ id: string; name: string }> {
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, name: true, package: PACKAGE_FACTS } })
     if (!company) throw new Error('COMPANY_NOT_FOUND')
     if (!hasModule(resolveBundles(company.package), 'TAX_POSITION')) throw new Error('CLIENT_PORTAL_NOT_IN_PACKAGE')

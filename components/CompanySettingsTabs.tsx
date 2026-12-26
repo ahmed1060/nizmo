@@ -30,6 +30,7 @@ import CompanyMessagesCard from '@/components/client-messages/CompanyMessagesCar
 import TaxEmailsCard from '@/components/client-messages/TaxEmailsCard'
 import TaxSourceCard from '@/components/tax-server/TaxSourceCard'
 import TaxServerCard from '@/components/tax-server/TaxServerCard'
+import TaxNoticeSettingsCard from '@/components/tax-server/TaxNoticeSettingsCard'
 import TaxServerSetupCard from '@/components/tax-server/TaxServerSetupCard'
 import { Button, Dialog, Tabs } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -338,6 +339,9 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                         <TaxEmailsCard companyId={companyId} superAdmin={superAdmin} security />
                     </>}
                 </>}
+
+                {/* What reaches clients from the Tax Authority by itself (TAX_SERVER_PLAN.md §5). */}
+                {tab === 'notifications' && <TaxNoticeSettingsCard companyId={companyId} superAdmin={superAdmin} />}
 
                 {/* Replaces the Clients-only rename this screen used to
                     carry: every module can be renamed now, and Clients is

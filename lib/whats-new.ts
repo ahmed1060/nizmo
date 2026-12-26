@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-26",
+        en: "Clients can now see what comes from the Tax Authority. Their portal has a new tab with the official letters, alerts and notifications shown to them, and they get a notification for new ones. On a client's page, Show to client and Hide from client decide it for any line. For a copy of a letter, the client contacts the accountant.",
+        ar: "يمكن للعملاء الآن متابعة ما يصل من مصلحة الضرائب. في بوابتهم تبويب جديد يعرض الخطابات الرسمية والتنبيهات والإشعارات الظاهرة لهم، ويصلهم إشعار بالجديد منها. وفي صفحة العميل، يحدّد «إظهار للعميل» و«إخفاء عن العميل» ما يظهر من أي سطر. وللحصول على نسخة من خطاب، يتواصل العميل مع المحاسب.",
+    },
+    {
         on: "2026-12-25",
         en: "A client's page has a new section, From the Tax Authority, with the official letters, alerts and notifications the office's server reads from the tax portal. After each run, the client's responsible accountant gets one notification saying how many are new, or which claim couldn't be read.",
         ar: "في صفحة العميل قسم جديد، من مصلحة الضرائب، يعرض الخطابات الرسمية والتنبيهات والإشعارات التي يقرؤها خادم المكتب من بوابة الضرائب. وبعد كل تشغيل يصل إلى المحاسب المسؤول عن العميل إشعار واحد بعدد الجديد منها، أو بالمطالبة التي تعذّرت قراءتها.",

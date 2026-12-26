@@ -5,6 +5,7 @@ import { CLIENT_SESSION, clientPortalOpen } from "@/lib/client-sign-in"
 import { documentNotices } from "@/lib/portal-document"
 import type { PortalPreviewScope } from "./client-portal-preview.service"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
+import { CLIENT_TAX_NOTICE } from "@/lib/tax-notices"
 import { noticeRow } from "@/lib/notice-row"
 import { noticeDate, noticeNumber, renderNotice, type NoticeText } from "@/lib/notice"
 import { ar } from "@/lib/translations/ar"
@@ -48,7 +49,7 @@ export async function clientNotifications(viewer: ClientNoticeViewer) {
  * Older copies share their message and the transaction's database timestamp.
  */
 export async function previewClientNotifications({ clientId, companyId }: PortalPreviewScope) {
-    const types = [CLIENT_STATEMENT_APPROVED, ...Object.values(documentNotices).map(event => event.type)]
+    const types = [CLIENT_STATEMENT_APPROVED, CLIENT_TAX_NOTICE, ...Object.values(documentNotices).map(event => event.type)]
     const rows = await prisma.$queryRaw<{
         id: string; type: string; message: string; messageKey: string | null; messageParams: unknown;
         relatedId: string | null; createdAt: Date
@@ -98,7 +99,7 @@ export async function addStatementApprovalNotices(tx: Prisma.TransactionClient, 
     return addPortalNotices(tx, delivery, CLIENT_STATEMENT_APPROVED, delivery.statementId, delivery.text)
 }
 
-export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, type: string, relatedId: string, notice: NoticeText) {
+export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, type: string, relatedId: string | null, notice: NoticeText) {
     const people = await tx.clientAccount.findMany({
         where: { clientId: scope.clientId, companyId: scope.companyId, activatedAt: { not: null } },
         select: { id: true },
