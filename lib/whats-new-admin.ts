@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [622],
+        en: "System health can try making the photos and PDFs already stored smaller, as new uploads are. The trial changes nothing: it opens each file over 300 KB in the browser, the largest first, and says what would be saved, and it can be stopped at any file. Those it found can then be replaced, with a word typed and an authenticator code. Each stays at its address, with an audit log entry, and the originals stay only in the backups. No migration and no new permission.",
+        ar: "يمكن من صفحة صحة النظام تجربة تصغير الصور وملفات PDF المخزّنة بالفعل، كما يحدث للملفات الجديدة. لا تغيّر التجربة أي ملف: تفتح كل ملف يزيد على ٣٠٠ كيلوبايت في المتصفح، بدءًا بالأكبر، وتوضح المساحة التي ستتوفر، ويمكن إيقافها عند أي ملف. وبعدها يمكن استبدال الملفات التي وجدتها، بعد كتابة كلمة التأكيد ورمز تطبيق المصادقة. ويبقى كل ملف في عنوانه مع إدخال في سجل المراجعة، ولا تبقى الملفات الأصلية إلا في النسخ الاحتياطية. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [621],
         en: "The photos a scanned PDF's pages are made of are made smaller in the browser before it's uploaded: 2,000 pixels on an A4 page's longer side, more for a larger page, JPEG at 75% quality. Its pages, text, links, forms and attached files stay. The original isn't kept. A signed or locked PDF, one in a printer's colours, and one that would save less than a tenth go as they are. The limit stays 4 MB. No migration and no new permission.",
         ar: "تُصغَّر الصور التي تتكوّن منها صفحات ملف PDF الممسوح ضوئيًا في المتصفح قبل رفعه: ٢٠٠٠ بكسل للجانب الأطول من الصفحة العادية، وأكثر للصفحة الأكبر، بصيغة JPEG وجودة ٧٥٪. وتبقى الصفحات والنصوص والروابط والنماذج والملفات المضمّنة كما هي. ولا يُحتفظ بالأصل. أما الملف الموقّع أو المحمي أو المعدّ بألوان الطباعة أو الذي لن يقل حجمه بمقدار العُشر فيُرفع كما هو. ويبقى الحد ٤ ميجابايت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

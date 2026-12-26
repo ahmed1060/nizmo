@@ -7,6 +7,7 @@ import AccessDenied from '@/components/AccessDenied'
 import BackupPickerModal, { type BackupEntry } from '@/components/BackupPickerModal'
 import { answerFor, ConfirmHealthAction, OrphanReport, type OrphanSweep } from '@/components/HealthDialogs'
 import JobsCard from '@/components/JobsCard'
+import StoredSizesCard from '@/components/StoredSizesCard'
 import TerminalsHealthCard from '@/components/TerminalsHealthCard'
 import { Button, Card, Columns, Details, EmptyState, Field, Page, PageHeader, Section, StatusBadge, TextArea } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -231,6 +232,7 @@ export default function SystemHealthPage() {
                         </div>
                     )}
             </Card>
+            {metrics.storage.reachable && <StoredSizesCard />}
             <Card title={t('audit_logs')}>
                 <p className="ui-card-note">{t('health_audit_note')}</p>
                 {counted(metrics.auditing, 'health_entries', 'health_older_than')}

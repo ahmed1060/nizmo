@@ -14,6 +14,9 @@ import type { Locale } from "@/lib/translations"
  * the same English, the screen's Arabic.
  */
 export const SENTENCES_AR: Record<string, string> = {
+    "Send the file, its path and its size before.": "يُرجى إرسال الملف ومساره وحجمه السابق.",
+    "The stored file has changed since.": "تغيّر الملف المخزَّن منذ فتحه.",
+    "This can't take the stored file's place.": "لا يمكن أن يحل هذا الملف محل الملف المخزَّن.",
     "Notifications on devices are off.": "تنبيهات الأجهزة متوقفة.",
     "This browser's notifications aren't supported.": "تنبيهات هذا المتصفح غير مدعومة.",
     "Notifications are no longer on for this device.": "لم تعد التنبيهات مشغّلة على هذا الجهاز.",
