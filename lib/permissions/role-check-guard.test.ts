@@ -47,6 +47,10 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["app/api/users/[id]/owner/route.ts", 'if (session.user.role !== "SUPER_ADMIN" && session.user.role !== "ADMIN") return ApiResponse.forbidden("Only an Admin or the Super Admin sets owners")', ADMIN_ROLE],
     ["lib/profile-access.ts", "setOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role !== 'SUPER_ADMIN' && person.role !== '',", ADMIN_ROLE],
     ["lib/profile-access.ts", "addOwner: can('employees.set_owner') && !own && (superAdmin || viewer?.role === 'ADMIN') && person.role === 'ADMIN',", ADMIN_ROLE],
+    // The company reports go to its owners, or its Admins while it has none, and nobody else is asked about (LATER_CHANGES_PLAN.md §7.73).
+    ["lib/services/company-report.service.ts", 'if (user.role !== "ADMIN" || !user.id || !user.companyId) return false', ADMIN_ROLE],
+    // Nobody but an Admin is ever sent one, so nobody else is asked about the switch for its email.
+    ["lib/profile-access.ts", "companyReports: own && person.role === 'ADMIN',", ADMIN_ROLE],
     // The Owners list's Remove from owners, as a profile's (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
     ["app/(dashboard)/dashboard/owners/page.tsx", "const canRemove = (e: Owner) => !own(e) && can('employees.set_owner') && (isSuperAdmin || userRole === 'ADMIN')", ADMIN_ROLE],
     ["app/(dashboard)/dashboard/owners/page.tsx", "const actsOnOwners = isSuperAdmin || can('employees.edit') || (can('employees.set_owner') && userRole === 'ADMIN')", ADMIN_ROLE],
@@ -95,7 +99,7 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["lib/services/role-assignment.service.ts", "const defaultId = company?.defaultRoleId ?? roles.find(r => r.builtIn === \"EMPLOYEE\")?.id ?? null", THE_ROLE],
 
     // lib/services/role.service.ts — the rules of roles themselves (§4.2 rule 7, §4.3, §6.4)
-    ["lib/services/role.service.ts", "if (before.builtIn === \"ADMIN\" && (renames || rebases || regrants)) throw new Error(\"ROLE_LOCKED\")", ADMIN_ROLE],
+    ["lib/services/role.service.ts", "const isLocked = before.builtIn === \"ADMIN\"", ADMIN_ROLE],
     ["lib/services/role.service.ts", "if (rebases && input.baseRole === \"ADMIN\" && before.isDefault) throw new Error(\"DEFAULT_ROLE_ADMIN\")", THE_ROLE],
     ["lib/services/role.service.ts", "if (role.baseRole === \"ADMIN\") throw new Error(\"DEFAULT_ROLE_ADMIN\")", THE_ROLE],
     ["lib/services/role.service.ts", "isDefault: defaultRoleId ? role.id === defaultRoleId : role.builtIn === \"EMPLOYEE\",", THE_ROLE],

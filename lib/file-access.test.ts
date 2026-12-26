@@ -23,7 +23,7 @@ vi.mock("@/lib/prisma", () => {
     const nameIn = (where: any): string => where.receiptUrl ?? where.photoUrl ?? where.avatar
     return { prisma: {
         task: {
-            findMany: async ({ where }: any) => { db.asked.push("task"); return db.tasks.filter(t => ofCompany(t, where) && text(t.attachments).includes(where.OR[0].attachments.array_contains[0].url)).map(t => ({ _count: { nestedTasks: 0 }, nestedUnderTaskId: null, ...t })) },
+            findMany: async ({ where, take }: any) => { db.asked.push("task"); return db.tasks.filter(t => ofCompany(t, where) && text(t.attachments).includes(where.OR[0].attachments.array_contains[0].url)).slice(0, take).map(t => ({ _count: { nestedTasks: 0 }, nestedUnderTaskId: null, ...t })) },
             findUnique: async ({ where }: any) => db.tasks.find(t => t.id === where.id) ?? null,
         },
         obligation: {
@@ -97,6 +97,14 @@ describe("a task's file", () => {
         db.tasks[0].assignees = [dina]
         expect(await open(EHAB, "c1/misc/1.pdf")).toBeNull()
         expect(await open(ADMIN, "c1/misc/1.pdf")).not.toBeNull()
+    })
+
+    it("on many tasks, opens for whoever sees any one of them", async () => {
+        const theirs = db.tasks.pop()
+        for (let i = 0; i < 40; i++) db.tasks.push({ ...theirs, id: `copy${i}`, assignees: [dina] })
+        expect(await open(LEADER, "c1/misc/1.pdf")).toBeNull()
+        db.tasks.push(theirs)
+        expect(await open(LEADER, "c1/misc/1.pdf")).not.toBeNull()
     })
 
     it("not without the Tasks module", async () => {

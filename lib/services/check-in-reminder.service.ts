@@ -8,6 +8,7 @@ import { AttendanceEngineService } from "./attendance-engine.service"
 import { AttendanceCheckInService } from "./attendance-check-in.service"
 import { NotificationService } from "./notification.service"
 import { PushService } from "./push.service"
+import { DeviceNoticeService } from "./device-notice.service"
 import { ownerIn } from "@/lib/owners"
 
 /**
@@ -28,7 +29,7 @@ import { ownerIn } from "@/lib/owners"
 const LATE_WINDOW_MINUTES = 60
 
 export class CheckInReminderService {
-    /** Reminds whoever is due, then sends what is waiting to be pushed. */
+    /** Reminds whoever is due, then sends what is waiting to be pushed: to the check-in app, and to browsers. */
     static async run(now = new Date()) {
         const phones = await prisma.checkInPhone.findMany({
             // Not someone who can't sign in (review on #25): suspended, deleted, or whose
@@ -45,7 +46,9 @@ export class CheckInReminderService {
             reminded += await this.remindCompany(companyId, userIds, now)
         }
         const pushed = await PushService.flush(now)
-        return { reminded, pushed }
+        // After the app's, which has first call on a person's own attendance.
+        const devices = await DeviceNoticeService.flush(now)
+        return { reminded, pushed, devices }
     }
 
     private static async remindCompany(companyId: string, userIds: string[], now: Date): Promise<number> {

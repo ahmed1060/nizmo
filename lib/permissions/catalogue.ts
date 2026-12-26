@@ -101,11 +101,27 @@ type PermissionDefinition = {
 const TEAM_OR_COMPANY = ["TEAM", "COMPANY"] as const
 const COMPANY = ["COMPANY"] as const
 const OWN = ["OWN"] as const
+const OWN_TEAM_OR_COMPANY = ["OWN", "TEAM", "COMPANY"] as const
 const MOVES_MONEY = "Moves money"
 const CANNOT_BE_UNDONE = "Cannot be undone"
 const LETS_OUTSIDERS_IN = "Lets outsiders in"
 
 export const PERMISSIONS = {
+    // --- Home (LATER_CHANGES_PLAN.md §7.74) ---------------------------------
+    // Which sections a role's Home shows, and how far each counts. They open
+    // nothing: a section shows no more than its own permissions let the person
+    // see (./home.ts), whatever scope it's picked at.
+    "dashboard.punch":          { code: 127, module: "ATTENDANCE", scopes: OWN, personal: true },
+    "dashboard.decisions":      { code: 128, module: null, scopes: TEAM_OR_COMPANY },
+    "dashboard.overdue":        { code: 129, module: null, scopes: OWN_TEAM_OR_COMPANY },
+    "dashboard.my_week":        { code: 130, module: null, scopes: OWN, personal: true },
+    "dashboard.records":        { code: 131, module: "RECORDS", scopes: COMPANY },
+    "dashboard.attendance":     { code: 132, module: "ATTENDANCE", scopes: TEAM_OR_COMPANY },
+    "dashboard.top_performers": { code: 133, module: null, scopes: TEAM_OR_COMPANY },
+    "dashboard.task_status":    { code: 134, module: "TASKS", scopes: OWN_TEAM_OR_COMPANY },
+    "dashboard.leave":          { code: 135, module: "DAY_OFF", scopes: OWN, personal: true },
+    "dashboard.ratings":        { code: 136, module: null, scopes: OWN, personal: true },
+    "dashboard.pay":            { code: 137, module: "PAYROLL", scopes: OWN_TEAM_OR_COMPANY },
     // --- Employees --------------------------------------------------------
     "employees.view":           { code: 1, module: "EMPLOYEES", scopes: TEAM_OR_COMPANY },
     "employees.create":         { code: 2, module: "EMPLOYEES", scopes: COMPANY, implies: ["employees.view"] },
@@ -130,7 +146,6 @@ export const PERMISSIONS = {
     "profile_requests.review":  { code: 11, module: "PROFILE_REQUESTS", scopes: COMPANY, notOnOwn: true },
     "requests.view":            { code: 12, module: "REQUESTS", scopes: TEAM_OR_COMPANY },
     "requests.review":          { code: 13, module: "REQUESTS", scopes: TEAM_OR_COMPANY, implies: ["requests.view"] },
-    "requests.reset_points":    { code: 14, module: "REQUESTS", scopes: COMPANY, implies: ["requests.view"], requires: ["employees.view"] },
 
     "task_requests.create":     { code: 115, module: "TASKS", scopes: OWN, personal: true },
     "task_requests.approve":    { code: 116, module: "TASKS", scopes: TEAM_OR_COMPANY },
@@ -525,7 +540,11 @@ export type Permission = keyof typeof PERMISSIONS
 // its migration gives every role holding client_accounts.view.
 // 36: costs.delete_waiting (code 126, LATER_CHANGES_PLAN.md §7.66), given to no
 // role: the owner picks who holds it.
-export const CATALOGUE_VERSION = 36
+// 37: requests.reset_points (code 14) retired (LATER_CHANGES_PLAN.md §7.72),
+// which its migration takes off every role and template.
+// 38: dashboard.* (codes 127 to 137, §7.74), which their migration gives every
+// role by what kind of person it's for: what Home shows.
+export const CATALOGUE_VERSION = 38
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
@@ -541,11 +560,15 @@ export const CATALOGUE_VERSION = 36
  * (employees.review_access): retired with role requests and access reviews
  * (LATER_CHANGES_PLAN.md §7.59), its migration taking them off every role
  * and template. Roles are given directly, with employees.assign_role.
+ *
+ * Reset performance points (requests.reset_points): retired with it
+ * (LATER_CHANGES_PLAN.md §7.72), the same way.
  */
 export const RETIRED = {
     "obligations.manage": 24, "clients.manage": 30, "salary_adjustments.manage": 37, "settlements.manage": 43,
     "locations.add": 56, "locations.manage": 57, "lists.manage": 59, "charges.manage": 61, "client_accounts.manage": 70,
     "employees.request_role": 10, "employees.review_access": 95,
+    "requests.reset_points": 14,
 } as const
 
 export type RetiredPermission = keyof typeof RETIRED
@@ -576,6 +599,15 @@ export function isPermission(value: string): value is Permission {
 /** Whether a permission is only ever about oneself (see `personal`). */
 export function isPersonal(permission: Permission): boolean {
     return (PERMISSIONS[permission] as PermissionDefinition).personal === true
+}
+
+/**
+ * Whether a permission only says what someone's Home shows (`dashboard.*`):
+ * it opens nothing, so anyone may give a role holding it (grant-rules.ts,
+ * covers), and the locked built-in Admin role may change it (role.service.ts).
+ */
+export function isHomeSection(permission: string): permission is Extract<Permission, `dashboard.${string}`> {
+    return permission.startsWith("dashboard.") && isPermission(permission)
 }
 
 /** Another area's permissions this one can't work without (see `requires`). */

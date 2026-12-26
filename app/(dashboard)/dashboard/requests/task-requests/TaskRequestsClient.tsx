@@ -6,6 +6,7 @@ import { CircleHalfIcon, InfoIcon, TrayIcon } from "@phosphor-icons/react/ssr"
 import { Button, ButtonLink, Card, Details, EmptyState, Field, FilterBar, FormNote, Page, PageHeader, Pager, Row, Rows, SearchInput, Section, Select, StatusBadge, TextArea, TextInput } from "@/components/ui"
 import DateRangePicker from "@/components/DateRangePicker"
 import { useListAddress, useSearchField } from "@/components/filters/useListAddress"
+import TeamOnlyFilter from "@/components/filters/TeamOnlyFilter"
 import { useLive } from "@/components/LiveUpdates"
 import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
@@ -16,7 +17,7 @@ import { dayWithWeekday } from "@/lib/calendar-text"
 import { clientName, clientsInOrder } from "@/lib/client-list"
 import { personName, type PersonNames } from "@/lib/names"
 import { formatDay } from "@/components/records/types"
-import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestHref, taskRequestSubmit, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { MAX_TASK_REFERENCE_AMOUNT, TASK_REQUEST_STATES, WAITING_ON_ME, taskReferenceAmountText, taskReferenceAmountValue, taskReferenceMoney, taskRequestClose, taskRequestDecision, taskRequestErrorKey, taskRequestHref, taskRequestSubmit, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 
 const BASE = "/dashboard/requests/task-requests"
 /** Each state's words and pill, as the approved mockup shows them (canvas KwRyaaZ6ZfZ7yeWRRX5TAf). */
@@ -74,7 +75,7 @@ function RequestRow({ row, own = false }: { row: TaskRequestRow; own?: boolean }
 }
 
 export function TaskRequestList({ filters, counts, rows, total, page, pages, mayAsk, superAdmin = false }: {
-    filters: TaskRequestFilters; counts: { waiting: number; ready: number }; mayAsk: boolean
+    filters: TaskRequestFilters; counts: { waiting: number; ready: number; onMe: number | null }; mayAsk: boolean
     rows: TaskRequestRow[]; total: number; page: number; pages: number
     /** The Super Admin's list follows the company picked in the header, as Requests does. */
     superAdmin?: boolean
@@ -92,10 +93,12 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
     const state = picked.get("state") || ""
     const from = picked.get("from") || ""
     const to = picked.get("to") || ""
-    const filtersOn = (state ? 1 : 0) + (from || to ? 1 : 0)
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const teamOnly = picked.get("view") === "team"
+    const filtersOn = (teamOnly ? 1 : 0) + (state ? 1 : 0) + (from || to ? 1 : 0)
     const resetFilters = () => {
         clear()
-        go({ state: "", from: "", to: "", search: "" })
+        go({ state: "", from: "", to: "", search: "", view: "" })
     }
     // The Super Admin's picked company, which the server reads from the address
     // (found by Codex on PR 532): a company picked in the header narrows the list.
@@ -104,11 +107,14 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
         if (superAdmin && (selectedCompanyId ?? "") !== (listed.get("companyId") ?? "")) go({ companyId: selectedCompanyId ?? "" })
     }, [superAdmin, selectedCompanyId, listed, go])
     // Only what waits on someone is counted, as the mockup shows it.
+    const counted = (label: string, count: number) => count > 0 ? `${label} (${number.format(count)})` : label
     const stateOption = (item: TaskRequestState) => {
         const count = item === "waiting" ? counts.waiting : item === "ready" ? counts.ready : 0
-        const label = t(STATE[item].label)
-        return { value: item, label: count > 0 ? `${label} (${number.format(count)})` : label }
+        return { value: item as string, label: counted(t(STATE[item].label), count) }
     }
+    // What waits on them, which Home's number opens (§7.74): for whoever reviews requests or makes tasks of them.
+    const onMe = counts.onMe !== null || state === WAITING_ON_ME
+        ? [{ value: WAITING_ON_ME as string, label: counted(t("task_requests_state_on_me"), counts.onMe ?? 0) }] : []
     const searchLabel = t("task_requests_search")
     const narrowed = filtersOn > 0 || !!filters.search
 
@@ -120,9 +126,10 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
             activeCount={filtersOn}
             onReset={filtersOn > 0 || query ? resetFilters : undefined}
         >
+            <TeamOnlyFilter on={teamOnly} onClear={() => go({ view: "" })} />
             <Field label={t("task_requests_state_label")} hideLabel>{p => (
                 <Select {...p} icon={CircleHalfIcon} value={state} onChange={e => go({ state: e.target.value })}
-                    options={[{ value: "", label: t("task_requests_state_all") }, ...TASK_REQUEST_STATES.map(stateOption)]} />
+                    options={[{ value: "", label: t("task_requests_state_all") }, ...onMe, ...TASK_REQUEST_STATES.map(stateOption)]} />
             )}</Field>
             <DateRangePicker hideLabel label={t("task_requests_sent_between")} dateFrom={from} dateTo={to}
                 onChange={(nextFrom, nextTo) => go({ from: nextFrom, to: nextTo })} />

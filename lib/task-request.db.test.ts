@@ -115,6 +115,12 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         expect(JSON.stringify(told)).toContain("notice_task_request_new")
         expect(await requests.waitingCount(reviewer)).toBeGreaterThan(0)
         expect(await requests.waitingCount(outsider)).toBe(0)
+        // The number and the list it opens are the same requests, for each of them.
+        for (const viewer of [reviewer, creator, requester, outsider]) {
+            const list = await requests.list(viewer, { state: "on_me" }, 1, 100)
+            expect(list.total).toBe(await requests.waitingCount(viewer))
+            expect(list.counts.onMe ?? 0).toBe(list.total)
+        }
         // One list, narrowed by words and the days it was sent between.
         expect((await requests.list(reviewer, { search: fields.title.slice(0, 5).toLowerCase() }, 1, 20)).rows.map(r => r.id)).toContain(id)
         expect((await requests.list(reviewer, { search: "no such words" }, 1, 20)).rows).toEqual([])
