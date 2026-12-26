@@ -5583,7 +5583,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | The period on the three screens | None | Built, #601 |
+| 1 | The period on the three screens | None | Done, #601 |
 | 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Built, #603 |
 
 **Built (PR 1):**
@@ -7194,3 +7194,5 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   returns only the custody it passed on, and is closed once whoever it went to
   has done anything on the task; settings aren't put back against a rule saving
   them asks for; and leave isn't put back on a balance renewed for a new year.
+- **2026-12-26:** §7.72's PR 1 (#601) merged, on the owner's word, after a
+  clean Codex review. Its PR 2 (#603) is next, with its migration.
