@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Nizmo uses the front camera for the face check at check-in, when your employer asks it of you and you agree.</string>
+	<string>Nizmo uses the camera when you take a photo to attach, such as a receipt, and for the face check at check-in, when your employer asks it of you and you agree.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Nizmo checks that you are at your place of work when you check in.</string>
   <key>CAPACITOR_DEBUG</key>

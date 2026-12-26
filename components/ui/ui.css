@@ -2319,6 +2319,15 @@ a.ui-file-open:focus-visible,
   border-color: var(--brand-text);
   background: var(--brand-tint);
 }
+/* Take a photo: a phone's or a tablet's, whose picker is touched. */
+.ui-file-camera {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .ui-file-camera {
+    display: inline-flex;
+  }
+}
 /* A file's window (§5.5): as large as the page leaves it, its name and tools
    on a line, the file in what's left, and the files beside it at the foot. */
 .ui-dialog.ui-file-window {

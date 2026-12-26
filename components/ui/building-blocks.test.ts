@@ -800,7 +800,16 @@ describe("a client's page and its records (DESIGN.md §5.5)", () => {
         const html = render(h(ui.FilePicker, { label: "Attach receipt", hint: "Optional", accept: ".jpg", onFiles: () => {}, multiple: false }))
         expect(html).toMatch(/<input type="file" accept=".jpg" class="ui-visually-hidden" tabindex="-1" aria-hidden="true"\/>/)
         const source = readFileSync("components/ui/Files.tsx", "utf8")
-        expect(source.slice(source.indexOf("export function FilePicker"))).toContain("onFiles([...e.dataTransfer.files].slice(0, multiple ? undefined : 1))")
+        expect(source.slice(source.indexOf("export function FilePicker"))).toContain("give([...e.dataTransfer.files].slice(0, multiple ? undefined : 1))")
+    })
+
+    it("the file picker has Take a photo beside it where photos are taken, for phones and tablets alone", () => {
+        const photos = render(h(ui.FilePicker, { label: "Attach files", hint: "", accept: ".jpg,.pdf", onFiles: () => {} }))
+        expect(photos).toMatch(/<button type="button" class="ui-btn ui-btn-secondary ui-file-camera">(?:(?!<\/button>).)*Take a photo<\/button>/)
+        expect(photos).toContain('accept="image/*" capture="environment"')
+        expect(render(h(ui.FilePicker, { label: "Choose a file", hint: "", accept: ".xlsx", onFiles: () => {} }))).not.toContain("ui-file-camera")
+        const css = readFileSync("components/ui/ui.css", "utf8")
+        expect(css).toMatch(/\.ui-file-camera \{\s*display: none;\s*\}\s*@media \(hover: none\) and \(pointer: coarse\) \{\s*\.ui-file-camera \{\s*display: inline-flex;/)
     })
 
     it("the file picker takes a drop even while disabled, so the browser doesn't open the file in place of the page", () => {
@@ -808,7 +817,7 @@ describe("a client's page and its records (DESIGN.md §5.5)", () => {
         const picker = source.slice(source.indexOf("export function FilePicker"))
         expect(picker).not.toContain("if (disabled) return")
         expect(picker.match(/e\.preventDefault\(\)/g)).toHaveLength(2)
-        expect(picker).toContain("if (!disabled) onFiles([...e.dataTransfer.files]")
+        expect(picker).toContain("if (!disabled) give([...e.dataTransfer.files]")
     })
 
     it("an expiry says Expired with the warning icon, or Expires soon, and nothing otherwise", () => {

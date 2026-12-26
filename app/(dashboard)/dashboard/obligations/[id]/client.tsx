@@ -39,9 +39,9 @@ import AskMoreTime from '@/components/obligations/AskMoreTime'
 import { shownFileName } from '@/lib/file-kind'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
+import { pickMaxBytes, pickMaxText, sendProblem, smallerFile } from '@/lib/smaller-file'
 
 const FILE_TYPES = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']
-const FILE_MAX_BYTES = 4 * 1024 * 1024
 /** Done with: nothing more is handed in, and an assignee who was deleted no longer matters. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Still being worked on, or handed in: open, so it can be moved to someone else. */
@@ -187,6 +187,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         setSending(isDraft ? 'DRAFT' : 'SUBMIT')
         const uploadedAttachments: any[] = []
         const notSent: File[] = []
+        let problem: string | null = null
         try {
             for (const file of pendingFiles) {
                 const cached = uploadedFiles.current.get(file)
@@ -194,8 +195,15 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     uploadedAttachments.push(cached)
                     continue
                 }
+                const sent = await smallerFile(file)
+                const tooLarge = sendProblem(file, sent, t, locale)
+                if (tooLarge) {
+                    problem ??= tooLarge
+                    notSent.push(file)
+                    continue
+                }
                 const formData = new FormData()
-                formData.append('file', file)
+                formData.append('file', sent)
                 try {
                     // Emergency saves need this on the upload step too, not
                     // just the final PUT below: the server exempts POST
@@ -210,9 +218,9 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     const result = await res.json()
                     if (result.success && result.data?.url) {
                         const attachment = {
-                            name: file.name,
+                            name: sent.name,
                             url: result.data.url,
-                            type: file.type,
+                            type: sent.type,
                             uploadedBy: userName,
                             uploadedById: userId,
                             uploadedAt: new Date().toISOString()
@@ -229,7 +237,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             }
 
             if (!isDraft && notSent.length > 0) {
-                showToast(t('failed_upload_files'), 'error')
+                showToast(problem ?? t('failed_upload_files'), 'error')
                 return
             }
 
@@ -254,7 +262,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             if (!isDraft) setHandInNote('')
             const result = await res.json()
             router.refresh()
-            if (notSent.length) showToast(t('failed_upload_files'), 'error')
+            if (notSent.length) showToast(problem ?? t('failed_upload_files'), 'error')
             else showToast(t(isDraft ? 'draft_saved_success'
                 : result.data?.status === 'IN_PROGRESS' ? 'work_hand_in_recorded' : 'obligation_submitted_success'), 'success')
         } catch (error: any) {
@@ -263,7 +271,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         } finally {
             setSending(null)
         }
-    }, [pendingFiles, handInNote, obligation.id, router, t, userId, userName, fail, showToast, setPendingFiles])
+    }, [pendingFiles, handInNote, obligation.id, router, t, locale, userId, userName, fail, showToast, setPendingFiles])
 
     useEffect(() => listenForEmergencySave(async () => {
         if (isOnIt && working) await handleUpload(true, true)
@@ -295,11 +303,12 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         const fits: File[] = []
         for (const file of files) {
             const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-            if (file.size > FILE_MAX_BYTES) showToast(t('obligation_file_too_large').replace('{name}', shownFileName(file.name)), 'error')
+            if (file.size > pickMaxBytes(file)) showToast(t('obligation_file_too_large').replace('{name}', shownFileName(file.name)).replace('{max}', pickMaxText(file, locale)), 'error')
             else if (!FILE_TYPES.includes(ext)) showToast(t('obligation_file_wrong_type').replace('{name}', shownFileName(file.name)), 'error')
             else fits.push(file)
         }
         setPendingFiles(prev => [...prev, ...fits])
+        return fits
     }
 
     // Before its deadline, rejecting sends it back to be done again; past it, it stays rejected.

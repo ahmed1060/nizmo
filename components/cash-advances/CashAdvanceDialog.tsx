@@ -18,6 +18,7 @@ import { useLive } from '@/components/LiveUpdates'
 import type { TranslationKey } from '@/lib/translations'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AdvanceClient, AdvancePerson, HeldFor, Owed } from './types'
+import { fileToSend } from '@/lib/smaller-file'
 
 const TITLE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give_title', RETURNED: 'advances_return_title', CORRECTION: 'advances_correct_title', SETTLED: 'advances_settle_title' }
 const SAVE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_give', RETURNED: 'advances_record_return', CORRECTION: 'advances_save_correction', SETTLED: 'advances_settle' }
@@ -142,7 +143,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         if (!photo) return null
         if (uploaded?.file === photo) return uploaded.url
         const form = new FormData()
-        form.append('file', photo)
+        form.append('file', await fileToSend(photo, t, locale))
         form.append('folder', HANDOVER_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form }).catch(() => null)
         const result = res?.ok ? await res.json().catch(() => null) : null

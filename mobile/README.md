@@ -366,6 +366,10 @@ Android, and in `NizmoViewController.swift` on iOS. Add the camera
 permission (`android.permission.CAMERA`, and `NSCameraUsageDescription` in
 `Info.plist`).
 
+Take a photo, on Nizmo's own pages, uses the same permission. On Android it
+also needs the `IMAGE_CAPTURE` entry under `<queries>` in the manifest, so
+the camera can be found; a build without it opens the phone's files instead.
+
 ### Rotating FACE_PHOTO_KEY
 
 `FACE_PHOTO_KEY` encrypts the face photos stored on the server: verification

@@ -6100,8 +6100,13 @@ they noticed that it opens at the storage's own address.
    In the check-in app a photo opens in the window as anywhere else, but its web
    view neither shows a PDF nor downloads a file: that needs the app's own part,
    in its next build, beside the camera's.
-3. **Photos made smaller** as they're picked, and the camera button. The
-   check-in app needs a new build for the button on Android.
+3. **Photos made smaller (#620)** as they're picked, in every place that
+   uploads, and the camera button (`lib/smaller-file.ts`). A photo goes as it
+   is where that saves less than a tenth, it's under 300 KB, it's see-through
+   or moving, or the browser can't read it; one still over 4 MB is refused in
+   words that say so. A person's own photo is made 800 pixels. Measured on seven phone photos of 1.9 to 4.3 MB: 387 to 865 KB
+   each, in under half a second. The check-in app needs a new build for the
+   button on Android; until then it opens the phone's files. No migration.
 4. **Scanned PDFs made smaller.**
 5. **The files already stored**, tried first without changing any.
 
@@ -7657,6 +7662,9 @@ theirs too.
 - **2026-12-24:** §7.77's PR 2 built (#619): a photo or a PDF opens in a window
   inside Nizmo, and a file shows its type in place of its extension. No
   migration.
+- **2026-12-24:** §7.77's PR 3 built (#620): photos made smaller in the browser
+  before they're uploaded, and Take a photo on phones and tablets. No
+  migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7731,3 +7739,10 @@ theirs too.
   the owner's word (§7.77), after they opened a task's attachment, a receipt
   and a client record's file on the live site. No file was moved or changed. A
   file opens through Nizmo alone.
+- **2026-12-26:** §7.77's PR 2 (#619) merged, on the owner's word, with the two
+  problems Codex found fixed: a client's PDF receipt would have been downloaded
+  rather than opened, and Tab didn't reach the PDF viewer. PR 3 (#620) is next,
+  with no migration.
+- **2026-12-26:** A photo picked in Nizmo can be up to 10 MB, not the 15 #620
+  first had: the owner's choice (§7.77). It's made smaller before it's sent, and
+  what's sent is still at most 4 MB.

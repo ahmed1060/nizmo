@@ -37,6 +37,7 @@ import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
 import { moneyIn, refusalWords } from './shared'
 import { shownFileName } from '@/lib/file-kind'
+import { sendProblem, smallerFile } from '@/lib/smaller-file'
 
 type Decision = 'approve' | 'correct' | 'collect' | 'uncollect'
 
@@ -287,8 +288,14 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
             let receiptUrl = null
             if (receipt && uploaded?.file === receipt) receiptUrl = uploaded.url
             else if (receipt) {
+                const sent = await smallerFile(receipt)
+                const tooLarge = sendProblem(receipt, sent, t, locale)
+                if (tooLarge) {
+                    showToast(tooLarge, 'error')
+                    return
+                }
                 const form = new FormData()
-                form.append('file', receipt)
+                form.append('file', sent)
                 form.append('folder', RECEIPTS_FOLDER)
                 const res = await fetch('/api/upload', { method: 'POST', body: form })
                 const result = await res.json().catch(() => null)
