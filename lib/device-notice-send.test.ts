@@ -95,6 +95,22 @@ describe("sending to a person's browsers", () => {
         expect(sent).toHaveLength(1)
     })
 
+    it("still knows what held it when the run after the hour is a little late, or the morning's", async () => {
+        const last = notice(E1, "notice_task_assigned", { pushedAt: minutesAgo(55), createdAt: minutesAgo(58) })
+        const held = notice(E1, "notice_obligation_given", { createdAt: minutesAgo(50) })
+        await run()
+        expect(sent).toEqual([])
+        await run(new Date(NOW.getTime() + 9 * 60_000))
+        expect(sent).toHaveLength(1)
+        // Went at 9:20 PM, and written at 9:25: held into quiet hours, so it goes at 8.
+        Object.assign(last, { createdAt: new Date("2026-12-24T19:18:00Z"), pushedAt: new Date("2026-12-24T19:20:00Z") })
+        Object.assign(held, { createdAt: new Date("2026-12-24T19:25:00Z"), pushedAt: null, pushClaimedAt: null })
+        await run(new Date("2026-12-24T20:25:00Z"))
+        expect(sent).toHaveLength(1)
+        await run(new Date("2026-12-25T06:02:00Z"))
+        expect(sent).toHaveLength(2)
+    })
+
     it("isn't sent once read, for what stays in the bell, or for what was there before the device", async () => {
         notice(E1, "notice_task_assigned", { read: true })
         notice(E1, "notice_task_updated")

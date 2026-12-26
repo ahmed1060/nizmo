@@ -4,7 +4,7 @@ import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import type { TranslationKey } from "@/lib/translations"
 import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, type DeviceKind } from "@/lib/device-notice"
-import { batchesDue, TOGETHER_FOR_MS, type DeviceBatch } from "@/lib/device-timing"
+import { batchesDue, type DeviceBatch } from "@/lib/device-timing"
 import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
     type DeviceUser, type Recipient,
@@ -133,9 +133,10 @@ export class DeviceNoticeService {
             prisma.user.findMany({ where: { id: { in: this.waitingIds(waiting, "userId") } }, select: DEVICE_USER }),
             prisma.superAdmin.findMany({ where: { id: { in: this.waitingIds(waiting, "superAdminId") } }, select: DEVICE_SUPER_ADMIN }),
             prisma.clientAccount.findMany({ where: { id: { in: this.waitingIds(waiting, "clientAccountId") } }, select: DEVICE_CLIENT }),
-            // What went in the last hour, for the ones after it to wait and go together.
+            // What went before, for the ones after it to wait and go together. As far
+            // back as the waiting ones: one held for the hour is late without it.
             prisma.notification.findMany({
-                where: { ...theirs, messageKey: { in: DEVICE_NOTICE_KEYS }, pushedAt: { gte: new Date(now.getTime() - TOGETHER_FOR_MS) } },
+                where: { ...theirs, messageKey: { in: DEVICE_NOTICE_KEYS }, pushedAt: { gte: new Date(now.getTime() - LOOK_BACK_MS) } },
                 select: { userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, pushedAt: true },
                 orderBy: { pushedAt: "asc" },
             }),
