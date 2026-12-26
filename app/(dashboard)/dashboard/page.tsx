@@ -30,12 +30,15 @@ import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
 import TopPerformers from "@/components/appraisal/TopPerformers"
+import CompanyReports from "@/components/reports/CompanyReports"
 import { isNamedPeriod, OPENING_PERIOD, withPeriod } from "@/lib/appraisal-period"
 import { AppraisalService } from "@/lib/services/appraisal.service"
 import { personName } from "@/lib/names"
 import { RatingService } from "@/lib/services/rating.service"
 import { RecordService } from "@/lib/services/record.service"
-import { waitingForDecision, type DecisionKey } from "@/lib/services/decisions.service"
+import { CompanyReportService } from "@/lib/services/company-report.service"
+import { DECISION_LABELS } from "@/lib/decisions"
+import { waitingForDecision } from "@/lib/services/decisions.service"
 import { overdueFor, type OverdueList } from "@/lib/services/overdue.service"
 import { myWeek } from "@/lib/services/my-week.service"
 import { attendanceToday, type OwnState, type OwnToday, type TeamToday } from "@/lib/services/attendance-today.service"
@@ -47,20 +50,6 @@ export const dynamic = 'force-dynamic'
 
 /** Every task status, in the order a task moves through them. */
 const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'] as const
-
-/** What each queue of Needs your decision is called. */
-const DECISION_LABELS: Record<DecisionKey, TranslationKey> = {
-    taskReviews: 'pending_task_reviews',
-    obligationApprovals: 'obligation_approvals',
-    taskRequests: 'task_requests',
-    requests: 'home_employee_requests',
-    expenses: 'home_employee_expenses',
-    clientExpenses: 'client_expenses_title',
-    clientFees: 'client_fees_title',
-    facePhotos: 'home_face_photos',
-    taskRatings: 'rating_waiting_tasks',
-    obligationRatings: 'rating_waiting_obligations',
-}
 
 /** One's own attendance today, in a word. */
 const OWN_STATES: Record<OwnState, [StatusTone, TranslationKey]> = {
@@ -145,7 +134,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     count: num(count(status)),
                     share: percent(count(status), all),
                     tone: taskStatusTone(status),
-                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine }),
+                    href: tasksListHref({ status, teamOnly: tasksTeamOnly, mine: mine ? viewer : null }),
                 }))}
                 total={num(all)}
                 totalLabel={t('total_label')}
@@ -197,7 +186,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ? await RecordService.expiryAlertCounts({ user: viewer }, recordCompanyId)
         : null
     const expiryLink = (state: 'soon' | 'expired') => {
-        const params = new URLSearchParams({ expiry: `alert-${state}` })
+        const params = new URLSearchParams({ expiry: state })
         if (superAdmin && recordCompanyId) params.set('companyId', recordCompanyId)
         return `/dashboard/records?${params}`
     }
@@ -227,8 +216,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
 
     // What's overdue, how many and the longest overdue, tasks beside
     // obligations (§7.74), or `mine` alone. A kind with none isn't shown; with neither, one line says so.
-    const overdueWorkOf = async (id: string | null | undefined, mine: boolean) => {
-        const { tasks: lateTasks, obligations: lateObligations } = await overdueFor(viewer, id, 3, new Date(), mine)
+    const overdueWorkOf = async (id: string | null | undefined, mine: boolean, zone: Promise<string> | null) => {
+        const [{ tasks: lateTasks, obligations: lateObligations }, timeZone] = await Promise.all([overdueFor(viewer, id, 3, new Date(), mine), zone])
         if (!lateTasks && !lateObligations) return null
         const kinds: { key: string; title: string; path: string; list: OverdueList }[] = []
         if (lateTasks?.count) kinds.push({ key: 'tasks', title: t('overdue_tasks'), path: '/dashboard/tasks', list: lateTasks })
@@ -249,7 +238,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                                     href={`${path}/${item.id}`}
                                     title={item.title}
                                     tone="overdue"
-                                    end={<DueDate overdue>{day(item.due)}</DueDate>}
+                                    end={<DueDate overdue>{day(item.due, { day: 'numeric', month: 'short', year: 'numeric', timeZone: timeZone ?? undefined })}</DueDate>}
                                 />
                             ))}
                         </Rows>
@@ -293,7 +282,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const today = calendarDateStr(new Date(), timeZone)
         // Two lists hold them, so with both there, each has its link.
         const lists = [
-            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: true }) }] : []),
+            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: tasksTeamOnly, mine: viewer }) }] : []),
             ...(has('OBLIGATIONS') ? [{ key: 'obligations', label: modules.label('obligations'), href: obligationsListHref(viewer, undefined, { mine: true }) }] : []),
         ]
         return (
@@ -322,12 +311,14 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     }
 
     // One's own punch today (the owner, 24 December): when they came, when
-    // they left once they have, and how the day reads. All of it opens My attendance.
+    // they left once they have, and how the day reads. All of it opens their
+    // own days, picked out for whoever's list has other people's too.
     const punchCard = (own: OwnToday) => {
         // The wall clock's time where it was made, whatever the server's zone.
         const clock = (at: string) => new Date(`${at}Z`).toLocaleTimeString(numLocale, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' })
         const [tone, word] = OWN_STATES[own.state]
-        return <LineCard title={t('home_punch')} icon={ClockIcon} href="/dashboard/attendance?tab=days" items={[
+        const whose = can(viewer, 'attendance.view_team') ? `&daysOf=${userId}` : ''
+        return <LineCard title={t('home_punch')} icon={ClockIcon} href={`/dashboard/attendance?tab=days${whose}`} items={[
             ...(own.arrived || own.left ? [
                 { key: 'arrived', content: <>{t('home_punch_arrived')}: <strong>{own.arrived ? clock(own.arrived) : '—'}</strong></> },
                 { key: 'left', content: <>{t('home_punch_left')}: <strong>{own.left ? clock(own.left) : '—'}</strong></> },
@@ -471,10 +462,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // What goes by the company's day: one's own week and ratings, which are of
     // tasks and obligations, so none without either and none of the Super
     // Admin's; and today's attendance.
-    const byTheirDay = async () => {
+    const byTheirDay = async (zone: Promise<string> | null) => {
+        if (!zone) return [null, null, null, null]
         const ownWork = !superAdmin && (tasks || has('OBLIGATIONS'))
-        if (!ownWork && !has('ATTENDANCE')) return [null, null, null, null]
-        const timeZone = await filterTimeZone(recordCompanyId)
+        const timeZone = await zone
         const [ownWeek, ratings, attendance] = await Promise.all([
             ownWork ? weekOf(managesOthers, timeZone) : null,
             ownWork ? ratingsMonth(timeZone) : null,
@@ -483,12 +474,16 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         return [ownWeek, ratings, attendance.own && punchCard(attendance.own), attendance.team && attendanceLine(attendance.team, timeZone)]
     }
 
+    // Every day said of tasks, obligations and attendance is the company's, so
+    // one overdue both among everyone's and among one's own has one date.
+    const zone = tasks || has('OBLIGATIONS') || has('ATTENDANCE') ? filterTimeZone(recordCompanyId) : null
+
     // Each part asks for its own permission, and what it can't show it doesn't
     // read. Together, so the page waits for the slowest alone.
-    const [decisions, overdue, [week, myRatings, punch, attendance], top, taskStats, daysOff, teamSums, ownSums] = await Promise.all([
+    const [decisions, overdue, [week, myRatings, punch, attendance], top, taskStats, daysOff, teamSums, ownSums, getsReports] = await Promise.all([
         needsDecision(recordCompanyId),
-        overdueWorkOf(recordCompanyId, !managesOthers),
-        byTheirDay(),
+        overdueWorkOf(recordCompanyId, !managesOthers, zone),
+        byTheirDay(zone),
         topPerformers(recordCompanyId),
         tasks ? prisma.task.groupBy({ where: counted, by: ['status'], _count: true }) : [],
         ownLeave ? leaveOf() : null,
@@ -506,10 +501,13 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ownPay ? prisma.salaryRecord.findUnique({
             where: { userId_month_year: { userId, month: currentMonth, year: currentYear } },
         }) : null,
+        CompanyReportService.reads(viewer),
     ])
 
     const mayAdd = can(viewer, 'employees.create')
     const mayCreateTask = tasks && can(viewer, 'tasks.create')
+    // The company reports' button (§7.73), where the package leaves them something to say.
+    const reports = getsReports && !!(decisions || overdue || expiryCounts || top)
     const statusTitle = managesOthers ? t('home_task_status') : t('task_distribution')
     const donut = tasks ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, !managesOthers)}</Section> : null
     // One order for everyone (the owner, 24 December), what someone doesn't
@@ -520,9 +518,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             <PageHeader
                 title={superAdmin ? t('admin_overview') : t('hello_name').replace('{name}', viewer.firstName ?? '')}
                 subtitle={t('dashboard_subtitle' as any)}
-                action={mayCreateTask || mayAdd ? <>
+                action={mayCreateTask || mayAdd || reports ? <>
                     {mayCreateTask && <ButtonLink href="/dashboard/tasks/new" variant="primary" icon={PlusIcon}>{t('create_new_task')}</ButtonLink>}
                     {mayAdd && <ButtonLink href="/dashboard/employees/new" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
+                    {reports && <CompanyReports />}
                 </> : undefined}
                 actionsPaired
             />

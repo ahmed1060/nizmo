@@ -455,23 +455,7 @@ export class SalaryService {
         if (isTerminalAdjustment(adjustment.status)) throw new Error("INVALID_ADJUSTMENT")
 
         return await prisma.$transaction(async (tx) => {
-            await openAdjustmentMonth(tx, userId, adjustment.month, adjustment.year)
-            const record = await tx.salaryRecord.findUnique({
-                where: { userId_month_year: { userId, month: adjustment.month, year: adjustment.year } },
-            })
-            if (!record) throw new Error("RECORD_NOT_FOUND")
-
-            // The conditional write also protects users without a company-month lock.
-            const changed = await tx.salaryAdjustment.updateMany({
-                where: { id: adjId, userId, status: "ACTIVE" },
-                data: { status: outcome },
-            })
-            if (changed.count !== 1) throw new Error("INVALID_ADJUSTMENT")
-            const updatedAdj = await tx.salaryAdjustment.findUniqueOrThrow({ where: { id: adjId } })
-            await tx.salaryRecord.update({
-                where: { id: record.id },
-                data: { [adjustmentColumn(adjustment.type, adjustment.unit)]: { decrement: adjustment.amount } },
-            })
+            const updatedAdj = await this.takeOffMonth(tx, adjustment, outcome)
 
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log(auditAction, 'SALARY', userId, {
@@ -496,6 +480,30 @@ export class SalaryService {
 
             return serializeSalaryAdjustment(updatedAdj)
         }, { timeout: 150_000 })
+    }
+
+    /** Takes an adjustment off the month it landed on, in the caller's transaction, which writes the act's entry. */
+    static async takeOffMonth(
+        tx: Prisma.TransactionClient,
+        adjustment: { id: string; userId: string; month: number; year: number; type: string; unit: string; amount: Prisma.Decimal },
+        outcome: TerminalAdjustmentStatus,
+    ) {
+        const { id, userId, month, year } = adjustment
+        await openAdjustmentMonth(tx, userId, month, year)
+        const record = await tx.salaryRecord.findUnique({ where: { userId_month_year: { userId, month, year } } })
+        if (!record) throw new Error("RECORD_NOT_FOUND")
+
+        // The conditional write also protects users without a company-month lock.
+        const changed = await tx.salaryAdjustment.updateMany({
+            where: { id, userId, status: "ACTIVE" },
+            data: { status: outcome },
+        })
+        if (changed.count !== 1) throw new Error("INVALID_ADJUSTMENT")
+        await tx.salaryRecord.update({
+            where: { id: record.id },
+            data: { [adjustmentColumn(adjustment.type, adjustment.unit)]: { decrement: adjustment.amount } },
+        })
+        return tx.salaryAdjustment.findUniqueOrThrow({ where: { id } })
     }
 
     /** This should never have existed: a mis-keyed amount, the wrong person. */

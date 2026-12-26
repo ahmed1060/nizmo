@@ -15,28 +15,39 @@ const state = vi.hoisted(() => ({
     review: true,
     tasks: [] as unknown[],
     obligations: [] as unknown[],
+    /** Of the tasks handed in, how many say when. */
+    dated: 1,
+    toReview: 2,
+    none: false,
 }))
 vi.mock("@/lib/prisma", () => {
-    const count = (of: string, answer: number) => ({ count: async ({ where }: { where: unknown }) => { state.asked.push({ of, where }); return answer } })
+    const count = (of: string, answer: number) => ({ count: async ({ where }: { where: unknown }) => { state.asked.push({ of, where }); return state.none ? 0 : answer } })
+    /** What a queue adds up to and since when, with what it was asked for. */
+    const aggregate = (of: string, answer: object) => ({ aggregate: async ({ where }: { where: unknown }) => { state.asked.push({ of: `${of}.aggregate`, where }); return answer } })
+    const since = (day: string) => ({ _min: { createdAt: new Date(`${day}T09:00:00Z`) } })
     return {
         prisma: {
-            task: { ...count("task", 1), findMany: async ({ where }: { where: unknown }) => { state.asked.push({ of: "task.findMany", where }); return state.tasks } },
+            task: { ...count("task", 1), aggregate: async ({ where }: { where: unknown }) => {
+                state.asked.push({ of: "task.aggregate", where })
+                return { _count: { _all: 1, handedInAt: state.dated }, _min: { handedInAt: new Date("2026-12-20T09:00:00Z") } }
+            }, findMany: async ({ where }: { where: unknown }) => { state.asked.push({ of: "task.findMany", where }); return state.tasks } },
             obligation: { findMany: async ({ where }: { where: unknown }) => { state.asked.push({ of: "obligation.findMany", where }); return state.obligations } },
-            clientExpense: count("clientExpense", 6),
-            clientFeeSchedule: count("clientFeeSchedule", 7),
-            faceReview: count("faceReview", 8),
+            clientExpense: { ...count("clientExpense", 6), ...aggregate("clientExpense", { ...since("2026-12-22"), _sum: { amount: "800.50" } }) },
+            clientFeeSchedule: { ...count("clientFeeSchedule", 7), ...aggregate("clientFeeSchedule", since("2026-12-21")) },
+            faceReview: { ...count("faceReview", 8), ...aggregate("faceReview", since("2026-12-23")) },
+            user: count("user", 3),
         },
     }
 })
 const answers = (of: string, answer: unknown) => async (...args: unknown[]) => { state.asked.push({ of, args }); return answer }
-vi.mock("@/lib/requests/feed", () => ({ tabsFor: () => ({ mine: true, review: state.review }), waitingForReview: (...a: unknown[]) => answers("requests", 4)(...a) }))
-vi.mock("@/lib/services/obligation.service", () => ({ ObligationService: { waitingForApproval: (...a: unknown[]) => answers("obligationApprovals", 2)(...a) } }))
-vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { waitingCount: (...a: unknown[]) => answers("taskRequests", 3)(...a) } }))
-vi.mock("@/lib/services/expense.service", () => ({ ExpenseService: { waitingCount: (...a: unknown[]) => answers("expenses", 5)(...a) } }))
-vi.mock("@/lib/services/rating.service", () => ({ RatingService: { waitingFor: (...a: unknown[]) => answers("ratings", { tasks: 9, obligations: 10 })(...a) } }))
+vi.mock("@/lib/requests/feed", () => ({ decidesRequests: () => state.review, waitingForReview: (...a: unknown[]) => answers("requests", state.none ? 0 : 4)(...a), waitingByKind: (...a: unknown[]) => answers("requests.kinds", { kinds: [{ kind: "dayOff", count: 3 }, { kind: "permission", count: 1 }], oldest: "2026-12-19" })(...a) }))
+vi.mock("@/lib/services/obligation.service", () => ({ ObligationService: { waitingForApproval: (...a: unknown[]) => answers("obligationApprovals", state.none ? 0 : 2)(...a), longestForApproval: answers("obligationApprovals.longest", null) } }))
+vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { waitingCount: (...a: unknown[]) => answers("taskRequests", state.none ? 0 : 3)(...a), toReview: async () => ({ count: state.toReview, oldest: null }) } }))
+vi.mock("@/lib/services/expense.service", () => ({ ExpenseService: { waitingCount: (...a: unknown[]) => answers("expenses", state.none ? 0 : 5)(...a), waitingToApprove: answers("expenses.total", { total: 3250, oldest: null }) } }))
+vi.mock("@/lib/services/rating.service", () => ({ RatingService: { waitingFor: (...a: unknown[]) => answers("ratings", state.none ? { tasks: 0, obligations: 0 } : { tasks: 9, obligations: 10 })(...a), longestWaiting: (...a: unknown[]) => answers("ratings.longest", null)(...a) } }))
 
-const { waitingForDecision, DECISION_KEYS } = await import("./services/decisions.service")
-const { overdueFor } = await import("./services/overdue.service")
+const { waitingForDecision, waitingInDetail, DECISION_KEYS } = await import("./services/decisions.service")
+const { overdueFor, overduePeople } = await import("./services/overdue.service")
 const { myWeek } = await import("./services/my-week.service")
 
 const admin = { ...withGrants({ id: "a1", role: "ADMIN", companyId: "c1" }) }
@@ -52,6 +63,9 @@ beforeEach(() => {
     state.review = true
     state.tasks = []
     state.obligations = []
+    state.dated = 1
+    state.toReview = 2
+    state.none = false
 })
 
 describe("what waits for a decision", () => {
@@ -86,6 +100,8 @@ describe("what waits for a decision", () => {
     it("has the requests of whoever decides requests alone, who sees no one's tasks", async () => {
         const hr = await waitingForDecision(holding({ "dayoff.approve": "COMPANY" }))
         expect(hr).toEqual([{ key: "requests", count: 4, href: "/dashboard/requests?tab=review&show=waiting" }])
+        // What they may decide, not what they only see (Codex on PR 605).
+        expect(state.asked).toEqual([{ of: "requests", args: [expect.objectContaining({ id: "u1" }), null, { decides: true }] }])
     })
 
     it("has nothing of a module the package leaves out", async () => {
@@ -122,6 +138,41 @@ describe("what waits for a decision", () => {
     })
 })
 
+describe("the same, in detail, for the company reports (§7.73)", () => {
+    const detail = async () => Object.fromEntries((await waitingInDetail(admin, "Africa/Cairo")).map(({ key, ...rest }) => [key, rest]))
+
+    it("has the same queues, numbers and lists as Home, but for task requests: only those to review", async () => {
+        const home = await waitingForDecision(admin)
+        const report = await waitingInDetail(admin, "Africa/Cairo")
+        const plain = report.map(({ key, count, href }) => ({ key, count, href }))
+        expect(plain.filter(q => q.key !== "taskRequests")).toEqual(home.filter(q => q.key !== "taskRequests"))
+        expect(plain.find(q => q.key === "taskRequests")).toEqual({ key: "taskRequests", count: 2, href: "/dashboard/requests/task-requests?state=waiting" })
+    })
+
+    it("says since when, what it adds up to, and its kinds, of exactly what's counted", async () => {
+        const queues = await detail()
+        expect(queues.taskReviews.oldest).toEqual(new Date("2026-12-20T09:00:00Z"))
+        expect(queues.expenses).toMatchObject({ count: 5, total: 3250 })
+        expect(queues.clientExpenses).toMatchObject({ count: 6, total: 800.5, oldest: new Date("2026-12-22T09:00:00Z") })
+        expect(queues.requests).toMatchObject({ count: 4, kinds: [{ kind: "dayOff", count: 3 }, { kind: "permission", count: 1 }], oldest: "2026-12-19" })
+        // Since when, by the company's own day.
+        expect(state.asked.find(a => a.of === "requests.kinds")!.args![2]).toBe("Africa/Cairo")
+        for (const of of ["task", "clientExpense", "clientFeeSchedule", "faceReview"]) expect(whereOf(`${of}.aggregate`), of).toEqual(whereOf(of))
+    })
+
+    it("doesn't say since when where one of them has no date, as the oldest could be that one", async () => {
+        state.dated = 0
+        expect((await detail()).taskReviews.oldest).toBeNull()
+    })
+
+    it("reads nothing more of a queue with nothing waiting", async () => {
+        state.none = true
+        const report = await waitingInDetail(admin, "Africa/Cairo")
+        expect(report.map(q => q.count)).toEqual(DECISION_KEYS.map(() => 0))
+        expect(state.asked.filter(a => /[.]/.test(a.of))).toEqual([])
+    })
+})
+
 describe("what's overdue", () => {
     const now = new Date("2026-12-24T10:00:00Z")
     const late = { status: { in: ["PENDING", "IN_PROGRESS"] }, OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }] }
@@ -154,11 +205,20 @@ describe("what's overdue", () => {
         for (const of of ["task.findMany", "obligation.findMany"]) expect(whereOf(of).AND[0]).toEqual({ assignees: { some: { id: "u1" } } })
     })
 
+    it("is with so many people, each once, over the same work", async () => {
+        expect(await overduePeople(admin, now)).toBe(3)
+        await overdueFor(admin, null, 3, now)
+        expect(whereOf("user")).toEqual({ OR: [{ tasks: { some: whereOf("task.findMany") } }, { obligations: { some: whereOf("obligation.findMany") } }] })
+        state.asked = []
+        expect(await overduePeople(holding({ "tasks.view": "COMPANY" }, ["HR"]), now)).toBe(0)
+        expect(state.asked).toEqual([])
+    })
+
     it("is one's own alone on one's own Home, however far they see", async () => {
         const own = await overdueFor(holding({ "tasks.view": "COMPANY", "obligations.view": "COMPANY" }), null, 3, now, true)
         for (const of of ["task.findMany", "obligation.findMany"]) expect(whereOf(of).AND[0]).toEqual({ assignees: { some: { id: "u1" } } })
-        expect(own.tasks!.href).toBe("/dashboard/tasks?view=my&status=OVERDUE")
-        // The company's list has no tab for one's own, so it's narrowed to them.
+        expect(own.tasks!.href).toBe("/dashboard/tasks?employeeId=u1&status=OVERDUE")
+        // Neither of the company's lists has a tab for one's own, so each is filtered to them.
         expect(own.obligations!.href).toBe("/dashboard/obligations?employeeId=u1&status=OVERDUE")
         const leader = await overdueFor(holding({ "tasks.view": "TEAM", "obligations.view": "TEAM" }), null, 3, now, true)
         expect(leader.obligations!.href).toBe("/dashboard/obligations?status=OVERDUE")
@@ -185,8 +245,21 @@ describe("one's own work this week", () => {
         expect(week!.items.every(i => !i.late)).toBe(true)
         // Today and the six days after it: Cairo's 31 December starts at 22:00 UTC the day before.
         const end = new Date("2026-12-30T22:00:00Z")
-        const due = { OR: [{ extendedTo: null, deadline: { gte: now, lt: end } }, { extendedTo: { gte: now, lt: end } }], status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }
-        expect(state.asked).toEqual([{ of: "task.findMany", where: { ...me, AND: [due] } }, { of: "obligation.findMany", where: { ...me, AND: [due] } }])
+        const start = new Date("2026-12-23T22:00:00Z")
+        const due = { OR: [{ extendedTo: null, deadline: { gte: start, lt: end } }, { extendedTo: { gte: start, lt: end } }] }
+        expect(state.asked).toEqual([
+            { of: "task.findMany", where: { ...me, AND: [{ ...due, status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }] } },
+            // Never an archived or a rejected one, which nobody has anything left to do on.
+            { of: "obligation.findMany", where: { ...me, AND: [{ ...due, status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } }] } },
+        ])
+    })
+
+    it("keeps what was due earlier today and waits for a decision, and leaves out what's overdue, said as overdue", async () => {
+        state.tasks = [{ ...row("waiting", "2026-12-24T08:00:00Z"), status: "PENDING_CONFIRMATION" }, row("overdue", "2026-12-24T09:00:00Z")]
+        const week = await myWeek(holding({}), { late: false, ...cairo })
+        expect(week!.items.map(i => i.id)).toEqual(["waiting"])
+        const manager = await myWeek(holding({}), { late: true, now: new Date("2026-12-24T08:30:00Z"), timeZone: cairo.timeZone })
+        expect(manager!.items.filter(i => !i.late).map(i => i.id)).toEqual(["waiting", "overdue"])
     })
 
     it("starts with their three longest overdue, and says how many more, only where that's asked for", async () => {

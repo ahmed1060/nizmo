@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
     requests: 3,
     attendance: { own: null, team: null } as { own: unknown; team: unknown },
     late: [] as unknown[],
+    getsReports: false,
     mine: { late: [] as unknown[], week: [] as unknown[] },
 }))
 
@@ -39,9 +40,11 @@ vi.mock("next/headers", () => ({
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => (en as Record<string, string>)[key] ?? key }) }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
+// Who the company reports go to is their own (lib/company-reports.test.ts).
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => state.getsReports } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
-    tabsFor: (v: { role?: string }) => ({ mine: true, review: v.role === "ADMIN" }),
+    decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
     waitingForReview: async () => { state.read.push("requests.waiting"); return state.requests },
 }))
 // How each day is read is its own (lib/attendance-today.test.ts).
@@ -121,6 +124,7 @@ beforeEach(() => {
     state.requests = 3
     state.attendance = { own: null, team: null }
     state.late = []
+    state.getsReports = false
     state.mine = { late: [], week: [] }
 })
 
@@ -131,6 +135,17 @@ describe("the dashboard without a signed-in person (§7.30)", () => {
         await expect(DashboardPage({ searchParams: Promise.resolve({ company: "Any company" }) }))
             .rejects.toThrow("Redirect to /api/auth/ended")
         expect(state.read).toEqual([])
+    })
+})
+
+describe("the company reports' button (§7.73)", () => {
+    it("is the header's last, for whoever the reports go to, in any package that has something for them", async () => {
+        expect(await home(at("ADMIN"))).not.toContain(en.company_reports)
+        state.getsReports = true
+        for (const session of [at("ADMIN"), at("ADMIN", "HR"), at("ADMIN", "COMPANY_MANAGEMENT")]) {
+            const header = (await home(session)).match(/<header[^]*?<\/header>/)![0]
+            expect(header).toMatch(new RegExp(`${esc(en.company_reports)}</button></div></header>$`))
+        }
     })
 })
 
@@ -210,6 +225,12 @@ describe("the overview, for whoever sees others' tasks", () => {
         expect(html).not.toContain(en.home_overdue_obligations)
     })
 
+    it("says what's overdue by the company's day, not the server's", async () => {
+        // Half past midnight on the 11th in Cairo.
+        state.late = [{ ...LATE(1)[0], deadline: new Date("2026-11-10T22:30:00Z") }]
+        expect(await home(at("ADMIN"))).toContain("11 Nov 2026")
+    })
+
     it("puts what needs a decision and what's late first, then records, performance and the money", async () => {
         state.late = LATE(1)
         state.expiryCounts = { soon: 2, expired: 1 }
@@ -257,7 +278,7 @@ describe("one's own dashboard", () => {
         state.mine = { late: LATE(4).map(t => ({ ...t, title: `Mine ${t.id}`, status: "PENDING" })), week: [{ ...LATE(1)[0], id: "w1", title: "This week", status: "IN_PROGRESS", deadline: new Date(Date.now() + 864e5) }] }
         const html = await home({ user: { id: "e1", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "tasks.view": "COMPANY", "dayoff.request": "OWN" } as any) } })
         expect(html).toContain('<span class="ui-section-count">4</span>')
-        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=OVERDUE"')
+        expect(html).toContain('href="/dashboard/tasks?employeeId=e1&amp;status=OVERDUE"')
         expect(html).not.toContain("Late 0")
         const order = [en.overdue_tasks, en.home_my_week, en.task_distribution, en.credit_overview, en.home_my_pay_month].map(title => html.indexOf(`>${title}`))
         expect(order).toEqual([...order].sort((a, b) => a - b))
@@ -277,6 +298,8 @@ describe("today's attendance (the owner, 24 December)", () => {
         expect(html).toContain(`${en.home_punch_left}: <strong>—</strong>`)
         expect(html).toContain('<span class="ui-badge ui-badge-waiting">Late: 20 minutes</span>')
         expect(html.indexOf(en.home_punch)).toBeLessThan(html.indexOf(en.home_overdue_work))
+        // Whoever sees others' has everyone's days there, so theirs are picked out.
+        expect(await home(at("ADMIN"))).toContain('href="/dashboard/attendance?tab=days&amp;daysOf=a1">')
     })
 
     it("has no times before the first punch, and isn't there for someone with no attendance, as an owner", async () => {
@@ -353,8 +376,8 @@ describe("a role the company changed", () => {
         state.expiryCounts = { soon: 2, expired: 1 }
         const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY" }))
         expect(allowed).toContain(line(en.home_client_records))
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-soon"')
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-expired"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=soon"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=expired"')
         expect(state.read).toContain("records.expiryAlertCounts")
 
         const denied = await home(custom("EMPLOYEE", { "tasks.view": "OWN" }))
@@ -375,7 +398,7 @@ describe("a role the company changed", () => {
         // What it counts is their own tasks, and so is what it opens (review on PR 458).
         const tasksLinks = [...html.matchAll(/href="(\/dashboard\/tasks[^"]*)"/g)].map(m => m[1].replace(/&amp;/g, "&"))
         expect(tasksLinks.length).toBeGreaterThan(0)
-        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?view=my(&|$)/)
+        for (const href of tasksLinks) expect(href).toMatch(/^\/dashboard\/tasks\?employeeId=e1(&|$)/)
     })
 
     it("an overview's task links still open the tasks it counts", async () => {

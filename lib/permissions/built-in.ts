@@ -117,12 +117,10 @@ export const BUILT_IN_GRANTS: Record<BuiltInRole, Grants> = {
         "obligations.delete": "COMPANY",
         "obligations.rate": "COMPANY",
 
-        // Requests: an Admin sees and decides their company's, decides
-        // name changes, and resets performance points. Deleting a completed
-        // request and resetting everyone's points stay the Super Admin's.
+        // Requests: an Admin sees and decides their company's, and decides
+        // name changes. Deleting a completed request stays the Super Admin's.
         "requests.view": "COMPANY",
         "requests.review": "COMPANY",
-        "requests.reset_points": "COMPANY",
         "profile_requests.review": "COMPANY",
 
         // Clients and their records: everything, in their company. A

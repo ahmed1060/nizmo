@@ -1302,6 +1302,17 @@ These are built once, in the building-blocks PR, and every page uses them
   a badge or words, and a link to what it counts, 44px tall on phones. Where
   they don't fit beside the title, they go under it. With its own link, the
   whole card is the target, and it may have an icon before its title.
+- **Company reports** (`LATER_CHANGES_PLAN.md` §7.73): the last button of
+  Home's header, a chart, for the company's owners. It opens a dialog up to
+  860px wide with a Close button, its title over the week it's for. The title
+  stays while the report under it scrolls.
+  - On computers it's in two columns, what needs a decision beside overdue
+    work, client records and last week's top performers; on phones one.
+  - A part's title is `--text-lg`. Each number is a row: what it counts, a
+    small line under it, such as "oldest 5 days ago", and the number at its
+    end. The row opens the list that holds what it counted.
+  - A row with none isn't there. With nothing to decide, or nothing overdue,
+    one row says so.
 - **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
   someone doesn't have closing up:
   - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
@@ -1330,8 +1341,9 @@ These are built once, in the building-blocks PR, and every page uses them
     card says so. For someone who manages others, their three longest overdue
     come first, with how many more under the list, as the overdue above is
     everyone's; with nothing of their own, it isn't there.
-  - **Client records,** a line card with both numbers: Expired, then
-    Expiring soon. It's there while either is above zero.
+  - **Client records,** a line card with both numbers, of active clients:
+    Expired, then Expiring soon, within 30 days as the badge is. It's there
+    while either is above zero.
   - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
     people's attendance, as far as they see it: how many came, opening today's
     punches, how many are on leave, on a mission where there are any, and
@@ -1544,7 +1556,9 @@ These are built once, in the building-blocks PR, and every page uses them
     including the day itself;
   - nothing when it's further off, or has no date.
 
-  An "Expiring soon" filter finds exactly the items with that badge.
+  An "Expiring soon" filter finds exactly the items with that badge, of active
+  clients on the Records page, whose filter also has Expired, Reminder due and
+  Archived clients.
 - **An item opened from a list:** where a list cuts an item's text short,
   such as a record's text cut to 2 lines, the item's title opens it in a
   dialog. The dialog shows all of it, with the actions the person may take
