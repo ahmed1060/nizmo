@@ -9,6 +9,7 @@ import { countOf } from '@/lib/plural'
 import { useLanguage } from '@/context/LanguageContext'
 import type { TranslationKey } from '@/lib/translations'
 import type { Grants } from '@/lib/permissions/grants'
+import { NEW_ROLE_HOME, showsHome } from '@/lib/permissions/home'
 import type { SerializedAccess } from '@/lib/features/bundles'
 import { fromRows, permissionLabelKey, toRows } from '@/lib/permissions/matrix'
 import { conflictsIn, newConflicts } from '@/lib/permissions/separation'
@@ -108,7 +109,7 @@ function Editor({ onClose, kind, role, templates = [], access, onSubmit }: Props
     const [name, setName] = useState(role?.name ?? '')
     const [description, setDescription] = useState(role?.description ?? '')
     const [baseRole, setBaseRole] = useState<BaseRole>(role?.baseRole ?? 'EMPLOYEE')
-    const [grants, setGrants] = useState<Grants>(fromRows(role?.grants ?? []))
+    const [grants, setGrants] = useState<Grants>(role ? fromRows(role.grants) : NEW_ROLE_HOME)
     const [templateId, setTemplateId] = useState('')
     const [applyNow, setApplyNow] = useState(false)
     const [acknowledged, setAcknowledged] = useState(false)
@@ -146,7 +147,17 @@ function Editor({ onClose, kind, role, templates = [], access, onSubmit }: Props
 
     const submit = async (e: FormEvent) => {
         e.preventDefault()
-        if (locked) return
+        // The locked role keeps its name and every other permission: only what Home shows is saved.
+        if (locked) {
+            if (!grantsChanged) return onClose()
+            setSaving(true)
+            try {
+                if (await onSubmit({ name: role!.name, description: role!.description, baseRole, grants: toRows(grants), ...(reachesHolders && applyNow ? { applyNow: true } : {}) })) onClose()
+            } finally {
+                setSaving(false)
+            }
+            return
+        }
         const found = roleErrors({ name, addedPairs: addedPairs.length, acknowledged, unmet: unmetNeeds(grants).length, addedLess: addedLess.length, keptLess })
         setErrors(found)
         if (found.name || found.acknowledge || found.needs || found.less) { focusFirstWrong(formRef.current); return }
@@ -199,10 +210,12 @@ function Editor({ onClose, kind, role, templates = [], access, onSubmit }: Props
                     <PermissionMatrix
                         grants={grants}
                         onChange={g => { setGrants(g); setErrors(x => ({ ...x, needs: undefined })) }}
-                        disabled={locked}
+                        homeOnly={locked}
                         access={access}
                         template={compareWith ? fromRows(compareWith.grants) : null}
                     />
+                    {/* Allowed, but said: it's likely a mistake. */}
+                    {!showsHome(grants) && <p className="ui-hint" role="status">{t('roles_home_empty')}</p>}
                     {errors.needs && <span className="ui-error" role="alert">{t(errors.needs)}</span>}
                 </div>
 
@@ -256,11 +269,8 @@ function Editor({ onClose, kind, role, templates = [], access, onSubmit }: Props
                 )}
 
                 <DialogActions>
-                    {/* The built-in Admin can't be changed: there's nothing to save. */}
-                    {locked ? <Button onClick={onClose}>{t('close')}</Button> : <>
-                        <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-                        <Button type="submit" variant="primary" busy={saving}>{t('save')}</Button>
-                    </>}
+                    <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
+                    <Button type="submit" variant="primary" busy={saving}>{t('save')}</Button>
                 </DialogActions>
             </form>
         </Dialog>

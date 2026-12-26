@@ -43,6 +43,14 @@ describe("buildTaskWhereClause (F-03 tenancy scoping)", () => {
         expect(result.whereClause.AND).toContainEqual({ assignees: { some: { id: "emp-42" } } })
     })
 
+    it("narrows by what's overdue, keeping the scope (LATER_CHANGES_PLAN.md §7.73)", () => {
+        const session = { user: withGrants({ id: "emp-1", role: "EMPLOYEE", companyId: "co-1" }) }
+        const result = buildTaskWhereClause(session, params({ status: "OVERDUE" }), null)
+        if (result.empty) throw new Error("expected a where clause")
+        expect(result.whereClause.AND[0]).toEqual({ assignees: { some: { id: "emp-1" } } })
+        expect(result.whereClause.AND[1]).toMatchObject({ status: { in: ["PENDING", "IN_PROGRESS"] }, OR: [{ extendedTo: null }, {}] })
+    })
+
     it("narrows by a saved title, picked as it or typed the same, keeping the scope (CLIENTS_PLAN.md §5.9)", () => {
         const session = { user: withGrants({ id: "admin-1", role: "ADMIN", companyId: "co-1" }) }
         const audit = { id: "n1", name: "Quarterly audit", companyId: "co-1" }

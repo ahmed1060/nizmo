@@ -13,6 +13,10 @@ import { historySentences, namedIn, sayHistory, HISTORY_KEYS, type HistorySenten
 const kinds = (s: HistorySentence[] | null) => s?.map(x => x.kind) ?? null
 
 describe("an obligation's audit line in sentences", () => {
+    it("says its review was rolled back, and leaves a rating's rollback out, as it leaves the rating", () => {
+        expect(kinds(historySentences("ROLL_BACK", { rolledBack: "UPDATE_OBLIGATION", reason: "Approved by mistake" }))).toEqual(["reviewRolledBack"])
+        expect(historySentences("ROLL_BACK", { rolledBack: "RATE_OBLIGATION", reason: "Wrong points" })).toBeNull()
+    })
     it("says opening it", () => {
         expect(kinds(historySentences("UPDATE_OBLIGATION", { status: { from: "PENDING", to: "IN_PROGRESS" }, onOpening: true }))).toEqual(["opened"])
     })

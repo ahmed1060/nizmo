@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { FunnelSimpleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
+import { cx } from './cx'
 import { Icon } from './Icon'
 
 /**
@@ -13,8 +14,15 @@ import { Icon } from './Icon'
  * are on; it shows them below the search and hides them again. They're the
  * same elements in both layouts, never a second copy.
  */
-export function FilterBar({ search, children, activeCount = 0, onReset }: {
+export function FilterBar({ search, period, children, activeCount = 0, onReset }: {
     search: ReactNode
+    /**
+     * Which period the list is about, where it has one (§7.72): beside the
+     * search, and on a phone beside the Filters button, never folded away. It
+     * isn't a filter, so it's neither counted nor reset. The filters then go
+     * under the two, across the bar.
+     */
+    period?: ReactNode
     /** The filters, each a Field with `hideLabel`. */
     children?: ReactNode
     /** How many filters are set, for the phone's Filters button. */
@@ -25,8 +33,9 @@ export function FilterBar({ search, children, activeCount = 0, onReset }: {
     const [open, setOpen] = useState(false)
     const id = useId()
     return (
-        <div className="ui-panel ui-filterbar" data-open={open}>
+        <div className={cx('ui-panel ui-filterbar', !!period && 'ui-filterbar-period')} data-open={open}>
             <div className="ui-filterbar-search">{search}</div>
+            {period}
             {children && (
                 <button type="button" className="ui-btn ui-btn-secondary ui-filterbar-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>
                     <Icon icon={FunnelSimpleIcon} />

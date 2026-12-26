@@ -14,6 +14,78 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-26",
+        prs: [616],
+        en: "Company reports have a monthly one, where companyReportsOn is on: last month's completed tasks and obligations, how much was on time, expenses approved, client records not renewed and the top performers, beside the month before (GET /api/company-reports/month). The same daily job emails it on the month's first work day, as an email of its own where the week's is due too. No migration and no new permission.",
+        ar: "أصبح ضمن تقارير الشركة تقرير شهري، حيث يكون companyReportsOn مشغَّلًا: ما اكتمل من مهام والتزامات في الشهر الماضي، ونسبة ما أُنجز في موعده، والمصروفات المعتمدة، وسجلات العملاء التي لم تُجدد، وأعلى أداء، مقارنةً بالشهر السابق (GET /api/company-reports/month). وترسله المهمة اليومية نفسها بالبريد في أول يوم عمل من الشهر، في رسالة مستقلة إذا حلّ معه تقرير الأسبوع. دون ترحيل أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [614],
+        en: "Company reports go out by email: a new daily job at 05:00 UTC (GET /api/cron/company-reports, Company reports in System health) sends the week's report on a company's first work day after its days off, only where companyReportsOn is on. Each reader is sent it once, to a verified address, in their account's language, with numbers alone and links. One the mail server refused is tried again the next work day. It isn't sent for a company that's banned or out of its subscription, or during maintenance. Whoever gets the reports can turn the email off on their profile (companyReportEmails), and a red dot on Home's button shows until they open a new one. No migration of its own and no new permission.",
+        ar: "تصل تقارير الشركة بالبريد: مهمة يومية جديدة الساعة ٠٥:٠٠ بتوقيت UTC (GET /api/cron/company-reports، وتظهر باسم «تقارير الشركة» في صحة النظام) ترسل تقرير الأسبوع في أول يوم عمل بعد إجازة الشركة، وفقط حيث يكون companyReportsOn مشغَّلًا. يصل التقرير مرة واحدة لكل مستلم، إلى بريد مؤكَّد وبلغة حسابه، بالأعداد والروابط فقط. وإذا رفضه خادم البريد، يُعاد إرساله في يوم العمل التالي. ولا يُرسل لشركة محظورة أو انتهى اشتراكها، ولا أثناء الصيانة. ويمكن لمن يستلم التقارير إيقاف البريد من ملفه الشخصي (companyReportEmails)، وتظهر نقطة حمراء على الزر في لوحة التحكم حتى يفتح التقرير الجديد. دون ترحيل خاص به أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [615],
+        en: "What Home shows is picked for each role: a Dashboard group in its permissions, with 11 sections, each on or off, for the company, the team or the person themselves. A section shows no more than the role's other permissions let the person see, and a scope that needs one of those is greyed, with a button that adds it. The built-in Admin role stays locked but for this group. A new role starts with the sections about oneself. Its migration gives every role and template its sections once, by its base role: client records no longer show on an Employee's Home, and a Team Leader's counts their team.",
+        ar: "أصبح ما تعرضه لوحة التحكم يُحدَّد لكل دور: مجموعة «لوحة التحكم» في صلاحياته، وفيها ١١ قسمًا، يُفعَّل كل منها أو يُوقف، على مستوى الشركة أو الفريق أو الشخص نفسه. ولا يعرض القسم أكثر مما تسمح به صلاحيات الدور الأخرى، ويظهر النطاق الذي يحتاج إلى إحداها معطلًا وبجانبه زر يضيفها. ويبقى دور المسؤول المدمج مقفلًا ما عدا هذه المجموعة. ويبدأ الدور الجديد بالأقسام الخاصة بالشخص نفسه. ويمنح ترحيل قاعدة البيانات كل دور وقالب أقسامه مرة واحدة حسب دوره الأساسي: لم تعد سجلات العملاء تظهر في لوحة الموظف، وتحسب لوحة قائد الفريق فريقه.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [613],
+        en: "Home has one's own punch today, for everyone with attendance, so not an owner, and Attendance today for whoever holds View others' attendance, at its scope. Both are read live by the attendance engine's own rules (lib/services/attendance-today.service.ts), and nothing is kept until the night. No migration and no new permission.",
+        ar: "أضيفت إلى لوحة التحكم بصمة الشخص اليوم، لكل من له حضور فلا تظهر للمالك، و«الحضور اليوم» لمن يملك صلاحية عرض حضور الآخرين وبنطاقها. ويُقرأ الاثنان مباشرة بقواعد حساب الحضور نفسها (lib/services/attendance-today.service.ts)، ولا يُحفظ شيء قبل الليل. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [610],
+        en: "Company reports: a button on the dashboard opens the week's report, with what waits for a decision, overdue work, client records expired or expiring within 30 days, and last week's top performers from 2 rated works. It's for the company's owners, or its Admins while no owner is marked, and each part still follows its reader's permissions. It's off for every company until it's turned on in the company's settings, General tab (companyReportsOn), and the change is in the audit log. Its numbers come from GET /api/company-reports/week. The dashboard's number of client records expiring soon goes by the same 30 days now, not by each record's reminder. The Records filters are expiry=soon and expired, active clients only, alert-soon (Reminder due) and archived; alert-expired still opens Expired. No migration of its own and no new permission.",
+        ar: "تقارير الشركة: زر في لوحة التحكم يفتح تقرير الأسبوع، وفيه ما يحتاج إلى قرار، والأعمال المتأخرة، وسجلات العملاء المنتهية والتي تنتهي خلال ٣٠ يومًا، وأعلى أداء في الأسبوع الماضي من عملين مُقيَّمين. يظهر لملاك الشركة، أو للمسؤولين فيها إلى أن يُحدَّد مالك، ويتبع كل جزء صلاحيات من يقرؤه. وهو متوقف في كل الشركات حتى يُشغَّل من إعدادات الشركة، تبويب عام (companyReportsOn)، ويُسجَّل التغيير في سجل المراجعة. وتأتي أرقامه من GET /api/company-reports/week. ويتبع عدد سجلات العملاء التي تنتهي قريبًا في لوحة التحكم الأيام الثلاثين نفسها الآن، لا تذكير كل سجل. وتصفية السجلات هي expiry=soon وexpired للعملاء النشطين فقط، وalert-soon (حان التذكير)، وarchived، وما زالت alert-expired تفتح «منتهية». دون ترحيل خاص به أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [608],
+        en: "Home is one page for everyone now, in one order. My work this week (lib/services/my-week.service.ts) puts someone's tasks and obligations together by their company's calendar, and starts with their own overdue for whoever manages others. A Team Leader's Home has their leave, ratings, and their own bonuses and deductions. The Super Admin's Home starts with what needs attention, and becomes a company's Home once it's picked in the top bar. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم صفحة واحدة للجميع بترتيب واحد. ويجمع «عملي هذا الأسبوع» (lib/services/my-week.service.ts) مهام الشخص والتزاماته بتقويم شركته، ويبدأ بالمتأخر عليه لمن يدير غيره. وفي لوحة قائد الفريق إجازاته وتقييماته ومكافآته وخصوماته. وتبدأ لوحة المسؤول العام بما يحتاج إلى انتباه، وتصبح لوحة الشركة عند اختيارها من الشريط العلوي. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
+        prs: [605],
+        en: "Home's overview is in the new order: Needs your decision, overdue work, client records, top performers beside the task donut, then bonuses and deductions. What waits is counted in one place (lib/services/decisions.service.ts), each queue only for whoever decides it, so task reviews no longer show to someone who sees tasks without the review permission. Employee requests are the side bar's own count, less any kind someone sees and can't decide. Overdue numbers follow each list's Overdue filter. The task completion number is gone, and the donut is smaller with the same look. No migration and no new permission.",
+        ar: "أصبحت لوحة التحكم لمن يدير غيره بالترتيب الجديد: بحاجة لقرارك، ثم الأعمال المتأخرة، ثم سجلات العملاء، ثم أعلى أداء وبجواره مخطط حالة المهام، ثم المكافآت والخصومات. ويُحسب ما ينتظر القرار في مكان واحد (lib/services/decisions.service.ts)، ولا يظهر كل عدد إلا لمن يملك قراره، فلم تعد مراجعات المهام تظهر لمن يرى المهام دون صلاحية المراجعة. وعدد طلبات الموظفين هو نفسه الظاهر في القائمة الجانبية، دون الطلبات التي يراها الشخص ولا يملك قرارها. وتتبع أعداد المتأخر تصفية «متأخرة» في كل قائمة. وأُزيل رقم إكمال المهام، وصغُر المخطط مع بقاء شكله. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [603],
+        en: "Reset points is removed: the button on the Employees list, its route, and the Super Admin's route for a whole company, which no screen used. Its permission, Reset performance points (requests.reset_points), is retired. Migration 20270411000000_reset_points_removed takes it off every role and template, and changes nothing else: points, ratings and the audit log's entries for past resets stay. No new permission.",
+        ar: "أُزيلت إعادة تعيين النقاط: الزر في قائمة الموظفين ومساره، ومسار المسؤول العام لشركة كاملة، ولم تكن أي شاشة تستخدمه. وأُلغيت صلاحية «إعادة تعيين نقاط الأداء» (requests.reset_points). ويزيلها ترحيل قاعدة البيانات reset_points_removed من كل الأدوار والقوالب دون أي تغيير آخر: تبقى النقاط والتقييمات وإدخالات سجل المراجعة السابقة كما هي. ولا توجد صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
+        prs: [601],
+        en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
+        ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [600],
+        en: "More can be rolled back from its entry in the audit log, by a Super Admin only: a decision on leave or a change to its days, a decision on a salary advance or a change to it, a debt written off, a task's transfer, and a change to a salary or to most company settings. A request goes back to waiting for a decision, and anything else to what it was before. The button is closed, with the reason, once it can't be undone, such as after the month's payroll is approved or once whoever a task went to has worked on it.",
+        ar: "يمكن التراجع عن إجراءات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: القرار بشأن الإجازة أو تعديل أيامها، والقرار بشأن سلفة الراتب أو تعديلها، والتنازل عن دين، ونقل المهمة، وتعديل الراتب ومعظم إعدادات الشركة. يعود الطلب إلى انتظار القرار، ويعود ما عداه إلى ما كان عليه. ويُغلق الزر مع توضيح السبب متى تعذّر التراجع، مثل اعتماد رواتب الشهر أو بدء العمل على المهمة ممن نُقلت إليه.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [599],
+        en: "Money can be rolled back from its entry in the audit log, by a Super Admin only: an expense or a task's cost paid back or added to a payslip, custody given, returned, corrected, settled or moved to the running balance, and a cash account added to or adjusted. Each is undone by an opposite movement with its reason, so nothing disappears from the history. The button is closed once the money can't come back, such as custody already spent or an approved payroll. Cash already handed over is for the company to collect.",
+        ar: "يمكن التراجع عن الحركات المالية من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: سداد المصروف أو تكلفة المهمة أو إضافتهما إلى قسيمة راتب، وصرف العهدة وردّها وتصحيحها وتسويتها ونقلها إلى الرصيد الجاري، وإضافة رصيد إلى حساب نقدي أو تسويته. يتم كل تراجع بحركة عكسية مع سببها، فلا يختفي شيء من السجل. ويُغلق الزر متى تعذّر استرداد المبلغ، مثل عهدة أُنفقت أو رواتب اعتُمدت. أما ما دُفع نقدًا فتسترده الشركة بنفسها.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [598],
+        en: "More actions can be rolled back from their entries in the audit log, by a Super Admin only: charges and client expenses marked collected, a client statement issued or approved, a task or an obligation reviewed or rated, a bonus or a deduction added by hand, and a punch added by hand or a file of them. Each asks for a reason and an authenticator code, says what will happen, and is closed with its reason once something later depends on it, such as an approved payroll or paid costs. A review rolled back leaves the work handed in, waiting for another review.",
+        ar: "يمكن التراجع عن عمليات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: تحصيل المستحقات ومصروفات العملاء، وإصدار كشف حساب العميل أو اعتماده، ومراجعة المهمة أو الالتزام أو تقييمهما، والمكافأة أو الخصم المضاف يدويًا، والبصمة المضافة يدويًا أو ملف البصمات المستورد. يُطلب لكل تراجع سبب ورمز تطبيق المصادقة مع توضيح ما سيحدث، ويُغلق الزر مع ذكر السبب متى اعتمد عليه شيء لاحق، مثل رواتب معتمدة أو تكاليف مسددة. وبعد التراجع عن المراجعة يبقى العمل مُسلّمًا بانتظار مراجعة أخرى.",
+    },
+    {
         on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",

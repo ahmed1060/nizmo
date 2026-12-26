@@ -11,6 +11,9 @@ describe("permission codes", () => {
      */
     const PINNED: Record<string, number> = {
         "client_statements.approve": 122, "client_statements.delete": 123, "records.share": 124, "client_portal.preview": 125, "costs.delete_waiting": 126,
+        // What a role's Home shows (LATER_CHANGES_PLAN.md §7.74).
+        "dashboard.punch": 127, "dashboard.decisions": 128, "dashboard.overdue": 129, "dashboard.my_week": 130, "dashboard.records": 131, "dashboard.attendance": 132,
+        "dashboard.top_performers": 133, "dashboard.task_status": 134, "dashboard.leave": 135, "dashboard.ratings": 136, "dashboard.pay": 137,
         "employees.view": 1, "employees.view_appraisal": 110, "tasks.revert": 111, "obligations.revert": 112, "client_expenses.record": 113, "client_expenses.approve": 114, "client_fees.approve": 121, "employees.create": 2, "employees.edit": 3, "employees.change_status": 4,
         "employees.end_contract": 5, "employees.delete": 6, "employees.reset_password": 7,
         "employees.assign_team": 8, "employees.assign_role": 9,
@@ -112,7 +115,8 @@ describe("grants in the token", () => {
         // 570 with the cash accounts and Hold custody (§7.51).
         // 580 with statement approval and deletion (Client portal round 2).
         // 592 with costs.delete_waiting (LATER_CHANGES_PLAN.md §7.66).
-        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(592)
+        // 658 with the eleven sections of Home (§7.74).
+        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(658)
         expect(encodeGrants({ "employees.view": "COMPANY", "tasks.view": "TEAM" })).toBe("1.3,15.2")
     })
 

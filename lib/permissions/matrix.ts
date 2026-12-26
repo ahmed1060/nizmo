@@ -1,6 +1,7 @@
 import { PERMISSIONS, isPermission, isReserved, isRetired, requiresOf, type Permission, type RetiredPermission, type Scope } from "./catalogue"
 import type { Grants } from "./grants"
 import { normalizeGrants, unmetNeeds, type UnmetNeed } from "./grant-rules"
+import { homeLimit, type HomeSection } from "./home"
 import type { TranslationKey } from "@/lib/translations"
 
 /**
@@ -11,6 +12,8 @@ import type { TranslationKey } from "@/lib/translations"
 
 /** Rows grouped as a person thinks of the product, in the order shown. */
 export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
+    // What Home shows (LATER_CHANGES_PLAN.md §7.74), first as it's the first page.
+    { key: "dashboard", permissions: [] },
     { key: "employees", permissions: [] },
     { key: "requests", permissions: [] },
     { key: "tasks", permissions: [] },
@@ -28,6 +31,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
 
 /** The group of a permission, by the area its key names. */
 const GROUP_OF_AREA: Record<string, string> = {
+    dashboard: "dashboard",
     employees: "employees", profile_requests: "requests", requests: "requests", task_requests: "requests",
     tasks: "tasks", lists: "tasks", obligations: "obligations", records: "records", clients: "clients", locations: "clients", costs: "costs", charges: "costs", cash_advances: "costs", cash_accounts: "costs", expenses: "costs", client_expenses: "costs", client_fees: "costs",
     dayoff: "dayoff", salary: "salaries", salary_adjustments: "salaries",
@@ -193,6 +197,19 @@ export function unmetLines(t: (key: TranslationKey) => string, rows: readonly { 
     return unmetNeeds(fromRows(rows)).map(u => t(u.companyWide ? "roles_unmet_line_company" : "roles_unmet_line")
         .replace("{permission}", t(permissionLabelKey(u.permission)))
         .replace("{name}", t(permissionLabelKey(u.needs))))
+}
+
+/**
+ * What a section of Home needs to reach a scope it doesn't yet (./home.ts,
+ * homeLimit), ticked: at the scope it's picked at, or the narrowest that
+ * opens another. The section stays as it's picked.
+ */
+export function withReach(grants: Grants, section: HomeSection): Grants {
+    const limit = homeLimit(grants, section)
+    if (!limit) return grants
+    const picked = grants[section]
+    const wanted = picked && limit.closed.includes(picked) ? picked : limit.closed[0]
+    return setGrant(grants, limit.needs, narrowestAtLeast(PERMISSIONS[limit.needs].scopes as readonly Scope[], wanted) ?? widestScope(limit.needs))
 }
 
 /** The rows where two sets of grants differ — a company role against its template. */

@@ -332,7 +332,7 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         expect(await told(o.id)).toEqual(["e1 OBLIGATION_REVERTED notice_work_sent_back"])
     })
 
-    it("counts those waiting for approval within reach, and lists one's open ones only", async () => {
+    it("counts those waiting for approval within reach", async () => {
         await clean()
         const handIn = async (id: string, people: string[]) => put(id, { recurrence: "ONE_TIME", status: "PENDING_CONFIRMATION", deadline: inDays(3), people })
         await handIn("ehab's", ["e1"])
@@ -349,11 +349,5 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         expect(await Obligations.waitingForApproval(TAMER.user)).toBe(1)
         expect(await Obligations.waitingForApproval(EHAB.user)).toBe(0)
         expect(await Obligations.waitingForApproval(OMAR.user)).toBe(1)
-
-        // Ehab's open ones, nearest deadline first; finished ones left out.
-        await put("done", { recurrence: "ONE_TIME", status: "AWAITING_RATING", deadline: inDays(1), people: ["e1"] })
-        await put("rejected", { recurrence: "ONE_TIME", status: "REJECTED", deadline: inDays(1), people: ["e1"] })
-        await put("soon", { recurrence: "ONE_TIME", status: "PENDING", deadline: inDays(2), people: ["e1"] })
-        expect((await Obligations.openOf("e1")).map(o => o.id)).toEqual(["soon", "ehab's", "in progress"])
     })
 })

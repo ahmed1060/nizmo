@@ -222,7 +222,7 @@ describe("day off on it (UI_PLAN.md §2.3, part 2c)", () => {
         }
         // Leaving Day off, or resetting, takes its dates with it.
         expect(client).toContain("go({ kind: e.target.value, from: '', to: '' })")
-        expect(client).toContain("go({ kind: '', employeeId: '', search: '', from: '', to: '' })")
+        expect(client).toContain("go({ kind: '', employeeId: '', search: '', from: '', to: '', view: '' })")
     })
 })
 
@@ -574,8 +574,20 @@ describe("its server page", () => {
     const server = readFileSync("app/(dashboard)/dashboard/requests/page.tsx", "utf8")
 
     it("reads the rows from the one feed, on the tab this person has", () => {
-        expect(server).toContain("requestFeed(viewer,")
+        expect(server).toContain("requestFeed(seen,")
         expect(server).toContain("tabsFor(viewer)")
+    })
+
+    it("is their team's alone on To review where a number on Home counted that, and says so (§7.74)", async () => {
+        expect(server).toContain('const seen = tab === "review" && searchParams.view === "team" ? seenAt(viewer, "TEAM") : viewer')
+        address.query = "tab=review&view=team"
+        try {
+            expect(await page({ tab: "review" })).toContain('<option value="team" selected="">team_filter_mine</option>')
+            address.query = "tab=review"
+            expect(await page({ tab: "review" })).not.toContain("team_filter_mine")
+        } finally {
+            address.query = ""
+        }
     })
 
     it("offers asking for a day off to whoever's role may, in a company with Day off, with their balance", () => {
@@ -635,10 +647,10 @@ describe("the old history page and links to it", () => {
     })
 
     it("are the dashboard's tile and a decision's notice, both on the Requests page (part 5a)", () => {
-        // Waiting, which it counts, as the day off tile says too. The top
+        // Waiting, which it counts, with every other kind (§7.74). The top
         // bar's count of them is gone: what waits is counted on Requests in
         // the side bar (lib/requests-waiting.test.ts).
-        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("href: '/dashboard/requests?tab=review&kind=nameChange&show=waiting'")
+        expect(readFileSync("lib/services/decisions.service.ts", "utf8")).toContain('href: "/dashboard/requests?tab=review&show=waiting"')
         expect(noticeTarget({ id: "n1", type: "PROFILE_UPDATE_REJECTED", relatedId: "p1", userId: "u1" })).toBe("/dashboard/requests?kind=nameChange&highlight=p1")
         for (const f of ["components/DashboardHeader.tsx", "app/(dashboard)/dashboard/page.tsx", "components/NotificationBell.tsx", "lib/notice-target.ts"]) {
             expect(readFileSync(f, "utf8"), f).not.toContain("/dashboard/profile-requests")
