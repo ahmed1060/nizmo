@@ -44,13 +44,13 @@ describe("a person's own devices", () => {
         expect((await turnOnDevice(req(), as(PERSON), device)).status).toBe(400)
     })
 
-    it("send one to try under Nizmo's name, and a client's under their company's", async () => {
+    it("send one to try as theirs come: the news as its title, or a client's under their company's name", async () => {
         const { testDevice } = await routes()
         expect((await testDevice(req(), as(PERSON), null, one)).status).toBe(200)
         expect((await testDevice(req("en"), as(CLIENT), null, one)).status).toBe(200)
         expect((await testDevice(req("ar"), as(CLIENT), null, one)).status).toBe(200)
         expect(state.tested).toEqual([
-            ["d1", { title: "Nizmo", body: "تصل التنبيهات إلى هذا الجهاز.", language: "ar", page: "/dashboard/notification-settings" }],
+            ["d1", { title: "تصل التنبيهات إلى هذا الجهاز", body: "", language: "ar", page: "/dashboard/notification-settings" }],
             ["d1", { title: "Delta", body: "Notifications reach this device.", language: "en", page: "/portal/notification-preferences" }],
             ["d1", { title: "دلتا", body: "تصل التنبيهات إلى هذا الجهاز.", language: "ar", page: "/portal/notification-preferences" }],
         ])

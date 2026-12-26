@@ -5795,7 +5795,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **On a device** it's a kind of its own, Company reports, which its reader can
   turn off in Notification settings; only they see it there. It waits for their
   quiet hours, so with 10 PM to 8 AM it comes at 8.
-- **The lock screen** has the two numbers and nothing else of the notice.
+- **The lock screen** has the report as its title, and the two numbers below,
+  with nothing else of the notice.
 - **Once:** it's written with the report's copy, not with its email, so an
   email tried again brings no second one. A week's and a month's on the same
   day are one, which opens the week's.
@@ -5945,7 +5946,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Done, #607, #609, #611 and #612 merged on 26 December)
+### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5992,6 +5993,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | Done, #609 (26 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
+| 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December) |
 
 **Built, PR 1:**
 
@@ -6042,6 +6044,17 @@ attendance; this uses the same outbox for the rest, on any browser.
 - The company's one switch covers them. A preview of the portal offers
   nothing, as the device in hand isn't the client's.
 - No client has an account yet, so this is untried with a real one.
+
+**Built, PR 5** (asked for by the owner on 26 December, once the test one had
+reached an iPhone and a laptop):
+
+- An iPhone writes "from Nizmo" under every title, and a site can't take that
+  away, so a title that said Nizmo said it twice. For staff and Super Admins
+  the title is now the news: its first sentence, with any second one below.
+- A client's keep their company's name as the title, with the news below.
+- A phone or a Mac shows one line of a title, about 40 characters, so the
+  texts that were longer are shorter or in two sentences. A test holds them to
+  it.
 
 ## Not here
 
@@ -7637,5 +7650,9 @@ attendance; this uses the same outbox for the rest, on any browser.
 - **2026-12-26:** §7.76's PR 3 (#611) merged, on the owner's word, with the one
   problem Codex found fixed: settings that didn't list what waits for whoever
   assigns roles, nor for whoever creates tasks. Its last, PR 4 (#612), is next.
-- **2026-12-26:** §7.76's PR 4 (#612) merged, on the owner's word, with no
-  migration, so §7.76 is done. §7.73's PR 6 (#617), its last, is next, with none.
+- **2026-12-26:** §7.76's PR 4 (#612) merged, on the owner's word, after a clean
+  Codex review. The keys are in Vercel, and the test notification reached an
+  iPhone and a Windows laptop. PR 5 (#629) follows from it: the news as the
+  title. No migration.
+- **2026-12-26:** §7.76's PR 5 (#629) merged, on the owner's word, so §7.76 is
+  done. §7.73's PR 6 (#617), its last, is next, with no migration.

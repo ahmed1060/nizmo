@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import type { TranslationKey } from "@/lib/translations"
-import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, type DeviceKind } from "@/lib/device-notice"
+import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, titled, type DeviceKind } from "@/lib/device-notice"
 import { batchesDue, GIVE_UP_AFTER_MS, type DeviceBatch } from "@/lib/device-timing"
 import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
@@ -95,8 +95,7 @@ export function deviceMessage(batch: DeviceBatch<Notice>, to: Pick<Recipient, "l
     const client = first.clientAccountId !== null
     const alone = batch.notices.length === 1
     return {
-        title: to.title,
-        body: deviceText(batch.notices.map(n => n.messageKey ?? ""), key => dict[key], to.language, first.messageParams),
+        ...titled(deviceText(batch.notices.map(n => n.messageKey ?? ""), key => dict[key], to.language, first.messageParams), to.title),
         language: to.language,
         page: (alone && noticeTarget(first)) || openBell(client ? CLIENT_AREA : "/dashboard"),
         // Several stay unread until they're seen in the bell.

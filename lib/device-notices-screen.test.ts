@@ -60,11 +60,11 @@ describe("the site's service worker", () => {
 
     it("shows what it's sent, in its language's direction", async () => {
         const w = worker()
-        await w.send("push", { data: { json: () => ({ title: "Nizmo", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: ["n1"] }) } })
+        await w.send("push", { data: { json: () => ({ title: "نُقلت إحدى مهامك إلى موظفين آخرين", body: "مطلوب تسليم الجزء الخاص بك.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: ["n1"] }) } })
         expect(w.shown).toHaveLength(1)
         const [title, options] = w.shown[0]
-        expect(title).toBe("Nizmo")
-        expect(options).toMatchObject({ body: "أُسندت إليك مهمة جديدة.", lang: "ar", dir: "rtl" })
+        expect(title).toBe("نُقلت إحدى مهامك إلى موظفين آخرين")
+        expect(options).toMatchObject({ body: "مطلوب تسليم الجزء الخاص بك.", lang: "ar", dir: "rtl" })
         expect(options.data.page).toBe("/dashboard/tasks/t1")
         for (const icon of [options.icon, options.badge]) expect(readFileSync(`public${icon}`).toString("latin1", 1, 4)).toBe("PNG")
     })

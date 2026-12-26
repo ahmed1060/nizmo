@@ -80,7 +80,7 @@ describe("a company report's notice", () => {
         expect(sent).toEqual([])
         await run(at("06:00"))
         await run(at("06:05"))
-        expect(sent.map(s => s.message)).toEqual([expect.objectContaining({ body: "تقرير الأسبوع جاهز. بحاجة لقرارك: ٢٢. أعمال متأخرة: ٩.", page: "/dashboard?report=week" })])
+        expect(sent.map(s => s.message)).toEqual([expect.objectContaining({ title: "تقرير الأسبوع جاهز", body: "بحاجة لقرارك: ٢٢. أعمال متأخرة: ٩.", page: "/dashboard?report=week" })])
     })
 
     it("doesn't go to someone who turned its kind off, or who opened the report first", async () => {
@@ -97,7 +97,7 @@ describe("sending to a person's browsers", () => {
     it("says what the lock screen may, in their language, and opens the notice's page, once", async () => {
         const n = notice(E1, "notice_task_assigned")
         expect(await run()).toEqual({ sent: 1, notices: 1, forgotten: 0, failed: 0 })
-        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "Nizmo", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: [n.id] } }])
+        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "أُسندت إليك مهمة جديدة", body: "", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: [n.id] } }])
         expect(n.pushedAt).toEqual(NOW)
         await run()
         expect(sent).toHaveLength(1)
@@ -109,7 +109,7 @@ describe("sending to a person's browsers", () => {
         notice(E1, "notice_task_imported")
         expect(await run()).toMatchObject({ sent: 1, notices: 2 })
         expect(sent.map(s => s.endpoint)).toEqual(["https://fcm.googleapis.com/1", "https://fcm.googleapis.com/2"])
-        expect(sent[0].message).toMatchObject({ body: "أُسندت إليك مهمتان جديدتان.", page: "/dashboard?notices=open", read: null, notices: ["n1", "n2"] })
+        expect(sent[0].message).toMatchObject({ title: "أُسندت إليك مهمتان جديدتان", page: "/dashboard?notices=open", read: null, notices: ["n1", "n2"] })
     })
 
     it("holds the next of a kind for the hour, from what went before", async () => {
@@ -154,7 +154,7 @@ describe("sending to a person's browsers", () => {
         expect(sent).toEqual([])
         db.users[0].noticeChoice.quietOn = false
         await run()
-        expect(sent.map(s => s.message.body)).toEqual(["مصروف بانتظار الاعتماد."])
+        expect(sent.map(s => s.message.title)).toEqual(["مصروف بانتظار الاعتماد"])
     })
 
     it("sends nothing to an account, a company or a system that's closed, or a company that hasn't turned it on", async () => {
@@ -207,7 +207,7 @@ describe("sending to a person's browsers", () => {
         await run()
         outcome = "SENT"
         await run(new Date(NOW.getTime() + 40 * 60_000))
-        expect(sent.at(-1)!.message.body).toBe("مصروف بانتظار الاعتماد.")
+        expect(sent.at(-1)!.message.title).toBe("مصروف بانتظار الاعتماد")
         expect(sent).toHaveLength(3)
     })
 
@@ -250,14 +250,14 @@ describe("one way out for each notice", () => {
     it("leaves a person's own attendance to the check-in app where it takes it, and nothing else", async () => {
         notice(E1, "notice_task_assigned")
         await run(NOW, new Set(["ANDROID"]))
-        expect(sent.map(s => s.message.body)).toEqual(["أُسندت إليك مهمة جديدة."])
+        expect(sent.map(s => s.message.title)).toEqual(["أُسندت إليك مهمة جديدة"])
     })
 
     it("isn't held, or taken for too late, by what the app pushed", async () => {
         notice(E1, "notice_att_permission_approved", { type: "ATTENDANCE_REQUEST", pushedAt: minutesAgo(15), createdAt: minutesAgo(20) })
         notice(E1, "notice_expense_approved")
         await run(NOW, new Set(["ANDROID"]))
-        expect(sent.map(s => s.message.body)).toEqual(["تم اعتماد مصروفك."])
+        expect(sent.map(s => s.message.title)).toEqual(["تم اعتماد مصروفك"])
     })
 
     it("sends it to their browsers where the app doesn't: no phone, no add-on, or no way to send to that phone", async () => {
@@ -266,7 +266,7 @@ describe("one way out for each notice", () => {
             db.users = [user("e1", { checkInPhones: [phone], ...change })]
             sent = []
             await run(NOW, new Set(platforms))
-            expect(sent.map(s => s.message.body)).toEqual(["توجد بصمة ناقصة في سجل حضورك."])
+            expect(sent.map(s => s.message.title)).toEqual(["توجد بصمة ناقصة في سجل حضورك"])
         }
     })
 })
@@ -279,7 +279,7 @@ describe("the others", () => {
         db.system = { maintenanceMode: true, defaultTimezone: null }
         notice(S1, "notice_att_in_company", { type: "ATTENDANCE_TERMINAL", relatedId: null })
         await run()
-        expect(sent.map(s => [s.message.title, s.message.body])).toEqual([["Nizmo", "Attendance scans from a terminal aren't arriving."]])
+        expect(sent.map(s => [s.message.title, s.message.body])).toEqual([["A terminal's scans aren't arriving", ""]])
     })
 
     it("reaches a client's people under the company's name, their security at any hour, and nothing once the portal closes", async () => {
