@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "Task requests and Recurring fees, under Needs your decision on the dashboard, now open on exactly what they count. Task requests has a new filter, Waiting on you: requests to review and approved ones ready to create. Client expenses can show the recurring fees waiting for approval on their own.",
+        ar: "أصبح الضغط على «طلبات المهام» و«الأتعاب المتكررة» ضمن «بحاجة لقرارك» في لوحة التحكم يفتح ما يعدّه الرقم بالضبط. وفي صفحة طلبات المهام تصفية جديدة باسم «بانتظارك» تجمع الطلبات بانتظار المراجعة والجاهزة للإنشاء. ويمكن في مصروفات العملاء عرض الأتعاب المتكررة بانتظار الاعتماد وحدها.",
+    },
+    {
+        on: "2026-12-26",
         en: "Adding Nizmo to a phone's home screen now shows its proper icon and name, on iPhone and Android, and it opens full screen like an app. If you added it before, remove the old icon and add it again.",
         ar: "عند إضافة Nizmo إلى الشاشة الرئيسية للهاتف يظهر الآن بأيقونته واسمه الصحيحين على iPhone وAndroid، ويُفتح بملء الشاشة كتطبيق. من أضافه من قبل يحذف الأيقونة القديمة ثم يضيفه مرة أخرى.",
     },

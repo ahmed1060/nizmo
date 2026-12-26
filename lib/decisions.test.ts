@@ -76,11 +76,11 @@ describe("what waits for a decision", () => {
         expect(Object.fromEntries(queues.map(q => [q.key, q.href]))).toEqual({
             taskReviews: "/dashboard/tasks?status=PENDING_CONFIRMATION",
             obligationApprovals: "/dashboard/obligations?status=PENDING_CONFIRMATION",
-            taskRequests: "/dashboard/requests/task-requests",
+            taskRequests: "/dashboard/requests/task-requests?state=on_me",
             requests: "/dashboard/requests?tab=review&show=waiting",
             expenses: "/dashboard/costs?tab=expenses&status=WAITING",
             clientExpenses: "/dashboard/costs?tab=client-expenses&status=pending",
-            clientFees: "/dashboard/costs?tab=client-expenses",
+            clientFees: "/dashboard/costs?tab=client-expenses&fees=pending",
             facePhotos: "/dashboard/attendance?tab=face",
             taskRatings: "/dashboard/tasks?status=AWAITING_RATING",
             obligationRatings: "/dashboard/obligations?status=AWAITING_RATING",
@@ -134,12 +134,12 @@ describe("what waits for a decision", () => {
         const hrefs = async (viewer: ReturnType<typeof holding>) => Object.fromEntries((await waitingForDecision(viewer, null, "TEAM")).map(q => [q.key, q.href]))
         const wide = { "expenses.approve": "COMPANY", "dayoff.approve": "COMPANY", "task_requests.approve": "COMPANY" }
         expect(await hrefs(holding(wide))).toEqual({
-            taskRequests: "/dashboard/requests/task-requests?view=team",
+            taskRequests: "/dashboard/requests/task-requests?state=on_me&view=team",
             requests: "/dashboard/requests?tab=review&show=waiting&view=team",
             expenses: "/dashboard/costs?tab=expenses&status=WAITING&view=team",
         })
         expect(await hrefs(holding(Object.fromEntries(Object.keys(wide).map(p => [p, "TEAM"]))))).toEqual({
-            taskRequests: "/dashboard/requests/task-requests",
+            taskRequests: "/dashboard/requests/task-requests?state=on_me",
             requests: "/dashboard/requests?tab=review&show=waiting",
             expenses: "/dashboard/costs?tab=expenses&status=WAITING",
         })

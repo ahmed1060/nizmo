@@ -11,6 +11,7 @@ import { mayApproveClientExpenses } from "@/lib/client-expenses"
 import { mayApproveClientFees } from "@/lib/client-fees"
 import { decidesRequests, waitingByKind, waitingForReview } from "@/lib/requests/feed"
 import type { RequestKind } from "@/lib/requests/kinds"
+import { WAITING_ON_ME } from "@/lib/task-request-values"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { ExpenseService } from "./expense.service"
@@ -117,7 +118,7 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
             count: () => TaskRequestService.waitingCount(viewer, company),
             // A report's are those to review alone: an approved one waits for whoever makes its task.
             detail: async () => ({ ...await TaskRequestService.toReview(viewer, company), href: "/dashboard/requests/task-requests?state=waiting" }),
-            href: "/dashboard/requests/task-requests", by: ["task_requests.approve", "tasks.create"],
+            href: `/dashboard/requests/task-requests?state=${WAITING_ON_ME}`, by: ["task_requests.approve", "tasks.create"],
         },
         {
             // Every kind on To review, each by its own rule and package, less what they see there and can't decide.
@@ -145,7 +146,7 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
             key: "clientFees", mine: has("COSTS") && mayApproveClientFees(viewer),
             count: () => prisma.clientFeeSchedule.count({ where: clientFees }),
             detail: async () => ({ oldest: (await prisma.clientFeeSchedule.aggregate({ where: clientFees, _min: { createdAt: true } }))._min.createdAt }),
-            href: "/dashboard/costs?tab=client-expenses",
+            href: "/dashboard/costs?tab=client-expenses&fees=pending",
         },
         {
             key: "facePhotos", mine: has("ATTENDANCE") && canCompanyWide(viewer, "attendance.approve_face"),

@@ -7632,3 +7632,7 @@ reached an iPhone and a laptop):
   Codex review. The keys are in Vercel, and the test notification reached an
   iPhone and a Windows laptop. PR 5 (#629) follows from it: the news as the
   title. No migration.
+- **2026-12-26:** A fix to §7.74 (#630), reported by the owner: Home's Task
+  requests number opened its page with no filter on, and so did recurring
+  fees'. Each now opens on exactly what it counts, by a filter that shows and
+  clears.
