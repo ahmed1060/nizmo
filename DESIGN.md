@@ -866,8 +866,9 @@ These are built once, in the building-blocks PR, and every page uses them
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
 - **A list a number on Home narrowed** to the viewer's team, where they see
-  the whole company's, has a filter saying so ("My team's tasks"), counted
-  with the others. It goes with "All employees" or Reset filters, and isn't
+  the whole company's, has a filter saying so ("My team's tasks", or "My
+  team" on Requests, Task requests and Expenses, and as whose punches they
+  are), counted with the others. It goes with "All employees" or Reset filters, and isn't
   there otherwise (`LATER_CHANGES_PLAN.md` §7.74).
 - **A list about a period,** as the Employees page is about performance over
   one (§5.5, Employee appraisal), has the period in its filter bar, beside the

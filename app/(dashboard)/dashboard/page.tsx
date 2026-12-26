@@ -350,6 +350,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const [year, month, date] = calendarDateStr(new Date(), timeZone).split('-').map(Number)
         const punches = new URLSearchParams({ tab: 'punches', year: String(year), month: String(month), day: String(date) })
         if (superAdmin && recordCompanyId) punches.set('companyId', recordCompanyId)
+        // A team's count, for whoever sees everyone's, opens the team's (review on PR 615).
+        if (shows.attendance === 'TEAM' && !scopesToTeam(viewer, 'attendance.view_team')) punches.set('punchesOf', 'team')
         const count = (key: string, tone: StatusTone, word: TranslationKey, n: number, href?: string) => ({ key, content: <StatusBadge tone={n > 0 ? tone : 'neutral'}>{t(word)} {num(n)}</StatusBadge>, href })
         const nobody = team.came + team.onLeave + team.onMission + team.notYet === 0
         return <LineCard title={t('home_attendance_today')} items={nobody ? [{ key: 'none', content: t('home_attendance_nobody') }] : [

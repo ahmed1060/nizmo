@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { calendarDateStr, startOfMonthIn } from "@/lib/time"
 import { can, grantFor } from "@/lib/permissions/can"
+import { seenAt } from "@/lib/permissions/home"
 import { holdersOf } from "@/lib/permissions/holders"
 import { personName } from "@/lib/names"
 import type { Locale } from "@/lib/translations"
@@ -684,11 +685,13 @@ export class ExpenseService {
      * whatever its status; the person filter lists everyone in reach.
      */
     static async list(actor: ExpenseActor, options: {
-        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown; costName?: unknown
+        mine?: boolean; status?: unknown; companyId?: string | null; locale?: Locale; page?: unknown; person?: unknown; q?: unknown; costName?: unknown; team?: boolean
     }): Promise<ExpensePage> {
         const status = EXPENSE_STATUSES.find(s => s === options.status)
         const locale: Locale = options.locale === "ar" ? "ar" : "en"
-        const reach = this.reach(actor, options)
+        const everyone = this.reach(actor, options)
+        // Their team's and their own alone, opened from a number on Home that counted those (§7.74). Narrowing only.
+        const reach = options.team && !options.mine ? this.reach({ ...actor, user: seenAt(actor.user as never, "TEAM") }, options) : everyone
         const person = typeof options.person === "string" && options.person ? options.person : null
         const q = typeof options.q === "string" ? options.q.trim().slice(0, 100) : ""
         // A saved cost name, in the company in view: one from elsewhere keeps nothing (the owner's choice on PR 460).
@@ -725,7 +728,7 @@ export class ExpenseService {
             totalOf({ status: "PAID", paidAt: { gte: monthStart } }),
             prisma.expense.findMany({ where: reach, distinct: ["userId"], take: 1000, select: { userId: true, user: { select: NAME } } }),
             // The tab's count, whatever the filters: drawn again with the list (Codex on PR 460).
-            prisma.expense.count({ where: { AND: [reach, { status: "WAITING" }] } }),
+            prisma.expense.count({ where: { AND: [everyone, { status: "WAITING" }] } }),
         ])
         const { page, pages } = pageOf(options.page, total)
         const rows = await prisma.expense.findMany({

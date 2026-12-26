@@ -325,6 +325,9 @@ describe("today's attendance (the owner, 24 December)", () => {
         for (const words of [`${en.home_attendance_came} 14`, `${en.audit_value_LEAVE} 1`, `${en.home_attendance_not_yet} 3`]) expect(html).toContain(words)
         expect(html).not.toContain(en.audit_value_MISSION)
         expect(html).toMatch(/href="\/dashboard\/attendance\?tab=punches&amp;year=\d{4}&amp;month=\d+&amp;day=\d+"/)
+        // Counted for their team alone, it opens the team's (review on PR 615).
+        const team = { user: { id: ids.ADMIN, role: "ADMIN", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "attendance.view_team": "COMPANY", "dashboard.attendance": "TEAM" } as any) } }
+        expect(await home(team)).toMatch(/href="\/dashboard\/attendance\?tab=punches&amp;[^"]*&amp;punchesOf=team"/)
         state.attendance.team = { came: 0, onLeave: 0, onMission: 0, notYet: 0 }
         expect(await home(at("ADMIN"))).toContain(en.home_attendance_nobody)
     })

@@ -1064,6 +1064,8 @@ export const en = {
         loading_clients: "Loading clients...",
         loading_projects: "Loading projects...",
         all_employees: "All employees",
+        team_filter_label: "Whose",
+        team_filter_mine: "My team",
         difficulty: "Difficulty",
         date: "Date",
         date_created: "Date Created",

@@ -1054,6 +1054,8 @@ export const ar = {
         loading_clients: "جاري تحميل العملاء...",
         loading_projects: "جاري تحميل المشاريع...",
         all_employees: "جميع الموظفين",
+        team_filter_label: "لمن",
+        team_filter_mine: "فريقي",
         difficulty: "الصعوبة",
         date: "التاريخ",
         date_created: "تاريخ الإنشاء",

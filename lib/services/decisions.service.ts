@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { can, canCompanyWide, grantFor, type Actor } from "@/lib/permissions/can"
-import type { Scope } from "@/lib/permissions/catalogue"
+import type { Permission, Scope } from "@/lib/permissions/catalogue"
 import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
@@ -58,9 +58,18 @@ type Queue = {
     mine: boolean
     count: () => Promise<number>
     href: string
+    /** What decides how far its list reaches, for a list that shows a team's alone when asked to (`view=team`). */
+    by?: readonly Permission[]
     /** What the company reports add; for a queue they count otherwise, their own count and list too. */
     detail: () => Promise<DecisionDetail & { count?: number; href?: string }>
 }
+
+/** Who decides each kind of request on To review (lib/requests/feed.ts). */
+const REQUESTS_BY: readonly Permission[] = [
+    "requests.review", "dayoff.approve", "attendance.approve_permissions", "attendance.approve_missions", "attendance.approve_overtime",
+    "attendance.approve_devices", "attendance.correct", "tasks.extend", "obligations.extend",
+    "profile_requests.review", "salary_advances.approve",
+]
 
 /**
  * The queues someone decides, each with how it's counted: nothing is read
@@ -108,20 +117,20 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
             count: () => TaskRequestService.waitingCount(viewer, company),
             // A report's are those to review alone: an approved one waits for whoever makes its task.
             detail: async () => ({ ...await TaskRequestService.toReview(viewer, company), href: "/dashboard/requests/task-requests?state=waiting" }),
-            href: "/dashboard/requests/task-requests",
+            href: "/dashboard/requests/task-requests", by: ["task_requests.approve", "tasks.create"],
         },
         {
             // Every kind on To review, each by its own rule and package, less what they see there and can't decide.
             key: "requests", mine: decidesRequests(viewer),
             count: () => waitingForReview(viewer, superAdmin ? company : null, { decides: true }),
             detail: () => waitingByKind(viewer, superAdmin ? company : null, timeZone),
-            href: "/dashboard/requests?tab=review&show=waiting",
+            href: "/dashboard/requests?tab=review&show=waiting", by: REQUESTS_BY,
         },
         {
             key: "expenses", mine: has("COSTS") && can(viewer, "expenses.approve"),
             count: () => ExpenseService.waitingCount({ user: viewer as never }, company, { decides: true }),
             detail: () => ExpenseService.waitingToApprove({ user: viewer as never }, company),
-            href: "/dashboard/costs?tab=expenses&status=WAITING",
+            href: "/dashboard/costs?tab=expenses&status=WAITING", by: ["expenses.approve"],
         },
         {
             key: "clientExpenses", mine: has("COSTS") && mayApproveClientExpenses(viewer),
@@ -155,7 +164,9 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
             href: obligationsListHref(viewer, "AWAITING_RATING"),
         },
     ]
-    return queues.filter(q => q.mine)
+    // Counted for their team alone, a list that would show the company's opens on the team's too (review on PR 615).
+    const narrowed = (p: Permission) => grantFor(viewer, p) !== grantFor(self, p)
+    return queues.filter(q => q.mine).map(q => q.by?.some(narrowed) ? { ...q, href: `${q.href}${q.href.includes("?") ? "&" : "?"}view=team` } : q)
 }
 
 /** Whether they decide anything at all, in what the company's package includes: nothing is read. */

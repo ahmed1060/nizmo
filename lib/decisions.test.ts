@@ -130,6 +130,19 @@ describe("what waits for a decision", () => {
             { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } },
         ] })
         expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+        // Each list that would show the company's opens on the team's too; one that reaches the team alone needs no telling.
+        const hrefs = async (viewer: ReturnType<typeof holding>) => Object.fromEntries((await waitingForDecision(viewer, null, "TEAM")).map(q => [q.key, q.href]))
+        const wide = { "expenses.approve": "COMPANY", "dayoff.approve": "COMPANY", "task_requests.approve": "COMPANY" }
+        expect(await hrefs(holding(wide))).toEqual({
+            taskRequests: "/dashboard/requests/task-requests?view=team",
+            requests: "/dashboard/requests?tab=review&show=waiting&view=team",
+            expenses: "/dashboard/costs?tab=expenses&status=WAITING&view=team",
+        })
+        expect(await hrefs(holding(Object.fromEntries(Object.keys(wide).map(p => [p, "TEAM"]))))).toEqual({
+            taskRequests: "/dashboard/requests/task-requests",
+            requests: "/dashboard/requests?tab=review&show=waiting",
+            expenses: "/dashboard/costs?tab=expenses&status=WAITING",
+        })
         // Obligations are asked for the team's, by who they really are.
         const [counted, self] = state.asked.find(a => a.of === "obligationApprovals")!.args as { grants: string }[]
         expect(counted.grants).not.toBe(reviewer.grants)

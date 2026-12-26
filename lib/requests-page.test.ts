@@ -222,7 +222,7 @@ describe("day off on it (UI_PLAN.md §2.3, part 2c)", () => {
         }
         // Leaving Day off, or resetting, takes its dates with it.
         expect(client).toContain("go({ kind: e.target.value, from: '', to: '' })")
-        expect(client).toContain("go({ kind: '', employeeId: '', search: '', from: '', to: '' })")
+        expect(client).toContain("go({ kind: '', employeeId: '', search: '', from: '', to: '', view: '' })")
     })
 })
 
@@ -574,7 +574,7 @@ describe("its server page", () => {
     const server = readFileSync("app/(dashboard)/dashboard/requests/page.tsx", "utf8")
 
     it("reads the rows from the one feed, on the tab this person has", () => {
-        expect(server).toContain("requestFeed(viewer,")
+        expect(server).toContain("requestFeed(seen,")
         expect(server).toContain("tabsFor(viewer)")
     })
 

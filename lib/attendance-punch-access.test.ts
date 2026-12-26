@@ -120,6 +120,17 @@ describe("seeing punches", () => {
         expect(reached).toEqual(["list:c1:COMPANY", "list:c1:OWN", "list:c1:TEAM"])
     })
 
+    it("keeps whoever sees everyone's to their team's when a number on Home counted those, and never shows more (§7.74)", async () => {
+        const team = "from=2026-10-01&to=2026-10-31&team=1"
+        admin()
+        await list(team)
+        leader()
+        await list(team)
+        employee()
+        await list(team)
+        expect(reached).toEqual(["list:c1:TEAM", "list:c1:TEAM", "list:c1:OWN"])
+    })
+
     it("shows the punches waiting for a person only to whoever corrects the whole company", async () => {
         admin()
         expect((await list("from=2026-10-01&to=2026-10-31&unmatched=1")).status).toBe(200)
