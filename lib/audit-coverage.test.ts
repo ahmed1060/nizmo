@@ -21,7 +21,7 @@ const WORKING_TABLES = [
     // Signing in, and asking too often.
     "rateLimit", "verificationCode", "openTab",
     // Its jobs, and what it tells people.
-    "jobHeartbeat", "lockedModuleAttempt", "notification", "documentReminderEmail", "ratingLater",
+    "jobHeartbeat", "lockedModuleAttempt", "notification", "documentReminderEmail", "ratingLater", "companyReportCopy",
     // Terminals and phones talking to it.
     "attendanceAgentPendingToken", "attendanceChallenge", "terminalFirstContact", "checkInRefusal", "faceFrame",
     // Worked out from punches and names, and worked out again as they change.

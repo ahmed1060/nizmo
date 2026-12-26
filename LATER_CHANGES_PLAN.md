@@ -5558,7 +5558,7 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
-### 7.72 The period performance is over, and Reset points gone (Under way, #601 and #603 built on 24 December)
+### 7.72 The period performance is over, and Reset points gone (Done, #601 and #603, merged on 26 December)
 
 Asked for by the owner on a call on 24 December. Nobody uses Reset points,
 which was for the points before ratings (§7.38), when a company started them
@@ -5583,8 +5583,8 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | The period on the three screens | None | Done, #601 |
-| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Built, #603 |
+| 1 | The period on the three screens | None | Done, #601 (26 December) |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Done, #603 (26 December) |
 
 **Built (PR 1):**
 
@@ -5615,7 +5615,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 built on 24 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 merged on 26 December, #604 built)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5630,7 +5630,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **When:** the weekly one on the first work day after the days off, by the
   company's attendance policy, or Sunday to Thursday without one. The monthly
   one on the month's first work day. Both at 05:00 UTC. A public holiday
-  moves them to the next work day.
+  moves them to the next work day. The weekly one still covers the seven days
+  before its week started, so a holiday leaves no day out.
 - **The weekly one:** what waits for the owner's own decision (reviews,
   approvals, requests, expenses, fees, face photos, ratings), what's overdue,
   client records expired or expiring within 30 days, and last week's top
@@ -5658,8 +5659,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | An Overdue filter on Tasks and on Obligations | None | Built, #602 |
-| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Not started |
+| 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
+| 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Built, #604 |
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
@@ -5676,6 +5677,27 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **The Obligations list** marked one handed in after its deadline passed as
   overdue, while the obligation's own page and the Tasks list don't. It now
   says the same as they do, so the red rows are the ones the filter finds.
+
+**Built (PR 2):** nothing on any screen yet, and no job runs.
+
+- **The day** (`lib/company-reports.ts`): the first work day after the longest
+  run of days off, and where two runs are as long, the one after Friday's;
+  Saturday for a company working every day. Each day follows the work week in
+  force on it. The work day after is a second chance, once, as the same report.
+  A week that's all holidays has no weekly report; the monthly one waits.
+- **Who** (`CompanyReportService.readers`): the owners now who can sign in, or
+  the company's Admins where there's none, less anyone only acting as one. No
+  one while the company's switch is off.
+- **A copy for each person** (`CompanyReportCopy`): once for each report,
+  however many runs. It's taken before its email is sent, so two runs send
+  one; a refused email can be tried again, and one whose end isn't known
+  isn't. When it's opened clears that person's red dot for its kind. It never
+  holds what the report said, and the nightly clean-up deletes it after 90
+  days.
+- **The switches:** `Company.companyReportsOn`, off to start, and
+  `User.companyReportEmails`, on, which stops the email alone.
+- **The migration** (`20270412000000_company_reports`) only adds. It runs on
+  production with the merge, so it waits for the owner's own yes.
 
 ## Not here
 
@@ -7183,6 +7205,9 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
   owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
   filter on Tasks and Obligations. No migration.
+- **2026-12-24:** §7.73's PR 2 built (#604): which day a company report goes
+  out, who gets it, each person's copy and the two switches. One migration,
+  which only adds, waiting with the merge for the owner's own yes.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7196,3 +7221,8 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   them asks for; and leave isn't put back on a balance renewed for a new year.
 - **2026-12-26:** §7.72's PR 1 (#601) merged, on the owner's word, after a
   clean Codex review. Its PR 2 (#603) is next, with its migration.
+- **2026-12-26:** §7.73's PR 1 (#602) merged, on the owner's word, after a
+  clean Codex review.
+- **2026-12-26:** §7.72's PR 2 (#603) merged with its migration, on the owner's
+  word, after a clean Codex review, so §7.72 is done. §7.73's PR 2 (#604) is
+  next, with its own.
