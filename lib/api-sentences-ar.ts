@@ -14,6 +14,10 @@ import type { Locale } from "@/lib/translations"
  * the same English, the screen's Arabic.
  */
 export const SENTENCES_AR: Record<string, string> = {
+    "Notifications on devices are off.": "تنبيهات الأجهزة متوقفة.",
+    "This browser's notifications aren't supported.": "تنبيهات هذا المتصفح غير مدعومة.",
+    "Notifications are no longer on for this device.": "لم تعد التنبيهات مشغّلة على هذا الجهاز.",
+    "The notification couldn't be sent. Try again.": "تعذّر إرسال التنبيه. تُرجى المحاولة مرة أخرى.",
     "Turn on employee appraisal first.": "يُرجى تفعيل تقييم أداء الموظفين أولًا.",
     "General requests are closed to new submissions": "تم إيقاف تقديم الطلبات العامة الجديدة.",
     "Task request not found": "طلب المهمة غير موجود.",

@@ -480,7 +480,13 @@ These are built once, in the building-blocks PR, and every page uses them
     button and links, and Escape, a click outside it, following one of
     its links, or Tab past its last one closes it. Escape gives the focus
     back to the bell, and Mark all as read moves it to the heading, as
-    the button goes;
+    the button goes.
+
+    Under its top, where the company has notifications on devices
+    (LATER_CHANGES_PLAN.md §7.76), a strip offers them for the device in
+    hand, Turn on and Not now, or an iPhone's three steps to its home
+    screen; it goes once they're on, and for good in that browser on Not
+    now;
   - **the account button:** the person's photo in a 32px circle, or their
     initials in an avatar's colours (§5.5), never a drawing that stands in
     for them, alone, in a round 44px button, on computers as on phones
@@ -493,7 +499,8 @@ These are built once, in the building-blocks PR, and every page uses them
     `--elev-2`. At its top are the photo or initials, 40px across, the
     name, and the role with the company, "Admin at Nile Works", or the
     role alone for the Super Admin. Then, between hairlines, My profile,
-    Security settings and History, the theme switch (Light and Dark,
+    Security settings, Notification settings where the company has
+    notifications on devices, and History, the theme switch (Light and Dark,
     drawn as the language switch is), and Sign out, each 40px tall with
     its icon. History is there where the package includes Payroll, for
     anyone but an Admin or the Super Admin, as today. It isn't a dialog:

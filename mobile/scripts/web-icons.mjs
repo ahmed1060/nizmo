@@ -16,6 +16,8 @@ export const WEB_ICONS = [
     // inside the middle 80% that every shape keeps.
     { variant: "fullBleed", size: 192, file: "public/icons/nizmo-maskable-192.png", opaque: true },
     { variant: "fullBleed", size: 512, file: "public/icons/nizmo-maskable-512.png", opaque: true },
+    // The small one in Android's status bar, which takes its shape alone and colours it itself (public/sw.js).
+    { variant: "foreground", size: 96, file: "public/icons/nizmo-badge-96.png" },
 ]
 
 /** Draws them. `draw(svg, size)` gives a sharp image; `root` is the repository's folder, as a URL. */

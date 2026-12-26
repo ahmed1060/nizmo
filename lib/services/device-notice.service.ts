@@ -9,6 +9,8 @@ import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
     type Recipient,
 } from "@/lib/device-recipient"
+import { CLIENT_AREA } from "@/lib/client-session"
+import { openBell } from "@/lib/open-bell"
 import { noticeTarget } from "@/lib/notice-target"
 import type { PushOutcome } from "@/lib/push/fcm"
 import { sendWebPush, webPushAccount, type WebPushDevice } from "@/lib/push/web"
@@ -45,8 +47,10 @@ export type DeviceMessage = {
     title: string
     body: string
     language: "ar" | "en"
-    /** The page a tap opens, or null for the bell. */
-    page: string | null
+    /** The page a tap opens: what it's about, or the bell. */
+    page: string
+    /** Where a tap on one alone marks it read, or null for none to mark. */
+    read: string | null
     /** The notices it's about, for marking them read on a tap and clearing it once they are. */
     notices: string[]
 }
@@ -88,11 +92,15 @@ const group = <T extends Owned>(rows: readonly T[]) => {
 export function deviceMessage(batch: DeviceBatch<Notice>, to: Pick<Recipient, "language" | "title">): DeviceMessage {
     const dict = (to.language === "ar" ? ar : en) as Record<TranslationKey, string>
     const [first] = batch.notices
+    const client = first.clientAccountId !== null
+    const alone = batch.notices.length === 1
     return {
         title: to.title,
         body: deviceText(batch.notices.map(n => n.messageKey ?? ""), key => dict[key], to.language),
         language: to.language,
-        page: batch.notices.length === 1 ? noticeTarget(first) : null,
+        page: (alone && noticeTarget(first)) || openBell(client ? CLIENT_AREA : "/dashboard"),
+        // Several stay unread until they're seen in the bell.
+        read: alone ? `/api${client ? "/portal" : ""}/notifications` : null,
         notices: batch.notices.slice(0, IDS_IN_MESSAGE).map(n => n.id),
     }
 }

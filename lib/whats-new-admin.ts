@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [611],
+        en: "Notifications on people's devices can be turned on. Company Settings, General has a switch for each company, off to begin with, which its own Admin can change too. With it on, the bell offers each person to turn them on for the device in hand, and the account menu has Notification settings: a test, the kinds that reach their devices, quiet hours, and their other devices. An iPhone needs Nizmo on its home screen first. The server's two keys have to be added first, and nobody sees any of this until they are. No migration, and no new permission.",
+        ar: "أصبح تفعيل تنبيهات الأجهزة متاحًا. في إعدادات الشركة، تبويب عام، مفتاح لكل شركة متوقف في البداية، ويمكن لمسؤول الشركة تغييره أيضًا. وعند تشغيله يعرض الجرس على كل شخص تفعيلها على الجهاز الذي يستخدمه، وتظهر في قائمة الحساب «إعدادات التنبيهات»: تنبيه تجريبي، وأنواع ما يصل إلى الأجهزة، وساعات الهدوء، والأجهزة الأخرى. ويلزم أولًا على iPhone إضافة Nizmo إلى الشاشة الرئيسية. وتلزم إضافة مفتاحي الخادم أولًا، ولا يظهر شيء من ذلك قبل إضافتهما. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [607, 609],
         en: "The base of notifications on people's devices: which notices reach a phone or a computer with Nizmo closed, what the lock screen says, and when each goes. System health has a card for it: whether the server has its two keys, how many devices there are, and how many notifications went in a day. Nothing is sent until the keys are added, a company turns its switch on and people turn on their devices, which come next. One migration (two empty tables and the company's switch, off), and no new permission.",
         ar: "أساس تنبيهات الأجهزة: التنبيهات التي تصل إلى الهاتف أو الكمبيوتر وNizmo مغلق، ونص شاشة القفل، وموعد إرسال كل تنبيه. وفي صفحة صحة النظام بطاقة لها توضح وجود مفتاحي الخادم وعدد الأجهزة وعدد التنبيهات المرسلة في اليوم. ولا يُرسل شيء قبل إضافة المفتاحين وتفعيل الشركة للتنبيهات وتفعيل الأشخاص لأجهزتهم، وهي الخطوة التالية. ترحيل واحد لقاعدة البيانات (جدولان فارغان ومفتاح للشركة متوقف)، ودون صلاحية جديدة.",

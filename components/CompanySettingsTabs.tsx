@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import CompanyGeneralCard from '@/components/CompanyGeneralCard'
+import CompanyDeviceNoticesCard from '@/components/CompanyDeviceNoticesCard'
 import CompanyLogoCard from '@/components/CompanyLogoCard'
 import BrandColourCard from '@/components/BrandColourCard'
 import CompanyPayrollCard from '@/components/CompanyPayrollCard'
@@ -58,6 +59,9 @@ export type CompanySettings = {
     /** Its name in Arabic, for the page's language (PR 409). */
     nameAr?: string | null
     autoVerifyLocation: boolean
+    /** Notifications on its people's own devices (LATER_CHANGES_PLAN.md §7.76). */
+    deviceNoticesOn?: boolean
+    deviceNoticesOffered?: boolean
     /** Cash advances' switches, and what's held (CLIENTS_PLAN.md §7.6). */
     cashAdvancesAllowed?: boolean
     cashAdvancesOn?: boolean
@@ -193,6 +197,7 @@ export default function CompanySettingsTabs({ company, onSaved, tabs: shown, rea
                 {tab === 'general' && (
                     <>
                         <CompanyGeneralCard companyId={companyId} autoVerifyLocation={company.autoVerifyLocation} onSaved={onSaved} readOnly={readOnly} />
+                        {company.deviceNoticesOffered && <CompanyDeviceNoticesCard companyId={companyId} on={!!company.deviceNoticesOn} onSaved={onSaved} readOnly={readOnly} />}
                         {/* The company's Admin sees them once the Super Admin allows them. */}
                         {(superAdmin || company.cashAdvancesAllowed) && (
                             <CashAdvancesCard

@@ -1,5 +1,6 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { prisma } from "@/lib/prisma"
+import { webPushAccount } from "@/lib/push/web"
 import { ApiResponse } from "@/lib/api-response"
 import { createCompanySchema, updateCompanySchema } from "@/lib/validations/company.schema"
 import { CompanyService } from "@/lib/services/company.service"
@@ -21,7 +22,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const company = await prisma.company.findUnique({
             where: { id },
             select: {
-                id: true, name: true, nameAr: true, isBanned: true, autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true,
+                id: true, name: true, nameAr: true, isBanned: true, autoVerifyLocation: true, deviceNoticesOn: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true,
                 // The Attendance tab's two switches, the Super Admin's (ATTENDANCE_PLAN.md §17.10, §17.8).
                 terminalsSetupByCompany: true, terminalsDirectAllowed: true,
                 // Whether each person sees what's left of their permission hours (LATER_CHANGES_PLAN.md §7.18).
@@ -62,6 +63,8 @@ export const GET = withStandardHandler(async (req, session) => {
             // What the switch for a task or a client shows, as on the company's own Settings (§7.42, Codex on PR 523).
             cashAdvancesForHeld: await CashAdvanceService.heldForPurposesIn(company.id),
             costNamesOffered: hasModule(bundles, "COSTS"),
+            // Notifications on devices, once the server can send any (LATER_CHANGES_PLAN.md §7.76).
+            deviceNoticesOffered: webPushAccount() !== null,
             reimbursementPayrollAvailable: hasModule(bundles, "PAYROLL"),
             costNamesSaved: await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } }),
             terminalsOffered: hasBundle(bundles, "ATTENDANCE_TERMINALS"),
