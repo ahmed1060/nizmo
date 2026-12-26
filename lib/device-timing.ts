@@ -47,7 +47,10 @@ function quietEnds(at: Date, timeZone: string, choices: DeviceChoices): Date {
     // The clocks may change in between, as Egypt's do at midnight: the hour
     // on the wall is the one they chose, so it's put right by the difference.
     const off = (choices.quietTo - minuteOfDay(end, timeZone) + DAY_MINUTES) % DAY_MINUTES
-    return new Date(end.getTime() + (off > DAY_MINUTES / 2 ? off - DAY_MINUTES : off) * MINUTE)
+    let ends = new Date(end.getTime() + (off > DAY_MINUTES / 2 ? off - DAY_MINUTES : off) * MINUTE)
+    // An hour the clocks skip never comes: they end as it's skipped instead.
+    while (isQuiet(ends, timeZone, choices)) ends = new Date(ends.getTime() + MINUTE)
+    return ends
 }
 
 export type WaitingNotice = { id: string; messageKey: string | null; createdAt: Date }
