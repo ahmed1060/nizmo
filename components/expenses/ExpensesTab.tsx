@@ -24,6 +24,7 @@ import ReviewDialog from './ReviewDialog'
 import PayBackDialog from './PayBackDialog'
 import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
+import { teamFilter } from '@/components/filters/extra-filters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 
 /**
@@ -53,7 +54,10 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     const [costName, setCostName] = useAddressState<string>('costNameId', '')
     const [approved, setApproved] = useAddressState<string>('approved', '', isFilterPeriod)
     const nameFilter = useNameFilter('COST_NAME', 'costNameId', costName)
-    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, approved, q: search })
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const [view, setView] = useAddressState<'' | 'team'>('view', '', raw => raw === 'team')
+    const whose = teamFilter(view || null, t('team_filter_label'), t('all_employees'), t('team_filter_mine'))
+    const { url, data, failed, isLoading, isValidating, reload } = useExpenses(false, superAdmin, { page, status, person, costName, approved, q: search, team: view === 'team' })
     const [adding, setAdding] = useState(false)
     // One still waiting that the viewer added, being changed (the owner's choice on PR 460).
     const [changing, setChanging] = useState<ExpenseRow | null>(null)
@@ -65,8 +69,8 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     useAdjustOnChange([pages], () => setPage(p => pageInRange(p, pages)))
 
     const rows = data?.rows ?? []
-    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0) + (approved ? 1 : 0)
-    const reset = () => { clearSearch(); setStatus('all'); setPerson(''); setCostName(''); setApproved(''); setPage(1) }
+    const filtersOn = (status !== 'all' ? 1 : 0) + (person ? 1 : 0) + (costName ? 1 : 0) + (approved ? 1 : 0) + whose.length
+    const reset = () => { clearSearch(); setStatus('all'); setPerson(''); setCostName(''); setApproved(''); setView(''); setPage(1) }
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
     const paid = latest(paying, rows)
@@ -141,7 +145,7 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
                                 ...(data?.persons ?? []).map(p => ({ value: p.id, label: p.name })),
                             ]} />
                         )}</Field>
-                        <ExtraFilterSelects filters={nameFilter} onPick={(_key, value) => { setCostName(value); setPage(1) }} />
+                        <ExtraFilterSelects filters={[...whose, ...nameFilter]} onPick={(key, value) => { if (key === 'view') setView(value === 'team' ? 'team' : ''); else setCostName(value); setPage(1) }} />
                         <Field label={t('expenses_filter_status')} hideLabel>{p => (
                             <Select {...p} value={status} onChange={e => { setStatus(e.target.value as ExpenseStatus | 'all'); setPage(1) }} options={[
                                 { value: 'all', label: t('expenses_status_all') },

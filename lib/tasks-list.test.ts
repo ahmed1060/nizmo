@@ -140,6 +140,13 @@ describe("the Tasks list", () => {
         expect(await tasksList([task()])).not.toContain("ui-tablinks")
     })
 
+    it("says it's narrowed to one's team, as a number on Home opened it, for whoever sees the company's (§7.74)", async () => {
+        const html = await tasksList([task()], { query: "view=team&status=OVERDUE" })
+        expect(html).not.toContain("ui-tablinks")
+        expect(html).toContain("tasks_tab_team")
+        expect(await tasksList([task()], { query: "status=OVERDUE" })).not.toContain("tasks_tab_team")
+    })
+
     it("says why a Team Leader's team list is empty, and offers Reset when filters empty it", async () => {
         const team = await tasksList([], { reach: "TEAM", view: "active" })
         expect(team).toContain("team_empty_title")

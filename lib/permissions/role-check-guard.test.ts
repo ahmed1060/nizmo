@@ -99,7 +99,7 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["lib/services/role-assignment.service.ts", "const defaultId = company?.defaultRoleId ?? roles.find(r => r.builtIn === \"EMPLOYEE\")?.id ?? null", THE_ROLE],
 
     // lib/services/role.service.ts — the rules of roles themselves (§4.2 rule 7, §4.3, §6.4)
-    ["lib/services/role.service.ts", "if (before.builtIn === \"ADMIN\" && (renames || rebases || regrants)) throw new Error(\"ROLE_LOCKED\")", ADMIN_ROLE],
+    ["lib/services/role.service.ts", "const isLocked = before.builtIn === \"ADMIN\"", ADMIN_ROLE],
     ["lib/services/role.service.ts", "if (rebases && input.baseRole === \"ADMIN\" && before.isDefault) throw new Error(\"DEFAULT_ROLE_ADMIN\")", THE_ROLE],
     ["lib/services/role.service.ts", "if (role.baseRole === \"ADMIN\") throw new Error(\"DEFAULT_ROLE_ADMIN\")", THE_ROLE],
     ["lib/services/role.service.ts", "isDefault: defaultRoleId ? role.id === defaultRoleId : role.builtIn === \"EMPLOYEE\",", THE_ROLE],

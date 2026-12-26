@@ -43,7 +43,7 @@ export async function monthReport(reader: Reader, now = new Date()): Promise<Mon
 
     const [work, expenses, records, top, waiting] = await Promise.all([
         workOf(reader, month, before, asked, now, daysAgo), expensesOf(reader, month, before, asked), recordsOf(reader, period, daysAgo),
-        topOver(reader, period, now), waitingInDetail(reader).then(queues => queues.length ? queues.reduce((sum, q) => sum + q.count, 0) : null),
+        topOver(reader, period, now), waitingInDetail(reader, zone).then(queues => queues.length ? queues.reduce((sum, q) => sum + q.count, 0) : null),
     ])
     const report = { period, work, expenses, records, top, waiting }
     // Compared only where there's something of the month before to compare with, as a company's first month has none.
@@ -115,11 +115,11 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
     return staff || clients ? { staff, clients } : null
 }
 
-/** Those whose date fell in the month and is still that one; the Records page's Expired filter has them among the rest. */
+/** Active clients' whose date fell in the month and is still that one; the Records page's Expired filter, active clients' alone, has them among the rest. */
 async function recordsOf(reader: Reader, { from, to }: ReportPeriod, daysAgo: DaysAgo): Promise<OverdueLine | null> {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null
     const { _count, _min } = await prisma.clientRecord.aggregate({
-        where: { section: { client: { companyId: reader.companyId } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
+        where: { section: { client: { companyId: reader.companyId, archivedAt: null } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
         _count: { _all: true }, _min: { expiryDate: true },
     })
     if (!_count._all) return null

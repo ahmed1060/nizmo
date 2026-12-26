@@ -100,6 +100,9 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         // An Admin still sees all company tasks
         if (!userCompanyId) return <TasksClient tasks={[]} total={0} page={1} totalPages={0} currentUserId={userId} view={view} now={now} />
         whereClause.companyId = userCompanyId
+        // A number on Home that counted their team's tasks alone opens those
+        // (LATER_CHANGES_PLAN.md §7.74), with a filter that says so. Narrowing only.
+        if (searchParams.view === 'team') and(whereClause, assignedToTeamWhere(userId))
     } else {
         // Super Admin can filter by company or see everything
         if (companyId) {
