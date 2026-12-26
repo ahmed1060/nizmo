@@ -29,7 +29,7 @@ vi.mock("@/lib/prisma", () => {
     }
 })
 const answers = (of: string, answer: unknown) => async (...args: unknown[]) => { state.asked.push({ of, args }); return answer }
-vi.mock("@/lib/requests/feed", () => ({ tabsFor: () => ({ mine: true, review: state.review }), waitingForReview: (...a: unknown[]) => answers("requests", 4)(...a) }))
+vi.mock("@/lib/requests/feed", () => ({ decidesRequests: () => state.review, waitingForReview: (...a: unknown[]) => answers("requests", 4)(...a) }))
 vi.mock("@/lib/services/obligation.service", () => ({ ObligationService: { waitingForApproval: (...a: unknown[]) => answers("obligationApprovals", 2)(...a) } }))
 vi.mock("@/lib/services/task-request.service", () => ({ TaskRequestService: { waitingCount: (...a: unknown[]) => answers("taskRequests", 3)(...a) } }))
 vi.mock("@/lib/services/expense.service", () => ({ ExpenseService: { waitingCount: (...a: unknown[]) => answers("expenses", 5)(...a) } }))
@@ -85,6 +85,8 @@ describe("what waits for a decision", () => {
     it("has the requests of whoever decides requests alone, who sees no one's tasks", async () => {
         const hr = await waitingForDecision(holding({ "dayoff.approve": "COMPANY" }))
         expect(hr).toEqual([{ key: "requests", count: 4, href: "/dashboard/requests?tab=review&show=waiting" }])
+        // What they may decide, not what they only see (Codex on PR 605).
+        expect(state.asked).toEqual([{ of: "requests", args: [expect.objectContaining({ id: "u1" }), null, { decides: true }] }])
     })
 
     it("has nothing of a module the package leaves out", async () => {

@@ -39,7 +39,7 @@ vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
-    tabsFor: (v: { role?: string }) => ({ mine: true, review: v.role === "ADMIN" }),
+    decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
     waitingForReview: async () => { state.read.push("requests.waiting"); return state.requests },
 }))
 // Each read, by its table and kind, so what isn't read can be told.

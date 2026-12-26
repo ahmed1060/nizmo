@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
+import { encodeGrants } from "@/lib/permissions/grants"
 import { withGrants } from "@/lib/permissions/test-actors"
-import { dayOffRow, dayOffWhere, feedOrder, flaggedRow, flaggedWhere, internalRow, nameChangeRow, nameChangeWhere, internalWhere, missingPunchRow, missingPunchWhere, overtimeDecisionRow, overtimeDayRow, overtimeWhere, pageOf, permissionRow, permissionWhere, phoneRow, phoneWhere, type FeedRow } from "./feed"
+import { dayOffRow, dayOffWhere, decidesRequests, feedOrder, flaggedRow, flaggedWhere, internalRow, nameChangeRow, nameChangeWhere, internalWhere, missingPunchRow, missingPunchWhere, overtimeDecisionRow, overtimeDayRow, overtimeWhere, pageOf, permissionRow, permissionWhere, phoneRow, phoneWhere, type FeedRow } from "./feed"
 
 /**
  * The one Requests page's feed (UI_PLAN.md §2.3): every kind read through
@@ -53,6 +54,38 @@ describe("internal requests on To review", () => {
             title: { contains: "chair", mode: "insensitive" },
             AND: [{ user: { OR: [{ teamLeaderId: "l1" }, { id: "l1" }] } }, { userId: "x9" }],
         })
+    })
+})
+
+describe("what someone may decide on To review, less what they only see (§7.74)", () => {
+    const review = { ...waiting, tab: "review" as const, decides: true }
+    const holding = (grants: Record<string, string>) => ({ id: "l1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants(grants as any) })
+    const team = { OR: [{ teamLeaderId: "l1" }, { id: "l1" }] }
+
+    it("is none of a kind they see and can't decide", () => {
+        const sees = holding({ "requests.view": "COMPANY", "dayoff.view": "COMPANY" })
+        expect(internalWhere(sees, { ...review, decides: false })).not.toBeNull()
+        expect(internalWhere(sees, review)).toBeNull()
+        expect(dayOffWhere(sees, { ...review, decides: false })).not.toBeNull()
+        expect(dayOffWhere(sees, review)).toBeNull()
+        expect(decidesRequests(sees)).toBe(false)
+    })
+
+    it("is their team's where they see the company's and decide for their team", () => {
+        const both = holding({ "requests.view": "COMPANY", "requests.review": "TEAM", "dayoff.view": "COMPANY", "dayoff.approve": "TEAM" })
+        expect(internalWhere(both, review)).toMatchObject({ companyId: "c1", AND: [{ user: team }] })
+        expect(internalWhere(both, { ...review, decides: false })).not.toHaveProperty("AND")
+        expect(dayOffWhere(both, review)).toMatchObject({ user: { companyId: "c1", ...team } })
+        expect(decidesRequests(both)).toBe(true)
+    })
+
+    it("is what they see for whoever decides all of it, the Super Admin too", () => {
+        for (const who of [admin, superAdmin]) {
+            expect(internalWhere(who, review)).toEqual(internalWhere(who, { ...review, decides: false }))
+            expect(dayOffWhere(who, review)).toEqual(dayOffWhere(who, { ...review, decides: false }))
+            expect(decidesRequests(who)).toBe(true)
+        }
+        expect(decidesRequests(employee)).toBe(false)
     })
 })
 

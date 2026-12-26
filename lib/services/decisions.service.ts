@@ -6,7 +6,7 @@ import type { Module } from "@/lib/features/bundles"
 import { and, assignedToTeamWhere } from "@/lib/team-scope"
 import { mayApproveClientExpenses } from "@/lib/client-expenses"
 import { mayApproveClientFees } from "@/lib/client-fees"
-import { tabsFor, waitingForReview } from "@/lib/requests/feed"
+import { decidesRequests, waitingForReview } from "@/lib/requests/feed"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { ExpenseService } from "./expense.service"
 import { ObligationService } from "./obligation.service"
@@ -80,9 +80,9 @@ export async function waitingForDecision(viewer: Viewer, companyId?: string | nu
             href: "/dashboard/requests/task-requests",
         },
         {
-            // Every kind on To review, each by its own rule and package: the count Requests has in the side bar.
-            key: "requests", mine: tabsFor(viewer).review,
-            count: () => waitingForReview(viewer, superAdmin ? company : null),
+            // Every kind on To review, each by its own rule and package, less what they see there and can't decide.
+            key: "requests", mine: decidesRequests(viewer),
+            count: () => waitingForReview(viewer, superAdmin ? company : null, { decides: true }),
             href: "/dashboard/requests?tab=review&show=waiting",
         },
         {

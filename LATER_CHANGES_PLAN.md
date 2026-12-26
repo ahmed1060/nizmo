@@ -5739,8 +5739,9 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   `lib/services/decisions.service.ts`, for Home and for the company reports
   (§7.73). Each queue is there only for whoever decides it: task reviews no
   longer show to whoever sees tasks without reviewing them, and don't count a
-  company-wide reviewer's own. Employee requests are every kind, the count
-  Requests has in the side bar, where only leave and name changes were counted.
+  company-wide reviewer's own. Employee requests are every kind, where only
+  leave and name changes were counted: what Requests counts in the side bar,
+  less what someone sees there and can't decide.
 - **It's on one's own Home too,** so someone who only decides requests, or
   expenses, sees what waits.
 - **What's overdue** is `overdueFor` in `lib/services/overdue.service.ts`: the

@@ -83,7 +83,7 @@ describe("the count's own address", () => {
     it("counts the To review tab that waits, as the page opens it, with every kind and no filter", () => {
         const feed = stripComments(readFileSync("lib/requests/feed.ts", "utf8"))
         const counted = feed.slice(feed.indexOf("export async function waitingForReview"))
-        expect(counted).toContain('tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId,')
+        expect(counted).toContain('tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, decides,')
         // No company unless the Super Admin's route asks for the one they're looking at.
         expect(counted).toContain("companyId: string | null = null")
         // Through each kind's own rule and list, as the page's total is, so the two can't drift apart.
