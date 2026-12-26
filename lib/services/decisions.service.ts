@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { can, canCompanyWide, grantFor, type Actor } from "@/lib/permissions/can"
+import type { Scope } from "@/lib/permissions/catalogue"
+import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import { and, assignedToTeamWhere } from "@/lib/team-scope"
@@ -36,14 +38,14 @@ type Viewer = Actor & { id: string; role?: string | null; companyId?: string | n
 /**
  * Tasks handed in that this person may review, as the review itself decides:
  * company-wide, everyone's but their own and those they were taken off; for
- * a team, the team's, their own among it.
+ * a team, the team's, their own among it. `self` is them as they are, where
+ * `viewer` is counted for their team alone: who may not review their own still may not.
  */
-function taskReviews(viewer: Viewer, companyId: string): Prisma.TaskWhereInput {
-    const scope = grantFor(viewer, "tasks.review")
+function taskReviews(viewer: Viewer, companyId: string, self: Viewer): Prisma.TaskWhereInput {
     const where: Prisma.TaskWhereInput = { companyId, status: "PENDING_CONFIRMATION" }
     const me = { some: { id: viewer.id } }
-    if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
-    else if (scope === "COMPANY") and(where, { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } })
+    if (grantFor(viewer, "tasks.review") === "TEAM") and(where, assignedToTeamWhere(viewer.id))
+    if (grantFor(self, "tasks.review") === "COMPANY") and(where, { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } })
     return where
 }
 
@@ -60,8 +62,12 @@ type Queue = {
     detail: () => Promise<DecisionDetail & { count?: number; href?: string }>
 }
 
-/** The queues someone decides, each with how it's counted: nothing is read here. */
-function queuesOf(viewer: Viewer, companyId?: string | null, timeZone = DEFAULT_TIME_ZONE): Queue[] {
+/**
+ * The queues someone decides, each with how it's counted: nothing is read
+ * here. `within` their team alone, as a role's Home may have it (§7.74).
+ */
+function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_TIME_ZONE, within = "COMPANY" }: { timeZone?: string; within?: Scope } = {}): Queue[] {
+    const viewer = seenAt(self, within)
     const superAdmin = viewer.role === "SUPER_ADMIN"
     const company = superAdmin ? companyId : viewer.companyId
     if (!company) return []
@@ -84,16 +90,16 @@ function queuesOf(viewer: Viewer, companyId?: string | null, timeZone = DEFAULT_
     const queues: Queue[] = [
         {
             key: "taskReviews", mine: has("TASKS") && can(viewer, "tasks.review"),
-            count: () => prisma.task.count({ where: taskReviews(viewer, company) }),
+            count: () => prisma.task.count({ where: taskReviews(viewer, company, self) }),
             detail: async () => ({
-                oldest: earliest(await prisma.task.aggregate({ where: taskReviews(viewer, company), _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })),
+                oldest: earliest(await prisma.task.aggregate({ where: taskReviews(viewer, company, self), _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })),
             }),
             href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly }),
         },
         {
             key: "obligationApprovals", mine: !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.approve"),
-            count: () => ObligationService.waitingForApproval(viewer as never),
-            detail: async () => ({ oldest: await ObligationService.longestForApproval(viewer as never) }),
+            count: () => ObligationService.waitingForApproval(viewer as never, self as never),
+            detail: async () => ({ oldest: await ObligationService.longestForApproval(viewer as never, self as never) }),
             href: obligationsListHref(viewer, "PENDING_CONFIRMATION"),
         },
         {
@@ -164,9 +170,10 @@ export const decidesAnything = (viewer: Viewer, companyId?: string | null): bool
  * whose package includes it; nothing is read for anyone else's. One with none
  * waiting is here with 0, for whoever shows them to leave out. `companyId` is
  * the company the Super Admin looks at; anyone else's is always their own.
+ * `within` their team counts only what's their team's of what they may decide.
  */
-export async function waitingForDecision(viewer: Viewer, companyId?: string | null): Promise<Decision[]> {
-    return Promise.all(queuesOf(viewer, companyId).map(async ({ key, count, href }) => ({ key, count: await count(), href })))
+export async function waitingForDecision(viewer: Viewer, companyId?: string | null, within: Scope = "COMPANY"): Promise<Decision[]> {
+    return Promise.all(queuesOf(viewer, companyId, { within }).map(async ({ key, count, href }) => ({ key, count: await count(), href })))
 }
 
 /**
@@ -177,7 +184,7 @@ export async function waitingForDecision(viewer: Viewer, companyId?: string | nu
  * their task to be made.
  */
 export async function waitingInDetail(viewer: Viewer, timeZone: string): Promise<(Decision & DecisionDetail)[]> {
-    return Promise.all(queuesOf(viewer, null, timeZone).map(async ({ key, count, href, detail }) => {
+    return Promise.all(queuesOf(viewer, null, { timeZone }).map(async ({ key, count, href, detail }) => {
         const waiting = await count()
         return { key, count: waiting, href, ...(waiting > 0 ? await detail() : { oldest: null }) }
     }))

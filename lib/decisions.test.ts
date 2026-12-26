@@ -121,6 +121,21 @@ describe("what waits for a decision", () => {
         expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
     })
 
+    it("counts the team's alone where Home has that, still not what a company-wide reviewer may not decide: their own (review on PR 615)", async () => {
+        const me = { some: { id: "u1" } }
+        const reviewer = holding({ "tasks.view": "COMPANY", "tasks.review": "COMPANY", "obligations.view": "COMPANY", "obligations.approve": "COMPANY" })
+        const [reviews] = await waitingForDecision(reviewer, null, "TEAM")
+        expect(whereOf("task")).toEqual({ companyId: "c1", status: "PENDING_CONFIRMATION", AND: [
+            { assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } },
+            { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } },
+        ] })
+        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+        // Obligations are asked for the team's, by who they really are.
+        const [counted, self] = state.asked.find(a => a.of === "obligationApprovals")!.args as { grants: string }[]
+        expect(counted.grants).not.toBe(reviewer.grants)
+        expect(self.grants).toBe(reviewer.grants)
+    })
+
     it("is the company the Super Admin looks at, with none to rate or approve as one of its people", async () => {
         const keys = (await waitingForDecision(superAdmin, "c2")).map(q => q.key)
         expect(keys).not.toContain("obligationApprovals")

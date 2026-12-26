@@ -218,7 +218,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // shown; with none in any, one line says so. Nothing for whoever decides nothing.
     const needsDecision = async (id?: string | null) => {
         if (!shows.decisions) return null
-        const queues = await waitingForDecision(seenAt(viewer, shows.decisions), id)
+        const queues = await waitingForDecision(viewer, id, shows.decisions)
         if (queues.length === 0) return null
         const waiting = queues.filter(q => q.count > 0)
         if (waiting.length === 0) return <LineCard title={t('home_needs_decision')} items={[{ key: 'none', content: t('home_needs_decision_none') }]} />
