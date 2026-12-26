@@ -27,6 +27,24 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-23",
+        prs: [600],
+        en: "More can be rolled back from its entry in the audit log, by a Super Admin only: a decision on leave or a change to its days, a decision on a salary advance or a change to it, a debt written off, a task's transfer, and a change to a salary or to most company settings. A request goes back to waiting for a decision, and anything else to what it was before. The button is closed, with the reason, once it can't be undone, such as after the month's payroll is approved or once whoever a task went to has worked on it.",
+        ar: "يمكن التراجع عن إجراءات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: القرار بشأن الإجازة أو تعديل أيامها، والقرار بشأن سلفة الراتب أو تعديلها، والتنازل عن دين، ونقل المهمة، وتعديل الراتب ومعظم إعدادات الشركة. يعود الطلب إلى انتظار القرار، ويعود ما عداه إلى ما كان عليه. ويُغلق الزر مع توضيح السبب متى تعذّر التراجع، مثل اعتماد رواتب الشهر أو بدء العمل على المهمة ممن نُقلت إليه.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [599],
+        en: "Money can be rolled back from its entry in the audit log, by a Super Admin only: an expense or a task's cost paid back or added to a payslip, custody given, returned, corrected, settled or moved to the running balance, and a cash account added to or adjusted. Each is undone by an opposite movement with its reason, so nothing disappears from the history. The button is closed once the money can't come back, such as custody already spent or an approved payroll. Cash already handed over is for the company to collect.",
+        ar: "يمكن التراجع عن الحركات المالية من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: سداد المصروف أو تكلفة المهمة أو إضافتهما إلى قسيمة راتب، وصرف العهدة وردّها وتصحيحها وتسويتها ونقلها إلى الرصيد الجاري، وإضافة رصيد إلى حساب نقدي أو تسويته. يتم كل تراجع بحركة عكسية مع سببها، فلا يختفي شيء من السجل. ويُغلق الزر متى تعذّر استرداد المبلغ، مثل عهدة أُنفقت أو رواتب اعتُمدت. أما ما دُفع نقدًا فتسترده الشركة بنفسها.",
+    },
+    {
+        on: "2026-12-23",
+        prs: [598],
+        en: "More actions can be rolled back from their entries in the audit log, by a Super Admin only: charges and client expenses marked collected, a client statement issued or approved, a task or an obligation reviewed or rated, a bonus or a deduction added by hand, and a punch added by hand or a file of them. Each asks for a reason and an authenticator code, says what will happen, and is closed with its reason once something later depends on it, such as an approved payroll or paid costs. A review rolled back leaves the work handed in, waiting for another review.",
+        ar: "يمكن التراجع عن عمليات أخرى من إدخالاتها في سجل المراجعة، وذلك للمسؤول العام فقط: تحصيل المستحقات ومصروفات العملاء، وإصدار كشف حساب العميل أو اعتماده، ومراجعة المهمة أو الالتزام أو تقييمهما، والمكافأة أو الخصم المضاف يدويًا، والبصمة المضافة يدويًا أو ملف البصمات المستورد. يُطلب لكل تراجع سبب ورمز تطبيق المصادقة مع توضيح ما سيحدث، ويُغلق الزر مع ذكر السبب متى اعتمد عليه شيء لاحق، مثل رواتب معتمدة أو تكاليف مسددة. وبعد التراجع عن المراجعة يبقى العمل مُسلّمًا بانتظار مراجعة أخرى.",
+    },
+    {
+        on: "2026-12-23",
         prs: [597],
         en: "Approving or rejecting an expense, and approving a client expense, can be rolled back from its entry in the audit log, by a Super Admin only. A dialog says what will happen and asks for a reason and an authenticator code every time. The expense goes back to waiting for approval, whose it is is notified, and the rollback has an entry of its own with its reason. Where the expense was paid back, added to a payslip or issued to the client since, the button is off and says why. No migration and no new permission.",
         ar: "يمكن التراجع عن اعتماد المصروف أو رفضه، وعن اعتماد مصروف العميل، من الإدخال نفسه في سجل المراجعة، وذلك للمسؤول العام فقط. توضح نافذة التأكيد ما سيحدث، وتطلب سببًا ورمز تطبيق المصادقة في كل مرة. يعود المصروف إلى حالة «بانتظار الاعتماد»، ويصل إشعار إلى صاحبه، ويُسجَّل التراجع بإدخال مستقل مع سببه. وإذا سُدّد المصروف أو أُضيف إلى قسيمة راتب أو صدر للعميل بعد ذلك، يظهر الزر معطّلًا مع السبب. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

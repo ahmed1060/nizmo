@@ -16,6 +16,8 @@ const NEVER_SENT: Record<string, string> = {
     "lib/services/cron.service.ts": "cron job, no response",
     // The fallback rate for a salary record, used in arithmetic only.
     "lib/services/salary.service.ts": "internal rate lookup",
+    // Compared with the change being rolled back; the dialog, a Super Admin's only, shows the old figure its audit entry already has.
+    "lib/services/rollback-settings.ts": "compared, not returned",
     // Returns the updated row to PUT /api/users, which shapes it.
     "lib/services/user.service.ts": "shaped by app/api/users/route.ts",
 }

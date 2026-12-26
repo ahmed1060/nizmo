@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-26",
+        en: "Tasks and Obligations can be filtered by Overdue: past their deadline, or its extension, and not handed in yet. An obligation that has been handed in is no longer marked overdue in the list, as on its own page.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب «متأخرة»: ما تجاوز موعده النهائي أو موعد تمديده ولم يُسلَّم بعد. والالتزام الذي سُلِّم لم يعد يظهر متأخرًا في القائمة، كما في صفحته.",
+    },
+    {
         on: "2026-12-24",
         en: "Reset points is gone from the Employees page. To see how someone did in one month or one year, pick the period instead: nobody's points or ratings are lost.",
         ar: "أُزيل خيار إعادة تعيين النقاط من صفحة الموظفين. ولمعرفة أداء الموظف في شهر أو عام معين، تُختار الفترة بدلاً من ذلك، دون فقدان أي نقاط أو تقييمات.",

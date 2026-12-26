@@ -7,7 +7,7 @@ import { withGrants } from "@/lib/permissions/test-actors"
  * row shows, and the time an obligation is judged overdue by.
  */
 
-const state = { count: 0, args: null as any, props: null as any }
+const state = { count: 0, args: null as any, counted: null as any, props: null as any }
 
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: withGrants({ id: "admin", role: "ADMIN", companyId: "c1" }) }) }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
@@ -20,7 +20,7 @@ vi.mock("@/lib/prisma", () => ({
             // In progress first reads each row's id, status and last change before the page's rows (§7.33, 33c-3).
             if (!args.select?.title) return [{ id: "r1", status: "PENDING", updatedAt: new Date() }]
             state.args = args; return []
-        }, count: async () => state.count },
+        }, count: async (args: any) => { state.counted = args; return state.count } },
     },
 }))
 
@@ -50,6 +50,17 @@ describe("what the Obligations list is sent", () => {
         expect(state.args.select.recurrence).toBe(true)
         expect(typeof state.props.now).toBe("number")
         expect(state.props.currentUserId).toBe("admin")
+    })
+})
+
+describe("the Obligations list's Overdue filter (LATER_CHANGES_PLAN.md §7.73)", () => {
+    it("asks for what's overdue by the clock the rows are marked by, within what the viewer sees", async () => {
+        expect(await open({ status: "OVERDUE" }, 1)).toBe("shown")
+        const now = new Date(state.props.now)
+        expect(state.counted.where).toEqual({ companyId: "c1", AND: [{
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+            OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }],
+        }] })
     })
 })
 

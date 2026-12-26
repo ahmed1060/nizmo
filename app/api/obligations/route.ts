@@ -1,4 +1,5 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { withStandardHandler } from "@/lib/api-utils"
 import { prisma } from "@/lib/prisma"
 import { ApiResponse } from "@/lib/api-response"
@@ -54,6 +55,7 @@ export const GET = withStandardHandler(async (req, session) => {
     }
 
     if (statusFilter === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    else if (statusFilter === OVERDUE) and(whereClause, overdueWork(new Date()))
     else if (statusFilter) whereClause.status = statusFilter
 
     // Its client, or none (LATER_CHANGES_PLAN.md §7.7, 7a): narrowing what's

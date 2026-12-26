@@ -1,4 +1,5 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -85,6 +86,8 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     const { status, search, employeeId, dateFrom, dateTo, clientId } = searchParams as any
 
     if (status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
+    // By the same clock the rows are marked by.
+    else if (status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
     else if (status) {
         whereClause.status = status
     }
