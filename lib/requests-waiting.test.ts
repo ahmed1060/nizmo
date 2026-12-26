@@ -89,6 +89,8 @@ describe("the count's own address", () => {
         // Through each kind's own rule and list, as the page's total is, so the two can't drift apart.
         expect(counted).toMatch(/SOURCES\.map\(/)
         expect(counted).toContain(".list(v, q, where, 0)")
+        // The company reports' by kind (§7.73) are only those their reader may decide, as Home's number is.
+        expect(feed.slice(feed.indexOf("export async function waitingByKind"))).toContain('tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, decides: true,')
     })
 })
 

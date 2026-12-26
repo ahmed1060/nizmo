@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { firstWorkday, reportsDue, weekStart } from "@/lib/company-reports"
+import { firstWorkday, lastWeek, reportsDue, weekStart } from "@/lib/company-reports"
 import { weekdayOf } from "@/lib/attendance/calendar"
 
 /**
@@ -74,6 +74,22 @@ describe("the weekly report", () => {
     })
 })
 
+describe("the week the report is about", () => {
+    it("is the one the report that went out covers, on every day until the next", () => {
+        const [{ period }] = due("2026-12-27")
+        for (const day of ["2026-12-27", "2026-12-30", "2027-01-01", "2027-01-02"]) expect(lastWeek(day, () => SUN_TO_THU)).toEqual(period)
+        expect(lastWeek("2027-01-03", () => SUN_TO_THU)).toEqual({ from: "2026-12-27", to: "2027-01-02" })
+        expect(lastWeek("2026-12-26", () => SAT_TO_THU)).toEqual({ from: "2026-12-19", to: "2026-12-25" })
+    })
+
+    it("is always seven days, on a day a change of the work week leaves outside any week too", () => {
+        // Saturday to Thursday until 29 December, then Monday to Friday.
+        const week = (d: string) => d < "2026-12-29" ? SAT_TO_THU : [MON, TUE, WED, THU, FRI]
+        expect(weekStart("2027-01-02", week)).toBeNull()
+        expect(lastWeek("2027-01-02", week)).toEqual({ from: "2026-12-19", to: "2026-12-25" })
+    })
+})
+
 describe("the monthly report", () => {
     it("is due on the month's first work day and the next, for the month before", () => {
         // 1 January 2027 is a Friday.
@@ -125,6 +141,17 @@ describe("a company's reports", () => {
         expect(state.where).toEqual({
             companyId: "c1", company: { companyReportsOn: true }, role: "ADMIN", status: { notIn: ["SUSPENDED", "DELETED", "ARCHIVED"] },
         })
+    })
+
+    it("are read by those it goes to alone, never by a Super Admin or another role", async () => {
+        const Reports = await service()
+        state.people = [admin("a1"), admin("o1", true)]
+        expect(await Reports.reads({ id: "o1", role: "ADMIN", companyId: "c1" })).toBe(true)
+        expect(await Reports.reads({ id: "a1", role: "ADMIN", companyId: "c1" })).toBe(false)
+        state.where = null
+        for (const role of ["SUPER_ADMIN", "TEAM_LEADER", "EMPLOYEE"]) expect(await Reports.reads({ id: "o1", role, companyId: "c1" })).toBe(false)
+        expect(await Reports.reads({ id: "o1", role: "ADMIN", companyId: null })).toBe(false)
+        expect(state.where).toBeNull()
     })
 
     it("are due by the company's own date, Sunday to Thursday without a policy", async () => {

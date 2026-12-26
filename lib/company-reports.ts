@@ -75,3 +75,18 @@ export function reportsDue(today: string, weekOn: (date: string) => readonly num
     }
     return due
 }
+
+/**
+ * The week the weekly report is about, on any day: the seven days before the
+ * current week started, the same days the one that went out covers. Where a
+ * change of the work week leaves a day outside any week, the last one's.
+ */
+export function lastWeek(today: string, weekOn: (date: string) => readonly number[]): ReportPeriod {
+    let start: string | null = null
+    for (let back = 0; back < 14 && !start; back++) start = weekStart(addDays(today, -back), weekOn)
+    const week = start ?? today
+    return { from: addDays(week, -7), to: addDays(week, -1) }
+}
+
+/** The fewest rated works for a place in the week's top three; a month's are `RANKED_FROM`. */
+export const WEEK_RANKED_FROM = 2

@@ -9,6 +9,7 @@ import { localToInstant } from "@/lib/attendance/punch-import"
 import { PLATFORM_REASON } from "@/lib/services/attendance-flag.service"
 import { missionKey, missionScans, type MissionDayScans } from "@/lib/attendance/missions"
 import { nameInArabic, type PersonNames } from "@/lib/names"
+import { calendarDateStr } from "@/lib/time"
 import { REQUEST_KINDS, type FeedRow, type RequestKind, type RequestsShow, type RequestsTab } from "./kinds"
 
 /**
@@ -1460,6 +1461,35 @@ export async function waitingForReview(v: Viewer, companyId: string | null = nul
         return where ? source.list(v, q, where, 0) : null
     }))
     return lists.reduce((sum, l) => sum + (l?.total ?? 0), 0)
+}
+
+/**
+ * The first day any of these waiting rows was asked for, in the company's
+ * time zone. Overtime waits for a day of its own, not since a moment, so its
+ * day is as it is in every time zone (Codex on PR 610).
+ */
+export function firstDay(rows: Pick<FeedRow, "sortAt" | "overtime">[], timeZone: string): string | null {
+    return rows.map(r => r.overtime?.date ?? calendarDateStr(new Date(r.sortAt), timeZone)).sort()[0] ?? null
+}
+
+/** How many of a kind are read to find the oldest: past this many, how long isn't said. */
+const OLDEST_WITHIN = 200
+
+/**
+ * Those they may decide, how many of each kind, the most first, and when the
+ * one that has waited longest came, for the company reports
+ * (LATER_CHANGES_PLAN.md §7.73).
+ */
+export async function waitingByKind(v: Viewer, companyId: string | null, timeZone: string): Promise<{ kinds: { kind: RequestKind; count: number }[]; oldest: string | null }> {
+    const q: FeedQuery = { tab: "review", show: "waiting", kind: "", search: "", personId: "", companyId, decides: true, page: 1, limit: OLDEST_WITHIN }
+    const lists = (await Promise.all(SOURCES.map(async source => {
+        const where = source.where(v, q)
+        return where ? { kind: source.kind, ...await source.list(v, q, where, OLDEST_WITHIN) } : null
+    }))).filter(l => l !== null)
+    return {
+        kinds: lists.filter(l => l.total > 0).map(l => ({ kind: l.kind, count: l.total })).sort((a, b) => b.count - a.count),
+        oldest: lists.some(l => l.total > l.rows.length) ? null : firstDay(lists.flatMap(l => l.rows), timeZone),
+    }
 }
 
 export async function requestFeed(v: Viewer, q: FeedQuery) {

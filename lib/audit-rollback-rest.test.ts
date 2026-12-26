@@ -438,6 +438,13 @@ describe("a company's settings", () => {
         await closedAs("l1", "CHANGED")
     })
 
+    it("put the company reports' switch back", async () => {
+        state.logs = [saved({ companyReportsOn: { old: false, new: true } })]
+        state.rows = { company: [company({ companyReportsOn: true })] }
+        expect(await rollBack("l1")).toBeNull()
+        expect(state.written).toEqual([{ on: "company", id: "c1", data: { companyReportsOn: false } }])
+    })
+
     it("have no button where something else changed with them", async () => {
         state.rows = { company: [company()] }
         for (const key of ["timezone", "payrollCloseDay", "cashAdvancesOn", "isBanned", "confirmHighRisk", "logoUrl", "taskRatingOptional"]) {

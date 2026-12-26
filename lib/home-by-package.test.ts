@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
     expiryCounts: { soon: 0, expired: 0 },
     requests: 3,
     late: [] as unknown[],
+    getsReports: false,
     mine: { late: [] as unknown[], week: [] as unknown[] },
 }))
 
@@ -38,6 +39,8 @@ vi.mock("next/headers", () => ({
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => (en as Record<string, string>)[key] ?? key }) }))
 vi.mock("@/components/AccessDenied", () => ({ default: () => null }))
 vi.mock("@/lib/services/company.service", () => ({ CompanyService: { getBranding: async () => null } }))
+// Who the company reports go to is their own (lib/company-reports.test.ts).
+vi.mock("@/lib/services/company-report.service", () => ({ CompanyReportService: { reads: async () => state.getsReports } }))
 // What waits under Requests: which kinds, and in which package, is the feed's own (lib/requests-page.test.ts).
 vi.mock("@/lib/requests/feed", () => ({
     decidesRequests: (v: { role?: string }) => v.role === "ADMIN",
@@ -117,6 +120,7 @@ beforeEach(() => {
     state.expiryCounts = { soon: 0, expired: 0 }
     state.requests = 3
     state.late = []
+    state.getsReports = false
     state.mine = { late: [], week: [] }
 })
 
@@ -127,6 +131,17 @@ describe("the dashboard without a signed-in person (§7.30)", () => {
         await expect(DashboardPage({ searchParams: Promise.resolve({ company: "Any company" }) }))
             .rejects.toThrow("Redirect to /api/auth/ended")
         expect(state.read).toEqual([])
+    })
+})
+
+describe("the company reports' button (§7.73)", () => {
+    it("is the header's last, for whoever the reports go to, in any package that has something for them", async () => {
+        expect(await home(at("ADMIN"))).not.toContain(en.company_reports)
+        state.getsReports = true
+        for (const session of [at("ADMIN"), at("ADMIN", "HR"), at("ADMIN", "COMPANY_MANAGEMENT")]) {
+            const header = (await home(session)).match(/<header[^]*?<\/header>/)![0]
+            expect(header).toMatch(new RegExp(`${esc(en.company_reports)}</button></div></header>$`))
+        }
     })
 })
 
@@ -318,8 +333,8 @@ describe("a role the company changed", () => {
         state.expiryCounts = { soon: 2, expired: 1 }
         const allowed = await home(custom("EMPLOYEE", { "records.view": "COMPANY" }))
         expect(allowed).toContain(line(en.home_client_records))
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-soon"')
-        expect(allowed).toContain('href="/dashboard/records?expiry=alert-expired"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=soon"')
+        expect(allowed).toContain('href="/dashboard/records?expiry=expired"')
         expect(state.read).toContain("records.expiryAlertCounts")
 
         const denied = await home(custom("EMPLOYEE", { "tasks.view": "OWN" }))

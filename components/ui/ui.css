@@ -912,6 +912,51 @@
   margin-inline-end: calc(-1 * var(--space-2));
 }
 
+/* Company reports (DESIGN.md §5.5; LATER_CHANGES_PLAN.md §7.73): wide, its
+   title and Close staying while what's under them scrolls. Two sides on a
+   computer, one under the other on a phone. The body's own edge leaves room
+   for a row's focus ring. */
+.ui-dialog.ui-reports-dialog {
+  width: min(100%, 860px);
+  overflow: hidden;
+}
+.ui-reports-dialog > .ui-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+.ui-reports-period {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 400;
+}
+.ui-reports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+.ui-reports > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.ui-reports .ui-section-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+.ui-reports-beside {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 /* Contact on WhatsApp (DESIGN.md §5.5; CLIENT_PORTAL_PLAN.md §7; PR 344),
    as the owner's mockup draws it: who it reaches in a box, the message,
    Open WhatsApp then Cancel on the start side, and a line at its foot. */

@@ -157,23 +157,32 @@ export class RatingService {
      * awaiting it, in their company, that they may rate and aren't on.
      */
     static async waitingFor(user: Actor & { id: string }): Promise<{ tasks: number; obligations: number }> {
-        const count = async (kind: WorkKind) => {
-            const permission = PERMISSION[kind]
-            if (!grantFor(user, permission)) return 0
-            const where = {
-                status: "AWAITING_RATING",
-                ...(user.role !== "SUPER_ADMIN" && { companyId: user.companyId ?? "-" }),
-                assignees: { none: { id: user.id } },
-            }
-            const select = { companyId: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
-            // Nor a task they were moved off: they're rated on it too.
-            const rows = kind === "TASK"
-                ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
-                : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
-            // Each person on it within their reach, the team's or the company's.
-            return rows.filter(w => mayRate(user, permission, w)).length
+        return { tasks: (await this.toRate(user, "TASK")).length, obligations: (await this.toRate(user, "OBLIGATION")).length }
+    }
+
+    /** When the one that has waited longest for it was handed in (§7.73); null where one of them has no such date. */
+    static async longestWaiting(user: Actor & { id: string }, kind: WorkKind): Promise<Date | null> {
+        const dates = (await this.toRate(user, kind)).map(w => w.handedInAt)
+        if (dates.length === 0 || dates.some(d => d === null)) return null
+        return dates.reduce((a, b) => a! < b! ? a : b)
+    }
+
+    /** The work of a kind that is, with when it was handed in. */
+    private static async toRate(user: Actor & { id: string }, kind: WorkKind): Promise<{ handedInAt: Date | null }[]> {
+        const permission = PERMISSION[kind]
+        if (!grantFor(user, permission)) return []
+        const where = {
+            status: "AWAITING_RATING",
+            ...(user.role !== "SUPER_ADMIN" && { companyId: user.companyId ?? "-" }),
+            assignees: { none: { id: user.id } },
         }
-        return { tasks: await count("TASK"), obligations: await count("OBLIGATION") }
+        const select = { companyId: true, handedInAt: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
+        // Nor a task they were moved off: they're rated on it too.
+        const rows = kind === "TASK"
+            ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
+            : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
+        // Each person on it within their reach, the team's or the company's.
+        return rows.filter(w => mayRate(user, permission, w))
     }
 
     /**

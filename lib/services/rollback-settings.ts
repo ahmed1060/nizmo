@@ -91,7 +91,7 @@ export const SALARIES: RollbackKind<Salary> = {
 const SETTINGS = {
     payrollDay: true, paydayLastDay: true, paydayNextMonth: true, paydayMove: true, payslipsVisible: true, debtRecoveryPercent: true,
     brandColour: true, autoVerifyLocation: true, costNamesFromListOnly: true, permissionLeftShown: true,
-    ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true, clientExpenseCorrections: true, receiptsAsked: true, receiptFrom: true,
+    ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true, companyReportsOn: true, clientExpenseCorrections: true, receiptsAsked: true, receiptFrom: true,
     adminSettingsEnabled: true, adminSettingsTabs: true,
     salaryAdvanceMaxMonths: true, salaryAdvanceMinServiceMonths: true, salaryAdvanceOneOpen: true, salaryAdvanceInstallmentPercent: true, debtsLimitPercent: true, salaryAdvanceOverLimit: true,
 } as const satisfies Prisma.CompanySelect

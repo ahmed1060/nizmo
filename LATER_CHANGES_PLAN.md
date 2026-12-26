@@ -4502,11 +4502,13 @@ client-permission split); the owner asked for the fixes on 11 December.
 - **Expiring soon:** a record with a reminder counts from its reminder day
   until its expiry day; a dated record with no reminder counts on its expiry
   day. **Expired:** past its expiry day. Each by the record's company's own
-  calendar day. Records of archived clients aren't counted.
+  calendar day. Records of archived clients aren't counted. (Since 26 December,
+  expiring soon is within 30 days, whatever the reminder: §7.73.)
 - **On Records:** two filters for these lists, "Reminder due" and "Expired,
   active clients only", beside the existing 30-day ones. A row in them shows
   how far its expiry is ("Expires in 3 days", "Expired 5 days ago") under
-  the date, never joined to it with " · ".
+  the date, never joined to it with " · ". (Four choices since 26 December:
+  §7.73.)
 - No database change.
 
 ### 7.46 Client expenses billed on a client's statement (Done, #528 and #543, merged 11 to 14 December)
@@ -5615,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 merged on 26 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 and #604 merged on 26 December, #610 built)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5661,7 +5663,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 |---|---|---|---|
 | 1 | An Overdue filter on Tasks and on Obligations | None | Done, #602 (26 December) |
 | 2 | The base: which day a report goes out, who gets it, what was sent and opened, the two switches | One migration, a table and two columns, with the owner's own yes | Done, #604 (26 December) |
-| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Not started |
+| 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Built, #610 |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Not started |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Not started |
 | 6 | The report's notification, after the web notifications' own base | None | Not started |
@@ -5699,7 +5701,40 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **The migration** (`20270412000000_company_reports`) only adds. It runs on
   production with the merge, so it waits for the owner's own yes.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 merged on 26 December, #608 built)
+**Built (PR 3):** the week's report, on the screen alone; no email yet.
+
+- **The button** («تقارير الشركة») is the last of Home's header, only for
+  whoever `readers` names, and where the package leaves the report something to
+  say. It opens a large dialog. That it's open is in the address
+  (`?report=week`), so Back from a list finds it open.
+- **What it says** (`weekReport`, `GET /api/company-reports/week`, which asks
+  again who's reading): every number is as it is now, and the top three are
+  last week's. The numbers are Home's own (§7.74), by the same queries, but
+  task requests, which are those to review alone.
+- **Under a number:** how long the oldest has waited, what expenses add up to,
+  the two kinds of request there are most of, and the nearest three records to
+  expire. How long isn't said where one of them has no date. Days are the
+  company's own.
+- **Overdue work names nobody:** how many, how late the oldest is, and how many
+  people it's with.
+- **Client records** are Home's two numbers, by one count: active clients'
+  records expiring within 30 days, and those expired. Each opens the Records
+  filter Home's opens, which finds the same ones. Home counted each record from
+  its own reminder day until now, and one with no reminder on its last day alone
+  (§7.45); the owner chose 30 days in both on 26 December. The reminders
+  themselves still go out on each record's own days.
+- **The Records page's filter** has four choices (the owner, 26 December), all
+  records without one: Expiring soon, within 30 days; Expired; Reminder due,
+  within a record's own reminder days; and Archived clients, theirs whether
+  expired or not. The first three are active clients' alone. An older link still
+  opens its list. A client's own page keeps its two, archived or not.
+- **The top three** need 2 rated works in the week, an owner not among them. The
+  part isn't there with nobody rated enough, or the company's appraisal off.
+- **The company's switch** is a card on its settings' General tab, kept in the
+  audit log, where the Super Admin can roll it back (§7.66). It's off until
+  someone who may change that tab turns it on.
+
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 merged on 26 December)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5729,7 +5764,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 | # | What | Database | Status |
 |---|---|---|---|
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Done, #605 (26 December) |
-| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Built, #608 |
+| 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Done, #608 (26 December) |
 | 3 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
 | 4 | One's own punch today, and attendance today | None | Not started |
 
@@ -7283,6 +7318,9 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   migration.
 - **2026-12-24:** §7.74's PR 2 built (#608): one's own work on Home, for
   employees and Team Leaders, and the Super Admin's Home. No migration.
+- **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
+  on Home, and the company's switch for it. No migration of its own; it's on
+  top of #604's.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7306,3 +7344,9 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-26:** §7.74's PR 1 (#605) merged, on the owner's word, with the one
   problem Codex found fixed: Employee requests counts what someone may decide,
   not what they only see. PR 2 (#608) is next.
+- **2026-12-26:** §7.74's PR 2 (#608) merged, on the owner's word, with the three
+  problems Codex found fixed. §7.73's PR 3 (#610) is next, with no migration.
+- **2026-12-26:** Client records expiring soon are those within 30 days, on Home
+  and in the company reports alike (§7.73), where Home went by each record's own
+  reminder days (§7.45), and the Records page's filter has Archived clients. The
+  owner's choices, with #610.
