@@ -56,6 +56,11 @@ function plainJpeg(object: PDFObject, pdf: PDFDocument): object is PDFRawStream 
     if (only !== name('DCTDecode')) return false
     // See-through, cut out by a colour, or its colours turned round.
     if (['SMask', 'Mask', 'Decode', 'ImageMask', 'SMaskInData'].some(key => dict.has(name(key)))) return false
+    // Kept as red, green and blue, said only here, outside the photo, where a browser wouldn't see it.
+    const parms = look('DecodeParms')
+    const said = parms instanceof PDFArray ? parms.lookup(0) : parms
+    const turned = said instanceof PDFDict ? said.lookup(name('ColorTransform')) : null
+    if (turned instanceof PDFNumber && turned.asNumber() === 0) return false
     const space = look('ColorSpace')
     if (space === name('DeviceRGB') || space === name('DeviceGray')) return true
     if (!(space instanceof PDFArray)) return false
@@ -67,6 +72,12 @@ function plainJpeg(object: PDFObject, pdf: PDFDocument): object is PDFRawStream 
     const colours = profile instanceof PDFRawStream ? profile.dict.lookup(name('N')) : null
     return colours instanceof PDFNumber && [1, 3].includes(colours.asNumber())
 }
+
+/** How see-through another photo is: grey, as a page's own may be, but it has to stay grey. */
+const masksIn = (objects: [PDFRef, PDFObject][]) => new Set(objects.flatMap(([, object]) => {
+    const mask = object instanceof PDFRawStream ? object.dict.get(name('SMask')) : null
+    return mask instanceof PDFRef ? [mask] : []
+}))
 
 /** A signature's field or its value, wherever it is, for one kept in a packed part of the file. */
 const isSignature = (object: PDFObject) => object instanceof PDFDict
@@ -91,9 +102,10 @@ export async function smallerPdf(bytes: Uint8Array, draw: DrawJpeg): Promise<Uin
     if (objects.some(([, object]) => isSignature(object))) return null
     const longest = Math.max(1, ...pdf.getPages().map(page => Math.max(page.getWidth(), page.getHeight())))
     const sideOf = (dict: PDFDict, key: string) => { const side = dict.lookup(name(key)); return side instanceof PDFNumber ? side.asNumber() : 0 }
+    const masks = masksIn(objects)
     let changed = 0
     for (const [ref, object] of objects) {
-        if (!plainJpeg(object, pdf)) continue
+        if (masks.has(ref) || !plainJpeg(object, pdf)) continue
         const edge = pagePhotoEdge(Math.max(sideOf(object.dict, 'Width'), sideOf(object.dict, 'Height')), longest)
         const drawn = await draw(withoutExif(object.contents), edge, PDF_PHOTO_QUALITY)
         if (!drawn || drawn.bytes.length > object.contents.length * 0.9) continue

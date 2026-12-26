@@ -41,9 +41,9 @@ describe("the links to day off", () => {
         for (const f of ["components/NotificationBell.tsx", "lib/notice-target.ts"]) expect(readFileSync(f, "utf8"), f).not.toContain("/dashboard/day-off-requests")
     })
 
-    it("are the dashboard's: the waiting ones under To review, and one's own on Mine", () => {
+    it("are the dashboard's: the waiting ones under To review with every other kind, and one's own on Mine", () => {
         const dashboard = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")
-        expect(dashboard).toContain("href: '/dashboard/requests?tab=review&kind=dayOff&show=waiting'")
+        expect(readFileSync("lib/services/decisions.service.ts", "utf8")).toContain('href: "/dashboard/requests?tab=review&show=waiting"')
         expect(dashboard).toContain('href="/dashboard/requests?tab=mine&kind=dayOff"')
         expect(dashboard).not.toContain("/dashboard/day-off-requests")
     })

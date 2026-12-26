@@ -1,3 +1,4 @@
+import { workCompletedIn } from "@/lib/completed-work"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { checkRatings, mayRate, ratingShown, monthOfRatings, type PersonRating, type RatingPage } from "@/lib/rating"
@@ -50,11 +51,6 @@ function withTakenOff<W extends { assignees: { id: string; teamLeaderId: string 
     // Each once: someone moved off and put back on is still one person to rate.
     const seen = new Set(work.assignees.map(person => person.id))
     return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }
-}
-
-/** Legacy ratings completed the work at the moment the rating was given. */
-export function workCompletedIn(period: { gte: Date; lt: Date }): Prisma.WorkRatingWhereInput {
-    return { OR: [{ workCompletedAt: period }, { workCompletedAt: null, createdAt: period }] }
 }
 
 function completedUnrated(work: { status: string; completedUnratedAt?: Date | null }) {
@@ -157,23 +153,32 @@ export class RatingService {
      * awaiting it, in their company, that they may rate and aren't on.
      */
     static async waitingFor(user: Actor & { id: string }): Promise<{ tasks: number; obligations: number }> {
-        const count = async (kind: WorkKind) => {
-            const permission = PERMISSION[kind]
-            if (!grantFor(user, permission)) return 0
-            const where = {
-                status: "AWAITING_RATING",
-                ...(user.role !== "SUPER_ADMIN" && { companyId: user.companyId ?? "-" }),
-                assignees: { none: { id: user.id } },
-            }
-            const select = { companyId: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
-            // Nor a task they were moved off: they're rated on it too.
-            const rows = kind === "TASK"
-                ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
-                : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
-            // Each person on it within their reach, the team's or the company's.
-            return rows.filter(w => mayRate(user, permission, w)).length
+        return { tasks: (await this.toRate(user, "TASK")).length, obligations: (await this.toRate(user, "OBLIGATION")).length }
+    }
+
+    /** When the one that has waited longest for it was handed in (§7.73); null where one of them has no such date. */
+    static async longestWaiting(user: Actor & { id: string }, kind: WorkKind): Promise<Date | null> {
+        const dates = (await this.toRate(user, kind)).map(w => w.handedInAt)
+        if (dates.length === 0 || dates.some(d => d === null)) return null
+        return dates.reduce((a, b) => a! < b! ? a : b)
+    }
+
+    /** The work of a kind that is, with when it was handed in. */
+    private static async toRate(user: Actor & { id: string }, kind: WorkKind): Promise<{ handedInAt: Date | null }[]> {
+        const permission = PERMISSION[kind]
+        if (!grantFor(user, permission)) return []
+        const where = {
+            status: "AWAITING_RATING",
+            ...(user.role !== "SUPER_ADMIN" && { companyId: user.companyId ?? "-" }),
+            assignees: { none: { id: user.id } },
         }
-        return { tasks: await count("TASK"), obligations: await count("OBLIGATION") }
+        const select = { companyId: true, handedInAt: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
+        // Nor a task they were moved off: they're rated on it too.
+        const rows = kind === "TASK"
+            ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
+            : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
+        // Each person on it within their reach, the team's or the company's.
+        return rows.filter(w => mayRate(user, permission, w))
     }
 
     /**

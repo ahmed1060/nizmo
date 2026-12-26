@@ -8,6 +8,7 @@ import { dateTimeText } from '@/lib/calendar-text'
 import { downloadName, FILE_KIND_KEYS, fileKind, fileOpens, shownFileName, type FileKind } from '@/lib/file-kind'
 import { fileSize } from '@/lib/record-files'
 import { fileHref } from '@/lib/stored-files'
+import { focusables } from '@/lib/focus-trap'
 import { useDialog } from '@/lib/useDialog'
 import { Button, IconButton } from './Button'
 import { Icon } from './Icon'
@@ -80,7 +81,7 @@ export function FileWindow({ files, start, onClose }: { files: readonly WindowFi
                             <span className="ui-file-window-zoom" role="status">{zoom.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { style: 'percent' })}</span>
                             <IconButton icon={MagnifyingGlassPlusIcon} label={t('file_zoom_in')} disabled={zoom >= ZOOM_MAX} onClick={() => zoomBy(ZOOM_STEP)} />
                         </>}
-                        <a className="ui-btn ui-btn-secondary" href={file.href} download={downloadName(file.name, file.href)}><Icon icon={DownloadSimpleIcon} />{t('file_download')}</a>
+                        <a className="ui-btn ui-btn-secondary" href={file.href} download={downloadName(file.name, file.href, file.kind)}><Icon icon={DownloadSimpleIcon} />{t('file_download')}</a>
                     </div>
                     <button type="button" className="ui-btn ui-btn-quiet ui-dialog-close" aria-label={t('close')} onClick={onClose}><Icon icon={XIcon} size={20} /></button>
                 </div>
@@ -88,7 +89,13 @@ export function FileWindow({ files, start, onClose }: { files: readonly WindowFi
                     {photo
                         ? <PhotoView key={file.href} href={file.href} name={shownFileName(file.name)} zoom={zoom} onZoom={setZoom} />
                         : pdfHere
-                            ? <iframe key={file.href} src={file.href} title={shownFileName(file.name)} />
+                            ? (
+                                <>
+                                    <iframe key={file.href} src={file.href} title={shownFileName(file.name)} />
+                                    {/* Tab out of the viewer isn't told to the dialog: with nothing after it here, this sends it round to the start. */}
+                                    {files.length === 1 && <span className="ui-file-window-end" tabIndex={0} aria-hidden="true" onFocus={e => { focusables(e.currentTarget.closest('.ui-file-window')!)[0]?.focus() }} />}
+                                </>
+                            )
                             : (
                                 <div className="ui-file-window-away">
                                     <Icon icon={FilePdfIcon} size={56} />
@@ -193,17 +200,18 @@ const windowFileOf = (link: HTMLAnchorElement): WindowFile => {
  * A link to a saved file: a photo or a PDF opens in the window, with the
  * others of the same group of chips beside it, and any other file is
  * downloaded under its own name. It stays a link, so it can still be opened
- * in a tab the browser's own ways.
+ * in a tab the browser's own ways. Its kind is given where neither its name
+ * nor its address says it.
  */
-export function FileLink({ href, name, size, by, on, className, children }: {
-    href: string; name: string; size?: number; by?: string; on?: string; className?: string; children: ReactNode
+export function FileLink({ href, name, kind: given, size, by, on, className, children }: {
+    href: string; name: string; kind?: FileKind; size?: number; by?: string; on?: string; className?: string; children: ReactNode
 }) {
     const { t } = useLanguage()
     const { openFiles, fileWindow } = useFileWindow()
     const address = fileHref(href)
-    const kind = fileKind(name, address)
+    const kind = given ?? fileKind(name, address)
     const opens = fileOpens(address, kind)
-    if (opens === 'download') return <a href={address} download={downloadName(name, address)} className={className}>{children}</a>
+    if (opens === 'download') return <a href={address} download={downloadName(name, address, kind)} className={className}>{children}</a>
     if (opens === 'tab') {
         return <a href={address} target="_blank" rel="noopener noreferrer" className={className}>{children}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
     }

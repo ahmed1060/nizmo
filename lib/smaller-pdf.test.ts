@@ -87,7 +87,7 @@ describe("a PDF that goes as it is", () => {
     })
 
     it("with nothing in it drawn as a plain photo, or whose photos don't get smaller", async () => {
-        for (const photo of [{ space: "DeviceCMYK" }, { extra: { Decode: [1, 0, 1, 0, 1, 0] } }, { extra: { Mask: [0, 0, 0, 0, 0, 0] } }, { extra: { Filter: "JPXDecode" } }, { extra: { Filter: ["FlateDecode", "DCTDecode"] } }]) {
+        for (const photo of [{ space: "DeviceCMYK" }, { extra: { Decode: [1, 0, 1, 0, 1, 0] } }, { extra: { Mask: [0, 0, 0, 0, 0, 0] } }, { extra: { Filter: "JPXDecode" } }, { extra: { Filter: ["FlateDecode", "DCTDecode"] } }, { extra: { DecodeParms: { ColorTransform: 0 } } }, { extra: { DecodeParms: [{ ColorTransform: 0 }] } }]) {
             expect(await smallerPdf(await scan([photo]), drawing().draw), JSON.stringify(photo)).toBeNull()
         }
         const same: DrawJpeg = async jpeg => ({ bytes: jpeg, width: 1, height: 1 })
@@ -96,6 +96,22 @@ describe("a PDF that goes as it is", () => {
         const empty = await PDFDocument.create()
         empty.addPage()
         expect(await smallerPdf(await empty.save(), drawing().draw)).toBeNull()
+    })
+})
+
+describe("a photo that says how see-through another is", () => {
+    it("stays as it is, beside a page's photo that's drawn again", async () => {
+        const before = await scan([{}, { space: "DeviceGray", width: 700 }, {}], {
+            change: pdf => {
+                const photos = pdf.context.enumerateIndirectObjects().filter((entry): entry is [typeof entry[0], PDFRawStream] => entry[1] instanceof PDFRawStream && entry[1].dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))
+                photos[2][1].dict.set(PDFName.of("SMask"), photos[1][0])
+            },
+        })
+        const { asked, draw } = drawing()
+        const after = await photosIn((await smallerPdf(before, draw))!)
+        expect(asked).toHaveLength(1)
+        expect(after.map(photo => [String(photo.dict.get(PDFName.of("ColorSpace"))), (photo.dict.get(PDFName.of("Width")) as PDFNumber).asNumber()]))
+            .toEqual([["/DeviceRGB", 1414], ["/DeviceGray", 700], ["/DeviceRGB", 2480]])
     })
 })
 

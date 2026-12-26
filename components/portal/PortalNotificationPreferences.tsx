@@ -2,12 +2,22 @@
 
 import { useId, useState } from 'react'
 import { Card, Page, PageHeader } from '@/components/ui'
+import { ThisDeviceCard } from '@/components/notifications/ThisDeviceCard'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { apiErrorText } from '@/lib/api-error-text'
 
-export function PortalNotificationPreferences({ initialOn }: { initialOn: boolean }) {
+/**
+ * What reaches one of a client's people outside the portal: notifications on
+ * the device in hand, where the company has them (LATER_CHANGES_PLAN.md
+ * §7.76), and the emails. Everything stays in the portal's bell.
+ */
+export function PortalNotificationPreferences({ initialOn, deviceKey = null }: {
+    initialOn: boolean
+    /** The server's key, or null where devices aren't offered. */
+    deviceKey?: string | null
+}) {
     const { t } = useLanguage()
     const { showToast } = useToast()
     const field = useId()
@@ -35,7 +45,8 @@ export function PortalNotificationPreferences({ initialOn }: { initialOn: boolea
     return (
         <Page>
             <PageHeader title={t('portal_notification_preferences')} back={{ label: t('tax_position'), href: '/portal' }} />
-            <Card>
+            {deviceKey && <ThisDeviceCard api="/api/portal/notice-devices" publicKey={deviceKey} />}
+            <Card title={deviceKey ? t('portal_notification_email_title') : undefined}>
                 <label className="ui-choice" htmlFor={field}>
                     <input className="ui-check" id={field} type="checkbox" role="switch"
                         aria-describedby={`${field}-hint`} checked={on} disabled={saving.running}

@@ -266,6 +266,11 @@ const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 const CLIENT_TWO_FACTOR = "20270409000000_client_portal_two_factor"
 // The company an audit entry names, which every act on a role is logged with (§7.66, PR 4).
 const AUDIT_LOG_BASE = "20270410000000_audit_log_base"
+// Company.companyReportsOn and User.companyReportEmails, which every read of a
+// company's or a person's whole row now carries (LATER_CHANGES_PLAN.md §7.73).
+const COMPANY_REPORTS = "20270412000000_company_reports"
+// What each role's Home shows (LATER_CHANGES_PLAN.md §7.74).
+const DASHBOARD_SECTIONS = "20270414000000_dashboard_sections"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
 // See the portal as the client does (PR 571), given to every role holding
@@ -389,6 +394,8 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(RECORD_SHARING))
         await db.query(sql(CLIENT_TWO_FACTOR))
         await db.query(sql(AUDIT_LOG_BASE))
+        await db.query(sql(COMPANY_REPORTS))
+        await db.query(sql(DASHBOARD_SECTIONS))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -485,8 +492,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for the Admin role, which approves client expenses company-wide: client_fees.approve (§7.61).
             // And one for the Admin role: client_statements.* (CLIENT_PORTAL_ROUND_2_PLAN.md §2).
             // And one for the Admin and Team Leader roles, which edit records: records.share (CLIENT_PORTAL_ROUND_2_PLAN.md §3, PR 570).
+            // And one for every role: dashboard.* (LATER_CHANGES_PLAN.md §7.74).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 28, TEAM_LEADER: 12, EMPLOYEE: 7 } as Record<string, number>
+            const version = { ADMIN: 29, TEAM_LEADER: 13, EMPLOYEE: 8 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([
@@ -814,6 +822,25 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             expect(admin.locked).toBe(true)
             await expect(RoleService.update({ id: admin.id, grants: [] }, sa)).rejects.toThrow("ROLE_LOCKED")
             await expect(RoleService.update({ id: admin.id, name: "Boss" }, sa)).rejects.toThrow("ROLE_LOCKED")
+        })
+
+        it("lets only what Home shows change in it, and refuses that with anything else (LATER_CHANGES_PLAN.md §7.74)", async () => {
+            const admin = (await RoleService.listForCompany("c2")).find(r => r.builtIn === "ADMIN")!
+            const rest = admin.grants.filter(g => !g.permission.startsWith("dashboard."))
+            const home = [{ permission: "dashboard.decisions", scope: "COMPANY" }, { permission: "dashboard.pay", scope: "OWN" }]
+            try {
+                const saved = await RoleService.update({ id: admin.id, grants: [...rest, ...home] }, sa)
+                expect(saved.grants.filter(g => g.permission.startsWith("dashboard."))).toEqual(home)
+                // What only a built-in role holds stays too, though the editor never gives it.
+                expect(saved.grants.filter(g => !g.permission.startsWith("dashboard."))).toEqual(rest)
+                expect(saved.version).toBe(admin.version + 1)
+                // One fewer of the others, or one narrower, isn't what Home shows.
+                await expect(RoleService.update({ id: admin.id, grants: [...rest.slice(1), ...home] }, sa)).rejects.toThrow("ROLE_LOCKED")
+                await expect(RoleService.update({ id: admin.id, grants: [...rest.map(g => g.permission === "tasks.view" ? { ...g, scope: "TEAM" } : g), ...home] }, sa)).rejects.toThrow("ROLE_LOCKED")
+                await expect(RoleService.update({ id: admin.id, grants: [...rest, { permission: "dashboard.records", scope: "OWN" }] }, sa)).rejects.toThrow("INVALID_GRANTS")
+            } finally {
+                await RoleService.update({ id: admin.id, grants: admin.grants }, sa)
+            }
         })
 
         it("lets a company's Employee role hold different grants, but not a new name or base", async () => {
@@ -1337,6 +1364,43 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             } finally {
                 await db.query(`DELETE FROM "Role" WHERE id IN ('r-edits-cl', 'r-sees-cl')`)
                 await db.query(`DELETE FROM "RoleTemplate" WHERE id IN ('t-edits-cl', 't-sees-cl')`)
+            }
+        })
+        it("every role, and template, is given a Home by what kind of person it's for, once, by its migration (§7.74)", async () => {
+            const homeOf = (rows: { permission: string; scope: string }[]) => Object.fromEntries(rows.filter(g => g.permission.startsWith("dashboard.")).map(g => [g.permission.slice(10), g.scope]))
+            const ofRole = async (id: string) => homeOf((await db.query(`SELECT permission, scope FROM "RoleGrant" WHERE "roleId" = $1`, [id])).rows)
+            const versions = async () => Object.fromEntries((await db.query(`SELECT id, version FROM "Role"`)).rows.map(r => [r.id, r.version]))
+            const roles: [string, string, Record<string, string>][] = [
+                ["r-h-lead", "TEAM_LEADER", { "tasks.view": "COMPANY", "tasks.review": "COMPANY", "records.view": "COMPANY", "expenses.approve": "COMPANY" }],
+                ["r-h-hr", "EMPLOYEE", { "attendance.view_team": "TEAM", "dayoff.view": "TEAM", "dayoff.approve": "TEAM", "salary.view": "TEAM", "records.view": "COMPANY" }],
+                ["r-h-picked", "EMPLOYEE", { "dashboard.punch": "OWN" }],
+            ]
+            try {
+                for (const [id, base, grants] of roles) {
+                    await db.query(`INSERT INTO "Role"(id, "companyId", name, "baseRole", "updatedAt") VALUES ($1, 'c1', $1, $2::"UserRole", now())`, [id, base])
+                    for (const [permission, scope] of Object.entries(grants)) await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) VALUES ($1, $2, $3::"PermissionScope")`, [id, permission, scope])
+                }
+                await db.query(`INSERT INTO "RoleTemplate"(id, name, "baseRole", grants, "updatedAt") VALUES ('t-h', 'Has no Home yet', 'EMPLOYEE', '[{"permission":"records.view","scope":"COMPANY"}]', now())`)
+                const was = await versions()
+                await db.query(sql(DASHBOARD_SECTIONS))
+                // Decides for the company, so that far; the rest as any Team Leader's.
+                expect(await ofRole("r-h-lead")).toEqual({ punch: "OWN", decisions: "COMPANY", overdue: "TEAM", my_week: "OWN", records: "COMPANY", top_performers: "COMPANY", task_status: "TEAM", leave: "OWN", ratings: "OWN", pay: "OWN" })
+                // What it decides and sees of others', and its own; not client records, as an Employee's (the owner, 24 December).
+                expect(await ofRole("r-h-hr")).toEqual({ punch: "OWN", decisions: "TEAM", overdue: "OWN", my_week: "OWN", attendance: "TEAM", top_performers: "COMPANY", task_status: "OWN", leave: "OWN", ratings: "OWN", pay: "TEAM" })
+                // One picked already is left as it is.
+                expect(await ofRole("r-h-picked")).toEqual({ punch: "OWN" })
+                const template = async () => (await db.query(`SELECT grants FROM "RoleTemplate" WHERE id = 't-h'`)).rows[0].grants
+                expect(homeOf(await template())).toEqual({ punch: "OWN", overdue: "OWN", my_week: "OWN", top_performers: "COMPANY", task_status: "OWN", leave: "OWN", ratings: "OWN", pay: "OWN" })
+                const now = await versions()
+                expect(Object.keys(now).filter(id => now[id] !== was[id]).sort()).toEqual(["r-h-hr", "r-h-lead"])
+                // Run again, it changes nothing.
+                const kept = await template()
+                await db.query(sql(DASHBOARD_SECTIONS))
+                expect(await versions()).toEqual(now)
+                expect(await template()).toEqual(kept)
+            } finally {
+                await db.query(`DELETE FROM "Role" WHERE id LIKE 'r-h-%'`)
+                await db.query(`DELETE FROM "RoleTemplate" WHERE id = 't-h'`)
             }
         })
         it("See the portal as the client does is given company-wide to every role that sees portal accounts, once, by its migration (PR 571)", async () => {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
-    ArrowCounterClockwiseIcon, ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
+    ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
     LockIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, ShieldIcon, SortAscendingIcon, TrashIcon,
     UserPlusIcon, UsersIcon, UsersThreeIcon, CircleHalfIcon, HourglassIcon, WarningCircleIcon, TranslateIcon,
 } from '@phosphor-icons/react/ssr'
@@ -27,7 +27,9 @@ import { STATUS_TONE, STATUS_WORD } from '@/lib/person-status'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
+import PeriodPicker from '@/components/appraisal/PeriodPicker'
 import type { AppraisalScore } from '@/lib/appraisal'
+import { isPeriod, OPENING_PERIOD, withPeriod } from '@/lib/appraisal-period'
 import type { TranslationKey } from '@/lib/translations'
 import { employeesListUrl, type EmployeesQuery } from './list-query'
 import { fetchRetrying } from '@/lib/swr-fetcher'
@@ -49,6 +51,8 @@ interface Employee {
     status: string
     totalDifficultyPoints?: number
     performance?: AppraisalScore
+    /** Their place by performance in the period, with enough rated in it, where the list is by performance. */
+    place?: number
     username?: string
     teamLeaderId?: string | null
     // Just the name. The API selects these three fields rather than the
@@ -104,7 +108,7 @@ export default function EmployeesPage() {
     // checks; the column of them is shown when any is.
     const canActOnPeople = can('employees.edit') || seesHistory
         || (features.has('SALARY_ADJUSTMENTS') && can('salary_adjustments.add'))
-        || can('requests.reset_points') || can('employees.delete')
+        || can('employees.delete')
     const teamOnly = can('employees.view') && !companyWide('employees.view')
     // The names still missing a language, counted and listed for whoever may
     // edit people, who are asked for them (LATER_CHANGES_PLAN.md §3.1, step 5, PR 405).
@@ -118,8 +122,11 @@ export default function EmployeesPage() {
     const [role, setRole] = useAddressState<string>('role', '')
     const [team, setTeam] = useAddressState<string>('team', '')
     const [names, setNames] = useAddressState<'' | 'missing'>('names', '', raw => raw === 'missing')
-    // Opened from Home's top performers with ?sort=performance_desc (§7.38): that order first.
-    const [sortKey, setSortKey] = useAddressState<SortKey>('sort', 'name_asc', raw => raw in SORTS)
+    // None picked, it's the order the list opens in, which the server says (§7.72). Opened from Home's top
+    // performers with ?sort=performance_desc (§7.38): that order first.
+    const [sortKey, setSortKey] = useAddressState<SortKey | ''>('sort', '', raw => raw in SORTS)
+    // The period performance is over, as Home's and a person's page have it.
+    const [period, setPeriod] = useAddressState<string>('period', OPENING_PERIOD, isPeriod)
 
     // Bulk team assignment. A Set rather than an array because the only two
     // operations are "is this one picked" and "toggle it".
@@ -130,11 +137,8 @@ export default function EmployeesPage() {
     // Whose suspension is being lifted, and what's asked about its days (§7.69).
     const [lifting, setLifting] = useState<{ emp: Employee; asked: SuspensionQuestion } | null>(null)
     const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null)
-    // Resetting points can't be undone, so it asks first, as Delete does.
-    const [resetConfirm, setResetConfirm] = useState<{ id: string; name: string } | null>(null)
-    const [resettingPoints, setResettingPoints] = useState<string | null>(null)
 
-    const sort = SORTS[sortKey]
+    const sort = sortKey ? SORTS[sortKey] : { sort: 'default', order: 'asc' } as const
     const listQuery: EmployeesQuery | null = viewer ? {
         page, limit,
         companyId: selectedCompanyId,
@@ -149,6 +153,7 @@ export default function EmployeesPage() {
         // Owners are on a list of their own (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429).
         owners: 'leave',
         appraisal: true,
+        period,
     } : null
     // Only this company's rows, while the next page or filter loads. If they
     // didn't load, the list says so rather than that there's nobody.
@@ -164,6 +169,9 @@ export default function EmployeesPage() {
         if (k === 'points_desc' || k === 'points_asc') return !appraisalEnabled
         return true
     })
+    // By performance for whoever sees it, by name for the rest: the order the list opens in, which isn't a filter.
+    const openingSort: SortKey = appraisalVisible ? 'performance_desc' : 'name_asc'
+    const sortShown = sortKey && sortChoices.includes(sortKey) ? sortKey : openingSort
     const totalPages: number = result?.data?.totalPages || 0
     const total: number = result?.data?.total || 0
     const missingNames: number = failed ? 0 : result?.data?.missingNames ?? 0
@@ -190,10 +198,10 @@ export default function EmployeesPage() {
     // In the page's language, or the one it has (PR 405).
     const nameOf = (e: PersonNames) => personName(e, locale)
     const roleWord = (r: string) => t(`role_${r.toLowerCase()}` as TranslationKey) || r
-    const filtersOn = [status, role, team, names].filter(Boolean).length + (sortKey === 'name_asc' ? 0 : 1)
+    const filtersOn = [status, role, team, names].filter(Boolean).length + (sortShown === openingSort ? 0 : 1)
 
     const resetFilters = () => {
-        clearSearch(); setStatus(''); setRole(''); setTeam(''); setNames(''); setSortKey('name_asc'); setPage(1)
+        clearSearch(); setStatus(''); setRole(''); setTeam(''); setNames(''); setSortKey(''); setPage(1)
     }
     const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1) }
 
@@ -250,25 +258,6 @@ export default function EmployeesPage() {
         }
     }
 
-    const resetPoints = async (id: string) => {
-        setResettingPoints(id)
-        try {
-            const res = await fetch(`/api/users/${id}/reset-points`, { method: 'POST' })
-            if (res.ok) {
-                mutate()
-                showToast(t('points_reset_success'), 'success')
-            } else {
-                const data = await res.json().catch(() => null)
-                showToast(data?.error || t('points_reset_failed'), 'error')
-            }
-        } catch {
-            showToast(t('error_generic'), 'error')
-        } finally {
-            setResettingPoints(null)
-            setResetConfirm(null)
-        }
-    }
-
     // The Super Admin suspends and reactivates from here. An ended contract
     // is not switched back on from a list: it is reinstated from the profile
     // screen, deliberately, and that records why.
@@ -312,9 +301,6 @@ export default function EmployeesPage() {
             items.push({ key: 'bonus', label: t('add_bonus'), icon: PlusCircleIcon, href: `/dashboard/employees/${e.id}/bonus` })
             items.push({ key: 'deduction', label: t('add_deduction'), icon: MinusCircleIcon, href: `/dashboard/employees/${e.id}/deduction` })
         }
-        if (can('requests.reset_points') && notAdmin) {
-            items.push({ key: 'reset', label: resettingPoints === e.id ? t('resetting') : t('reset_points'), icon: ArrowCounterClockwiseIcon, disabled: resettingPoints === e.id, onSelect: () => setResetConfirm({ id: e.id, name: nameOf(e) }) })
-        }
         if (isSuperAdmin && e.status !== 'ARCHIVED') {
             items.push(e.status === 'SUSPENDED'
                 ? { key: 'activate', label: t('reactivate_employee'), icon: PlayCircleIcon, onSelect: () => setSuspended(e, false) }
@@ -326,11 +312,13 @@ export default function EmployeesPage() {
         return items
     }
 
+    // Their page opens on the period the list is over.
+    const profileOf = (href: string) => appraisalVisible ? withPeriod(href, period) : href
     const actions = (e: Employee) => {
         const items = menuItems(e)
         return (
             <span className="ui-row-actions">
-                {canEdit(e) && <ButtonLink href={`/dashboard/employees/${e.id}`} size="sm" icon={PencilSimpleIcon} prefetch={false}>{t('edit')}</ButtonLink>}
+                {canEdit(e) && <ButtonLink href={profileOf(`/dashboard/employees/${e.id}`)} size="sm" icon={PencilSimpleIcon} prefetch={false}>{t('edit')}</ButtonLink>}
                 {items.length > 0 && <RowMenu label={t('ui_more_actions_for').replace('{name}', nameOf(e))} tooltip={t('ui_more_actions')} items={items} />}
             </span>
         )
@@ -346,7 +334,13 @@ export default function EmployeesPage() {
         )
         : null
 
-    const name = (e: Employee) => <Link href={`/dashboard/employees/${e.id}?mode=view`} prefetch={false} className="ui-item-link">{nameOf(e)}</Link>
+    const link = (e: Employee) => <Link href={profileOf(`/dashboard/employees/${e.id}?mode=view`)} prefetch={false} className="ui-item-link">{nameOf(e)}</Link>
+    const name = (e: Employee) => e.place ? (
+        <span className="ui-appraisal-ranked">
+            <span className="ui-appraisal-rank" aria-label={t('appraisal_rank').replace('{rank}', num(e.place))}>{num(e.place)}</span>
+            {link(e)}
+        </span>
+    ) : link(e)
     // Unassigned is shown rather than left blank: it is a state an Admin has
     // to clear, and a gap reads as "not loaded" instead of "nobody".
     const teamOf = (e: Employee) => e.role !== 'EMPLOYEE'
@@ -419,6 +413,7 @@ export default function EmployeesPage() {
 
             <FilterBar
                 search={<Field label={t('employees_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('employees_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+                period={appraisalVisible && <PeriodPicker value={period} onChange={pick(setPeriod)} named />}
                 activeCount={filtersOn}
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
@@ -442,7 +437,7 @@ export default function EmployeesPage() {
                     )}</Field>
                 )}
                 <Field label={t('sort_by')} hideLabel>{p => (
-                    <Select {...p} icon={SortAscendingIcon} value={sortChoices.includes(sortKey) ? sortKey : 'name_asc'} onChange={e => pick(setSortKey)(e.target.value as SortKey)}
+                    <Select {...p} icon={SortAscendingIcon} value={sortShown} onChange={e => pick(setSortKey)(e.target.value as SortKey)}
                         options={sortChoices.map(k => ({ value: k, label: t(SORTS[k].label) }))} />
                 )}</Field>
             </FilterBar>
@@ -493,16 +488,6 @@ export default function EmployeesPage() {
                     />
                 )}
 
-            {/* Neither can be undone, so both are in the danger colour; resetting points was amber. */}
-            <ConfirmDialog
-                open={!!resetConfirm}
-                title={t('reset_points')}
-                body={`${t('reset_points_question').replace('{name}', resetConfirm?.name ?? '')} ${t('undone_warning_plain')}`}
-                confirmLabel={t('reset_points')}
-                danger
-                onConfirm={() => resetConfirm && resetPoints(resetConfirm.id)}
-                onCancel={() => setResetConfirm(null)}
-            />
             <ConfirmDialog
                 open={!!deleteConfirm}
                 title={t('delete_employee')}

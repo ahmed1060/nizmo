@@ -144,7 +144,7 @@ describe("on the profile", () => {
 
     it("comes under the profile's own card, with the number it was loaded with", () => {
         expect(FORM).toMatch(/\{access\.whatsapp && <WhatsAppCard userId=\{userId\} saved=\{whatsappNumber\} clients=\{accountantFor\} \/>\}/)
-        expect(FORM.indexOf("<WhatsAppCard")).toBeGreaterThan(FORM.indexOf("cancelHref={`/dashboard/employees/${userId}?mode=view`}"))
+        expect(FORM.indexOf("<WhatsAppCard")).toBeGreaterThan(FORM.indexOf("cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}"))
         expect(FORM).toContain("setWhatsappNumber(employee.whatsappNumber ?? null)")
         expect(FORM).toContain("setAccountantFor(employee.accountantFor ?? null)")
     })

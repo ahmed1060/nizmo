@@ -1,6 +1,7 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
+import { webPushAccount } from "@/lib/push/web"
 import { updateCompanySchema } from "@/lib/validations/company.schema"
 import { AppraisalService } from "@/lib/services/appraisal.service"
 import { CompanyService } from "@/lib/services/company.service"
@@ -33,7 +34,7 @@ export const GET = withStandardHandler(async (req, session) => {
         select: {
             id: true, name: true, nameAr: true, adminSettingsEnabled: true, adminSettingsTabs: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
-            autoVerifyLocation: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true, logoUrl: true, brandColour: true,
+            autoVerifyLocation: true, deviceNoticesOn: true, cashAdvancesAllowed: true, cashAdvancesOn: true, cashAdvancesForPurposes: true, costNamesFromListOnly: true, confirmHighRisk: true, logoUrl: true, brandColour: true,
             payrollDay: true, payslipsVisible: true, timezone: true, debtRecoveryPercent: true,
             // Payday's choices and when payroll closes (LATER_CHANGES_PLAN.md §7.10, PR 430).
             paydayLastDay: true, paydayNextMonth: true, paydayMove: true, payrollCloseDay: true,
@@ -46,6 +47,8 @@ export const GET = withStandardHandler(async (req, session) => {
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true,
             taskRatingOptional: true, obligationRatingOptional: true,
+            // Its owners' reports (LATER_CHANGES_PLAN.md §7.73).
+            companyReportsOn: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             receiptsAsked: true, receiptFrom: true, reimbursementMethods: true, clientExpenseCorrections: true,
         },
@@ -70,6 +73,8 @@ export const GET = withStandardHandler(async (req, session) => {
         // as it's switched on only once it has one.
         const modules = resolveBundles(company.package)
         shown.costNamesOffered = hasModule(modules, "COSTS")
+        // Notifications on devices, once the server can send any (LATER_CHANGES_PLAN.md §7.76).
+        shown.deviceNoticesOffered = webPushAccount() !== null
         shown.reimbursementPayrollAvailable = hasModule(modules, "PAYROLL")
         shown.costNamesSaved = await prisma.listEntry.count({ where: { companyId: company.id, kind: "COST_NAME", archivedAt: null } })
         // The high-risk confirmation (ROLES_PLAN.md §6.15): off for every

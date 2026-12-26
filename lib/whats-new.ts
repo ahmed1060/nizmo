@@ -11,24 +11,74 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
-        on: "2026-12-24",
+        on: "2026-12-27",
         en: "Scanned PDFs are made smaller before they're uploaded, still clear to read, so they upload faster. A PDF signed electronically is uploaded exactly as it is.",
         ar: "يُصغَّر حجم ملفات PDF الممسوحة ضوئيًا قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع. أما ملف PDF الموقّع إلكترونيًا فيُرفع كما هو تمامًا.",
     },
     {
-        on: "2026-12-24",
-        en: "On a phone or a tablet, Take a photo now opens the camera wherever photos can be attached. Photos are made smaller before they're uploaded, still clear to read, so they upload faster, and one of up to 15 MB can be attached.",
-        ar: "على الهاتف أو الجهاز اللوحي، يفتح زر «التقاط صورة» الكاميرا الآن في كل مكان يقبل إرفاق الصور. ويُصغَّر حجم الصور قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع، ويمكن إرفاق صورة حتى ١٥ ميجابايت.",
+        on: "2026-12-26",
+        en: "On a phone or a tablet, Take a photo now opens the camera wherever photos can be attached. Photos are made smaller before they're uploaded, still clear to read, so they upload faster, and one of up to 10 MB can be attached.",
+        ar: "على الهاتف أو الجهاز اللوحي، يفتح زر «التقاط صورة» الكاميرا الآن في كل مكان يقبل إرفاق الصور. ويُصغَّر حجم الصور قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع، ويمكن إرفاق صورة حتى ١٠ ميجابايت.",
     },
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         en: "A photo or a PDF attached to anything now opens in a window inside Nizmo: zoom in on a photo, move to the next attachment, or download it. Every file shows its type, such as Photo or PDF, in place of its extension, and a task's attachments keep their own names.",
         ar: "تُفتح الصور وملفات PDF المرفقة الآن في نافذة داخل Nizmo: يمكن تكبير الصورة، والانتقال إلى المرفق التالي، وتحميل الملف. ويظهر نوع كل ملف، مثل «صورة» أو «PDF»، بدلًا من امتداده، وتحتفظ مرفقات المهام بأسمائها.",
     },
     {
-        on: "2026-12-24",
+        on: "2026-12-26",
         en: "Attachments, receipts and documents now open from Nizmo itself, only for whoever may see the item they're on. A link you copy to one opens for those people alone, while they're signed in.",
         ar: "تُفتح المرفقات والإيصالات والمستندات الآن من Nizmo نفسه، لمن يحق له الاطلاع على العنصر المرفقة به فقط. وإذا نسخت رابط أحدها، فلن يفتح إلا لهؤلاء أثناء تسجيل دخولهم.",
+    },
+    {
+        on: "2026-12-26",
+        en: "Task requests and Recurring fees, under Needs your decision on the dashboard, now open on exactly what they count. Task requests has a new filter, Waiting on you: requests to review and approved ones ready to create. Client expenses can show the recurring fees waiting for approval on their own.",
+        ar: "أصبح الضغط على «طلبات المهام» و«الأتعاب المتكررة» ضمن «بحاجة لقرارك» في لوحة التحكم يفتح ما يعدّه الرقم بالضبط. وفي صفحة طلبات المهام تصفية جديدة باسم «بانتظارك» تجمع الطلبات بانتظار المراجعة والجاهزة للإنشاء. ويمكن في مصروفات العملاء عرض الأتعاب المتكررة بانتظار الاعتماد وحدها.",
+    },
+    {
+        on: "2026-12-26",
+        en: "Adding Nizmo to a phone's home screen now shows its proper icon and name, on iPhone and Android, and it opens full screen like an app. If you added it before, remove the old icon and add it again.",
+        ar: "عند إضافة Nizmo إلى الشاشة الرئيسية للهاتف يظهر الآن بأيقونته واسمه الصحيحين على iPhone وAndroid، ويُفتح بملء الشاشة كتطبيق. من أضافه من قبل يحذف الأيقونة القديمة ثم يضيفه مرة أخرى.",
+    },
+    {
+        on: "2026-12-26",
+        en: "Tasks and Obligations can be filtered by when they were completed: this month, last month, this year or last year. The Expenses and Client expenses tabs can be filtered the same way by when an expense was approved.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب وقت اكتمالها: هذا الشهر أو الشهر الماضي أو هذا العام أو العام الماضي. ويمكن كذلك تصفية تبويبي المصروفات ومصروفات العملاء حسب وقت اعتماد المصروف.",
+    },
+    {
+        on: "2026-12-26",
+        en: "The dashboard starts with your punch today: when you came, when you left, and whether you were on time. A fingerprint terminal's punch can take a few minutes to show. Whoever sees other people's attendance also has how many came today, are on leave, and haven't punched yet.",
+        ar: "أصبحت لوحة التحكم تبدأ ببصمتك اليوم: وقت حضورك، ووقت انصرافك، وهل كنت في الموعد. وقد تستغرق بصمة الجهاز بضع دقائق حتى تظهر. ولمن يرى حضور الآخرين عدد من حضر اليوم، ومن في إجازة، ومن لم يسجّل بعد.",
+    },
+    {
+        on: "2026-12-26",
+        en: "Client records expiring soon on the dashboard are now those that expire within 30 days, reminder or not. Before, a record counted only from its reminder day. Reminders are still sent on the days set for each record. On Records, Expiring soon and Expired now leave out archived clients' records, which have a filter of their own.",
+        ar: "أصبحت سجلات العملاء التي تنتهي قريبًا في لوحة التحكم هي ما ينتهي خلال ٣٠ يومًا، سواء حُدِّد لها تذكير أم لا. وكان السجل لا يُحتسب قبل ذلك إلا من يوم تذكيره. وتُرسل التذكيرات كما هي في الأيام المحددة لكل سجل. وفي صفحة السجلات، لم تعد التصفيتان «تنتهي قريبًا» و«منتهية» تعرضان سجلات العملاء المؤرشفين، ولها الآن تصفية خاصة بها.",
+    },
+    {
+        on: "2026-12-26",
+        en: "The dashboard shows your own work first: what's overdue on you, then My work this week, your tasks and obligations together, nearest first. Whoever leads a team has theirs too, under the team's. Your day off credit has your latest request under it.",
+        ar: "أصبحت لوحة التحكم تعرض عملك أولاً: المتأخر عليك، ثم «عملي هذا الأسبوع» وفيه مهامك والتزاماتك معًا، الأقرب موعدًا أولاً. ولمن يقود فريقًا عمله هو أيضًا بعد عمل الفريق. وتحت رصيد إجازاتك آخر طلب لك.",
+    },
+    {
+        on: "2026-12-26",
+        en: "The dashboard has a new order. What needs your decision comes first, now with expenses waiting for approval and every kind of employee request, then overdue tasks beside overdue obligations, each with how many there are. Client records that expired or expire soon are one small line, and so are the month's bonuses and deductions.",
+        ar: "أصبحت لوحة التحكم بترتيب جديد: ما يحتاج إلى قرارك أولاً، ومعه الآن المصروفات بانتظار الاعتماد وكل أنواع طلبات الموظفين، ثم المهام المتأخرة وبجوارها الالتزامات المتأخرة مع عدد كل منها. وأصبحت سجلات العملاء المنتهية والتي تنتهي قريبًا في سطر واحد صغير، وكذلك مكافآت الشهر وخصوماته.",
+    },
+    {
+        on: "2026-12-26",
+        en: "Tasks and Obligations can be filtered by Overdue: past their deadline, or its extension, and not handed in yet. An obligation that has been handed in is no longer marked overdue in the list, as on its own page.",
+        ar: "يمكن الآن تصفية المهام والالتزامات حسب «متأخرة»: ما تجاوز موعده النهائي أو موعد تمديده ولم يُسلَّم بعد. والالتزام الذي سُلِّم لم يعد يظهر متأخرًا في القائمة، كما في صفحته.",
+    },
+    {
+        on: "2026-12-24",
+        en: "Reset points is gone from the Employees page. To see how someone did in one month or one year, pick the period instead: nobody's points or ratings are lost.",
+        ar: "أُزيل خيار إعادة تعيين النقاط من صفحة الموظفين. ولمعرفة أداء الموظف في شهر أو عام معين، تُختار الفترة بدلاً من ذلك، دون فقدان أي نقاط أو تقييمات.",
+    },
+    {
+        on: "2026-12-24",
+        en: "Performance can now be seen for the period you pick: last month, this month, last year, this year or all time, on the dashboard, the Employees page and each employee's page. The last two also take a custom period. The Employees page opens with the best performance first, with each person's rank beside their name once 3 of their works are rated in the period.",
+        ar: "يمكن الآن عرض الأداء للفترة التي تختارها: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، في لوحة التحكم وصفحة الموظفين وصفحة كل موظف، مع إمكانية اختيار فترة مخصصة في الصفحتين الأخيرتين. وتُفتح صفحة الموظفين مرتبة حسب الأداء، الأعلى أولاً، ويظهر المركز بجوار اسم كل من لديه ٣ أعمال مُقيَّمة على الأقل في الفترة.",
     },
     {
         on: "2026-12-23",

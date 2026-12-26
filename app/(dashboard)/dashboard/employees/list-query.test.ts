@@ -31,6 +31,12 @@ describe("the Employees list asks the server for", () => {
         })
     })
 
+    it("the period performance is over, and the order it opens in when none is picked (§7.72)", () => {
+        const p = params(employeesListUrl({ ...base, appraisal: true, period: "2026-12-01..2026-12-20", sort: "default" }))
+        expect([p.get("period"), p.get("sort")]).toEqual(["2026-12-01..2026-12-20", "default"])
+        expect(params(employeesListUrl(base)).has("period")).toBe(false)
+    })
+
     it("no Admins for someone who sees only a team", () => {
         expect(params(employeesListUrl({ ...base, teamOnly: true })).get("excludeRole")).toBe("ADMIN,SUPER_ADMIN")
     })

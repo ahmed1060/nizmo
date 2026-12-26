@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useEffectEvent, useRef, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useToast } from '@/context/ToastContext'
 import { useLanguage } from '@/context/LanguageContext'
@@ -23,6 +23,7 @@ import { RoleFields } from '@/components/profile/RoleFields'
 import { WhatsAppCard } from '@/components/profile/WhatsAppCard'
 import PersonDeductionsCard from '@/components/profile/PersonDeductionsCard'
 import SalaryAdvancesCard from '@/components/profile/SalaryAdvancesCard'
+import CompanyReportsEmailCard from '@/components/profile/CompanyReportsEmailCard'
 import { EndContractDialog } from './profile/EndContractDialog'
 import { ContractStartDialog } from './profile/ContractStartDialog'
 import { OwnerDialog } from './profile/OwnerDialog'
@@ -37,7 +38,7 @@ import { mistakeText } from '@/lib/new-employee-form'
 import { askedNameRefused, dayAfter, PROFILE_FIELDS, profileErrors, refusedField, salaryChanged, salaryMonths, type ProfileField } from '@/lib/profile-form'
 import { ownPasswordRefusal, resetRefusal } from '@/lib/profile-password'
 import AppraisalCard from '@/components/appraisal/AppraisalCard'
-import type { AppraisalProfile } from '@/lib/appraisal'
+import { isPeriod, OPENING_PERIOD, withPeriod } from '@/lib/appraisal-period'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
 
@@ -143,12 +144,14 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // Since when they're an owner, 'YYYY-MM', and the dialog that changes it (LATER_CHANGES_PLAN.md §7.3, PR 426).
     const [ownerSince, setOwnerSince] = useState<string | null>(null)
     const [settingOwner, setSettingOwner] = useState(false)
-    const [appraisal, setAppraisal] = useState<{ userId: string; profile: AppraisalProfile } | null>(null)
     // Bumped after ending or reinstating a contract, so the profile reloads and
     // shows the new status (and the button its opposite action). The view has
     // no save that would otherwise bring it up to date.
     const [reloadKey, setReloadKey] = useState(0)
     const router = useRouter()
+    // From the view to the edit and back, their performance stays on the period picked (LATER_CHANGES_PLAN.md §7.72).
+    const periodAsked = useSearchParams()?.get('period')
+    const period = isPeriod(periodAsked) ? periodAsked : OPENING_PERIOD
     const { data: session, update } = useSession()
     const { showToast } = useToast()
     const userRole = session?.user?.role || ''
@@ -212,7 +215,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         const fetchEmployee = async () => {
             if (!sessionUserId) return // Don't fetch if no session (avoids errors on signout)
             try {
-                const res = await fetchRetrying(`/api/users?id=${userId}&appraisal=1`, { cache: 'no-store' })
+                const res = await fetchRetrying(`/api/users?id=${userId}`, { cache: 'no-store' })
                 const result = await res.json()
                 if (!result.success) throw new Error(result.error || 'Failed to fetch employee')
                 const employee = result.data
@@ -266,7 +269,6 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                 setContractStart(employee.contractStart ?? null)
                 setAccountMadeAt(employee.accountMadeAt ?? null)
                 setOwnerSince(employee.ownerSince ?? null)
-                setAppraisal(employee.appraisal ? { userId, profile: employee.appraisal } : null)
                 setAccountantFor(employee.accountantFor ?? null)
 
                 // Their own name change waiting, asked for by whose it is: the
@@ -685,7 +687,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
         return (
             <Page>
                 <ProfileHeader own={own} editing={false} name={name}
-                    action={access.edit ? <ButtonLink variant="primary" icon={PencilSimpleIcon} href={`/dashboard/employees/${userId}`} prefetch={false}>{t('edit')}</ButtonLink> : undefined} />
+                    action={access.edit ? <ButtonLink variant="primary" icon={PencilSimpleIcon} href={withPeriod(`/dashboard/employees/${userId}`, period)} prefetch={false}>{t('edit')}</ButtonLink> : undefined} />
                 {pendingRequest && <NameChangeWaiting name={askedName} requestId={pendingRequest.id} />}
                 <ProfileView
                     name={name}
@@ -716,7 +718,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     onChangeContractStart={() => setChangingStart(true)}
                     onSetOwner={() => setSettingOwner(true)}
                 />
-                {appraisal?.userId === userId && <AppraisalCard key={userId} profile={appraisal.profile} />}
+                <AppraisalCard key={userId} userId={userId} />
                 {/* What's taken from their pay, wherever their salary is shown
                     (LATER_CHANGES_PLAN.md §7.12, step 9b, PR 442). */}
                 {access.salary && <PersonDeductionsCard userId={userId} own={own} change={false} />}
@@ -821,10 +823,10 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                         />
                     )}
                     onSubmit={handleSubmit}
-                    cancelHref={`/dashboard/employees/${userId}?mode=view`}
+                    cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}
                 />
             </Card>
-            {appraisal?.userId === userId && <AppraisalCard key={userId} profile={appraisal.profile} />}
+            <AppraisalCard key={userId} userId={userId} />
             {/* What's taken from their pay, changed by whoever may change their
                 salary and saved on its own (§7.12, step 9b, PR 442). */}
             {access.salary && <PersonDeductionsCard userId={userId} own={own} change={access.changeSalary} />}
@@ -834,6 +836,8 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             {/* Their WhatsApp number, for their clients, saved on its own
                 (CLIENT_PORTAL_PLAN.md §7, PR 340). */}
             {access.whatsapp && <WhatsAppCard userId={userId} saved={whatsappNumber} clients={accountantFor} />}
+            {/* Whether their company's reports are emailed to them (LATER_CHANGES_PLAN.md §7.73, PR 4). */}
+            {access.companyReports && <CompanyReportsEmailCard />}
 
             {/* Where their team goes, asked before a change that takes a
                 leader from it; open until the save with the answer settles. */}

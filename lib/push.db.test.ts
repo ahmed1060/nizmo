@@ -182,6 +182,23 @@ describe.skipIf(!ADMIN_URL)("the push outbox, in Postgres", () => {
         await db.query(`DELETE FROM "CheckInPhone" WHERE id = 'p1wait'`)
     })
 
+    it("leaves what goes to somebody's browsers out of the batch too, so it never holds up the app's", async () => {
+        // The server can't send to Ehab's kind of phone, and Ehab has a browser that takes them.
+        await db.query(`INSERT INTO "NoticeDevice"(id, "userId", endpoint, p256dh, auth, sid, "sessionVersion") VALUES ('b1', 'e1', 'https://fcm.googleapis.com/b1', 'p', 'a', 's', 0)`)
+        await NotificationService.notify("e1", "ATTENDANCE_DAY", accepted)
+        await db.query(`INSERT INTO "Notification"(id, "userId", type, message, "messageKey", "messageParams", "createdAt")
+            SELECT gen_random_uuid()::text, "userId", type, message, "messageKey", "messageParams", "createdAt" - g * interval '1 second'
+            FROM "Notification", generate_series(1, 200) g`)
+        await NotificationService.notify("e2", "ATTENDANCE_CHECK_IN", accepted)
+        await PushService.flush(new Date(), sender, new Set(["IOS"]))
+        expect(sent.map(s => s.token)).toEqual(["tok-e2"])
+        expect((await db.query(`SELECT count(*)::int AS n FROM "Notification" WHERE "userId" = 'e1' AND "pushedAt" IS NULL AND "pushClaimedAt" IS NULL`)).rows[0].n).toBe(201)
+        // With the app able to take them, it does.
+        await PushService.flush(new Date(), sender, new Set(["ANDROID", "IOS"]))
+        expect(sent.filter(s => s.token === "tok-e1").length).toBeGreaterThan(0)
+        await db.query(`DELETE FROM "NoticeDevice"`)
+    })
+
     it("stops once the company no longer has the Mobile App add-on", async () => {
         await db.query(`INSERT INTO "Package"(id, name, "hasHR", "updatedAt") VALUES ('hr', 'HR only', true, now())`)
         await db.query(`UPDATE "Company" SET "packageId" = 'hr' WHERE id = 'c1'`)

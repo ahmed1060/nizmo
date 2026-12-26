@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { CameraIcon, FileIcon, ImageIcon, PaperclipIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { fileSize } from '@/lib/record-files'
-import { FILE_KIND_KEYS, fileKind, shownFileName } from '@/lib/file-kind'
+import { FILE_KIND_KEYS, fileKind, shownFileName, type FileKind } from '@/lib/file-kind'
 import { cameraPhoto } from '@/lib/camera-photo'
 import { smallerFile } from '@/lib/smaller-file'
 import { FileLink } from './FileWindow'
@@ -15,12 +15,13 @@ import { Icon } from './Icon'
  * that picks them. A chip has the file's name with no extension, and under it
  * its type and its size, where that's known. A saved file's chip opens it: a
  * photo or a PDF in the window inside Nizmo (FileWindow.tsx), with who
- * attached it and when, where they're given. A chip's remove button is named
- * for its file.
+ * attached it and when, where they're given. Its type is given where neither
+ * its name nor its address says it. A chip's remove button is named for its
+ * file.
  */
-export function FileChip({ name, size, href, by, on, onRemove }: { name: string; size?: number; href?: string; by?: string; on?: string; onRemove?: () => void }) {
+export function FileChip({ name, kind: given, size, href, by, on, onRemove }: { name: string; kind?: FileKind; size?: number; href?: string; by?: string; on?: string; onRemove?: () => void }) {
     const { t, locale } = useLanguage()
-    const kind = fileKind(name, href)
+    const kind = given ?? fileKind(name, href)
     const shown = shownFileName(name)
     const inside = (
         <>
@@ -37,7 +38,7 @@ export function FileChip({ name, size, href, by, on, onRemove }: { name: string;
     return (
         <span className="ui-file">
             {href
-                ? <FileLink href={href} name={name} size={size} by={by} on={on} className="ui-file-open">{inside}</FileLink>
+                ? <FileLink href={href} name={name} kind={kind} size={size} by={by} on={on} className="ui-file-open">{inside}</FileLink>
                 : <span className="ui-file-open">{inside}</span>}
             {onRemove && (
                 <button type="button" className="ui-file-remove" onClick={onRemove} aria-label={t('ui_remove_file').replace('{name}', shown)} title={t('ui_remove_file').replace('{name}', shown)}>
@@ -61,13 +62,14 @@ export function FileChips({ label, children }: { label: string; children: ReactN
  * camera, `camera` being which: the one facing them for a person's own photo.
  *
  * Each photo starts being made smaller as it's picked, to `photoEdge`: the
- * form that uploads it asks `smallerFile` for the same one.
+ * form that uploads it asks `smallerFile` for the same one. A form that may
+ * refuse some gives back those it took, so no time goes on the others.
  */
 export function FilePicker({ label, hint, accept, onFiles, disabled = false, multiple = true, camera = 'environment', photoEdge }: {
     label: string
     hint: ReactNode
     accept: string
-    onFiles: (files: File[]) => void
+    onFiles: (files: File[]) => File[] | void
     disabled?: boolean
     multiple?: boolean
     camera?: 'environment' | 'user'
@@ -79,8 +81,8 @@ export function FilePicker({ label, hint, accept, onFiles, disabled = false, mul
     const [over, setOver] = useState(false)
     const takesPhotos = accept.split(',').includes('.jpg')
     const give = (files: File[]) => {
-        if (takesPhotos) for (const file of files) void smallerFile(file, photoEdge)
-        onFiles(files)
+        const took = onFiles(files)
+        if (takesPhotos) for (const file of Array.isArray(took) ? took : files) void smallerFile(file, photoEdge)
     }
     return (
         <div
