@@ -34,6 +34,7 @@ vi.mock("@/lib/services/rating.service", () => ({
         monthFor: async () => { state.asked.push("monthFor"); return state.month },
     },
 }))
+vi.mock("@/lib/services/attendance-today.service", () => ({ attendanceToday: async () => ({ own: null, team: null }) }))
 vi.mock("@/lib/requests/feed", () => ({ decidesRequests: () => false, waitingForReview: async () => 0 }))
 vi.mock("@/lib/prisma", () => ({
     prisma: {

@@ -5734,7 +5734,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   audit log, where the Super Admin can roll it back (§7.66). It's off until
   someone who may change that tab turns it on.
 
-### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 merged on 26 December)
+### 7.74 Home in one order, picked for each role from its permissions (Under way, #605 and #608 merged on 26 December, #613 built)
 
 Asked for by the owner on a call on 24 December: something about Home felt
 off. What waits for a decision and what's late were at the bottom or not on
@@ -5765,8 +5765,8 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 |---|---|---|---|
 | 1 | The overview for whoever manages others: the order, Needs your decision with expenses and every request, overdue obligations, the small records card, the compact donut | None | Done, #605 (26 December) |
 | 2 | One's own work: what's overdue and due this week, for employees and Team Leaders; the Super Admin's Home | None | Done, #608 (26 December) |
-| 3 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
-| 4 | One's own punch today, and attendance today | None | Not started |
+| 3 | One's own punch today, and attendance today | None | Built, #613 |
+| 4 | The Dashboard group in a role's permissions, which Home reads in place of the role | Rows for the roles there are, with the owner's own yes | Not started |
 
 **Built (PR 1):**
 
@@ -5789,7 +5789,7 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 
 - **One page for everyone.** The overview and one's own dashboard were two
   layouts; now each part asks whether it's about others or oneself, which is
-  what PR 3 hands to the role.
+  what PR 4 hands to the role.
 - **My work this week** (`lib/services/my-week.service.ts`) is one's tasks and
   obligations together, by the company's calendar and not the server's. Before,
   a task was there from today on only, so one past its date showed nowhere, and
@@ -5803,6 +5803,20 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   doesn't read them as the team's.
 - **The Super Admin's Home** follows the company picked in the top bar, where
   only the records card did; with none picked it has no records.
+
+**Built (PR 3):**
+
+- **Before the permissions, not after,** so every section is there when the
+  Dashboard group is made, and production's roles change once.
+- **Today is read by the engine,** `liveDays` in
+  `lib/services/attendance-engine.service.ts`: the engine keeps a day the night
+  after it, so Home asks it for yesterday and today without keeping them. The
+  schedule, leave, missions, permission hours and owners count as they will in
+  the kept day. `attendanceToday` in `lib/services/attendance-today.service.ts`
+  reads it once for one's own punch and for how many came.
+- **A night shift** stays the day that's going on until a while after its end.
+- **A terminal's punches** reach Nizmo some minutes after they're made, so one's
+  own may take that long to show. A task's or the phone's show at once.
 
 ## Not here
 
@@ -7321,6 +7335,8 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
 - **2026-12-24:** §7.73's PR 3 built (#610): the week's report behind a button
   on Home, and the company's switch for it. No migration of its own; it's on
   top of #604's.
+- **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
+  attendance today, on Home. No migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7350,3 +7366,5 @@ Arabic, approved the same day: https://claude.ai/artifact/MHtnTwZkD9TKmrQu6omEDL
   and in the company reports alike (§7.73), where Home went by each record's own
   reminder days (§7.45), and the Records page's filter has Archived clients. The
   owner's choices, with #610.
+- **2026-12-26:** §7.73's PR 3 (#610) merged, on the owner's word, with no
+  migration. §7.74's PR 3 (#613) is next, with none.

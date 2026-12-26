@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "The dashboard starts with your punch today: when you came, when you left, and whether you were on time. A fingerprint terminal's punch can take a few minutes to show. Whoever sees other people's attendance also has how many came today, are on leave, and haven't punched yet.",
+        ar: "أصبحت لوحة التحكم تبدأ ببصمتك اليوم: وقت حضورك، ووقت انصرافك، وهل كنت في الموعد. وقد تستغرق بصمة الجهاز بضع دقائق حتى تظهر. ولمن يرى حضور الآخرين عدد من حضر اليوم، ومن في إجازة، ومن لم يسجّل بعد.",
+    },
+    {
+        on: "2026-12-26",
         en: "Client records expiring soon on the dashboard are now those that expire within 30 days, reminder or not. Before, a record counted only from its reminder day. Reminders are still sent on the days set for each record. On Records, Expiring soon and Expired now leave out archived clients' records, which have a filter of their own.",
         ar: "أصبحت سجلات العملاء التي تنتهي قريبًا في لوحة التحكم هي ما ينتهي خلال ٣٠ يومًا، سواء حُدِّد لها تذكير أم لا. وكان السجل لا يُحتسب قبل ذلك إلا من يوم تذكيره. وتُرسل التذكيرات كما هي في الأيام المحددة لكل سجل. وفي صفحة السجلات، لم تعد التصفيتان «تنتهي قريبًا» و«منتهية» تعرضان سجلات العملاء المؤرشفين، ولها الآن تصفية خاصة بها.",
     },

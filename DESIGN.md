@@ -1300,7 +1300,8 @@ These are built once, in the building-blocks PR, and every page uses them
   month's bonuses and deductions. Its title is in `--text-md`, weight 500,
   on the start side, and the facts on the end side, 52px tall. A fact may be
   a badge or words, and a link to what it counts, 44px tall on phones. Where
-  they don't fit beside the title, they go under it.
+  they don't fit beside the title, they go under it. With its own link, the
+  whole card is the target, and it may have an icon before its title.
 - **Company reports** (`LATER_CHANGES_PLAN.md` §7.73): the last button of
   Home's header, a chart, for the company's owners. It opens a dialog up to
   860px wide with a Close button, its title over the week it's for. The title
@@ -1314,6 +1315,13 @@ These are built once, in the building-blocks PR, and every page uses them
     one row says so.
 - **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
   someone doesn't have closing up:
+  - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
+    attendance, for whoever has attendance of their own, so not an owner: the
+    time they came, the time they left once they have, with "—" until then,
+    and the day in a word. Late says by how long, only past the policy's
+    grace, less any permission hours or mission. Before the first punch it
+    says so, never "absent", as the day isn't over; on leave, a rest day, a
+    holiday or a mission it says that.
   - **Needs your decision** («بحاجة لقرارك»): compact tiles, one for each
     queue they decide with something waiting: task reviews, obligation
     approvals, task requests, employee requests, employee and client
@@ -1336,6 +1344,11 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Client records,** a line card with both numbers, of active clients:
     Expired, then Expiring soon, within 30 days as the badge is. It's there
     while either is above zero.
+  - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
+    people's attendance, as far as they see it: how many came, opening today's
+    punches, how many are on leave, on a mission where there are any, and
+    haven't punched yet. Someone with a day off isn't counted; with nobody due,
+    it says so.
   - **Top performers beside the tasks' donut,** the donut compact.
   - **Day off credit beside Your ratings:** the credit's donut, compact, with
     the latest request under it, for whoever asks for leave of their own.
@@ -5288,3 +5301,4 @@ changed:
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
+- **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
