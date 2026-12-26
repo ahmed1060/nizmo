@@ -83,7 +83,7 @@ describe("the day off credit donut", () => {
     it("is the one the dashboard home and the Requests page's Mine both show", () => {
         const dashboard = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")
         const requests = readFileSync("app/(dashboard)/dashboard/requests/RequestsClient.tsx", "utf8")
-        expect(dashboard).toContain('<DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" />')
+        expect(dashboard).toContain('<DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" compact />')
         expect(requests).toContain("<DayOffCreditDonut remaining={credit.remaining} used={credit.used} t={t} locale={locale} />")
         // Two tiles saying the same as the donut are gone.
         expect(requests).not.toContain("TotalTiles")

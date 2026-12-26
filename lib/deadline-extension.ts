@@ -11,9 +11,11 @@ import { calendarParts, offsetMsIn } from "@/lib/time"
 
 export const EXTEND_DAYS_MAX = 30
 export const EXTEND_REASON_MAX = 500
-const OPEN = ["PENDING", "IN_PROGRESS"]
+const OPEN: ("PENDING" | "IN_PROGRESS")[] = ["PENDING", "IN_PROGRESS"]
 
 type Dated = { deadline: Date | string; extendedTo?: Date | string | null }
+
+const isOpen = (status: string) => (OPEN as string[]).includes(status)
 
 /** The extension once there is one, else the deadline. */
 export function countingDeadline(item: Dated): Date {
@@ -22,7 +24,7 @@ export function countingDeadline(item: Dated): Date {
 
 /** Past the date that counts, and still being worked on. */
 export function mayExtend(item: Dated & { status: string }, now: Date = new Date()): boolean {
-    return OPEN.includes(item.status) && countingDeadline(item).getTime() <= now.getTime()
+    return isOpen(item.status) && countingDeadline(item).getTime() <= now.getTime()
 }
 
 /** Whole days from 1 to 30, or null. */
@@ -77,6 +79,23 @@ export function extendedDeadline(item: Dated, days: number, timeZone: string, no
 /** Where the date that counts is before `now`: for a query on tasks or obligations. */
 export function pastCounting(now: Date) {
     return { OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }] }
+}
+
+/** The Tasks and Obligations lists' status filter for what's overdue, which is no status of its own. */
+export const OVERDUE = "OVERDUE"
+
+/**
+ * Overdue: past the date that counts, and still being worked on. Handed in
+ * or decided, it isn't. `now` is a time in milliseconds, as the lists' pages
+ * send it.
+ */
+export function isOverdue(item: Dated & { status: string }, now: number): boolean {
+    return isOpen(item.status) && countingDeadline(item).getTime() < now
+}
+
+/** Where a task or an obligation is overdue, as isOverdue says: for a query. */
+export function overdueWork(now: Date) {
+    return { status: { in: OPEN }, ...pastCounting(now) }
 }
 
 /** Where the date that counts is from `from` up to, not on, `to`. */

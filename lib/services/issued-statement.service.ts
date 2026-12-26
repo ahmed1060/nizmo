@@ -142,11 +142,7 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
             auditAction = "APPROVE_CLIENT_STATEMENT"
         } else if (decision === "unapprove") {
             if (!copy.approvedAt) return
-            await tx.issuedClientStatement.update({
-                where: { id },
-                data: { approvedAt: null, approvedById: null, unapprovedAt: now, unapprovedById: actor.id, unapprovedReason: reason },
-            })
-            await removeStatementApprovalNotices(tx, id)
+            await unapproveStatement(tx, id, { id: actor.id, reason: reason!, at: now })
             auditAction = "UNAPPROVE_CLIENT_STATEMENT"
         } else {
             const latest = await tx.issuedClientStatement.findFirst({
@@ -156,11 +152,7 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
             // Collection uses the same client lock, so it cannot move between
             // this check and unlocking the expenses.
             if (await hasCollectedExpenses(tx, clientId, id)) throw new Error("STATEMENT_HAS_COLLECTED_EXPENSES")
-            await tx.clientExpense.updateMany({
-                where: { companyId: client.companyId, clientId, issuedStatementId: id },
-                data: { issuedAt: null, issuedStatementId: null },
-            })
-            await tx.issuedClientStatement.delete({ where: { id } })
+            await deleteStatement(tx, { id, clientId, companyId: client.companyId })
             auditAction = "DELETE_CLIENT_STATEMENT"
         }
         await AuditLogService.log(auditAction, "CLIENT_STATEMENT", id, {
@@ -169,6 +161,28 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
         })
         return delivery
     })
+}
+
+/**
+ * An approved copy back to waiting for approval, and the client's notices of it
+ * gone. In the caller's transaction, under the client's lock, which checks it
+ * may be and writes the act's entry.
+ */
+export async function unapproveStatement(tx: Prisma.TransactionClient, id: string, by: { id: string; reason: string; at: Date }) {
+    await tx.issuedClientStatement.update({
+        where: { id },
+        data: { approvedAt: null, approvedById: null, unapprovedAt: by.at, unapprovedById: by.id, unapprovedReason: by.reason },
+    })
+    await removeStatementApprovalNotices(tx, id)
+}
+
+/** A copy deleted, and its expenses free to go on another, on the same terms. */
+export async function deleteStatement(tx: Prisma.TransactionClient, copy: { id: string; clientId: string; companyId: string }) {
+    await tx.clientExpense.updateMany({
+        where: { companyId: copy.companyId, clientId: copy.clientId, issuedStatementId: copy.id },
+        data: { issuedAt: null, issuedStatementId: null },
+    })
+    await tx.issuedClientStatement.delete({ where: { id: copy.id } })
 }
 
 function statementNumber(db: Prisma.TransactionClient, clientId: string, copy: { id: string; issuedAt: Date }) {

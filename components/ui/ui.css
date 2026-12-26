@@ -38,6 +38,7 @@
 .ui-choice,
 .ui-check-target,
 .ui-date-trigger,
+.ui-period-button,
 .ui-calendar-day,
 .ui-swatch-option,
 .ui-icon-choice,
@@ -909,6 +910,65 @@
   padding: 0;
   margin-block: calc(-1 * var(--space-2));
   margin-inline-end: calc(-1 * var(--space-2));
+}
+
+/* The dot after a name with something in it not opened yet, such as the
+   company reports' button (LATER_CHANGES_PLAN.md §7.73). */
+.ui-new-dot {
+  position: relative;
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--problem-text);
+}
+
+/* Company reports (DESIGN.md §5.5; LATER_CHANGES_PLAN.md §7.73): wide, its
+   title and Close staying while what's under them scrolls. Two sides on a
+   computer, one under the other on a phone. The body's own edge leaves room
+   for a row's focus ring. */
+.ui-dialog.ui-reports-dialog {
+  width: min(100%, 860px);
+  overflow: hidden;
+}
+.ui-reports-dialog > .ui-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+.ui-reports-pick {
+  margin-block-end: var(--space-4);
+}
+.ui-reports-period {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 400;
+}
+.ui-reports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+.ui-reports > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.ui-reports .ui-section-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+.ui-reports-beside {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 /* Contact on WhatsApp (DESIGN.md §5.5; CLIENT_PORTAL_PLAN.md §7; PR 344),
@@ -4387,6 +4447,13 @@ html[data-offline] .ui-page-actions:has(.ui-btn:not([data-works-offline], [aria-
   gap: var(--space-3);
   min-height: 30px;
 }
+/* How many, beside the title: what's overdue on Home. */
+.ui-section-count {
+  margin-inline-start: var(--space-1);
+  color: var(--problem-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 /* More than one action on a section's heading, such as Statement and Mark
    collected on a client's Charges. */
 .ui-section-actions {
@@ -5668,6 +5735,117 @@ a.ui-row:focus-visible {
   }
 }
 
+/* Counts alone, more of them to a row (Home, §5.5). A few don't stretch
+   across the page. */
+.ui-tiles-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+}
+.ui-tiles-compact:not(:has(> :nth-child(4))) {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+.ui-tiles-compact > .ui-tile {
+  padding: var(--space-3);
+}
+/* On phones two to a line, each label beside its count, an odd last one
+   across. */
+@media (max-width: 767px) {
+  .ui-tiles-compact,
+  .ui-tiles-compact:not(:has(> :nth-child(4))) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ui-tiles-compact > .ui-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 52px;
+    padding-block: var(--space-2);
+  }
+  .ui-tiles-compact > .ui-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .ui-tiles-compact > .ui-tile > dd {
+    margin: 0;
+  }
+}
+
+/* ── Line card (§5.5) ── */
+.ui-line-card {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-ui);
+}
+.ui-line-card-title {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: 500;
+  color: var(--ink);
+}
+.ui-line-card-title .ui-icon {
+  margin-inline-end: var(--space-2);
+  color: var(--muted);
+}
+/* A card that's one link: its title's, over all of it. */
+.ui-line-card-whole {
+  color: inherit;
+  text-decoration: none;
+}
+.ui-line-card-whole::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ui-line-card:has(> .ui-line-card-title > .ui-line-card-whole:hover) {
+  background: var(--brand-tint);
+}
+.ui-line-card-whole:focus-visible {
+  outline: none;
+}
+.ui-line-card:has(> .ui-line-card-title > .ui-line-card-whole:focus-visible) {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+.ui-line-card-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.ui-line-card-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-field);
+  text-decoration: none;
+}
+.ui-line-card-link:hover {
+  text-decoration: underline;
+}
+.ui-line-card-link:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .ui-line-card-link {
+    min-height: 44px;
+  }
+}
+
 /* On phones, the tabs share the row, a long label on two lines, so every
    tab shows. A row of more than fit still scrolls within itself. A tab is
    at most 8rem wide and grows to share the row but is never squeezed, so no
@@ -5859,6 +6037,20 @@ a.ui-donut-row:focus-visible {
   margin-block-start: var(--space-3);
 }
 
+/* Home's: a smaller ring and less room around it. Its colours, gaps, total
+   and legend are the same (the owner, 24 December). */
+.ui-donut-compact {
+  gap: var(--space-6);
+  padding: var(--space-4);
+}
+.ui-donut-compact .ui-donut-ring {
+  width: 132px;
+  height: 132px;
+}
+.ui-donut-compact .ui-donut-row {
+  min-height: 32px;
+}
+
 /* ── Empty state (§5.5) ── */
 .ui-empty {
   display: flex;
@@ -5926,6 +6118,18 @@ a.ui-donut-row:focus-visible {
     flex-direction: column;
     align-items: stretch;
   }
+  /* Home's, two to a line: one alone, or an odd last one, across. */
+  .ui-page-actions-paired {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-page-actions-paired > .ui-btn {
+    padding-inline: var(--space-2);
+  }
+  .ui-page-actions-paired > .ui-btn:last-child:nth-child(odd),
+  .ui-page-actions-paired::after {
+    grid-column: 1 / -1;
+  }
   .ui-row {
     padding: var(--space-3);
   }
@@ -5964,7 +6168,8 @@ a.ui-donut-row:focus-visible {
   .ui-donut-ring {
     align-self: center;
   }
-  .ui-donut-row {
+  .ui-donut-row,
+  .ui-donut-compact .ui-donut-row {
     min-height: 44px;
   }
   .ui-check-target {
@@ -6137,6 +6342,133 @@ a.ui-donut-row:focus-visible {
   .ui-filterbar .ui-filterbar-filters .ui-date-trigger {
     width: 100%;
     max-width: none;
+  }
+}
+
+/* A list about a period (§5.3): the search and the period on the bar's first
+   line, with Reset at its end, and the filters on the next, shared across
+   it, so turning one on moves nothing. */
+.ui-filterbar-period .ui-filterbar-filters {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  order: 1;
+}
+.ui-filterbar-period .ui-period-picker {
+  flex: 0 0 280px;
+}
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters .ui-select,
+.ui-filterbar.ui-filterbar-period .ui-filterbar-filters .ui-searchselect-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+/* Narrower, five go three and two, and four two and two. */
+@media (min-width: 768px) and (max-width: 1180px) {
+  .ui-filterbar-period .ui-period-picker {
+    flex-basis: 250px;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+    flex-basis: 30%;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field:first-child:nth-last-child(4),
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field:first-child:nth-last-child(4) ~ .ui-field {
+    flex-basis: 40%;
+  }
+}
+/* On a phone the period is beside the Filters button, under the search. */
+@media (max-width: 767px) {
+  .ui-filterbar-period .ui-filterbar-search {
+    flex-basis: 100%;
+  }
+  .ui-filterbar-period .ui-period-picker {
+    flex: 1 1 0;
+  }
+  .ui-filterbar-period:not([data-open="true"]) .ui-filterbar-filters {
+    display: none;
+  }
+  .ui-filterbar.ui-filterbar-period .ui-filterbar-filters > .ui-field {
+    flex: 0 0 auto;
+  }
+  .ui-filterbar-period .ui-filterbar-reset {
+    order: 2;
+  }
+}
+
+/* ── The period performance is over (§5.5, Employee appraisal) ── */
+/* A field's box, its button saying the period picked. */
+.ui-period-picker {
+  flex: none;
+  inline-size: 190px;
+}
+.ui-control.has-start-icon > .ui-period-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-end: 32px;
+  text-align: start;
+  cursor: pointer;
+}
+.ui-period-name {
+  flex: none;
+  color: var(--muted);
+}
+.ui-period-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-period-choice {
+  justify-content: space-between;
+}
+.ui-period-choice[aria-checked="true"] {
+  color: var(--brand-text);
+  font-weight: 500;
+}
+/* What's over the last period picked, until the next one's is in. */
+.ui-period-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ui-period-result > p {
+  margin: 0;
+}
+.ui-period-result[aria-busy="true"],
+.ui-appraisal[aria-busy="true"] {
+  opacity: 0.6;
+}
+@media (max-width: 767px) {
+  /* Two days need the room its name takes; it's still read out. */
+  .ui-period-picker[data-custom] .ui-period-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui-control.has-start-icon[data-custom] > .ui-period-button {
+    padding-inline-end: 28px;
+    font-size: var(--text-md);
+  }
+  /* Under the section's title, the two across the page. */
+  .ui-section-head:has(> .ui-period-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-section-head:has(> .ui-period-actions) > .ui-section-title {
+    flex: none;
+  }
+  .ui-period-actions {
+    justify-content: space-between;
+  }
+  .ui-period-actions > .ui-period-picker {
+    flex: 1 1 190px;
   }
 }
 
@@ -7415,6 +7747,64 @@ a.ui-donut-row:focus-visible {
   color: var(--muted);
   font-size: var(--text-md);
   text-align: center;
+}
+/* The offer to turn notifications on for this device, under the panel's top
+   (LATER_CHANGES_PLAN.md §7.76). Its steps on an iPhone, and the settings
+   page's, are the same list. */
+.ui-notices-ask {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--rule);
+}
+.ui-notices-ask > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-notices-ask p,
+.ui-notices-steps p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.ui-notices-ask ol,
+.ui-notices-steps ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  list-style: none;
+}
+.ui-notices-ask li,
+.ui-notices-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-notices-ask li .ui-icon,
+.ui-notices-steps li .ui-icon {
+  flex: none;
+  color: var(--brand-text);
+}
+.ui-notices-ask-end {
+  display: flex;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+/* The quiet hours' two ends, side by side while there's room. */
+.ui-quiet-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+}
+.ui-quiet-hours > .ui-field {
+  flex: 1 1 120px;
+  max-inline-size: 180px;
 }
 /* As tall as its rows, up to 480px and less on a short screen, under its head. */
 .ui-notices-list {

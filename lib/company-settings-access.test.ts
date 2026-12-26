@@ -27,8 +27,8 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 
 const C1 = {
     id: "c1", name: "One", isBanned: false,
-    autoVerifyLocation: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png", reimbursementMethods: [],
-    terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false,
+    autoVerifyLocation: false, deviceNoticesOn: false, cashAdvancesAllowed: false, cashAdvancesOn: true, cashAdvancesForPurposes: false, costNamesFromListOnly: false, confirmHighRisk: true, ratingDetailsShown: true, receiptsAsked: false, receiptFrom: 0, logoUrl: "https://example.test/logo.png", reimbursementMethods: [],
+    terminalsSetupByCompany: false, employeeAppraisal: false, appraisalTopForEveryone: false, companyReportsOn: false,
     payrollDay: 25, payslipsVisible: false, timezone: "Africa/Cairo", debtRecoveryPercent: 100,
     // Paid in the month after, its payroll closing on the month's last day (LATER_CHANGES_PLAN.md §7.10, PR 430).
     paydayLastDay: false, paydayNextMonth: true, paydayMove: "BEFORE", payrollCloseDay: null,
@@ -223,8 +223,8 @@ describe("the company settings API", () => {
         expect(data.tabs).toEqual(["general", "payroll"])
         expect(data.canEdit).toBe(true)
         expect(Object.keys(data.company).sort()).toEqual([
-            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesForPurposes", "cashAdvancesHeld", "cashAdvancesOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
-            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "reimbursementMethods", "reimbursementPayrollAvailable", "timezone",
+            "autoVerifyLocation", "cashAdvancesAllowed", "cashAdvancesForHeld", "cashAdvancesForPurposes", "cashAdvancesHeld", "cashAdvancesOn", "companyReportsOn", "confirmHighRisk", "confirmHighRiskForAll", "costNamesFromListOnly",
+            "costNamesOffered", "costNamesSaved", "debtRecoveryPercent", "deviceNoticesOffered", "deviceNoticesOn", "employeeAppraisal", "id", "mayShareAppraisal", "name", "paydayLastDay", "paydayMove", "paydayNextMonth", "payrollCloseDay", "payrollDay", "payslipsVisible", "ratingDetailsShown", "receiptFrom", "receiptsAsked", "reimbursementMethods", "reimbursementPayrollAvailable", "timezone",
         ])
     })
 
@@ -270,6 +270,14 @@ describe("the company settings API", () => {
         })
         expect((await put({ companyId, tab: "general", employeeAppraisal: false })).status).toBe(200)
         expect(await shown()).toMatchObject({ employeeAppraisal: false })
+    })
+
+    it("turns the company reports on, says so again on each page, and keeps it in the audit log (§7.73)", async () => {
+        as("admin")
+        expect((await put({ tab: "general", companyReportsOn: true })).status).toBe(200)
+        expect((await (await get()).json()).data.company.companyReportsOn).toBe(true)
+        expect(JSON.stringify(audited.at(-1))).toContain('"companyReportsOn":{"old":false,"new":true}')
+        expect((await put({ tab: "general", companyReportsOn: "yes" })).status).toBe(400)
     })
 
     it("answers nothing while the switch is off, or to someone without settings.view", async () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, type RefObject } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react"
 import Link from "next/link"
 import { BellIcon } from "@phosphor-icons/react/ssr"
 import useSWR from "swr"
@@ -17,6 +17,9 @@ import { useNow } from "@/lib/useNow"
 import { useLive } from "@/components/LiveUpdates"
 import { useAdjustOnChange } from "@/lib/useAdjustOnChange"
 import { rose } from "@/lib/arrivals"
+import { bellAskedFor } from "@/lib/open-bell"
+import { clearRead, useThisDevice } from "@/lib/device-notices-client"
+import { DeviceAsk } from "@/components/notifications/DeviceAsk"
 
 export interface Notice {
     id: string
@@ -58,7 +61,7 @@ const readIn = (current: NoticeList | undefined, pick: (n: Notice) => boolean) =
  * unread, and with an overdue row's look while it's one to deal with now.
  * Not a dialog: its button and links are Tab's, and the bell closes it.
  */
-export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkAll, onRetry, headingRef, readOnly = false }: {
+export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkAll, onRetry, headingRef, offer, readOnly = false }: {
     id: string
     notices: Notice[]
     status: 'loading' | 'failed' | 'ready'
@@ -67,6 +70,8 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     onMarkAll: () => void
     onRetry: () => void
     headingRef?: RefObject<HTMLHeadingElement | null>
+    /** Turning notifications on for this device, under the panel's top (LATER_CHANGES_PLAN.md §7.76). */
+    offer?: ReactNode
     readOnly?: boolean
 }) {
     const { t, locale } = useLanguage()
@@ -86,6 +91,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
                 <h2 id={headingId} ref={headingRef} tabIndex={-1} className="ui-notices-title">{t('notifications')}</h2>
                 {status === 'ready' && canMarkAll && <Button variant="quiet" size="sm" onClick={onMarkAll}>{t('notifications_mark_all_read')}</Button>}
             </div>
+            {offer}
             {status === 'loading' ? (
                 <p className="ui-notices-note" role="status">{t('loading')}</p>
             ) : status === 'failed' ? (
@@ -159,6 +165,22 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
         setCounted(answered)
     })
 
+    // Opened from a device's notification about several things (lib/open-bell.ts).
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+            const address = bellAskedFor(window.location.href)
+            if (address === null) return
+            window.history.replaceState(window.history.state, '', address)
+            setIsOpen(true)
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [])
+    // Says this device is still in use, and what was read elsewhere goes from its lock screen.
+    // Not in a preview of the portal: the device in hand is the previewer's, not the client's.
+    const devices = readOnly ? null : portal ? '/api/portal/notice-devices' : '/api/notice-devices'
+    useThisDevice(devices)
+    useEffect(() => { if (data?.data && !readOnly) clearRead(data.data).catch(() => undefined) }, [data, readOnly])
+
     const close = () => { setIsOpen(false); bellRef.current?.focus() }
 
     // Following one reads it: at once on screen, and on the server after,
@@ -207,7 +229,8 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
             </button>
             {isOpen && (
                 <NotificationsPanel id={panelId} notices={notices} status={data ? 'ready' : error ? 'failed' : 'loading'} now={now}
-                    onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} readOnly={readOnly} />
+                    onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} readOnly={readOnly}
+                    offer={devices && <DeviceAsk api={devices} settings={portal ? '/portal/notification-preferences' : '/dashboard/notification-settings'} onNotNow={() => headingRef.current?.focus()} />} />
             )}
         </div>
     )

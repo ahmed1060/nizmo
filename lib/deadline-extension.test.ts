@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { countingDeadline, mayExtend, extendedDeadline, extendDaysOf, EXTEND_DAYS_MAX } from "./deadline-extension"
+import { countingDeadline, mayExtend, extendedDeadline, extendDaysOf, isOverdue, overdueWork, EXTEND_DAYS_MAX } from "./deadline-extension"
 
 /**
  * Extending a deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1): the date that
@@ -32,6 +32,30 @@ describe("when it may be extended", () => {
         const past = new Date("2026-11-30T10:00:00Z")
         expect(mayExtend({ deadline: past, extendedTo: new Date("2026-12-06T10:00:00Z"), status: "IN_PROGRESS" }, now)).toBe(false)
         expect(mayExtend({ deadline: past, extendedTo: new Date("2026-12-04T11:00:00Z"), status: "IN_PROGRESS" }, now)).toBe(true)
+    })
+})
+
+describe("overdue (LATER_CHANGES_PLAN.md §7.73)", () => {
+    const now = new Date("2026-12-24T12:00:00Z")
+    const past = new Date("2026-12-23T10:00:00Z"), ahead = new Date("2026-12-25T10:00:00Z")
+
+    it("is past the date that counts and still being worked on, not handed in or decided", () => {
+        for (const status of ["PENDING", "IN_PROGRESS"]) expect(isOverdue({ deadline: past, status }, now.getTime()), status).toBe(true)
+        for (const status of ["PENDING_CONFIRMATION", "APPROVED", "AWAITING_RATING", "COMPLETED", "REJECTED", "ARCHIVED"])
+            expect(isOverdue({ deadline: past, status }, now.getTime()), status).toBe(false)
+        expect(isOverdue({ deadline: ahead, status: "PENDING" }, now.getTime())).toBe(false)
+        // Due this very moment, it isn't late yet.
+        expect(isOverdue({ deadline: now, status: "PENDING" }, now.getTime())).toBe(false)
+    })
+    it("goes by the extension once there is one", () => {
+        expect(isOverdue({ deadline: past, extendedTo: ahead, status: "IN_PROGRESS" }, now.getTime())).toBe(false)
+        expect(isOverdue({ deadline: new Date("2026-12-01T10:00:00Z"), extendedTo: past, status: "IN_PROGRESS" }, now.getTime())).toBe(true)
+    })
+    it("is the same question of a query", () => {
+        expect(overdueWork(now)).toEqual({
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+            OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }],
+        })
     })
 })
 

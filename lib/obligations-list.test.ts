@@ -79,11 +79,20 @@ describe("the Obligations list", () => {
         expect(html).not.toContain("title-button")
     })
 
-    it("marks one past its deadline and not yet decided as overdue, in words", async () => {
-        const late = await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status: "PENDING_CONFIRMATION" })])
+    it("marks one past its deadline and still being worked on as overdue, in words", async () => {
+        const late = await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status: "IN_PROGRESS" })])
         expect(late).toContain('data-tone="overdue"')
         expect(late).toContain("ui_overdue")
-        expect(await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status: "APPROVED" })])).not.toContain('data-tone="overdue"')
+        // Handed in or decided, it isn't: as its own page says, and the Overdue filter (§7.73).
+        for (const status of ["PENDING_CONFIRMATION", "APPROVED"])
+            expect(await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status })]), status).not.toContain('data-tone="overdue"')
+    })
+
+    it("has Overdue among the statuses, picked from the address (LATER_CHANGES_PLAN.md §7.73)", async () => {
+        const html = await obligationsList([obligation()], { query: "status=OVERDUE" })
+        expect(html).toMatch(/<option value="OVERDUE"[^>]*>ui_overdue<\/option>/)
+        expect(html).toContain('<option value="OVERDUE" selected="">')
+        expect((await obligationsList([], { query: "status=OVERDUE" }))).toContain("obligations_empty_filters")
     })
 
     it("judges and shows the date that counts: its extension once extended (§7.34, 34a-1)", async () => {

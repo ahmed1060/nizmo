@@ -16,8 +16,8 @@ const DIALOG = "components/ui/Dialog.tsx"
 
 /** Where each confirmation is, and how many of them want the danger button. */
 const ASKED: { file: string; count: number; danger: number }[] = [
-    // Resetting points can't be undone; deleting someone can't either.
-    { file: "app/(dashboard)/dashboard/employees/page.tsx", count: 2, danger: 2 },
+    // Deleting someone can't be undone.
+    { file: "app/(dashboard)/dashboard/employees/page.tsx", count: 1, danger: 1 },
     // Deleting a client, never archiving one; and deleting an archived one
     // for good (PR 313).
     { file: "app/(dashboard)/dashboard/clients/page.tsx", count: 2, danger: 2 },
@@ -148,7 +148,7 @@ describe("each confirmation", () => {
 
 describe("what they say", () => {
     it("asks for nothing in the masculine in Arabic", () => {
-        const keys = ["reset_points_question", "delete_employee_question", "clients_delete_question", "clients_archive_question", "records_delete_section_question",
+        const keys = ["delete_employee_question", "clients_delete_question", "clients_archive_question", "records_delete_section_question",
             "records_delete_empty_section_question", "records_delete_question", "locations_archive_question", "charges_uncollect_title", "charges_uncollect_question",
             "advances_confirm_question", "lists_archive_question", "profile_photo_remove_question", "costs_pay_question", "costs_pay_question_one", "charges_collect_question"] as const
         for (const key of keys) {

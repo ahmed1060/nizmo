@@ -68,6 +68,17 @@ describe("what the Tasks list is sent", () => {
     })
 })
 
+describe("the Tasks list's Overdue filter (LATER_CHANGES_PLAN.md §7.73)", () => {
+    it("asks for what's overdue by the clock the rows are marked by, within what the viewer sees", async () => {
+        expect(await open({ status: "OVERDUE" }, 1)).toBe("shown")
+        const now = new Date(state.props.now)
+        expect(state.keys.where).toEqual({ companyId: "c1", AND: [{
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+            OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }],
+        }] })
+    })
+})
+
 describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
     it("is the query's for a sort it can say, the id after, on the page asked for", async () => {
         expect(await open({ sortBy: "createdAt", sortOrder: "desc", page: "2" }, 25)).toBe("shown")

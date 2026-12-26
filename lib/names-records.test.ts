@@ -126,30 +126,47 @@ describe("the records list", () => {
         expect(times(await list("en"), "<bdi>Al Noor Trading</bdi>")).toBe(2)
     })
 
-    it("opens the dashboard's reminder window for the linked company and explains today's expiry", async () => {
+    it("opens the dashboard's Expiring soon for the linked company and explains today's expiry", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-08", daysToExpiry: 0 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        // The reminder's link: its filter is read from the address.
-        state.search = "expiry=alert-soon"
+        // The dashboard's link: its filter is read from the address.
+        state.search = "expiry=soon"
         const props = { linkedCompanyId: "c1" }
         expect(render(h(RecordsList, props), "en")).toContain(en.records_expires_today)
         expect(render(h(RecordsList, props), "ar")).toContain(ar.records_expires_today)
-        expect(state.keys).toContain("/api/records?page=1&limit=20&expiry=alert-soon&companyId=c1")
+        expect(state.keys).toContain("/api/records?page=1&limit=20&expiry=soon&companyId=c1")
     })
 
     it("shows how far a record's expiry is under its date, never joined with a middle dot (§7.45)", async () => {
         state.swr = { "/api/records?": { data: { data: [{ ...RECORD, expiry: "soon", expiryDate: "2026-12-11", daysToExpiry: 3 }], total: 1, totalPages: 1 } } }
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        // The reminder's link: its filter is read from the address.
-        state.search = "expiry=alert-soon"
+        // The dashboard's link: its filter is read from the address.
+        state.search = "expiry=soon"
         const props = { linkedCompanyId: "c1" }
         for (const locale of ["en", "ar"] as const) {
             const html = render(h(RecordsList, props), locale)
             expect(html).toContain(locale === "en" ? "Expires in 3 days" : "تنتهي خلال ٣ أيام")
             expect(html).not.toContain(" · ")
         }
-        expect(render(h(RecordsList, props), "en")).toContain("Reminder due")
-        expect(render(h(RecordsList, props), "ar")).toContain("حان التذكير")
+    })
+
+    it("filters every client's records four ways, and one client's by its two alone", async () => {
+        const { default: RecordsList } = await import("@/components/records/RecordsList")
+        const options = (html: string) => [...html.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map(m => m[1])
+        for (const [locale, words] of [["en", en], ["ar", ar]] as const) {
+            expect(options(render(h(RecordsList, {}), locale))).toEqual([words.records_all, words.records_expiry_soon, words.records_expiry_expired, words.records_expiry_reminder_window, words.records_archived_clients])
+            expect(options(render(h(RecordsList, { clientId: "k1" }), locale))).toEqual([words.records_expiry_any, words.records_expiry_soon, words.records_expiry_expired])
+        }
+    })
+
+    it("opens an older link's filter on the same list", async () => {
+        const { default: RecordsList } = await import("@/components/records/RecordsList")
+        for (const [link, asked] of [["alert-expired", "expired"], ["alert-soon", "alert-soon"], ["soon", "soon"]]) {
+            state.search = `expiry=${link}`
+            state.keys = []
+            render(h(RecordsList, {}), "en")
+            expect(state.keys[0]).toContain(`expiry=${asked}`)
+        }
     })
 
     it("and who added it", async () => {
