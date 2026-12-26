@@ -277,6 +277,6 @@ export const TITLE_LENGTH = 40
  */
 export function titled(text: string, name: string | null): { title: string; body: string } {
     if (name) return { title: name, body: text }
-    const [, title, body = ""] = /^(.+?)\.(?:\s+(.+))?$/s.exec(text) ?? ["", text]
+    const [, title, body = ""] = /^(.+?)\.(?:\s+(.+))?$/.exec(text) ?? ["", text]
     return { title, body }
 }
