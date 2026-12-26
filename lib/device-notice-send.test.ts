@@ -192,6 +192,23 @@ describe("sending to a person's browsers", () => {
         expect(sent).toEqual([])
     })
 
+    it("starts further along each run, so services that don't answer never keep the same people last", async () => {
+        const ids = Array.from({ length: 60 }, (_, i) => `u${i}`)
+        db.users = ids.map(id => user(id))
+        db.devices = []
+        for (const id of ids) { db.devices.push(device({ userId: id })); notice({ userId: id }, "notice_task_assigned") }
+        outcome = "FAILED"
+        const reachedFirst = new Set<string>()
+        // Half an hour of runs, each with time for ten of the sixty.
+        for (let i = 0; i < 6; i++) {
+            sent = []
+            await run(new Date(NOW.getTime() + i * 5 * 60_000))
+            expect(sent).toHaveLength(60)
+            sent.slice(0, 10).forEach(s => reachedFirst.add(s.endpoint))
+        }
+        expect(reachedFirst.size).toBe(60)
+    })
+
     it("does nothing without the server's keys", async () => {
         notice(E1, "notice_task_assigned")
         expect(await DeviceNoticeService.flush(NOW, null, new Set())).toMatchObject({ sent: 0, skipped: "NOT_CONFIGURED" })
