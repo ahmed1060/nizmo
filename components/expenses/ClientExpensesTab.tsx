@@ -31,7 +31,7 @@ import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
 import { AddFeeButton, ClientFeeDialog, ClientFeesSection, useClientFees } from './ClientFees'
-import { mayKeepClientFees } from '@/lib/client-fees'
+import { feesWaiting, mayKeepClientFees } from '@/lib/client-fees'
 import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
 import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
@@ -69,12 +69,14 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const [status, setStatus] = useAddressState<ClientExpenseStatus | 'all'>('status', 'all', raw => CLIENT_EXPENSE_STATUSES.some(s => s === raw))
     const { query, setQuery, search, clearSearch } = useAddressSearch('search', setPage)
     const [approved, setApproved] = useAddressState<string>('approved', '', isFilterPeriod)
+    // The recurring fees waiting for approval alone, which Home's number opens (LATER_CHANGES_PLAN.md §7.74).
+    const [feesPicked, setFeesPicked] = useAddressState<'pending' | ''>('fees', '', raw => raw === 'pending')
     const [form, setForm] = useState<'add' | ClientExpenseRow | null>(null)
     const [decision, setDecision] = useState<{ row: ClientExpenseRow; command: Decision } | null>(null)
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
     const [deleting, setDeleting] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
-    const startAfresh = () => { setPage(1); setStatus('all'); setApproved(''); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
+    const startAfresh = () => { setPage(1); setStatus('all'); setApproved(''); setFeesPicked(''); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
     useCompanyChange(companyId, startAfresh)
     useAdjustOnChange([expenseId], startAfresh)
     const params = new URLSearchParams({ page: String(page) })
@@ -85,7 +87,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     if (approved) params.set('approved', approved)
     const filtersOn = (status !== 'all' ? 1 : 0) + (approved ? 1 : 0)
     const filtered = filtersOn > 0 || !!search
-    const reset = () => { clearSearch(); setStatus('all'); setApproved(''); setPage(1) }
+    const reset = () => { clearSearch(); setStatus('all'); setApproved(''); setFeesPicked(''); setPage(1) }
     const ready = !!viewer && (!superAdmin || !!companyId)
     const { data, error, isLoading, mutate } = useSWR<{ data: ClientExpenseList & { today: string } }>(ready ? `/api/client-expenses?${params}` : null, fetcher)
     const list = data?.data
@@ -95,7 +97,10 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     // Recurring fees (§7.61): for whoever records client expenses or approves
     // fees, and those pending for whoever may delete them (§7.66).
     const seesFees = !!viewer && (mayKeepClientFees(viewer as Actor) || mayDeleteWaitingCosts(viewer as Actor))
-    const { fees, reload: reloadFees } = useClientFees(seesFees, companyId, superAdmin)
+    const { fees, failed: feesFailed, reload: reloadFees } = useClientFees(seesFees, companyId, superAdmin)
+    // Those alone: the expenses and what narrows them aren't drawn.
+    const feesOnly = seesFees && ready && !expenseId && feesPicked === 'pending'
+    const waitingFees = fees && feesOnly ? { ...fees, rows: feesWaiting(fees) } : null
     const money = moneyIn(locale, t('egp'))
     const refresh = () => { void mutate(); reloadFees() }
     // Before it's approved (§7.66), as the list showed it: changed or approved meanwhile, it's refused, and the list is drawn again.
@@ -173,26 +178,37 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         </> : null} />
         <CostsTabs current="client-expenses" tabs={tabs} waiting={waiting} />
         {expenseId && <Link href="/dashboard/costs?tab=client-expenses">{t('client_expenses_title')}</Link>}
-        {list && <TotalTiles items={[
+        {list && !feesOnly && <TotalTiles items={[
             { label: t('client_expense_pending'), value: money(Number(list.totals.pending.amount)), note: countOf(t, locale, list.totals.pending.count, 'expenses') },
             { label: t('client_expenses_total_posted'), value: money(Number(list.totals.posted.amount)), note: countOf(t, locale, list.totals.posted.count, 'expenses') },
             { label: t('client_expenses_total_issued_year'), value: money(Number(list.totals.issuedThisYear.amount)), note: countOf(t, locale, list.totals.issuedThisYear.count, 'expenses') },
         ]} />}
         {!expenseId && (!superAdmin || !!companyId) && <FilterBar
-            search={<Field label={t('client_expenses_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('client_expenses_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
-            activeCount={filtersOn}
-            onReset={filtered || query ? reset : undefined}
+            search={!feesOnly && <Field label={t('client_expenses_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('client_expenses_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
+            activeCount={feesOnly ? 1 : filtersOn}
+            onReset={feesOnly || filtered || query ? reset : undefined}
         >
-            <Field label={t('expenses_filter_status')} hideLabel>{p => (
+            {(fees?.approves || feesOnly) && <Field key="fees" label={t('client_fees_filter')} hideLabel>{p => (
+                <Select {...p} icon={ReceiptIcon} value={feesPicked} onChange={e => setFeesPicked(e.target.value as 'pending' | '')} options={[
+                    { value: '', label: t('client_fees_filter_all') },
+                    { value: 'pending', label: t('client_fees_filter_pending') },
+                ]} />
+            )}</Field>}
+            {!feesOnly && <><Field label={t('expenses_filter_status')} hideLabel>{p => (
                 <Select {...p} icon={CircleDashedIcon} value={status} onChange={e => { setStatus(e.target.value as ClientExpenseStatus | 'all'); setPage(1) }} options={[
                     { value: 'all', label: t('expenses_status_all') },
                     ...CLIENT_EXPENSE_STATUSES.map(s => ({ value: s, label: t(STATUS_WORDS[s]) })),
                 ]} />
             )}</Field>
-            <PeriodSelect about={t('approved_when')} value={approved} onChange={period => { setApproved(period); setPage(1) }} />
+            <PeriodSelect about={t('approved_when')} value={approved} onChange={period => { setApproved(period); setPage(1) }} /></>}
         </FilterBar>}
-        {fees && !expenseId && <ClientFeesSection fees={fees} onEdit={row => setFeeForm(row)} onChanged={refresh} />}
-        <div>
+        {fees && !expenseId && <ClientFeesSection fees={waitingFees ?? fees} onEdit={row => setFeeForm(row)} onChanged={refresh} />}
+        {feesOnly && !waitingFees?.rows.length && (feesFailed
+            ? <EmptyState icon={ReceiptIcon} title={t('doc_load_failed')} action={<Button onClick={refresh}>{t('try_again')}</Button>} />
+            : !waitingFees
+                ? <p role="status">{t('loading')}</p>
+                : <EmptyState icon={ReceiptIcon} title={t('client_fees_none_pending')} action={<Button variant="quiet" onClick={reset}>{t('ui_reset_filters')}</Button>} />)}
+        {!feesOnly && <div>
             {superAdmin && !companyId
                 ? <EmptyState icon={ReceiptIcon} title={t('client_expense_choose_company')} />
                 : error
@@ -217,7 +233,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
                                 ? <EmptyState icon={ReceiptIcon} title={t('client_expenses_none_found')} action={<Button variant="quiet" onClick={reset}>{t('ui_reset_filters')}</Button>} />
                                 : <EmptyState icon={ReceiptIcon} title={t('client_expenses_empty')} />}
             {!!list && list.pages > 1 && <Pager page={page} pageCount={list.pages} onPage={setPage} />}
-        </div>
+        </div>}
         {form && list && <ExpenseDialog key={form === 'add' ? 'add' : form.id} open editing={form === 'add' ? null : form}
             today={list.today} rule={list.rule} namesFromList={list.namesFromList} people={[]} viewer={{ id: viewer?.id ?? '', name: '' }}
             companyId={companyId} clientExpense={form === 'add' ? { clients: list.clients } : {

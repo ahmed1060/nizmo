@@ -7616,3 +7616,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 - **2026-12-26:** §7.76's PR 3 (#611) merged, on the owner's word, with the one
   problem Codex found fixed: settings that didn't list what waits for whoever
   assigns roles, nor for whoever creates tasks. Its last, PR 4 (#612), is next.
+- **2026-12-26:** A fix to §7.74 (#630), reported by the owner: Home's Task
+  requests number opened its page with no filter on, and so did recurring
+  fees'. Each now opens on exactly what it counts, by a filter that shows and
+  clears.

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [630],
+        en: "The dashboard's Task requests and Recurring fees numbers opened their pages with no filter on. They now open on /dashboard/requests/task-requests?state=on_me, listed by the same condition the number is counted by, and /dashboard/costs?tab=client-expenses&fees=pending. No migration, and no new permission.",
+        ar: "كان رقما طلبات المهام والأتعاب المتكررة في لوحة التحكم يفتحان صفحتيهما دون تصفية. أصبحا يفتحان على /dashboard/requests/task-requests?state=on_me بالشرط نفسه الذي يُحسب به الرقم، و/dashboard/costs?tab=client-expenses&fees=pending. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [612],
         en: "Clients can turn on notifications on their devices too. Where a company has its switch on, the portal's bell offers it, and the portal's notification settings have this device above the emails. They come under the company's name. No migration, and no new permission.",
         ar: "أصبح بإمكان العملاء أيضًا تفعيل التنبيهات على أجهزتهم. وعند تشغيل الشركة لتنبيهات الأجهزة يعرض ذلك جرس البوابة، ويظهر «هذا الجهاز» في إعدادات التنبيهات بالبوابة أعلى البريد. وتصل التنبيهات باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",

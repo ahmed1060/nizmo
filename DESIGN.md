@@ -1367,7 +1367,10 @@ These are built once, in the building-blocks PR, and every page uses them
     expenses, recurring fees, face photos, and ratings. A queue with none
     isn't there. With none in any, a line card says "Nothing needs your
     decision". `lib/services/decisions.service.ts` counts them for every
-    place that says them.
+    place that says them. Each opens its list on exactly what it counts, by a
+    filter the list's bar shows and Reset clears: Task requests on Waiting on
+    you («بانتظارك»), those to review and those ready to create, and recurring
+    fees on those waiting for approval, alone on the Client expenses tab.
   - **Overdue tasks beside Overdue obligations:** how many, in
     `--problem-text` by the title, the three longest overdue, and View all,
     opening the list on Overdue. A kind with none isn't there; with neither,
@@ -5345,3 +5348,4 @@ changed:
 - **2026-12-24:** The month's company report, a dot on a switch's option, and a select for when work was completed or an expense approved (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
 - **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.
+- **2026-12-26:** Home's Task requests and recurring fees open their lists on exactly what they count (§5.5, `LATER_CHANGES_PLAN.md` §7.74), by a Waiting on you choice in Task requests' status filter and one on the Client expenses tab. The filter bar's search may be left out, where what's picked has nothing to search.
