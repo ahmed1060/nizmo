@@ -49,7 +49,7 @@ describe("what a lock screen says", () => {
             for (const text of [EN[key], AR[key]]) {
                 expect(text, key).toBeTruthy()
                 expect(text.match(/\{\w+\}/g) ?? [], key).toEqual(text.includes("{n}") ? ["{n}"] : [])
-                if (text.includes("{n}")) expect(key).toMatch(/^push_many_/)
+                if (text.includes("{n}")) expect(key).toMatch(/^push_(many_|report_(waiting|late)$)/)
             }
         }
     })
@@ -94,13 +94,23 @@ describe("what a lock screen says", () => {
         expect(deviceText(Array<string>(11).fill("notice_expense_sent"), tAr, "ar")).toBe("١١ بندًا جديدًا بانتظار قرارك.")
     })
 
+    it("says a company report's two numbers, and nothing else its notice might hold", () => {
+        const params = { waiting: { key: "notice_report_waiting", params: { n: 22 } }, late: { key: "notice_report_late", params: { n: 9 } }, name: "Hope Co" }
+        expect(deviceText(["notice_report_week"], tEn, "en", params)).toBe("The week's report is ready. Waiting for your decision: 22. Overdue: 9.")
+        expect(deviceText(["notice_report_both"], tAr, "ar", { ...params, late: "" })).toBe("تقريرا الأسبوع والشهر جاهزان. بحاجة لقرارك: ٢٢.")
+        for (const odd of [undefined, null, {}, { waiting: "Hope Co", late: { params: { n: "9" } } }]) {
+            expect(deviceText(["notice_report_month"], tEn, "en", odd)).toBe("The month's report is ready.")
+        }
+        // Another notice's numbers stay in the bell.
+        expect(deviceText(["notice_expense_sent"], tEn, "en", params)).not.toMatch(/22|Hope/)
+    })
+
     it("says nothing for what a device doesn't get", () => {
         expect(deviceText(["notice_task_updated"], tEn, "en")).toBe("")
     })
 
     it("has kinds a person can turn off, and none of a client's among them", () => {
         const kinds = new Set(DEVICE_NOTICE_KEYS.map(key => deviceRule(key)!.kind))
-        // The company reports have their own sender, not a notice in the bell.
-        expect([...kinds].sort()).toEqual([...DEVICE_KINDS.filter(kind => kind !== "REPORTS"), "CLIENT"].sort())
+        expect([...kinds].sort()).toEqual([...DEVICE_KINDS, "CLIENT"].sort())
     })
 })

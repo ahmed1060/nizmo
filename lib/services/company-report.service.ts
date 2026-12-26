@@ -1,5 +1,7 @@
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { addDays, companyWeekOn } from "@/lib/attendance/calendar"
+import { noticesOf, REPORT_NOTICE } from "@/lib/company-report-notice"
 import { reportsDue, type DueReport, type ReportKind } from "@/lib/company-reports"
 import { calendarDateStr } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
@@ -74,12 +76,19 @@ export class CompanyReportService {
         })
     }
 
-    /** Puts a report out to these people, once each: a second run adds nothing. */
-    static async putOut(companyId: string, userIds: readonly string[], kind: ReportKind, periodStart: string): Promise<void> {
-        await prisma.companyReportCopy.createMany({
-            data: userIds.map(userId => ({ companyId, userId, kind, periodStart: dateOnly(periodStart) })),
+    /**
+     * Puts these reports out to someone, once each, and says which were new to
+     * them: a second run's are none. They go in one statement, in the order
+     * given, so of two runs at once the second waits for the first and finds
+     * them all there: a week's and a month's are never shared between the two.
+     */
+    static async putOut(companyId: string, userId: string, reports: readonly { kind: ReportKind; periodStart: string }[], db: Prisma.TransactionClient = prisma): Promise<ReportKind[]> {
+        const added = await db.companyReportCopy.createManyAndReturn({
+            data: reports.map(({ kind, periodStart }) => ({ companyId, userId, kind, periodStart: dateOnly(periodStart) })),
             skipDuplicates: true,
+            select: { kind: true },
         })
+        return added.map(copy => copy.kind)
     }
 
     /**
@@ -103,9 +112,11 @@ export class CompanyReportService {
         return copies.map(c => c.kind)
     }
 
-    /** They opened their reports of a kind: theirs alone, the older ones with it. */
+    /** They opened their reports of a kind: theirs alone, the older ones and the notices about them with it. */
     static async opened(companyId: string, userId: string, kind: ReportKind): Promise<void> {
         await prisma.companyReportCopy.updateMany({ where: { companyId, userId, kind, openedAt: null }, data: { openedAt: new Date() } })
+        // Seen, so the bell has nothing new to say of it, nor do their devices.
+        await prisma.notification.updateMany({ where: { userId, type: REPORT_NOTICE, messageKey: { in: noticesOf(kind) }, read: false }, data: { read: true } })
     }
 
     /** Deletes the copies kept for long enough: the nightly job's. */

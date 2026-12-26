@@ -5617,7 +5617,7 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   resets, still in words.
 - **With the appraisal off,** points add up with no way to start them again.
 
-### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614 and #616 merged on 26 December)
+### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602, #604, #610, #614 and #616 merged on 26 December, #617 built)
 
 Asked for by the owner on a call on 24 December, and decided part by part the
 same day. An owner reads what matters in a minute, without going through the
@@ -5666,7 +5666,7 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 | 3 | The week's numbers, the button and its dialog, the company's switch. After §7.72's PR 1, whose period it uses | None | Done, #610 (26 December) |
 | 4 | The week's email in both languages, a person's switch, the daily job and its line in System Health, the red dot | None | Done, #614 (26 December) |
 | 5 | The monthly report, and a filter for what was finished in a month | None | Done, #616 (26 December) |
-| 6 | The report's notification, after the web notifications' own base | None | Not started |
+| 6 | The report's notification, after the web notifications' own base (§7.76) | None | Built, #617 |
 
 **Built (PR 1):**
 
@@ -5785,6 +5785,26 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **Its email** goes out with the job on the month's first work day. Where a
   week's is due the same day, each is an email of its own.
 - **Opened** is kept for each kind, so opening the week's leaves the month's dot.
+
+**Built (PR 6):** the report's notification, on §7.76's (#607, #609, #611).
+
+- **A line in the bell** (`lib/company-report-notice.ts`), which is how
+  everything reaches a device: "The week's report is ready. Waiting for your
+  decision: 22. Overdue: 9." It opens the report, and opening the report first
+  marks it read, so no device says it after.
+- **On a device** it's a kind of its own, Company reports, which its reader can
+  turn off in Notification settings; only they see it there. It waits for their
+  quiet hours, so with 10 PM to 8 AM it comes at 8.
+- **The lock screen** has the report as its title, and the two numbers below,
+  with nothing else of the notice.
+- **Once:** it's written with the report's copy, not with its email, so an
+  email tried again brings no second one. A week's and a month's on the same
+  day are one, which opens the week's.
+- **With the copies or not at all:** the two are saved together, so one that
+  couldn't be written leaves the report for the next run, and two runs at once
+  never make two of a week's and a month's.
+- **None for a week with nothing that needs them.** The email says so. The
+  month's always has one.
 
 ### 7.74 Home in one order, picked for each role from its permissions (Done, #605, #608, #613 and #615 merged on 26 December)
 
@@ -5926,7 +5946,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Under way, #607, #609, #611 and #612 merged on 26 December, #629 built)
+### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5973,7 +5993,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | Done, #609 (26 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
-| 5 | The news itself as the title, in place of Nizmo's name | None | #629, built (26 December) |
+| 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December) |
 
 **Built, PR 1:**
 
@@ -7559,6 +7579,8 @@ reached an iPhone and a laptop):
 - **2026-12-24:** §7.73's PR 5 built (#616): the month's report, in the dialog
   and by email, and the lists' filter by when work was completed or an expense
   approved. No migration of its own.
+- **2026-12-24:** §7.73's PR 6 built (#617): the report's notice in the bell
+  and on people's devices. No migration of its own.
 - **2026-12-24:** §7.74's PR 3 built (#613): one's own punch today, and
   attendance today, on Home. No migration.
 - **2026-12-24:** §7.74's PR 4 built (#615): what each role's Home shows, picked
@@ -7632,7 +7654,11 @@ reached an iPhone and a laptop):
   Codex review. The keys are in Vercel, and the test notification reached an
   iPhone and a Windows laptop. PR 5 (#629) follows from it: the news as the
   title. No migration.
+- **2026-12-26:** §7.76's PR 5 (#629) merged, on the owner's word, so §7.76 is
+  done.
 - **2026-12-26:** A fix to §7.74 (#630), reported by the owner: Home's Task
   requests number opened its page with no filter on, and so did recurring
   fees'. Each now opens on exactly what it counts, by a filter that shows and
   clears.
+- **2026-12-26:** #630 merged, on the owner's word. §7.73's PR 6 (#617), its
+  last, is next, with no migration.

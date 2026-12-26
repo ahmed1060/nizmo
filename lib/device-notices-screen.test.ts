@@ -111,13 +111,15 @@ describe("the bell, opened from a device", () => {
 })
 
 describe("the kinds on somebody's settings", () => {
-    const all = { superAdmin: false, can: () => true, has: () => true }
+    const all = { superAdmin: false, reports: false, can: () => true, has: () => true }
     it("are the ones they can get", () => {
         expect(deviceKindsFor(all)).toEqual(["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "SYSTEM"])
         expect(deviceKindsFor({ ...all, can: () => false })).toEqual(["ASSIGNED_WORK", "RESULTS", "ATTENDANCE"])
         expect(deviceKindsFor({ ...all, can: () => false, has: m => m === "TASKS" })).toEqual(["ASSIGNED_WORK", "RESULTS"])
         expect(deviceKindsFor({ ...all, can: p => p === "expenses.approve", has: () => false })).toEqual(["DECISIONS", "RESULTS"])
         expect(deviceKindsFor({ ...all, superAdmin: true })).toEqual(["DECISIONS", "SYSTEM"])
+        // For whoever the company reports go to.
+        expect(deviceKindsFor({ ...all, reports: true })).toEqual(["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "REPORTS", "SYSTEM"])
     })
 
     it("list what waits for them for everybody told of it", () => {

@@ -27,6 +27,8 @@ export type DeviceRule = {
     text: DeviceTextKey
     /** Useful only at its moment: not held for quiet hours, nor to go with others. */
     atOnce?: true
+    /** Says how many wait and how many are overdue after its text, from the notice's own numbers. */
+    counted?: true
 }
 
 /** Stays in the bell. */
@@ -40,6 +42,7 @@ const result = (text: DeviceTextKey): DeviceRule => ({ kind: "RESULTS", text })
 const attendance = (text: DeviceTextKey): DeviceRule => ({ kind: "ATTENDANCE", text })
 const system = (text: DeviceTextKey): DeviceRule => ({ kind: "SYSTEM", text })
 const client = (text: DeviceTextKey): DeviceRule => ({ kind: "CLIENT", text })
+const report = (text: DeviceTextKey): DeviceRule => ({ kind: "REPORTS", text, counted: true })
 
 /**
  * Every notice there is. The type asks for each key, so a new notice doesn't
@@ -146,6 +149,11 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_subscription_expiring_operator: system("push_company_subscription"),
     notice_subscription_expiring: system("push_subscription"),
 
+    // A company report has gone out (§7.73).
+    notice_report_week: report("push_report_week"),
+    notice_report_month: report("push_report_month"),
+    notice_report_both: report("push_report_both"),
+
     // A client's people, in the portal.
     notice_client_statement_approved: client("push_client_statement"),
     notice_portal_section_shared: client("push_client_documents"),
@@ -226,6 +234,8 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_salary_advance_changed: PART,
     notice_mission_day: PART,
     notice_mission_days: PART,
+    notice_report_waiting: PART,
+    notice_report_late: PART,
 }
 
 /** What a device gets of a notice, or null for one that stays in the bell: an older one, kept as text alone, does. */
@@ -240,29 +250,47 @@ export const DEVICE_NOTICE_KEYS = (Object.keys(DEVICE_RULES) as NoticeKey[]).fil
 
 /** Several of one kind in one notification: new tasks and new obligations by name, any others as their kind. */
 const MANY_OF_TEXT: Partial<Record<DeviceTextKey, string>> = { push_task_new: "push_many_tasks", push_obligation_new: "push_many_obligations" }
-const MANY_OF_KIND: Record<Exclude<DeviceKind, "REPORTS">, string> = {
+const MANY_OF_KIND: Record<DeviceKind, string> = {
     ASSIGNED_WORK: "push_many_work",
     DECISIONS: "push_many_decisions",
     RESULTS: "push_many_results",
     ATTENDANCE: "push_many_attendance",
+    REPORTS: "push_many_reports",
     SYSTEM: "push_many_system",
     CLIENT: "push_many_client",
+}
+
+/** The two numbers a company report's notice has (lib/company-report-notice.ts), 0 for one that isn't a number. */
+function countsOf(params: unknown): { waiting: number; late: number } {
+    const of = (name: "waiting" | "late") => {
+        const n = (params as Record<string, { params?: { n?: unknown } } | undefined> | null | undefined)?.[name]?.params?.n
+        return typeof n === "number" ? n : 0
+    }
+    return { waiting: of("waiting"), late: of("late") }
 }
 
 /**
  * What the lock screen says for the notices going together, all of one kind:
  * the one's own text, or how many there are. In the reader's language and
  * digits, with the word in the form its number takes (lib/plural.ts).
+ *
+ * `params` are the one's own details, of which only a report's two numbers
+ * are ever read: nothing else in them may be on a lock screen.
  */
-export function deviceText(messageKeys: readonly string[], t: (key: TranslationKey) => string, language: string): string {
+export function deviceText(messageKeys: readonly string[], t: (key: TranslationKey) => string, language: string, params?: unknown): string {
     const rules = messageKeys.map(deviceRule).filter(rule => rule !== null)
     if (rules.length === 0) return ""
-    const [{ kind, text }] = rules
-    if (rules.length === 1) return t(text)
+    const [{ kind, text, counted }] = rules
     const lang = language === "ar" ? "ar" : "en"
-    const stem = (rules.every(rule => rule.text === text) && MANY_OF_TEXT[text]) || MANY_OF_KIND[kind as Exclude<DeviceKind, "REPORTS">]
+    const num = (n: number) => n.toLocaleString(lang === "ar" ? "ar-EG" : "en-GB")
+    if (rules.length === 1) {
+        if (!counted) return t(text)
+        const { waiting, late } = countsOf(params)
+        return [t(text), waiting && t("push_report_waiting").replace("{n}", num(waiting)), late && t("push_report_late").replace("{n}", num(late))].filter(Boolean).join(" ")
+    }
+    const stem = (rules.every(rule => rule.text === text) && MANY_OF_TEXT[text]) || MANY_OF_KIND[kind]
     const form = new Intl.PluralRules(lang).select(rules.length)
-    return t(`${stem}_${form}` as TranslationKey).replace("{n}", rules.length.toLocaleString(lang === "ar" ? "ar-EG" : "en-GB"))
+    return t(`${stem}_${form}` as TranslationKey).replace("{n}", num(rules.length))
 }
 
 /** About as much of a title as a phone or a Mac shows, on its one line. */

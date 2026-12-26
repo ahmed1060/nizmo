@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [617],
+        en: "A company report that has gone out is said in its reader's bell too, with how many items wait for their decision and how many are overdue, and reaches their devices where deviceNoticesOn is on, as a kind of its own they can turn off. It waits for their quiet hours, so 8 AM by default. A week's report with nothing that needs them has none. No migration and no new permission.",
+        ar: "يظهر صدور تقرير الشركة في جرس التنبيهات أيضًا لمن يستلمه، ومعه عدد البنود بانتظار قراره وعدد الأعمال المتأخرة، ويصل إلى أجهزته حيث يكون deviceNoticesOn مشغَّلًا، كنوع مستقل يمكنه إيقافه. وينتظر انتهاء ساعات الهدوء، أي الساعة ٨ صباحًا افتراضيًا. ولا تنبيه لتقرير أسبوع لا يوجد فيه ما يحتاج إلى إجراء. دون ترحيل أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [630],
         en: "The dashboard's Task requests and Recurring fees numbers opened their pages with no filter on. They now open on /dashboard/requests/task-requests?state=on_me, listed by the same condition the number is counted by, and /dashboard/costs?tab=client-expenses&fees=pending. No migration, and no new permission.",
         ar: "كان رقما طلبات المهام والأتعاب المتكررة في لوحة التحكم يفتحان صفحتيهما دون تصفية. أصبحا يفتحان على /dashboard/requests/task-requests?state=on_me بالشرط نفسه الذي يُحسب به الرقم، و/dashboard/costs?tab=client-expenses&fees=pending. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",

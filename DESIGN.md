@@ -1337,6 +1337,10 @@ These are built once, in the building-blocks PR, and every page uses them
     report" to a screen reader, says one has gone out that they haven't
     opened, and after Week or Month says which. The button opens the one not
     opened yet, and the week's where both or neither are.
+  - Its notice in the bell, and on a lock screen, says which report is ready,
+    then how many wait for a decision and how many are overdue: "The week's
+    report is ready. Waiting for your decision: 22. Overdue: 9." It opens
+    the report.
 - **A list filtered by when** (`components/filters/PeriodSelect.tsx`): one
   select, each choice saying what it's about, "Completed: Last month": any
   time, this month, last month, this year, last year. Two days that a company

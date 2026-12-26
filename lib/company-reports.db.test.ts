@@ -73,8 +73,18 @@ describe.skipIf(!ADMIN_URL)("company reports, in Postgres", () => {
     })
 
     it("puts a report out once for each person, however many runs", async () => {
-        await Promise.all([1, 2, 3].map(() => Reports.putOut("c1", ["a1", "a2"], "WEEKLY", "2026-12-20")))
+        const week = [{ kind: "WEEKLY" as const, periodStart: "2026-12-20" }]
+        const added = await Promise.all([1, 2, 3].flatMap(() => ["a1", "a2"].map(id => Reports.putOut("c1", id, week))))
+        expect(added.flat()).toEqual(["WEEKLY", "WEEKLY"])
         expect((await copies()).map(c => c.userId)).toEqual(["a1", "a2"])
+    })
+
+    it("gives a week's and a month's of the same day to one run of several at once, not one to each", async () => {
+        const { prisma } = await import("@/lib/prisma")
+        const both = [{ kind: "WEEKLY" as const, periodStart: "2026-10-03" }, { kind: "MONTHLY" as const, periodStart: "2026-09-01" }]
+        const added = await Promise.all([1, 2, 3, 4].map(() => prisma.$transaction(tx => Reports.putOut("c2", "b1", both, tx))))
+        expect(added.filter(kinds => kinds.length)).toEqual([["WEEKLY", "MONTHLY"]])
+        await db.query(`DELETE FROM "CompanyReportCopy" WHERE "userId" = 'b1'`)
     })
 
     it("is taken to email by one run only, and again only after it was refused", async () => {
@@ -91,8 +101,8 @@ describe.skipIf(!ADMIN_URL)("company reports, in Postgres", () => {
     })
 
     it("keeps each person's red dot their own, for each kind", async () => {
-        await Reports.putOut("c1", ["a1", "a2"], "WEEKLY", "2026-12-13")
-        await Reports.putOut("c1", ["a1"], "MONTHLY", "2026-11-01")
+        for (const id of ["a1", "a2"]) await Reports.putOut("c1", id, [{ kind: "WEEKLY", periodStart: "2026-12-13" }])
+        await Reports.putOut("c1", "a1", [{ kind: "MONTHLY", periodStart: "2026-11-01" }])
         expect((await Reports.unopened("c1", "a1")).sort()).toEqual(["MONTHLY", "WEEKLY"])
         await Reports.opened("c1", "a1", "WEEKLY")
         expect(await Reports.unopened("c1", "a1")).toEqual(["MONTHLY"])

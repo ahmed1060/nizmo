@@ -21,8 +21,10 @@ const RUNS: readonly Permission[] = ["attendance.manage_terminals", "settings.ed
  * to list and no others (LATER_CHANGES_PLAN.md §7.76). Only what's shown:
  * which notices reach them is decided where each is made.
  */
-export function deviceKindsFor({ superAdmin, can, has }: {
+export function deviceKindsFor({ superAdmin, reports, can, has }: {
     superAdmin: boolean
+    /** Whether the company reports go to them (§7.73). */
+    reports: boolean
     can: (permission: Permission) => boolean
     has: (module: Module) => boolean
 }): Kind[] {
@@ -32,6 +34,7 @@ export function deviceKindsFor({ superAdmin, can, has }: {
         ["DECISIONS", DECIDES.some(can)],
         ["RESULTS", true],
         ["ATTENDANCE", has("ATTENDANCE")],
+        ["REPORTS", reports],
         ["SYSTEM", RUNS.some(can)],
     ]
     return kinds.filter(([, shown]) => shown).map(([kind]) => kind)

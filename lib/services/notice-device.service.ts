@@ -5,6 +5,7 @@ import { DEFAULT_CHOICES, type DeviceChoices } from "@/lib/device-timing"
 import type { DeviceSession } from "@/lib/device-recipient"
 import type { PushOutcome } from "@/lib/push/fcm"
 import { arePushKeys, isPushService, webPushAccount, type WebPushDevice } from "@/lib/push/web"
+import { CompanyReportService } from "./company-report.service"
 import { configuredDeviceSender, type DeviceMessage, type DeviceSender } from "./device-notice.service"
 import { sniffDeviceLabel } from "./trusted-device.service"
 
@@ -47,11 +48,13 @@ export class NoticeDeviceService {
         const owner = deviceOwner(who)
         const offered = await this.offered(who)
         if (!owner || !offered) return { offered: false as const }
-        const [devices, choices] = await Promise.all([
+        const [devices, choices, reports] = await Promise.all([
             prisma.noticeDevice.findMany({ where: owner, orderBy: { lastUsedAt: "desc" }, select: { id: true, label: true, lastUsedAt: true } }),
             this.choices(owner),
+            // One more kind to turn off, for whoever the company reports go to (§7.73).
+            "userId" in owner && CompanyReportService.reads(who as { id?: string; role?: string; companyId?: string | null }),
         ])
-        return { offered: true as const, publicKey: webPushAccount()!.publicKey, devices, choices }
+        return { offered: true as const, publicKey: webPushAccount()!.publicKey, devices, choices, reports }
     }
 
     private static async choices(owner: DeviceOwner): Promise<DeviceChoices> {
