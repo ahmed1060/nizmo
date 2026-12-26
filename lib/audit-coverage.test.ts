@@ -49,6 +49,8 @@ const NO_ENTRY: Record<string, string> = {
     "TerminalAlerts.clear": "Marks a terminal that called again.",
     "app/api/attendance/phone/push-token/route.ts POST": "Where a phone takes its notifications.",
     "PushService.flush": "Forgets a phone's address for notifications that no longer works.",
+    "DeviceNoticeService.flush": "Forgets a browser nobody has opened Nizmo on for 30 days.",
+    "DeviceNoticeService.forget": "Forgets a browser that gave up its notifications, or whose session was ended.",
     // A face check's keys, made and given up by the phone; destroying them is the act of whoever withdrew or purged.
     "FaceKeyService.fetch": "A phone's key, made as it asks for one.",
     "FaceKeyService.acknowledgeDeletion": "A phone saying it deleted what it held.",

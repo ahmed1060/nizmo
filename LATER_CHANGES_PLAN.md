@@ -5926,7 +5926,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Under way, #607 built on 24 December)
+### 7.76 Notifications on people's devices (Under way, #607 merged on 26 December, #609 built)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5969,8 +5969,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 
 | PR | What | Database | Status |
 |---|---|---|---|
-| 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | #607, built (24 December) |
-| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | |
+| 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | Done, #607 (26 December) |
+| 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None |  #609, built (24 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
 | 4 | The same for clients, in the portal | None | |
 
@@ -5985,6 +5985,20 @@ attendance; this uses the same outbox for the rest, on any browser.
   go together.
 - `NoticeDevice` is a browser somebody turned it on in, `NoticeChoice` what a
   person chose, and `Company.deviceNoticesOn` the switch.
+
+**Built, PR 2:**
+
+- `lib/services/device-notice.service.ts` runs after the check-in app's pushes,
+  in the same job, with the same two marks on a notice. A notice nothing took
+  keeps them empty and stays in the bell.
+- `lib/push/web.ts` encrypts and signs each message with Node's own crypto,
+  as the two phone services are reached, so no new dependency.
+- **The keys:** `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in Vercel, one pair
+  made once (`npx web-push generate-vapid-keys`). Changing them later stops
+  every device until it's turned on again.
+- **System health** says whether the keys are there, how many devices there
+  are, and how many notifications went in a day. A run where nothing got
+  through is an error in the audit log.
 
 ## Not here
 
@@ -7520,6 +7534,8 @@ attendance; this uses the same outbox for the rest, on any browser.
   Its PR 1 built (#607): the tables, the company's switch, which notices
   reach a device, their lock screen texts, and when each goes. One migration,
   additions only, which needs the owner's own yes.
+- **2026-12-24:** §7.76's PR 2 built (#609): sending to browsers, and its
+  card on System health. No migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7561,3 +7577,7 @@ attendance; this uses the same outbox for the rest, on any browser.
   migration. §7.75 (#606) is next, with none.
 - **2026-12-26:** §7.75 (#606) merged, on the owner's word, after a clean Codex
   review, so it's done. §7.76's PR 1 (#607) is next, with its migration.
+- **2026-12-26:** §7.76's PR 1 (#607) merged with its migration, on the owner's
+  word, with the two problems Codex found fixed: quiet hours that end inside
+  the hour the clocks skip, and a notice too late to send brought back by a
+  newer one. Its PR 2 (#609) is next, with no migration.

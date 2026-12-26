@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [607, 609],
+        en: "The base of notifications on people's devices: which notices reach a phone or a computer with Nizmo closed, what the lock screen says, and when each goes. System health has a card for it: whether the server has its two keys, how many devices there are, and how many notifications went in a day. Nothing is sent until the keys are added, a company turns its switch on and people turn on their devices, which come next. One migration (two empty tables and the company's switch, off), and no new permission.",
+        ar: "أساس تنبيهات الأجهزة: التنبيهات التي تصل إلى الهاتف أو الكمبيوتر وNizmo مغلق، ونص شاشة القفل، وموعد إرسال كل تنبيه. وفي صفحة صحة النظام بطاقة لها توضح وجود مفتاحي الخادم وعدد الأجهزة وعدد التنبيهات المرسلة في اليوم. ولا يُرسل شيء قبل إضافة المفتاحين وتفعيل الشركة للتنبيهات وتفعيل الأشخاص لأجهزتهم، وهي الخطوة التالية. ترحيل واحد لقاعدة البيانات (جدولان فارغان ومفتاح للشركة متوقف)، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [616],
         en: "Company reports have a monthly one, where companyReportsOn is on: last month's completed tasks and obligations, how much was on time, expenses approved, client records not renewed and the top performers, beside the month before (GET /api/company-reports/month). The same daily job emails it on the month's first work day, as an email of its own where the week's is due too. No migration and no new permission.",
         ar: "أصبح ضمن تقارير الشركة تقرير شهري، حيث يكون companyReportsOn مشغَّلًا: ما اكتمل من مهام والتزامات في الشهر الماضي، ونسبة ما أُنجز في موعده، والمصروفات المعتمدة، وسجلات العملاء التي لم تُجدد، وأعلى أداء، مقارنةً بالشهر السابق (GET /api/company-reports/month). وترسله المهمة اليومية نفسها بالبريد في أول يوم عمل من الشهر، في رسالة مستقلة إذا حلّ معه تقرير الأسبوع. دون ترحيل أو صلاحية جديدة.",

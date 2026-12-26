@@ -32,6 +32,8 @@ type Counted = { total: number; prunable: number; retentionDays: number }
 type HealthMetrics = {
     auditing: Counted
     notifications: Counted
+    /** Notifications to people's browsers: whether the server has its keys, and how it's going. */
+    devices?: { configured: boolean; devices: number; sentLastDay: number }
     storage: { totalFiles: number | null; reachable: boolean }
 }
 type Settings = { maintenanceMode: boolean; maintenanceMessage: string | null }
@@ -282,6 +284,16 @@ export default function SystemHealthPage() {
                     <JobsCard />
                     {/* Every company's attendance agents and terminals (ATTENDANCE_PLAN.md §13.2). */}
                     <TerminalsHealthCard />
+                    {metrics?.devices && (
+                        <Card title={t('health_devices')}>
+                            <p className="ui-card-note">{t(metrics.devices.configured ? 'health_devices_note' : 'health_devices_no_keys')}</p>
+                            <Details items={[
+                                { label: t('health_devices_state'), value: <StatusBadge tone={metrics.devices.configured ? 'good' : 'neutral'}>{t(metrics.devices.configured ? 'health_devices_ready' : 'health_devices_off')}</StatusBadge> },
+                                { label: t('health_devices_count'), value: <span className="ui-num">{num(metrics.devices.devices)}</span> },
+                                { label: t('health_devices_sent'), value: <span className="ui-num">{num(metrics.devices.sentLastDay)}</span> },
+                            ]} />
+                        </Card>
+                    )}
                 </Columns>
             </Section>
 
