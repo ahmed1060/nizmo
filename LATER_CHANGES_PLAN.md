@@ -5799,6 +5799,9 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
 - **Once:** it's written with the report's copy, not with its email, so an
   email tried again brings no second one. A week's and a month's on the same
   day are one, which opens the week's.
+- **With the copies or not at all:** the two are saved together, so one that
+  couldn't be written leaves the report for the next run, and two runs at once
+  never make two of a week's and a month's.
 - **None for a week with nothing that needs them.** The email says so. The
   month's always has one.
 

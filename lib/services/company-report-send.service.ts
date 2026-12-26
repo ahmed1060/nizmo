@@ -73,21 +73,36 @@ async function workOut(kind: ReportKind, reader: Parameters<typeof weekReport>[0
 }
 
 type Email = { copyId: string; write: Written["write"] }
+/** One worked out to go to a reader: new to them, or put out before with its email still to go. */
+type Ready = { due: DueReport; isNew: boolean; report: Written }
 
-/** One reader's copy, put out once, and the email still to go with it, if any. Null where there's neither. */
-async function putOutOne(company: Company, person: Person, { kind, period }: DueReport, now: Date): Promise<{ put: PutOut | null; email: Email | null } | null> {
-    const before = await CompanyReportService.copyOf(company.id, person.id, kind, period.from)
-    const takesEmail = person.companyReportEmails && person.emailVerifiedAt !== null
+const takesEmail = (person: Person) => person.companyReportEmails && person.emailVerifiedAt !== null
+
+/** Works one out for its reader, or null where there's nothing left to do with it, or nothing in it for them. */
+async function readyFor(company: Company, person: Person, due: DueReport, now: Date): Promise<Ready | null> {
+    const before = await CompanyReportService.copyOf(company.id, person.id, due.kind, due.period.from)
     // The second chance is only for an email that hasn't gone.
-    if (before && (before.emailClaimedAt || !takesEmail)) return null
+    if (before && (before.emailClaimedAt || !takesEmail(person))) return null
 
     const { role, grants } = await RoleService.forToken(person.id)
-    const report = await workOut(kind, { id: person.id, role: role ?? person.role, companyId: company.id, grants, featureAccess: company.featureAccess }, now)
-    if (!report) return null
+    const report = await workOut(due.kind, { id: person.id, role: role ?? person.role, companyId: company.id, grants, featureAccess: company.featureAccess }, now)
+    return report && { due, isNew: !before, report }
+}
 
-    const isNew = !before && await CompanyReportService.putOut(company.id, [person.id], kind, period.from) > 0
-    const copy = before ?? await CompanyReportService.copyOf(company.id, person.id, kind, period.from)
-    return { put: isNew ? { kind, ...report.counted } : null, email: takesEmail && copy ? { copyId: copy.id, write: report.write } : null }
+/**
+ * Puts the new ones out to their reader with the one notice about them, all
+ * or none of it: where the notice can't be written neither are the copies,
+ * so the next run does both. Says how many were put out.
+ */
+async function putOut(company: Company, person: Person, ready: readonly Ready[]): Promise<number> {
+    const isNew = ready.filter(r => r.isNew)
+    if (!isNew.length) return 0
+    return prisma.$transaction(async tx => {
+        const kinds = await CompanyReportService.putOut(company.id, person.id, isNew.map(({ due }) => ({ kind: due.kind, periodStart: due.period.from })), tx)
+        const notice = reportNotice(isNew.filter(({ due }) => kinds.includes(due.kind)).map(({ due, report }) => ({ kind: due.kind, ...report.counted })))
+        if (notice) await NotificationService.notify(person.id, REPORT_NOTICE, notice.text, notice.relatedId, tx)
+        return kinds.length
+    })
 }
 
 /** Sends a copy's email, once. Says whether it went, and throws where it didn't. */
@@ -150,27 +165,30 @@ export async function sendCompanyReports(origin: string, budgetMs = 45_000, now 
             const company: Company = { ...names, featureAccess: serializeAccess(resolveBundles(pack)) }
             const people = await readersOf(company.id)
             for (const person of people) {
-                const out: PutOut[] = []
-                const emails: Email[] = []
+                const ready: Ready[] = []
                 for (const report of due) {
                     try {
                         if (Date.now() >= sendBy) throw new Error("Out of time")
-                        const { put, email } = await putOutOne(company, person, report, now) ?? {}
-                        if (put) out.push(put)
-                        if (email) emails.push(email)
+                        const one = await readyFor(company, person, report, now)
+                        if (one) ready.push(one)
                     } catch (error) {
-                        couldNot(`user ${person.id}'s ${report.kind} couldn't be put out`, error)
+                        couldNot(`user ${person.id}'s ${report.kind} couldn't be worked out`, error)
                     }
                 }
-                sent.reports += out.length
                 // Before the emails, so a mail server that's slow or down doesn't hold it.
-                const notice = reportNotice(out)
-                if (notice) await NotificationService.notify(person.id, REPORT_NOTICE, notice.text, notice.relatedId).catch(error => couldNot(`user ${person.id}'s notice wasn't written`, error))
-                for (const email of emails) {
+                try {
+                    sent.reports += await putOut(company, person, ready)
+                } catch (error) {
+                    couldNot(`user ${person.id}'s couldn't be put out`, error)
+                }
+                if (!takesEmail(person)) continue
+                for (const { due: { kind, period }, report } of ready) {
                     try {
-                        if (await sendOne(company, person, email, { origin, brand, sendBy })) sent.emails++
+                        // None where it couldn't be put out: its email waits with it.
+                        const copy = await CompanyReportService.copyOf(company.id, person.id, kind, period.from)
+                        if (copy && await sendOne(company, person, { copyId: copy.id, write: report.write }, { origin, brand, sendBy })) sent.emails++
                     } catch (error) {
-                        couldNot(`user ${person.id}'s email didn't go`, error)
+                        couldNot(`user ${person.id}'s ${kind} email didn't go`, error)
                     }
                 }
             }

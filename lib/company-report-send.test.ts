@@ -45,6 +45,11 @@ vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findMany: async ({ where }: any) => { state.where = where; return state.companies } },
         user: { findMany: async ({ where }: any) => where.id.in.map((id: string) => state.people[id]) },
+        // All or none, as the database has it: what one that throws put out is gone.
+        $transaction: async (work: (tx: unknown) => Promise<unknown>) => {
+            const added: string[] = []
+            try { return await work({ added }) } catch (error) { for (const id of added) state.copies.delete(id); throw error }
+        },
     },
 }))
 vi.mock("@/lib/email", () => ({ sendOfficeEmail: async (message: any) => { state.sent.push(message); return state.send(message) } }))
@@ -53,7 +58,7 @@ vi.mock("@/lib/services/system-settings.service", () => ({ SystemSettingsService
 vi.mock("@/lib/services/role.service", () => ({ RoleService: { forToken: async () => ({ roleId: "r1", roleVersion: 1, grants: "the role's" }) } }))
 vi.mock("@/lib/services/company-report-week.service", () => ({ weekReport: async (actor: unknown) => { state.actors.push(actor); if (state.report instanceof Error) throw state.report; return state.report } }))
 vi.mock("@/lib/services/company-report-month.service", () => ({ monthReport: async () => state.month }))
-vi.mock("@/lib/services/notification.service", () => ({ NotificationService: { notify: async (...args: unknown[]) => { if (state.noticeFails) throw new Error("no"); state.notices.push(args) } } }))
+vi.mock("@/lib/services/notification.service", () => ({ NotificationService: { notify: async (...args: unknown[]) => { const tx = args.pop(); if (state.noticeFails || !tx) throw new Error("no"); state.notices.push(args) } } }))
 vi.mock("@/lib/services/company-report.service", () => {
     const key = (...parts: string[]) => parts.join("/")
     return {
@@ -62,10 +67,14 @@ vi.mock("@/lib/services/company-report.service", () => {
             readers: async (id: string) => state.readers[id] ?? [],
             reads: async (u: { id: string; companyId: string }) => (state.readers[u.companyId] ?? []).includes(u.id),
             copyOf: async (c: string, u: string, kind: string, from: string) => state.copies.get(key(c, u, kind, from)) ?? null,
-            putOut: async (c: string, us: string[], kind: string, from: string) => {
-                const isNew = us.filter(u => !state.copies.has(key(c, u, kind, from)))
-                for (const u of isNew) state.copies.set(key(c, u, kind, from), { id: key(c, u, kind, from), emailClaimedAt: null, emailedAt: null })
-                return isNew.length
+            putOut: async (c: string, u: string, reports: { kind: string; periodStart: string }[], tx: { added: string[] }) => {
+                const isNew = reports.filter(r => !state.copies.has(key(c, u, r.kind, r.periodStart)))
+                for (const { kind, periodStart } of isNew) {
+                    const id = key(c, u, kind, periodStart)
+                    state.copies.set(id, { id, emailClaimedAt: null, emailedAt: null })
+                    tx.added.push(id)
+                }
+                return isNew.map(r => r.kind)
             },
             claimEmail: async (id: string) => { const copy = state.copies.get(id); if (copy.emailClaimedAt) return false; copy.emailClaimedAt = new Date(); return true },
             emailSettled: async (id: string, sent: boolean) => { Object.assign(state.copies.get(id), sent ? { emailedAt: new Date() } : { emailClaimedAt: null }) },
@@ -292,11 +301,35 @@ describe("the notice about it", () => {
         expect(["week", "month", "//evil.example"].map(to)).toEqual(["/dashboard?report=week", "/dashboard?report=month", null])
     })
 
-    it("that couldn't be written doesn't stop the email", async () => {
+    it("is one for both where two runs meet, not one from each", async () => {
+        state.report = BUSY
+        state.due = { c1: [WEEKLY, MONTHLY] }
+        await Promise.all([run(), run(), run()])
+        expect(state.notices.map(([, , text]) => (text as { key: string }).key)).toEqual(["notice_report_both"])
+        expect(state.sent).toHaveLength(2)
+    })
+
+    it("that couldn't be written leaves its report for the next run, which does both, and stops no one else's", async () => {
         state.report = BUSY
         state.noticeFails = true
+        await expect(run()).rejects.toThrow("Company reports: 1 didn't go, 0 emailed")
+        expect(state.copies.size).toBe(0)
+        state.noticeFails = false
+        expect(await run()).toEqual({ reports: 1, emails: 1 })
+        expect(state.notices).toHaveLength(1)
+    })
+
+    it("that couldn't be written doesn't hold the email of one put out before", async () => {
+        state.report = BUSY
+        state.send = async () => { throw Object.assign(new Error("refused"), { responseCode: 550 }) }
+        await expect(run()).rejects.toThrow()
+        state.send = async () => "SENT"
+        state.sent = []
+        state.due = { c1: [WEEKLY, MONTHLY] }
+        state.noticeFails = true
         await expect(run()).rejects.toThrow("Company reports: 1 didn't go, 1 emailed")
-        expect(state.sent).toHaveLength(1)
+        expect([...state.copies.keys()]).toEqual(["c1/o1/WEEKLY/2026-12-20"])
+        expect(copy("c1", "o1")!.emailedAt).not.toBeNull()
     })
 })
 
