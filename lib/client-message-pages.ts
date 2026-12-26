@@ -36,6 +36,8 @@ export const notMatchedApi = (companyId: string | null) => `/api/tax-server-clie
 export const notMatchedHref = (companyId: string | null) => `/dashboard/clients/not-matched${named(companyId)}`
 /** Where clients' claims come from, on the same tab. */
 export const taxSourceApi = (companyId: string | null) => `/api/company-messages/tax-source${named(companyId)}`
+/** What reaches clients from the Tax Authority by itself, on the Notifications tab. */
+export const taxNoticeSettingsApi = (companyId: string | null) => `/api/company-messages/tax-notices${named(companyId)}`
 export const taxEmailsApi = (companyId: string | null) => `/api/company-messages/emails${named(companyId)}`
 
 /** A message's editor: on the company's own settings, or the Super Admin's for the company. */

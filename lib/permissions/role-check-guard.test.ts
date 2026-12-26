@@ -150,6 +150,9 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     // Only an employee has a team leader
     ["lib/profile-access.ts", "ownTeamLeader: own && person.role === 'EMPLOYEE',", THE_PERSON],
     ["lib/profile-access.ts", "teamLeader: can('employees.assign_team') && !own && person.role === 'EMPLOYEE',", THE_PERSON],
+    // What reaches clients from the Tax Authority: its owner's to choose, or the Admins' while there's none (TAX_SERVER_PLAN.md §5)
+    ["lib/tax-notice-settings.ts", 'if (actor.role !== "ADMIN" || !actor.id) return false', ADMIN_ROLE],
+    ["lib/company-settings-access.ts", 'const admin = actor.role === "ADMIN" && actor.companyId === company.id', ADMIN_ROLE],
     // One's own name is asked for, not changed, on an employee's or a team leader's footing (PR 193)
     ["lib/profile-access.ts", "return own && (role === 'EMPLOYEE' || role === 'TEAM_LEADER')", THE_PERSON],
 ]

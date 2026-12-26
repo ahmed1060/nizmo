@@ -33,6 +33,12 @@ export type CompanySettingsTab = {
      * is on for the company: without it, there's nothing on the tab to do.
      */
     permissions?: readonly { permission: Permission; where?: "taxServerSetupByCompany" }[]
+    /**
+     * Opens to the company's Admins, whatever the switch and ticks say, where
+     * the tab exists for it: the Notifications tab, whose choices are the
+     * owner's, or theirs while there's none (TAX_SERVER_PLAN.md §5).
+     */
+    admins?: true
 }
 
 export const COMPANY_SETTINGS_TABS = [
@@ -88,6 +94,9 @@ export const COMPANY_SETTINGS_TABS = [
         // does (TAX_SERVER_PLAN.md).
         fields: ["taxServerSetupByCompany"], superAdminOnly: ["taxServerSetupByCompany"],
     },
+    // What reaches clients from the Tax Authority by itself. Saved through
+    // /api/company-messages/tax-notices, which asks who may change it.
+    { key: "notifications", labelKey: "notifications", adminEligible: false, module: "TAX_POSITION", admins: true, fields: [] },
     { key: "modules", labelKey: "settings_tab_modules", adminEligible: false, fields: [] },
     // Which of these the company's own people see: the Super Admin's switch.
     { key: "access", labelKey: "settings_tab_access", adminEligible: false, fields: [] },

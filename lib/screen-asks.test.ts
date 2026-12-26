@@ -59,6 +59,8 @@ type Ask =
     | ({ needs: Permission[] } & Where)
     | ({ when: Permission[]; gates: Gate[]; answers?: Permission[] } & Where)
     | ({ superAdmin: Gate[] } & Where)
+    /** For a company's Admins and no permission, as what its owner alone may choose (TAX_SERVER_PLAN.md §5). */
+    | ({ admins: Gate[] } & Where)
     | ({ notHere: Gate[] } & Where)
     | "anyone"
 
@@ -167,6 +169,8 @@ const SUPER_ADMINS_TAB = notHere("if (superAdmin || refused) return <AccessDenie
 const edits = (...extra: Gate[]): Ask => ({ when: ["settings.edit"], routeChecks: SETTINGS_ACCESS, gates: [...EDITS_ATTENDANCE, ...extra] })
 const reads: Ask = { when: ["settings.view"], routeChecks: SETTINGS_ACCESS, gates: ATTENDANCE_TAB }
 const terminals: Ask = { when: ["attendance.manage_terminals"], routeChecks: TERMINALS, gates: MANAGES_TERMINALS }
+// The Notifications tab: the company's Admins see it, and its owner, or they while there's none, change it.
+const noticeSettings: Ask = { admins: ["{tab === 'notifications' && <TaxNoticeSettingsCard", { in: SETTINGS_ACCESS, code: 'const admin = actor.role === "ADMIN" && actor.companyId === company.id' }, { in: SETTINGS_ACCESS, code: "(admin && t.admins === true)" }], routeChecks: "app/api/company-messages/tax-notices/route.ts" }
 const TAX_SERVER = "lib/tax-server/access.ts"
 const taxServer: Ask = { when: ["tax.manage_server"], routeChecks: TAX_SERVER, gates: [{ in: TAX_SERVER, code: 'return company.taxServerSetupByCompany === true && can(actor, "tax.manage_server", { companyId: company.id })' }, "{showServer && <TaxServerCard"] }
 const portal: Ask = { when: ["client_messages.manage"], gates: CLIENT_PORTAL_TAB }
@@ -573,6 +577,8 @@ const SCREENS: Record<string, Screen> = {
             "PUT /api/company-messages/emails": portal,
             "GET /api/company-messages/tax-source": portal,
             "PUT /api/company-messages/tax-source": portal,
+            "GET /api/company-messages/tax-notices": noticeSettings,
+            "PUT /api/company-messages/tax-notices": noticeSettings,
             "GET /api/company-messages/security": portal,
             "PUT /api/company-messages/security": portal,
             // The office's tax server, for whoever sets it up where the company sets its own up.
@@ -949,6 +955,7 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/charges/[x]/uncollect": when("charges.collect", ...CHARGE_UNCOLLECT),
             "GET /api/tax-claims": when("tax.view", "const seesTax = features.has('TAX_POSITION') && can('tax.view')", "{seesTax && <TaxPosition"),
             "GET /api/tax-notices": when("tax.view", "const seesTax = features.has('TAX_POSITION') && can('tax.view')", "{seesTax && <TaxPosition"),
+            "PATCH /api/tax-notices/[x]": when("tax.manage", "const mayChange = can('tax.manage')", "if (!mayChange || (archived && !n.visible)) return null"),
             "POST /api/client-accounts": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "DELETE /api/client-accounts/[x]": when("client_accounts.remove", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY),
             "DELETE /api/client-accounts/[x]/mfa": when("client_accounts.invite", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople", PEOPLE_MAY, "if (!archived && may.invite && person.state === 'active' && person.mfaEnabled)"),
@@ -1399,8 +1406,8 @@ const SUPER_ADMIN_WORD = /super_?admin/i
 function gateProblems(asks: Record<string, Ask>, text: string): string[] {
     const out: string[] = []
     for (const [call, ask] of Object.entries(asks)) {
-        if (typeof ask !== "object" || !("gates" in ask || "superAdmin" in ask || "notHere" in ask)) continue
-        const gates = "gates" in ask ? ask.gates : "superAdmin" in ask ? ask.superAdmin : ask.notHere
+        if (typeof ask !== "object" || !("gates" in ask || "superAdmin" in ask || "admins" in ask || "notHere" in ask)) continue
+        const gates = "gates" in ask ? ask.gates : "superAdmin" in ask ? ask.superAdmin : "admins" in ask ? ask.admins : ask.notHere
         if (!gates.length) out.push(`${call}: no gate`)
         for (const gate of gates) {
             const where = typeof gate === "string" ? text : readFileSync(join(ROOT, gate.in), "utf8")
@@ -1409,6 +1416,7 @@ function gateProblems(asks: Record<string, Ask>, text: string): string[] {
         const codes = gates.map(gateCode).join("\n")
         if ("gates" in ask) for (const p of ask.when) { if (!quoted(codes, p)) out.push(`${call}: no gate naming ${p}`) }
         else if ("superAdmin" in ask && !SUPER_ADMIN_WORD.test(codes)) out.push(`${call}: no gate naming the Super Admin`)
+        else if ("admins" in ask && !quoted(codes, "ADMIN")) out.push(`${call}: no gate naming the Admins`)
     }
     return out
 }
@@ -1549,6 +1557,7 @@ describe.each(Object.entries(SCREENS))("the %s screen", (screen, { opens, asks }
             }
             const answers = [...handlers, ...(typeof ask === "object" && "routeChecks" in ask && ask.routeChecks ? [ask.routeChecks].flat().map(f => readFileSync(join(ROOT, f), "utf8")) : [])].join("\n")
             if (typeof ask === "object" && "superAdmin" in ask) expect(SUPER_ADMIN_WORD.test(answers), call).toBe(true)
+            if (typeof ask === "object" && "admins" in ask) expect(quoted(answers, "ADMIN"), call).toBe(true)
             if (typeof ask === "object" && ("needs" in ask || "when" in ask)) {
                 for (const p of "needs" in ask ? ask.needs : ask.answers ?? ask.when) expect(quoted(answers, p), `${call}: ${p}`).toBe(true)
             }

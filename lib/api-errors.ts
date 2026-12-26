@@ -200,6 +200,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     TAX_FROM_BOOKMARK: { status: 409, message: "This company's tax claims come from uploaded files, so nothing the office server sends is taken." },
     TAX_DAY_AHEAD: { status: 400, message: "These figures are from a day that hasn't come. Check the computer's date and time." },
     TAX_NUMBER_NOT_SENT: { status: 404, message: "The office server hasn't sent this tax number." },
+    TAX_NOTICE_NOT_FOUND: { status: 404, message: "This is no longer in the client's list." },
+    TAX_NOTICE_SETTINGS_OWNERS: { status: 403, message: "The company's owner changes these choices." },
     CLIENT_HAS_TAX_NUMBER: { status: 409, message: "This client has another tax number. Change it on the client first." },
     TAX_CLAIMS_CHANGED: { status: 409, message: "This client's claims changed since the file was checked. Check the file again." },
     // The file's company is neither the client's name nor the one its last file named.

@@ -318,6 +318,11 @@ model Company {
   /// Where every client's tax claims come from: a file staff upload, or what
   /// the office's tax server sends (TAX_SERVER_PLAN.md). One at a time.
   taxClaimsSource      TaxClaimsSource           @default(BOOKMARK)
+  /// Whether a new letter, alert or bell notification from the Tax Authority
+  /// shows to the client's people by itself, or waits for staff to show it.
+  taxLettersAutomatic  Boolean                   @default(true)
+  taxAlertsAutomatic   Boolean                   @default(true)
+  taxBellAutomatic     Boolean                   @default(true)
   /// Cost names only from the saved list (CLIENTS_PLAN.md §6.9): while on, a
   /// cost added to a task is named from the company's saved cost names, so a
   /// client statement by cost name adds it up under the same name. Off until

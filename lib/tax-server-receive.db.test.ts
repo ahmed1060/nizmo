@@ -89,7 +89,8 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
     beforeEach(async () => {
         mail.sent.length = 0
         await db.query(`DELETE FROM "Client"; DELETE FROM "TaxServerClient"; DELETE FROM "TaxServer"; DELETE FROM "Notification"; DELETE FROM "RateLimit"; DELETE FROM "AuditLog";
-            UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER', "taxServerSetupByCompany" = false, "taxUpdateEmails" = false;
+            UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER', "taxServerSetupByCompany" = false, "taxUpdateEmails" = false, "taxLettersAutomatic" = true, "taxAlertsAutomatic" = true, "taxBellAutomatic" = true;
+            DELETE FROM "OwnerPeriod";
             INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locationName", "taxNumber", "taxNumberKey", "archivedAt", "updatedAt") VALUES
              ('k1', 'c1', 'Delta', 'Omar', '0100', 'Cairo', '00100-200-300', '100200300', NULL, now()),
              ('k2', 'c1', 'Nile', 'Omar', '0100', 'Cairo', NULL, NULL, NULL, now()),
@@ -215,8 +216,8 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             await run("r3", { letters: all(letter("1"), letter("2")) })
             await run("r3", { letters: all(letter("1"), letter("2")) })
             expect(await count(`SELECT count(*) FROM "Notification" WHERE type = 'TAX_FROM_RUN'`)).toBe(2)
-            // Nobody but staff sees any of it.
-            expect(await count(`SELECT count(*) FROM "TaxNotice" WHERE "visibleAt" IS NOT NULL`)).toBe(0)
+            // The client's people see the letter that came after the first list, and nothing of that list.
+            expect((await db.query(`SELECT number FROM "TaxNotice" WHERE "visibleAt" IS NOT NULL`)).rows).toEqual([{ number: "2" }])
         })
 
         it("don't stop each other: one refused or not read leaves its own as it was, and says from when", async () => {
@@ -289,6 +290,146 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect([await shows("k1"), await shows("k2")]).toEqual([true, false])
             await db.query(`UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER'`)
             expect([await shows("k2"), await shows("k3")]).toEqual([true, false])
+        })
+    })
+
+    describe("what the client's people see", () => {
+        const letter = (number: string) => ({ number, title: `Letter ${number}`, date: "2026-12-20", fileReady: false })
+        const alert = (number: string) => ({ number, type: "Return due", importance: null, text: "Due soon", date: null })
+        const run = (runId: string, sections: Record<string, unknown>) => post("clients", { ...one({ runId }), sections })
+        const all = (...items: unknown[]) => ({ ok: true, items })
+        const superAdmin = { id: "s1", role: "SUPER_ADMIN" } as any
+        const viewer = { id: "p1", clientId: "k1", companyId: "c1" }
+        const seen = async (as = viewer, kind: any = null) => (await notices.portalTaxNotices(as, kind, { page: 1, limit: 10, skip: 0 }))
+        const titles = async () => (await seen())!.notices.map(n => n.title)
+        const portalTold = async () => (await db.query(`SELECT message, "relatedId", "clientAccountId" AS person FROM "Notification" WHERE type = 'CLIENT_TAX_NOTICE' ORDER BY "createdAt", message`)).rows
+        const idOf = async (number: string) => (await db.query(`SELECT id FROM "TaxNotice" WHERE number = $1`, [number])).rows[0].id as string
+        const staffShow = async () => { await choices.setTaxNoticeSettings(superAdmin, "c1", { LETTERS: false, ALERTS: false, BELL: false }) }
+        let choices: typeof import("@/lib/services/tax-notice-settings.service")
+
+        beforeAll(async () => { choices = await import("@/lib/services/tax-notice-settings.service") })
+        beforeEach(async () => {
+            await db.query(`INSERT INTO "ClientAccount"(id, "clientId", "companyId", email, name, password, "activatedAt", "updatedAt") VALUES
+                ('p1', 'k1', 'c1', 'p1@x.co', 'Hany', 'p', now(), now()), ('p2', 'k2', 'c1', 'p2@x.co', 'Hoda', 'p', now(), now()), ('p9', 'k9', 'c2', 'p9@x.co', 'Nour', 'p', now(), now())`)
+        })
+
+        it("is what comes after the first list, told once a run: the one line by name, or how many of each", async () => {
+            await run("r1", { letters: all(letter("1")), alerts: all(alert("9")) })
+            expect(await seen()).toMatchObject({ notices: [], total: 0, updatedOn: today() })
+            expect(await notices.clientHasNotices(viewer)).toBe(false)
+            expect(await portalTold()).toEqual([])
+            await run("r2", { letters: all(letter("1"), letter("2")) })
+            // The same run again, as when its answer was lost.
+            await run("r2", { letters: all(letter("1"), letter("2")) })
+            expect(await portalTold()).toEqual([{ message: "A new official letter from the Tax Authority\nLetter 2", relatedId: await idOf("2"), person: "p1" }])
+            await run("r3", { letters: all(letter("3"), letter("4")), alerts: all(alert("10")) })
+            expect((await portalTold())[1]).toEqual({ message: "From the Tax Authority: 2 new letters and 1 new alert.", relatedId: null, person: "p1" })
+            expect((await titles()).sort()).toEqual(["Letter 2", "Letter 3", "Letter 4", "Return due"])
+            expect(await notices.clientHasNotices(viewer)).toBe(true)
+        })
+
+        it("never says whether a letter's file is on the server, nor an alert's own number, and is new for 3 days", async () => {
+            await run("r1", { letters: all(), alerts: all() })
+            await run("r2", { letters: all(letter("2")), alerts: all(alert("made-up")) })
+            const { notices: lines } = (await seen())!
+            expect(lines.map(n => [n.kind, n.number, n.isNew])).toEqual([["LETTERS", "2", true], ["ALERTS", null, true]])
+            expect(Object.keys(lines[0]).sort()).toEqual(["day", "id", "isNew", "kind", "number", "text", "title"])
+            await db.query(`UPDATE "TaxNotice" SET "visibleAt" = now() - interval '3 days'`)
+            expect((await seen())!.notices.map(n => n.isNew)).toEqual([false, false])
+            expect((await seen(viewer, "ALERTS"))!.total).toBe(1)
+        })
+
+        it("is no other client's, nor another company's, and nothing without the portal", async () => {
+            await run("r1", { letters: all() })
+            await run("r2", { letters: all(letter("2")) })
+            expect(await seen({ id: "p2", clientId: "k2", companyId: "c1" })).toMatchObject({ total: 0 })
+            expect(await seen({ id: "p9", clientId: "k9", companyId: "c2" })).toMatchObject({ total: 0 })
+            // An account that isn't this client's.
+            expect(await seen({ id: "p2", clientId: "k1", companyId: "c1" })).toBeNull()
+            await db.query(`UPDATE "Package" SET "hasClientPortal" = false`)
+            try {
+                expect(await seen()).toBeNull()
+            } finally {
+                await db.query(`UPDATE "Package" SET "hasClientPortal" = true`)
+            }
+        })
+
+        it("waits for staff where the company chose so, kind by kind, and a change moves no line already there", async () => {
+            await run("r1", { letters: all(), alerts: all() })
+            await choices.setTaxNoticeSettings(superAdmin, "c1", { LETTERS: false, ALERTS: true, BELL: true })
+            await run("r2", { letters: all(letter("2")), alerts: all(alert("10")) })
+            expect(await titles()).toEqual(["Return due"])
+            expect((await portalTold()).map(n => n.message)).toEqual(["A new alert from the Tax Authority\nReturn due"])
+            await choices.setTaxNoticeSettings(superAdmin, "c1", { LETTERS: true, ALERTS: false, BELL: true })
+            expect(await titles()).toEqual(["Return due"])
+            await run("r3", { letters: all(letter("2"), letter("3")), alerts: all(alert("10"), alert("11")) })
+            expect((await titles()).sort()).toEqual(["Letter 3", "Return due"])
+        })
+
+        it("shows and hides by staff's hand, telling them once, and what told them of a hidden line goes too", async () => {
+            await run("r1", { letters: all(letter("1"), letter("2")) })
+            const [first, second] = [await idOf("1"), await idOf("2")]
+            // Pressed twice at once.
+            await Promise.all([notices.setNoticeVisible(admin, first, true), notices.setNoticeVisible(admin, first, true)])
+            await notices.setNoticeVisible(admin, second, true)
+            expect(await titles()).toHaveLength(2)
+            expect((await portalTold()).map(n => n.relatedId).sort()).toEqual([first, second].sort())
+            expect((await notices.taxNoticesOf(admin, "k1", null, { page: 1, limit: 5, skip: 0 })).notices.map(n => n.visible)).toEqual([true, true])
+            await notices.setNoticeVisible(admin, first, false)
+            await notices.setNoticeVisible(admin, first, false)
+            expect(await titles()).toEqual(["Letter 2"])
+            expect((await portalTold()).map(n => n.relatedId)).toEqual([second])
+            const { rows } = await db.query(`SELECT action, "userId", details FROM "AuditLog" WHERE action IN ('SHOW_TAX_NOTICE', 'HIDE_TAX_NOTICE') ORDER BY "createdAt"`)
+            expect(rows.map(r => [r.action, r.userId])).toEqual([["SHOW_TAX_NOTICE", "a1"], ["SHOW_TAX_NOTICE", "a1"], ["HIDE_TAX_NOTICE", "a1"]])
+        })
+
+        it("leaves no notification behind once nothing shows, one that only counted included", async () => {
+            await run("r1", { letters: all() })
+            await run("r2", { letters: all(letter("1"), letter("2")) })
+            expect(await portalTold()).toHaveLength(1)
+            await notices.setNoticeVisible(admin, await idOf("1"), false)
+            expect(await portalTold()).toHaveLength(1)
+            await notices.setNoticeVisible(admin, await idOf("2"), false)
+            expect(await portalTold()).toEqual([])
+            // And with the tax number they came for.
+            await run("r3", { letters: all(letter("3")) })
+            expect(await portalTold()).toHaveLength(1)
+            await clients.update({ id: "k1", taxNumber: "100200301" } as any, { user: admin } as any)
+            expect(await portalTold()).toEqual([])
+            expect(await notices.clientHasNotices(viewer)).toBe(false)
+        })
+
+        it("is changed only by whoever may update tax positions there, and an archived client's is only hidden", async () => {
+            await run("r1", { letters: all(letter("1"), letter("2")) })
+            const id = await idOf("1")
+            await expect(notices.setNoticeVisible(employee, id, true)).rejects.toThrow("TAX_MANAGE_REQUIRED")
+            await expect(notices.setNoticeVisible(withGrants({ id: "b1", role: "ADMIN", companyId: "c2", name: "Badr Two" }) as any, id, true)).rejects.toThrow("TAX_NOTICE_NOT_FOUND")
+            await expect(notices.setNoticeVisible(admin, "gone", true)).rejects.toThrow("TAX_NOTICE_NOT_FOUND")
+            await notices.setNoticeVisible(superAdmin, id, true)
+            await db.query(`UPDATE "Client" SET "archivedAt" = now() WHERE id = 'k1'`)
+            await expect(notices.setNoticeVisible(admin, await idOf("2"), true)).rejects.toThrow("CLIENT_ARCHIVED")
+            await notices.setNoticeVisible(admin, id, false)
+            expect(await count(`SELECT count(*) FROM "TaxNotice" WHERE "visibleAt" IS NOT NULL`)).toBe(0)
+        })
+
+        it("is chosen by the owner, or the Admins while there's none, and logged once when it changes", async () => {
+            const picked = { LETTERS: false, ALERTS: true, BELL: true }
+            expect(await choices.taxNoticeSettings(admin, "c1")).toEqual({ automatic: { LETTERS: true, ALERTS: true, BELL: true }, mayChange: true, owners: [] })
+            expect(await choices.setTaxNoticeSettings(admin, "c1", picked)).toMatchObject({ automatic: picked })
+            await choices.setTaxNoticeSettings(admin, "c1", picked)
+            const { rows } = await db.query(`SELECT "userId", details FROM "AuditLog" WHERE action = 'UPDATE_COMPANY'`)
+            expect(rows).toEqual([{ userId: "a1", details: { taxLettersAutomatic: { old: true, new: false } } }])
+            await db.query(`INSERT INTO "OwnerPeriod"(id, "userId", "startsAt") VALUES ('o2', 'a2', now())`)
+            expect(await choices.taxNoticeSettings(admin, "c1")).toEqual({ automatic: picked, mayChange: false, owners: [{ name: "Basma One", nameAr: null }] })
+            await expect(choices.setTaxNoticeSettings(admin, "c1", { ...picked, BELL: false })).rejects.toThrow("TAX_NOTICE_SETTINGS_OWNERS")
+            const owner = withGrants({ id: "a2", role: "ADMIN", companyId: "c1", name: "Basma One" }) as any
+            expect(await choices.setTaxNoticeSettings(owner, "c1", { ...picked, BELL: false })).toMatchObject({ mayChange: true, automatic: { BELL: false } })
+            await staffShow()
+            // An owner no more: the Admins' again.
+            await db.query(`UPDATE "OwnerPeriod" SET "endsAt" = now()`)
+            expect(await choices.taxNoticeSettings(admin, "c1")).toMatchObject({ mayChange: true, owners: [], automatic: { ALERTS: false } })
+            // No other company's.
+            expect(await choices.taxNoticeSettings(superAdmin, "c2")).toMatchObject({ automatic: { LETTERS: true, ALERTS: true, BELL: true } })
         })
     })
 

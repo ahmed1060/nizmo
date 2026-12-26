@@ -73,7 +73,7 @@ describe("where the proxy sends a signed-in browser", () => {
     it("lets a staff preview reach the read-only portal pages and keeps account pages client-only", async () => {
         const { proxyRedirect } = await import("./client-session")
         const token = { sub: PERSON.id, role: PERSON.role, clientPortalPreview: { auditId: "start", clientId: "client-1", companyId: "c1", startedAt: Date.now() } }
-        for (const path of ["/portal", "/portal/statement", "/portal/documents", "/portal/statements", "/portal/statements/one"]) expect(proxyRedirect(token, path)).toBeNull()
+        for (const path of ["/portal", "/portal/statement", "/portal/tax-authority", "/portal/documents", "/portal/statements", "/portal/statements/one"]) expect(proxyRedirect(token, path)).toBeNull()
         for (const path of ["/portal/password", "/portal/notification-preferences", "/portal/security"]) expect(proxyRedirect(token, path)).toBe("/dashboard")
     })
 

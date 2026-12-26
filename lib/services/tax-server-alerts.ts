@@ -51,6 +51,12 @@ const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
 
 const NEW_WORD = { LETTERS: "new_letters", ALERTS: "new_alerts", BELL: "new_bell" } as const satisfies Record<NoticeKind, string>
 
+/** How many are new of each kind, in one phrase: "2 new letters and 1 new alert". Null for none. */
+export function newOfEach(news: Partial<Record<NoticeKind, number>>): NoticeParam | null {
+    const [a, b, c] = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
+    return c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a ?? null
+}
+
 const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
 
 export class TaxServerAlerts {
@@ -152,12 +158,10 @@ export class TaxServerAlerts {
      * see tax positions, or else to whoever may update them.
      */
     static async fromRun(tx: Tx, client: { id: string; name: string; companyId: string }, news: Partial<Record<NoticeKind, number>>, badClaim: { claim?: string } | null) {
-        const parts = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
-        if (!parts.length && !badClaim) return
+        const what = newOfEach(news)
+        if (!what && !badClaim) return
         const claim: NoticeParam = badClaim?.claim ? { key: "notice_tax_claim", params: { number: badClaim.claim } } : { key: "notice_tax_claim_no_number" }
-        const [a, b, c] = parts
-        const what: NoticeParam = c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a
-        const text: NoticeText = parts.length
+        const text: NoticeText = what
             ? badClaim
                 ? { key: "notice_tax_from_run_claim", params: { client: client.name, what, claim } }
                 : { key: "notice_tax_from_run", params: { client: client.name, what } }

@@ -11,6 +11,7 @@ import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeParam } 
 import type { TranslationKey } from "@/lib/translations"
 import { noticeTarget } from "@/lib/notice-target"
 import { isDocumentNotice } from "@/lib/portal-document"
+import { CLIENT_TAX_NOTICE } from "@/lib/tax-notices"
 import { noticeAge, noticeExactTime } from "@/lib/notice-age"
 import { noticeIcon } from "@/lib/notice-icon"
 import { useNow } from "@/lib/useNow"
@@ -96,8 +97,9 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
                 <ul className="ui-notices-list" aria-labelledby={headingId}>
                     {notices.map(n => {
                         const href = noticeTarget(n)
-                        // Fetch fresh sections even when Documents is already open.
-                        const NoticeLink = isDocumentNotice(n.type) ? "a" : Link
+                        // The page loaded afresh, even when it's already open: new sections in Documents, and the
+                        // tab for the Tax Authority, which the portal's frame draws from the first line shown.
+                        const NoticeLink = isDocumentNotice(n.type) || n.type === CLIENT_TAX_NOTICE ? "a" : Link
                         const unread = !readOnly && !n.read
                         const inside = (
                             <>

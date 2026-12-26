@@ -82,7 +82,7 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
 
     const { position, totals, claims, total } = body
     // Its letters, alerts and notifications, in a section of their own under this one.
-    const notices = body.fromAuthority && <TaxNotices clientId={clientId} />
+    const notices = body.fromAuthority && <TaxNotices clientId={clientId} archived={body.client.archived} />
     const fromServer = body.source === 'OFFICE_SERVER'
     // Saved, the section reads itself again. No file where the office's server sends the claims.
     const upload = manages && !body.client.archived && !fromServer ? <TaxUpload clientId={clientId} onSaved={() => { void mutate() }} /> : undefined

@@ -275,6 +275,8 @@ const TAX_SERVER = "20270416000000_tax_server"
 const TAX_SERVER_PERMISSION = "20270416000001_tax_server_permission"
 // Where a company's claims come from, which every read of its whole row now carries (TAX_SERVER_PLAN.md).
 const TAX_CLAIMS_SOURCE = "20270417000000_tax_claims_source"
+// The company's choices of what reaches its clients by itself (§7.75)
+const TAX_NOTICES_AUTOMATIC = "20270419000000_tax_notices_automatic"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
 // See the portal as the client does (PR 571), given to every role holding
@@ -404,6 +406,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(TAX_SERVER))
         await db.query(sql(TAX_SERVER_PERMISSION))
         await db.query(sql(TAX_CLAIMS_SOURCE))
+        await db.query(sql(TAX_NOTICES_AUTOMATIC))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).

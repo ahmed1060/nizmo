@@ -9,7 +9,8 @@ import { changesOf } from "@/lib/audit-changes"
 import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
 import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
 import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailPlan } from "@/lib/services/tax-update-email.service"
-import { saveNotices } from "@/lib/services/tax-notice.service"
+import { saveNotices, tellClient, type ShownNotice } from "@/lib/services/tax-notice.service"
+import { AUTOMATIC_COLUMNS, automaticOf } from "@/lib/tax-notice-settings"
 import type { NoticeKind } from "@/lib/tax-notices"
 import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
 import { AuditLogService } from "@/lib/services/audit-log.service"
@@ -80,6 +81,9 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         let email: { plan: TaxEmailPlan; clientId: string } | null = null
         // New since the last run, of each kind, for whoever looks after the client.
         const news: Partial<Record<NoticeKind, number>> = {}
+        // And what the client's people start to see. The company is held, so a change of its choices waits.
+        const automatic = automaticOf(await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: AUTOMATIC_COLUMNS }))
+        const shown: ShownNotice[] = []
         // Undefined where the claims weren't read, null where they were.
         let badClaim: RunProblem | null | undefined
         for (const section of SECTIONS) {
@@ -117,12 +121,14 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
                 problems.push({ section, code: "UNREADABLE" })
                 sections[SECTION_FIELD[section]] = "refused"
             } else if (inUse) {
-                const saved = await saveNotices(tx, { id: client.id, companyId }, section, read.notices, sent.readOn, now)
+                const saved = await saveNotices(tx, { id: client.id, companyId }, section, read.notices, sent.readOn, now, automatic[section])
+                if (saved) shown.push(...saved.shown)
                 if (saved) sections[SECTION_FIELD[section]] = "saved"
                 // A client's first list can be years old: none of it is news.
                 if (saved?.added && !saved.first) news[section] = saved.added
             }
         }
+        if (inUse) await tellClient(tx, { id: client.id, companyId }, shown)
         // The same claim fails every day until someone puts it right: told once.
         const told = badClaim && `${badClaim.code} ${badClaim.claim ?? ""}`
         const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, inUse ? told : undefined)
