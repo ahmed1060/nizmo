@@ -218,6 +218,8 @@ describe("how it's sent", () => {
         expect(people).toContain("if (!file) return new NextResponse(null, { status: 404 })")
         const portal = readFileSync("app/api/portal/logo/[name]/route.ts", "utf8")
         expect(portal).toContain('storedPath([viewer.companyId, "logos", name])')
+        // Their area's bar has it while they set up the two-factor their company asks for.
+        expect(portal).toContain("allowClientMfaSetup: true")
         const sent = readFileSync("lib/services/stored-file.ts", "utf8")
         for (const header of ['"X-Content-Type-Options": "nosniff"', '"private, no-store"', '"application/octet-stream"']) expect(sent, header).toContain(header)
     })
