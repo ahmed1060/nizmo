@@ -54,4 +54,9 @@ describe("the Tasks page's team view", () => {
         expect(at).toBeGreaterThan(team)
         expect(at).toBeLessThan(company)
     })
+
+    it("narrows whoever sees the company's to their own, where Home's link to their own tasks leads (§7.74)", () => {
+        const company = tasks.slice(tasks.indexOf("} else if (scope === 'COMPANY') {"), tasks.indexOf("// Super Admin can filter"))
+        expect(company).toContain("if (searchParams.view === 'my') and(whereClause, { assignees: { some: { id: userId } } })")
+    })
 })
