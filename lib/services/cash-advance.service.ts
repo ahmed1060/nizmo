@@ -231,7 +231,7 @@ async function balancesIn(companyId: string) {
  * Inside a transaction, read through it: one waiting for a connection the
  * others hold, while they wait on its hold on an advance, never gets one.
  */
-async function todayIn(companyId: string, db: Db = prisma): Promise<string> {
+export async function todayIn(companyId: string, db: Db = prisma): Promise<string> {
     return calendarDateStr(new Date(), await filterTimeZone(companyId, db))
 }
 
@@ -263,6 +263,35 @@ async function holdParts(tx: Prisma.TransactionClient, parts: readonly AdvanceFo
         if (hold === "SHARE") await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${id} FOR SHARE`
         else await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${id} FOR KEY SHARE`
     }
+}
+
+/**
+ * What rolling an act back on custody or a cash account holds before it
+ * reads them (LATER_CHANGES_PLAN.md §7.66), in the order recording one takes
+ * them: the company, what the money is for, the account, then whose it is.
+ */
+export async function holdCustody(tx: Prisma.TransactionClient, { companyId, parts, accountId, people }: { companyId: string; parts: readonly AdvanceFor[]; accountId?: string; people: readonly string[] }) {
+    await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR KEY SHARE`
+    // Whole, as an advance given holds them: money may go back to a task as it's being approved.
+    await holdParts(tx, parts, "SHARE")
+    if (accountId) await lockCashAccount(tx, companyId, accountId)
+    for (const id of [...new Set(people)].sort()) await CashAdvanceService.lockPerson(tx, id)
+}
+
+/**
+ * Takes custody back from someone, by corrections: what's still held for what
+ * it was for, then the rest from their running balance. False, with nothing
+ * written, where they hold less: a balance below zero means the company owes
+ * them (§7.42), which taking back must not invent. Under the hold on it.
+ */
+export async function takeBack(tx: Prisma.TransactionClient, correction: Omit<Prisma.CashAdvanceEntryUncheckedCreateInput, "amount" | "forTaskId" | "forClientId">, part: AdvanceFor, amount: number): Promise<boolean> {
+    const { companyId, userId } = correction
+    const held = part.taskId || part.clientId ? Math.max(0, await partOf(tx, companyId, userId, part)) : 0
+    const earmarked = Math.min(amount, held), running = cents(amount - earmarked)
+    if (running > 0 && balanceAfter(await partOf(tx, companyId, userId, RUNNING), -running) === null) return false
+    if (earmarked > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -earmarked, forTaskId: part.taskId, forClientId: part.clientId } })
+    if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
+    return true
 }
 
 /** Whoever moved it: a user, or a Super Admin. */
@@ -840,23 +869,10 @@ export class CashAdvanceService {
                 throw new Error("CASH_ACCOUNT_TRANSFER_MISSING")
             }
             const amount = -Number(initial.amount)
-            // Take back what is still earmarked, then the rest from running
-            // custody, as far as they still hold it.
-            const held = part.taskId || part.clientId ? Math.max(0, await partOf(tx, companyId, credit.userId, part)) : 0
-            const earmarked = Math.min(amount, held)
             const date = new Date(`${await todayIn(companyId, tx)}T00:00:00Z`)
             const correction = { companyId, userId: credit.userId, kind: "CORRECTION" as const, date, note: title,
                 recordedById: user.id, recordedByName: user.name, fundingSource: account.name, transferTitle: title }
-            if (earmarked > 0) await tx.cashAdvanceEntry.create({ data: {
-                ...correction, amount: -earmarked, forTaskId: part.taskId, forClientId: part.clientId,
-            } })
-            const running = cents(amount - earmarked)
-            // Only what they still hold comes back: a balance below zero means
-            // the company owes them (§7.42), which a reversal must not invent.
-            if (running > 0 && balanceAfter(await partOf(tx, companyId, credit.userId, RUNNING), -running) === null) {
-                throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
-            }
-            if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
+            if (!await takeBack(tx, correction, part, amount)) throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
             await tx.cashAdvanceEntry.update({ where: { id: credit.id }, data: { fundingReversedAt: new Date() } })
             const changed = await postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
                 recipientId: initial.recipientId, recipientName: initial.recipientName })

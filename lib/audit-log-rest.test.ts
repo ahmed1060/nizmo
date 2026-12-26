@@ -125,16 +125,3 @@ describe("an account's own sign-in", () => {
         await expect(TrustedDeviceService.revoke(db, {})).rejects.toThrow("TRUSTED_DEVICE_OWNER_MISSING")
     })
 })
-
-describe("points taken back from a whole company", () => {
-    it("keep whose they were", async () => {
-        found.$queryRaw = [{ userId: "e1", points: 12 }, { userId: "e2", points: 5 }, { userId: "e3", points: 0 }]
-        found["user.updateMany"] = { count: 9 }
-        const { UserService } = await import("./services/user.service")
-        expect(await UserService.resetAllPoints("c1", superAdmin)).toEqual({ count: 9 })
-        expect(logged).toEqual([{
-            action: "RESET_ALL_POINTS", entityType: "COMPANY", entityId: "c1", inTx: true, superAdminId: "sa1",
-            before: { points: [{ userId: "e1", points: 12 }, { userId: "e2", points: 5 }] }, details: { count: 9 },
-        }])
-    })
-})

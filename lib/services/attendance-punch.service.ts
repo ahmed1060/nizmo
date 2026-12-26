@@ -80,6 +80,43 @@ export async function insertManualPunch(
     return id
 }
 
+/**
+ * Withdraws one punch, keeping it on record, in the caller's transaction,
+ * which writes the act's entry: refused in a month that's paid. `on` is the
+ * day before it, from which its person's days are worked out again once it's
+ * committed: a punch after midnight may close the night before's shift.
+ */
+export async function withdrawPunch(tx: Prisma.TransactionClient, id: string, reason: string, actorId: string) {
+    const punch = await tx.attendancePunch.findUnique({ where: { id } }) ?? fail("PUNCH_NOT_FOUND")
+    if (punch.voidedAt) fail("PUNCH_ALREADY_VOIDED")
+    if (punch.userId && punch.userId === actorId) fail("CANNOT_CORRECT_OWN")
+    const local = wallClockText(punch.punchAtLocal)
+    const months = punch.userId ? await lockPunchMonths(tx, punch.companyId, punch.userId, local) : [monthOf(local)]
+    await lockMonths(tx, punch.companyId, months)
+    if ((await lockedMonths(tx, punch.companyId, months)).size > 0) fail("PAYROLL_MONTH_LOCKED")
+    await tx.attendancePunch.update({ where: { id }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason } })
+    // A failed face check's frame lives only while its flag is open (§13.8); voiding closes it too.
+    await tx.faceFrame.deleteMany({ where: { punchId: id } })
+    return { companyId: punch.companyId, userId: punch.userId, at: local, on: addDays(local.slice(0, 10), -1) }
+}
+
+/** Withdraws every punch a file brought in, on the same terms: refused if any is in a month that's paid. */
+export async function withdrawImport(tx: Prisma.TransactionClient, id: string, reason: string, actorId: string) {
+    const imp = await tx.attendanceImport.findUnique({ where: { id } }) ?? fail("IMPORT_NOT_FOUND")
+    if (imp.voidedAt) fail("IMPORT_ALREADY_VOIDED")
+    const punches = await tx.attendancePunch.findMany({ where: { importId: id, voidedAt: null }, select: { id: true, userId: true, punchAtLocal: true } })
+    const months = (await lockPunchMonthsOf(tx, imp.companyId, punches.map(p => ({ userId: p.userId, local: wallClockText(p.punchAtLocal) })))).flat()
+    if ((await lockedMonths(tx, imp.companyId, months)).size > 0) fail("PAYROLL_MONTH_LOCKED")
+    const now = new Date()
+    const voided = await tx.attendancePunch.updateMany({
+        where: { importId: id, voidedAt: null },
+        data: { voidedAt: now, voidedById: actorId, voidReason: reason },
+    })
+    await tx.attendanceImport.update({ where: { id }, data: { voidedAt: now, voidedById: actorId, voidReason: reason } })
+    const first = punches.map(p => wallClockText(p.punchAtLocal).slice(0, 10)).sort()[0] ?? null
+    return { companyId: imp.companyId, fileName: imp.fileName, punches: voided.count, on: first && addDays(first, -1) }
+}
+
 export type ImportOptions = { dateOrder: DateOrder; columns?: ColumnMap | null }
 
 export type ImportReport = {
@@ -236,25 +273,14 @@ export class AttendancePunchService {
     static async voidImport(id: string, reason: string, actorId: string) {
         if (!reason.trim()) fail("REASON_REQUIRED")
         const out = await prisma.$transaction(async tx => {
-            const imp = await tx.attendanceImport.findUnique({ where: { id } }) ?? fail("IMPORT_NOT_FOUND")
-            if (imp.voidedAt) fail("IMPORT_ALREADY_VOIDED")
-            const punches = await tx.attendancePunch.findMany({ where: { importId: id, voidedAt: null }, select: { id: true, userId: true, punchAtLocal: true } })
-            const months = (await lockPunchMonthsOf(tx, imp.companyId, punches.map(p => ({ userId: p.userId, local: wallClockText(p.punchAtLocal) })))).flat()
-            if ((await lockedMonths(tx, imp.companyId, months)).size > 0) fail("PAYROLL_MONTH_LOCKED")
-            const now = new Date()
-            const voided = await tx.attendancePunch.updateMany({
-                where: { importId: id, voidedAt: null },
-                data: { voidedAt: now, voidedById: actorId, voidReason: reason.trim() },
-            })
-            await tx.attendanceImport.update({ where: { id }, data: { voidedAt: now, voidedById: actorId, voidReason: reason.trim() } })
+            const withdrawn = await withdrawImport(tx, id, reason.trim(), actorId)
             await AuditLogService.log("VOID_ATTENDANCE_IMPORT", "ATTENDANCE_IMPORT", id, {
-                tx, ...(await actorOf(tx, actorId)), details: { companyId: imp.companyId, fileName: imp.fileName, punches: voided.count, reason: reason.trim() },
+                tx, ...(await actorOf(tx, actorId)), details: { companyId: withdrawn.companyId, fileName: withdrawn.fileName, punches: withdrawn.punches, reason: reason.trim() },
             })
-            const first = punches.map(p => wallClockText(p.punchAtLocal).slice(0, 10)).sort()[0] ?? null
-            return { voided: voided.count, companyId: imp.companyId, from: first }
+            return withdrawn
         }, LOCK_WAIT)
-        if (out.from) await recomputeAfter(out.companyId, addDays(out.from, -1))
-        return { voided: out.voided }
+        if (out.on) await recomputeAfter(out.companyId, out.on)
+        return { voided: out.punches }
     }
 
     // --- one punch ------------------------------------------------------------
@@ -341,23 +367,14 @@ export class AttendancePunchService {
     static async voidPunch(id: string, reason: string, actorId: string) {
         if (!reason.trim()) fail("REASON_REQUIRED")
         const punch = await prisma.$transaction(async tx => {
-            const punch = await tx.attendancePunch.findUnique({ where: { id } }) ?? fail("PUNCH_NOT_FOUND")
-            if (punch.voidedAt) fail("PUNCH_ALREADY_VOIDED")
-            if (punch.userId && punch.userId === actorId) fail("CANNOT_CORRECT_OWN")
-            const local = wallClockText(punch.punchAtLocal)
-            const months = punch.userId ? await lockPunchMonths(tx, punch.companyId, punch.userId, local) : [monthOf(local)]
-            await lockMonths(tx, punch.companyId, months)
-            if ((await lockedMonths(tx, punch.companyId, months)).size > 0) fail("PAYROLL_MONTH_LOCKED")
-            await tx.attendancePunch.update({ where: { id }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason.trim() } })
-            // A failed face check's frame lives only while its flag is open (§13.8); voiding closes it too.
-            await tx.faceFrame.deleteMany({ where: { punchId: id } })
+            const punch = await withdrawPunch(tx, id, reason.trim(), actorId)
             await AuditLogService.log("VOID_ATTENDANCE_PUNCH", "ATTENDANCE_PUNCH", id, {
                 tx, ...(await actorOf(tx, actorId)),
-                details: { companyId: punch.companyId, userId: punch.userId, at: wallClockText(punch.punchAtLocal), reason: reason.trim() },
+                details: { companyId: punch.companyId, userId: punch.userId, at: punch.at, reason: reason.trim() },
             })
             return punch
         }, LOCK_WAIT)
-        if (punch.userId) await recomputeAfter(punch.companyId, addDays(wallClockText(punch.punchAtLocal).slice(0, 10), -1), [punch.userId])
+        if (punch.userId) await recomputeAfter(punch.companyId, punch.on, [punch.userId])
     }
 
     // --- employee numbers -----------------------------------------------------

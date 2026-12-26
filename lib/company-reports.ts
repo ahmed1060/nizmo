@@ -59,8 +59,10 @@ function isDue(start: string, today: string, isDayOff: (date: string) => boolean
 
 /**
  * The reports due today, the weekly one first. The weekly one covers the
- * seven days before its week started, however late a holiday makes it, so no
- * day falls between two reports. The monthly one covers the month before.
+ * seven days before its week started, however late a holiday makes it, so a
+ * holiday leaves no day out. Only where a change of the work week moves the
+ * week's start can a day be left out, or be in two, that once. The monthly
+ * one covers the month before.
  */
 export function reportsDue(today: string, weekOn: (date: string) => readonly number[], isDayOff: (date: string) => boolean): DueReport[] {
     const due: DueReport[] = []
