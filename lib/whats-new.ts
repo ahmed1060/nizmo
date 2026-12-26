@@ -12,8 +12,8 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
-        en: "On a phone or a tablet, Take a photo now opens the camera wherever photos can be attached. Photos are made smaller before they're uploaded, still clear to read, so they upload faster, and one of up to 15 MB can be attached.",
-        ar: "على الهاتف أو الجهاز اللوحي، يفتح زر «التقاط صورة» الكاميرا الآن في كل مكان يقبل إرفاق الصور. ويُصغَّر حجم الصور قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع، ويمكن إرفاق صورة حتى ١٥ ميجابايت.",
+        en: "On a phone or a tablet, Take a photo now opens the camera wherever photos can be attached. Photos are made smaller before they're uploaded, still clear to read, so they upload faster, and one of up to 10 MB can be attached.",
+        ar: "على الهاتف أو الجهاز اللوحي، يفتح زر «التقاط صورة» الكاميرا الآن في كل مكان يقبل إرفاق الصور. ويُصغَّر حجم الصور قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع، ويمكن إرفاق صورة حتى ١٠ ميجابايت.",
     },
     {
         on: "2026-12-26",

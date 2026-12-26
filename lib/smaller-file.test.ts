@@ -91,7 +91,7 @@ describe("one that still can't go", () => {
 
     it("is refused by its kind's own limit where it was never to be made smaller", async () => {
         await expect(fileToSend(file("scan.pdf", 6 * MB), words, "en")).rejects.toThrow("scan is larger than 4 MB.")
-        await expect(fileToSend(file("gate.jpg", 16 * MB), arabic, "ar")).rejects.toThrow("حجم gate أكبر من ١٥ ميجابايت.")
+        await expect(fileToSend(file("gate.jpg", 11 * MB), arabic, "ar")).rejects.toThrow("حجم gate أكبر من ١٠ ميجابايت.")
     })
 })
 
@@ -129,11 +129,11 @@ describe("what decides it", () => {
         expect(await moves(new Blob([bytes("not one")]))).toBe(false)
     })
 
-    it("a photo can be picked up to 15 MB, and anything else up to what the route takes", () => {
+    it("a photo can be picked up to 10 MB, and anything else up to what the route takes", () => {
         expect(readFileSync("app/api/upload/route.ts", "utf8")).toContain("const MAX_SIZE = 4 * 1024 * 1024")
-        for (const name of ["a.jpg", "a.PNG", "a.webp"]) expect(pickMaxBytes({ name }), name).toBe(15 * MB)
+        for (const name of ["a.jpg", "a.PNG", "a.webp"]) expect(pickMaxBytes({ name }), name).toBe(10 * MB)
         for (const name of ["a.gif", "a.pdf", "a.xlsx"]) expect(pickMaxBytes({ name }), name).toBe(4 * MB)
-        expect([pickMaxText({ name: "a.jpg" }, "en"), pickMaxText({ name: "a.pdf" }, "ar")]).toEqual(["15", "٤"])
+        expect([pickMaxText({ name: "a.jpg" }, "en"), pickMaxText({ name: "a.pdf" }, "ar")]).toEqual(["10", "٤"])
     })
 })
 

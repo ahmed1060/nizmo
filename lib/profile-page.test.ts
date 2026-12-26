@@ -143,7 +143,7 @@ describe("their photo", () => {
         expect(html).not.toMatch(/<input[^>]*multiple/)
         // Nothing to remove yet.
         expect(html).not.toContain(esc(en.profile_photo_remove))
-        expect(en.profile_photo_hint).toBe("JPG, PNG or WebP up to 15\u00A0MB, or GIF up to 4\u00A0MB. It's saved as soon as it's uploaded.")
+        expect(en.profile_photo_hint).toBe("JPG, PNG or WebP up to 10\u00A0MB, or GIF up to 4\u00A0MB. It's saved as soon as it's uploaded.")
     })
 
     // Web interface audit (PR 191): on a phone in Arabic, the hint broke

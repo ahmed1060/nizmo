@@ -7743,3 +7743,6 @@ theirs too.
   problems Codex found fixed: a client's PDF receipt would have been downloaded
   rather than opened, and Tab didn't reach the PDF viewer. PR 3 (#620) is next,
   with no migration.
+- **2026-12-26:** A photo picked in Nizmo can be up to 10 MB, not the 15 #620
+  first had: the owner's choice (§7.77). It's made smaller before it's sent, and
+  what's sent is still at most 4 MB.

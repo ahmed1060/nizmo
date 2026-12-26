@@ -15,7 +15,7 @@ import type { TranslationKey } from '@/lib/translations'
 export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024
 
 /** The largest photo that can be picked, since it's made smaller before it's sent. */
-export const PHOTO_PICK_MAX_BYTES = 15 * 1024 * 1024
+export const PHOTO_PICK_MAX_BYTES = 10 * 1024 * 1024
 
 /** The longer side of a photo that's kept: an A4 page's small print stays readable. */
 export const PHOTO_EDGE = 2400
@@ -35,7 +35,7 @@ const canShrink = (file: { name: string }) => fileKind(file.name) === 'photo' &&
 /** The largest size a picked file may have. */
 export const pickMaxBytes = (file: { name: string }): number => canShrink(file) ? PHOTO_PICK_MAX_BYTES : UPLOAD_MAX_BYTES
 
-/** What a message says that limit is: "15", or «١٥». */
+/** What a message says that limit is: "10", or «١٠». */
 export function pickMaxText(file: { name: string }, locale: string): string {
     return (pickMaxBytes(file) / 1024 / 1024).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
 }

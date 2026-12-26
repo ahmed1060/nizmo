@@ -1503,7 +1503,7 @@ These are built once, in the building-blocks PR, and every page uses them
     opens the camera: the one facing the person for their own photo. What
     it takes is named by when, "Photo 2026-12-24 09.05.07";
   - a photo is made smaller in the browser before it's uploaded, with
-    nothing said about it, so one of up to 15 MB can be picked. Any other
+    nothing said about it, so one of up to 10 MB can be picked. Any other
     file is sent as it is, up to 4 MB;
   - each file, picked or saved, is a chip with a file icon, its name with
     no extension, and under it its type in a neutral badge ("Photo", "PDF",
