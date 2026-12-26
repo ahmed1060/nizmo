@@ -6,8 +6,7 @@ import { CircleHalfIcon, InfoIcon, TrayIcon } from "@phosphor-icons/react/ssr"
 import { Button, ButtonLink, Card, Details, EmptyState, Field, FilterBar, FormNote, Page, PageHeader, Pager, Row, Rows, SearchInput, Section, Select, StatusBadge, TextArea, TextInput } from "@/components/ui"
 import DateRangePicker from "@/components/DateRangePicker"
 import { useListAddress, useSearchField } from "@/components/filters/useListAddress"
-import { teamFilter } from "@/components/filters/extra-filters"
-import ExtraFilterSelects from "@/components/filters/ExtraFilterSelects"
+import TeamOnlyFilter from "@/components/filters/TeamOnlyFilter"
 import { useLive } from "@/components/LiveUpdates"
 import { useCompany } from "@/context/CompanyContext"
 import { useLanguage } from "@/context/LanguageContext"
@@ -95,8 +94,8 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
     const from = picked.get("from") || ""
     const to = picked.get("to") || ""
     // Their team's alone, opened from a number on Home that counted those (§7.74).
-    const whose = teamFilter(picked.get("view") === "team" ? "team" : null, t("team_filter_label"), t("all_employees"), t("team_filter_mine"))
-    const filtersOn = whose.length + (state ? 1 : 0) + (from || to ? 1 : 0)
+    const teamOnly = picked.get("view") === "team"
+    const filtersOn = (teamOnly ? 1 : 0) + (state ? 1 : 0) + (from || to ? 1 : 0)
     const resetFilters = () => {
         clear()
         go({ state: "", from: "", to: "", search: "", view: "" })
@@ -124,7 +123,7 @@ export function TaskRequestList({ filters, counts, rows, total, page, pages, may
             activeCount={filtersOn}
             onReset={filtersOn > 0 || query ? resetFilters : undefined}
         >
-            <ExtraFilterSelects filters={whose} onPick={(key, value) => go({ [key]: value })} />
+            <TeamOnlyFilter on={teamOnly} onClear={() => go({ view: "" })} />
             <Field label={t("task_requests_state_label")} hideLabel>{p => (
                 <Select {...p} icon={CircleHalfIcon} value={state} onChange={e => go({ state: e.target.value })}
                     options={[{ value: "", label: t("task_requests_state_all") }, ...TASK_REQUEST_STATES.map(stateOption)]} />

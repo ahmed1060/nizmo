@@ -578,6 +578,18 @@ describe("its server page", () => {
         expect(server).toContain("tabsFor(viewer)")
     })
 
+    it("is their team's alone on To review where a number on Home counted that, and says so (§7.74)", async () => {
+        expect(server).toContain('const seen = tab === "review" && searchParams.view === "team" ? seenAt(viewer, "TEAM") : viewer')
+        address.query = "tab=review&view=team"
+        try {
+            expect(await page({ tab: "review" })).toContain('<option value="team" selected="">team_filter_mine</option>')
+            address.query = "tab=review"
+            expect(await page({ tab: "review" })).not.toContain("team_filter_mine")
+        } finally {
+            address.query = ""
+        }
+    })
+
     it("offers asking for a day off to whoever's role may, in a company with Day off, with their balance", () => {
         expect(server).toContain("can(viewer, 'dayoff.request')")
         expect(server).toContain("sessionHasModule({ user: viewer }, 'DAY_OFF')")

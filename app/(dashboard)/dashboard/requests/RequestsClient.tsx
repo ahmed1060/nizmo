@@ -23,8 +23,7 @@ import { DayOffCreditDonut } from '@/components/DayOffCreditDonut'
 import { FlaggedFaceDialog } from '@/components/FacePhoto'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { withChanges } from '@/components/filters/address'
-import { teamFilter } from '@/components/filters/extra-filters'
-import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
+import TeamOnlyFilter from '@/components/filters/TeamOnlyFilter'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
@@ -183,8 +182,8 @@ export default function RequestsClient({
     // Day off's dates of leave are offered with Day off alone (decided on 2026-10-31).
     const dayOffOnly = filters.kind === 'dayOff'
     // Their team's alone, opened from a number on Home that counted those (§7.74).
-    const whose = teamFilter(review && picked.get('view') === 'team' ? 'team' : null, t('team_filter_label'), t('all_employees'), t('team_filter_mine'))
-    const filtersOn = whose.length + (filters.kind ? 1 : 0) + (review && filters.employeeId ? 1 : 0) + (dayOffOnly && (filters.from || filters.to) ? 1 : 0)
+    const teamOnly = review && picked.get('view') === 'team'
+    const filtersOn = (teamOnly ? 1 : 0) + (filters.kind ? 1 : 0) + (review && filters.employeeId ? 1 : 0) + (dayOffOnly && (filters.from || filters.to) ? 1 : 0)
     // The tab and Waiting or Done stay: they're which list, not a filter.
     const resetFilters = () => {
         clear()
@@ -514,7 +513,7 @@ export default function RequestsClient({
                             options={[{ value: '', label: t('requests_kind_all') }, ...kinds.map(k => ({ value: k, label: kindName(k) }))]} />
                     )}</Field>
                 )}
-                <ExtraFilterSelects filters={whose} onPick={(key, value) => go({ [key]: value })} />
+                <TeamOnlyFilter on={teamOnly} onClear={() => go({ view: '' })} />
                 {employeeOptions && (
                     <Field label={t('requests_col_who')} hideLabel>{p => (
                         <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
