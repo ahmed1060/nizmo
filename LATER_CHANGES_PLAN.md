@@ -5317,13 +5317,13 @@ task cost's payment is its own record and goes with it.
 | Act | What rolling it back does | Closed once |
 |---|---|---|
 | An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
-| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first, or is archived |
+| A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
 | Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
-| Custody moved to the running balance by hand | Held for its task or client again | That's decided or archived, or it was spent |
+| Custody moved to the running balance by hand | Held for its task or client again | The task is decided or the client archived, or it was spent |
 | A cash account added to, or adjusted | The opposite movement, naming the one it reverses | It was reversed |
 
 - **Cash isn't collected by Nizmo.** What was handed over in cash is for the

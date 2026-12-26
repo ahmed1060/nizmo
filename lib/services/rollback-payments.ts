@@ -38,7 +38,7 @@ export function paymentClosed(way: Way, payment: Payment): RollbackClosed | null
     if (payment.payWay !== way) return "CHANGED"
     if (way === "PAYSLIP") return payment.status === "APPROVED" ? null : "MONTH_PAID"
     const task = payment.taskCost?.task
-    if (payment.status !== "PAID" || task?.status === "ARCHIVED") return "CHANGED"
+    if (payment.status !== "PAID") return "CHANGED"
     // Rated once it was paid, the rating goes first: with its task unpaid it couldn't be rolled back (Codex on PR 599).
     if (task?.paymentStatus === "PAID" && task.ratings.length > 0) return "RATED"
     if (way !== "CUSTODY" || Number(payment.fromCustody ?? 0) <= 0) return null

@@ -199,14 +199,11 @@ describe("an expense paid back", () => {
             expect(state.written.at(-1)!.data.status).toBe("REJECTED")
         })
 
-        it("before the task's own review changes the share alone, and an archived task's stays paid", async () => {
+        it("before the task's own review changes the share alone", async () => {
             state.rows = { expense: [cost({ status: "IN_PROGRESS", paymentStatus: "PENDING_PAYMENT" }, { payWay: "CASH", fromCustody: null })] }
             state.logs = [paid("CASH")]
             expect(await rollBack("l1")).toBeNull()
             expect(state.written.at(-1)!.data).toEqual({ memberPaymentStatus: { e1: "PENDING_PAYMENT", e2: "PAID" } })
-            Object.assign(state, { written: [], logged: [] })
-            state.rows = { expense: [cost({ status: "ARCHIVED" }, { payWay: "CASH", fromCustody: null })] }
-            await closedAs("l1", "CHANGED")
         })
     })
 })
