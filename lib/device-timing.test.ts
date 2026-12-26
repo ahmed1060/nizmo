@@ -87,6 +87,16 @@ describe("what goes to a person's devices now", () => {
         expect(due(night, new Date("2026-04-24T05:00:00Z"))).toEqual([["ASSIGNED_WORK", 1]])
     })
 
+    it("doesn't bring back one that was too late when a newer one of its kind went", () => {
+        const old = notice("notice_expense_sent", at("09:00"))
+        const fresh = notice("notice_expense_sent", at("10:55"))
+        expect(due([old, fresh], at("11:00"))).toEqual([["DECISIONS", 1]])
+        const last = { DECISIONS: at("11:00") }
+        expect(due([old], at("12:00"), { last })).toEqual([])
+        // One written as that went is still waiting, and goes an hour after it.
+        expect(due([old, notice("notice_expense_sent", at("10:59"))], at("12:00"), { last })).toEqual([["DECISIONS", 1]])
+    })
+
     it("ends with the hour the clocks skip, for quiet hours that end inside it", () => {
         // Cairo goes from midnight straight to 1:00, 22:00 UTC: 00:30 never comes that night.
         const choices = { quietTo: 30 }
