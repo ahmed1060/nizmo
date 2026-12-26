@@ -4,7 +4,7 @@ import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import type { TranslationKey } from "@/lib/translations"
 import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, type DeviceKind } from "@/lib/device-notice"
-import { batchesDue, type DeviceBatch } from "@/lib/device-timing"
+import { batchesDue, GIVE_UP_AFTER_MS, type DeviceBatch } from "@/lib/device-timing"
 import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
     type Recipient,
@@ -31,6 +31,8 @@ const CLAIM_LAPSES_MS = 2 * 60_000
 const LOOK_BACK_MS = 26 * 60 * 60_000
 /** Without Nizmo opened on it for this long, the sign-in has ended by itself. */
 const UNUSED_FOR_MS = 30 * 24 * 60 * 60_000
+/** How often the job is called (/api/cron/check-in-reminder). */
+const RUNS_EVERY_MS = 5 * 60_000
 /** People sent to at once, and when a run stops starting on more: the next is minutes away. */
 const AT_ONCE = 10
 const STOP_AFTER_MS = 40_000
@@ -148,7 +150,7 @@ export class DeviceNoticeService {
             ...clients.map(client => ({ owner: `clientAccountId:${client.id}`, to: clientRecipient(client, state, now), notApps: () => true })),
         ]
 
-        const queue = [...people]
+        const queue = this.fromTurn(people, now)
         const work = async () => {
             for (let person = queue.shift(); person && Date.now() - startedAt < STOP_AFTER_MS; person = queue.shift()) {
                 const { owner, to, notApps } = person
@@ -181,6 +183,19 @@ export class DeviceNoticeService {
             await AuditLogService.logSystemError({ error: new Error(`Device notifications: none of ${result.failed} could be sent`), route: "/api/cron/check-in-reminder", method: "GET" })
         }
         return result
+    }
+
+    /**
+     * Everybody, each run from further along: over the half hour a notice is
+     * worth sending, its runs start at even steps through them all. So where
+     * a service doesn't answer and a run's time is spent waiting on it,
+     * nobody is always among those it didn't get to.
+     */
+    private static fromTurn<P extends { owner: string }>(people: readonly P[], now: Date): P[] {
+        const turns = GIVE_UP_AFTER_MS / RUNS_EVERY_MS
+        const from = Math.floor(people.length * (Math.floor(now.getTime() / RUNS_EVERY_MS) % turns) / turns)
+        const inOrder = [...people].sort((a, b) => (a.owner < b.owner ? -1 : 1))
+        return [...inOrder.slice(from), ...inOrder.slice(0, from)]
     }
 
     /** Not sent, not read, and not being sent by another run. */
