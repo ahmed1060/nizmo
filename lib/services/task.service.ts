@@ -18,7 +18,7 @@ import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
 import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
 import { normalizeJsonInput } from "@/lib/json-input"
-import { checkAttachments } from "@/lib/attachment-files"
+import { ATTACHMENT_NAME_MAX, attachmentsIn, checkAttachments } from "@/lib/attachment-files"
 import { SystemSettingsService } from "./system-settings.service"
 import { earliestDeadline } from "@/lib/deadline"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
@@ -696,13 +696,14 @@ export class TaskService {
                     throw new Error("ATTACHMENT_LIMIT_EXCEEDED")
                 }
                 checkAttachments(newAttachments, currentTask.companyId, userRole === 'SUPER_ADMIN')
-                const formattedNew = newAttachments.map(att => typeof att === 'string' ? {
-                    url: att,
-                    name: att.split('/').pop() || 'Attachment',
+                // Its own name, where the page sent one; who and when are the server's to say.
+                const formattedNew = attachmentsIn(newAttachments).map(({ url, name }) => ({
+                    url,
+                    name: name?.trim().slice(0, ATTACHMENT_NAME_MAX) || url.split('/').pop() || 'Attachment',
                     uploadedBy: session.user.name || 'Unknown',
                     uploadedById: userId,
                     uploadedAt: new Date().toISOString()
-                } : att)
+                }))
                 finalAttachments = [...finalAttachments, ...formattedNew]
             }
 

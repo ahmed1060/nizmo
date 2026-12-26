@@ -2234,7 +2234,7 @@
   align-items: center;
   max-width: 100%;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-field);
   background: var(--panel);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -2243,11 +2243,10 @@
 .ui-file-open {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
-  min-height: 30px;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-pill);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-field);
   color: inherit;
   text-decoration: none;
 }
@@ -2259,6 +2258,24 @@ a.ui-file-open:focus-visible,
 .ui-file-remove:focus-visible {
   outline: 2px solid var(--brand-text);
   outline-offset: 2px;
+}
+/* Its name, and under it its type and size. */
+.ui-file-text {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+  text-align: start;
+}
+.ui-file-about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-file-about .ui-badge,
+.ui-file-window-name .ui-badge {
+  margin: 0;
+  padding: 1px 8px;
 }
 .ui-file-name {
   max-width: 24ch;
@@ -2277,7 +2294,7 @@ a.ui-file-open:focus-visible,
   flex: none;
   width: 30px;
   height: 30px;
-  margin-inline-start: calc(-1 * var(--space-2));
+  margin-inline-end: var(--space-1);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -2301,6 +2318,123 @@ a.ui-file-open:focus-visible,
 .ui-file-drop[data-over] {
   border-color: var(--brand-text);
   background: var(--brand-tint);
+}
+/* A file's window (§5.5): as large as the page leaves it, its name and tools
+   on a line, the file in what's left, and the files beside it at the foot. */
+.ui-dialog.ui-file-window {
+  gap: var(--space-3);
+  width: min(100%, 1080px);
+  height: 100%;
+  padding: var(--space-4);
+  overflow: hidden;
+}
+.ui-file-window-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-file-window-name {
+  flex: 1;
+  min-width: 0;
+}
+.ui-file-window-name .ui-dialog-title {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-file-window-name p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-file-window-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-file-window-zoom {
+  min-width: 52px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ui-file-window .ui-dialog-close {
+  margin: 0;
+}
+.ui-file-window-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+  background: var(--page);
+}
+.ui-file-window-stage iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Where Tab lands after the viewer, never seen. */
+.ui-file-window-end {
+  position: absolute;
+  inset-block-start: 0;
+}
+.ui-file-window-pan {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.ui-file-window-pan:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: -2px;
+}
+.ui-file-window-pan[data-zoomed] {
+  overflow: auto;
+  cursor: grab;
+}
+.ui-file-window-pan img {
+  flex: none;
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: auto;
+  user-select: none;
+}
+/* Drawn at its own size for a moment, before it's measured. */
+.ui-file-window-pan[aria-busy] img {
+  visibility: hidden;
+}
+.ui-file-window-away {
+  display: grid;
+  gap: var(--space-3);
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--muted);
+  text-align: center;
+}
+.ui-file-window-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-md);
 }
 /* A file that replaces one (§5.5), such as a bulk upload's template: a
    section under its heading, the one there now, the picker, and once a file
@@ -6104,6 +6238,28 @@ a.ui-donut-row:focus-visible {
   .ui-file-drop {
     padding: 0;
     border: 0;
+  }
+  .ui-file-window-backdrop {
+    padding: 0;
+  }
+  .ui-dialog.ui-file-window {
+    padding: var(--space-3);
+    border: 0;
+    border-radius: 0;
+  }
+  .ui-file-window-head {
+    flex-wrap: wrap;
+  }
+  .ui-file-window-tools {
+    flex: 1 0 100%;
+    order: 3;
+    justify-content: space-between;
+  }
+  .ui-file-window-tools > a:only-child {
+    margin-inline-start: auto;
+  }
+  .ui-file-window-foot .ui-btn {
+    min-height: 44px;
   }
   .ui-filterbar {
     padding: var(--space-2);

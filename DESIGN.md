@@ -1498,15 +1498,41 @@ These are built once, in the building-blocks PR, and every page uses them
   - adding files is a secondary "Attach files" button that opens the file
     picker. On computers, files can also be dropped on it. The hint says
     which kinds and how large they may be;
-  - each file, picked or saved, is a chip with a file icon, its name and
-    its size. A saved file's chip opens it in a new tab, and says so to
-    screen readers. A chip's remove button is named for its file;
+  - each file, picked or saved, is a chip with a file icon, its name with
+    no extension, and under it its type in a neutral badge ("Photo", "PDF",
+    "Word file", "Excel file", "PowerPoint file", "Text file", "CSV file",
+    or "File"; «صورة»، «PDF»، «ملف Word»…) and its size. No screen shows an
+    extension, wherever a file's name is said; a download keeps it, so the
+    device knows what opens it. A chip's remove button is named for its
+    file. A task's file from before tasks kept its own name is "Attachment
+    1" («مرفق ١»), by its place;
+  - a saved photo or PDF opens in the window below, and any other file is
+    downloaded under its own name;
   - a file that can be started from a template, such as attendance's
     import, has the template under the file picker: a quiet, small
     Download template button with the download icon, the label the task
     upload's template has. It's a plain link, which the browser downloads
     itself, and the template is in the page's language. Once a file is
     picked, its chip takes the picker's place, and the button goes with it.
+- **A file's window:** a photo or a PDF opens inside Nizmo, over the page
+  or the dialog it was opened from, which closing it returns to:
+  - at the top, its name, its type's badge, "Attached by Mona, 24 Dec 2026,
+    9:00 am" («أُرفق بواسطة») where who and when are known, its size where
+    that is, Download, a secondary button, and Close;
+  - a photo starts whole, never larger than it is. Zoom out, how close it
+    is and Zoom in go up to 500%; so do + and -, and a double press goes to
+    250% and back. Closer in, it's moved by scrolling, a finger or the
+    mouse held down;
+  - a PDF is the browser's own viewer on computers. On a phone, which shows
+    only its first page inside a page, it's an Open file button, the one
+    primary, that opens it in a tab;
+  - with other photos and PDFs beside it, Previous and Next at the foot,
+    each side as the page reads, with "2 of 4" («٢ من ٤») between them. The
+    arrow keys do the same while a photo is whole;
+  - on a phone it fills the screen. A file that can't be opened says so in
+    its place.
+  - a link to a file, such as a receipt's, opens it the same way, and with
+    Ctrl or the middle button still opens a tab, as any link does.
 - **A file that replaces one,** such as a template for the bulk upload of
   tasks, which the Super Admin keeps, is a section of its own under its
   heading:
@@ -5344,6 +5370,7 @@ changed:
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
+- **2026-12-24:** A file's window, and a file's type in place of its extension (§5.5, `LATER_CHANGES_PLAN.md` §7.77): photos and PDFs open inside Nizmo with zoom, Download, Previous and Next, and a chip has the file's name, then its type and size under it.
 - **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.

@@ -22,6 +22,7 @@ export { Avatar, CompanyMark, Person, Photo, firstLetter, initials } from './Ava
 export { PageHeader, PageNote, Page, Columns, Section, SectionLink, PeriodBar, Rows, Row, Panel, Card, Details, SelectionBar, TotalTiles, LineCard, DonutChart, donutArcs, EmptyState, Reserve, type Tile, type DonutPart } from './Blocks'
 export { DisclosureRow } from './DisclosureRow'
 export { FileChip, FileChips, FilePicker } from './Files'
+export { FileLink, useFileWindow } from './FileWindow'
 export { ExpiryDate, ExpiryBadge } from './Expiry'
 export { MenuPopup, RowMenu, type MenuItem } from './Menu'
 export { NewDot } from './NewDot'

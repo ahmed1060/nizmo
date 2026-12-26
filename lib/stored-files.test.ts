@@ -62,7 +62,8 @@ describe("no screen opens the storage's own address", () => {
     })
 
     it("the shared parts do it for every place that uses them", () => {
-        expect(readFileSync("components/ui/Files.tsx", "utf8")).toContain("href={fileHref(href)}")
+        expect(readFileSync("components/ui/FileWindow.tsx", "utf8").match(/= fileHref\((?:href|url)\)/g)?.length).toBe(2)
+        expect(readFileSync("components/ui/Files.tsx", "utf8")).toContain("<FileLink href={href}")
         expect(readFileSync("components/ui/Avatar.tsx", "utf8").match(/src=\{fileHref\(/g)?.length).toBe(3)
         expect(readFileSync("components/ui/Document.tsx", "utf8")).toContain("src={fileHref(company.logoUrl)}")
     })

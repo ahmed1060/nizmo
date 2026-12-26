@@ -115,7 +115,7 @@ describe("an obligation's page", () => {
         const html = await page(obligation({ attachments: files }))
         expect(html).toContain('class="ui-files"')
         expect(html).toContain('href="https://files.test/licence.pdf"')
-        expect(html).toContain("licence.pdf")
+        expect(html).toContain('<span class="ui-file-name">licence</span>')
         expect(html).toContain('aria-label="ui_remove_file"')
         expect(await page(obligation({ attachments: files }), "assignee")).not.toContain('aria-label="ui_remove_file"')
         expect(await page(obligation())).toContain("no_attachments_msg")

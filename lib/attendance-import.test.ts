@@ -140,7 +140,7 @@ describe("the files imported", () => {
         const part = card(await page(), "Imports")
         // Straight in the card, as on Public holidays: a panel in the card was a box in a box (found in the interface audit).
         expect(part).toContain('<ul class="ui-rows" aria-label="Imports">')
-        expect(part).toContain('<span class="ui-item-title"><bdi>october.xlsx</bdi></span><span class="ui-item-detail">Thu 15 Oct: Added 12, already in 3, not imported 0</span>')
+        expect(part).toContain('<span class="ui-item-title"><bdi>october</bdi></span><span class="ui-item-detail">Thu 15 Oct: Added 12, already in 3, not imported 0</span>')
         expect(part).toContain(">Withdraw this import</button>")
         expect(part).toContain("Thu 1 Oct, withdrawn: Wrong branch")
         expect(part).toContain('<span class="ui-badge ui-badge-neutral">Withdrawn</span>')

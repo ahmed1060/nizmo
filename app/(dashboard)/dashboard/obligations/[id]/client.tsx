@@ -36,6 +36,7 @@ import ExtendDeadlineDialog from '@/components/ExtendDeadlineDialog'
 import { countingDeadline, handedInLate, HANDED_OR_DECIDED, mayExtend, redoDaysOf } from '@/lib/deadline-extension'
 import RedoDays from '@/components/obligations/RedoDays'
 import AskMoreTime from '@/components/obligations/AskMoreTime'
+import { shownFileName } from '@/lib/file-kind'
 import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { RATING_ANCHOR } from '@/lib/notice-target'
 
@@ -46,7 +47,7 @@ const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Still being worked on, or handed in: open, so it can be moved to someone else. */
 const OPEN = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION']
 
-type Attachment = { name?: string; url: string; uploadedById?: string }
+type Attachment = { name?: string; url: string; uploadedById?: string; uploadedBy?: string; uploadedAt?: string }
 
 /** Its files, from however they were saved: a list, one object, or a bare address from before. */
 function attachmentsOf(saved: string | null | undefined): Attachment[] {
@@ -294,8 +295,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
         const fits: File[] = []
         for (const file of files) {
             const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-            if (file.size > FILE_MAX_BYTES) showToast(t('obligation_file_too_large').replace('{name}', file.name), 'error')
-            else if (!FILE_TYPES.includes(ext)) showToast(t('obligation_file_wrong_type').replace('{name}', file.name), 'error')
+            if (file.size > FILE_MAX_BYTES) showToast(t('obligation_file_too_large').replace('{name}', shownFileName(file.name)), 'error')
+            else if (!FILE_TYPES.includes(ext)) showToast(t('obligation_file_wrong_type').replace('{name}', shownFileName(file.name)), 'error')
             else fits.push(file)
         }
         setPendingFiles(prev => [...prev, ...fits])
@@ -521,7 +522,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     ? (
                         <FileChips label={t('attachments_label')}>
                             {attachments.map(att => (
-                                <FileChip key={att.url} name={fileName(att)} href={att.url} onRemove={mayRemove(att) ? () => setRemoving(att) : undefined} />
+                                <FileChip key={att.url} name={fileName(att)} href={att.url} by={att.uploadedBy} on={att.uploadedAt} onRemove={mayRemove(att) ? () => setRemoving(att) : undefined} />
                             ))}
                         </FileChips>
                     )
@@ -612,7 +613,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
             <Dialog
                 open={removing !== null}
                 onClose={() => setRemoving(null)}
-                title={removing ? t('ui_remove_file').replace('{name}', fileName(removing)) : ''}
+                title={removing ? t('ui_remove_file').replace('{name}', shownFileName(fileName(removing))) : ''}
                 actions={<>
                     <Button onClick={() => setRemoving(null)}>{t('cancel')}</Button>
                     <Button variant="danger" onClick={() => removing && action.run('remove-file', () => handleRemoveAttachment(removing))} disabled={action.running} busy={action.is('remove-file')}>{t('remove')}</Button>

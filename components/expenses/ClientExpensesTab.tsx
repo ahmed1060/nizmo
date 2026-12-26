@@ -26,17 +26,17 @@ import { dayLabel } from '@/lib/cash-advances'
 import { amountOf, EXPENSE_REASON_MAX, EXPENSE_RECEIPT_ACCEPT, reasonOf, receiptNeeded, type ReceiptRule } from '@/lib/expenses'
 import { RECEIPTS_FOLDER } from '@/lib/task-costs'
 import { CLIENT_EXPENSE_STATUSES, type ClientExpenseList, type ClientExpenseRow, type ClientExpenseCorrection, type ClientExpenseStatus } from '@/lib/client-expenses'
-import { Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, type Column, type MenuItem } from '@/components/ui'
+import { Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilePicker, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, RowMenu, SearchInput, Select, StatusBadge, TextArea, TextInput, TotalTiles, useFileWindow, type Column, type MenuItem } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
 import ExpenseDialog from './ExpenseDialog'
 import { AddFeeButton, ClientFeeDialog, ClientFeesSection, useClientFees } from './ClientFees'
 import { feesWaiting, mayKeepClientFees } from '@/lib/client-fees'
 import { mayDeleteWaitingCosts } from '@/lib/waiting-costs'
-import { fileHref } from '@/lib/stored-files'
 import type { ClientFeeRow } from '@/lib/client-fees'
 import type { Actor } from '@/lib/permissions/can'
 import { moneyIn, refusalWords } from './shared'
+import { shownFileName } from '@/lib/file-kind'
 
 type Decision = 'approve' | 'correct' | 'collect' | 'uncollect'
 
@@ -77,6 +77,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
     const [history, setHistory] = useState<ClientExpenseRow | null>(null)
     const [deleting, setDeleting] = useState<ClientExpenseRow | null>(null)
     const [feeForm, setFeeForm] = useState<'add' | ClientFeeRow | null>(null)
+    const { openFile, fileWindow } = useFileWindow()
     const startAfresh = () => { setPage(1); setStatus('all'); setApproved(''); setFeesPicked(''); clearSearch(); setForm(null); setDecision(null); setHistory(null); setDeleting(null); setFeeForm(null) }
     useCompanyChange(companyId, startAfresh)
     useAdjustOnChange([expenseId], startAfresh)
@@ -138,7 +139,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         return [
             ...(statement ? [{ key: 'statement', icon: FileTextIcon, label: t('client_expense_on_statement').replace('{n}', statement.number.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')),
                 href: `/dashboard/clients/${encodeURIComponent(row.client.id)}/statement?${new URLSearchParams({ issued: statement.id })}` }] : []),
-            ...(receipt ? [{ key: 'receipt', icon: PaperclipIcon, label: t('expenses_receipt'), onSelect: () => { window.open(fileHref(receipt), '_blank', 'noopener,noreferrer') } }] : []),
+            ...(receipt ? [{ key: 'receipt', icon: PaperclipIcon, label: t('expenses_receipt'), onSelect: () => { openFile(receipt, t('expenses_receipt')) } }] : []),
             ...(row.mayEdit ? [{ key: 'edit', icon: PencilSimpleIcon, label: t('edit'), onSelect: () => setForm(row) }] : []),
             ...(row.mayCorrect ? [{ key: 'correct', icon: NotePencilIcon, label: t('client_expense_correct'), onSelect: () => setDecision({ row, command: 'correct' }) }] : []),
             ...(row.mayCollect ? [{ key: 'collect', icon: row.collectedAt ? ArrowUUpLeftIcon : CheckCircleIcon, label: t(row.collectedAt ? 'charges_mark_uncollected' : 'charges_mark_collected'),
@@ -258,6 +259,7 @@ export default function ClientExpensesTab({ tabs, waiting, expenseId, linkedComp
         />
         {history && <CorrectionHistory row={history} onClose={() => setHistory(null)} />}
         {decision && list && <DecideClientExpense key={decision.row.id} {...decision} rule={list.rule} onClose={() => setDecision(null)} onSaved={refresh} />}
+        {fileWindow}
     </Page>
 }
 
@@ -322,7 +324,7 @@ function DecideClientExpense({ row, command, rule, onClose, onSaved }: {
             {!row.fromSchedule && <Field label={t('expenses_amount')}>{p => <TextInput {...p} value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} />}</Field>}
             <Field label={t('client_expense_fee')}>{p => <TextInput {...p} value={fee} inputMode="decimal" onChange={e => setFee(e.target.value)} />}</Field>
             {correct && !row.receiptUrl && !row.fromSchedule && <FilePicker label={t('expenses_receipt_attach')}
-                hint={receipt?.name ?? (needsReceipt ? t('client_expense_correction_receipt') : t('expenses_receipt_pick_hint'))}
+                hint={receipt ? shownFileName(receipt.name) : (needsReceipt ? t('client_expense_correction_receipt') : t('expenses_receipt_pick_hint'))}
                 accept={EXPENSE_RECEIPT_ACCEPT} multiple={false} disabled={action.running} onFiles={files => setReceipt(files[0] ?? null)} />}
             <Field label={t('client_expense_correction_reason')}>{p => <TextArea {...p} maxLength={EXPENSE_REASON_MAX} value={reason} onChange={e => setReason(e.target.value)} />}</Field>
         </>}

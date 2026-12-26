@@ -8,6 +8,7 @@ import { Button, Choice, Dialog, FileChip, FileChips, FilePicker } from '@/compo
 import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, RECORD_FILE_MAX_BYTES, type RecordFile } from '@/lib/record-files'
 import { discardUploads as discard } from './discard-uploads'
 import type { RecordItem } from './types'
+import { shownFileName } from '@/lib/file-kind'
 
 const KINDS = RECORD_FILE_ACCEPT.split(',')
 
@@ -47,8 +48,8 @@ export function useRenewalDocument(busy: boolean) {
         let problem: string | undefined
         for (const f of files) {
             const kind = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
-            if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', f.name)
-            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', f.name)
+            if (!KINDS.includes(kind)) problem = t('records_file_wrong_kind').replace('{name}', shownFileName(f.name))
+            else if (f.size > RECORD_FILE_MAX_BYTES) problem = t('records_file_too_large').replace('{name}', shownFileName(f.name))
             else if (ok.length >= room) problem = t('records_too_many_files')
             else ok.push(f)
         }
@@ -62,7 +63,7 @@ export function useRenewalDocument(busy: boolean) {
         form.append('folder', RECORD_FILES_FOLDER)
         const res = await fetch('/api/upload', { method: 'POST', body: form })
         const body = await res.json().catch(() => null)
-        if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', file.name))
+        if (!res.ok || !body?.data?.url) throw new Error(body?.error || t('records_upload_failed').replace('{name}', shownFileName(file.name)))
         return { url: body.data.url, name: file.name, size: file.size, type: file.type || 'application/octet-stream', uploadedAt: new Date().toISOString() }
     }
 

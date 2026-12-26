@@ -6093,15 +6093,21 @@ they noticed that it opens at the storage's own address.
    uploaded here for their company's work; one they already have stays. A PDF
    is sent without the sandbox header, in the client's area too, since Chrome's
    viewer refuses a PDF that has it.
-2. **The window**, and a file's type in place of its extension. A task keeps
-   an upload's own name.
+2. **The window (#619)**, and a file's type in place of its extension
+   (`DESIGN.md` §5.5, A file's window). A task keeps an upload's own name; one
+   from before has a number by its place. Files Nizmo sends may be framed by
+   its own pages alone, for the browser's PDF viewer. No migration.
+   In the check-in app a photo opens in the window as anywhere else, but its web
+   view neither shows a PDF nor downloads a file: that needs the app's own part,
+   in its next build, beside the camera's.
 3. **Photos made smaller** as they're picked, and the camera button. The
    check-in app needs a new build for the button on Android.
 4. **Scanned PDFs made smaller.**
 5. **The files already stored**, tried first without changing any.
 
-**Outside the code:** once PR 1 is live, the bucket is made private. That waits
-for the owner's own yes, as running PR 5's tool on the stored files does.
+**Outside the code:** once PR 1 was live, the bucket was made private, on the
+owner's own yes (26 December). Running PR 5's tool on the stored files waits for
+theirs too.
 
 ## Not here
 
@@ -7648,6 +7654,9 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
 - **2026-12-24:** §7.77 added, on the owner's word, and its PR 1 built (#618):
   every uploaded file opens from Nizmo's own address, for whoever may see what
   carries it. No migration.
+- **2026-12-24:** §7.77's PR 2 built (#619): a photo or a PDF opens in a window
+  inside Nizmo, and a file shows its type in place of its extension. No
+  migration.
 - **2026-12-26:** #598 merged, on the owner's word, after a clean Codex review
   of its last fixes. #599 is next, then #600.
 - **2026-12-26:** #599 merged, on the owner's word, with the two problems Codex
@@ -7714,3 +7723,11 @@ for the owner's own yes, as running PR 5's tool on the stored files does.
   last, is next, with no migration.
 - **2026-12-26:** §7.73's PR 6 (#617) merged, on the owner's word, so §7.73 is
   done. §7.77's PR 1 (#618) is next, with no migration.
+- **2026-12-26:** §7.77's PR 1 (#618) merged, on the owner's word, with the one
+  problem Codex found fixed: the client's area didn't show the company's logo
+  while someone set up their two-step code. Its PR 2 (#619) is next, with no
+  migration.
+- **2026-12-26:** The `app-assets` bucket is private since 22:54 Cairo time, on
+  the owner's word (§7.77), after they opened a task's attachment, a receipt
+  and a client record's file on the live site. No file was moved or changed. A
+  file opens through Nizmo alone.

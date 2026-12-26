@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-26",
+        prs: [619],
+        en: "Photos and PDFs open in a window over the page, with zoom, Download, Previous and Next. A PDF uses the browser's own viewer on computers, and opens in a tab on phones. Other files download under their own names. File names show without extensions everywhere, with the type in a badge. A task now saves an attachment's own name; one added before shows as Attachment 1, 2 and so on. File addresses may be framed by Nizmo's own pages only. No migration and no new permission.",
+        ar: "تُفتح الصور وملفات PDF في نافذة فوق الصفحة، بها تكبير وتحميل والتنقل بين السابق والتالي. ويُعرض ملف PDF في عارض المتصفح نفسه على الكمبيوتر، ويُفتح في علامة تبويب على الهاتف. وتُحمَّل الملفات الأخرى بأسمائها. وتظهر أسماء الملفات دون امتداد في جميع الشاشات مع نوع الملف في شارة. وتحفظ المهمة الآن اسم المرفق الأصلي، ويظهر ما أُضيف قبل ذلك باسم «مرفق ١» و«مرفق ٢» وهكذا. ولا يمكن تضمين عناوين الملفات إلا داخل صفحات Nizmo نفسها. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-26",
         prs: [618],
         en: "Every uploaded file opens at /api/files, which checks each time that the person may see the task, obligation, record, cost, expense, statement or cash advance it's on, in place of the storage's public address. Logos and photos open for their company's people, and the client portal has its own address for the logo. A file nothing carries opens for nobody. Tasks and obligations take only files uploaded to Nizmo for their company. PDFs in the client portal open in Chrome's viewer. Making the storage bucket private is a separate step. No migration and no new permission.",
         ar: "يُفتح كل ملف مرفوع من العنوان ‎/api/files الذي يتحقق في كل مرة من أن الشخص يحق له الاطلاع على المهمة أو الالتزام أو السجل أو التكلفة أو المصروف أو الكشف أو العهدة المرفق بها، بدلًا من عنوان التخزين العام. وتُفتح الشعارات والصور الشخصية لموظفي شركتها، ولبوابة العملاء عنوانها الخاص للشعار. والملف غير المرتبط بأي عنصر لا يُفتح لأحد. ولا تقبل المهام والالتزامات إلا الملفات المرفوعة إلى Nizmo لشركتها. وتُفتح ملفات PDF في بوابة العملاء داخل عارض Chrome. وتحويل مساحة التخزين إلى خاصة خطوة مستقلة. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

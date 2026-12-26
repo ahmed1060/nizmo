@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-26",
+        en: "A photo or a PDF attached to anything now opens in a window inside Nizmo: zoom in on a photo, move to the next attachment, or download it. Every file shows its type, such as Photo or PDF, in place of its extension, and a task's attachments keep their own names.",
+        ar: "تُفتح الصور وملفات PDF المرفقة الآن في نافذة داخل Nizmo: يمكن تكبير الصورة، والانتقال إلى المرفق التالي، وتحميل الملف. ويظهر نوع كل ملف، مثل «صورة» أو «PDF»، بدلًا من امتداده، وتحتفظ مرفقات المهام بأسمائها.",
+    },
+    {
+        on: "2026-12-26",
         en: "Attachments, receipts and documents now open from Nizmo itself, only for whoever may see the item they're on. A link you copy to one opens for those people alone, while they're signed in.",
         ar: "تُفتح المرفقات والإيصالات والمستندات الآن من Nizmo نفسه، لمن يحق له الاطلاع على العنصر المرفقة به فقط. وإذا نسخت رابط أحدها، فلن يفتح إلا لهؤلاء أثناء تسجيل دخولهم.",
     },

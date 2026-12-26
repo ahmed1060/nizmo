@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { BuildingsIcon, CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, UserIcon, WalletIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import {
-    Button, ButtonLink, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, SearchSelect, Select, StatusBadge, TotalTiles, type Column,
+    Button, ButtonLink, DataList, EmptyState, Field, FileLink, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, SearchSelect, Select, StatusBadge, TotalTiles, type Column,
 } from '@/components/ui'
 import CostsHeader from '@/components/charges/CostsHeader'
 import CostsTabs, { type CostsTab } from '@/components/charges/CostsTabs'
@@ -26,7 +26,6 @@ import { costNameOf, moneyIn, paidHow, useExpenses, whyRejected } from './shared
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { teamFilter } from '@/components/filters/extra-filters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
-import { fileHref } from '@/lib/stored-files'
 
 /**
  * The Costs page on its Expenses tab (LATER_CHANGES_PLAN.md §7.25; DESIGN.md
@@ -93,7 +92,7 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
         {paidHow(t, r, money, locale) && <div className="ui-hint">{paidHow(t, r, money, locale)}</div>}
     </>
     const receipt = (r: ExpenseRow) => r.receiptUrl
-        ? <a href={fileHref(r.receiptUrl)} target="_blank" rel="noopener noreferrer">{t('expenses_receipt')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span></a>
+        ? <FileLink href={r.receiptUrl} name={t('expenses_receipt')}>{t('expenses_receipt')}</FileLink>
         : <span className="ui-hint">{t('expenses_no_receipt')}</span>
     // Outlined, so Add expense is the page's one filled button (DESIGN.md §2.2).
     // Review for one waiting, Pay back for one approved, View for the rest.
