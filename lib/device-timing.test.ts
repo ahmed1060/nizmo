@@ -86,4 +86,23 @@ describe("what goes to a person's devices now", () => {
         expect(due(night, new Date("2026-04-24T04:59:00Z"))).toEqual([])
         expect(due(night, new Date("2026-04-24T05:00:00Z"))).toEqual([["ASSIGNED_WORK", 1]])
     })
+
+    it("ends with the hour the clocks skip, for quiet hours that end inside it", () => {
+        // Cairo goes from midnight straight to 1:00, 22:00 UTC: 00:30 never comes that night.
+        const choices = { quietTo: 30 }
+        for (const written of ["2026-04-23T21:00:00Z", "2026-04-23T21:45:00Z"]) {
+            const night = [notice("notice_obligation_given", new Date(written))]
+            expect(due(night, new Date("2026-04-23T21:59:00Z"), { choices }), written).toEqual([])
+            expect(due(night, new Date("2026-04-23T22:05:00Z"), { choices }), written).toEqual([["ASSIGNED_WORK", 1]])
+        }
+    })
+
+    it("lets nothing be lost when the clocks go back, for quiet hours that end in the hour that comes twice", () => {
+        // Cairo goes from midnight back to 11 PM, 21:00 UTC, on 30 October 2026: 11:30 PM comes at 20:30 and 21:30.
+        const night = [notice("notice_obligation_given", new Date("2026-10-29T20:00:00Z"))]
+        const choices = { quietTo: 23 * 60 + 30 }
+        expect(due(night, new Date("2026-10-29T20:25:00Z"), { choices })).toEqual([])
+        expect(due(night, new Date("2026-10-29T20:30:00Z"), { choices })).toEqual([["ASSIGNED_WORK", 1]])
+        expect(due(night, new Date("2026-10-29T21:10:00Z"), { choices })).toEqual([])
+    })
 })

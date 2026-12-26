@@ -127,7 +127,6 @@ export const SENTENCES_AR: Record<string, string> = {
     "Failed to fetch system metrics": "تعذّر جلب مقاييس النظام.",
     "Failed to process task review": "تعذّرت معالجة مراجعة المهمة.",
     "Failed to reset password": "تعذّرت إعادة تعيين كلمة المرور.",
-    "Failed to reset points": "فشل إعادة تعيين النقاط",
     "Failed to update payment": "تعذّر تحديث الدفعة.",
     "Failed to update payment status": "فشل تحديث حالة الدفع",
     "Failed to verify location": "تعذّر التحقق من المكان.",

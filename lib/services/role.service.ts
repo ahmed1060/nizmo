@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma"
 import { BUILT_IN_GRANTS, type BuiltInRole } from "@/lib/permissions/built-in"
 import { encodeGrants, type Grants } from "@/lib/permissions/grants"
-import type { Scope } from "@/lib/permissions/catalogue"
+import { isHomeSection, type Scope } from "@/lib/permissions/catalogue"
 import { normalizeGrants, grantRows, grantsFromRows, newWorksWithLess, templateGrants, type WorksWithLess } from "@/lib/permissions/grant-rules"
 import type { CreateRoleInput, UpdateRoleInput } from "@/lib/validations/role.schema"
 import type { UserRole } from "@prisma/client"
 import { resolveBundles, serializeAccess, type SerializedAccess } from "@/lib/features/bundles"
 import { newConflicts } from "@/lib/permissions/separation"
+import { withHomeOf } from "@/lib/permissions/home"
 
 type Client = Pick<typeof prisma, "role" | "user">
 
@@ -222,8 +223,12 @@ export class RoleService {
 
         // The one role guaranteed to be able to fix all the others is not
         // itself editable, for any company (§4.2, rule 7). A narrower admin is
-        // a separate ADMIN-based role.
-        if (before.builtIn === "ADMIN" && (renames || rebases || regrants)) throw new Error("ROLE_LOCKED")
+        // a separate ADMIN-based role. What its Home shows is, as that opens
+        // nothing (the owner, 24 December; LATER_CHANGES_PLAN.md §7.74): every
+        // other permission has to be sent as it is, and is kept from here.
+        const isLocked = before.builtIn === "ADMIN"
+        const held = grantsFromRows(before.grants)
+        if (isLocked && (renames || rebases || (regrants && !sameGrants(grantRows(withHomeOf(grantsFromRows(input.grants!), held)), before.grants)))) throw new Error("ROLE_LOCKED")
         // The other built-ins may hold different grants per company, but stay
         // what they are called and what kind of person they are.
         if (before.builtIn && (renames || rebases)) throw new Error("ROLE_BUILT_IN_FIXED")
@@ -236,8 +241,10 @@ export class RoleService {
         let conflicts: string[] = []
         let less: WorksWithLess[] = []
         if (regrants) {
-            const verdict = normalizeGrants(input.grants!, { editableOnly: true })
+            const wanted = isLocked ? input.grants!.filter(g => isHomeSection(g.permission)) : input.grants!
+            const verdict = normalizeGrants(wanted, { editableOnly: true })
             if (!verdict.ok) throw new GrantsError(verdict.errors)
+            if (isLocked) verdict.grants = withHomeOf(held, verdict.grants)
             grants = grantRows(verdict.grants)
             conflicts = checkSeparation(grantsFromRows(before.grants), verdict.grants, input.acknowledgeConflicts)
             less = checkLess(grantsFromRows(before.grants), verdict.grants, input.acknowledgeLess)

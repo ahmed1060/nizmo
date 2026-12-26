@@ -1,20 +1,41 @@
 'use client'
 
-import { useState } from 'react'
-import { Card, Choice, Row, Rows, StatusBadge } from '@/components/ui'
+import useSWR from 'swr'
+import { Button, Card, Row, Rows, StatusBadge } from '@/components/ui'
+import { useAddressState } from '@/components/filters/useAddressState'
 import { useLanguage } from '@/context/LanguageContext'
-import type { AppraisalProfile, AppraisalScore } from '@/lib/appraisal'
+import type { AppraisalDetail, AppraisalScore } from '@/lib/appraisal'
+import { isPeriod, OPENING_PERIOD } from '@/lib/appraisal-period'
 import { countOf } from '@/lib/plural'
+import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
+import PeriodPicker from './PeriodPicker'
 
 /**
  * An employee's performance, as the approved mockup draws it (LATER_CHANGES_PLAN.md §7.38):
  * the overall score large, then tasks and obligations, each with its bar, the
  * work not rated yet on its own tile, what the score means, and the latest work.
+ *
+ * All of it over the period picked beside its title (§7.72), kept in the
+ * page's address, so a link from Home or the Employees list opens it on
+ * theirs. The last period's stays, dimmed, until the next one's in.
  */
-export default function AppraisalCard({ profile }: { profile: AppraisalProfile }) {
+export default function AppraisalCard({ userId }: { userId: string }) {
     const { locale, t } = useLanguage()
-    const [period, setPeriod] = useState<keyof AppraisalProfile>('month')
-    const detail = profile[period]
+    const [period, setPeriod] = useAddressState<string>('period', OPENING_PERIOD, isPeriod)
+    const url = `/api/users/${encodeURIComponent(userId)}/appraisal?period=${encodeURIComponent(period)}`
+    const { data: scoped, error, isValidating, mutate } = useSWR(scopedKey(url, userId), scopedFetcher, { keepPreviousData: true })
+    const detail: AppraisalDetail | null = forScope(scoped, userId)?.data?.appraisal ?? null
+    const failed = loadFailed(scoped, error, url)
+    // Nothing until it's in, and nothing at all where it's off or not the viewer's to see.
+    if (!detail && !failed) return null
+
+    const picker = <PeriodPicker value={period} onChange={setPeriod} />
+    if (!detail || failed) return (
+        <Card title={t('appraisal_performance')} actions={picker}>
+            <p className="ui-card-note" role="status">{t('appraisal_load_failed')} <Button size="sm" busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button></p>
+        </Card>
+    )
+
     const digits = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const num = (value: number) => value.toLocaleString(digits)
     const percent = (value: number) => (value / 100).toLocaleString(digits, { style: 'percent' })
@@ -37,10 +58,8 @@ export default function AppraisalCard({ profile }: { profile: AppraisalProfile }
         </div>
     )
 
-    return <Card title={t('appraisal_performance')}>
-        <Choice legend={t('doc_period')} name="appraisal-period" value={period} onChange={setPeriod}
-            options={[{ value: 'month', label: t('appraisal_month') }, { value: 'all', label: t('appraisal_all') }]} />
-        <div aria-live="polite" className="ui-appraisal">
+    return <Card title={t('appraisal_performance')} actions={picker}>
+        <div aria-live="polite" aria-busy={scoped?.url !== url} className="ui-appraisal">
             <div className="ui-appraisal-tiles" role="group" aria-label={t('appraisal_breakdown')}>
                 {tile(t('appraisal_overall'), detail.overall, true, 0)}
                 {tile(t('tasks'), detail.tasks, false, detail.unratedTasks)}

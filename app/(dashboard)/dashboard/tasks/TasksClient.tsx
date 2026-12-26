@@ -1,7 +1,7 @@
 'use client'
 
 import { NOT_RATED_YET } from '@/lib/rating'
-import { countingDeadline } from '@/lib/deadline-extension'
+import { countingDeadline, isOverdue, OVERDUE } from '@/lib/deadline-extension'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -21,7 +21,8 @@ import DateRangePicker from '@/components/DateRangePicker'
 import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
-import { pickExtra } from '@/components/filters/extra-filters'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
+import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
@@ -72,10 +73,9 @@ interface TasksClientProps {
 }
 
 const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
-/** Statuses that a task past its deadline is overdue in. */
 const rowKey = (task: TaskRow) => task.group?.members[0]?.id ?? task.id
+/** Statuses a task is still being worked on in. */
 const OPEN = ['PENDING', 'IN_PROGRESS']
-
 
 /**
  * The Tasks list (DESIGN.md §5.4): the tasks this person sees, a table on
@@ -103,6 +103,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
         status: picked.get('status') || '',
         dateFrom: picked.get('dateFrom') || '',
         dateTo: picked.get('dateTo') || '',
+        completed: picked.get('completed') || '',
         search: picked.get('search') || '',
         clientId: picked.get('clientId') || '',
         locationId: picked.get('locationId') || '',
@@ -112,7 +113,9 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     // title, picked as it or typed the same (§5.9).
     const placeFilters = usePlaceFilters({ clientId: filters.clientId, locationId: filters.locationId })
     const titleFilter = useNameFilter('TASK_TITLE', 'titleNameId', filters.titleNameId)
-    const extraFilters = [...placeFilters, ...titleFilter]
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const whose = teamFilter(reach === 'COMPANY' && picked.get('view') === 'team' ? 'team' : null, t('tasks_tabs_label'), t('all_employees'), t('tasks_tab_team'))
+    const extraFilters = [...whose, ...placeFilters, ...titleFilter]
     const employeeOptions = useEmployeeOptions(!ownTasksOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
@@ -120,11 +123,11 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
         const values = Object.fromEntries(extraFilters.map(f => [f.key, f.value]))
         go(pickExtra(extraFilters, values, key, value))
     }
-    const filtersOn = ownTasksOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + extraFilters.filter(f => f.value).length
+    const filtersOn = ownTasksOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
     // The tab stays: it's whose tasks, not a filter.
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '' })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
@@ -150,7 +153,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     }, [highlightId, highlightedRow])
 
     const money = (n: number) => `${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('egp')}`
-    const overdue = (task: TaskRow) => OPEN.includes(task.status) && countingDeadline(task).getTime() < now
+    const overdue = (task: TaskRow) => isOverdue(task, now)
     const mine = (task: TaskRow) => task.assignees.some(a => a.id === currentUserId)
     // What they're paid for a task they share with others.
     const myCost = (task: TaskRow) => {
@@ -255,10 +258,11 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                         )}
                         <Field label={t('status_label')} hideLabel>{p => (
                             <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+                                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
                         )}</Field>
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
+                        <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed })} />
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
                                 options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />

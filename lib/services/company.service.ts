@@ -272,7 +272,7 @@ export class CompanyService {
     }
 
     static async update(input: UpdateCompanyInput, session: any) {
-        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, deviceNoticesOn, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom, reimbursementMethods, clientExpenseCorrections } = input
+        const { id, name, nameAr, usernameCode, isBanned, autoVerifyLocation, deviceNoticesOn, moduleLabels, moduleIcons, payrollDay, paydayLastDay, paydayNextMonth, paydayMove, payrollCloseDay, payslipsVisible, timezone, debtRecoveryPercent, adminSettingsEnabled, adminSettingsTabs, brandColour, cashAdvancesAllowed, cashAdvancesOn, cashAdvancesForPurposes, costNamesFromListOnly, confirmHighRisk, terminalsSetupByCompany, terminalsDirectAllowed, permissionLeftShown, taskCheckInsCount, ratingDetailsShown, employeeAppraisal, appraisalTopForEveryone, companyReportsOn, taskRatingOptional, obligationRatingOptional, receiptsAsked, receiptFrom, reimbursementMethods, clientExpenseCorrections } = input
         const existing = await prisma.company.findUnique({ where: { id } })
         if (!existing) throw new Error("COMPANY_NOT_FOUND")
 
@@ -376,6 +376,7 @@ export class CompanyService {
             ...(ratingDetailsShown !== undefined && { ratingDetailsShown }),
             ...(employeeAppraisal !== undefined && { employeeAppraisal }),
             ...(appraisalTopForEveryone !== undefined && { appraisalTopForEveryone }),
+            ...(companyReportsOn !== undefined && { companyReportsOn }),
             ...(taskRatingOptional !== undefined && { taskRatingOptional }),
             ...(obligationRatingOptional !== undefined && { obligationRatingOptional }),
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
@@ -520,6 +521,9 @@ export class CompanyService {
         }
         if (appraisalTopForEveryone !== undefined && appraisalTopForEveryone !== existing.appraisalTopForEveryone) {
             changes.appraisalTopForEveryone = { old: existing.appraisalTopForEveryone, new: appraisalTopForEveryone }
+        }
+        if (companyReportsOn !== undefined && companyReportsOn !== existing.companyReportsOn) {
+            changes.companyReportsOn = { old: existing.companyReportsOn, new: companyReportsOn }
         }
         if (ratingDetailsShown !== undefined && ratingDetailsShown !== existing.ratingDetailsShown) {
             changes.ratingDetailsShown = { old: existing.ratingDetailsShown, new: ratingDetailsShown }

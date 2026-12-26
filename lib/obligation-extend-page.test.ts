@@ -145,9 +145,9 @@ describe("the Extend the deadline dialog", () => {
     })
 })
 
-describe("Home's My obligations", () => {
+describe("Home's My work this week", () => {
     it("shows the date that counts", () => {
-        const home = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")
-        expect(home).toContain("detail={`${t('due_by')} ${day(countingDeadline(ob))}`}")
+        expect(readFileSync("lib/services/my-week.service.ts", "utf8")).toContain("due: countingDeadline(r)")
+        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("dayThere(item.due,")
     })
 })

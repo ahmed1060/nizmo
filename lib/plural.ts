@@ -6,9 +6,11 @@ import type { TranslationKey } from '@/lib/translations'
  * files as `count_<word>_<form>`, one per plural form that Intl.PluralRules
  * gives (zero, one, two, few, many, other). English only ever picks one and
  * other; Arabic uses all six, and writes one and two without the digit.
+ * `days_since` is days after a word that takes them in the oblique, such as
+ * منذ يومين, or متأخرة يومين.
  * A negative count (points can go below nothing) always shows its digits.
  */
-export type CountWord = 'days' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'task_costs'
+export type CountWord = 'days' | 'days_since' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'punches' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'task_costs' | 'items' | 'overdue' | 'completed'
 
 /** `places`: the most decimal places shown, two unless the count is kept finer, as a deduction's days are (PR 149). */
 export function countOf(t: (key: TranslationKey) => string, locale: string, n: number, word: CountWord, places = 2): string {

@@ -47,6 +47,8 @@ export const GET = withStandardHandler(async (req, session) => {
             // What people see of their own ratings (LATER_CHANGES_PLAN.md §7.6).
             ratingDetailsShown: true, employeeAppraisal: true, appraisalTopForEveryone: true,
             taskRatingOptional: true, obligationRatingOptional: true,
+            // Its owners' reports (LATER_CHANGES_PLAN.md §7.73).
+            companyReportsOn: true,
             // Ask for receipts, and from what amount (LATER_CHANGES_PLAN.md §7.25).
             receiptsAsked: true, receiptFrom: true, reimbursementMethods: true, clientExpenseCorrections: true,
         },
