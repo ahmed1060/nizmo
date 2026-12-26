@@ -47,18 +47,26 @@ function quietEnds(at: Date, timeZone: string, choices: DeviceChoices): Date {
     // The clocks may change in between, as Egypt's do at midnight: the hour
     // on the wall is the one they chose, so it's put right by the difference.
     const off = (choices.quietTo - minuteOfDay(end, timeZone) + DAY_MINUTES) % DAY_MINUTES
-    return new Date(end.getTime() + (off > DAY_MINUTES / 2 ? off - DAY_MINUTES : off) * MINUTE)
+    let ends = new Date(end.getTime() + (off > DAY_MINUTES / 2 ? off - DAY_MINUTES : off) * MINUTE)
+    // An hour the clocks skip never comes: they end as it's skipped instead.
+    while (isQuiet(ends, timeZone, choices)) ends = new Date(ends.getTime() + MINUTE)
+    return ends
 }
 
 export type WaitingNotice = { id: string; messageKey: string | null; createdAt: Date }
 /** Notices that go as one notification. */
 export type DeviceBatch<N extends WaitingNotice = WaitingNotice> = { kind: DeviceKind; notices: N[] }
 
-/** When a notice of a kind may go: after it's written, an hour after the last of its kind, and out of quiet hours. */
+/**
+ * When a notice of a kind may go: after it's written, an hour after the last
+ * of its kind, and out of quiet hours. One already too late when that last
+ * one went keeps its own time, so a newer one never brings it back.
+ */
 function dueAt(createdAt: Date, last: Date | undefined, timeZone: string, choices: DeviceChoices): Date {
-    const after = last ? last.getTime() + TOGETHER_FOR_MS : 0
-    const due = new Date(Math.max(createdAt.getTime(), after))
-    return isQuiet(due, timeZone, choices) ? quietEnds(due, timeZone, choices) : due
+    const outOfQuiet = (at: Date) => (isQuiet(at, timeZone, choices) ? quietEnds(at, timeZone, choices) : at)
+    const alone = outOfQuiet(createdAt)
+    if (!last || last.getTime() - alone.getTime() > GIVE_UP_AFTER_MS) return alone
+    return outOfQuiet(new Date(Math.max(createdAt.getTime(), last.getTime() + TOGETHER_FOR_MS)))
 }
 
 const inTime = (now: Date, due: Date) => now >= due && now.getTime() - due.getTime() <= GIVE_UP_AFTER_MS

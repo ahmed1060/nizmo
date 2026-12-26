@@ -87,12 +87,21 @@ export class NoticeDeviceService {
      * Nizmo opened in a browser with it on: used now, by the session it's
      * opened in, so it lasts as long as that one does. Null where it isn't
      * theirs, or was turned off meanwhile: the browser then shows it as off.
+     * Somebody else's, whose session ran out here without signing out, stops:
+     * their notices aren't for whoever uses the browser now.
      */
     static async seen(who: SignedIn, session: DeviceSession, endpoint: string, now = new Date()): Promise<{ id: string } | null> {
         const owner = deviceOwner(who)
-        if (!owner || !(await this.offered(who))) return null
-        const { count } = await prisma.noticeDevice.updateMany({ where: { ...owner, endpoint }, data: { lastUsedAt: now, sid: session.sid, sessionVersion: session.sessionVersion } })
-        return count ? prisma.noticeDevice.findFirst({ where: { ...owner, endpoint }, select: { id: true } }) : null
+        if (!owner) return null
+        const device = await prisma.noticeDevice.findFirst({ where: { endpoint }, select: { id: true, userId: true, superAdminId: true, clientAccountId: true } })
+        if (!device) return null
+        if (!Object.entries(owner).every(([field, id]) => device[field as "userId" | "superAdminId" | "clientAccountId"] === id)) {
+            await prisma.noticeDevice.deleteMany({ where: { id: device.id, endpoint } })
+            return null
+        }
+        if (!(await this.offered(who))) return null
+        const { count } = await prisma.noticeDevice.updateMany({ where: { ...owner, id: device.id, endpoint }, data: { lastUsedAt: now, sid: session.sid, sessionVersion: session.sessionVersion } })
+        return count ? { id: device.id } : null
     }
 
     static async remove(who: SignedIn, id: string): Promise<boolean> {
@@ -109,7 +118,7 @@ export class NoticeDeviceService {
     /** One sent now to one of their devices, so they see it work. */
     static async test(who: SignedIn, id: string, message: Omit<DeviceMessage, "notices" | "read">, send: DeviceSender | null = configuredDeviceSender()): Promise<PushOutcome | "NOT_FOUND"> {
         const owner = deviceOwner(who)
-        const device = owner && await prisma.noticeDevice.findFirst({ where: { ...owner, id }, select: { id: true, endpoint: true, p256dh: true, auth: true } })
+        const device = owner && await this.offered(who) && await prisma.noticeDevice.findFirst({ where: { ...owner, id }, select: { id: true, endpoint: true, p256dh: true, auth: true } })
         if (!device || !send) return "NOT_FOUND"
         const outcome = await send(device, { ...message, notices: [], read: null }, KEEP_TEST_FOR)
         if (outcome === "INVALID_TOKEN") await this.remove(who, id)

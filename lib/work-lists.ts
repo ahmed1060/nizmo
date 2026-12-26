@@ -14,14 +14,19 @@ import { grantFor, type Actor } from "@/lib/permissions/can"
  * Anyone else's list is already what their numbers count.
  *
  * Someone's own dashboard counts their own tasks, whatever else they may
- * see, so its links ask for their own (`mine`, review on PR 458).
+ * see, so its links ask for `mine`'s own (review on PR 458): their own view,
+ * or, for whoever sees the company's, whose list has no such view, its
+ * employee filter, which it shows and lets them clear (review on PR 608).
  *
  * `completed` is the period its tasks were completed in (§7.73).
  */
-export function tasksListHref({ status, teamOnly, mine = false, completed }: { status?: string; teamOnly: boolean; mine?: boolean; completed?: string }): string {
+export function tasksListHref({ status, teamOnly, mine, completed }: { status?: string; teamOnly: boolean; mine?: Actor | null; completed?: string }): string {
     const params = new URLSearchParams()
-    if (mine) params.set('view', 'my')
-    else if (teamOnly) params.set('view', 'team')
+    if (mine) {
+        const scope = grantFor(mine, "tasks.view")
+        if (scope !== null && scope !== "TEAM" && mine.id) params.set("employeeId", mine.id)
+        else params.set('view', 'my')
+    } else if (teamOnly) params.set('view', 'team')
     if (status) params.set('status', status)
     if (completed) params.set('completed', completed)
     const query = params.toString()

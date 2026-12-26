@@ -872,6 +872,11 @@ These are built once, in the building-blocks PR, and every page uses them
 - **On phones,** the filter bar becomes the search field plus a
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
+- **A list a number on Home narrowed** to the viewer's team, where they see
+  the whole company's, has a filter saying so ("My team's tasks", or "My
+  team" on Requests, Task requests and Expenses, and as whose punches they
+  are), counted with the others. It goes with "All employees" or Reset filters, and isn't
+  there otherwise (`LATER_CHANGES_PLAN.md` §7.74).
 - **A list about a period,** as the Employees page is about performance over
   one (§5.5, Employee appraisal), has the period in its filter bar, beside the
   search, named for what it's the period of ("Performance: This month"), with
@@ -1027,6 +1032,9 @@ These are built once, in the building-blocks PR, and every page uses them
   - Escape closes it, and focus goes back to what opened it.
   - One that holds a long list of controls, such as a role's permissions,
     is up to 640px wide, so each control sits beside what it's for.
+    In a role's Dashboard group, a scope its other permissions don't reach is
+    greyed in the list, with what it needs under the section's name and a
+    button that adds it.
   - A guide, opened by its button beside a card's title (§5.2), is up to
     640px wide and changes nothing: Close is its only button.
     - Where the steps depend on a choice, such as the terminal's model, a
@@ -1307,7 +1315,8 @@ These are built once, in the building-blocks PR, and every page uses them
   month's bonuses and deductions. Its title is in `--text-md`, weight 500,
   on the start side, and the facts on the end side, 52px tall. A fact may be
   a badge or words, and a link to what it counts, 44px tall on phones. Where
-  they don't fit beside the title, they go under it.
+  they don't fit beside the title, they go under it. With its own link, the
+  whole card is the target, and it may have an icon before its title.
 - **Company reports** (`LATER_CHANGES_PLAN.md` §7.73): the last button of
   Home's header, a chart, for the company's owners. It opens a dialog up to
   860px wide with a Close button, its title over the week or the month it's
@@ -1344,8 +1353,18 @@ These are built once, in the building-blocks PR, and every page uses them
   it: what it counts, a link, and how many at the far end. No small lines and
   no amounts. One button opens the report, and the foot says the numbers are
   as they were when it was sent, and where to stop it.
-- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what
-  someone doesn't have closing up:
+- **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what a
+  role's Home doesn't have closing up. Which sections it has, and whether each
+  counts the company's, the team's or one's own, is picked in the role's
+  permissions, never told from its name, and shows no more than they let the
+  person see:
+  - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
+    attendance, for whoever has attendance of their own, so not an owner: the
+    time they came, the time they left once they have, with "—" until then,
+    and the day in a word. Late says by how long, only past the policy's
+    grace, less any permission hours or mission. Before the first punch it
+    says so, never "absent", as the day isn't over; on leave, a rest day, a
+    holiday or a mission it says that.
   - **Needs your decision** («بحاجة لقرارك»): compact tiles, one for each
     queue they decide with something waiting: task reviews, obligation
     approvals, task requests, employee requests, employee and client
@@ -1365,13 +1384,20 @@ These are built once, in the building-blocks PR, and every page uses them
     card says so. For someone who manages others, their three longest overdue
     come first, with how many more under the list, as the overdue above is
     everyone's; with nothing of their own, it isn't there.
-  - **Client records,** a line card with both numbers: Expired, then
-    Expiring soon. It's there while either is above zero.
+  - **Client records,** a line card with both numbers, of active clients:
+    Expired, then Expiring soon, within 30 days as the badge is. It's there
+    while either is above zero.
+  - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
+    people's attendance, as far as they see it: how many came, opening today's
+    punches, how many are on leave, on a mission where there are any, and
+    haven't punched yet. Someone with a day off isn't counted; with nobody due,
+    it says so.
   - **Top performers beside the tasks' donut,** the donut compact.
   - **Day off credit beside Your ratings:** the credit's donut, compact, with
     the latest request under it, for whoever asks for leave of their own.
   - **Bonuses and deductions this month,** a line card, last: everyone's, as
     far as Salary view reaches, or one's own, titled as theirs.
+  - **With no section at all,** the greeting and the buttons.
   - **The Super Admin's** starts with what needs attention, then the counts and
     the donut. With a company picked in the top bar, it's that company's Home.
 - **Status counts:** how many of a list's people have each status, as a
@@ -1574,7 +1600,9 @@ These are built once, in the building-blocks PR, and every page uses them
     including the day itself;
   - nothing when it's further off, or has no date.
 
-  An "Expiring soon" filter finds exactly the items with that badge.
+  An "Expiring soon" filter finds exactly the items with that badge, of active
+  clients on the Records page, whose filter also has Expired, Reminder due and
+  Archived clients.
 - **An item opened from a list:** where a list cuts an item's text short,
   such as a record's text cut to 2 lines, the item's title opens it in a
   dialog. The dialog shows all of it, with the actions the person may take
@@ -5319,3 +5347,5 @@ changed:
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
 - **2026-12-24:** The company report's email, and the dot on its button while one isn't opened (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** The month's company report, a dot on a switch's option, and a select for when work was completed or an expense approved (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
+- **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
+- **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.

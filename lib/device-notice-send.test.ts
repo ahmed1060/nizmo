@@ -20,6 +20,7 @@ const { db, table } = vi.hoisted(() => {
     const table = (of: () => Row[], keep?: (rows: Row[]) => void) => ({
         findMany: async ({ where }: Row = {}) => of().filter(r => matches(r, where)).map(r => ({ ...r })),
         count: async ({ where }: Row = {}) => of().filter(r => matches(r, where)).length,
+        updateManyAndReturn: async ({ where, data }: Row) => { const rows = of().filter(r => matches(r, where)); rows.forEach(r => Object.assign(r, data)); return rows.map(r => ({ id: r.id })) },
         updateMany: async ({ where, data }: Row) => { const rows = of().filter(r => matches(r, where)); rows.forEach(r => Object.assign(r, data)); return { count: rows.length } },
         deleteMany: async ({ where }: Row) => { const rows = of().filter(r => matches(r, where)); keep?.(of().filter(r => !rows.includes(r))); return { count: rows.length } },
     })
@@ -120,6 +121,22 @@ describe("sending to a person's browsers", () => {
         expect(sent).toHaveLength(1)
     })
 
+    it("still knows what held it when the run after the hour is a little late, or the morning's", async () => {
+        const last = notice(E1, "notice_task_assigned", { pushedAt: minutesAgo(55), createdAt: minutesAgo(58) })
+        const held = notice(E1, "notice_obligation_given", { createdAt: minutesAgo(50) })
+        await run()
+        expect(sent).toEqual([])
+        await run(new Date(NOW.getTime() + 9 * 60_000))
+        expect(sent).toHaveLength(1)
+        // Went at 9:20 PM, and written at 9:25: held into quiet hours, so it goes at 8.
+        Object.assign(last, { createdAt: new Date("2026-12-24T19:18:00Z"), pushedAt: new Date("2026-12-24T19:20:00Z") })
+        Object.assign(held, { createdAt: new Date("2026-12-24T19:25:00Z"), pushedAt: null, pushClaimedAt: null })
+        await run(new Date("2026-12-24T20:25:00Z"))
+        expect(sent).toHaveLength(1)
+        await run(new Date("2026-12-25T06:02:00Z"))
+        expect(sent).toHaveLength(2)
+    })
+
     it("isn't sent once read, for what stays in the bell, or for what was there before the device", async () => {
         notice(E1, "notice_task_assigned", { read: true })
         notice(E1, "notice_task_updated")
@@ -200,6 +217,23 @@ describe("sending to a person's browsers", () => {
         expect(sent).toEqual([])
     })
 
+    it("starts further along each run, so services that don't answer never keep the same people last", async () => {
+        const ids = Array.from({ length: 60 }, (_, i) => `u${i}`)
+        db.users = ids.map(id => user(id))
+        db.devices = []
+        for (const id of ids) { db.devices.push(device({ userId: id })); notice({ userId: id }, "notice_task_assigned") }
+        outcome = "FAILED"
+        const reachedFirst = new Set<string>()
+        // Half an hour of runs, each with time for ten of the sixty.
+        for (let i = 0; i < 6; i++) {
+            sent = []
+            await run(new Date(NOW.getTime() + i * 5 * 60_000))
+            expect(sent).toHaveLength(60)
+            sent.slice(0, 10).forEach(s => reachedFirst.add(s.endpoint))
+        }
+        expect(reachedFirst.size).toBe(60)
+    })
+
     it("does nothing without the server's keys", async () => {
         notice(E1, "notice_task_assigned")
         expect(await DeviceNoticeService.flush(NOW, null, new Set())).toMatchObject({ sent: 0, skipped: "NOT_CONFIGURED" })
@@ -217,6 +251,13 @@ describe("one way out for each notice", () => {
         notice(E1, "notice_task_assigned")
         await run(NOW, new Set(["ANDROID"]))
         expect(sent.map(s => s.message.body)).toEqual(["أُسندت إليك مهمة جديدة."])
+    })
+
+    it("isn't held, or taken for too late, by what the app pushed", async () => {
+        notice(E1, "notice_att_permission_approved", { type: "ATTENDANCE_REQUEST", pushedAt: minutesAgo(15), createdAt: minutesAgo(20) })
+        notice(E1, "notice_expense_approved")
+        await run(NOW, new Set(["ANDROID"]))
+        expect(sent.map(s => s.message.body)).toEqual(["تم اعتماد مصروفك."])
     })
 
     it("sends it to their browsers where the app doesn't: no phone, no add-on, or no way to send to that phone", async () => {

@@ -69,7 +69,7 @@ export function effectiveFromChoice(
  * was paid at its own rate, and stays. Neither does a row recorded after it,
  * which is the later word.
  */
-function standing(changes: SalaryChangeRow[]): SalaryChangeRow[] {
+export function standing(changes: SalaryChangeRow[]): SalaryChangeRow[] {
     const recorded = (c: SalaryChangeRow) => c.createdAt?.getTime() ?? 0
     return changes.filter(earlier => !changes.some(later =>
         recorded(later) > recorded(earlier)

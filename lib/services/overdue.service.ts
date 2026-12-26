@@ -74,7 +74,7 @@ export function workSeen(viewer: Viewer, companyId?: string | null, mine = false
         const where: Prisma.TaskWhereInput = { companyId: company }
         if (scope === null) and(where, own)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
-        return { where, href: (filters: { status?: string; completed?: string }) => tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine }) }
+        return { where, href: (filters: { status?: string; completed?: string }) => tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine: mine ? viewer : null }) }
     }
     const obligations = () => {
         const scope = mine ? null : grantFor(viewer, "obligations.view")

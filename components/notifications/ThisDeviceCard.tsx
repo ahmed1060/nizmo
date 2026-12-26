@@ -13,7 +13,7 @@ import { AddToHomeSteps } from './DeviceAsk'
  * (LATER_CHANGES_PLAN.md §7.76). Where the browser can't, or was told not to,
  * what to do about it stands in the buttons' place.
  */
-export function ThisDeviceCard({ api, publicKey, onChanged }: { api: string; publicKey: string; onChanged: () => void }) {
+export function ThisDeviceCard({ api, publicKey, onChanged }: { api: string; publicKey: string; onChanged?: () => void }) {
     const { t } = useLanguage()
     const { showToast } = useToast()
     const action = useBusyAction()
@@ -24,12 +24,12 @@ export function ThisDeviceCard({ api, publicKey, onChanged }: { api: string; pub
         const result = await turnOnHere(api, publicKey)
         if (typeof result === 'string') showToast(t(result === 'refused' ? 'device_notices_refused' : 'device_notices_failed'), 'error')
         await mutate()
-        onChanged()
+        onChanged?.()
     }
     const turnOff = async () => {
         if (!here?.id || !(await turnOffHere(api, here.id))) return showToast(t('error_generic'), 'error')
         await mutate({ support: here.support, id: null }, { revalidate: false })
-        onChanged()
+        onChanged?.()
     }
     const test = async () => {
         const res = await fetch(`${api}/${here?.id}/test`, { method: 'POST' }).catch(() => null)
@@ -37,7 +37,7 @@ export function ThisDeviceCard({ api, publicKey, onChanged }: { api: string; pub
         showToast(res ? apiErrorText(await res.text(), t('error_generic')) : t('error_generic'), 'error')
         // Found to be off meanwhile, it's shown so.
         await mutate()
-        onChanged()
+        onChanged?.()
     }
 
     const why = here?.support === 'blocked' ? t('device_notices_blocked')

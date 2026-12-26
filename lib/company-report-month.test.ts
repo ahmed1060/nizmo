@@ -113,14 +113,16 @@ describe("what the month's report says", () => {
         expect(where.AND).toEqual([{ taskCostId: null, companyId: "c1" }, { status: { in: ["APPROVED", "PAID"] }, decidedAt: { gte: new Date(DECEMBER), lt: new Date("2026-12-31T22:00:00Z") } }])
     })
 
-    it("has the records whose date fell in the month and is still that one", async () => {
+    it("has active clients' records whose date fell in the month and is still that one, as the Records page's Expired filter does", async () => {
         expect((await monthReport(owner, NOW)).records).toEqual({ count: 2, href: "/dashboard/records?expiry=expired", oldestDays: 20 })
-        expect(state.asked.find(a => a.of === "clientRecord")!.where.expiryDate).toEqual({ gte: new Date("2026-12-01T00:00:00Z"), lte: new Date("2026-12-31T00:00:00Z") })
+        const { where } = state.asked.find(a => a.of === "clientRecord")!
+        expect(where.section).toEqual({ client: { companyId: "c1", archivedAt: null } })
+        expect(where.expiryDate).toEqual({ gte: new Date("2026-12-01T00:00:00Z"), lte: new Date("2026-12-31T00:00:00Z") })
     })
 
     it("ranks the month's as Home does, and has what waits now as one number", async () => {
         const { top, waiting } = await monthReport(owner, NOW)
-        expect(state.asked.find(a => a.of === "top")!.where).toEqual(["c1", "2026-12-01..2026-12-31", NOW, undefined])
+        expect(state.asked.find(a => a.of === "top")!.where).toEqual(["c1", "2026-12-01..2026-12-31", NOW, {}])
         expect(top!.people[0].href).toBe("/dashboard/employees/e1?mode=view&period=2026-12-01..2026-12-31")
         expect(JSON.stringify(top)).not.toContain("teamLeaderId")
         expect(waiting).toBe(7)

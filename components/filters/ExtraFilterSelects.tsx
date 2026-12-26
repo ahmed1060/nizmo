@@ -1,11 +1,11 @@
 'use client'
 
-import { ListBulletsIcon, MapPinIcon, StorefrontIcon } from '@phosphor-icons/react/ssr'
+import { ListBulletsIcon, MapPinIcon, StorefrontIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
 import { Field, SearchSelect, type PhosphorIcon } from '@/components/ui'
 import type { ExtraFilter } from '@/components/locations/usePlaceFilters'
 import { optionsOf } from './extra-filters'
 
-const ICONS: Record<string, PhosphorIcon> = { clientId: StorefrontIcon, locationId: MapPinIcon, costNameId: ListBulletsIcon, titleNameId: ListBulletsIcon }
+const ICONS: Record<string, PhosphorIcon> = { clientId: StorefrontIcon, locationId: MapPinIcon, costNameId: ListBulletsIcon, titleNameId: ListBulletsIcon, view: UsersThreeIcon }
 
 /**
  * The client, location and saved name filters (usePlaceFilters,

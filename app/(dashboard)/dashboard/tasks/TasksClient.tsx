@@ -22,7 +22,7 @@ import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { PeriodSelect } from '@/components/filters/PeriodSelect'
-import { pickExtra } from '@/components/filters/extra-filters'
+import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
@@ -113,7 +113,9 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     // title, picked as it or typed the same (§5.9).
     const placeFilters = usePlaceFilters({ clientId: filters.clientId, locationId: filters.locationId })
     const titleFilter = useNameFilter('TASK_TITLE', 'titleNameId', filters.titleNameId)
-    const extraFilters = [...placeFilters, ...titleFilter]
+    // Their team's alone, opened from a number on Home that counted those (§7.74).
+    const whose = teamFilter(reach === 'COMPANY' && picked.get('view') === 'team' ? 'team' : null, t('tasks_tabs_label'), t('all_employees'), t('tasks_tab_team'))
+    const extraFilters = [...whose, ...placeFilters, ...titleFilter]
     const employeeOptions = useEmployeeOptions(!ownTasksOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
@@ -125,7 +127,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     // The tab stays: it's whose tasks, not a filter.
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '' })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).

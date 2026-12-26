@@ -58,7 +58,6 @@ const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 /** How many of one series the overnight run makes at most, catching up (§7.39). */
 export const CATCH_UP = 31
 
-/** The ones its people are still working on, or that wait for a decision. */
 /** Decided or done: nobody moves these, so marking an owner waits on their next one. */
 const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
@@ -976,26 +975,28 @@ export class ObligationService {
      * How many wait for this person's approval, as Home's Obligation approvals
      * counts them (§7.33, 33a): for the company, its handed-in ones but their
      * own, which they may not decide; for a team, the team's, as the team's tab
-     * lists them. None without Approve obligations or a company.
+     * lists them. None without Approve obligations or a company. `self` is them
+     * as they are, where `user` is counted for their team alone (§7.74): who
+     * may not decide their own still may not.
      */
-    static async waitingForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }): Promise<number> {
-        const where = this.forApproval(user)
+    static async waitingForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self = user): Promise<number> {
+        const where = this.forApproval(user, self)
         return where ? prisma.obligation.count({ where }) : 0
     }
 
     /** Which those are; null for someone who approves none. */
-    private static forApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }): Prisma.ObligationWhereInput | null {
+    private static forApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self: typeof user): Prisma.ObligationWhereInput | null {
         const scope = grantFor(user as never, "obligations.approve")
         if (!scope || !user.companyId) return null
         const where: Prisma.ObligationWhereInput = { companyId: user.companyId, status: 'PENDING_CONFIRMATION' }
         if (scope === 'TEAM') and(where as never, assignedToReportsWhere(user.id))
-        else and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
+        if (grantFor(self as never, "obligations.approve") !== 'TEAM') and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
         return where
     }
 
     /** When the one that has waited longest for them was handed in (§7.73); null where one of them has no such date. */
-    static async longestForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }): Promise<Date | null> {
-        const where = this.forApproval(user)
+    static async longestForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self = user): Promise<Date | null> {
+        const where = this.forApproval(user, self)
         if (!where) return null
         const { _count, _min } = await prisma.obligation.aggregate({ where, _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })
         return _count.handedInAt === _count._all ? _min.handedInAt : null

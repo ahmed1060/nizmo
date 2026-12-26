@@ -4,19 +4,18 @@ import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 import type { TranslationKey } from "@/lib/translations"
 import { DEVICE_NOTICE_KEYS, deviceRule, deviceText, type DeviceKind } from "@/lib/device-notice"
-import { batchesDue, TOGETHER_FOR_MS, type DeviceBatch } from "@/lib/device-timing"
+import { batchesDue, GIVE_UP_AFTER_MS, type DeviceBatch } from "@/lib/device-timing"
 import {
     clientRecipient, DEVICE_CLIENT, DEVICE_SUPER_ADMIN, DEVICE_USER, sessionStands, superAdminRecipient, userRecipient,
-    type DeviceUser, type Recipient,
+    type Recipient,
 } from "@/lib/device-recipient"
 import { CLIENT_AREA } from "@/lib/client-session"
 import { openBell } from "@/lib/open-bell"
-import { hasBundle, resolveBundles } from "@/lib/features/bundles"
 import { noticeTarget } from "@/lib/notice-target"
 import type { PushOutcome } from "@/lib/push/fcm"
 import { sendWebPush, webPushAccount, type WebPushDevice } from "@/lib/push/web"
 import { AuditLogService } from "./audit-log.service"
-import { configuredPlatforms, isForTheApp, pushTarget, type Platform } from "./push.service"
+import { appTakes, configuredPlatforms, isForTheApp, type Platform } from "./push.service"
 
 /**
  * The bell's notices, sent to the browsers people turned them on in
@@ -32,6 +31,8 @@ const CLAIM_LAPSES_MS = 2 * 60_000
 const LOOK_BACK_MS = 26 * 60 * 60_000
 /** Without Nizmo opened on it for this long, the sign-in has ended by itself. */
 const UNUSED_FOR_MS = 30 * 24 * 60 * 60_000
+/** How often the job is called (/api/cron/check-in-reminder). */
+const RUNS_EVERY_MS = 5 * 60_000
 /** People sent to at once, and when a run stops starting on more: the next is minutes away. */
 const AT_ONCE = 10
 const STOP_AFTER_MS = 40_000
@@ -74,6 +75,7 @@ const DEVICE = { id: true, userId: true, superAdminId: true, clientAccountId: tr
 const NOTICE = { id: true, userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, messageParams: true, relatedId: true, createdAt: true } as const
 type Device = Prisma.NoticeDeviceGetPayload<{ select: typeof DEVICE }>
 type Notice = Prisma.NotificationGetPayload<{ select: typeof NOTICE }>
+type Told = Pick<Notice, "type" | "messageKey">
 
 const group = <T extends Owned>(rows: readonly T[]) => {
     const by = new Map<string, T[]>()
@@ -103,17 +105,6 @@ export function deviceMessage(batch: DeviceBatch<Notice>, to: Pick<Recipient, "l
     }
 }
 
-/**
- * Whether the check-in app takes a person's own attendance notices, so their
- * browsers don't: their phone is registered with it, their company still has
- * the add-on, and the server can send to that kind of phone.
- */
-export function appTakes(user: Pick<DeviceUser, "checkInPhones" | "company">, sendsTo: ReadonlySet<Platform>): boolean {
-    if (sendsTo.size === 0 || !user.company || !hasBundle(resolveBundles(user.company.package), "ATTENDANCE_MOBILE")) return false
-    const phone = pushTarget(user.checkInPhones)
-    return !!phone && sendsTo.has(phone.platform)
-}
-
 export class DeviceNoticeService {
     /** Sends what is due to go now. Run after the check-in app's own (PushService.flush), which has first call on what's its. */
     static async flush(now = new Date(), send: DeviceSender | null = configuredDeviceSender(), app: ReadonlySet<Platform> = configuredPlatforms()) {
@@ -140,25 +131,26 @@ export class DeviceNoticeService {
             prisma.user.findMany({ where: { id: { in: this.waitingIds(waiting, "userId") } }, select: DEVICE_USER }),
             prisma.superAdmin.findMany({ where: { id: { in: this.waitingIds(waiting, "superAdminId") } }, select: DEVICE_SUPER_ADMIN }),
             prisma.clientAccount.findMany({ where: { id: { in: this.waitingIds(waiting, "clientAccountId") } }, select: DEVICE_CLIENT }),
-            // What went in the last hour, for the ones after it to wait and go together.
+            // What went before, for the ones after it to wait and go together. As far
+            // back as the waiting ones: one held for the hour is late without it.
             prisma.notification.findMany({
-                where: { ...theirs, messageKey: { in: DEVICE_NOTICE_KEYS }, pushedAt: { gte: new Date(now.getTime() - TOGETHER_FOR_MS) } },
-                select: { userId: true, superAdminId: true, clientAccountId: true, messageKey: true, pushedAt: true },
+                where: { ...theirs, messageKey: { in: DEVICE_NOTICE_KEYS }, pushedAt: { gte: new Date(now.getTime() - LOOK_BACK_MS) } },
+                select: { userId: true, superAdminId: true, clientAccountId: true, type: true, messageKey: true, pushedAt: true },
                 orderBy: { pushedAt: "asc" },
             }),
         ])
         const state = { maintenanceMode: system?.maintenanceMode ?? false, defaultTimezone: system?.defaultTimezone ?? null }
         const last = group(gone)
-        const people: { owner: string; to: Recipient; notApps: (n: Notice) => boolean }[] = [
+        const people: { owner: string; to: Recipient; notApps: (n: Told) => boolean }[] = [
             ...users.map(user => {
                 const taken = appTakes(user, app)
-                return { owner: `userId:${user.id}`, to: userRecipient(user, state, now), notApps: (n: Notice) => !(taken && isForTheApp(n)) }
+                return { owner: `userId:${user.id}`, to: userRecipient(user, state, now), notApps: (n: Told) => !(taken && isForTheApp(n)) }
             }),
             ...admins.map(admin => ({ owner: `superAdminId:${admin.id}`, to: superAdminRecipient(admin, state), notApps: () => true })),
             ...clients.map(client => ({ owner: `clientAccountId:${client.id}`, to: clientRecipient(client, state, now), notApps: () => true })),
         ]
 
-        const queue = [...people]
+        const queue = this.fromTurn(people, now)
         const work = async () => {
             for (let person = queue.shift(); person && Date.now() - startedAt < STOP_AFTER_MS; person = queue.shift()) {
                 const { owner, to, notApps } = person
@@ -173,9 +165,10 @@ export class DeviceNoticeService {
                 const since = Math.min(...standing.map(d => d.createdAt.getTime()))
                 const theirWaiting = (waiting.get(owner) ?? []).filter(n => n.createdAt.getTime() >= since && notApps(n))
                 const lastOf = new Map<DeviceKind, Date>()
-                for (const { messageKey, pushedAt } of last.get(owner) ?? []) {
-                    const rule = deviceRule(messageKey)
-                    if (rule && !rule.atOnce && pushedAt) lastOf.set(rule.kind, pushedAt)
+                for (const went of last.get(owner) ?? []) {
+                    const rule = deviceRule(went.messageKey)
+                    // What the check-in app pushed didn't go here, in quiet hours or out of them.
+                    if (rule && !rule.atOnce && went.pushedAt && notApps(went)) lastOf.set(rule.kind, went.pushedAt)
                 }
                 for (const batch of batchesDue(theirWaiting, { now, timeZone: to.timeZone, choices: to.choices, last: lastOf })) {
                     await this.sendBatch(batch, to, standing, send, now, result)
@@ -190,6 +183,19 @@ export class DeviceNoticeService {
             await AuditLogService.logSystemError({ error: new Error(`Device notifications: none of ${result.failed} could be sent`), route: "/api/cron/check-in-reminder", method: "GET" })
         }
         return result
+    }
+
+    /**
+     * Everybody, each run from further along: over the half hour a notice is
+     * worth sending, its runs start at even steps through them all. So where
+     * a service doesn't answer and a run's time is spent waiting on it,
+     * nobody is always among those it didn't get to.
+     */
+    private static fromTurn<P extends { owner: string }>(people: readonly P[], now: Date): P[] {
+        const turns = GIVE_UP_AFTER_MS / RUNS_EVERY_MS
+        const from = Math.floor(people.length * (Math.floor(now.getTime() / RUNS_EVERY_MS) % turns) / turns)
+        const inOrder = [...people].sort((a, b) => (a.owner < b.owner ? -1 : 1))
+        return [...inOrder.slice(from), ...inOrder.slice(0, from)]
     }
 
     /** Not sent, not read, and not being sent by another run. */
@@ -212,8 +218,8 @@ export class DeviceNoticeService {
         // Taken first, so two runs at once never send one twice; what another
         // run took, or was read meanwhile, isn't in the message.
         const claimedAt = new Date()
-        await prisma.notification.updateMany({ where: { id: { in: batch.notices.map(n => n.id) }, ...this.free(now) }, data: { pushClaimedAt: claimedAt } })
-        const mine = new Set((await prisma.notification.findMany({ where: { id: { in: batch.notices.map(n => n.id) }, pushClaimedAt: claimedAt }, select: { id: true } })).map(n => n.id))
+        const taken = await prisma.notification.updateManyAndReturn({ where: { id: { in: batch.notices.map(n => n.id) }, ...this.free(now) }, data: { pushClaimedAt: claimedAt }, select: { id: true } })
+        const mine = new Set(taken.map(n => n.id))
         const notices = batch.notices.filter(n => mine.has(n.id))
         if (notices.length === 0) return
 

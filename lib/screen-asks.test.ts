@@ -967,7 +967,6 @@ const SCREENS: Record<string, Screen> = {
             // Suspending and reactivating, from here, are the Super Admin's.
             "PUT /api/users": { superAdmin: ["if (isSuperAdmin && e.status !== 'ARCHIVED') {"], routeChecks: "lib/services/user.service.ts" },
             "PATCH /api/users/team": when("employees.assign_team", "const canAssignTeams = can('employees.assign_team')", "{canAssignTeams && picked.size > 0 && ("),
-            "POST /api/users/[x]/reset-points": { when: ["requests.reset_points"], gates: ["if (can('requests.reset_points') && notAdmin) {"], routeChecks: "lib/services/user.service.ts" },
             // The list says who is locked out only to whoever may unlock (components/SignInLock.tsx).
             "POST /api/users/[x]/unlock-sign-in": when("employees.reset_password",
                 { in: "app/api/users/route.ts", code: 'const locks = can(session.user, "employees.reset_password") ? await lockedUntil(' }),
@@ -1556,7 +1555,7 @@ describe.each(Object.entries(SCREENS))("the %s screen", (screen, { opens, asks }
 describe("the test itself", () => {
     it("finds a call written each way: a string, a path with segments, and one with a query", () => {
         expect([...callsIn("fetch('/api/lists')")]).toEqual(["GET /api/lists"])
-        expect([...callsIn("fetch(`/api/users/${id}/reset-points`)")]).toEqual(["GET /api/users/[x]/reset-points"])
+        expect([...callsIn("fetch(`/api/users/${id}/unlock-sign-in`)")]).toEqual(["GET /api/users/[x]/unlock-sign-in"])
         expect([...callsIn("useSWR(`/api/clients${q ? `?${q}` : ''}`)")]).toEqual(["GET /api/clients"])
         expect([...callsIn("fetch(`/api/payroll/${year}/${month}${companyId ? `?c=${companyId}` : ''}`)")]).toEqual(["GET /api/payroll/[x]/[x]"])
         expect([...callsIn("const s = 'see /api/x in the docs'")]).toEqual([])
