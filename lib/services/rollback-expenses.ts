@@ -28,7 +28,7 @@ type Decision = "APPROVE_EXPENSE" | "REJECT_EXPENSE"
 export function expenseClosed(action: Decision, expense: Pick<Expense, "status" | "payWay" | "finalSettlementId">): RollbackClosed | null {
     if (action === "REJECT_EXPENSE") return expense.status === "REJECTED" ? null : "CHANGED"
     if (expense.finalSettlementId || expense.payWay === "SETTLEMENT") return "SETTLEMENT"
-    if (expense.status === "PAID") return "PAID"
+    if (expense.status === "PAID") return expense.payWay === "PAYSLIP" ? "MONTH_PAID" : "PAID"
     if (expense.status !== "APPROVED") return "CHANGED"
     return expense.payWay ? "PAYSLIP" : null
 }

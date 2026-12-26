@@ -9,6 +9,8 @@ export const ROLLBACK_ACTIONS = [
     "COLLECT_CHARGES", "COLLECT_CLIENT_EXPENSE", "ISSUE_CLIENT_STATEMENT", "APPROVE_CLIENT_STATEMENT",
     "REVIEW_TASK", "RATE_TASK", "UPDATE_OBLIGATION", "RATE_OBLIGATION",
     "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
+    "PAY_EXPENSE", "GIVE_CASH_ADVANCE", "RETURN_CASH_ADVANCE", "CORRECT_CASH_ADVANCE", "SETTLE_CASH_ADVANCE", "MOVE_CASH_ADVANCE",
+    "TOP_UP_CASH_ACCOUNT", "ADJUST_CASH_ACCOUNT",
 ] as const
 export type RollbackAction = typeof ROLLBACK_ACTIONS[number]
 export const isRollbackAction = (action: string): action is RollbackAction => (ROLLBACK_ACTIONS as readonly string[]).includes(action)
@@ -20,11 +22,14 @@ export const isRollbackAction = (action: string): action is RollbackAction => (R
  * it was approved since, there's a later one, or something on it was
  * collected. A task: its costs were paid, it was rated since, or the tasks it's
  * with are finished. A bonus, a deduction or a punch: its month is paid.
+ * Custody: they no longer hold enough of it, they've left, or the company
+ * doesn't use it any more.
  */
 export const ROLLBACK_CLOSED = [
     "GONE", "CHANGED", "PAID", "PAYSLIP", "SETTLEMENT", "ISSUED",
     "STATEMENT_APPROVED", "STATEMENT_LATER", "STATEMENT_COLLECTED",
     "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
+    "SPENT", "LEFT", "CUSTODY_OFF",
 ] as const
 export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 
@@ -37,6 +42,8 @@ export const ROLLBACK_WILL = [
     "COLLECT_CHARGES", "COLLECT_CLIENT_EXPENSE", "ISSUE_CLIENT_STATEMENT", "APPROVE_CLIENT_STATEMENT",
     "APPROVE_TASK", "REJECT_TASK", "RATE_TASK", "APPROVE_OBLIGATION", "REJECT_OBLIGATION", "RATE_OBLIGATION",
     "ADD_BONUS", "ADD_DEDUCTION", "ADD_ATTENDANCE_PUNCH", "IMPORT_ATTENDANCE_PUNCHES",
+    "PAY_EXPENSE", "PAY_EXPENSE_PAYSLIP", "PAY_TASK_COST", "GIVE_CASH_ADVANCE", "RETURN_CASH_ADVANCE", "CORRECT_CASH_ADVANCE", "SETTLE_CASH_ADVANCE", "MOVE_CASH_ADVANCE",
+    "TOP_UP_CASH_ACCOUNT", "ADJUST_CASH_ACCOUNT",
 ] as const
 export type RollbackWill = typeof ROLLBACK_WILL[number]
 

@@ -130,7 +130,7 @@ export function RollbackDialog({ entry, onClose, onDone }: { entry: { id: string
                     {what.length > 0 && <p>{line(what)}</p>}
                     <p className="ui-hint">{line([...(name ? [name] : []), ...when])}</p>
                 </div>
-                <p>{t(`rollback_will_${item.will}`).replace('{name}', () => name)}</p>
+                <p>{t(`rollback_will_${item.will}`).replaceAll('{name}', () => name)}</p>
                 <Field label={t('rollback_reason')} hint={t('rollback_reason_hint')} error={wrong.reason}>{p => (
                     <TextArea {...p} name="rollback-reason" dir="auto" rows={2} maxLength={ROLLBACK_REASON_MAX} value={reason}
                         onChange={e => { setReason(e.target.value); setWrong(({ code: kept }) => ({ code: kept })) }} />
