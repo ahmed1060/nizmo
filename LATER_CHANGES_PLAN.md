@@ -5971,7 +5971,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 |---|---|---|---|
 | 1 | The base: the tables and the switch, which notices reach a device, what the lock screen says, and when each goes. Nothing seen | One change, additions only, with its own yes | Done, #607 (26 December) |
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | Done, #609 (26 December) |
-| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | |
+| 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | #611, built (24 December) |
 | 4 | The same for clients, in the portal | None | |
 
 **Built, PR 1:**
