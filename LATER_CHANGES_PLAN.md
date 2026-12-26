@@ -1128,7 +1128,7 @@ Approved by the owner as written on 2026-11-22.
 | `settlements.manage` | `employees.view` | On an employee's history only |
 | `debts.view` | `employees.view` | On an employee's history only, unless brought by "Waive debts" |
 | `costs.view` | `employees.view` | Somebody else's costs show on their history only |
-| `requests.reset_points` | `employees.view` | On the Employees list only |
+| `requests.reset_points` | `employees.view` | On the Employees list only. Retired since (§7.72) |
 | `debts.waive` | `payroll.view` | Waived on the Payroll page only |
 
 Each held at least as wide: all of these are for the company.
@@ -5558,7 +5558,7 @@ without lifting the suspension.
 
 No migration: the decision's column was there.
 
-### 7.72 The period performance is over, and Reset points gone (Under way, #601 built on 24 December)
+### 7.72 The period performance is over, and Reset points gone (Under way, #601 and #603 built on 24 December)
 
 Asked for by the owner on a call on 24 December. Nobody uses Reset points,
 which was for the points before ratings (§7.38), when a company started them
@@ -5583,8 +5583,8 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
 
 | # | What | Database | Status |
 |---|---|---|---|
-| 1 | The period on the three screens | None | Built, #601 |
-| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Not started |
+| 1 | The period on the three screens | None | Done, #601 |
+| 2 | Reset points removed: its button, both routes, its permission. Old entries in the audit log stay and read as before | One migration takes the permission off the roles that have it, with the owner's own yes | Built, #603 |
 
 **Built (PR 1):**
 
@@ -5602,6 +5602,18 @@ https://claude.ai/artifact/KPw8Eb6PQbrtgCT9wrDvB4
   picking another period loads the card alone.
 - **With the appraisal off,** the Employees page keeps its Points column and
   has no period.
+
+**Built (PR 2):**
+
+- **Gone:** Reset points in the Employees list's row menu, its route and its
+  dialog, and the Super Admin's route for a whole company, which no screen
+  asked.
+- **Its permission** (`requests.reset_points`, code 14) is retired as §7.59's
+  were: its migration takes it off every role and template, whose holders
+  reload what they may do once.
+- **Kept:** everyone's points and ratings, and the audit log's entries for past
+  resets, still in words.
+- **With the appraisal off,** points add up with no way to start them again.
 
 ### 7.73 Company reports: a weekly and a monthly one for the owners (Under way, #602 built on 24 December)
 
@@ -7165,6 +7177,9 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   performance over a period picked on Home, the Employees page and a person's
   page, and the Employees page opens as the leaderboard. No migration. Its
   PR 2, removing Reset points, is next.
+- **2026-12-24:** §7.72's PR 2 built (#603), at the owner's word: Reset points
+  and its permission are gone. One migration takes the permission off every
+  role and template, which waits for the owner's own yes.
 - **2026-12-24:** §7.73 added: a weekly and a monthly report for a company's
   owners, decided with the owner part by part. Its PR 1 built (#602): an Overdue
   filter on Tasks and Obligations. No migration.
@@ -7179,3 +7194,5 @@ https://claude.ai/artifact/Wz2qBDH9CavKwQZPo5LvEX
   returns only the custody it passed on, and is closed once whoever it went to
   has done anything on the task; settings aren't put back against a rule saving
   them asks for; and leave isn't put back on a balance renewed for a new year.
+- **2026-12-26:** §7.72's PR 1 (#601) merged, on the owner's word, after a
+  clean Codex review. Its PR 2 (#603) is next, with its migration.

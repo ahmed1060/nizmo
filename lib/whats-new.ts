@@ -17,6 +17,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-24",
+        en: "Reset points is gone from the Employees page. To see how someone did in one month or one year, pick the period instead: nobody's points or ratings are lost.",
+        ar: "أُزيل خيار إعادة تعيين النقاط من صفحة الموظفين. ولمعرفة أداء الموظف في شهر أو عام معين، تُختار الفترة بدلاً من ذلك، دون فقدان أي نقاط أو تقييمات.",
+    },
+    {
+        on: "2026-12-24",
         en: "Performance can now be seen for the period you pick: last month, this month, last year, this year or all time, on the dashboard, the Employees page and each employee's page. The last two also take a custom period. The Employees page opens with the best performance first, with each person's rank beside their name once 3 of their works are rated in the period.",
         ar: "يمكن الآن عرض الأداء للفترة التي تختارها: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، في لوحة التحكم وصفحة الموظفين وصفحة كل موظف، مع إمكانية اختيار فترة مخصصة في الصفحتين الأخيرتين. وتُفتح صفحة الموظفين مرتبة حسب الأداء، الأعلى أولاً، ويظهر المركز بجوار اسم كل من لديه ٣ أعمال مُقيَّمة على الأقل في الفترة.",
     },

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-24",
+        prs: [603],
+        en: "Reset points is removed: the button on the Employees list, its route, and the Super Admin's route for a whole company, which no screen used. Its permission, Reset performance points (requests.reset_points), is retired. Migration 20270411000000_reset_points_removed takes it off every role and template, and changes nothing else: points, ratings and the audit log's entries for past resets stay. No new permission.",
+        ar: "أُزيلت إعادة تعيين النقاط: الزر في قائمة الموظفين ومساره، ومسار المسؤول العام لشركة كاملة، ولم تكن أي شاشة تستخدمه. وأُلغيت صلاحية «إعادة تعيين نقاط الأداء» (requests.reset_points). ويزيلها ترحيل قاعدة البيانات reset_points_removed من كل الأدوار والقوالب دون أي تغيير آخر: تبقى النقاط والتقييمات وإدخالات سجل المراجعة السابقة كما هي. ولا توجد صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-24",
         prs: [601],
         en: "Employee appraisal has a period: last month, this month, last year, this year, all time, or a custom one on the Employees page and a person's page. It's kept in the page's address, on the company's own calendar, and everything opens on this month; the Employees list was all time before. Places need 3 rated in the period, are worked out before the search and filters, and for a Team Leader are their team's. The Performance card loads from its own route, GET /api/users/[id]/appraisal. Companies with the appraisal off see no change. No migration and no new permission.",
         ar: "أصبح لتقييم أداء الموظفين فترة: الشهر الماضي أو هذا الشهر أو العام الماضي أو هذا العام أو كل الفترات، أو فترة مخصصة في صفحة الموظفين وصفحة الموظف. وتُحفظ الفترة في عنوان الصفحة وتُحسب بتقويم الشركة، وتُفتح كل الشاشات على هذا الشهر، بعد أن كانت قائمة الموظفين تعرض كل الفترات. ويتطلب المركز ٣ أعمال مُقيَّمة في الفترة، ويُحسب قبل البحث والتصفية، ويكون لقائد الفريق ضمن فريقه. وتُحمَّل بطاقة الأداء من مسار مستقل: GET /api/users/[id]/appraisal. ولا يتغير شيء في الشركات التي أوقفت التقييم. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
