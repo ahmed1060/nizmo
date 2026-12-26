@@ -13,10 +13,9 @@ Each part is marked:
 - **Open**: a question that needs answering before that part is built.
 - **Moved**: carried to another plan.
 
-**Where it stands on 23 December 2026:** each part's heading says its own
-status. Done: §2, §4, §5, §6, and §7 but for two parts, §7.35, to be
-reviewed again before it's built, and §7.66, confirmed on 23 December and
-being built.
+**Where it stands on 26 December 2026:** each part's heading says its own
+status. Done: §2, §4, §5, §6, and §7 but for §7.35, to be reviewed again
+before it's built.
 The names (§3) are done up to step 8m; what comes after it is there.
 
 Status on 27 November 2026: **the owner's points of 26 November (§7) decided; the contract
@@ -5109,11 +5108,11 @@ statements (#574), notifications (#575), documents (#576), seeing the portal
 as the client does (#577), two-factor for the clients' people (#578) and a
 mobile number for every employee (#579).
 
-### 7.66 Delete, the audit log, rollback and the client page (Decided, confirmed on 23 December, under way)
+### 7.66 Delete, the audit log, rollback and the client page (Done, #586 to #588 and #594 to #600, merged from 23 to 26 December)
 
 **Status:** the owner decided the points below on a call on 23 December,
-then reviewed the plan part by part and confirmed it the same day. It's
-built in the ten PRs under Order, each with its status there. The readable
+then reviewed the plan part by part and confirmed it the same day. It was
+built in the ten PRs under Order, all merged on the owner's word. The readable
 copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 
 **Decided:**
@@ -5167,7 +5166,7 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
 | 7 | The rollback button, with approving and rejecting an expense and approving a client expense | None | Done, #597 (23 December) |
 | 8 | Rollback where an undo exists today: collection, statements, reviews, salary adjustments, punches | None | Done, #598 (26 December) |
 | 9 | Rollback by a reversing movement: paying an expense, custody, cash accounts | None | Done, #599 (26 December) |
-| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Built, #600 |
+| 10 | Rollback of leave, advances, debts, task transfers, and salary and settings edits | None | Done, #600 (26 December) |
 
 **PR 4, as built:**
 
@@ -7061,3 +7060,8 @@ No migration: the decision's column was there.
   found fixed: a payment from custody isn't rolled back while custody is off,
   and a rated task's waits for its rating to be rolled back first. #600 is
   next, the plan's last.
+- **2026-12-26:** #600 merged, on the owner's word, so §7.66 is done, all ten
+  of its PRs. Codex's findings on it were fixed first: a transfer rolled back
+  returns only the custody it passed on, and is closed once whoever it went to
+  has done anything on the task; settings aren't put back against a rule saving
+  them asks for; and leave isn't put back on a balance renewed for a new year.
