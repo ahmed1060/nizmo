@@ -53,7 +53,12 @@ export async function runOnce(run: Run): Promise<Outcome> {
         const { sent, unfinished } = await sendAll(run, clients)
         log.info(`Run: ${sent} sent, ${unfinished} not finished`)
         run.ended?.(saved.lastAt)
-        saved.clear()
+        try {
+            saved.clear()
+        } catch (e) {
+            if (saved.unfinished()) throw e
+            log.warn("Some of what was read couldn't be cleared from this computer. The next run clears it first.")
+        }
         return "done"
     } catch (e) {
         if (signal?.aborted) return "later"
@@ -76,22 +81,26 @@ async function readAll({ vault, reader, log, saved, signal, turn = ALONE, now = 
         saved.over()
         if (!signal?.aborted) throw new Error("This computer's internet connection was lost.")
     }
-    const one = async (taxNumber: string, name: string | null, tries: number, first: boolean) => {
+    /** As it is now: changed or removed since the run started, that's what counts. */
+    const loginOf = (taxNumber: string, first: boolean): ReturnType<Vault["get"]> => {
         let login: ReturnType<Vault["get"]>
         try {
             login = vault.get(taxNumber)
         } catch (e) {
             if (first) log.warn(`${taxNumber}: not read. ${(e as Error).message}`)
-            return
+            return null
         }
-        // Removed since the run started.
-        if (!login) return
-        if (login.refused) {
-            if (first) log.warn(`${taxNumber}: not read. The portal refused its password, which isn't tried again until it's changed: nizmo-tax-agent.exe clients set ${taxNumber}`)
-            return
-        }
+        if (!login?.refused) return login
+        if (first) log.warn(`${taxNumber}: not read. The portal refused its password, which isn't tried again until it's changed: nizmo-tax-agent.exe clients set ${taxNumber}`)
+        return null
+    }
+    const one = async (taxNumber: string, name: string | null, tries: number, first: boolean) => {
+        if (!loginOf(taxNumber, first)) return
         await turn.take()
         if (signal?.aborted) return
+        // Its turn may have been hours in coming.
+        const login = loginOf(taxNumber, first)
+        if (!login) return
         const fail = (error: Failed["error"], why: string, tried = MOST_TRIES) => {
             log.warn(`${taxNumber}: not read. ${why}`)
             saved.put({ taxNumber, name: name ?? taxNumber, error, tries: tried })
@@ -139,7 +148,9 @@ async function readAll({ vault, reader, log, saved, signal, turn = ALONE, now = 
 
 /** Every client read and not sent, in as few requests as they fit in, the last with the run's end. */
 async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[]): Promise<{ sent: number; unfinished: number }> {
-    const waiting = clients.map(client => client.taxNumber).filter(taxNumber => isRead(saved.get(taxNumber)))
+    // Not one taken off this computer since it was read.
+    const here = new Set(vault.list().map(client => client.taxNumber))
+    const waiting = clients.map(client => client.taxNumber).filter(taxNumber => here.has(taxNumber) && isRead(saved.get(taxNumber)))
     /** The clients being sent: how many parts are still to be answered for, and what Nizmo or the portal left out. */
     const open = new Map<string, { parts: number; matched: boolean; refused: string[]; missing: string[] }>()
     const tried = new Set<string>()

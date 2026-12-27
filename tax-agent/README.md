@@ -139,7 +139,7 @@ changed. The two never read the portal at the same time:
   crash names a process that has gone, and is no reason to wait.
 
 `check` by hand waits too: Ctrl+C stops it. `probe` doesn't wait: it says to try
-later. To answer the question again, stop the service first. In a script:
+later, also while the service itself is reading. To answer the question again, stop the service first. In a script:
 `nizmo-tax-agent.exe setup alone` or `nizmo-tax-agent.exe setup shared FOLDER`.
 
 Until the question is answered, the agent waits only for a program in one of those

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { patiently } from "./files"
+import { oneOfOurs } from "./processes"
 
 /**
  * Says to the office's other program that this one is reading the portal, so
@@ -22,19 +23,10 @@ export function stamp(at: Date): string {
     return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}${ahead < 0 ? "-" : "+"}${two(ahead / 60)}:${two(ahead % 60)}`
 }
 
-function alive(pid: number): boolean {
-    try {
-        process.kill(pid, 0)
-        return true
-    } catch (e) {
-        return (e as NodeJS.ErrnoException).code === "EPERM"
-    }
-}
-
 export class RunningFile {
     private readonly path: string
     held = false
-    constructor(private readonly folder = RUNNING_FOLDER, private readonly pid = process.pid, private readonly isAlive = alive) {
+    constructor(private readonly folder = RUNNING_FOLDER, private readonly pid = process.pid, private readonly isAlive = oneOfOurs) {
         this.path = join(folder, "running.json")
     }
 
@@ -44,7 +36,7 @@ export class RunningFile {
             return typeof pid === "number" ? pid : null
         } catch { return null }
     }
-    /** Another of this program's own is reading: the service, while a client is tried by hand. */
+    /** Another of this program's own is reading: the service, or a client tried by hand. */
     others(): boolean {
         const pid = this.owner()
         return pid !== null && pid !== this.pid && this.isAlive(pid)

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import ExcelJS from "exceljs"
@@ -107,8 +107,18 @@ describe("one client tried by hand", () => {
         const reader = { read: async (login: Parameters<typeof read>[0]) => { seen = says(); return read(login) }, close: async () => {} }
         expect(await type(["probe", "101"], { other: other(true), reader })).toBe(1)
         expect(out.at(-1)).toContain("is running. Try again once it's done.")
-        expect(await type(["probe", "101"], { other: other(false), reader })).toBe(0)
+        const wait = async () => {}
+        expect(await type(["probe", "101"], { other: other(false), reader, wait })).toBe(0)
         expect([seen, says()]).toEqual([true, false])
+        // The service reads: what started these tests is another process, and still there.
+        const file = join(dir, "programdata", "running.json"), service = JSON.stringify({ pid: process.ppid, startedAt: "2026-12-28T08:00:00+02:00" })
+        mkdirSync(join(dir, "programdata"), { recursive: true })
+        writeFileSync(file, service)
+        seen = false
+        expect(await type(["probe", "101"], { other: other(false), reader, wait })).toBe(1)
+        expect(out.at(-1)).toBe("The tax agent is already reading the portal, by itself or in another window. Try again once it's done.")
+        expect([seen, readFileSync(file, "utf8")]).toEqual([false, service])
+        rmSync(file)
         await type(["setup", "alone"])
         expect(await type(["probe", "101"], { other: other(true), reader })).toBe(0)
         expect(seen).toBe(false)

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -219,6 +219,45 @@ describe("a run", () => {
         expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["101", "102", "103"])
         expect(nizmo.state.requests).toBe(2)
         expect(nizmo.runs).toHaveLength(1)
+    })
+
+    it("a login changed, or a client removed, while it waits for its turn, is what counts", async () => {
+        const used: string[] = []
+        const reader: Reader = { read: async login => { used.push(`${login.taxNumber} ${login.password}`); return read(login) }, close: async () => {} }
+        let turns = 0
+        const take = async () => {
+            if (++turns > 1) return
+            vault.set([{ taxNumber: "101", username: "u", password: "New-1" }])
+            vault.remove("102")
+        }
+        expect(await runOnce({ vault, api: new NizmoApi(nizmo.url, "tok-1"), reader, log: said, saved: new SavedRun(folder), turn: { take, leave: () => {} } })).toBe("done")
+        expect(used).toEqual(["101 New-1", expect.stringMatching(/^103 /)])
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["101", "103"])
+        expect(nizmo.runs[0].failed).toEqual([])
+    })
+
+    it("a client removed before the end isn't sent", async () => {
+        const reader: Reader = { read: async login => { if (login.taxNumber === "103") vault.remove("101"); return read(login) }, close: async () => {} }
+        expect(await runOnce({ vault, api: new NizmoApi(nizmo.url, "tok-1"), reader, log: said, saved: new SavedRun(folder) })).toBe("done")
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["102", "103"])
+        expect(nizmo.runs[0].failed).toEqual([])
+    })
+
+    it("one whose clearing was cut short is over: none of its clients is read again", async () => {
+        const saved = new SavedRun(folder)
+        // A folder where a file should be: it can't be cleared as one.
+        const stuck = join(folder, "999.json")
+        const ended = () => mkdirSync(stuck)
+        const go = () => runOnce({ vault, api: new NizmoApi(nizmo.url, "tok-1"), reader: { read: async login => { tried.push(login.taxNumber); return read(login) }, close: async () => {} }, log: said, saved, ended })
+        expect(await go()).toBe("done")
+        expect(saved.unfinished()).toBe(false)
+        expect(said.lines.at(-1)).toContain("The next run clears it first.")
+        // The next is a run of its own, once what was left is gone.
+        rmSync(stuck, { recursive: true })
+        writeFileSync(join(folder, "101.json"), JSON.stringify({ taxNumber: "101", sent: true, unfinished: false }))
+        tried.length = 0
+        expect(await go()).toBe("done")
+        expect(tried).toEqual(["101", "102", "103"])
     })
 
     it("many clients go in as few requests as they fit in, every one of them sent", async () => {

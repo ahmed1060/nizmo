@@ -107,11 +107,15 @@ try {
     installed = true
     python = spawn("python", ["-c", `import json, os, time; open(${JSON.stringify(otherFile)}, "w").write(json.dumps({"pid": os.getpid()})); time.sleep(900)`], { stdio: "inherit" })
     await until(() => existsSync(otherFile), 30_000)
+    // What a power cut leaves, its process's number another program's by now.
+    writeFileSync(join(folder, "data", "agent.lock"), String(python.pid))
+    writeFileSync(ours, JSON.stringify({ pid: python.pid, startedAt: "2026-12-28T08:00:00+02:00" }))
     execFileSync(service, ["start"], { stdio: "inherit" })
     const account = ask("(Get-CimInstance Win32_Service -Filter \"Name='NizmoTaxAgent'\").StartName")
     ok("the service has an account of its own", account === "NT SERVICE\\NizmoTaxAgent", account)
     const waits = "is running: the tax agent waits until it's done."
     await until(() => log().includes(waits), 60_000)
+    ok("files a power cut left don't stop it, though another program has the number now", log().includes(waits) && !existsSync(ours), log())
     ok("the service sees the office's other program running, and waits", log().includes(waits), log())
     // Past its next look, a minute later.
     await new Promise(go => setTimeout(go, 70_000))

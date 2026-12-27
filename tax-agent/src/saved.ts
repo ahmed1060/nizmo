@@ -106,10 +106,14 @@ export class SavedRun {
     get(taxNumber: string): Entry | null { return load<Entry>(this.file(taxNumber)) }
     put(entry: Entry): void { keep(this.file(entry.taxNumber), entry) }
 
-    /** It ended: nothing of it is left here. The run's own file goes last, so one cut short is only ended again. */
+    /**
+     * It ended: nothing of it is left here. The run's own file goes first: cut
+     * short after that, the clients' files are of no run, and the next clears
+     * them. The other way round, the ones gone would be read again.
+     */
     clear(): void {
-        for (const name of existsSync(this.folder) ? readdirSync(this.folder) : []) if (name !== HEAD) rmSync(join(this.folder, name), { force: true })
-        rmSync(join(this.folder, HEAD), { force: true })
+        patiently(() => rmSync(join(this.folder, HEAD), { force: true }))
         this.head = null
+        for (const name of existsSync(this.folder) ? readdirSync(this.folder) : []) patiently(() => rmSync(join(this.folder, name), { force: true }))
     }
 }

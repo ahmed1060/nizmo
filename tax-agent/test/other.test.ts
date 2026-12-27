@@ -3,7 +3,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { main, type Deps } from "../src/main"
-import { otherProgram, processLine } from "../src/other"
+import { begins, NO_OTHER, otherProgram, readingNow } from "../src/other"
+import { processLine, PYTHON } from "../src/processes"
 import { PortalProblem } from "../src/portal"
 import { RunningFile, stamp } from "../src/running"
 import { loadState, saveState } from "../src/state"
@@ -42,11 +43,13 @@ describe("whether it's running", () => {
         expect(other().running()).toBe(false)
     })
     it("knows its process from another that has the number now", () => {
-        expect(processLine(`"python.exe","4120","Console","1","51,200 K"\r\n`, 4120)).toBe(true)
-        expect(processLine(`"pythonw.exe","4120","Services","0","51,200 K"\r\n`, 4120)).toBe(true)
-        expect(processLine(`"svchost.exe","4120","Services","0","9,200 K"\r\n`, 4120)).toBe(false)
-        expect(processLine(`"python.exe","41201","Console","1","51,200 K"\r\n`, 4120)).toBe(false)
-        expect(processLine("INFO: No tasks are running which match the specified criteria.\r\n", 4120)).toBe(false)
+        expect(processLine(`"python.exe","4120","Console","1","51,200 K"\r\n`, 4120, PYTHON)).toBe(true)
+        expect(processLine(`"pythonw.exe","4120","Services","0","51,200 K"\r\n`, 4120, PYTHON)).toBe(true)
+        expect(processLine(`"svchost.exe","4120","Services","0","9,200 K"\r\n`, 4120, PYTHON)).toBe(false)
+        expect(processLine(`"python.exe","41201","Console","1","51,200 K"\r\n`, 4120, PYTHON)).toBe(false)
+        expect(processLine(`"nizmo-tax-agent.exe","4120","Services","0","51,200 K"\r\n`, 4120, "nizmo-tax-agent\\.exe")).toBe(true)
+        expect(processLine(`"svchost.exe","4120","Services","0","9,200 K"\r\n`, 4120, "nizmo-tax-agent\\.exe")).toBe(false)
+        expect(processLine("INFO: No tasks are running which match the specified criteria.\r\n", 4120, PYTHON)).toBe(false)
     })
 })
 
@@ -80,6 +83,22 @@ describe("the file that says this one runs", () => {
         reading.put(new Date())
         reading.tidy()
         expect(existsSync(path())).toBe(true)
+    })
+    it("is of one reader at a time, the service or a client tried by hand", async () => {
+        const service = file(7, [7, 8]), hand = file(8, [7, 8]), { signal } = new AbortController()
+        const during = (act: () => void) => async () => act()
+        // The service waits for the one by hand, and the other way round.
+        expect(await begins(NO_OTHER, hand, () => new Date(), during(() => {}), signal)).toBe(true)
+        expect(readingNow(NO_OTHER, service)).toContain("already reading the portal")
+        expect(readingNow(NO_OTHER, hand)).toBeNull()
+        hand.clear()
+        expect(readingNow(NO_OTHER, service)).toBeNull()
+        // Begun together, the last to say so goes on, and its file is left there.
+        expect(await begins(NO_OTHER, service, () => new Date(), during(() => hand.put(new Date())), signal)).toBe(false)
+        expect(service.held).toBe(false)
+        expect(JSON.parse(readFileSync(path(), "utf8")).pid).toBe(8)
+        // The other program began just then.
+        expect(await begins({ folder: () => null, running: () => true }, file(9), () => new Date(), during(() => {}), signal)).toBe(false)
     })
 })
 

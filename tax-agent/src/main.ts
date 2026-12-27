@@ -12,10 +12,11 @@ import { taxNumberKey } from "../../lib/tax-number"
 import { ApiError, NizmoApi, serverOf } from "./api"
 import { readClients } from "./clients"
 import { openEdge, packaged } from "./edge"
-import { ALONE, FOLDERS, otherOf, otherProgram, turnWith, type Other, type Turn } from "./other"
+import { ALONE, begins, FOLDERS, otherOf, otherProgram, readingNow, turnWith, type Other, type Turn } from "./other"
 import { Portal, PORTAL, PortalProblem, type Addresses } from "./portal"
 import { privateFolders, readableFolder, windowsProtector, type Protector } from "./protect"
 import { runOnce, type Outcome, type Reader } from "./run"
+import { oneOfOurs } from "./processes"
 import { RUNNING_FOLDER, RunningFile } from "./running"
 import { SavedRun } from "./saved"
 import { daily, sleep, turnOf } from "./schedule"
@@ -148,7 +149,7 @@ export async function main(argv: string[], replaced: Partial<Deps> = {}): Promis
 
         let lock: { release(): void }
         try {
-            lock = acquireLock(join(data, "agent.lock"))
+            lock = acquireLock(join(data, "agent.lock"), oneOfOurs)
         } catch (e) {
             if (!(e instanceof LockedError)) throw e
             log.error("The tax agent is already running here. If it's the service, stop it first: nizmo-tax-agent-service.exe stop")
@@ -252,12 +253,12 @@ async function probe(args: string[], vault: Vault, state: State, deps: Deps, log
     if (!login) { deps.out(`There's no client ${taxNumber} here. Add it: nizmo-tax-agent.exe clients set ${taxNumber}`); return 2 }
     if (login.refused) { deps.out(`The portal refused this password, and it isn't tried again until it's changed, so the account isn't locked: nizmo-tax-agent.exe clients set ${taxNumber}`); return 1 }
     const other = beside(state, deps), file = new RunningFile(deps.running)
-    if (other?.running()) { deps.out(`${other.folder() ?? "The other program"} is running. Try again once it's done.`); return 1 }
+    const later = (reading: string) => { deps.out(`${reading}. Try again once it's done.`); return 1 }
+    const reading = other && readingNow(other, file)
+    if (reading) return later(reading)
     const reader = deps.reader ?? readerWith(deps, log)
-    // The service's own, where it's reading now, is left as it is.
-    const says = other !== null && !file.others()
     try {
-        if (says) file.put(deps.now())
+        if (other && !await begins(other, file, deps.now, deps.wait, deps.stop.signal)) return later(readingNow(other, file) ?? "Another program began reading the portal")
         const read = await reader.read(login)
         vault.note(login, { name: read.name })
         if (args.includes("--show")) deps.out(JSON.stringify(read, null, 2))
@@ -275,7 +276,7 @@ async function probe(args: string[], vault: Vault, state: State, deps: Deps, log
         return 1
     } finally {
         await reader.close()
-        if (says) file.clear()
+        if (other) file.clear()
     }
 }
 

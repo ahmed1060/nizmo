@@ -1,8 +1,7 @@
-import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Logger } from "../../agent/src/sync"
-import { system } from "./protect"
+import { PYTHON, runsAs } from "./processes"
 import type { RunningFile } from "./running"
 
 /**
@@ -23,24 +22,10 @@ export const FOLDERS = ["C", "D", "E", "F"].map(disk => `${disk}:\\SadekSapExtra
 const LOOK_MS = 60_000
 /** Between saying this one reads and looking again: each says so first and looks after, so two that start together are both seen. */
 const SEEN_MS = 2_000
-
-/** Whether tasklist's answer is that program's: the number may be another's by now. */
-export const processLine = (listed: string, pid: number) => new RegExp(`^"python[^"]*","${pid}",`, "im").test(listed)
-
-function alive(pid: number): boolean {
-    const ran = spawnSync(system("tasklist.exe"), ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", windowsHide: true, timeout: 30_000 })
-    if (ran.status === 0) return processLine(ran.stdout, pid)
-    // Windows didn't say whose it is: whether there's one at all.
-    try {
-        process.kill(pid, 0)
-        return true
-    } catch (e) {
-        return (e as NodeJS.ErrnoException).code === "EPERM"
-    }
-}
+type Wait = (ms: number, signal: AbortSignal) => Promise<void>
 
 /** It keeps data\running.json, with its process's number, for as long as it runs. */
-export function otherProgram(folders = FOLDERS, isAlive = alive): Other {
+export function otherProgram(folders = FOLDERS, isAlive = runsAs(PYTHON)): Other {
     const runsIn = (folder: string): boolean => {
         let text: string
         try {
@@ -64,29 +49,42 @@ export const NO_OTHER: Other = { folder: () => null, running: () => false }
 /** By the answer given at install (main.ts): none, the folder given, or, until it's answered, where its installer puts it. */
 export const otherOf = (shared: string | false | null): Other => (shared === false ? NO_OTHER : otherProgram(shared === null ? FOLDERS : [shared]))
 
+/** What reads the portal now, to be said, or null: the other program, or this one's own, the service or a client tried by hand. One file says it for both of those, so they take turns too. */
+export function readingNow(other: Other, file: RunningFile): string | null {
+    if (other.running()) return `${other.folder() ?? "The other program"} is running`
+    return !file.held && file.others() ? "The tax agent is already reading the portal, by itself or in another window" : null
+}
+/** Says this one reads, then looks again: false where another began with it, and nothing is said any more. */
+export async function begins(other: Other, file: RunningFile, now: () => Date, wait: Wait, signal: AbortSignal): Promise<boolean> {
+    file.put(now())
+    await wait(SEEN_MS, signal)
+    if (!other.running() && !file.others()) return true
+    file.clear()
+    return false
+}
+
 /** The portal, this program's or the other's: `take` before each client, `leave` once they're read. */
 export type Turn = { take(): Promise<void>; leave(): void }
 export const ALONE: Turn = { take: async () => {}, leave: () => {} }
 
 export function turnWith({ other, file, signal, log, now, wait, onWait }: {
     other: Other; file: RunningFile; signal: AbortSignal; log: Logger
-    now: () => Date; wait: (ms: number, signal: AbortSignal) => Promise<void>
+    now: () => Date; wait: Wait
     /** Before it waits: closes the browser. */
     onWait: () => Promise<void>
 }): Turn {
-    const said = (act: () => void) => {
-        // Still kept apart by looking before every client.
-        try { act() } catch (e) { log.warn(`The file that tells the other program the tax agent is running couldn't be changed: ${(e as Error).message}`) }
-    }
-    const leave = () => said(() => file.clear())
+    // Still kept apart by looking before every client.
+    const unsaid = (e: unknown) => log.warn(`The file that tells the other program the tax agent is running couldn't be changed: ${(e as Error).message}`)
+    const leave = () => { try { file.clear() } catch (e) { unsaid(e) } }
     return {
         leave,
         async take() {
             for (let waited = false; !signal.aborted;) {
-                if (other.running()) {
+                const reading = readingNow(other, file)
+                if (reading) {
                     if (!waited) {
                         waited = true
-                        log.info(`${other.folder() ?? "The other program"} is running: the tax agent waits until it's done.`)
+                        log.info(`${reading}: the tax agent waits until it's done.`)
                         await onWait()
                         leave()
                     }
@@ -98,10 +96,12 @@ export function turnWith({ other, file, signal, log, now, wait, onWait }: {
                 if (waited) log.info("It's done: the tax agent goes on.")
                 waited = false
                 if (file.held) return
-                said(() => file.put(now()))
-                await wait(SEEN_MS, signal)
-                if (!other.running()) return
-                leave()
+                try {
+                    if (await begins(other, file, now, wait, signal)) return
+                } catch (e) {
+                    unsaid(e)
+                    if (!other.running()) return
+                }
             }
         },
     }
