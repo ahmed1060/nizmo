@@ -7,7 +7,7 @@ import { teamMemberWhere } from "@/lib/team-scope"
 import { holdersOf } from "@/lib/permissions/holders"
 import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
 import { dayIso } from "@/lib/calendar-text"
-import { storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestSubmit, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
+import { WAITING_ON_ME, storedTaskReferenceAmount, taskRequestFields, taskRequestState, type TaskRequestDecision, type LinkedRecord, type TaskRequestFields, type TaskRequestFilters, type TaskRequestSubmit, type TaskRequestRow, type TaskRequestState } from "@/lib/task-request-values"
 import { changesOf } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
 import { NotificationService } from "./notification.service"
@@ -139,10 +139,28 @@ const STATE_WHERE: Record<TaskRequestState, Prisma.TaskRequestWhereInput> = {
     not_created: { status: "APPROVED", closedAt: { not: null } },
 }
 
+/**
+ * What waits on the viewer: requests waiting for a review they may give, and
+ * the approved ones ready for a task they may create. Null for whoever does
+ * neither. Counted and listed by this alone, so a number and the list it opens
+ * can't disagree.
+ */
+function waitsOnWhere(viewer: Viewer): Prisma.TaskRequestWhereInput | null {
+    const review = scopeWhere(viewer, "task_requests.approve")
+    const create = scopeWhere(viewer, "tasks.create")
+    const parts: Prisma.TaskRequestWhereInput[] = [
+        ...(review ? [{ AND: [review, STATE_WHERE.waiting] }] : []),
+        ...(create ? [{ AND: [create, STATE_WHERE.ready] }] : []),
+    ]
+    return parts.length ? { OR: parts } : null
+}
+
 /** The filter bar's choices as conditions; a day that names none is left out. */
-function filterWhere(filters: TaskRequestFilters): Prisma.TaskRequestWhereInput[] {
+function filterWhere(viewer: Viewer, filters: TaskRequestFilters): Prisma.TaskRequestWhereInput[] {
     const parts: Prisma.TaskRequestWhereInput[] = []
-    if (filters.state) parts.push(STATE_WHERE[filters.state])
+    // Nothing waits on whoever neither reviews nor creates: none, never all.
+    if (filters.state === WAITING_ON_ME) parts.push(waitsOnWhere(viewer) ?? { id: { in: [] } })
+    else if (filters.state) parts.push(STATE_WHERE[filters.state])
     // The days are the company's calendar days, as each card shows its day (calendarDateStr).
     const from = filters.from ? dayIso(filters.from) : null
     const to = filters.to ? dayIso(filters.to) : null
@@ -189,22 +207,25 @@ export const TaskRequestService = {
      * One list of every request the viewer may see, newest first, narrowed by
      * the filter bar (§7.55): where it stands, the days it was sent between,
      * and words in its title, client or the name of who asked. With the
-     * counts of what waits for review and to be created, for the status filter.
+     * counts of what waits for review and to be created, for the status filter,
+     * and of what waits on the viewer: null for whoever nothing can wait on.
      */
     async list(viewer: Viewer, filters: TaskRequestFilters, page: number, limit: number, companyId?: string) {
         const scope = viewerWhere(viewer)
-        if (!scope) return { rows: [], total: 0, counts: { waiting: 0, ready: 0 } }
+        if (!scope) return { rows: [], total: 0, counts: { waiting: 0, ready: 0, onMe: null } }
         const picked = viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}
-        const where = { AND: [scope, picked, ...filterWhere(filters)] }
-        const [rows, total, waiting, ready] = await Promise.all([
+        const where = { AND: [scope, picked, ...filterWhere(viewer, filters)] }
+        const waitsOn = waitsOnWhere(viewer)
+        const [rows, total, waiting, ready, onMe] = await Promise.all([
             prisma.taskRequest.findMany({
                 where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: listed,
             }),
             prisma.taskRequest.count({ where }),
             prisma.taskRequest.count({ where: { AND: [scope, picked, STATE_WHERE.waiting] } }),
             prisma.taskRequest.count({ where: { AND: [scope, picked, STATE_WHERE.ready] } }),
+            waitsOn ? prisma.taskRequest.count({ where: { AND: [scope, picked, waitsOn] } }) : null,
         ])
-        return { rows, total, counts: { waiting, ready } }
+        return { rows, total, counts: { waiting, ready, onMe } }
     },
 
     /**
@@ -214,15 +235,18 @@ export const TaskRequestService = {
      * they're looking at, or every company's.
      */
     async waitingCount(viewer: Viewer, companyId: string | null = null): Promise<number> {
-        const review = scopeWhere(viewer, "task_requests.approve")
-        const create = scopeWhere(viewer, "tasks.create")
-        const parts: Prisma.TaskRequestWhereInput[] = [
-            ...(review ? [{ AND: [review, STATE_WHERE.waiting] }] : []),
-            ...(create ? [{ AND: [create, STATE_WHERE.ready] }] : []),
-        ]
-        if (parts.length === 0) return 0
+        const waitsOn = waitsOnWhere(viewer)
+        if (!waitsOn) return 0
         const picked = viewer.role === "SUPER_ADMIN" && companyId ? { companyId } : {}
-        return prisma.taskRequest.count({ where: { AND: [picked, { OR: parts }] } })
+        return prisma.taskRequest.count({ where: { AND: [picked, waitsOn] } })
+    },
+
+    /** Of those, the ones waiting for a review they may give, and when the first of them was sent (§7.73). */
+    async toReview(viewer: Viewer, companyId: string): Promise<{ count: number; oldest: Date | null }> {
+        const review = scopeWhere(viewer, "task_requests.approve")
+        if (!review) return { count: 0, oldest: null }
+        const { _count, _min } = await prisma.taskRequest.aggregate({ where: { AND: [{ companyId }, review, STATE_WHERE.waiting] }, _count: true, _min: { createdAt: true } })
+        return { count: _count, oldest: _min.createdAt }
     },
 
     /** The viewer's own newest requests, under the form that sends a new one. */

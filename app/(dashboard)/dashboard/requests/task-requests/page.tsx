@@ -6,6 +6,7 @@ import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import { askedPage, pageRedirect } from "@/lib/list-page"
 import { TaskRequestService, mayAskForTask, taskRequestRow } from "@/lib/services/task-request.service"
 import { taskRequestFiltersOf } from "@/lib/task-request-values"
+import { seenAt } from "@/lib/permissions/home"
 import AccessDenied from "@/components/AccessDenied"
 import { TaskRequestList } from "./TaskRequestsClient"
 
@@ -22,7 +23,10 @@ export default async function TaskRequestsPage({ searchParams }: {
     const { asked, page } = askedPage(params.page)
     const companyId = viewer.role === "SUPER_ADMIN" ? params.companyId : undefined
     const limit = 20
-    const { rows, total, counts } = await TaskRequestService.list(viewer, filters, page, limit, companyId)
+    // Their team's alone, opened from a number on Home that counted those
+    // (LATER_CHANGES_PLAN.md §7.74), with a filter that says so. Narrowing only.
+    const seen = params.view === "team" ? seenAt(viewer, "TEAM") : viewer
+    const { rows, total, counts } = await TaskRequestService.list(seen, filters, page, limit, companyId)
     const pages = Math.ceil(total / limit)
     const base = "/dashboard/requests/task-requests"
     const elsewhere = pageRedirect(base, params, asked, pages)

@@ -32,6 +32,10 @@ export const PUSHED_TYPES = ["ATTENDANCE_CHECK_IN", "ATTENDANCE_DAY", "ATTENDANC
  */
 export const NOT_PUSHED_KEYS = ["notice_att_phone_requested"] as const
 
+/** Whether a notice is the check-in app's to push: about the person's own attendance. */
+export const isForTheApp = (n: { type: string; messageKey: string | null }): boolean =>
+    (PUSHED_TYPES as readonly string[]).includes(n.type) && !(NOT_PUSHED_KEYS as readonly (string | null)[]).includes(n.messageKey)
+
 const FRESH_FOR_MS = 30 * 60_000
 /** A claim older than this was a run that died: the notice is free again. */
 const CLAIM_LAPSES_MS = 2 * 60_000
@@ -63,7 +67,8 @@ export function pushTarget<P extends { status: string; pushToken: string | null 
     return phone?.pushToken ? phone : null
 }
 
-export type Sender = (platform: "ANDROID" | "IOS", token: string, message: PushMessage) => Promise<PushOutcome | "NOT_CONFIGURED">
+export type Platform = "ANDROID" | "IOS"
+export type Sender = (platform: Platform, token: string, message: PushMessage) => Promise<PushOutcome | "NOT_CONFIGURED">
 
 /** The senders the server is set up for (FCM_SERVICE_ACCOUNT, APNS_*); a platform without one is skipped. */
 export function configuredSender(env: Record<string, string | undefined> = process.env): Sender | null {
@@ -73,6 +78,25 @@ export function configuredSender(env: Record<string, string | undefined> = proce
         if (platform === "ANDROID") return fcm ? sendFcm(fcm, token, message) : "NOT_CONFIGURED"
         return apns ? sendApns(apns, token, message) : "NOT_CONFIGURED"
     }
+}
+
+/** The kinds of phone the server can push to. */
+export function configuredPlatforms(env: Record<string, string | undefined> = process.env): ReadonlySet<Platform> {
+    return new Set<Platform>([...(fcmAccount(env) ? ["ANDROID" as const] : []), ...(apnsAccount(env) ? ["IOS" as const] : [])])
+}
+
+/**
+ * Whether the check-in app takes a person's own attendance notices, so their
+ * browsers don't: their phone is registered with it, their company still has
+ * the add-on, and the server can send to that kind of phone.
+ */
+export function appTakes(user: {
+    checkInPhones: readonly { status: string; platform: Platform; pushToken: string | null }[]
+    company: { package: Parameters<typeof resolveBundles>[0] } | null
+}, sendsTo: ReadonlySet<Platform>): boolean {
+    if (sendsTo.size === 0 || !user.company || !hasBundle(resolveBundles(user.company.package), "ATTENDANCE_MOBILE")) return false
+    const phone = pushTarget(user.checkInPhones)
+    return !!phone && sendsTo.has(phone.platform)
 }
 
 const DICTS = { en, ar } as Record<string, Record<TranslationKey, string>>
@@ -98,11 +122,23 @@ export class PushService {
      * that failed for another reason is released, to try again next run
      * while the notice is still fresh.
      */
-    static async flush(now = new Date(), sender: Sender | null = configuredSender()) {
+    static async flush(now = new Date(), sender: Sender | null = configuredSender(), sendsTo: ReadonlySet<Platform> = configuredPlatforms()) {
         if (!sender) return { sent: 0, skipped: "NOT_CONFIGURED" as const }
         const lapsed = new Date(now.getTime() - CLAIM_LAPSES_MS)
+        // Those whose browsers get them instead (device-notice.service.ts) are
+        // left out, not taken and put back: enough of theirs, waiting for
+        // quiet hours to end, would fill every batch.
+        const withBrowsers = await prisma.user.findMany({
+            where: { AND: [REACHABLE, { noticeDevices: { some: {} } }] },
+            select: {
+                id: true, checkInPhones: { where: LIVE, select: { status: true, platform: true, pushToken: true } },
+                company: { select: { package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } } } },
+            },
+        })
+        const toBrowsersAlone = withBrowsers.filter(user => !appTakes(user, sendsTo)).map(user => user.id)
         const due = await prisma.notification.findMany({
             where: {
+                ...(toBrowsersAlone.length > 0 ? { userId: { notIn: toBrowsersAlone } } : {}),
                 pushedAt: null, createdAt: { gte: new Date(now.getTime() - FRESH_FOR_MS) }, type: { in: [...PUSHED_TYPES] },
                 AND: [
                     { OR: [{ messageKey: null }, { messageKey: { notIn: [...NOT_PUSHED_KEYS] } }] },
@@ -112,7 +148,7 @@ export class PushService {
             },
             select: {
                 id: true, type: true, message: true, messageKey: true, messageParams: true, relatedId: true,
-                user: { select: { language: true, companyId: true, checkInPhones: { where: LIVE, select: { id: true, status: true, platform: true, pushToken: true } } } },
+                user: { select: { language: true, companyId: true, noticeDevices: { take: 1, select: { id: true } }, checkInPhones: { where: LIVE, select: { id: true, status: true, platform: true, pushToken: true } } } },
             },
             orderBy: { createdAt: "asc" },
             take: BATCH,
@@ -127,6 +163,8 @@ export class PushService {
         let sent = 0, forgotten = 0, failed = 0
         for (const n of due) {
             if (!n.user?.companyId || !mobile.get(n.user.companyId)) {
+                // Turned on in a browser since the query: left for it.
+                if (n.user?.noticeDevices.length) continue
                 // Never to be pushed: marked, so it isn't looked at again.
                 await prisma.notification.updateMany({ where: { id: n.id, pushedAt: null }, data: { pushedAt: now } })
                 continue
@@ -159,8 +197,10 @@ export class PushService {
                 } else if (outcome === "FAILED") retry = true
             }
             if (delivered) sent++
-            if (retry && !delivered) {
-                if (target) failed++
+            // Their phone didn't get it and won't, but their browsers may (device-notice.service.ts).
+            const toBrowsers = !delivered && !retry && !!n.user?.noticeDevices.length
+            if ((retry && !delivered) || toBrowsers) {
+                if (target && retry) failed++
                 await prisma.notification.updateMany({ where: { id: n.id, pushClaimedAt: claimedAt }, data: { pushClaimedAt: null } })
             } else {
                 // Sent, or never to be: a dead token, no phone to send to, no service for its platform.

@@ -5,7 +5,8 @@
  * see while the dialog is up.
  */
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
+// A page inside the dialog too: the browser's PDF viewer, in a file's window.
+const FOCUSABLE = 'a[href], button, input, select, textarea, iframe, [tabindex]'
 
 type Focusable = { tabIndex: number; focus: () => void; hasAttribute: (name: string) => boolean; getAttribute: (name: string) => string | null; disabled?: boolean; type?: string }
 type Container = { querySelectorAll: (selector: string) => ArrayLike<unknown> }

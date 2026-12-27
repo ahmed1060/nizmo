@@ -20,6 +20,9 @@ describe("where a task request stands", () => {
         for (const state of TASK_REQUEST_STATES) expect(taskRequestStateOf(state)).toBe(state)
         expect(taskRequestStateOf("review")).toBeUndefined()
         expect(taskRequestStateOf(undefined)).toBeUndefined()
+        // The filter's own choice, not a state a request can be in.
+        expect(taskRequestStateOf("on_me")).toBeUndefined()
+        expect(taskRequestFiltersOf({ state: "on_me" }).state).toBe("on_me")
     })
 
     it("reads the list's filters from its address, leaving out what isn't one", () => {

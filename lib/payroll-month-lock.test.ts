@@ -87,10 +87,11 @@ describe("the payroll month a writer writes to", () => {
 
     it("is what every writer reads, the plain readers left to what writes nothing", () => {
         const READERS = /\b(monthsOfDates|punchMonthsOf|punchMonths)\(/g
-        // Where they're defined, and the two that only read: the list of check-ins
-        // to review, and a file's preview, which writes nothing and waits on nobody.
+        // Where they're defined, and the three that only read: the list of check-ins
+        // to review, a file's preview, and whether a punch can be rolled back, which
+        // write nothing and wait on nobody.
         const DEFINED = ["lib/services/attendance-lock.ts", "lib/services/payroll-period.service.ts"]
-        const READ_ONLY = { "lib/services/attendance-flag.service.ts": 1, "lib/services/attendance-punch.service.ts": 1 }
+        const READ_ONLY = { "lib/services/attendance-flag.service.ts": 1, "lib/services/attendance-punch.service.ts": 1, "lib/services/rollback-attendance.ts": 1 }
         const files = (dir: string): string[] => readdirSync(dir).flatMap(name => {
             const path = join(dir, name)
             if (statSync(path).isDirectory()) return name === "node_modules" ? [] : files(path)
@@ -105,6 +106,8 @@ describe("the payroll month a writer writes to", () => {
         expect(found).toEqual(READ_ONLY)
         expect(readFileSync("lib/services/attendance-flag.service.ts", "utf8")).toContain("await punchMonthsOf(prisma, companyId,")
         expect(readFileSync("lib/services/attendance-punch.service.ts", "utf8")).toContain("const rowMonths = commit ? await lockPunchMonthsOf(tx, companyId, rows) : await punchMonthsOf(tx, companyId, rows)")
+        // Withdrawing takes the locks itself, and the rollback before it.
+        expect(readFileSync("lib/services/rollback-attendance.ts", "utf8").match(/await lockPunchMonthsOf\(tx, /g)).toHaveLength(2)
         // The person whose days they are, so a day their settlement counted is refused (Codex review on PR 430).
         expect(readFileSync("lib/services/attendance-exception.service.ts", "utf8").match(/await openMonth\(tx, [\w.]+, [\w.]+, [\w.]+\)/g)).toHaveLength(2)
         expect(readFileSync("lib/services/attendance-request.service.ts", "utf8").match(/await openDate\(tx, [\w.]+, [\w.]+, [\w.]+\)/g)).toHaveLength(5)

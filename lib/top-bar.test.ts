@@ -17,7 +17,6 @@ vi.mock("@/context/LanguageContext", () => ({
     useLanguage: () => ({ locale: ui.locale, t: (key: string) => (ui.locale === "ar" ? ar : en)[key as keyof typeof en] ?? key, setLanguage: () => {}, isChangingLocale: false }),
 }))
 vi.mock("@/context/ThemeContext", () => ({ useTheme: () => ({ theme: ui.theme, setTheme: () => {} }) }))
-vi.mock("next/image", () => ({ default: (p: { src: string; alt: string; width: number; height: number }) => h("img", { src: p.src, alt: p.alt, width: p.width, height: p.height }) }))
 
 const render = (el: ReturnType<typeof h>, locale: "en" | "ar" = "en") => { ui.locale = locale; return renderToStaticMarkup(el) }
 const css = stripComments(readFileSync("components/ui/ui.css", "utf8"))
