@@ -1533,7 +1533,8 @@ These are built once, in the building-blocks PR, and every page uses them
     mouse held down;
   - a PDF is the browser's own viewer on computers. On a phone, which shows
     only its first page inside a page, it's an Open file button, the one
-    primary, that opens it in a tab;
+    primary, that opens it in a tab. In the check-in app it opens on the
+    phone: in its PDF app on Android, in iOS's own viewer on iPhone;
   - with other photos and PDFs beside it, Previous and Next at the foot,
     each side as the page reads, with "2 of 4" («٢ من ٤») between them. The
     arrow keys do the same while a photo is whole;
@@ -1541,6 +1542,11 @@ These are built once, in the building-blocks PR, and every page uses them
     its place.
   - a link to a file, such as a receipt's, opens it the same way, and with
     Ctrl or the middle button still opens a tab, as any link does.
+- **A file in the check-in app** is handed to the phone wherever it's opened or
+  downloaded (`components/AppFiles.tsx`): a download opens the phone's own
+  screen to pick where to save it, and a toast says "File saved." («تم حفظ
+  الملف.»). One that takes more than a moment has a toast, "Getting the
+  file…", and one that can't be had says so.
 - **A file that replaces one,** such as a template for the bulk upload of
   tasks, which the Super Admin keeps, is a section of its own under its
   heading:
@@ -5391,3 +5397,4 @@ changed:
 - **2026-12-26:** Home's Task requests and recurring fees open their lists on exactly what they count (§5.5, `LATER_CHANGES_PLAN.md` §7.74), by a Waiting on you choice in Task requests' status filter and one on the Client expenses tab. The filter bar's search may be left out, where what's picked has nothing to search.
 - **2026-12-26:** A scanned PDF's pages made smaller before it's uploaded, a signed one sent as it is (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2026-12-27:** System health has Smaller stored files (`LATER_CHANGES_PLAN.md` §7.77): a trial that changes nothing, with how many files it has tried and Stop, then what it would save, and the danger button that does it, asked for a word typed first.
+- **2026-12-27:** In the check-in app, a PDF opens on the phone and a download asks where to save it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).

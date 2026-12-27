@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [631],
+        en: "The check-in app can open PDFs and download files, from its next build on. A PDF opens in the phone's PDF app on Android and in iOS's own viewer on iPhone, and a download asks where to save the file. Neither phone is asked for a new permission. The file is fetched with the person's session, as on the website, and builds from before this work as they did. No migration and no new permission.",
+        ar: "أصبح بإمكان تطبيق الحضور فتح ملفات PDF وتحميل الملفات، بدءًا من إصداره القادم. يُفتح ملف PDF في تطبيق ملفات PDF على هاتف Android، وفي عارض iOS نفسه على iPhone، ويسأل التحميل عن مكان حفظ الملف. ولا يطلب أي من الهاتفين إذنًا جديدًا. ويُحضَر الملف بجلسة الشخص نفسها كما في الموقع، وتعمل الإصدارات السابقة كما كانت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [622],
         en: "System health can try making the photos and PDFs already stored smaller, as new uploads are. The trial changes nothing: it opens each file over 300 KB in the browser, the largest first, and says what would be saved, and it can be stopped at any file. Those it found can then be replaced, with a word typed and an authenticator code. Each stays at its address, with an audit log entry, and the originals stay only in the backups. No migration and no new permission.",
         ar: "يمكن من صفحة صحة النظام تجربة تصغير الصور وملفات PDF المخزّنة بالفعل، كما يحدث للملفات الجديدة. لا تغيّر التجربة أي ملف: تفتح كل ملف يزيد على ٣٠٠ كيلوبايت في المتصفح، بدءًا بالأكبر، وتوضح المساحة التي ستتوفر، ويمكن إيقافها عند أي ملف. وبعدها يمكن استبدال الملفات التي وجدتها، بعد كتابة كلمة التأكيد ورمز تطبيق المصادقة. ويبقى كل ملف في عنوانه مع إدخال في سجل المراجعة، ولا تبقى الملفات الأصلية إلا في النسخ الاحتياطية. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

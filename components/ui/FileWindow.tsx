@@ -9,6 +9,7 @@ import { downloadName, FILE_KIND_KEYS, fileKind, fileOpens, shownFileName, type 
 import { fileSize } from '@/lib/record-files'
 import { fileHref } from '@/lib/stored-files'
 import { focusables } from '@/lib/focus-trap'
+import { giveToApp } from '@/lib/mobile/files'
 import { useDialog } from '@/lib/useDialog'
 import { Button, IconButton } from './Button'
 import { Icon } from './Icon'
@@ -99,7 +100,7 @@ export function FileWindow({ files, start, onClose }: { files: readonly WindowFi
                             : (
                                 <div className="ui-file-window-away">
                                     <Icon icon={FilePdfIcon} size={56} />
-                                    <a className="ui-btn ui-btn-primary" href={file.href} target="_blank" rel="noopener noreferrer">
+                                    <a className="ui-btn ui-btn-primary" href={file.href} target="_blank" rel="noopener noreferrer" data-open-name={downloadName(file.name, file.href, file.kind)}>
                                         <Icon icon={ArrowSquareOutIcon} />{t('file_open')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span>
                                     </a>
                                 </div>
@@ -183,9 +184,11 @@ export function useFileWindow() {
         openFiles: (files: readonly WindowFile[], start = 0) => setShown({ files, start }),
         /** One saved file, by its saved address: in the window, or in a tab where the window doesn't show its kind. */
         openFile: (url: string, name: string) => {
-            const href = fileHref(url), kind = fileKind(name, href)
-            if (fileOpens(href, kind) === 'window') setShown({ files: [{ href, name, kind }], start: 0 })
-            else window.open(href, '_blank', 'noopener,noreferrer')
+            const href = fileHref(url), kind = fileKind(name, href), opens = fileOpens(href, kind)
+            if (opens === 'window') return setShown({ files: [{ href, name, kind }], start: 0 })
+            // Inside the app the phone saves it: its web view would send it to a browser, which has no session.
+            if (opens === 'download' && giveToApp({ from: new URL(href, window.location.href).href, name: downloadName(name, href, kind), save: true })) return
+            window.open(href, '_blank', 'noopener,noreferrer')
         },
         fileWindow: shown && <FileWindow files={shown.files} start={shown.start} onClose={() => setShown(null)} />,
     }

@@ -3,8 +3,8 @@
 The phone app employees check in with (ATTENDANCE_PLAN.md §9). It is
 [Capacitor](https://capacitorjs.com) around the Nizmo website: the app opens
 the site's check-in page, `/dashboard/check-in`, and everything else stays the
-website people already use. One native plugin, `NizmoCheckIn`, does what a web
-page can't:
+website people already use. Two native plugins do what a web page can't.
+`NizmoCheckIn` is the check-in's:
 
 | Method | What it does |
 | --- | --- |
@@ -18,16 +18,33 @@ page can't:
 Errors reject with a code the page turns into words: `LOCATION_DENIED`,
 `LOCATION_UNAVAILABLE`, `KEY_UNAVAILABLE`.
 
+`NizmoFiles` is for the files the web view can't show or download, on every
+page (LATER_CHANGES_PLAN.md §7.77). The page fetches the file itself, with the
+person's session, and hands it over, so the app never asks the server for one:
+
+| Method | What it does |
+| --- | --- |
+| `open({ name, data })` | Shows a PDF, its bytes in base64: in the phone's PDF app on Android, which may read that one file, and in iOS's own viewer on iPhone |
+| `save({ name, type, data })` | Opens the phone's own screen to pick where to save any file. `{ saved: false }` when the person closes it. No storage permission is needed |
+
+Its codes are `NO_VIEWER`, on an Android phone with no app for PDFs, and
+`FILE_UNAVAILABLE`. A file is kept only in the app's private cache: until it's
+saved or closed, or on Android for up to an hour after it was opened, cleared
+the next time the app starts or is handed a file. A build from before this
+plugin works as it did, without PDFs or downloads.
+
 The page side is `lib/mobile/native.ts` (the bridge) and
-`lib/mobile/check-in-flow.ts` (registering and checking in). What the phone
+`lib/mobile/check-in-flow.ts` (registering and checking in); for files,
+`lib/mobile/files.ts` and `components/AppFiles.tsx`. What the phone
 signs is built by `lib/attendance/signed-text.ts`, the same code the server
 checks it with.
 
 Where the code is:
 
-- Android: `android/app/src/main/java/com/shsd/nizmo/NizmoCheckInPlugin.java`,
-  registered in `MainActivity.java`; location permissions in `AndroidManifest.xml`.
-- iOS: `ios/App/App/NizmoCheckInPlugin.swift`, registered by
+- Android: `NizmoCheckInPlugin.java` and `NizmoFilesPlugin.java` in
+  `android/app/src/main/java/com/shsd/nizmo/`, registered in `MainActivity.java`; location permissions in `AndroidManifest.xml`.
+- iOS: `NizmoCheckInPlugin.swift` and `NizmoFilesPlugin.swift` in
+  `ios/App/App/`, registered by
   `NizmoViewController.swift` (set as the main screen in `Main.storyboard`);
   the location prompt's text is in `Info.plist`.
 
@@ -140,6 +157,12 @@ own iPhone:
    Security → Developer Mode.
 
 A free-account install stops opening after 7 days; run it from Xcode again.
+
+### Checked in GitHub
+
+A pull request that changes `mobile/` builds both apps
+(`.github/workflows/mobile-check.yml`), only to see that they compile: it uses
+no secrets and keeps no files.
 
 ### Building in GitHub
 
