@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { WarningIcon } from '@phosphor-icons/react/ssr'
 import { BackLink } from './BackLink'
 import { ButtonDownload } from './Button'
 import { Icon, type PhosphorIcon } from './Icon'
@@ -200,6 +201,24 @@ export function PageNote({ tone, children, action }: { tone: 'neutral' | 'waitin
     )
 }
 
+/**
+ * What's wrong with what a section shows, over it (TAX_SERVER_PLAN.md): the
+ * problem in a few words, then what it means for what's below. In the
+ * problem's own colours, with its icon, and read out at once. It can't be
+ * closed: it's drawn until what it says is over.
+ */
+export function ProblemNote({ title, children }: { title: ReactNode; children: ReactNode }) {
+    return (
+        <div className="ui-problem-note" role="alert">
+            <Icon icon={WarningIcon} size={20} />
+            <div>
+                <p className="ui-problem-note-title">{title}</p>
+                <p>{children}</p>
+            </div>
+        </div>
+    )
+}
+
 export type Tile = {
     label: ReactNode
     value: ReactNode
@@ -207,6 +226,8 @@ export type Tile = {
     note?: ReactNode
     /** The list the tile counts: the whole tile goes there. */
     href?: string
+    /** What can be done about it, on its value's line. */
+    action?: ReactNode
 }
 
 /**
@@ -374,6 +395,7 @@ export function TotalTiles({ items, compact }: { items: Tile[]; compact?: boolea
                     <dt>{item.href ? <Link href={item.href} className="ui-tile-link">{item.label}</Link> : item.label}</dt>
                     <dd>{item.value}</dd>
                     {item.note && <dd className="ui-tile-note">{item.note}</dd>}
+                    {item.action && <dd className="ui-tile-action">{item.action}</dd>}
                 </div>
             ))}
         </dl>

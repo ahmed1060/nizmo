@@ -47,3 +47,6 @@ export const nizmoMessagesAgainSchema = z.object({
  * nothing else.
  */
 export const taxUpdateEmailsSchema = z.object({ on: z.boolean() })
+
+/** Where clients' claims come from (TAX_SERVER_PLAN.md): one of the two, and nothing else. */
+export const taxClaimsSourceSchema = z.object({ source: z.enum(["BOOKMARK", "OFFICE_SERVER"]) })

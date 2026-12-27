@@ -198,12 +198,12 @@ the translations.
 `Company.taxClaimsSource @default(BOOKMARK)`,
 `taxClaimsSource(companyId): Promise<TaxClaimsSource>`.
 
-- [ ] Database tests: with Office server on, `taxClaimsNow` and
+- [x] Database tests: with Office server on, `taxClaimsNow` and
   `saveTaxFile` are refused with `TAX_FROM_OFFICE_SERVER`; an upload in
   progress when the setting changes is refused too; changing it deletes
   nothing and is in the audit log with before and after.
-- [ ] The route asks for `client_messages.manage`, as the tab's others do.
-- [ ] The upload button and the bookmark's page say the office server sends
+- [x] The route asks for `client_messages.manage`, as the tab's others do.
+- [x] The upload button and the bookmark's page say the office server sends
   the figures. Commit.
 
 ### Task 5: one save for both ways in
@@ -213,7 +213,7 @@ the translations.
 **Produces:** `replaceClaims(tx, client: { id, companyId }, claims: ClaimDraft[]): Promise<{ added: number; changed: number; gone: number }>`;
 `ClientTaxPosition.fromServer Boolean @default(false)`, on `TaxPosition` too.
 
-- [ ] Lift the compare, delete and write out of `saveTaxFile`, which calls
+- [x] Lift the compare, delete and write out of `saveTaxFile`, which calls
   it. Every existing tax test passes, changed only to expect the new
   field. An upload saves `fromServer: false`. Commit.
 
@@ -233,12 +233,12 @@ the translations.
 - `model TaxServerClient { id, companyId, taxNumberKey, taxNumber, name, lastRunId, lastSentAt, unfinished (Boolean), problem? }`, unique on company and key.
 - `model ClientTaxSection { clientId, companyId, kind, readAt?, triedAt, error? }`, id `[clientId, kind]`, kinds `CLAIMS | LETTERS | ALERTS | BELL`.
 
-- [ ] Reader tests: claims reuse `sentClaim`, `claimProblems` and
+- [x] Reader tests: claims reuse `sentClaim`, `claimProblems` and
   `isOpenClaim`; a paid claim is left out rather than refused; an amount
   that doesn't add up refuses the section and names its claim; one number
   twice refuses it; in notices, one number with two texts is `"repeated"`,
   the same line twice is kept once; over 2,000 items is `too_many`.
-- [ ] Database tests, claims:
+- [x] Database tests, claims:
   - matched whatever the zeros at the start; an archived client isn't updated;
   - a number Nizmo doesn't know writes only its `TaxServerClient` row;
   - `ok: false`, or a claim that can't be read, keeps the old claims and
@@ -251,9 +251,9 @@ the translations.
   - the same request twice: the second changes nothing, emails no one and
     adds no audit log entry;
   - with Bookmark on: 409 `TAX_FROM_BOOKMARK`, nothing written.
-- [ ] The client's row is held `FOR UPDATE` as an upload holds it. The email
+- [x] The client's row is held `FOR UPDATE` as an upload holds it. The email
   has no reply address, as a Super Admin's upload.
-- [ ] Letters, alerts and bell are read and checked here, and stored from
+- [x] Letters, alerts and bell are read and checked here, and stored from
   Task 12. Commit.
 
 ### Task 7: the end of a run, silence, problems and Not matched (mockups 1, 3, 4, 7, 18, 20, 22 to 25)
@@ -267,27 +267,27 @@ its database test, `components/tax-server/NotMatchedPage.tsx`,
 `app/api/records/check-expiry/route.ts`, `TaxServerCard.tsx`, `TaxPosition.tsx`.
 
 **Produces:** `finishRun(server, run)`,
-`runSummary(companyId): Promise<{ updated: number; unfinished: { name, problem }[]; notMatched: number }>`,
-`matchClient(user, { taxNumber, clientId })`, `TaxServerAlerts.check(now)`.
+`runState(companyId): Promise<{ lastRunAt, updated, unfinished: UnfinishedClient[] } | null>`,
+`notMatched(companyId)`, `matchClient(user, companyId, { taxNumber, clientId })`, `TaxServerAlerts.check(now)`.
 
-- [ ] Tests: a client that failed whole is counted as not finished; Not
+- [x] Tests: a client that failed whole is counted as not finished; Not
   matched counts numbers sent in the last 30 days with no client, so a run
   of one client doesn't hide the rest; matching saves the number on the
   client, needs `tax.manage`, and is refused for an archived client or one
   that already has another number.
-- [ ] Silence: the daily check raises one red notification after 3 days,
+- [x] Silence: the daily check raises one red notification after 3 days,
   only with Office server on, to holders of `tax.manage_server` where the
   company sets it up, otherwise to the Super Admin. The next call from the
   server marks it read. Two checks at once raise it once.
-- [ ] A number with no client is told once, the first run it's sent, not
+- [x] A number with no client is told once, the first run it's sent, not
   every day: one notification for all of a run's new ones, to holders of
   `tax.manage`, opening the Not matched page.
-- [ ] Last run's problems: each client not finished, the section, what
+- [x] Last run's problems: each client not finished, the section, what
   happened, what to do and the day of what's still shown. The program sends
   a stable code (`PASSWORD_REFUSED`, `OTHER_TAXPAYER`, `SUBSCRIPTION`,
   `NO_ANSWER`), and Nizmo writes the sentence in the page's language; an
   unknown code reads as no answer. A client leaves once a run finishes it.
-- [ ] `PASSWORD_REFUSED` raises one CRITICAL notification for each client,
+- [x] `PASSWORD_REFUSED` raises one CRITICAL notification for each client,
   to its responsible accountant (holders of `tax.manage` where there's
   none) and holders of `tax.manage_server`, opening the client's page.
   Tests: the next run with the same refusal raises no second one; a run
@@ -295,12 +295,12 @@ its database test, `components/tax-server/NotMatchedPage.tsx`,
   page's alert, even if another section failed; so do archiving the
   client, changing to Bookmark and revoking the server; no client account
   gets it, and the portal's answer doesn't carry it.
-- [ ] The alert on the client's page, for staff who see its tax position:
+- [x] The alert on the client's page, for staff who see its tax position:
   when it was refused, the day the figures are from, and How to change it,
   only for those who may open the setup steps. That link comes with Task 10.
-- [ ] The tiles, See the problems, Match, and "sent by the office server
+- [x] The tiles, See the problems, Match, and "sent by the office server
   today at 7:12 am" on a client's page.
-- [ ] Send a made-up run with a script against the local app, then a browser
+- [x] Send a made-up run with a script against the local app, then a browser
   check. Commit, open PR 2.
 
 ---

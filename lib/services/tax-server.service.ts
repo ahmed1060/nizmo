@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client"
 import { AuditLogService } from "./audit-log.service"
 import { ENROLMENT_CODE_MINUTES, hashSecret, newEnrolmentCode, normaliseEnrolmentCode } from "@/lib/attendance/agent-credentials"
 import { hasModule, resolveBundles, type PackageFacts } from "@/lib/features/bundles"
+import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
+import { notMatched, runState } from "@/lib/services/tax-server-run.service"
 import { newTaxServerToken } from "@/lib/tax-server/credentials"
 import { taxServerHealth } from "@/lib/tax-server/health"
 
@@ -59,7 +61,13 @@ export class TaxServerService {
     /** The company's tax server, if it has one: a revoked one is gone from here. */
     static async current(companyId: string) {
         const server = await prisma.taxServer.findFirst({ where: { companyId, revokedAt: null }, select: SHOWN })
-        return server && shown(server)
+        if (!server) return null
+        // Counted as its clients are today, not as the run left them.
+        const run = await runState(companyId)
+        return {
+            ...shown({ ...server, lastRunFailed: run?.unfinished.length ?? 0 }),
+            run: run && { updated: run.updated, unfinished: run.unfinished.length, notMatched: (await notMatched(companyId)).length },
+        }
     }
 
     static async serverOf(id: string) {
@@ -115,6 +123,7 @@ export class TaxServerService {
                 where: { id },
                 data: { status: "REVOKED", revokedAt: new Date(), revokedById: actorId, codeHash: null, codeExpiresAt: null, tokenHash: null },
             })
+            await TaxServerAlerts.stopped(tx, current.companyId)
             await AuditLogService.log("REVOKE_TAX_SERVER", "TAX_SERVER", id, {
                 tx, ...(await actorOf(tx, actorId)), details: { companyId: current.companyId, name: current.name },
             })
@@ -148,6 +157,7 @@ export class TaxServerService {
                 },
             })
             if (count === 0) fail("ENROLMENT_CODE_INVALID")
+            await TaxServerAlerts.heard(tx, server.id)
             await AuditLogService.log("ENROL_TAX_SERVER", "TAX_SERVER", server.id, {
                 tx, details: { companyId: server.companyId, name: server.name, hostname, version },
             })
@@ -165,7 +175,9 @@ export class TaxServerService {
         if (!server || server.status !== "ACTIVE") return { refused: "UNAUTHENTICATED" }
         const refused = refusedFor(server.company)
         if (refused) return refused
-        await prisma.taxServer.updateMany({ where: { id: server.id, status: "ACTIVE" }, data: { lastHeardAt: new Date() } })
+        // As the row is once this is saved: the daily check may have just told of its silence.
+        const [heard] = await prisma.taxServer.updateManyAndReturn({ where: { id: server.id, status: "ACTIVE" }, data: { lastHeardAt: new Date() }, select: { alertedAt: true } })
+        if (heard?.alertedAt) await prisma.$transaction(tx => TaxServerAlerts.heard(tx, server.id))
         return { id: server.id, companyId: server.companyId, timeZone: server.company.timezone }
     }
 }

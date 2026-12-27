@@ -109,7 +109,7 @@ describe.skipIf(!ADMIN_URL)("a client's tax claims, in Postgres", () => {
             const got = await tax.taxPositionOf(admin, "noor", FIVE, NOW)
             expect(got.client).toEqual({ id: "noor", name: "Al Noor", archived: false })
             expect(got.today).toBe("2026-11-17")
-            expect(got.position).toEqual({ asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One" })
+            expect(got.position).toEqual({ asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One", sentAt: null })
             expect(got.totals).toEqual({ original: 1955.5, paid: 210.25, remaining: 1745.25, open: 7, late: 2 })
             expect([got.total, got.totalPages]).toEqual([7, 2])
             expect(got.claims).toHaveLength(5)
@@ -140,6 +140,7 @@ describe.skipIf(!ADMIN_URL)("a client's tax claims, in Postgres", () => {
             expect(await tax.taxPositionOf(admin, "fresh", FIVE, NOW)).toEqual({
                 client: { id: "fresh", name: "Fresh Start", archived: false }, today: "2026-11-17", position: null,
                 totals: { original: 0, paid: 0, remaining: 0, open: 0, late: 0 }, claims: [], total: 0, totalPages: 0,
+                source: "BOOKMARK", passwordRefusedAt: null,
                 // No one picked to write to yet (PR 343).
                 accountant: { person: null, reach: "none" },
             })
@@ -148,7 +149,7 @@ describe.skipIf(!ADMIN_URL)("a client's tax claims, in Postgres", () => {
         it("keeps the day, at 0, where the file had no open claim, on the company's own calendar", async () => {
             const got = await tax.taxPositionOf(admin, "delta", FIVE, NOW)
             // Uploaded at 22:30 UTC on the 1st, which was the 2nd in Cairo; by someone whose name wasn't kept.
-            expect(got.position).toEqual({ asOf: "2026-11-01", uploadedOn: "2026-11-02", uploadedBy: null })
+            expect(got.position).toEqual({ asOf: "2026-11-01", uploadedOn: "2026-11-02", uploadedBy: null, sentAt: null })
             expect(got.totals).toEqual({ original: 0, paid: 0, remaining: 0, open: 0, late: 0 })
             expect(got.claims).toEqual([])
         })

@@ -6211,6 +6211,21 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - Three migrations, `20270415000000_client_tax_number`,
   `20270416000000_tax_server` and `20270416000001_tax_server_permission`: they
   only add, and wait for the owner's own yes.
+- **PR 2, the claims (#624):** the Client portal tab has Where tax claims come from:
+  Bookmark, as every company starts, or Office server. With Office server no
+  file is uploaded, and with Bookmark nothing the server sends is taken;
+  changing it keeps everything. What the server sends for a client is checked
+  as a file is and replaces its claims in one go, and a section that isn't
+  right keeps the figures already there. A client's first figures arrive
+  quietly. A number no client has is on Clients not matched, told once to
+  whoever may update tax positions. Last run's problems says, for each client
+  not finished, what happened and what to do. A password the portal refuses is
+  a red notification and an alert on the client's page, for staff only, until
+  the portal accepts it; so is a server not heard from for 3 days.
+- Its migrations, `20270417000000_tax_claims_source`,
+  `20270417000001_tax_figures_from_server` and
+  `20270417000002_tax_server_clients`: they only add, and wait for the owner's
+  own yes.
 
 ## Not here
 
@@ -7875,5 +7890,32 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-25:** §7.79's PR 1 built on #615: a client's tax number, and the
   office's tax server added and connected on the Client portal tab. Its three
   migrations only add, and wait for the owner's own yes.
+- **2026-12-25:** §7.79's PR 2 built on #623: claims come from the office's tax
+  server where a company chooses it, with the clients not matched, the last
+  run's problems and an alert when the tax portal refuses a password.
 - **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
   #615 is merged, for Codex to review. It was §7.75 until main took that number.
+- **2026-12-27:** §7.79's PR 2 (#624) brought up to date with main. Two things
+  put right before its review: a phone's lock screen says the tax server is
+  quiet, not a fingerprint terminal; and a server revoked while one of its
+  requests is being saved keeps nothing of it, so no password alert is left
+  that no one can clear.
+- **2026-12-27:** Codex's first review of §7.79's PR 2 (#624) found three
+  things, all put right. A refused password is told to the Super Admin, naming
+  the company, where the company doesn't set its server up, instead of to its
+  Admins, who can't open the server there. What was wrong with a section still
+  stands where the next request leaves that section out. And a client archived,
+  or given another number, while a run's end is being saved isn't left with an
+  alert that no one can clear.
+- **2026-12-27:** Codex's second review of §7.79's PR 2 (#624): the Super
+  Admin's red alerts about a deleted company's tax server or client would have
+  stayed for good. The daily check now clears them, and those of a banned
+  company, as it does for fingerprint terminals.
+- **2026-12-27:** Codex's third review of §7.79's PR 2 (#624): a server that
+  called at the very moment the daily check was telling of its silence kept
+  its red alert until its next call. Its call now looks again once it's saved.
+  Pairing it again ends the alert too, instead of waiting for its first run.
+- **2026-12-27:** Codex's fourth review of §7.79's PR 2 (#624): the bookmark
+  chosen while the daily check was running could still leave an alert that the
+  server is quiet. The check now holds the company and its server, and decides
+  from both as they are then, which ends this kind of leftover altogether.

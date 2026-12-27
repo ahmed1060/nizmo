@@ -49,7 +49,8 @@ const POSITION: TaxPosition = {
     // Read 27 days after the day the figures are from: under the 30 from which the line says how long it's been
     // (§4.3, PR 321), which comes between its words and this link (lib/tax-figures-old.test.ts).
     client: { id: "noor", name: "Al Noor", archived: false }, today: "2026-11-10",
-    position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One" },
+    source: "BOOKMARK", passwordRefusedAt: null,
+    position: { asOf: "2026-10-14", uploadedOn: "2026-10-15", uploadedBy: "Amal One", sentAt: null },
     totals: { original: 100, paid: 0, remaining: 100, open: 1, late: 0 },
     claims: [{
         id: "n1", claimNumber: "000101", item: "إقرار ضريبة الدخل", taxType: "دخل", registrationType: null, originalAmount: 100, paidAmount: 0, remainingAmount: 100,

@@ -73,6 +73,9 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_obligation_comment: work("push_comment"),
     notice_note_expiring_today: work("push_record_today"),
     notice_note_expiring: work("push_record_expiring"),
+    // From the office's tax server (TAX_SERVER_PLAN.md): theirs to put right for a client.
+    notice_tax_password_refused: work("push_tax_password_refused"),
+    notice_tax_not_matched: work("push_tax_not_matched"),
 
     // Waiting for their decision.
     notice_task_submitted: decide("push_task_handed_in"),
@@ -141,10 +144,13 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_face_rejected: attendance("push_face_answered"),
     notice_face_reverify: attendance("push_face_again"),
 
-    // Whoever runs the system, or the company's terminals and subscription.
+    // Whoever runs the system, or the company's terminals, tax server and subscription.
     notice_att_agent_silent: system("push_terminal_silent"),
     notice_att_terminal_silent: system("push_terminal_silent"),
     notice_att_in_company: system("push_terminal_silent"),
+    notice_tax_server_silent: system("push_tax_server_silent"),
+    notice_tax_server_in_company: system("push_tax_server_silent"),
+    notice_tax_password_in_company: system("push_tax_password_refused"),
     notice_trial_ending: system("push_company_subscription"),
     notice_grace_ending: system("push_company_subscription"),
     notice_grace_started: system("push_company_subscription"),

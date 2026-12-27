@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { CaretDownIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { Icon, type PhosphorIcon } from './Icon'
@@ -72,14 +72,15 @@ export function TextArea({ className, ...rest }: ComponentPropsWithoutRef<'texta
  * A choice between a few options, as radio buttons under a visible group
  * label. `warning` says why an option can't be picked, or what picking one
  * means, beside the group. `hint`, a line under it, says what the option
- * picked does, read with the group as a field's hint is (DESIGN.md §5.3).
+ * picked does, read with the group as a field's hint is (DESIGN.md §5.3). An
+ * option's own `hint`, under it, says what that one does before it's picked.
  */
 export function Choice<V extends string>({ legend, name, value, onChange, options, warning, hint }: {
     legend: ReactNode
     name: string
     value: V
     onChange: (value: V) => void
-    options: { value: V; label: ReactNode; disabled?: boolean }[]
+    options: { value: V; label: ReactNode; hint?: ReactNode; disabled?: boolean }[]
     warning?: ReactNode
     hint?: ReactNode
 }) {
@@ -89,10 +90,13 @@ export function Choice<V extends string>({ legend, name, value, onChange, option
         <fieldset className="ui-choices" aria-describedby={describedBy}>
             <legend className="ui-label">{legend}</legend>
             {options.map(o => (
-                <label key={o.value} className="ui-choice" data-disabled={o.disabled || undefined}>
-                    <input type="radio" className="ui-radio" name={name} value={o.value} checked={value === o.value} disabled={o.disabled} onChange={() => onChange(o.value)} />
-                    {o.label}
-                </label>
+                <Fragment key={o.value}>
+                    <label className="ui-choice" data-disabled={o.disabled || undefined}>
+                        <input type="radio" className="ui-radio" name={name} value={o.value} checked={value === o.value} disabled={o.disabled} aria-describedby={o.hint ? `${id}-${o.value}` : undefined} onChange={() => onChange(o.value)} />
+                        {o.label}
+                    </label>
+                    {o.hint && <span id={`${id}-${o.value}`} className="ui-hint ui-choice-hint">{o.hint}</span>}
+                </Fragment>
             ))}
             {hint && <span id={`${id}-hint`} className="ui-hint">{hint}</span>}
             {warning && <span id={`${id}-warning`} className="ui-error">{warning}</span>}

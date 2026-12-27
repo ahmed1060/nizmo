@@ -21,6 +21,7 @@ describe("which notices reach a device", () => {
         expect(deviceRule("notice_dayoff_approved")?.kind).toBe("RESULTS")
         expect(deviceRule("notice_att_day_incomplete")?.kind).toBe("ATTENDANCE")
         expect(deviceRule("notice_att_terminal_silent")?.kind).toBe("SYSTEM")
+        expect(deviceRule("notice_tax_password_refused")?.kind).toBe("ASSIGNED_WORK")
         expect(deviceRule("notice_client_statement_approved")?.kind).toBe("CLIENT")
     })
 
@@ -92,6 +93,14 @@ describe("what a lock screen says", () => {
         }
         // Another notice's numbers stay in the bell.
         expect(deviceText(["notice_expense_sent"], tEn, "en", params)).not.toMatch(/22|Hope/)
+    })
+
+    it("tells a tax server gone silent from a fingerprint terminal, to the company's own and to a Super Admin", () => {
+        for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
+            expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")
+        }
+        expect(deviceText(["notice_tax_password_in_company"], tEn, "en")).toBe("The tax portal refused a client's password.")
+        expect(deviceText(["notice_att_in_company"], tEn, "en")).toBe("Attendance scans from a terminal aren't arriving.")
     })
 
     it("says nothing for what a device doesn't get", () => {

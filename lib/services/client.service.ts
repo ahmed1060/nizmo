@@ -10,14 +10,14 @@ import { learnSpellings } from "./name-spelling.service"
 import { taxNumberKey } from "@/lib/tax-number"
 
 /** What the audit log keeps of a client's details, before and after a change. */
-const shown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; taxNumber: string | null; locationName: string | null; locationLink: string | null }) =>
+export const clientShown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; taxNumber: string | null; locationName: string | null; locationLink: string | null }) =>
     ({ name: c.name, nameAr: c.nameAr, ownerName: c.ownerName, ownerNameAr: c.ownerNameAr, mobileNumber: c.mobileNumber, taxNumber: c.taxNumber, locationName: c.locationName, locationLink: c.locationLink })
 
 /** A tax number's two columns: none where it's emptied, nothing where it isn't sent. */
-const taxNumberData = (typed: string | undefined) => typed === undefined ? {} : { taxNumber: typed || null, taxNumberKey: taxNumberKey(typed) }
+export const taxNumberData = (typed: string | undefined) => typed === undefined ? {} : { taxNumber: typed || null, taxNumberKey: taxNumberKey(typed) }
 
 /** Refused, naming the client that has this tax number already: the tax server's data for it would have two to go to. */
-async function refuseTakenTaxNumber(db: Prisma.TransactionClient, companyId: string, typed: string | undefined, id?: string) {
+export async function refuseTakenTaxNumber(db: Prisma.TransactionClient, companyId: string, typed: string | undefined, id?: string) {
     const key = typed ? taxNumberKey(typed) : null
     if (!key) return
     const client = await db.client.findFirst({ where: { companyId, taxNumberKey: key, ...(id ? { NOT: { id } } : {}) }, select: { name: true, nameAr: true } })
@@ -25,7 +25,7 @@ async function refuseTakenTaxNumber(db: Prisma.TransactionClient, companyId: str
 }
 
 /** Saves, and where another client was given the same tax number meanwhile, says so as the check before it does. */
-async function savingTaxNumber<T>(save: () => Promise<T>, companyId: string, typed: string | undefined, id?: string): Promise<T> {
+export async function savingTaxNumber<T>(save: () => Promise<T>, companyId: string, typed: string | undefined, id?: string): Promise<T> {
     try {
         return await save()
     } catch (error) {
@@ -121,6 +121,7 @@ export class ClientService {
             ownerNameAr: arabicBeside(fields.ownerName, fields.ownerNameAr, { en: client.ownerName, ar: client.ownerNameAr }),
             ...taxNumberData(fields.taxNumber),
         }
+        const { TaxServerAlerts } = await import("./tax-server-alerts")
         const { AuditLogService } = await import("./audit-log.service")
         const updated = await savingTaxNumber(() => prisma.$transaction(async tx => {
             // Held and read again, so what it was before is this change's, not one's saved meanwhile.
@@ -129,6 +130,8 @@ export class ClientService {
             if (!was) throw new Error("CLIENT_NOT_FOUND")
             await refuseTakenTaxNumber(tx, client.companyId, fields.taxNumber, id)
             await tx.client.update({ where: { id }, data: details })
+            // Another number is another account on the tax portal: a password it refused was the old one's.
+            if (details.taxNumberKey !== undefined && details.taxNumberKey !== was.taxNumberKey) await TaxServerAlerts.passwordOver(tx, [id])
             // Its HQ's details, and its own location fields with them: a
             // change to the HQ it has needs locations.edit (PR 377).
             if (hq) await LocationService.saveHq(tx, client, hq, session)
@@ -138,7 +141,7 @@ export class ClientService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                ...changesOf(shown(was), shown(saved)),
+                ...changesOf(clientShown(was), clientShown(saved)),
                 details: hq ? { hq } : undefined
             })
             return saved
@@ -169,6 +172,7 @@ export class ClientService {
         }
 
         const { AuditLogService } = await import("./audit-log.service")
+        const { TaxServerAlerts } = await import("./tax-server-alerts")
         const result = await prisma.$transaction(async tx => {
             // One with tasks, obligations or records is archived instead (CLIENTS_PLAN.md
             // §4.3): its records would go with it, licences, contracts and
@@ -177,6 +181,8 @@ export class ClientService {
             // the client gone.
             const locked = await tx.$queryRaw<{ id: string; archivedAt: Date | null }[]>`SELECT id, "archivedAt" FROM "Client" WHERE id = ${id} FOR UPDATE`
             if (!locked.length) throw new Error("CLIENT_NOT_FOUND")
+            // Archived or deleted, no one is asked for its tax portal password any more.
+            await TaxServerAlerts.passwordOver(tx, [id])
             // One after another: a transaction has one connection.
             const records = await tx.clientRecord.count({ where: { section: { clientId: id } } })
             const tasks = await tx.task.count({ where: { clientId: id } })

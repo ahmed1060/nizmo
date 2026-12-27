@@ -172,7 +172,7 @@ describe.skipIf(!ADMIN_URL)("saving the tax portal's file, in Postgres", () => {
 
         it("is the client's tax position at once", async () => {
             const got = await tax.taxPositionOf(admin, "fresh", FIVE, NOW)
-            expect(got.position).toEqual({ asOf: "2026-11-17", uploadedOn: "2026-11-17", uploadedBy: "Amal One" })
+            expect(got.position).toEqual({ asOf: "2026-11-17", uploadedOn: "2026-11-17", uploadedBy: "Amal One", sentAt: null })
             expect(got.totals).toMatchObject({ remaining: 14723.26, open: 2 })
             expect(got.claims.map(c => c.claimNumber)).toEqual(["000201", "000202"])
         })

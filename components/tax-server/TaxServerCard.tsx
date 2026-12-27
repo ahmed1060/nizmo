@@ -3,17 +3,20 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { HardDrivesIcon, HourglassIcon, KeyIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
-import { Button, Card, Dialog, DialogActions, EmptyState, Field, Row, RowMenu, StatusBadge, TextInput, type StatusTone } from '@/components/ui'
+import { Button, ButtonLink, Card, Dialog, DialogActions, EmptyState, Field, Row, RowMenu, StatusBadge, TextInput, TotalTiles, type StatusTone } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
-import { taxServerApi } from '@/lib/client-message-pages'
+import { notMatchedHref, taxRunHref, taxServerApi } from '@/lib/client-message-pages'
 import { countOf } from '@/lib/plural'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
+import { useViewer } from '@/lib/useCan'
+import { can } from '@/lib/permissions/can'
 import type { TaxServerHealth } from '@/lib/tax-server/health'
 import type { TranslationKey } from '@/lib/translations'
 import { useNow } from '@/lib/useNow'
+import { localDay } from '@/lib/useWhen'
 
 /**
  * The office's tax server on the Client portal tab (TAX_SERVER_PLAN.md):
@@ -29,19 +32,21 @@ import { useNow } from '@/lib/useNow'
 type Server = {
     id: string; name: string; health: TaxServerHealth; codeExpiresAt: string | null
     hostname: string | null; version: string | null; lastSentAt: string | null
+    /** Its last run, as its clients stand now; none before the first one ends. */
+    run?: { updated: number; unfinished: number; notMatched: number } | null
 }
 /** A code, held only while its dialog is open. */
 type Shown = { name: string; code: string; expiresAt: string | null }
 
 const TONE: Record<TaxServerHealth, StatusTone> = { WAITING: 'waiting', CONNECTED: 'good', PROBLEMS: 'waiting', SILENT: 'problem' }
 
-/** Midnight of the day a moment falls on, here, as a count of days. */
-const dayOf = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000 }
-
 export default function TaxServerCard({ companyId, superAdmin }: { companyId: string; superAdmin: boolean }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const now = useNow()
+    const viewer = useViewer()
+    // Matching is updating tax positions, which setting the server up doesn't give.
+    const matches = superAdmin || (!!viewer && can(viewer, 'tax.manage', { companyId }))
     // The company named, for the Super Admin; their own, which the server reads, for its people.
     const url = taxServerApi(superAdmin ? companyId : null)
     // Refreshed while the page is open: pairing it on the office's computer shows here.
@@ -93,7 +98,7 @@ export default function TaxServerCard({ companyId, superAdmin }: { companyId: st
     /** When it last sent: the time for today, the date before, and how long ago once that's too long. */
     const lastSent = (s: Server) => {
         if (!s.lastSentAt) return t('tax_server_never_sent')
-        const days = dayOf(now) - dayOf(Date.parse(s.lastSentAt))
+        const days = localDay(now) - localDay(Date.parse(s.lastSentAt))
         if (days < 1) return t('tax_server_sent_today').replace('{time}', time(s.lastSentAt))
         const date = new Date(s.lastSentAt).toLocaleDateString(intl, { day: 'numeric', month: 'long', year: 'numeric' })
         return s.health === 'SILENT'
@@ -125,10 +130,11 @@ export default function TaxServerCard({ companyId, superAdmin }: { companyId: st
                 <ul className="ui-rows ui-rows-flush" aria-label={t('tax_server_title')}>
                     <Row
                         title={<><bdi>{server.name}</bdi>{' '}<StatusBadge tone={TONE[server.health]}>{t(`tax_server_health_${server.health}`)}</StatusBadge></>}
-                        detail={server.health === 'WAITING' ? t('tax_server_waiting_hint') : <span>{lastSent(server)}{server.health === 'SILENT' && ` ${t('tax_server_silent_hint')}`}</span>}
+                        detail={server.health === 'WAITING' ? t('tax_server_waiting_hint') : <span>{lastSent(server)}{server.health === 'SILENT' && ` ${t('tax_server_silent_hint')}`}{server.health === 'PROBLEMS' && server.run && `. ${countOf(t, locale, server.run.unfinished, 'run_kept')}`}</span>}
                         note={server.health === 'WAITING' ? null : computer(server)}
                         end={<>
                             {server.health === 'WAITING' && <Button size="sm" busy={busy} onClick={() => { void newCode(server) }}>{t('tax_server_new_code')}</Button>}
+                            {server.health === 'PROBLEMS' && <ButtonLink size="sm" href={taxRunHref(companyId, superAdmin)}>{t('tax_server_problems_open')}</ButtonLink>}
                             <RowMenu label={t('ui_more_actions_for').replace('{name}', server.name)} tooltip={t('ui_more_actions')} items={[
                                 ...(server.health === 'WAITING' ? [] : [{ key: 'move', label: t('tax_server_move'), icon: KeyIcon, disabled: busy, onSelect: () => { void newCode(server) } }]),
                                 { key: 'revoke', label: t('tax_server_revoke'), icon: ProhibitIcon, danger: true, onSelect: () => setRevoking(server) },
@@ -136,6 +142,16 @@ export default function TaxServerCard({ companyId, superAdmin }: { companyId: st
                         </>}
                     />
                 </ul>
+            )}
+            {server?.run && (
+                <TotalTiles items={[
+                    { label: t('tax_server_tile_updated'), value: server.run.updated.toLocaleString(intl) },
+                    { label: t('tax_server_tile_unfinished'), value: server.run.unfinished.toLocaleString(intl) },
+                    {
+                        label: t('tax_server_tile_not_matched'), value: server.run.notMatched.toLocaleString(intl),
+                        action: matches && server.run.notMatched > 0 && <ButtonLink size="sm" href={notMatchedHref(superAdmin ? companyId : null)}>{t('tax_server_match')}</ButtonLink>,
+                    },
+                ]} />
             )}
 
             {adding && (

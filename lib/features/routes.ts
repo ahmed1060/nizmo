@@ -64,6 +64,8 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     // 348). Nizmo's own, under /api/client-messages, stay the Super Admin's
     // whatever a package has.
     ['/api/company-messages', 'TAX_POSITION'],
+    // What the office's tax server sent for no client here (TAX_SERVER_PLAN.md).
+    ['/api/tax-server-clients', 'TAX_POSITION'],
 ] as const
 
 /**
@@ -150,6 +152,10 @@ export const PAGE_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     // A company's client message's editor (CLIENT_PORTAL_PLAN.md §7.1, PR 349),
     // opened from the Client portal tab of its own settings.
     ['/dashboard/settings/client-messages', 'TAX_POSITION'],
+    // What the office's tax server didn't finish, opened from the same tab, and
+    // the clients it sent that aren't matched (TAX_SERVER_PLAN.md).
+    ['/dashboard/settings/tax-server-problems', 'TAX_POSITION'],
+    ['/dashboard/clients/not-matched', 'TAX_POSITION'],
     // How to set up a fingerprint terminal (ATTENDANCE_PLAN.md §17.7, PR 356),
     // opened from Fingerprint terminals on the Attendance tab.
     ['/dashboard/settings/terminal-guide', 'ATTENDANCE'],

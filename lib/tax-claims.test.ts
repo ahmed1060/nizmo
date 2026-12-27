@@ -194,6 +194,8 @@ describe("the section's words, in both languages", () => {
         "tax_no_open_claims", "tax_no_open_claims_detail",
         // The statement's, on the section's heading (PR 353).
         "tax_statement_download",
+        // Sent by the office's tax server (TAX_SERVER_PLAN.md).
+        "tax_position_none_server", "tax_password_refused_title", "tax_password_refused_body", "tax_password_refused_no_figures", "tax_figures_sent_today", "tax_figures_sent_on",
     ]
 
     it("has each of them, with what it fills in", () => {

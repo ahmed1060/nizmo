@@ -136,7 +136,7 @@ const toLatin = (text: string) => text.replace(/[٠-٩۰-۹]/g, digit => String(
 const blank = (cell: unknown) => cell === null || cell === undefined || (typeof cell === "string" && cell.trim() === "")
 
 /** A cell as the words it shows, its spaces tidied. */
-const words = (cell: unknown): string => {
+export const words = (cell: unknown): string => {
     if (cell === null || cell === undefined) return ""
     if (cell instanceof Date) return Number.isNaN(cell.getTime()) ? "" : cell.toISOString().slice(0, 10)
     return seen(String(cell)).replace(/\s+/g, " ").trim()
@@ -166,7 +166,7 @@ function dayOf(year: number, month: number, day: number): string | null {
     if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) return null
     return at.toISOString().slice(0, 10)
 }
-function isDay(text: string): boolean {
+export function isDay(text: string): boolean {
     const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
     return !!parts && dayOf(Number(parts[1]), Number(parts[2]), Number(parts[3])) === text
 }
@@ -489,6 +489,10 @@ export function sentClaim(sent: unknown): ClaimDraft | null {
     }
 }
 
+/** A claim with its amounts to the piastre, as they're kept. */
+export const toPiastre = (claim: ClaimDraft): ClaimDraft =>
+    ({ ...claim, originalAmount: piastres(claim.originalAmount) / 100, paidAmount: piastres(claim.paidAmount) / 100, remainingAmount: piastres(claim.remainingAmount) / 100 })
+
 /** What a save is sent (§4.1): the claims the browser read from the file, never the file. */
 export type TaxUpload = {
     clientId: string
@@ -528,7 +532,7 @@ export function sentUpload(body: unknown): { upload: TaxUpload } | { problem: "u
         const claim = sentClaim(sent)
         if (!claim || claimProblems(claim).length || !isOpenClaim(claim) || numbers.has(claim.claimNumber)) return unreadable
         numbers.add(claim.claimNumber)
-        read.push({ ...claim, originalAmount: piastres(claim.originalAmount) / 100, paidAmount: piastres(claim.paidAmount) / 100, remainingAmount: piastres(claim.remainingAmount) / 100 })
+        read.push(toPiastre(claim))
     }
     return {
         upload: {

@@ -14,8 +14,8 @@ const DECIDES: readonly Permission[] = [
     "attendance.approve_permissions", "attendance.approve_missions", "attendance.correct",
     "employees.assign_role",
 ]
-/** And of these, of a terminal gone silent or the subscription ending. */
-const RUNS: readonly Permission[] = ["attendance.manage_terminals", "settings.edit"]
+/** And of these, of a terminal or the tax server gone silent, or the subscription ending. */
+const RUNS: readonly Permission[] = ["attendance.manage_terminals", "tax.manage_server", "settings.edit"]
 
 /**
  * The kinds of notice somebody can get on a device, for their settings page
