@@ -62,6 +62,7 @@ export class NizmoApi {
 
     /** Once only: a code is used up by the first that arrives. */
     enrol(code: string, about: { hostname: string; version: string }) { return this.once<Paired>("/api/tax-server/enrol", { code, ...about }) }
-    client(runId: string, readOn: string, read: ClientRead) { return this.send<ClientReply>("/api/tax-server/clients", { runId, readOn, ...read }) }
+    /** A client, or the part of it in `sections`: Nizmo leaves the others as they were. */
+    client(runId: string, readOn: string, read: Omit<ClientRead, "sections"> & { sections: Partial<ClientRead["sections"]> }) { return this.send<ClientReply>("/api/tax-server/clients", { runId, readOn, ...read }) }
     end(runId: string, failed: Failed[]) { return this.send<{ unfinished: number; notMatched: number }>("/api/tax-server/runs", { runId, failed }) }
 }

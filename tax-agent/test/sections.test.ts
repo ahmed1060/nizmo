@@ -111,12 +111,13 @@ describe("the SAP app's answers", () => {
     const answer = (...bodies: string[]) => bodies.map(body => `--b\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n${body}\r\n`).join("") + "--b--"
     it("finds the bell's among what the app asked for", () => {
         const asked = "--b\r\n\r\nGET Accounts?x=1 HTTP/1.1\r\n\r\n--b\r\n\r\nGET Notifications?$top=20 HTTP/1.1\r\n\r\n--b--"
-        expect(bellInBatch(asked, answer('{"d":{"results":[{"AccountID":"1"}]}}', '{"d":{"results":[{"Title":"أ"}]}}'))).toEqual([{ Title: "أ" }])
-        expect(bellInBatch(asked, answer('{"d":{"results":[]}}', '{"d":{"results":[]}}'))).toEqual([])
+        expect(bellInBatch(asked, answer('{"d":{"results":[{"AccountID":"1"}]}}', '{"d":{"results":[{"Title":"أ"}]}}'))).toEqual({ rows: [{ Title: "أ" }], next: [] })
+        expect(bellInBatch(asked, answer('{"d":{"results":[]}}', '{"d":{"results":[{"Title":"أ"}],"__next":"https://x/N?$skiptoken=1"}}'))).toEqual({ rows: [{ Title: "أ" }], next: ["https://x/N?$skiptoken=1"] })
+        expect(bellInBatch(asked, answer('{"d":{"results":[]}}', '{"d":{"results":[]}}'))).toEqual({ rows: [], next: [] })
         // Not asked for, or not answered: nobody knows.
         expect(bellInBatch("GET Accounts HTTP/1.1", answer('{"d":{"results":[]}}'))).toBeNull()
         expect(bellInBatch(asked, answer('{"d":{"results":[]}}', '{"d":{}}'))).toBeNull()
-        expect(bellInBatch("GET Notifications/$count HTTP/1.1", answer("0"))).toEqual([])
+        expect(bellInBatch("GET Notifications/$count HTTP/1.1", answer("0"))).toEqual({ rows: [], next: [] })
         expect(bellInBatch("GET Notifications/$count HTTP/1.1", answer("4"))).toBeNull()
     })
     it("tells a batch that only reads from one that changes something", () => {

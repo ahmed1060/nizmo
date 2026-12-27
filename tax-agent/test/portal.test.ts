@@ -46,6 +46,19 @@ describe.skipIf(!browser)("reading a client", () => {
         expect(sections.letters.ok && sections.claims.ok).toBe(true)
     })
 
+    it("a bell the portal sends in parts is read to its end, however the app asks for it, or not at all", async () => {
+        const bell = [1, 2, 3, 4, 5].map(n => ({ NotificationID: String(n), Title: `إشعار ${n}` }))
+        for (const bellAlone of [false, true]) {
+            const { sections } = await reads({ ...DELTA, bell, odd: { bellAlone, bellPerPart: 2 } })
+            expect(sections.bell.ok && sections.bell.items.map(item => item.number), String(bellAlone)).toEqual(["1", "2", "3", "4", "5"])
+            await site!.close()
+            const half = await reads({ ...DELTA, bell, odd: { bellAlone, bellPerPart: 2, bellPart2: 400 } })
+            expect(half.sections.bell, String(bellAlone)).toEqual({ ok: false, error: "NO_ANSWER" })
+            expect(half.sections.letters.ok).toBe(true)
+            await site!.close()
+        }
+    })
+
     it("nothing on any list is no lines, with no failure", async () => {
         const { sections } = await reads({ ...DELTA, claims: [], letters: [], alerts: undefined, bell: [] })
         expect(sections).toEqual({ claims: { ok: true, items: [] }, letters: { ok: true, items: [] }, alerts: { ok: true, items: [] }, bell: { ok: true, items: [] } })

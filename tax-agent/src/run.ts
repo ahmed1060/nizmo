@@ -1,5 +1,6 @@
 import type { Logger } from "../../agent/src/sync"
 import { ApiError, type Failed, type NizmoApi } from "./api"
+import { inParts } from "./parts"
 import { PortalProblem, type ClientRead } from "./portal"
 import { cairoDay } from "./sections"
 import type { Login, Vault } from "./vault"
@@ -59,12 +60,19 @@ export async function runOnce({ vault, api, reader, log, progress, signal }: {
         }
         if (signal?.aborted) return "ok"
         vault.note(login, { name: read.name })
+        const { parts, cut } = inParts(read.sections)
+        for (const what of cut) log.warn(`${taxNumber}: ${what}`)
         try {
-            const reply = await api.client(progress.runId, progress.day, read)
-            const refused = Object.entries(reply.sections).filter(([, what]) => what === "refused").map(([name]) => name)
-            const missing = Object.entries(read.sections).filter(([, section]) => !section.ok).map(([name]) => name)
+            let matched = true
+            const refused: string[] = [], missing: string[] = []
+            for (const sections of parts) {
+                const reply = await api.client(progress.runId, progress.day, { ...read, sections })
+                matched = reply.matched
+                refused.push(...Object.entries(reply.sections).filter(([, what]) => what === "refused").map(([name]) => name))
+                missing.push(...Object.entries(sections).filter(([, section]) => !section.ok).map(([name]) => name))
+            }
             if (refused.length) log.warn(`${taxNumber}: Nizmo couldn't take its ${refused.join(", ")}. Run problems in Nizmo says why.`)
-            if (!reply.matched) log.info(`${taxNumber}: sent, and no client in Nizmo has this tax number yet.`)
+            if (!matched) log.info(`${taxNumber}: sent, and no client in Nizmo has this tax number yet.`)
             if (refused.length || missing.length) progress.unfinished.add(taxNumber)
         } catch (e) {
             if (!(e instanceof ApiError) || e.retryLater || e.final) throw e
