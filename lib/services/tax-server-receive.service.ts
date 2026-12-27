@@ -12,7 +12,7 @@ import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailP
 import { saveNotices, tellClient, type ShownNotice } from "@/lib/services/tax-notice.service"
 import { AUTOMATIC_COLUMNS, automaticOf } from "@/lib/tax-notice-settings"
 import type { NoticeKind } from "@/lib/tax-notices"
-import { TaxServerAlerts } from "@/lib/services/tax-server-alerts"
+import { TaxServerAlerts, toldInRun } from "@/lib/services/tax-server-alerts"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 
 /**
@@ -137,12 +137,15 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
                 if (saved?.added && !saved.first) news[section] = saved.added
             }
         }
-        if (inUse) await tellClient(tx, { id: client.id, companyId }, shown)
         // The same claim fails every day until someone puts it right: told once.
         const told = badClaim && `${badClaim.code} ${badClaim.claim ?? ""}`
         const unsent = SECTIONS.filter(section => !sent.sections[section])
         const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, { unsent, claimTold: inUse ? told : undefined })
-        if (inUse) await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, news, badClaim && told !== was.claimTold ? badClaim : null)
+        if (inUse) {
+            const runTold = await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, sent.runId, { news, badClaim: badClaim && told !== was.claimTold ? badClaim : null }, was.runTold)
+            const toClient = await tellClient(tx, { id: client.id, companyId }, shown, toldInRun(was.runTold, sent.runId)?.client)
+            if (runTold) await tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey: sent.key } }, data: { runTold: { ...runTold, ...(toClient ? { client: toClient } : {}) } } })
+        }
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
 

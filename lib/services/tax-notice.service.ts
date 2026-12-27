@@ -3,12 +3,14 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, type Actor } from "@/lib/permissions/can"
 import type { Paging } from "@/lib/pagination"
+import type { NoticeText } from "@/lib/notice"
+import { noticeRow } from "@/lib/notice-row"
 import { dateOf } from "@/lib/services/tax-claim.service"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { addPortalNotices, portalAccount, type ClientNoticeViewer } from "@/lib/services/client-notifications.service"
 import { isPortalPreviewScope } from "@/lib/services/client-portal-preview.service"
 import { statementsEnabled } from "@/lib/services/client-statement.service"
-import { newOfEach } from "@/lib/services/tax-server-alerts"
+import { newOfEach, type ToldClient } from "@/lib/services/tax-server-alerts"
 import { problemsOf, type NoticeDraft } from "@/lib/tax-server/received"
 import { CLIENT_TAX_NOTICE, NEW_FOR_MS, NOTICE_KINDS, type NoticeKind, type PortalTaxNotices, type TaxNotices } from "@/lib/tax-notices"
 
@@ -57,17 +59,25 @@ export async function saveNotices(tx: Tx, client: { id: string; companyId: strin
 /**
  * Tells the client's people what now shows to them, once however many came:
  * the one line by its kind and title, and more by how many of each kind.
+ * What an earlier request of the same run told, `before`, is told again with
+ * these, in the same notifications. Returns what the run has told so far.
  */
-export async function tellClient(tx: Tx, client: { id: string; companyId: string }, shown: ShownNotice[]) {
-    if (!shown.length) return
+export async function tellClient(tx: Tx, client: { id: string; companyId: string }, shown: ShownNotice[], before: ToldClient | null = null): Promise<ToldClient | null> {
+    if (!shown.length) return before
+    const event = before?.event ?? randomUUID()
+    const of = Object.fromEntries(NOTICE_KINDS.map(kind => [kind, (before?.of[kind] ?? 0) + shown.filter(one => one.kind === kind).length]))
     const scope = { clientId: client.id, companyId: client.companyId }
-    if (shown.length === 1) {
+    if (!before && shown.length === 1) {
         const [{ id, kind, title }] = shown
-        await addPortalNotices(tx, scope, CLIENT_TAX_NOTICE, id, { key: `notice_portal_tax_${kind}`, params: { title } })
-        return
+        await addPortalNotices(tx, scope, CLIENT_TAX_NOTICE, id, { key: `notice_portal_tax_${kind}`, params: { title, sharedEventId: event } })
+        return { event, of }
     }
-    const what = newOfEach(Object.fromEntries(NOTICE_KINDS.map(kind => [kind, shown.filter(one => one.kind === kind).length])))
-    if (what) await addPortalNotices(tx, scope, CLIENT_TAX_NOTICE, null, { key: "notice_portal_tax_more", params: { what } })
+    const more: NoticeText = { key: "notice_portal_tax_more", params: { what: newOfEach(of)!, sharedEventId: event } }
+    // Unread again, as it says more; what went to a phone isn't sent twice.
+    const theirs = { type: CLIENT_TAX_NOTICE, clientAccount: { clientId: client.id }, messageParams: { path: ["sharedEventId"], equals: event } }
+    if (before && (await tx.notification.updateMany({ where: theirs, data: { ...noticeRow(more), relatedId: null, read: false } })).count) return { event, of }
+    await addPortalNotices(tx, scope, CLIENT_TAX_NOTICE, null, more)
+    return { event, of }
 }
 
 /** Takes back what the client's people were told: of one line, or of them all. */

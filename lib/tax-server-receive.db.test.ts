@@ -261,6 +261,27 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await tellees()).toEqual(["a1", "a2"])
         })
 
+        it("are told in one notification where a client's run comes in several requests", async () => {
+            await run("r1", { letters: all(), alerts: all(), bell: all() })
+            const bad = all({ ...CLAIM, claimNumber: "0044", remainingAmount: 90 })
+            await run("r2", { letters: all(letter("1"), letter("2")) })
+            // Read, and sent to their phones, before the rest came.
+            await db.query(`UPDATE "Notification" SET read = true, "pushedAt" = now() WHERE type = 'TAX_FROM_RUN'`)
+            await run("r2", { alerts: all(alert("9")) })
+            // Its answer lost on the way.
+            await run("r2", { alerts: all(alert("9")) })
+            await run("r2", { claims: bad, bell: all({ number: "b", title: "Received", text: null, date: null }) })
+            expect(await sentences()).toEqual(["From the Tax Authority for Delta: 2 new letters, 1 new alert and 1 new notification. Claim no. 0044 couldn't be read, so the claims shown are the last ones read. Check it on the tax portal."])
+            expect(await tellees()).toEqual(["a1", "a2"])
+            expect(await count(`SELECT count(*) FROM "Notification" WHERE type = 'TAX_FROM_RUN' AND "pushedAt" IS NOT NULL`)).toBe(2)
+            // The next run is news of its own, and one deleted meanwhile doesn't lose the rest.
+            await run("r3", { letters: all(letter("3")) })
+            expect(await sentences()).toHaveLength(2)
+            await db.query(`DELETE FROM "Notification"`)
+            await run("r3", { alerts: all(alert("10")) })
+            expect(await sentences()).toEqual(["From the Tax Authority for Delta: 1 new letter and 1 new alert."])
+        })
+
         it("say which claim couldn't be read, once until it's read, with what's new beside it", async () => {
             const bad = all({ ...CLAIM, claimNumber: "0044", remainingAmount: 90 })
             await run("r1", { claims: bad, letters: all() })
@@ -371,6 +392,19 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             } finally {
                 await db.query(`UPDATE "Package" SET "hasClientPortal" = true`)
             }
+        })
+
+        it("is told in one notification where the run comes in several requests", async () => {
+            await run("r1", { letters: all(), alerts: all(), bell: all() })
+            await run("r2", { letters: all(letter("1")) })
+            await db.query(`UPDATE "Notification" SET read = true, "pushedAt" = now() WHERE type = 'CLIENT_TAX_NOTICE'`)
+            await run("r2", { alerts: all(alert("9"), alert("10")) })
+            await run("r2", { alerts: all(alert("9"), alert("10")) })
+            await run("r2", { bell: all({ number: "b", title: "Received", text: null, date: null }) })
+            expect(await portalTold()).toEqual([{ message: "From the Tax Authority: 1 new letter, 2 new alerts and 1 new notification.", relatedId: null, person: "p1" }])
+            expect(await count(`SELECT count(*) FROM "Notification" WHERE type = 'CLIENT_TAX_NOTICE' AND NOT read AND "pushedAt" IS NOT NULL`)).toBe(1)
+            await run("r3", { letters: all(letter("2")) })
+            expect((await portalTold()).map(n => n.message)).toContain("A new official letter from the Tax Authority\nLetter 2")
         })
 
         it("waits for staff where the company chose so, kind by kind, and a change moves no line already there", async () => {

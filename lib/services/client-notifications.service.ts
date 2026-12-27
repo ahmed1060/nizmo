@@ -105,7 +105,7 @@ export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { cl
         select: { id: true },
     })
     if (people.length) {
-        const row = noticeRow({ ...notice, params: { ...notice.params, sharedEventId: randomUUID() } })
+        const row = noticeRow({ ...notice, params: { sharedEventId: randomUUID(), ...notice.params } })
         await tx.notification.createMany({ data: people.map(({ id }) => ({ ...row, clientAccountId: id, type, relatedId })) })
     }
     return people.map(({ id }) => id)

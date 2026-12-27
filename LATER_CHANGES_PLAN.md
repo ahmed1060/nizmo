@@ -7986,6 +7986,12 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-27:** §7.79's PR 4 (#626) brought up to date with main. Its three
   notifications say what they are on a phone's lock screen, with no client's
   name and no claim's number.
+- **2026-12-27:** Codex's finding on §7.79's PR 4 (#626): a client too big for
+  one request told its accountant once for each. What a run has told is now kept
+  with the client (one empty column), and a later request adds to the same
+  notification.
 - **2026-12-27:** §7.79's PR 5 (#627) brought up to date with main. A client's
   lock screen says there's something new from the Tax Authority, and nothing of
   what it is.
+- **2026-12-27:** §7.79, PR 5 (#627): the same for the client's own people. A
+  run that shows them lines in several requests tells them in one notification.
