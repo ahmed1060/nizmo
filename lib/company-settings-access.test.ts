@@ -68,7 +68,7 @@ function onRole(grants: Record<string, string>) {
 describe("who sees which tabs", () => {
     it("the Super Admin: every tab of every company", () => {
         // But the client portal's, which a company with no package hasn't (CLIENT_PORTAL_PLAN.md §2, PR 349).
-        expect(visibleSettingsTabs({ id: "sa", role: "SUPER_ADMIN" }, exposure())).toEqual(COMPANY_SETTINGS_TABS.map(t => t.key).filter(k => k !== "client_portal"))
+        expect(visibleSettingsTabs({ id: "sa", role: "SUPER_ADMIN" }, exposure())).toEqual(COMPANY_SETTINGS_TABS.map(t => t.key).filter(k => k !== "client_portal" && k !== "notifications"))
         company.package = { hasCompanyManagement: true, hasHR: true, hasAttendanceMobile: true, hasClientPortal: true } as typeof company.package
         expect(visibleSettingsTabs({ id: "sa", role: "SUPER_ADMIN" }, exposure())).toEqual(COMPANY_SETTINGS_TABS.map(t => t.key))
     })
@@ -156,10 +156,10 @@ describe("the Client portal tab (CLIENT_PORTAL_PLAN.md §7.1, PR 349)", () => {
     it("shows to whoever holds the permission where the package has the client portal, whatever the switch and the ticks say", () => {
         company.package = PORTAL
         expect(visibleSettingsTabs(holder, exposure())).toEqual(["client_portal"])
-        expect(visibleSettingsTabs(admin, exposure())).toEqual(["general", "payroll", "client_portal"])
+        expect(visibleSettingsTabs(admin, exposure())).toEqual(["general", "payroll", "client_portal", "notifications"])
         company.adminSettingsEnabled = false
         expect(visibleSettingsTabs(holder, exposure())).toEqual(["client_portal"])
-        expect(visibleSettingsTabs(admin, exposure())).toEqual(["client_portal"])
+        expect(visibleSettingsTabs(admin, exposure())).toEqual(["client_portal", "notifications"])
         expect(maySettings(holder, exposure(), "client_portal", "view")).toBe(true)
     })
 
@@ -177,6 +177,24 @@ describe("the Client portal tab (CLIENT_PORTAL_PLAN.md §7.1, PR 349)", () => {
         company.package = null
         expect(visibleSettingsTabs(holder, exposure())).toEqual([])
         expect(maySettings(holder, exposure(), "client_portal", "view")).toBe(false)
+    })
+
+    it("the Notifications tab beside it is the Admins' own, whatever the switch says and whatever they hold, and nobody else's", () => {
+        company.package = PORTAL
+        const keys = COMPANY_SETTINGS_TABS.map(t => t.key) as string[]
+        expect(keys.indexOf("notifications")).toBe(keys.indexOf("client_portal") + 1)
+        expect(ELIGIBLE_SETTINGS_TABS).not.toContain("notifications")
+        company.adminSettingsEnabled = false
+        const bare = { id: "a2", role: "ADMIN", companyId: "c1", grants: encodeGrants({}) }
+        expect(visibleSettingsTabs(bare, exposure())).toEqual(["notifications"])
+        expect(visibleSettingsTabs({ ...bare, companyId: "c2" }, exposure())).toEqual([])
+        expect(visibleSettingsTabs({ ...bare, role: "EMPLOYEE" }, exposure())).toEqual([])
+        expect(visibleSettingsTabs(sa, exposure())).toContain("notifications")
+        // Nothing is saved through /api/company-settings from it.
+        expect(settingsTab("notifications")?.fields).toEqual([])
+        company.package = { hasCompanyManagement: true, hasHR: true } as typeof C1.package
+        expect(visibleSettingsTabs(bare, exposure())).toEqual([])
+        expect(visibleSettingsTabs(sa, exposure())).not.toContain("notifications")
     })
 
     it("the Super Admin sees it on every company whose package has the client portal", () => {

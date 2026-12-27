@@ -24,7 +24,7 @@ export type ClientPortalPreviewViewer = {
 
 /** Only these pages show the read-only portal. Account pages remain client-only. */
 export const isPortalPreviewPage = (path: string) => path === "/portal" || path === "/portal/statement"
-    || path === "/portal/documents" || path === "/portal/statements" || path.startsWith("/portal/statements/")
+    || path === "/portal/tax-authority" || path === "/portal/documents" || path === "/portal/statements" || path.startsWith("/portal/statements/")
 
 /**
  * A session keeps one preview at a time, so a tab showing an earlier one

@@ -63,8 +63,22 @@ const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
 
 const NEW_WORD = { LETTERS: "new_letters", ALERTS: "new_alerts", BELL: "new_bell" } as const satisfies Record<NoticeKind, string>
 
-/** What a run brought of a client, as far as it has come, and the notifications that said so. */
-type RunTold = { runId: string; news: Partial<Record<NoticeKind, number>>; badClaim: { claim?: string } | null; notices: string[] }
+/** How many are new of each kind, in one phrase: "2 new letters and 1 new alert". Null for none. */
+export function newOfEach(news: Partial<Record<NoticeKind, number>>): NoticeParam | null {
+    const [a, b, c] = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
+    return c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a ?? null
+}
+
+/** What a run brought of a client, as far as it has come, and the notifications that said so: to staff, and to the client's people. */
+type RunTold = { runId: string; news: Partial<Record<NoticeKind, number>>; badClaim: { claim?: string } | null; notices: string[]; client?: ToldClient }
+/** What a run told a client's people: how many of each kind, and the event their notifications share. */
+export type ToldClient = { event: string; of: Partial<Record<NoticeKind, number>> }
+
+/** What this run has told already of a client, in an earlier request. */
+export const toldInRun = (told: Prisma.JsonValue, runId: string) => {
+    const last = told as RunTold | null
+    return last?.runId === runId ? last : null
+}
 
 const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
 
@@ -194,15 +208,12 @@ export class TaxServerAlerts {
      */
     static async fromRun(tx: Tx, client: { id: string; name: string; companyId: string }, runId: string, came: Pick<RunTold, "news" | "badClaim">, told: Prisma.JsonValue): Promise<RunTold | null> {
         if (!came.badClaim && !NOTICE_KINDS.some(kind => came.news[kind])) return null
-        const last = told as RunTold | null
-        const before = last?.runId === runId ? last : null
+        const before = toldInRun(told, runId)
         const news = Object.fromEntries(NOTICE_KINDS.map(kind => [kind, (before?.news[kind] ?? 0) + (came.news[kind] ?? 0)]))
         const badClaim = came.badClaim ?? before?.badClaim ?? null
-        const parts = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
+        const what = newOfEach(news)
         const claim: NoticeParam = badClaim?.claim ? { key: "notice_tax_claim", params: { number: badClaim.claim } } : { key: "notice_tax_claim_no_number" }
-        const [a, b, c] = parts
-        const what: NoticeParam = c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a
-        const text: NoticeText = parts.length
+        const text: NoticeText = what
             ? badClaim
                 ? { key: "notice_tax_from_run_claim", params: { client: client.name, what, claim } }
                 : { key: "notice_tax_from_run", params: { client: client.name, what } }

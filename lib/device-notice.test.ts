@@ -102,6 +102,12 @@ describe("what a lock screen says", () => {
         expect(deviceText(["notice_tax_claim_unread"], tEn, "en", { client: "Delta" })).toBe("One of a client's tax claims couldn't be read.")
     })
 
+    it("tells a client there's something from the Tax Authority, and nothing of what it is", () => {
+        for (const key of ["notice_portal_tax_LETTERS", "notice_portal_tax_ALERTS", "notice_portal_tax_BELL", "notice_portal_tax_more"]) {
+            expect(deviceText([key], tEn, "en", { title: "Audit of 2025", what: "2 new letters" }), key).toBe("There's something new from the Tax Authority in the portal.")
+        }
+    })
+
     it("tells a tax server gone silent from a fingerprint terminal, to the company's own and to a Super Admin", () => {
         for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
             expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")

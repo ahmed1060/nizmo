@@ -208,7 +208,12 @@ describe("the panel", () => {
     it("links document alerts to a fresh page load at the shared section", async () => {
         const html = await panel({ notices: [notice({ type: "CLIENT_DOCUMENT_FILE_ADDED", relatedId: "section 1" })] })
         expect(html).toContain('href="/portal/documents?section=section%201"')
-        expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) ? "a" : Link')
+        expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) || n.type === CLIENT_TAX_NOTICE ? "a" : Link')
+    })
+
+    it("opens the Tax Authority's page from its notification, about one line or only counting them", async () => {
+        const html = await panel({ notices: [notice({ type: "CLIENT_TAX_NOTICE", relatedId: "n1" }), notice({ id: "n9", type: "CLIENT_TAX_NOTICE", relatedId: null })] })
+        expect(html.match(/href="\/portal\/tax-authority"/g)).toHaveLength(2)
     })
 
     it("does not expose read status or marking controls in a client preview", async () => {

@@ -6244,6 +6244,16 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   the portal's tab, in PR 5.
 - Its migration, `20270418000000_tax_notices`, only adds, and waits for the
   owner's own yes.
+- **PR 5, the client's portal (#627):** a client's people have a tab, From the
+  Tax Authority, once something in it is theirs to see, with New on a line for
+  3 days and one notification a run. Staff show or hide any line. The
+  settings' Notifications tab says, for letters, alerts and bell notifications
+  each, whether a new one reaches clients by itself, as every company starts,
+  or waits for staff to show it: the company's owner changes it, or its Admins
+  while it has none, and the Super Admin always. What came before, and a
+  client's first list, stay with staff until shown.
+- Its migration, `20270419000000_tax_notices_automatic`, only adds, and waits
+  for the owner's own yes.
 
 ## Not here
 
@@ -7927,6 +7937,12 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   alerts and bell notifications on a client's page, for staff, with one
   notification a client a run. Its migration only adds, and waits for the
   owner's own yes. Clients see nothing of it until PR 5.
+- **2026-12-26:** §7.79's PR 5, the last, built on #626: what's shown from
+  the Tax Authority in the client's portal, Show to client and Hide from
+  client for staff, and the settings' Notifications tab, which the company's
+  owner changes, or its Admins while it has none. Its migration only adds,
+  and waits for the owner's own yes. A first real client is still to be
+  tried once the server's program is merged.
 - **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
   #615 is merged, for Codex to review. It was §7.75 until main took that number.
 - **2026-12-27:** §7.79's PR 2 (#624) brought up to date with main. Two things
@@ -7974,3 +7990,8 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   one request told its accountant once for each. What a run has told is now kept
   with the client (one empty column), and a later request adds to the same
   notification.
+- **2026-12-27:** §7.79's PR 5 (#627) brought up to date with main. A client's
+  lock screen says there's something new from the Tax Authority, and nothing of
+  what it is.
+- **2026-12-27:** §7.79, PR 5 (#627): the same for the client's own people. A
+  run that shows them lines in several requests tells them in one notification.

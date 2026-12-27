@@ -18,6 +18,7 @@ import { hasModule, resolveBundles, type PackageFacts } from "@/lib/features/bun
  * PR 349), shows to whoever holds that permission in the company, wherever
  * it exists, whatever the switch, the ticks and settings.view say. Set up the
  * tax server opens it only where the company sets its own up (TAX_SERVER_PLAN.md).
+ * The Notifications tab opens to the company's Admins in the same way.
  *
  * The switch decides whether the company sees settings at all; the permission
  * decides which of its people do. Every settings API asks this, so a hidden
@@ -58,9 +59,10 @@ export function existingSettingsTabs(company: Pick<SettingsExposure, "package">)
 export function visibleSettingsTabs(actor: Actor, company: SettingsExposure): CompanySettingsTabKey[] {
     if (actor.role === "SUPER_ADMIN") return existingSettingsTabs(company)
     const exposed: string[] = can(actor, "settings.view", { companyId: company.id }) ? exposedTabs(company) : []
-    // In the tabs' order: the ones the Super Admin shows, and the ones a permission held opens.
+    const admin = actor.role === "ADMIN" && actor.companyId === company.id
+    // In the tabs' order: the ones the Super Admin shows, and the ones being an Admin or a permission held opens.
     return (COMPANY_SETTINGS_TABS as readonly CompanySettingsTab[])
-        .filter(t => exposed.includes(t.key) || (existsFor(company, t.key) && (t.permissions ?? []).some(p => (!p.where || company[p.where] === true) && can(actor, p.permission, { companyId: company.id }))))
+        .filter(t => exposed.includes(t.key) || (existsFor(company, t.key) && ((admin && t.admins === true) || (t.permissions ?? []).some(p => (!p.where || company[p.where] === true) && can(actor, p.permission, { companyId: company.id })))))
         .map(t => t.key as CompanySettingsTabKey)
 }
 

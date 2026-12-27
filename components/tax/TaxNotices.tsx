@@ -1,51 +1,35 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import { CalendarBlankIcon, EnvelopeSimpleIcon, HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
-import { Button, DataList, EmptyState, FilterPills, ListCard, Pager, pageInRange, Section, StatusBadge, type Column, type StatusTone } from '@/components/ui'
+import { useToast } from '@/context/ToastContext'
+import { apiErrorText } from '@/lib/api-error-text'
+import { Button, DataList, EmptyState, FilterPills, ListCard, Pager, pageInRange, Section, StatusBadge, type Column } from '@/components/ui'
 import { formatDay } from '@/components/records/types'
+import { LetterNumber, NoticeKindBadge, NoticeText } from './NoticeParts'
 import { useAddressPage, useAddressState } from '@/components/filters/useAddressState'
 import { countOf } from '@/lib/plural'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { noticeKind, NOTICES_PAGE, staleLines, taxNoticesUrl, type NoticeKind, type TaxNoticeRow, type TaxNotices as Notices } from '@/lib/tax-notices'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-
-const TONE: Record<NoticeKind, StatusTone> = { LETTERS: 'progress', ALERTS: 'waiting', BELL: 'neutral' }
-
-/** What an alert or a notification says, in the portal's own words: two lines of it, and Show more where that cuts it. */
-function NoticeText({ text }: { text: string }) {
-    const { t } = useLanguage()
-    const id = useId()
-    const box = useRef<HTMLDivElement>(null)
-    const [open, setOpen] = useState(false)
-    const [cut, setCut] = useState(false)
-    // Measured, as what fits in two lines depends on the screen. Open, it isn't cut, so what was found stands.
-    useEffect(() => {
-        const el = box.current
-        if (!el || open) return
-        const observer = new ResizeObserver(() => { if (el.clientHeight) setCut(el.scrollHeight > el.clientHeight + 1) })
-        observer.observe(el)
-        return () => observer.disconnect()
-    }, [open, text])
-    return (
-        <>
-            <div ref={box} id={id} className={`ui-hint${open ? '' : ' ui-clamp'}`}><bdi>{text}</bdi></div>
-            {(cut || open) && <Button variant="quiet" size="sm" className="ui-notice-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t(open ? 'tax_notice_less' : 'tax_notice_more')}</Button>}
-        </>
-    )
-}
+import { useCan } from '@/lib/useCan'
 
 /**
  * What the Tax Authority sent a client, for the company's people
  * (TAX_SERVER_PLAN.md; DESIGN.md §5.5, From the Tax Authority): its official
  * letters, alerts and bell notifications as the office's tax server read
  * them, in one list, the newest first, 5 to a page, with a filter. A letter
- * is a line here, never its file.
+ * is a line here, never its file. Each says whether the client's people see
+ * it, and whoever may update tax positions shows it to them or hides it.
  */
-export default function TaxNotices({ clientId }: { clientId: string }) {
+export default function TaxNotices({ clientId, archived }: { clientId: string; archived: boolean }) {
     const { t, locale } = useLanguage()
+    const { showToast } = useToast()
+    const { can } = useCan()
+    /** The line being shown or hidden. */
+    const [changing, setChanging] = useState<string | null>(null)
     const [page, setPage] = useAddressPage('notices.page')
     const [picked, setPicked] = useAddressState<NoticeKind | ''>('notices.kind', '', value => noticeKind(value) !== null)
     const kind = picked || null
@@ -76,14 +60,35 @@ export default function TaxNotices({ clientId }: { clientId: string }) {
     }
 
     const day = (d: string) => formatDay(d, locale)
-    const badge = (n: TaxNoticeRow) => <StatusBadge tone={TONE[n.kind]}>{t(`tax_notice_${n.kind}`)}</StatusBadge>
+    const badge = (n: TaxNoticeRow) => <NoticeKindBadge kind={n.kind} />
+    const forClient = (n: TaxNoticeRow) => n.visible
+        ? <StatusBadge tone="good">{t('portal_section_visible')}</StatusBadge>
+        : <StatusBadge tone="neutral">{t('tax_notice_staff_only')}</StatusBadge>
+    const setVisible = async (n: TaxNoticeRow, visible: boolean) => {
+        setChanging(n.id)
+        try {
+            const res = await fetch(`/api/tax-notices/${encodeURIComponent(n.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visible }) })
+            if (!res.ok) showToast(apiErrorText(await res.text(), t('error_generic')), 'error')
+            await mutate()
+        } catch {
+            showToast(t('error_generic'), 'error')
+        } finally {
+            setChanging(null)
+        }
+    }
+    // An archived client's people see nothing, so there it's only hidden.
+    const mayChange = can('tax.manage')
+    const change = (n: TaxNoticeRow) => {
+        if (!mayChange || (archived && !n.visible)) return null
+        const label = t(n.visible ? 'portal_section_hide' : 'portal_section_show')
+        return <Button size="sm" aria-label={`${label}: ${n.title}`} busy={changing === n.id} disabled={changing !== null} onClick={() => { void setVisible(n, !n.visible) }}>{label}</Button>
+    }
     // Under its title: a letter's number, as it's typed into the portal, and what it or the alert says.
     const under = (n: TaxNoticeRow) => {
-        const [before, after = ''] = t('tax_notice_number').split('{number}')
         const [label, rest = ''] = t('tax_notice_importance').split('{importance}')
         return (
             <>
-                {n.kind === 'LETTERS' && <div className="ui-hint">{before}<bdi dir="ltr" className="ui-num">{n.number}</bdi>{after}</div>}
+                {n.kind === 'LETTERS' && <LetterNumber number={n.number} />}
                 {n.text && n.text !== n.title && <NoticeText text={n.text} />}
                 {n.importance && <div className="ui-hint">{label}<bdi>{n.importance}</bdi>{rest}</div>}
                 {n.kind === 'LETTERS' && !n.fileReady && <div className="ui-hint">{t('tax_notice_no_file')}</div>}
@@ -95,6 +100,8 @@ export default function TaxNotices({ clientId }: { clientId: string }) {
         { key: 'kind', header: t('tax_notices_col_kind'), cell: badge },
         { key: 'subject', header: t('tax_notices_col_subject'), cell: n => <><div className="ui-item-title"><bdi>{n.title}</bdi></div>{under(n)}</> },
         { key: 'date', header: t('tax_notices_col_date'), cell: n => (n.day ? <span className="ui-nowrap">{day(n.day)}</span> : null) },
+        { key: 'client', header: t('tax_notices_col_client'), cell: forClient },
+        ...(mayChange ? [{ key: 'change', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: change }] : []),
     ]
     const stale = staleLines(body.stale, kind)
 
@@ -111,9 +118,10 @@ export default function TaxNotices({ clientId }: { clientId: string }) {
                 card={n => (
                     <ListCard
                         title={<bdi>{n.title}</bdi>}
-                        status={badge(n)}
+                        status={<span className="ui-badge-row">{badge(n)}{forClient(n)}</span>}
                         details={n.day ? [{ icon: CalendarBlankIcon, text: day(n.day) }] : []}
-                        foot={hasMore(n) && <div className="ui-notice-foot">{under(n)}</div>}
+                        note={hasMore(n) && <div className="ui-notice-foot">{under(n)}</div>}
+                        foot={change(n)}
                     />
                 )}
                 footer={<Pager page={pageInRange(page, pageCount)} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, body.total, 'tax_notices')} />}

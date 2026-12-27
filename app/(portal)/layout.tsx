@@ -1,5 +1,6 @@
 import DashboardErrorBoundary from "@/components/DashboardErrorBoundary"
 import { PortalTabs } from "@/components/portal/PortalTabs"
+import { clientHasNotices } from "@/lib/services/tax-notice.service"
 import { statementsEnabled } from "@/lib/services/client-statement.service"
 import { prisma } from "@/lib/prisma"
 import { PortalTopBar } from "@/components/portal/PortalTopBar"
@@ -27,6 +28,7 @@ export default async function PortalLayout({ children }: { children: React.React
     const frame = preview ? await portalCompanyFrame(preview.companyId) : await portalFrame(viewer)
     const pendingSetup = !!viewer?.clientMfaRequired && !viewer.mfaEnabled
     const showTabs = preview || (!pendingSetup && (frame && viewer?.companyId && await statementsEnabled(prisma, viewer.companyId)))
+    const fromAuthority = !!showTabs && !!portalViewer && await clientHasNotices(portalViewer)
 
     return (
         <>
@@ -40,7 +42,7 @@ export default async function PortalLayout({ children }: { children: React.React
                     <PortalTopBar notificationAccountId={preview ? `preview:${preview.clientId}:${preview.previewUntil}` : showTabs ? viewer.id : undefined}
                         preview={!!preview} pendingSetup={pendingSetup} company={frame.company} person={{ name: viewer.name ?? '', client: preview?.clientName ?? viewer.clientName ?? '', clientAr: preview ? preview.clientNameAr : viewer.clientNameAr }} />
                 )}
-                {showTabs && <PortalTabs />}
+                {showTabs && <PortalTabs fromAuthority={fromAuthority} />}
                 <DashboardErrorBoundary standalone>
                     <main id="main-content" className="ui-portal-page">
                         {preview && <ClientPortalPreviewNote key={preview.previewId} previewId={preview.previewId} clientId={preview.clientId} clientName={preview.clientName} clientNameAr={preview.clientNameAr} until={preview.previewUntil} />}
