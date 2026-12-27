@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vites
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { readClientSent, type ClientSent } from "@/lib/tax-server/received"
 
 /**
  * What the office's tax server sends (TAX_SERVER_BUILD_PLAN.md, Tasks 6 and
@@ -250,6 +251,21 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
                 expect(await told("TAX_PASSWORD"), why).toEqual([])
                 expect(await since(), why).toBeNull()
             }
+        })
+    })
+
+    describe("a server revoked while its request is being saved", () => {
+        // Past the token's check, so its request is on its way when it's revoked.
+        const server = () => ({ id: serverId, companyId: "c1", timeZone: "Africa/Cairo" })
+        const sent = (body: unknown) => readClientSent(body) as ClientSent
+
+        it("keeps nothing of it, and raises nothing that no one could clear", async () => {
+            await S.revoke(serverId, "s1")
+            await expect(receive.receiveClient(server(), sent(one({}, { ok: false, error: "PASSWORD_REFUSED" })), new Date(), "http://localhost")).rejects.toThrow("TAX_SERVER_REVOKED")
+            await expect(receive.receiveClient(server(), sent(one()), new Date(), "http://localhost")).rejects.toThrow("TAX_SERVER_REVOKED")
+            await expect(receive.finishRun(server(), { runId: "r1", failed: [{ taxNumber: "100200300", key: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] }, new Date())).rejects.toThrow("TAX_SERVER_REVOKED")
+            expect(await claims()).toEqual([])
+            expect(await told("TAX_PASSWORD")).toEqual([])
         })
     })
 
