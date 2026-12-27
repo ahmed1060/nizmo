@@ -7911,3 +7911,7 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   Admin's red alerts about a deleted company's tax server or client would have
   stayed for good. The daily check now clears them, and those of a banned
   company, as it does for fingerprint terminals.
+- **2026-12-27:** Codex's third review of §7.79's PR 2 (#624): a server that
+  called at the very moment the daily check was telling of its silence kept
+  its red alert until its next call. Its call now looks again once it's saved.
+  Pairing it again ends the alert too, instead of waiting for its first run.
