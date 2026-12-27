@@ -7961,6 +7961,9 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   by itself keeps its newest lines (claims are never cut: they're named and
   the old figures stay); a bell the portal sends in parts is read to its end,
   or isn't read; a password is kept exactly, spaces at its ends included.
+- **2026-12-27:** §7.79, PR 3, Codex's second round: a run whose clients failed
+  in their thousands names them 500 at a time, and the run ends with the last;
+  the body limit has a file of its own, so the agent builds without the database.
 - **2026-12-27:** §7.79's PR 4 (#626) brought up to date with main. Its three
   notifications say what they are on a phone's lock screen, with no client's
   name and no claim's number.

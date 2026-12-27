@@ -2,10 +2,9 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { PROGRAM_BODY_LIMIT } from "@/lib/program-api"
 import { SENT_MAX } from "@/lib/tax-server/received"
 import { NizmoApi, serverOf } from "../src/api"
-import { MOST_BYTES, MOST_ITEMS } from "../src/parts"
+import { MOST_ITEMS } from "../src/parts"
 import { PortalProblem, type ClientRead } from "../src/portal"
 import { newProgress, runOnce, type Reader } from "../src/run"
 import { daily, isDue, localDay, runDay } from "../src/schedule"
@@ -64,6 +63,13 @@ describe("a run", () => {
         expect(nizmo.runs[0].failed.map(client => [client.taxNumber, client.error])).toEqual([["101", "PASSWORD_REFUSED"], ["102", "OTHER_TAXPAYER"]])
         expect(said.lines.at(-1)).toBe("Run: 0 sent, 3 not finished")
         expect(nizmo.everything() + said.lines.join()).not.toMatch(/pw-10|u10/)
+    })
+
+    it("names more clients than one request takes in several, the run ending with the last", async () => {
+        const many = Array.from({ length: 1_201 }, (_, n) => ({ taxNumber: String(5_000 + n), name: "x", error: "NO_ANSWER" as const }))
+        await new NizmoApi(nizmo.url, nizmo.state.token, [1, 1]).end("r1", many)
+        expect(nizmo.runs.map(part => [part.runId, part.more, part.failed.length])).toEqual([["r1", true, 500], ["r1", true, 500], ["r1", undefined, 201]])
+        expect(nizmo.runs.flatMap(part => part.failed.map(client => client.taxNumber))).toEqual(many.map(client => client.taxNumber))
     })
 
     it("doesn't try a refused password again until it's changed, and says so each run", async () => {
@@ -158,8 +164,7 @@ describe("a run", () => {
             expect(said.lines.join()).toContain("2001 claims")
         })
 
-        it("by the same limits as Nizmo's own", () => {
-            expect(MOST_BYTES).toBe(PROGRAM_BODY_LIMIT)
+        it("takes no more of one list than Nizmo does", () => {
             expect(MOST_ITEMS).toBe(SENT_MAX)
         })
     })

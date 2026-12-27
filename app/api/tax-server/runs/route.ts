@@ -7,7 +7,8 @@ import { finishRun } from "@/lib/services/tax-server-receive.service"
 /**
  * The end of a run of the office's tax server (TAX_SERVER_BUILD_PLAN.md, Task
  * 7). Body: `{ runId, failed: [{ taxNumber, name, error }] }`. A run is every
- * client on the server: each was sent, or is in `failed`.
+ * client on the server: each was sent, or is in `failed`. Too many for one
+ * request come in several, each but the last with `more: true`.
  */
 export const maxDuration = 60
 

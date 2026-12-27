@@ -348,6 +348,21 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         const refuse = (runId: string) => post("runs", { runId, failed: [{ taxNumber: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] })
         const since = async () => (await tax.taxPositionOf(admin, "k1", { page: 1, limit: 5, skip: 0 })).passwordRefusedAt
 
+        it("stands through a run whose failures come in several requests, the run ending with the last", async () => {
+            await db.query(`UPDATE "Client" SET "taxNumber" = '555', "taxNumberKey" = '555' WHERE id = 'k2'`)
+            const first = { taxNumber: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }, second = { taxNumber: "555", name: "Nile", error: "PASSWORD_REFUSED" }
+            await post("runs", { runId: "r1", failed: [first, second] })
+            const ids = async () => (await db.query(`SELECT id FROM "Notification" WHERE type = 'TAX_PASSWORD' AND NOT read ORDER BY 1`)).rows.map(r => r.id)
+            const was = await ids()
+            expect(was).toHaveLength(6)
+            expect((await post("runs", { runId: "r2", failed: [second], more: true })).status).toBe(200)
+            expect(await ids()).toEqual(was)
+            expect((await db.query(`SELECT "lastRunId" FROM "TaxServer"`)).rows).toEqual([{ lastRunId: "r1" }])
+            expect((await post("runs", { runId: "r2", failed: [first] })).body.data).toEqual({ unfinished: 2, notMatched: 0 })
+            expect(await ids()).toEqual(was)
+            expect((await db.query(`SELECT "lastRunId", "lastRunFailed" FROM "TaxServer"`)).rows).toEqual([{ lastRunId: "r2", lastRunFailed: 2 }])
+        })
+
         it("is told once, to the accountant and whoever sets the server up, until the portal takes it", async () => {
             await db.query(`UPDATE "Company" SET "taxServerSetupByCompany" = true; UPDATE "Client" SET "responsibleAccountantId" = 'e1' WHERE id = 'k1'`)
             await refuse("r1")

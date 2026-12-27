@@ -90,6 +90,7 @@ A section left out wasn't asked for and is left alone. Answers 200
 `{ data: { matched, sections: { claims: "saved" | "refused" | "kept", … } } }`.
 
 `POST /api/tax-server/runs`, at the end: `{ runId, companies, failed: [{ taxNumber, name, error }] }`.
+More than 500 failed go in several requests, each but the last with `more: true`.
 
 Errors carry a stable `code`, as `/api/agent/*` does.
 
