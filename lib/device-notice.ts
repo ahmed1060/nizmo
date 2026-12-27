@@ -97,6 +97,8 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_att_permission_requested: decide("push_request_waiting"),
     notice_att_mission_requested: decide("push_request_waiting"),
     notice_att_missing_reported: decide("push_request_waiting"),
+    notice_att_overtime_waiting: decide("push_overtime_waiting"),
+    notice_att_overtime_waiting_many: decide("push_overtime_waiting"),
     notice_acting_held: decide("push_acting_waiting"),
 
     // The answer to what they asked for.

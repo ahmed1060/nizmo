@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { addDays } from "@/lib/attendance/calendar"
 import { Prisma } from "@prisma/client"
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
+import { tellOvertimeWaits, type OvertimeWaiting } from "./attendance-deciders"
 import { attendanceReaches, attendanceMoney, rejectPendingOvertime, reconcileEntries, stampDays, monthKey, daysToSettle, waitingOf } from "./attendance-payroll"
 import { buildRegister, variance, nextIssueBatch, issueProgress, ISSUE_BATCH_SIZE, ATTENDANCE_SOURCE, type PersonMonth, type AdjustmentInput } from "@/lib/register"
 import { DEBT_RECOVERY_SOURCE, type RecoverableDebt } from "@/lib/debt-recovery"
@@ -716,14 +717,21 @@ export class PayrollRunService {
                     // The calendar months its period touches, each rebuilt; days
                     // another approval froze stay as they were paid.
                     const touched = [...new Set([period.from.slice(0, 7), period.to.slice(0, 7)])]
-                    for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today)
+                    // Overtime found waiting only now is told once it's known what this leaves waiting.
+                    const waits: OvertimeWaiting[] = []
+                    for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today, undefined, waits)
                     // Checked again on the month as just rebuilt, before anything of
                     // the approval is written (PR 276): a day whose stored row was
                     // out of date waits too. Refused, the recompute is kept, as any
                     // recompute's would be, and nothing else is written.
                     const still = await daysToSettle(tx, companyId, period, onRegister)
-                    if (still.count > 0) return { refusal: settleRefusal(waitingOf(still)) }
+                    if (still.count > 0) {
+                        await tellOvertimeWaits(tx, companyId, waits)
+                        return { refusal: settleRefusal(waitingOf(still)) }
+                    }
                     overtimeRejected = await rejectPendingOvertime(tx, companyId, period, approverId)
+                    // The period's is refused with it; the days beside it, another month's, still wait.
+                    await tellOvertimeWaits(tx, companyId, waits.filter(d => d.date < period.from || d.date > period.to))
                     if (overtimeRejected > 0) for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today)
                 }
                 // The salary advances being paid back, held before the month is

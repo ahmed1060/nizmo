@@ -15,6 +15,7 @@ import { lockMonths, lockedMonths } from "./attendance-lock"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { NotificationService } from "./notification.service"
+import { overtimeStartsWaiting, tellOvertimeWaits, type OvertimeWaiting } from "./attendance-deciders"
 import { ATTENDANCE_PAGE } from "@/lib/attendance-notice-target"
 import type { NoticeKey } from "@/lib/notice"
 import { nameInArabic } from "@/lib/names"
@@ -534,18 +535,24 @@ export class AttendanceEngineService {
         return days.filter(day => day.date >= from && day.date <= to)
     }
 
-    static async recomputeMonthIn(tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string, userIds?: readonly string[]): Promise<RecomputeResult> {
+    /**
+     * Overtime that starts waiting for a decision, as found here, is told to
+     * whoever decides it (§6.4), or left in `held` for a caller about to
+     * settle it itself, which then tells what still waits.
+     */
+    static async recomputeMonthIn(tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string, userIds?: readonly string[], held?: OvertimeWaiting[]): Promise<RecomputeResult> {
         const result: RecomputeResult = { month, locked: false, derived: 0, written: 0, removed: 0 }
         {
             const derived = await deriveMonth(tx, companyId, month, tz, today, userIds)
             const scope = userIds ? { userId: { in: [...userIds] } } : {}
             const existing = await tx.attendanceDay.findMany({
                 where: { companyId, ...scope, date: { gte: wallClock(`${month}-01T00:00:00`), lte: wallClock(`${monthEnd(month)}T00:00:00`) } },
-                select: { id: true, userId: true, date: true, status: true, inputsHash: true, lockedByPayrollRunId: true, lockedBySettlementId: true },
+                select: { id: true, userId: true, date: true, status: true, overtimeStatus: true, inputsHash: true, lockedByPayrollRunId: true, lockedBySettlementId: true },
             })
             const stored = new Map(existing.map(e => [`${e.userId}:${toDateString(e.date)}`, e]))
             const keep = new Set<string>()
             const recent = addDays(today, -NOTIFY_RECENT_DAYS)
+            const waiting: OvertimeWaiting[] = []
             for (const d of derived.days) {
                 const key = `${d.userId}:${d.date}`
                 keep.add(key)
@@ -553,12 +560,14 @@ export class AttendanceEngineService {
                 const was = stored.get(key)
                 // Frozen by a payroll, or by the final settlement that counted it (Codex review on PR 430).
                 if (was?.lockedByPayrollRunId || was?.lockedBySettlementId || was?.inputsHash === d.inputsHash) continue
-                await tx.attendanceDay.upsert({
+                const saved = await tx.attendanceDay.upsert({
                     where: { companyId_userId_date: { companyId, userId: d.userId, date: wallClock(`${d.date}T00:00:00`) } },
                     create: { companyId, userId: d.userId, date: wallClock(`${d.date}T00:00:00`), ...d.row, inputsHash: d.inputsHash },
                     update: { ...d.row, inputsHash: d.inputsHash, derivedAt: new Date() },
+                    select: { id: true },
                 })
                 result.written += 1
+                if (overtimeStartsWaiting(was?.overtimeStatus, d.row.overtimeStatus, d.date, today)) waiting.push({ id: saved.id, userId: d.userId, date: d.date })
                 // A recent day that has just become absent, incomplete or a departure to confirm is
                 // told to the person, once: a rebuild that finds it so already says nothing (§13.4).
                 // Never a mission day, of any kind (§6.10, decision 17, PR 281).
@@ -576,6 +585,8 @@ export class AttendanceEngineService {
             // Days no longer derived — before the first punch, outside employment — go.
             const stale = existing.filter(e => !keep.has(`${e.userId}:${toDateString(e.date)}`) && !e.lockedByPayrollRunId && !e.lockedBySettlementId).map(e => e.id)
             if (stale.length > 0) result.removed = (await tx.attendanceDay.deleteMany({ where: { id: { in: stale } } })).count
+            if (held) held.push(...waiting)
+            else await tellOvertimeWaits(tx, companyId, waiting)
             return result
         }
     }

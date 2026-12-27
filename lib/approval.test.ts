@@ -188,6 +188,10 @@ describe("approving is its own act", () => {
         expect(recheck).toBeGreaterThan(recompute)
         expect(reject).toBeGreaterThan(recheck)
         expect(approve.slice(recheck, reject)).toContain("return { refusal: settleRefusal(")
+        // Overtime the recompute finds waiting isn't told before it's known which of it still waits (§7.80).
+        expect(approve.slice(recompute, recheck)).toContain("undefined, waits)")
+        expect(approve.slice(recheck, reject)).toContain("tellOvertimeWaits(tx, companyId, waits)")
+        expect(approve.slice(reject)).toContain("waits.filter(d => d.date < period.from || d.date > period.to)")
         // Before the transaction, from the days as stored, for the people on the register.
         expect(approve.slice(0, approve.indexOf("prisma.$transaction"))).toContain("daysToSettle: settle")
     })

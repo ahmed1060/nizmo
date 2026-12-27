@@ -33,7 +33,7 @@ describe("a link to the tasks a dashboard number counts", () => {
 
     it("is every task link on the dashboard", () => {
         expect(dashboard).toContain("href: tasksListHref({ status, teamOnly, mine: mine ? viewer : null })")
-        expect(dashboard).toContain("href: tasksListHref({ teamOnly: false, mine: viewer })")
+        expect(dashboard).toContain("href: tasksListHref({ status, teamOnly: false, mine: viewer })")
         // What waits for a decision and what's overdue, counted for more than the dashboard.
         const decisions = readFileSync("lib/services/decisions.service.ts", "utf8")
         expect(decisions).toContain('href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly })')

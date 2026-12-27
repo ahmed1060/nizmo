@@ -16,6 +16,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
         ar: "أصبح رابطا المهام والالتزامات بجوار «عملي هذا الأسبوع» في لوحة التحكم يفتحان المستحق خلال ٧ أيام كما يظهر في القسم، بدلًا من القائمة كلها. وأُضيف «مستحقة خلال ٧ أيام» إلى تصفية الحالة في القائمتين.",
     },
     {
+        on: "2026-12-28",
+        en: "Whoever approves overtime now gets a notification when a day's overtime is waiting for a decision. Several days found together come as one notification, which opens the list on the Requests page.",
+        ar: "يصل الآن إشعار إلى من يعتمد العمل الإضافي عندما يكون عمل إضافي ليوم ما بانتظار القرار. وإذا وُجدت عدة أيام معًا، يصل بها إشعار واحد يفتح القائمة في صفحة الطلبات.",
+    },
+    {
         on: "2026-12-27",
         en: "Nizmo's program on the office's server now reads the tax portal at 8 in the morning, or once the server is on. If another program there uses the portal, each waits until the other is done. What it reads arrives all together at the end, and after a restart or a power cut it goes on from where it stopped.",
         ar: "أصبح برنامج Nizmo على خادم المكتب يقرأ بوابة الضرائب الساعة ٨ ص، أو عند فتح الخادم. وإن كان برنامج آخر هناك يستخدم البوابة، ينتظر كل منهما انتهاء الآخر. ويصل ما قرأه كله معًا في النهاية، وبعد إعادة التشغيل أو انقطاع الكهرباء يكمل من حيث توقف.",

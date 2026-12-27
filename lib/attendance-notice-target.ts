@@ -13,7 +13,8 @@
  * A new phone waiting opens it on the Requests page, where it's decided
  * (part 4d); its notice names the page itself. One sent before named the
  * Attendance page's tab that only points there now, so it opens the
- * Requests page's phones instead.
+ * Requests page's phones instead. Overtime waiting names its page too, one
+ * day or several (LATER_CHANGES_PLAN.md §7.80).
  */
 export const ATTENDANCE_PAGE = "/dashboard/attendance"
 
