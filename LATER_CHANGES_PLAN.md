@@ -7907,3 +7907,7 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   stands where the next request leaves that section out. And a client archived,
   or given another number, while a run's end is being saved isn't left with an
   alert that no one can clear.
+- **2026-12-27:** Codex's second review of §7.79's PR 2 (#624): the Super
+  Admin's red alerts about a deleted company's tax server or client would have
+  stayed for good. The daily check now clears them, and those of a banned
+  company, as it does for fingerprint terminals.
