@@ -184,22 +184,22 @@ describe("a run", () => {
     })
 })
 
-describe("every day at 7:00", () => {
+describe("every day at 14:00", () => {
     const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute)
-    it("is due from 7:00 until it's run that day", () => {
-        expect(isDue(at(24, 6, 59), "2026-12-23")).toBe(false)
-        expect(isDue(at(24, 7), "2026-12-23")).toBe(true)
-        // Off at 7:00, on at 15:00.
+    it("is due from 14:00 until it's run that day", () => {
+        expect(isDue(at(24, 13, 59), "2026-12-23")).toBe(false)
+        expect(isDue(at(24, 14), "2026-12-23")).toBe(true)
+        // Off at 14:00, on at 15:00.
         expect(isDue(at(24, 15), "2026-12-23")).toBe(true)
         expect(isDue(at(24, 15), "2026-12-24")).toBe(false)
-        expect(isDue(at(24, 9), null)).toBe(true)
-        // By hand before 7:00: the morning's run still comes.
-        expect(runDay(at(24, 5))).toBeNull()
+        expect(isDue(at(24, 16), null)).toBe(true)
+        // By hand before 14:00: the day's run still comes.
+        expect(runDay(at(24, 9))).toBeNull()
     })
 
     /** Three days of the service, minute by minute, on a clock of its own. */
-    async function live(from: Date, minutes: number, outcomes: ("done" | "later" | "stopped" | "empty")[] = []) {
-        let clock = +from, last: string | null = null
+    async function live(from: Date, minutes: number, outcomes: ("done" | "later" | "stopped" | "empty")[] = [], last: string | null = null) {
+        let clock = +from
         const stop = new AbortController(), runs: string[] = [], said = log()
         await daily({
             now: () => new Date(clock), lastRunDay: () => last, signal: stop.signal, log: said,
@@ -215,18 +215,26 @@ describe("every day at 7:00", () => {
         return { runs, said: said.lines }
     }
     it("runs once each day, and once on where it was off", async () => {
-        expect((await live(at(24, 15, 20), 2 * 1440)).runs).toEqual(["24 15:20", "25 7:00", "26 7:00"])
+        expect((await live(at(24, 15, 20), 2 * 1440)).runs).toEqual(["24 15:20", "25 14:00", "26 14:00"])
+    })
+    it("waits for 14:00 where the computer comes on at 9:00, on time or after days off", async () => {
+        // The office's other program starts by itself as soon as the computer is on.
+        expect((await live(at(24, 9), 600)).runs).toEqual(["24 14:00"])
+        expect((await live(at(24, 9), 600, [], "2026-12-23")).runs).toEqual(["24 14:00"])
+        expect((await live(at(24, 9), 600, [], "2026-12-20")).runs).toEqual(["24 14:00"])
+        // Before then, nothing at all: not a run that finds nothing to do.
+        expect((await live(at(24, 9), 299)).runs).toEqual([])
     })
     it("goes on half an hour after a run the connection stopped, five times at most", async () => {
-        expect((await live(at(24, 6), 1440, ["later"])).runs).toEqual(["24 7:00", "24 7:30 again"])
+        expect((await live(at(24, 6), 1440, ["later"])).runs).toEqual(["24 14:00", "24 14:30 again"])
         expect((await live(at(24, 6), 1440, Array(5).fill("later"))).runs).toHaveLength(5)
     })
     it("waits for the next day where somebody has to do something first", async () => {
-        expect((await live(at(24, 6), 2 * 1440, ["stopped"])).runs).toEqual(["24 7:00", "25 7:00"])
+        expect((await live(at(24, 6), 2 * 1440, ["stopped"])).runs).toEqual(["24 14:00", "25 14:00"])
     })
     it("starts as soon as there are clients, and says once that there are none", async () => {
-        const { runs, said } = await live(at(24, 7), 5, ["empty", "empty"])
-        expect(runs).toEqual(["24 7:00", "24 7:01", "24 7:02"])
+        const { runs, said } = await live(at(24, 14), 5, ["empty", "empty"])
+        expect(runs).toEqual(["24 14:00", "24 14:01", "24 14:02"])
         expect(said).toHaveLength(1)
     })
 })

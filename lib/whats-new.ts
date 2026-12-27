@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-27",
+        en: "The program on the office's server now reads the tax portal at 2 in the afternoon, instead of 7 in the morning. If the server is off then, it reads it once it's on.",
+        ar: "أصبح برنامج خادم المكتب يقرأ بوابة الضرائب كل يوم الساعة ٢ م بدلًا من ٧ ص. وإن كان الخادم مغلقًا وقتها، يقرؤها عند فتحه.",
+    },
+    {
+        on: "2026-12-27",
         en: "Clients can now see what comes from the Tax Authority. Their portal has a new tab with the official letters, alerts and notifications shown to them, and they get a notification for new ones. On a client's page, Show to client and Hide from client decide it for any line. For a copy of a letter, the client contacts the accountant.",
         ar: "يمكن للعملاء الآن متابعة ما يصل من مصلحة الضرائب. في بوابتهم تبويب جديد يعرض الخطابات الرسمية والتنبيهات والإشعارات الظاهرة لهم، ويصلهم إشعار بالجديد منها. وفي صفحة العميل، يحدّد «إظهار للعميل» و«إخفاء عن العميل» ما يظهر من أي سطر. وللحصول على نسخة من خطاب، يتواصل العميل مع المحاسب.",
     },

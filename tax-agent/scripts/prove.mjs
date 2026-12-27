@@ -17,10 +17,10 @@ const folder = resolve(process.argv[2])
 const site = join(here, "..", "..")
 const standIns = join(here, "..", "dist", "stand-ins.mjs")
 await build({
-    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"; export { SERVICE_SID } from "../src/protect"`, resolveDir: join(here, "..", "test"), loader: "ts" },
+    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"; export { SERVICE_SID } from "../src/protect"; export { RUN_HOUR } from "../src/schedule"`, resolveDir: join(here, "..", "test"), loader: "ts" },
     bundle: true, platform: "node", format: "esm", outfile: standIns, alias: { "@": site }, logLevel: "error",
 })
-const { fakePortal, fakeNizmo, DELTA, SERVICE_SID } = await import(pathToFileURL(standIns).href)
+const { fakePortal, fakeNizmo, DELTA, SERVICE_SID, RUN_HOUR } = await import(pathToFileURL(standIns).href)
 const ExcelJS = createRequire(join(site, "package.json"))("exceljs")
 
 const portal = await fakePortal([DELTA])
@@ -67,7 +67,7 @@ try {
 
     // The service: due now, as the day's run hasn't been.
     writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, "utf8")), lastRunDay: null }))
-    if (new Date().getHours() < 7) throw new Error("Set this computer's time zone to one where it's past 7:00 first.")
+    if (new Date().getHours() < RUN_HOUR) throw new Error(`Set this computer's time zone to one where it's past ${RUN_HOUR}:00 first.`)
     writeFileSync(xml, original.replace("<startmode>", `<env name="NIZMO_TAX_PORTAL_TEST" value="${env.NIZMO_TAX_PORTAL_TEST.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"/>\n  <startmode>`))
     execFileSync(service, ["install"], { stdio: "inherit" })
     installed = true

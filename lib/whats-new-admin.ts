@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [636],
+        en: "The tax agent's daily run is at 2 pm, so it stays clear of another program on the same server that signs in to the same accounts in the morning, or as soon as the server is on. This is version 0.1.1 of the agent: a server needs its new package, from GitHub, under Actions, Tax agent. No migration and no new permission.",
+        ar: "أصبح التشغيل اليومي لبرنامج الضرائب الساعة ٢ م، ليبتعد عن برنامج آخر على الخادم نفسه يدخل إلى الحسابات نفسها صباحًا أو عند فتح الخادم. هذا هو الإصدار ٠٫١٫١ من البرنامج، ويحتاج الخادم إلى حزمته الجديدة من GitHub، من Actions ثم Tax agent. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [627],
         en: "Company settings have a Notifications tab, where the package has the client portal. For official letters, alerts and bell notifications each, it's Automatic, as every company starts, or When staff show it. The company's owner changes it, or its Admins while it has no owner; you always can. The first list that arrives for a client is never shown by itself. No new permission: Show and Hide ask for the one to update tax positions. One migration, which only adds three columns.",
         ar: "في إعدادات الشركة تبويب «التنبيهات»، عندما تشمل الباقة بوابة العملاء. لكل من الخطابات الرسمية والتنبيهات وإشعارات الجرس اختيار: تلقائيًا، وهو ما تبدأ به كل شركة، أو عندما يُظهرها الموظف. يغيّره مالك الشركة، أو المسؤولون فيها إن لم يكن لها مالك، ويمكنك تغييره دائمًا. وأول قائمة تصل للعميل لا تظهر له تلقائيًا أبدًا. لا توجد صلاحية جديدة: الإظهار والإخفاء لمن يمكنه تحديث المواقف الضريبية. تحديث واحد لقاعدة البيانات يضيف ثلاثة أعمدة فقط.",
