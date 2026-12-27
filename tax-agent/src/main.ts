@@ -11,16 +11,18 @@ import { taxNumberKey } from "../../lib/tax-number"
 import { ApiError, NizmoApi, serverOf } from "./api"
 import { readClients } from "./clients"
 import { openEdge, packaged } from "./edge"
+import { otherProgram, SETTLE_MS, untilFree, type Other } from "./other"
 import { Portal, PORTAL, PortalProblem, type Addresses } from "./portal"
 import { privateFolders, windowsProtector, type Protector } from "./protect"
 import { newProgress, runOnce, type Outcome, type Progress, type Reader } from "./run"
-import { daily, RUN_HOUR, runDay } from "./schedule"
+import { daily, runDay, sleep } from "./schedule"
+import { cairoDay } from "./sections"
 import { loadState, saveState } from "./state"
 import { Vault } from "./vault"
 import { TAX_AGENT_VERSION } from "./version"
 
 /**
- * nizmo-tax-agent: Nizmo's program on the office's server. Every day at 14:00
+ * nizmo-tax-agent: Nizmo's program on the office's server. Every day at 7:00
  * it reads each client's tax position on the tax portal and sends it to
  * Nizmo (TAX_SERVER_PLAN.md). Its files are beside the program, or in
  * NIZMO_TAX_AGENT_HOME, closed to all but administrators and the service:
@@ -47,7 +49,9 @@ export const HELP = `Nizmo tax agent ${TAX_AGENT_VERSION}
   nizmo-tax-agent.exe check
       Reads every client and sends it to Nizmo, now. Stop the service first.
   nizmo-tax-agent.exe run
-      Does that every day at 14:00. This is what the Windows service runs.
+      Does that every day at 7:00. This is what the Windows service runs.
+
+  check and run wait while SadekSapExtractor is running on this computer.
 `
 /** Every command there is, for the setup steps to be checked against. */
 export const COMMANDS = ["enrol", "clients import", "clients set", "clients remove", "clients list", "probe", "check", "run", "version", "help"] as const
@@ -63,6 +67,11 @@ export type Deps = {
     echo: boolean
     portal: { timeoutMs?: number; waitMs?: number }
     apiWaits?: number[]
+    other: Other
+    wait: (ms: number, signal: AbortSignal) => Promise<void>
+    /** Reads the clients in place of Microsoft Edge. */
+    reader?: Reader
+    stop: AbortController
 }
 
 function ask(prompt: string): Promise<string> {
@@ -108,7 +117,8 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 export async function main(argv: string[], replaced: Partial<Deps> = {}): Promise<number> {
     const deps: Deps = {
         protector: windowsProtector, browser: openEdge, secret: readSecret, ask, now: () => new Date(),
-        out: text => { process.stdout.write(`${text}\n`) }, echo: true, portal: {}, ...replaced,
+        out: text => { process.stdout.write(`${text}\n`) }, echo: true, portal: {},
+        other: otherProgram(), wait: sleep, stop: new AbortController(), ...replaced,
     }
     const [command, ...args] = argv
     if (!command || command === "help" || command === "--help") { deps.out(HELP); return 0 }
@@ -243,8 +253,8 @@ async function sending(command: string, vault: Vault, path: string, deps: Deps, 
     const state = loadState(path)
     const { server, token } = state
     if (!server || !token) { log.error("This computer isn't paired with Nizmo yet: nizmo-tax-agent.exe enrol ADDRESS CODE"); return 2 }
-    const stop = new AbortController()
-    const reader = readerWith(deps, log)
+    const { stop, other, now, wait } = deps
+    const reader = deps.reader ?? readerWith(deps, log)
     const onStop = () => {
         log.info("Stopping.")
         stop.abort()
@@ -253,10 +263,16 @@ async function sending(command: string, vault: Vault, path: string, deps: Deps, 
     }
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, onStop)
     const api = new NizmoApi(server, token, deps.apiWaits)
-    let progress: Progress = newProgress(deps.now())
-    const run = async (): Promise<Outcome> => {
-        const day = runDay(deps.now())
-        const outcome = await runOnce({ vault, api, reader, log, progress, signal: stop.signal })
+    let progress: Progress = newProgress(now())
+    /** The portal is this program's: the office's own isn't reading it (§7.79). Its browser is closed while it waits. */
+    const free = (settle: number) => untilFree({ other, settle, signal: stop.signal, log, now, wait, onWait: () => reader.close() })
+    const clear = async () => { if (await free(0)) progress.day = cairoDay(now()) }
+    const run = async (first: boolean, settle: number): Promise<Outcome> => {
+        // The day it's due for, though the other program may keep it past midnight.
+        const day = runDay(now())
+        await free(settle)
+        if (first) progress = newProgress(now())
+        const outcome = await runOnce({ vault, api, reader, log, progress, signal: stop.signal, clear })
         if (outcome === "done" && day) {
             state.lastRunDay = day
             saveState(path, state)
@@ -264,18 +280,16 @@ async function sending(command: string, vault: Vault, path: string, deps: Deps, 
         return outcome
     }
     try {
+        if (other.folder()) log.info(`It waits whenever the program in ${other.folder()} is running.`)
         if (command === "check") {
-            const outcome = await run()
+            const outcome = await run(true, 0)
             if (outcome === "empty") log.error("There are no clients on this computer yet: nizmo-tax-agent.exe clients import FILE")
             return outcome === "done" ? 0 : 1
         }
-        log.info(`Tax agent ${TAX_AGENT_VERSION} started: every day at ${RUN_HOUR}:00, sending to ${server}.`)
+        log.info(`Tax agent ${TAX_AGENT_VERSION} started: every day at 7:00, sending to ${server}.`)
         await daily({
-            run: first => {
-                if (first) progress = newProgress(deps.now())
-                return run()
-            },
-            lastRunDay: () => state.lastRunDay, signal: stop.signal, log, now: deps.now,
+            run: first => run(first, first ? SETTLE_MS : 0),
+            lastRunDay: () => state.lastRunDay, signal: stop.signal, log, now, wait,
         })
         return 0
     } finally {

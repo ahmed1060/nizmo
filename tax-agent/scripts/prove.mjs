@@ -7,7 +7,7 @@
 //   node scripts/prove.mjs package
 import { build } from "esbuild"
 import { execFileSync, spawn } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -17,10 +17,10 @@ const folder = resolve(process.argv[2])
 const site = join(here, "..", "..")
 const standIns = join(here, "..", "dist", "stand-ins.mjs")
 await build({
-    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"; export { SERVICE_SID } from "../src/protect"; export { RUN_HOUR } from "../src/schedule"`, resolveDir: join(here, "..", "test"), loader: "ts" },
+    stdin: { contents: `export * from "./fake-portal"; export * from "./fake-nizmo"; export { SERVICE_SID } from "../src/protect"`, resolveDir: join(here, "..", "test"), loader: "ts" },
     bundle: true, platform: "node", format: "esm", outfile: standIns, alias: { "@": site }, logLevel: "error",
 })
-const { fakePortal, fakeNizmo, DELTA, SERVICE_SID, RUN_HOUR } = await import(pathToFileURL(standIns).href)
+const { fakePortal, fakeNizmo, DELTA, SERVICE_SID } = await import(pathToFileURL(standIns).href)
 const ExcelJS = createRequire(join(site, "package.json"))("exceljs")
 
 const portal = await fakePortal([DELTA])
@@ -48,6 +48,11 @@ const log = () => { try { return readFileSync(join(folder, "logs", "agent.log"),
 const state = join(folder, "data", "state.json"), clients = join(folder, "data", "clients.json")
 const original = readFileSync(xml, "utf8")
 let installed = false
+// The office's own program on the same server, stood in for: a Python that
+// says it's running, in its file, as that one does.
+const other = "C:\\SadekSapExtractor", otherFile = join(other, "data", "running.json")
+if (existsSync(other)) throw new Error(`${other} is on this computer already: run this on one without it.`)
+let python = null
 try {
     const book = new ExcelJS.Workbook()
     book.addWorksheet("Clients").addRow([DELTA.taxNumber, DELTA.username, DELTA.password])
@@ -67,15 +72,29 @@ try {
 
     // The service: due now, as the day's run hasn't been.
     writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, "utf8")), lastRunDay: null }))
-    if (new Date().getHours() < RUN_HOUR) throw new Error(`Set this computer's time zone to one where it's past ${RUN_HOUR}:00 first.`)
+    if (new Date().getHours() < 7) throw new Error("Set this computer's time zone to one where it's past 7:00 first.")
     writeFileSync(xml, original.replace("<startmode>", `<env name="NIZMO_TAX_PORTAL_TEST" value="${env.NIZMO_TAX_PORTAL_TEST.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"/>\n  <startmode>`))
     execFileSync(service, ["install"], { stdio: "inherit" })
     installed = true
+    mkdirSync(join(other, "data"), { recursive: true })
+    python = spawn("python", ["-c", `import json, os, time; open(${JSON.stringify(otherFile)}, "w").write(json.dumps({"pid": os.getpid()})); time.sleep(900)`], { stdio: "inherit" })
+    for (const until = Date.now() + 30_000; !existsSync(otherFile) && Date.now() < until;) await new Promise(go => setTimeout(go, 200))
     execFileSync(service, ["start"], { stdio: "inherit" })
     const account = ask("(Get-CimInstance Win32_Service -Filter \"Name='NizmoTaxAgent'\").StartName")
     ok("the service has an account of its own", account === "NT SERVICE\\NizmoTaxAgent", account)
-    for (const until = Date.now() + 120_000; nizmo.runs.length < 2 && Date.now() < until;) await new Promise(go => setTimeout(go, 500))
-    ok("the Windows service reads and sends it too", nizmo.runs.length === 2 && nizmo.sent.length === 2 && nizmo.runs[1].failed.length === 0, log())
+    const waits = "is running: the tax agent waits until it's done."
+    for (const until = Date.now() + 60_000; !log().includes(waits) && Date.now() < until;) await new Promise(go => setTimeout(go, 500))
+    ok("the service sees the office's other program running, and waits", log().includes(waits), log())
+    // Past its next look, a minute later.
+    await new Promise(go => setTimeout(go, 70_000))
+    ok("it's still waiting, and has sent nothing", nizmo.runs.length === 1 && nizmo.sent.length === 1, log())
+    // Stopped part way, as by a power cut: its file is left behind.
+    const ended = new Promise(done => python.once("exit", done))
+    python.kill()
+    await ended
+    ok("its file is left behind", existsSync(otherFile))
+    for (const until = Date.now() + 180_000; nizmo.runs.length < 2 && Date.now() < until;) await new Promise(go => setTimeout(go, 500))
+    ok("once it's gone, the Windows service reads and sends it too", nizmo.runs.length === 2 && nizmo.sent.length === 2 && nizmo.runs[1].failed.length === 0, log())
     ok("only they may open the log", allowed(join(folder, "logs", "agent.log")) === only, allowed(join(folder, "logs", "agent.log")))
     await new Promise(go => setTimeout(go, 1_000))
     ok("the day is kept, so it isn't run twice", JSON.parse(readFileSync(state, "utf8")).lastRunDay !== null)
@@ -93,6 +112,8 @@ try {
         try { execFileSync(service, ["stop"], { stdio: "ignore" }) } catch { /* stopped already */ }
         execFileSync(service, ["uninstall"], { stdio: "inherit" })
     }
+    python?.kill()
+    rmSync(other, { recursive: true, force: true })
     writeFileSync(xml, original)
     await Promise.all([portal.close(), nizmo.close()])
 }

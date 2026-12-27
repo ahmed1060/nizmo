@@ -20,8 +20,10 @@ export type Outcome = "done" | "empty" | "later" | "stopped"
 /** Reads clients in one browser, opened when it's first needed. */
 export type Reader = { read(login: Login): Promise<ClientRead>; close(): Promise<void> }
 
-export async function runOnce({ vault, api, reader, log, progress, signal }: {
+export async function runOnce({ vault, api, reader, log, progress, signal, clear }: {
     vault: Vault; api: NizmoApi; reader: Reader; log: Logger; progress: Progress; signal?: AbortSignal
+    /** Before each client: waits while the portal is another program's. */
+    clear?: () => Promise<void>
 }): Promise<Outcome> {
     const clients = vault.list()
     if (!clients.length) return "empty"
@@ -88,11 +90,14 @@ export async function runOnce({ vault, api, reader, log, progress, signal }: {
     try {
         const again: typeof clients = []
         for (const client of clients) {
+            if (progress.sent.has(client.taxNumber)) continue
+            await clear?.()
             if (signal?.aborted) return "later"
-            if (!progress.sent.has(client.taxNumber) && await one(client) === "again") again.push(client)
+            if (await one(client) === "again") again.push(client)
         }
         // The portal is often back by the time the others are done.
         for (const client of again) {
+            await clear?.()
             if (signal?.aborted) return "later"
             await one(client)
         }

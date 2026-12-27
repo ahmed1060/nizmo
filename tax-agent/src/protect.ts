@@ -10,7 +10,8 @@ import { join } from "node:path"
  */
 export type Protector = { seal(secret: Buffer): Buffer; open(sealed: Buffer): Buffer }
 
-const system = (...path: string[]) => join(process.env.SystemRoot ?? "C:\\Windows", "System32", ...path)
+/** A program of Windows' own, by its whole path. */
+export const system = (...path: string[]) => join(process.env.SystemRoot ?? "C:\\Windows", "System32", ...path)
 
 /** Runs a script, giving it the bytes through standard input: what's on a command line can be seen by others. */
 function powershell(script: string, bytes: Buffer) {

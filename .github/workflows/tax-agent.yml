@@ -95,9 +95,9 @@ jobs:
       - name: Prove it on this Windows
         shell: pwsh
         run: |
-          # The service runs once it's past 14:00: a time zone where it is, and not near midnight.
+          # The service runs once it's past 7:00: a time zone where it is, and not near midnight.
           $hour = (Get-Date).ToUniversalTime().Hour
-          $zone = if ($hour -lt 8) { "Line Islands Standard Time" } elseif ($hour -lt 16) { "SE Asia Standard Time" } else { "UTC-02" }
+          $zone = if ($hour -lt 12) { "Tokyo Standard Time" } elseif ($hour -lt 20) { "UTC" } else { "Hawaiian Standard Time" }
           Set-TimeZone -Id $zone
           Copy-Item -Recurse package "C:\Program Files\Nizmo Tax Agent"
           node scripts\prove.mjs "C:\Program Files\Nizmo Tax Agent"
