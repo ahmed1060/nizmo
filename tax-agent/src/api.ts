@@ -17,6 +17,8 @@ export class ApiError extends Error {
 export type Paired = { token: string; name: string; company: string }
 export type ClientReply = { matched: boolean; sections: Partial<Record<keyof ClientRead["sections"], "saved" | "refused" | "kept">> }
 export type Failed = { taxNumber: string; name: string; error: PortalError }
+/** As many failed clients as go in one request: few enough for Nizmo to save them in one go. */
+const MOST_FAILED = 500
 
 /**
  * Where Nizmo is, as it was typed. Only over HTTPS, as the token goes with
@@ -64,5 +66,10 @@ export class NizmoApi {
     enrol(code: string, about: { hostname: string; version: string }) { return this.once<Paired>("/api/tax-server/enrol", { code, ...about }) }
     /** A client, or the part of it in `sections`: Nizmo leaves the others as they were. */
     client(runId: string, readOn: string, read: Omit<ClientRead, "sections"> & { sections: Partial<ClientRead["sections"]> }) { return this.send<ClientReply>("/api/tax-server/clients", { runId, readOn, ...read }) }
-    end(runId: string, failed: Failed[]) { return this.send<{ unfinished: number; notMatched: number }>("/api/tax-server/runs", { runId, failed }) }
+    /** The run's end, once every client that failed is named: `more` says others follow, so the run isn't over yet. */
+    async end(runId: string, failed: Failed[]) {
+        let at = 0
+        for (; failed.length - at > MOST_FAILED; at += MOST_FAILED) await this.send("/api/tax-server/runs", { runId, failed: failed.slice(at, at + MOST_FAILED), more: true })
+        return this.send<{ unfinished: number; notMatched: number }>("/api/tax-server/runs", { runId, failed: failed.slice(at) })
+    }
 }

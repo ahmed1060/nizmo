@@ -3,6 +3,7 @@ import { knownRefusal } from "@/lib/api-errors"
 import { AuditLogService } from "@/lib/services/audit-log.service"
 import { SystemSettingsService } from "@/lib/services/system-settings.service"
 import { isNextInternalError } from "@/lib/next-internal-error"
+import { PROGRAM_BODY_LIMIT } from "@/lib/program-limits"
 
 /**
  * What every API called by a program, not a person, shares: the fingerprint
@@ -12,9 +13,6 @@ import { isNextInternalError } from "@/lib/next-internal-error"
  * Answers are JSON with a stable `code` beside the message, since the
  * reader is a program deciding whether to retry, re-enrol or give up.
  */
-
-/** The largest body a program may send: a batch of punches, or a client's claims, is a few hundred kilobytes. */
-export const PROGRAM_BODY_LIMIT = 2 * 1024 * 1024
 
 export const refuse = (status: number, code: string, error: string) => NextResponse.json({ success: false, code, error }, { status })
 

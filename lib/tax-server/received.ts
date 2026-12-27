@@ -33,7 +33,8 @@ const TEXT_MAX = 5_000
 export type SentSection = { ok: true; items: unknown[] } | { ok: false; error: PortalError }
 export type SentClient = { taxNumber: string; key: string; name: string }
 export type ClientSent = SentClient & { runId: string; readOn: string; sections: Partial<Record<TaxSection, SentSection>> }
-export type RunSent = { runId: string; failed: (SentClient & { error: PortalError })[] }
+/** `more`: others that failed are in the next request, and the run isn't over. */
+export type RunSent = { runId: string; failed: (SentClient & { error: PortalError })[]; more?: true }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value)
 const text = (value: unknown, max: number) => (typeof value === "string" ? seen(words(value).slice(0, max)).trim() : "")
@@ -68,7 +69,7 @@ export function readClientSent(body: unknown): ClientSent | { problem: "unreadab
     return { ...client, runId, readOn: body.readOn, sections }
 }
 
-/** A run's end: its clients that failed whole. */
+/** A run's end: its clients that failed whole, or some of them. */
 export function readRunSent(body: unknown): RunSent | null {
     if (!isObject(body) || !Array.isArray(body.failed) || body.failed.length > SENT_MAX) return null
     const runId = text(body.runId, RUN_ID_MAX)
@@ -79,7 +80,7 @@ export function readRunSent(body: unknown): RunSent | null {
         if (!client) return null
         failed.push({ ...client, error: portalError((sent as Record<string, unknown>).error) })
     }
-    return { runId, failed }
+    return { runId, failed, ...(body.more === true ? { more: true } : {}) }
 }
 
 /**

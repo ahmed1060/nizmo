@@ -1,3 +1,4 @@
+import { PROGRAM_BODY_LIMIT } from "../../lib/program-limits"
 import type { Sections } from "./sections"
 
 /**
@@ -6,11 +7,10 @@ import type { Sections } from "./sections"
  * every client is one request.
  */
 
-/** The most Nizmo takes in one request (lib/program-api.ts), and of one section (lib/tax-server/received.ts). */
-export const MOST_BYTES = 2 * 1024 * 1024
+/** The most Nizmo takes of one section (lib/tax-server/received.ts). */
 export const MOST_ITEMS = 2_000
 /** Left for what goes with the sections: the run, the day, and the client's number and name. */
-const ROOM = MOST_BYTES - 64 * 1024
+const ROOM = PROGRAM_BODY_LIMIT - 64 * 1024
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
 
