@@ -7995,3 +7995,8 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   what it is.
 - **2026-12-27:** §7.79, PR 5 (#627): the same for the client's own people. A
   run that shows them lines in several requests tells them in one notification.
+- **2026-12-27:** §7.79: the owner asked for the tax agent's hour to change, not
+  the hour of SadekSapExtractor, which runs on the same server. That one runs at
+  7:00, or as soon as its Windows user signs in after a late start. The agent's
+  is 14:00, so a server switched on at 9:00 doesn't start both together. The
+  hour is my choice, for the owner to confirm with the merge.
