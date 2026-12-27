@@ -1,4 +1,5 @@
 import { fileKind, shownFileName } from '@/lib/file-kind'
+import type { PdfStays } from '@/lib/pdf-stays'
 import type { TranslationKey } from '@/lib/translations'
 
 /**
@@ -128,18 +129,31 @@ async function drawnJpeg(picture: CanvasImageSource, width: number, height: numb
     return jpeg?.type === 'image/jpeg' ? { jpeg, ...size } : null
 }
 
+/** A PDF page's photo drawn again, for lib/smaller-pdf.ts. */
+async function drawnPage(page: Uint8Array, edge: number, quality: number) {
+    const { picture, width, height, done } = await opened(new Blob([page as BlobPart], { type: 'image/jpeg' }))
+    try {
+        const drawn = width && height ? await drawnJpeg(picture, width, height, edge, quality) : null
+        return drawn && { bytes: new Uint8Array(await drawn.jpeg.arrayBuffer()), width: drawn.width, height: drawn.height }
+    } finally {
+        done()
+    }
+}
+
 async function shrinkPdf(file: File): Promise<File> {
     const { smallerPdf } = await import('@/lib/smaller-pdf')
-    const smaller = await smallerPdf(new Uint8Array(await file.arrayBuffer()), async (page, edge, quality) => {
-        const { picture, width, height, done } = await opened(new Blob([page as BlobPart], { type: 'image/jpeg' }))
-        try {
-            const drawn = width && height ? await drawnJpeg(picture, width, height, edge, quality) : null
-            return drawn && { bytes: new Uint8Array(await drawn.jpeg.arrayBuffer()), width: drawn.width, height: drawn.height }
-        } finally {
-            done()
-        }
-    })
+    const smaller = await smallerPdf(new Uint8Array(await file.arrayBuffer()), drawnPage)
     return smaller ? new File([smaller as BlobPart], file.name, { type: 'application/pdf', lastModified: file.lastModified }) : file
+}
+
+/** Why `smallerFile` would leave a PDF as it is, or null where it would be made smaller. */
+export async function pdfStays(file: File): Promise<PdfStays | null> {
+    const { tryPdf } = await import('@/lib/smaller-pdf')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    return Promise.race([
+        tryPdf(bytes, drawnPage).then(tried => 'stays' in tried ? tried.stays : null, () => 'not_understood' as const),
+        new Promise<PdfStays>(resolve => setTimeout(() => resolve('slow'), PATIENCE_MS)),
+    ])
 }
 
 async function shrink(file: File, edge: number): Promise<File> {

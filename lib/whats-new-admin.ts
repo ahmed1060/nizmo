@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [634],
+        en: "Smaller stored files on System health can say why PDFs stay as they are. A second button looks at up to 100 stored PDFs over 300 KB, evenly from the largest to the smallest, in the browser, and gives the files and their size for each reason, such as text with few photos, photos small already, scans packed twice, or a signature. Each PDF counts once, under what most of it is. It changes no file, and what's made smaller stays as it was. No migration and no new permission.",
+        ar: "توضح بطاقة تصغير الملفات المخزّنة في صفحة صحة النظام أسباب بقاء ملفات PDF كما هي. يفحص زر ثانٍ في المتصفح ما لا يزيد على ١٠٠ ملف PDF مخزَّن يزيد حجم كل منها على ٣٠٠ كيلوبايت، موزعة من الأكبر إلى الأصغر، ويعرض عدد الملفات وحجمها لكل سبب، مثل النصوص مع صور قليلة، أو الصور الصغيرة بالفعل، أو الصفحات الممسوحة المضغوطة مرتين، أو التوقيع. ويُحسب كل ملف مرة واحدة تحت ما يشغل معظم حجمه. لا يغيّر الفحص أي ملف، ويظل ما يُصغَّر كما كان. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [633],
         en: "Permission hours, missions and missing punches now tell whoever may decide them: holders of attendance.approve_permissions, attendance.approve_missions or attendance.correct for the company, and the person's team leader holding it for the team. On a device each is one of the decisions waiting, and names nobody. The check-in app doesn't push them. Ones already waiting aren't told again. No migration, and no new permission.",
         ar: "أصبحت طلبات الإذن والمأموريات والبصمات الناقصة تنبّه من يحق له البت فيها: من لديه attendance.approve_permissions أو attendance.approve_missions أو attendance.correct على مستوى الشركة، وقائد فريق الموظف إذا كانت لديه على مستوى الفريق. وتظهر على الأجهزة ضمن ما ينتظر القرار دون ذكر أسماء، ولا يرسلها تطبيق الحضور. ولا يُرسل تنبيه عن الطلبات المنتظرة من قبل. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
