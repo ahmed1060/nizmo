@@ -1,4 +1,5 @@
-import { smallerFile } from '@/lib/smaller-file'
+import type { PdfStays } from '@/lib/pdf-stays'
+import { pdfStays, smallerFile } from '@/lib/smaller-file'
 import type { StoredSize } from '@/lib/stored-file-sizes'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 
@@ -14,11 +15,15 @@ export type Tried = StoredSize & {
     after: number | null
 }
 
-/** A stored file, and what it would be: the same file where it would stay as it is. */
-async function made({ path }: StoredSize): Promise<{ stored: File; smaller: File }> {
+async function opened({ path }: StoredSize): Promise<File> {
     const res = await fetchRetrying(`${ROUTE}/${path}`, { cache: 'no-store' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const stored = new File([await res.blob()], path.slice(path.lastIndexOf('/') + 1))
+    return new File([await res.blob()], path.slice(path.lastIndexOf('/') + 1))
+}
+
+/** A stored file, and what it would be: the same file where it would stay as it is. */
+async function made(file: StoredSize): Promise<{ stored: File; smaller: File }> {
+    const stored = await opened(file)
     return { stored, smaller: await smallerFile(stored) }
 }
 
@@ -69,4 +74,39 @@ export function addedUp(tried: readonly Tried[]) {
         photos: sum(smaller.filter(file => !isPdf(file))), pdfs: sum(smaller.filter(isPdf)),
         unread: tried.filter(file => file.after === null).length,
     }
+}
+
+/** How many PDFs are looked at to say why they stay: enough to see what's common, without downloading them all again. */
+export const PDFS_LOOKED_AT = 100
+
+/** Some of the stored PDFs, evenly from the largest to the smallest, as the list has them. */
+export function somePdfs(files: readonly StoredSize[], most: number = PDFS_LOOKED_AT): StoredSize[] {
+    const pdfs = files.filter(isPdf)
+    if (pdfs.length <= most) return pdfs
+    return Array.from({ length: most }, (_, i) => pdfs[Math.floor((i + 0.5) * pdfs.length / most)])
+}
+
+export type Looked = StoredSize & {
+    /** Why it would stay as it is; null where it would become smaller. */
+    stays: PdfStays | 'unread' | null
+}
+
+/** Why a stored PDF would stay as it is. Changes nothing. */
+export async function lookAtPdf(file: StoredSize): Promise<Looked> {
+    try {
+        const stored = await opened(file)
+        return { ...file, size: stored.size, stays: await pdfStays(stored) }
+    } catch {
+        return { ...file, stays: 'unread' }
+    }
+}
+
+/** Each reason, with its files and their size, the one that holds the most first. */
+export function reasonsOf(looked: readonly Looked[]) {
+    const by = new Map<Looked['stays'], { stays: Looked['stays']; files: number; bytes: number }>()
+    for (const { stays, size } of looked) {
+        const sum = by.get(stays) ?? { stays, files: 0, bytes: 0 }
+        by.set(stays, { stays, files: sum.files + 1, bytes: sum.bytes + size })
+    }
+    return [...by.values()].sort((a, b) => b.bytes - a.bytes)
 }
