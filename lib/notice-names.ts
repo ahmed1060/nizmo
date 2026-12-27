@@ -23,6 +23,12 @@ export function firstNameParam(person: Pick<PersonNames, "firstName" | "firstNam
     return person ? nameParam({ en: person.firstName, ar: person.firstNameAr }) : ""
 }
 
+/** A client, as its own name and Arabic one are kept. */
+export const clientParam = (client: { name: string; nameAr?: string | null }): NoticeParam => nameParam({ en: client.name, ar: client.nameAr })
+
+/** A company, for the Super Admin, who looks after many. */
+export const companyParam = clientParam
+
 /** Whoever is signed in, from their session, which keeps both (lib/names.ts sessionNames): its whole name where that's all it has. */
 export function sessionParam(user: Partial<PersonNames> & { name?: string | null }): NoticeParam {
     const { firstName, lastName, firstNameAr, lastNameAr } = user

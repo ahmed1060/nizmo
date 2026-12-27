@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client"
 import { calendarDateStr, calendarParts, DEFAULT_TIME_ZONE } from "@/lib/time"
 import { noticeRow } from "@/lib/notice-row"
 import type { NoticeText } from "@/lib/notice"
+import { companyParam } from "@/lib/notice-names"
 import { holdersOf } from "@/lib/permissions/holders"
 import { exposedTabs } from "@/lib/company-settings-access"
 import { hasBundle, resolveBundles, type PackageFacts } from "@/lib/features/bundles"
@@ -44,9 +45,9 @@ const linkFor = (who: "company" | "platform", companyId: string, subjectId: stri
 const aboutSubject = (subjectId: string) => ({ type: TERMINAL_ALERT, priority: "CRITICAL" as const, read: false, relatedId: { endsWith: `highlight=${subjectId}` } })
 
 const PACKAGE = { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true } } as const
-const COMPANY = { select: { id: true, name: true, timezone: true, adminSettingsEnabled: true, adminSettingsTabs: true, terminalsSetupByCompany: true, package: PACKAGE } } as const
+const COMPANY = { select: { id: true, name: true, nameAr: true, timezone: true, adminSettingsEnabled: true, adminSettingsTabs: true, terminalsSetupByCompany: true, package: PACKAGE } } as const
 
-type Company = { id: string; name: string; timezone: string | null; adminSettingsEnabled: boolean; adminSettingsTabs: string[]; terminalsSetupByCompany: boolean; package: PackageFacts }
+type Company = { id: string; name: string; nameAr: string | null; timezone: string | null; adminSettingsEnabled: boolean; adminSettingsTabs: string[]; terminalsSetupByCompany: boolean; package: PackageFacts }
 type Recipients = { who: "company" | "platform"; userIds: string[]; superAdminIds: string[] }
 
 /** Whether the company still holds the Terminals add-on: without it, its agents are refused and nothing is expected of them. */
@@ -163,7 +164,7 @@ export class TerminalAlerts {
             const toldUsers = new Set(told.map(n => n.userId))
             const toldAdmins = new Set(told.map(n => n.superAdminId))
             // The Super Admin looks after many companies: say which.
-            const row = noticeRow(to.who === "platform" ? { key: "notice_att_in_company", params: { company: company.name, notice: text } } : text)
+            const row = noticeRow(to.who === "platform" ? { key: "notice_att_in_company", params: { company: companyParam(company), notice: text } } : text)
             const base = { type: TERMINAL_ALERT, priority: "CRITICAL" as const, ...row, relatedId: linkFor(to.who, company.id, id) }
             const data: Prisma.NotificationCreateManyInput[] = [
                 ...to.userIds.filter(u => !toldUsers.has(u)).map(userId => ({ ...base, userId })),

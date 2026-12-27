@@ -1,6 +1,8 @@
 import { resolveSubscriptionState, type SubscriptionFacts } from "./state"
 import type { NoticeText } from "@/lib/notice"
 import { englishNotice } from "@/lib/notice-row"
+import { companyParam } from "@/lib/notice-names"
+import type { CompanyNames } from "@/lib/company-name"
 
 /**
  * Which lifecycle notices a company is due, given its state and what has
@@ -105,8 +107,8 @@ export function lifecycleEmailCopy(notice: LifecycleNotice, companyName: string)
 }
 
 /** The in-app wording for the operator, who needs the company named (lib/notice.ts). */
-export function lifecycleOperatorNotice(notice: LifecycleNotice, companyName: string): NoticeText {
-    const params = { company: companyName }
+export function lifecycleOperatorNotice(notice: LifecycleNotice, company: CompanyNames): NoticeText {
+    const params = { company: companyParam(company) }
     switch (notice) {
         case 'TRIAL_ENDING_24H': return { key: 'notice_trial_ending', params }
         case 'GRACE_ENDING_24H': return { key: 'notice_grace_ending', params }
@@ -117,5 +119,5 @@ export function lifecycleOperatorNotice(notice: LifecycleNotice, companyName: st
 
 /** Its English. */
 export function lifecycleOperatorMessage(notice: LifecycleNotice, companyName: string): string {
-    return englishNotice(lifecycleOperatorNotice(notice, companyName))
+    return englishNotice(lifecycleOperatorNotice(notice, { name: companyName }))
 }

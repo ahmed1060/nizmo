@@ -1,5 +1,6 @@
 import type { ClientFeeSchedule, Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { clientParam } from "@/lib/notice-names"
 import type { Actor } from "@/lib/permissions/can"
 import { calendarDateStr, offsetMsIn } from "@/lib/time"
 import { amountOf, purposeOf } from "@/lib/expenses"
@@ -325,7 +326,8 @@ export async function postDueClientFees(now = new Date()) {
  * A client archived stops its schedules for good, and whoever made each that
  * was still adding is told (§7.61). Called in the archive's own transaction.
  */
-export async function stopClientFees(tx: Tx, clientId: string, clientName: string) {
+export async function stopClientFees(tx: Tx, client: { id: string; name: string; nameAr: string | null }) {
+    const clientId = client.id
     const open = await tx.clientFeeSchedule.findMany({ where: { clientId, stoppedAt: null }, select: { id: true, companyId: true, createdById: true, approvedAt: true, rejectedAt: true, nextDueOn: true, purpose: true } })
     if (!open.length) return 0
     await tx.clientFeeSchedule.updateMany({ where: { id: { in: open.map(s => s.id) } }, data: { stoppedAt: new Date() } })
@@ -334,7 +336,7 @@ export async function stopClientFees(tx: Tx, clientId: string, clientName: strin
         const adding = !schedule.rejectedAt && schedule.nextDueOn
         if (adding && schedule.createdById) {
             await NotificationService.notify(schedule.createdById, "CLIENT_FEE_STOPPED", {
-                key: "notice_client_fee_stopped", params: { purpose: schedule.purpose, client: clientName },
+                key: "notice_client_fee_stopped", params: { purpose: schedule.purpose, client: clientParam(client) },
             }, schedule.id, tx)
         }
     }

@@ -235,7 +235,7 @@ export class ClientService {
                 const archived = await tx.client.update({ where: { id }, data: { archivedAt: locked[0].archivedAt ?? new Date() } })
                 await CashAdvanceService.movePart(tx, client.companyId, { taskId: null, clientId: id }, "CLIENT_ARCHIVED", mover)
                 const { stopClientFees } = await import("./client-fee.service")
-                await stopClientFees(tx, id, client.name)
+                await stopClientFees(tx, client)
                 await AuditLogService.log('ARCHIVE_VENDOR', 'VENDOR', id, {
                     tx,
                     userId: userRole !== 'SUPER_ADMIN' ? userId : null,

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "New notifications about a client's record that is expiring, or a recurring fee that stopped, name the client in your language: in Arabic on an Arabic page.",
+        ar: "أصبحت الإشعارات الجديدة عن سجل عميل يقترب انتهاؤه، أو أتعاب متكررة توقفت، تذكر اسم العميل بلغتك: بالعربية في الصفحة العربية.",
+    },
+    {
+        on: "2026-12-28",
         en: "New notifications name people in your language: on an Arabic page, whoever asked for a day off, sent an expense or handed in work shows by their Arabic name. Notifications already sent stay as they were.",
         ar: "أصبحت الإشعارات الجديدة تذكر الأشخاص بلغتك: في الصفحة العربية يظهر مَن طلب إجازة أو أرسل مصروفًا أو سلّم عملًا باسمه العربي. أما الإشعارات المرسلة من قبل فتبقى كما هي.",
     },
