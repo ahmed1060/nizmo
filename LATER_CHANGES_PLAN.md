@@ -7957,6 +7957,14 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   stands where the next request leaves that section out. And a client archived,
   or given another number, while a run's end is being saved isn't left with an
   alert that no one can clear.
+- **2026-12-27:** Codex's second review of §7.79's PR 2 (#624): the Super
+  Admin's red alerts about a deleted company's tax server or client would have
+  stayed for good. The daily check now clears them, and those of a banned
+  company, as it does for fingerprint terminals.
+- **2026-12-27:** Codex's third review of §7.79's PR 2 (#624): a server that
+  called at the very moment the daily check was telling of its silence kept
+  its red alert until its next call. Its call now looks again once it's saved.
+  Pairing it again ends the alert too, instead of waiting for its first run.
 - **2026-12-27:** §7.79's PR 3 (#625) brought up to date with main. The program
   now stops, and says to pair again, where its server is revoked in the middle
   of a run, rather than naming the client it was sending as not read.
