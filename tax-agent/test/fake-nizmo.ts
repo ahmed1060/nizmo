@@ -1,6 +1,6 @@
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
-import { PROGRAM_BODY_LIMIT } from "@/lib/program-api"
+import { PROGRAM_BODY_LIMIT } from "@/lib/program-limits"
 import { readClaims, readClientSent, readNotices, readRunSent, type ClientSent, type RunSent } from "@/lib/tax-server/received"
 
 /** A stand-in for Nizmo, which reads what it's sent with Nizmo's own code (lib/tax-server/received.ts). */

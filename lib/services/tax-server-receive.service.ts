@@ -197,7 +197,8 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
 /**
  * A run's end. A run is every client on the server: each was sent, or is in
  * `failed` for having failed whole. What an earlier run said of one that was
- * neither no longer stands, since the office took it off the server.
+ * neither no longer stands, since the office took it off the server. With
+ * more of `failed` still to come, these are noted and nothing is ended.
  */
 export async function finishRun(server: Server, run: RunSent, now: Date): Promise<{ unfinished: number; notMatched: number }> {
     const { companyId } = server
@@ -214,6 +215,7 @@ export async function finishRun(server: Server, run: RunSent, now: Date): Promis
         for (const failed of [...run.failed].sort((a, b) => (a.key < b.key ? -1 : 1))) {
             await noted(tx, companyId, failed, run.runId, [{ section: "ALL", code: failed.error }], [failed.error], inUse(failed.key), now)
         }
+        if (run.more) return { unfinished: 0, notMatched: 0 }
 
         const gone = { companyId, lastRunId: { not: run.runId } }
         const refused = await tx.taxServerClient.findMany({ where: { ...gone, passwordRefusedAt: { not: null } }, select: { taxNumberKey: true } })
