@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-28",
+        en: "Tasks and Obligations beside My work this week on the dashboard now open on what's due in the next 7 days, as the section shows, where they opened the whole list. The status filter of both lists has Due in the next 7 days too.",
+        ar: "أصبح رابطا المهام والالتزامات بجوار «عملي هذا الأسبوع» في لوحة التحكم يفتحان المستحق خلال ٧ أيام كما يظهر في القسم، بدلًا من القائمة كلها. وأُضيف «مستحقة خلال ٧ أيام» إلى تصفية الحالة في القائمتين.",
+    },
+    {
         on: "2026-12-27",
         en: "Nizmo's program on the office's server now reads the tax portal at 8 in the morning, or once the server is on. If another program there uses the portal, each waits until the other is done. What it reads arrives all together at the end, and after a restart or a power cut it goes on from where it stopped.",
         ar: "أصبح برنامج Nizmo على خادم المكتب يقرأ بوابة الضرائب الساعة ٨ ص، أو عند فتح الخادم. وإن كان برنامج آخر هناك يستخدم البوابة، ينتظر كل منهما انتهاء الآخر. ويصل ما قرأه كله معًا في النهاية، وبعد إعادة التشغيل أو انقطاع الكهرباء يكمل من حيث توقف.",

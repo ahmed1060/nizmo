@@ -928,7 +928,9 @@ These are built once, in the building-blocks PR, and every page uses them
   word "Overdue" beside its date. A task or an obligation is overdue past the
   date that counts while it's Pending or In progress, not once it's handed
   in. The status filter of both lists has Overdue («متأخرة») after All
-  statuses, and finds the same ones.
+  statuses, and finds the same ones, then Due in the next 7 days («مستحقة
+  خلال ٧ أيام»). Someone who sees only their own work has the search alone,
+  and the status filter only while a link put it on, to say so and be cleared.
 
 ### 5.5 The other blocks
 
@@ -1393,7 +1395,9 @@ These are built once, in the building-blocks PR, and every page uses them
     both kinds in the package, a link to each list. With nothing due, a line
     card says so. For someone who manages others, their three longest overdue
     come first, with how many more under the list, as the overdue above is
-    everyone's; with nothing of their own, it isn't there.
+    everyone's; with nothing of their own, it isn't there. Each link opens its
+    list on the same work, by the status filter: Due in the next 7 days, or
+    Overdue or due in the next 7 days where their overdue come first.
   - **Client records,** a line card with both numbers, of active clients:
     Expired, then Expiring soon, within 30 days as the badge is. It's there
     while either is above zero.
@@ -5455,3 +5459,4 @@ changed:
 - **2026-12-27:** System health has Smaller stored files (`LATER_CHANGES_PLAN.md` §7.77): a trial that changes nothing, with how many files it has tried and Stop, then what it would save, and the danger button that does it, asked for a word typed first.
 - **2026-12-27:** In the check-in app, a PDF opens on the phone and a download asks where to save it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2026-12-27:** Smaller stored files on System health also says why PDFs stay as they are (`LATER_CHANGES_PLAN.md` §7.77): a second button beside the trial's, and a line for each reason with its files and their size, the largest first.
+- **2026-12-28:** My work this week's links on Home open on what the section shows (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.74): Due in the next 7 days in the status filter of Tasks and Obligations, shown to someone who sees only their own while it's on.

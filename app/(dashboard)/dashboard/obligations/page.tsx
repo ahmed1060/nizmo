@@ -1,5 +1,6 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
 import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
+import { dueWeekObligations, isDueWeek } from "@/lib/due-week"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -8,7 +9,7 @@ import { prisma } from "@/lib/prisma"
 import ObligationsClient from "./ObligationsClient"
 import { assignedToReportsWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
-import { dayRangeIn, periodIn } from "@/lib/services/filter-zone"
+import { dayRangeIn, filterTimeZone, periodIn } from "@/lib/services/filter-zone"
 import { obligationsCompletedIn } from "@/lib/completed-work"
 import { redirect } from "next/navigation"
 import { askedPage, pageRedirect } from "@/lib/list-page"
@@ -93,6 +94,8 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     if (status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
     // By the same clock the rows are marked by.
     else if (status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
+    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
+    else if (isDueWeek(status)) and(whereClause, dueWeekObligations(status, new Date(now), await filterTimeZone(whereClause.companyId)))
     else if (status) {
         whereClause.status = status
     }

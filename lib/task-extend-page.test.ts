@@ -158,7 +158,9 @@ describe("Home's tasks", () => {
         const home = read("app/(dashboard)/dashboard/page.tsx")
         // Overdue: lib/services/overdue.service.ts, as the lists' filter finds it.
         expect(read("lib/services/overdue.service.ts")).toContain("and(tasks.where, overdueWork(now))")
-        expect(read("lib/services/my-week.service.ts")).toContain("...countingWithin(start, end),")
+        // Due this week: lib/due-week.ts, as the lists' filter finds it.
+        expect(read("lib/services/my-week.service.ts")).toContain("tasksDueInWeek(now, timeZone)")
+        expect(read("lib/due-week.ts")).toContain("...countingWithin(now, end) }")
         expect(read("lib/services/overdue.service.ts")).toContain("due: countingDeadline(r)")
         expect(home).toContain("end={<DueDate overdue>{day(item.due, {")
         expect(read("lib/services/my-week.service.ts")).toContain("due: countingDeadline(r)")

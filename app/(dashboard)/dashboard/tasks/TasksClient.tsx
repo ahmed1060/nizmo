@@ -2,6 +2,7 @@
 
 import { NOT_RATED_YET } from '@/lib/rating'
 import { countingDeadline, isOverdue, OVERDUE } from '@/lib/deadline-extension'
+import { DUE_WEEK, DUE_WEEK_OR_LATE } from '@/lib/due-week'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -123,7 +124,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
         const values = Object.fromEntries(extraFilters.map(f => [f.key, f.value]))
         go(pickExtra(extraFilters, values, key, value))
     }
-    const filtersOn = ownTasksOnly ? 0 : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
+    const filtersOn = ownTasksOnly ? (filters.status ? 1 : 0) : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
     // The tab stays: it's whose tasks, not a filter.
     const resetFilters = () => {
         clear()
@@ -224,6 +225,14 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     // Their own tasks or their team's, keeping the filters.
     const tabHref = (to: string) => `/dashboard/tasks?${withChanges(picked.toString(), { view: to })}`
 
+    // Someone who sees only their own has it only while a link on Home put it on (§7.74), to say so and be cleared.
+    const statusFilter = (
+        <Field label={t('status_label')} hideLabel>{p => (
+            <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
+                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: DUE_WEEK, label: t('list_due_week') }, ...(filters.status === DUE_WEEK_OR_LATE ? [{ value: DUE_WEEK_OR_LATE, label: t('list_due_week_or_late') }] : []), { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+        )}</Field>
+    )
+
     return (
         <Page>
             <PageHeader
@@ -249,17 +258,14 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
                 activeCount={filtersOn}
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
-                {!ownTasksOnly && (
+                {ownTasksOnly ? (filters.status ? statusFilter : null) : (
                     <>
                         {employeeOptions && (
                             <Field label={t('assignee_label')} hideLabel>{p => (
                                 <SearchSelect {...p} icon={UserIcon} value={filters.employeeId} onValueChange={v => go({ employeeId: v })} options={employeeOptions} />
                             )}</Field>
                         )}
-                        <Field label={t('status_label')} hideLabel>{p => (
-                            <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
-                        )}</Field>
+                        {statusFilter}
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
                         <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed })} />

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui"
 import { countOf } from "@/lib/plural"
 import { usedDayOffCredit } from "@/lib/day-off-credit"
+import { DUE_WEEK, DUE_WEEK_OR_LATE } from "@/lib/due-week"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { DayOffCreditDonut } from "@/components/DayOffCreditDonut"
 import { cookies, headers } from "next/headers"
@@ -298,10 +299,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         if (week.items.length === 0) return late ? null : <LineCard title={title} items={[{ key: 'none', content: t('home_my_week_none') }]} />
         const dayThere = (d: Date, opts: Intl.DateTimeFormatOptions) => day(d, { ...opts, timeZone })
         const today = calendarDateStr(new Date(), timeZone)
-        // Two lists hold them, so with both there, each has its link.
+        // Two lists hold them, so with both there, each has its link, opening
+        // what's here of it: with their overdue, where those come first.
+        const status = week.items.some(item => item.late) ? DUE_WEEK_OR_LATE : DUE_WEEK
         const lists = [
-            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ teamOnly: false, mine: viewer }) }] : []),
-            ...(has('OBLIGATIONS') ? [{ key: 'obligations', label: modules.label('obligations'), href: obligationsListHref(viewer, undefined, { mine: true }) }] : []),
+            ...(tasks ? [{ key: 'tasks', label: modules.label('tasks'), href: tasksListHref({ status, teamOnly: false, mine: viewer }) }] : []),
+            ...(has('OBLIGATIONS') ? [{ key: 'obligations', label: modules.label('obligations'), href: obligationsListHref(viewer, status, { mine: true }) }] : []),
         ]
         return (
             <Section title={title} action={<span className="ui-section-actions">

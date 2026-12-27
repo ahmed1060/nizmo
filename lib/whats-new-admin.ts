@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-28",
+        prs: [638],
+        en: "My work this week's links open Tasks and Obligations with status=DUE_WEEK, or DUE_WEEK_OR_LATE where the section starts with one's own overdue, by the same condition as the section (lib/due-week.ts). Someone who sees only their own work now sees the status filter a link put on, and can clear it: Overdue's too. No migration, and no new permission.",
+        ar: "أصبح رابطا «عملي هذا الأسبوع» يفتحان المهام والالتزامات بـ status=DUE_WEEK، أو DUE_WEEK_OR_LATE حين يبدأ القسم بالمتأخر على الشخص، بالشرط نفسه المستخدم في القسم (lib/due-week.ts). ومن يرى عمله فقط أصبحت تظهر له تصفية الحالة التي طبّقها الرابط ويمكنه إلغاؤها، ومنها «متأخرة». دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
         on: "2026-12-27",
         prs: [636],
         en: "The tax agent's daily run moves from 7 am to 8 am. Its new command, setup, asks one question: whether another program on the server uses the tax portal. With yes, as for SadekSapExtractor, the agent waits while that one runs, and says when it's reading in C:\\ProgramData\\NizmoTaxAgent\\running.json. With no, it never waits. Each client is kept on the server as soon as it's read, and all are sent together at the end; a run that was cut off goes on from the client it was on. /api/tax-server/runs now takes the clients too, in place of /api/tax-server/clients. This is version 0.1.4 of the agent: a server needs this package, from GitHub, under Actions, Tax agent. No migration and no new permission.",

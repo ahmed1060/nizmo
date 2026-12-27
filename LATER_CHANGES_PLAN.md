@@ -8027,3 +8027,7 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   stops on three times is left for the next run. `/api/tax-server/runs` takes
   the clients and the run's end, and `/api/tax-server/clients` is removed: no
   server was ever paired. No migration.
+- **2026-12-28:** Another fix to §7.74 (#638), reported by the owner: the links
+  beside My work this week opened the whole list. Each now opens on what the
+  section shows, due in the next seven days, with one's own overdue where the
+  section starts with them.

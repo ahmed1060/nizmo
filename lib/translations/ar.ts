@@ -7168,6 +7168,8 @@ export const ar = {
         audit_value_PASSWORD_RESET: "إعادة تعيين كلمة المرور",
         // The building blocks (components/ui, DESIGN.md §5).
         ui_overdue: "متأخرة",
+        list_due_week: "مستحقة خلال ٧ أيام",
+        list_due_week_or_late: "متأخرة أو مستحقة خلال ٧ أيام",
         ui_reset_filters: "إعادة تعيين",
         ui_search_options: "البحث في القائمة",
         ui_no_matching_options: "لا توجد نتائج مطابقة.",
