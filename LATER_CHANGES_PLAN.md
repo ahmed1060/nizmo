@@ -8059,3 +8059,13 @@ No migration.
 - **2026-12-28:** §7.80 added, on the owner's word, and built (#637): overtime that
   starts waiting for a decision tells whoever decides it, one notice each for
   the days found together. No migration.
+- **2026-12-28:** The side menu's names in the wrong language after signing in,
+  found while testing in a browser and started by the owner. Where someone's
+  saved language wasn't the browser's, the first page kept nine names (Dashboard
+  to Costs) in the browser's language until a reload: `lib/useModules.ts` worked
+  them out when the language changed, before its words had loaded, and not again.
+  `t` is now the same function until the words change (`lib/useWords.ts`), so a
+  memo or an effect depends on `t`, never on the locale in its place. No other
+  hook had it: every other one that uses `t` already lists it, but the map
+  picker (`components/PointPicker.tsx`), drawn again each time it's opened (#639).
+  No migration.
