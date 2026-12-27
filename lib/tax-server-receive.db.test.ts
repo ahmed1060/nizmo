@@ -351,7 +351,9 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             const { notices: lines } = (await seen())!
             expect(lines.map(n => [n.kind, n.number, n.isNew])).toEqual([["LETTERS", "2", true], ["ALERTS", null, true]])
             expect(Object.keys(lines[0]).sort()).toEqual(["day", "id", "isNew", "kind", "number", "text", "title"])
-            await db.query(`UPDATE "TaxNotice" SET "visibleAt" = now() - interval '3 days'`)
+            await db.query(`UPDATE "TaxNotice" SET "visibleAt" = now() - interval '3 days' + interval '1 minute'`)
+            expect((await seen())!.notices.map(n => n.isNew)).toEqual([true, true])
+            await db.query(`UPDATE "TaxNotice" SET "visibleAt" = now() - interval '3 days 1 minute'`)
             expect((await seen())!.notices.map(n => n.isNew)).toEqual([false, false])
             expect((await seen(viewer, "ALERTS"))!.total).toBe(1)
         })
