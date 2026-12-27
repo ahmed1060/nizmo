@@ -1,6 +1,6 @@
 {
   "name": "nizmo-tax-agent",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Nizmo's tax agent: reads the office's clients on the tax portal, and sends their claims to Nizmo.",
   "license": "UNLICENSED",

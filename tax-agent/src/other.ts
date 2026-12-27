@@ -6,7 +6,7 @@ import { system } from "./protect"
 
 /**
  * The office's own program on the same server, SadekSapExtractor. It signs in
- * to the same accounts, also from 7:00, or a few minutes after its person
+ * to the same accounts, from 7:00, or a few minutes after its person
  * signs in to Windows. The owner's rule (§7.79): the agent doesn't read the
  * portal while it runs, and waits until it's done. That program isn't changed
  * and doesn't know of this one, so the agent looks before every client.
@@ -19,7 +19,7 @@ export type Other = {
 
 /** Where its installer puts it: C:, or another disk it's given. */
 const FOLDERS = ["C", "D", "E", "F"].map(disk => `${disk}:\\SadekSapExtractor`)
-/** How long it's given to start: both are due at 7:00, and it starts 3 minutes after its person signs in. */
+/** How long it's given to start: the agent may start with the computer, and it 3 minutes after its person signs in. */
 export const SETTLE_MS = 5 * 60_000
 const LOOK_MS = 60_000
 

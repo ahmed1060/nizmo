@@ -362,7 +362,7 @@ and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
   run's end. A 5xx, 429 or lost connection is tried 3 times. A 401 stops
   and says to pair again. Nothing is kept on the computer but the logins,
   the token and the last run's day.
-- [x] Every day at 7:00 by the computer's clock. Off at 7:00: it runs once
+- [x] Every day at 8:00 by the computer's clock. Off at 8:00: it runs once
   it's on. Never twice in a day by itself. Tests with a clock of their own.
 - [x] `enrol` while the service runs is refused, as the fingerprint's. Commit.
 

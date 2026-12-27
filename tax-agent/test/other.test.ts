@@ -105,15 +105,15 @@ describe("the service beside it", () => {
         expect(later).toMatchObject({ reads: ["24 15:05 101", "24 18:00 102", "24 18:02 103"], together: [], runs: 1 })
     })
     it("where the other doesn't run, this one starts five minutes after its hour", async () => {
-        expect((await live({ from: at(24, 5), hours: 5, busy: [] })).reads[0]).toBe("24 7:05 101")
+        expect((await live({ from: at(24, 5), hours: 5, busy: [] })).reads[0]).toBe("24 8:05 101")
         expect((await live({ from: at(24, 9), hours: 5, busy: [] })).reads[0]).toBe("24 9:05 101")
     })
     it("where the other isn't on this computer, there's nothing to wait for", async () => {
-        expect((await live({ from: at(24, 5), hours: 5, busy: [], here: false })).reads[0]).toBe("24 7:00 101")
+        expect((await live({ from: at(24, 5), hours: 5, busy: [], here: false })).reads[0]).toBe("24 8:00 101")
     })
     it("the other done after midnight: the day's run still comes, dated the day it reads, and the next day's too", async () => {
         const seen = await live({ from: at(24, 15), hours: 20, clients: 1, busy: [[at(24, 15), at(25, 2)]] })
-        expect(seen).toMatchObject({ reads: ["25 2:00 101", "25 7:05 101"], together: [], runs: 2, days: ["2026-12-25"] })
+        expect(seen).toMatchObject({ reads: ["25 2:00 101", "25 8:05 101"], together: [], runs: 2, days: ["2026-12-25"] })
     })
     it("by hand it waits too, and starts at once where the other isn't running", async () => {
         expect(await live({ from: at(24, 10), hours: 8, command: "check", busy: [[at(24, 9), at(24, 11)]] })).toMatchObject({ code: 0, together: [], reads: ["24 11:00 101", "24 11:02 102", "24 11:04 103"] })

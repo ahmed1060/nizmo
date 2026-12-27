@@ -16,8 +16,8 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
         prs: [636],
-        en: "The tax agent waits while SadekSapExtractor runs on the same server. It gives that one five minutes to start, and looks again before every client. The daily run stays at 7 am. This is version 0.1.2 of the agent: a server needs its new package, from GitHub, under Actions, Tax agent. No migration and no new permission.",
-        ar: "ينتظر برنامج الضرائب أثناء عمل SadekSapExtractor على الخادم نفسه. يمهله خمس دقائق ليبدأ، ويتحقق مرة أخرى قبل كل عميل. ويبقى التشغيل اليومي الساعة ٧ ص. هذا هو الإصدار ٠٫١٫٢ من البرنامج، ويحتاج الخادم إلى حزمته الجديدة من GitHub، من Actions ثم Tax agent. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",
+        en: "The tax agent waits while SadekSapExtractor runs on the same server. It gives that one five minutes to start, and looks again before every client. The daily run moves from 7 am to 8 am. This is version 0.1.3 of the agent: a server needs its new package, from GitHub, under Actions, Tax agent. No migration and no new permission.",
+        ar: "ينتظر برنامج الضرائب أثناء عمل SadekSapExtractor على الخادم نفسه. يمهله خمس دقائق ليبدأ، ويتحقق مرة أخرى قبل كل عميل. وينتقل التشغيل اليومي من الساعة ٧ ص إلى ٨ ص. هذا هو الإصدار ٠٫١٫٣ من البرنامج، ويحتاج الخادم إلى حزمته الجديدة من GitHub، من Actions ثم Tax agent. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",
     },
     {
         on: "2026-12-27",

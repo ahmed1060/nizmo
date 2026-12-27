@@ -72,7 +72,7 @@ try {
 
     // The service: due now, as the day's run hasn't been.
     writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, "utf8")), lastRunDay: null }))
-    if (new Date().getHours() < 7) throw new Error("Set this computer's time zone to one where it's past 7:00 first.")
+    if (new Date().getHours() < 8) throw new Error("Set this computer's time zone to one where it's past 8:00 first.")
     writeFileSync(xml, original.replace("<startmode>", `<env name="NIZMO_TAX_PORTAL_TEST" value="${env.NIZMO_TAX_PORTAL_TEST.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"/>\n  <startmode>`))
     execFileSync(service, ["install"], { stdio: "inherit" })
     installed = true

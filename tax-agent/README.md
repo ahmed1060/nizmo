@@ -1,6 +1,6 @@
 # Nizmo tax agent
 
-Nizmo's program on the office's server. Every day at 7:00 it signs in to the
+Nizmo's program on the office's server. Every day at 8:00 it signs in to the
 Egyptian tax portal as each client, reads the client's claims, letters, alerts
 and bell notifications, and sends them to Nizmo over HTTPS. It only reads:
 nothing on the portal is changed, and no file is downloaded. Nothing reaches
@@ -82,14 +82,14 @@ These work while the service runs.
 
    Its last line is `Run:` with how many were sent and how many weren't
    finished. Nizmo's **Run problems** page says what stopped each of those.
-3. Install the service, which does the same every day at 7:00:
+3. Install the service, which does the same every day at 8:00:
 
    ```
    nizmo-tax-agent-service.exe install
    nizmo-tax-agent-service.exe start
    ```
 
-A computer that's off at 7:00 runs once it's on. A run the connection stopped
+A computer that's off at 8:00 runs once it's on. A run the connection stopped
 goes on half an hour later, up to five times in a day.
 
 ## Beside SadekSapExtractor
@@ -98,7 +98,7 @@ Where that program is on the same computer, in `C:\SadekSapExtractor` (or that
 folder on `D:`, `E:` or `F:`), the agent waits while it runs. Nothing in it is
 changed.
 
-- At 7:00, and when the computer is switched on later, the agent gives it five
+- At 8:00, and when the computer is switched on later, the agent gives it five
   minutes to start. If it does, the agent starts once it's done, even after midnight.
 - The agent looks again before every client. If that program starts in the
   middle of the agent's run, the agent finishes the client it's on, waits, and
