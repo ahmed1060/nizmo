@@ -8000,3 +8000,8 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   7:00, or as soon as its Windows user signs in after a late start. The agent's
   is 14:00, so a server switched on at 9:00 doesn't start both together. The
   hour is my choice, for the owner to confirm with the merge.
+- **2026-12-27:** §7.79, the owner's decision instead of 14:00: both programs stay
+  in the morning, and the agent doesn't run while SadekSapExtractor does; it waits
+  until that one is done. The agent's hour is 7:00 again. It gives the other
+  five minutes to start, and looks before every client, as the other may start in
+  the middle of a run. Only the client being read at that moment can overlap.
