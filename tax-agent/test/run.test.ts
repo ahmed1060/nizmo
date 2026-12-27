@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SENT_MAX } from "@/lib/tax-server/received"
 import { NizmoApi, serverOf } from "../src/api"
 import { MOST_ITEMS } from "../src/parts"
@@ -24,6 +24,9 @@ const log = () => {
     const add = (line: string) => { lines.push(line) }
     return { lines, info: add, warn: add, error: add }
 }
+
+// Each client is on the disk before the next, which Windows takes its time over.
+vi.setConfig({ testTimeout: 30_000 })
 
 describe("a run", () => {
     let nizmo: Awaited<ReturnType<typeof fakeNizmo>>, vault: Vault, said: ReturnType<typeof log>, tried: string[], folder: string, clock: Date
