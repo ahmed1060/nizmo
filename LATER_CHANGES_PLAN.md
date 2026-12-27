@@ -5994,7 +5994,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
 | 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December), taken back by #632 |
-| 6 | Nizmo's name as the title again, with the news whole below | None | #632, built (27 December) |
+| 6 | The person's company's name as the title, with the news whole below | None | #632, built (27 December) |
 
 **Built, PR 1:**
 
@@ -6060,13 +6060,15 @@ reached an iPhone and a laptop):
 **Built, PR 6** (asked for by the owner on 27 December, once they had tried PR 5
 on their iPhone):
 
-- A title's one line cut the news short there. So the title is Nizmo's name
-  again for staff and Super Admins, and the news is whole below it, as before
-  PR 5. An iPhone's own "from Nizmo" stays.
+- A title's one line cut the news short there. So the news is whole below the
+  title again, as before PR 5.
+- The title is the person's company's name, in their language, or in the one it
+  has. A Super Admin has no company, so theirs is Nizmo. An iPhone's own "from
+  Nizmo" stays under it.
 - The texts PR 5 had shortened are back as they were, and nothing holds them to
   a title's length.
 - A company report's notice (§7.73) reads the same way: its report and its two
-  numbers, all below the name.
+  numbers, all below the company's name.
 - A client's are as they were, under their company's name.
 
 ### 7.77 Attachments: who opens them, a window of their own, and smaller files (Decided, confirmed on 24 December, under way)
@@ -7805,5 +7807,6 @@ for theirs too.
   button. The owner then asked for PDFs and downloads inside the app, built as
   PR 6 (#631), with no migration.
 - **2026-12-27:** §7.76's PR 6 (#632) takes back its PR 5 (#629), on the owner's
-  word: on their iPhone the news was cut short as a title. Nizmo's name is the
-  title again, with the news whole below. No migration.
+  word: on their iPhone the news was cut short as a title. The title is now the
+  person's company's name, or Nizmo for a Super Admin, with the news whole
+  below. No migration.

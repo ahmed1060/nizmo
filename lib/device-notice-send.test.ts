@@ -80,7 +80,7 @@ describe("a company report's notice", () => {
         expect(sent).toEqual([])
         await run(at("06:00"))
         await run(at("06:05"))
-        expect(sent.map(s => s.message)).toEqual([expect.objectContaining({ title: "Nizmo", body: "تقرير الأسبوع جاهز. بحاجة لقرارك: ٢٢. أعمال متأخرة: ٩.", page: "/dashboard?report=week" })])
+        expect(sent.map(s => s.message)).toEqual([expect.objectContaining({ title: "دلتا", body: "تقرير الأسبوع جاهز. بحاجة لقرارك: ٢٢. أعمال متأخرة: ٩.", page: "/dashboard?report=week" })])
     })
 
     it("doesn't go to someone who turned its kind off, or who opened the report first", async () => {
@@ -97,7 +97,7 @@ describe("sending to a person's browsers", () => {
     it("says what the lock screen may, in their language, and opens the notice's page, once", async () => {
         const n = notice(E1, "notice_task_assigned")
         expect(await run()).toEqual({ sent: 1, notices: 1, forgotten: 0, failed: 0 })
-        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "Nizmo", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: [n.id] } }])
+        expect(sent).toEqual([{ endpoint: "https://fcm.googleapis.com/1", keepFor: 14_400, message: { title: "دلتا", body: "أُسندت إليك مهمة جديدة.", language: "ar", page: "/dashboard/tasks/t1", read: "/api/notifications", notices: [n.id] } }])
         expect(n.pushedAt).toEqual(NOW)
         await run()
         expect(sent).toHaveLength(1)
@@ -110,6 +110,16 @@ describe("sending to a person's browsers", () => {
         expect(await run()).toMatchObject({ sent: 1, notices: 2 })
         expect(sent.map(s => s.endpoint)).toEqual(["https://fcm.googleapis.com/1", "https://fcm.googleapis.com/2"])
         expect(sent[0].message).toMatchObject({ body: "أُسندت إليك مهمتان جديدتان.", page: "/dashboard?notices=open", read: null, notices: ["n1", "n2"] })
+    })
+
+    it("comes under the person's company's name in their language, or the one it has", async () => {
+        const second = { userId: "e2" }
+        db.users = [user("e1", { language: "en" }), user("e2", { company: company({ nameAr: null }) })]
+        db.devices.push(device(second))
+        notice(E1, "notice_task_assigned")
+        notice(second, "notice_task_assigned")
+        await run()
+        expect(sent.map(s => [s.message.title, s.message.body])).toEqual([["Delta", "You have a new task."], ["Delta", "أُسندت إليك مهمة جديدة."]])
     })
 
     it("holds the next of a kind for the hour, from what went before", async () => {

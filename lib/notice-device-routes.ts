@@ -1,6 +1,6 @@
 import type { Session } from "next-auth"
 import { ApiResponse } from "@/lib/api-response"
-import { CLIENT_AREA, isClientAccount } from "@/lib/client-session"
+import { CLIENT_AREA, isClientAccount, loggedAs } from "@/lib/client-session"
 import { sessionCompanyName } from "@/lib/company-name"
 import { deviceSession } from "@/lib/device-session"
 import { requestLocale } from "@/lib/locale"
@@ -59,8 +59,10 @@ export async function testDevice(req: Request, session: Session, _json: unknown,
     const { id } = await params
     const language = requestLocale(req) === "ar" ? "ar" : "en"
     const client = isClientAccount(session.user)
+    // A Super Admin's session names Nizmo's own company, which is nobody's here.
+    const company = loggedAs(session.user).superAdminId ? null : sessionCompanyName(language, session.user)
     const outcome = await NoticeDeviceService.test(session.user, id, {
-        title: (client && sessionCompanyName(language, session.user)) || "Nizmo",
+        title: company ?? "Nizmo",
         body: (language === "ar" ? ar : en).device_notices_test_body,
         language,
         page: client ? `${CLIENT_AREA}/notification-preferences` : "/dashboard/notification-settings",
