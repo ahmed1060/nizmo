@@ -146,7 +146,7 @@ export const claim = (over: Record<string, unknown> = {}) => ({
     claim_currency: "EGP", payment_status: "مسدد جزئيًا", tax_period_from: "2026-01-01", tax_period_to: "2026-01-31", claim_expire_date: "2027-02-28", ...over,
 })
 export const DELTA: FakeClient = {
-    username: "delta.tax", password: " Pass<&\"1 ", taxNumber: "100200301", name: "شركة الدلتا للتوريدات",
+    username: "delta.tax", password: "Pass <&\"1", taxNumber: "100200301", name: "شركة الدلتا للتوريدات",
     claims: [claim(), claim({ claim_number: "0013", payment_status: "غير مسدد", due_amount: "1250.50" })],
     letters: [{ DocumentID: "1", Description: "إخطار", CreatedDate: "/Date(1766448000000)/" }, { DocumentID: "2", Description: "إخطار ٢" }, { DocumentID: "3", Description: "إخطار ٣" }],
     alerts: [{ AlertID: "7", AlertTypeDescription: "إقرار متأخر", AlertSeverityID: "E", AlertText: "يرجى التقديم" }],

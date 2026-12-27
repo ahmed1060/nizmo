@@ -19,7 +19,7 @@ async function excel(rows: unknown[][], dress?: (sheet: ExcelJS.Worksheet) => vo
 }
 
 describe("the Excel file", () => {
-    it("is read as its cells show: numbers whole, zeros at the start kept, signs and spaces in a password as they are", async () => {
+    it("is read as its cells show: numbers whole, zeros at the start kept, a password's signs and inner spaces as they are, and the spaces at its ends left out", async () => {
         const file = await excel([
             ["رقم التسجيل", "اسم المستخدم", "كلمة المرور"],
             ["001002003", "delta", "a&b<c>\"1'"],
@@ -30,7 +30,7 @@ describe("the Excel file", () => {
         expect(readClients(file)).toEqual({ skipped: [], logins: [
             { taxNumber: "001002003", username: "delta", password: "a&b<c>\"1'" },
             { taxNumber: "100200417", username: "nour", password: "20302030" },
-            { taxNumber: "000000005", username: "safa", password: " x y " },
+            { taxNumber: "000000005", username: "safa", password: "x y" },
             { taxNumber: "100200588", username: "wadi", password: "سر١" },
         ] })
     })

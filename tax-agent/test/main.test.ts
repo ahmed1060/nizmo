@@ -56,6 +56,9 @@ describe("the logins", () => {
     it("are typed one at a time, keeping the username with Enter, and forgotten", async () => {
         expect(await type(["clients", "set", "100200301"], typed("delta.tax", "Secret-1"))).toBe(0)
         expect(await type(["clients", "set", "100200301"], typed("", "Secret-2"))).toBe(0)
+        // The spaces at its ends aren't part of it, as in the Excel file: it's the same password.
+        expect(await type(["clients", "set", "100200301"], typed("", "  Secret-2 "))).toBe(0)
+        expect(out.at(-1)).toBe("100200301 already has this username and password.")
         expect(await type(["clients", "set", "100200301"], typed("", ""))).toBe(2)
         expect(await type(["clients", "set", "abc"], typed("a", "b"))).toBe(2)
         expect(files() + out.join()).not.toMatch(/Secret|delta\.tax/)
