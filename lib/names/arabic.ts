@@ -20,3 +20,31 @@ export async function arabicNames(db: Prisma.TransactionClient, companyId: strin
         return name ? [[person.id, name] as const] : []
     }))
 }
+
+/**
+ * The Arabic names of people a row keeps by their whole English name alone,
+ * with no id beside it, such as whom custody passed to: by that name. Only
+ * where one person of the company has it, or all who do have the one Arabic
+ * name, so nobody is ever called by someone else's.
+ */
+export async function arabicOfNames(db: Prisma.TransactionClient, companyId: string | null, names: (string | null | undefined)[]): Promise<Map<string, string>> {
+    const wanted = new Set(names.filter((name): name is string => !!name?.trim()))
+    if (!companyId || !wanted.size) return new Map()
+    // The whole name may be split anywhere between its words.
+    const firsts = [...wanted].flatMap(name => {
+        const words = name.split(" ")
+        return words.map((_, i) => words.slice(0, i + 1).join(" "))
+    })
+    const people = await db.user.findMany({
+        where: { companyId, firstName: { in: [...new Set(firsts)] } },
+        select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
+    })
+    const found = new Map<string, string | null>()
+    for (const person of people) {
+        const name = `${person.firstName} ${person.lastName}`.trim()
+        if (!wanted.has(name)) continue
+        const arabic = nameInArabic(person)
+        found.set(name, found.has(name) && found.get(name) !== arabic ? null : arabic)
+    }
+    return new Map([...found].flatMap(([name, arabic]) => (arabic ? [[name, arabic] as const] : [])))
+}

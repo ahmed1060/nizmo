@@ -7,7 +7,7 @@ import { teamMemberWhere } from "@/lib/team-scope"
 import { assertStepUp } from "@/lib/step-up"
 import { cents } from "@/lib/task-costs"
 import { nameInArabic } from "@/lib/names"
-import { arabicNames } from "@/lib/names/arabic"
+import { arabicNames, arabicOfNames } from "@/lib/names/arabic"
 import { calendarDateStr } from "@/lib/time"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { uploadedHere } from "@/lib/services/cost-receipts"
@@ -404,6 +404,10 @@ export class CashAdvanceService {
             where: { id: { in: entries.map(e => e.id) } }, select: { id: true, recordedById: true },
         })).map(e => [e.id, e.recordedById]))
         const arabic = await arabicNames(prisma, person.companyId, [...recorders.values()])
+        // Whom it passed to or came from is kept by name alone, as is whoever gave from their own custody;
+        // a cash account it came from has a title beside it, and one name.
+        const giverOf = (e: (typeof entries)[number]) => (e.transferTitle ? null : e.fundingSource)
+        const named = await arabicOfNames(prisma, person.companyId, entries.flatMap(e => [e.counterpartName, giverOf(e)]))
         return {
             today: await todayIn(person.companyId),
             person: { id: person.id, name: nameOf(person), nameAr: nameInArabic(person), atWork: (AT_WORK as readonly string[]).includes(person.status) },
@@ -413,7 +417,10 @@ export class CashAdvanceService {
             held: held.map(({ forTask, forClient, amount }) => ({ forTask, forClient, amount })),
             awaiting: cents(Number(awaiting._sum.amount ?? 0)),
             // Who recorded each, in Arabic too, for an Arabic page.
-            data: entries.map(e => ({ ...entryOf(e), recordedByNameAr: arabic.get(recorders.get(e.id) ?? "") ?? null })),
+            data: entries.map(e => ({
+                ...entryOf(e), recordedByNameAr: arabic.get(recorders.get(e.id) ?? "") ?? null,
+                counterpartNameAr: named.get(e.counterpartName ?? "") ?? null, fundingSourceAr: named.get(giverOf(e) ?? "") ?? null,
+            })),
             total,
             totalPages: Math.ceil(total / paging.limit),
             // Nobody gives or settles their own (§7.8): can() refuses it.

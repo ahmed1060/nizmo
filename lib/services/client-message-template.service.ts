@@ -4,6 +4,7 @@ import { TaxServerAlerts } from '@/lib/services/tax-server-alerts'
 import { AuditLogService } from '@/lib/services/audit-log.service'
 import { PACKAGE_FACTS } from '@/lib/services/company-package'
 import { hasModule, resolveBundles } from '@/lib/features/bundles'
+import { nameInArabic, type PersonNames } from '@/lib/names'
 import {
     MESSAGE_KINDS, MESSAGE_LANGUAGES, NIZMO_MESSAGES, messageProblem, messagesFrom,
     type ClientMessages, type CompanyMessage, type MessageKind, type MessageLanguage, type NizmoMessage,
@@ -27,17 +28,25 @@ export async function clientMessages(companyId: string): Promise<ClientMessages>
     return messagesFrom(kept)
 }
 
-type Kept = { text: string; updatedByName: string | null; updatedAt: Date }
+/** One of the company's people's names now, to say who changed a message in Arabic too. */
+const NAMES = { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } as const
+type Kept = { text: string; updatedByName: string | null; updatedBy: PersonNames | null; updatedAt: Date }
+
+/** Who changed it, as they were named then, and in Arabic where they have it (LATER_CHANGES_PLAN.md §3.1, step 8s). A Super Admin has one name. */
+function changer(row: Kept): Pick<NizmoMessage, 'changedBy' | 'changedByAr'> {
+    const inArabic = row.updatedBy && nameInArabic(row.updatedBy)
+    return { changedBy: row.updatedByName, ...(inArabic ? { changedByAr: inArabic } : {}) }
+}
 
 const shaped = (kind: MessageKind, language: MessageLanguage, row: Kept | null): NizmoMessage => row
-    ? { kind, language, text: row.text, changedBy: row.updatedByName, changedAt: row.updatedAt.toISOString() }
+    ? { kind, language, text: row.text, ...changer(row), changedAt: row.updatedAt.toISOString() }
     : { kind, language, text: NIZMO_MESSAGES[kind][language], changedBy: null, changedAt: null }
 
 /** Each message in each language, Contact the accountant's first and Arabic before English. */
 export async function nizmoMessages(): Promise<NizmoMessage[]> {
     const rows = await prisma.clientMessageTemplate.findMany({
         where: { companyId: null },
-        select: { kind: true, language: true, text: true, updatedByName: true, updatedAt: true },
+        select: { kind: true, language: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
     })
     return MESSAGE_KINDS.flatMap(kind => MESSAGE_LANGUAGES.map(language =>
         shaped(kind, language, rows.find(r => r.kind === kind && r.language === language) ?? null)))
@@ -65,7 +74,7 @@ export async function saveNizmoMessage(
         return await prisma.$transaction(async tx => {
             const row = await tx.clientMessageTemplate.findFirst({
                 where: { companyId: null, kind, language },
-                select: { id: true, text: true, updatedByName: true, updatedAt: true },
+                select: { id: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
             })
             if ((row?.updatedAt.toISOString() ?? null) !== since) throw new Error('MESSAGE_CHANGED_SINCE')
             const before = row?.text ?? NIZMO_MESSAGES[kind][language]
@@ -78,11 +87,11 @@ export async function saveNizmoMessage(
                     data: { text: kept, updatedById: null, updatedByName: by.name },
                 })
                 if (count === 0) throw new Error('MESSAGE_CHANGED_SINCE')
-                saved = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { id: true, text: true, updatedByName: true, updatedAt: true } })
+                saved = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { id: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true } })
             } else {
                 saved = await tx.clientMessageTemplate.create({
                     data: { companyId: null, kind, language, text: kept, updatedByName: by.name },
-                    select: { id: true, text: true, updatedByName: true, updatedAt: true },
+                    select: { id: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
                 })
             }
             await AuditLogService.log('UPDATE_CLIENT_MESSAGE', 'CLIENT_MESSAGE', saved.id, {
@@ -130,7 +139,7 @@ async function nizmoText(db: Db, kind: MessageKind, language: MessageLanguage): 
 }
 
 const own = (kind: MessageKind, language: MessageLanguage, row: Kept): CompanyMessage =>
-    ({ kind, language, text: row.text, own: true, changedBy: row.updatedByName, changedAt: row.updatedAt.toISOString() })
+    ({ kind, language, text: row.text, own: true, ...changer(row), changedAt: row.updatedAt.toISOString() })
 /**
  * Nizmo's text, as the company uses it. Where the company never changed the
  * message there's no who and when, and nothing for a save to say it started
@@ -138,7 +147,7 @@ const own = (kind: MessageKind, language: MessageLanguage, row: Kept): CompanyMe
  * save then says it started from.
  */
 const nizmos = (kind: MessageKind, language: MessageLanguage, text: string, putBack: Kept | null = null): CompanyMessage =>
-    ({ kind, language, text, own: false, changedBy: putBack?.updatedByName ?? null, changedAt: putBack?.updatedAt.toISOString() ?? null })
+    ({ kind, language, text, own: false, ...(putBack ? changer(putBack) : { changedBy: null }), changedAt: putBack?.updatedAt.toISOString() ?? null })
 
 /**
  * Each of a company's messages in each language, as it uses them (§7.1,
@@ -150,7 +159,7 @@ export async function companyMessages(companyId: string): Promise<CompanyMessage
     await portalCompany(companyId)
     const rows = await prisma.clientMessageTemplate.findMany({
         where: { OR: [{ companyId }, { companyId: null }] },
-        select: { companyId: true, kind: true, language: true, text: true, usesNizmo: true, updatedByName: true, updatedAt: true },
+        select: { companyId: true, kind: true, language: true, text: true, usesNizmo: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
     })
     return MESSAGE_KINDS.flatMap(kind => MESSAGE_LANGUAGES.map(language => {
         const mine = rows.find(r => r.companyId === companyId && r.kind === kind && r.language === language)
@@ -184,7 +193,7 @@ export async function saveCompanyMessage(
         return await prisma.$transaction(async tx => {
             const row = await tx.clientMessageTemplate.findFirst({
                 where: { companyId: company.id, kind, language },
-                select: { id: true, text: true, usesNizmo: true, updatedByName: true, updatedAt: true },
+                select: { id: true, text: true, usesNizmo: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
             })
             if ((row?.updatedAt.toISOString() ?? null) !== since) throw new Error('MESSAGE_CHANGED_SINCE')
             const copy = row && !row.usesNizmo ? row : null
@@ -197,11 +206,11 @@ export async function saveCompanyMessage(
                 // Only where it's still as it was read: a save that came first has moved its time on.
                 const { count } = await tx.clientMessageTemplate.updateMany({ where: { id: row.id, updatedAt: row.updatedAt }, data: { text: kept, usesNizmo: false, ...who } })
                 if (count === 0) throw new Error('MESSAGE_CHANGED_SINCE')
-                saved = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { id: true, text: true, updatedByName: true, updatedAt: true } })
+                saved = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { id: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true } })
             } else {
                 saved = await tx.clientMessageTemplate.create({
                     data: { companyId: company.id, kind, language, text: kept, ...who },
-                    select: { id: true, text: true, updatedByName: true, updatedAt: true },
+                    select: { id: true, text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
                 })
             }
             await AuditLogService.log('UPDATE_CLIENT_MESSAGE', 'CLIENT_MESSAGE', saved.id, {
@@ -238,7 +247,7 @@ async function putBack(
 ): Promise<CompanyMessage> {
     const row = await tx.clientMessageTemplate.findFirst({
         where: { companyId: company.id, kind, language },
-        select: { id: true, text: true, usesNizmo: true, updatedByName: true, updatedAt: true },
+        select: { id: true, text: true, usesNizmo: true, updatedByName: true, updatedBy: NAMES, updatedAt: true },
     })
     if ((row?.updatedAt.toISOString() ?? null) !== since) throw new Error('MESSAGE_CHANGED_SINCE')
     const nizmo = await nizmoText(tx, kind, language)
@@ -249,7 +258,7 @@ async function putBack(
         data: { usesNizmo: true, updatedById: by.role === 'SUPER_ADMIN' ? null : by.id, updatedByName: by.name },
     })
     if (count === 0) throw new Error('MESSAGE_CHANGED_SINCE')
-    const marked = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { text: true, updatedByName: true, updatedAt: true } })
+    const marked = await tx.clientMessageTemplate.findUniqueOrThrow({ where: { id: row.id }, select: { text: true, updatedByName: true, updatedBy: NAMES, updatedAt: true } })
     await AuditLogService.log('USE_NIZMO_CLIENT_MESSAGE', 'CLIENT_MESSAGE', row.id, {
         tx,
         ...loggedBy(by),

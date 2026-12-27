@@ -41,6 +41,9 @@ export type AdvanceEntry = {
     partGone: boolean
     /** Passed on with a transfer: who it went to, or came from (§7.9, 7h). */
     counterpartName: string | null
+    /** The Arabic names of whoever those two are, where they're one of the company's people. */
+    counterpartNameAr?: string | null
+    fundingSourceAr?: string | null
     fundingSource?: string | null
     transferTitle?: string | null
     fundingReversedAt?: string | null

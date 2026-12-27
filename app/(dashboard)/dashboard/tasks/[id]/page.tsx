@@ -45,6 +45,10 @@ const taskDetails = {
     company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
 } satisfies Prisma.TaskInclude
 
+/** Who wrote a line of its log, where it keeps their id. */
+const authorIdOf = (line: Prisma.JsonValue) =>
+    line && typeof line === "object" && !Array.isArray(line) && typeof line.authorId === "string" ? line.authorId : null
+
 type TaskWithDetails = Prisma.TaskGetPayload<{ include: typeof taskDetails }>
 
 export default async function TaskDetailPage(props: { params: Promise<{ id: string }> }) {
@@ -177,7 +181,11 @@ async function TaskOnPage({ task, session, now, nested }: {
     // out of the source.
     const visibleMemberCosts = shapeTask(viewer, { memberCosts: (task as any).memberCosts }).memberCosts
 
-    const authorsInArabic = await arabicNames(prisma, task.companyId, task.costs.map(c => c.authorId))
+    // Whoever wrote its costs and its log, in Arabic too, by the ids beside
+    // their names; the viewer's own, for what they add while it's open.
+    const authorsInArabic = await arabicNames(prisma, task.companyId, [
+        userId, ...task.costs.map(c => c.authorId), ...(Array.isArray(task.comments) ? task.comments : []).map(authorIdOf),
+    ])
 
     // totalCost is a Prisma.Decimal (F-07) — Server Components can only pass
     // plain serializable values to Client Components.
@@ -209,6 +217,7 @@ async function TaskOnPage({ task, session, now, nested }: {
         // Its rating as this person may see it (LATER_CHANGES_PLAN.md §7.6).
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
         moreTimeAsked={moreTimeAsked}
+        authorsAr={Object.fromEntries(authorsInArabic)}
         nested={nested}
     />
 }

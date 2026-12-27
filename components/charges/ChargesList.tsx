@@ -20,6 +20,7 @@ import { useClientOptions } from '@/components/locations/useClientOptions'
 import { CHARGE_STATUSES, chargeState, collectWording, confirmationOf, type ChargeStatus, type CollectConfirmation } from '@/lib/charges'
 import { statementHref } from '@/lib/client-statement'
 import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
+import { nameIn } from '@/lib/names'
 import { cents } from '@/lib/task-costs'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import { useCan } from '@/lib/useCan'
@@ -217,7 +218,7 @@ export default function ChargesList({ client: onPage }: { client?: { id: string;
     // When a collected one was, under its badge.
     const state = (c: ChargeRow) => c.collectedAt ? <><div>{badge(c)}</div><div className="ui-item-detail ui-nowrap">{collectedOn(c)}</div></> : badge(c)
     const task = (c: ChargeRow) => <Link href={`/dashboard/tasks/${c.task.id}`} prefetch={false} className="ui-item-link"><bdi>{c.task.title}</bdi></Link>
-    const author = (c: ChargeRow) => c.authorName || t('unknown_user')
+    const author = (c: ChargeRow) => nameIn(locale, { en: c.authorName ?? '', ar: c.authorNameAr }) || t('unknown_user')
     const day = (c: ChargeRow) => <SafeDate date={c.createdAt} format="dateOnly" locale={locale} />
     // One line on a phone's card; a name and a day, each on one line, in the table.
     const added = (c: ChargeRow) => <span>{t('charges_added').replace('{name}', author(c)).split('{date}').flatMap((part, i) => i === 0 ? [part] : [<Fragment key={i}>{day(c)}</Fragment>, part])}</span>

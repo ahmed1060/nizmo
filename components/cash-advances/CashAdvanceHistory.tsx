@@ -176,13 +176,14 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
             && <span>{fill(t('advances_for_name'), { name: forName(e) })}</span>
     const forIcon = (e: AdvanceEntry) => e.forClient ? HandshakeIcon : ClipboardTextIcon
     // Passed on with a transfer: to whom, or from whom.
+    const passedWith = (e: AdvanceEntry) => nameIn(locale, { en: e.counterpartName ?? '', ar: e.counterpartNameAr })
     const counterpart = (e: AdvanceEntry) => e.fundingSource
         ? <>
-            <span>{fill(t('advances_from_name'), { name: <bdi>{e.fundingSource}</bdi> })}</span>
+            <span>{fill(t('advances_from_name'), { name: <bdi>{nameIn(locale, { en: e.fundingSource, ar: e.fundingSourceAr })}</bdi> })}</span>
             {e.transferTitle && <span><bdi>{e.transferTitle}</bdi></span>}
         </>
         : e.kind === 'TRANSFERRED' && e.counterpartName
-        && <span>{fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{e.counterpartName}</bdi> })}</span>
+        && <span>{fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{passedWith(e)}</bdi> })}</span>
     // Whoever gives and settles their advances moves a part to the running balance; not on one's own.
     const canMove = advance.canGive && !mine
     const partName = (part: HeldFor) => part.forTask?.title ?? (part.forClient ? clientName(part.forClient, locale) : '')
@@ -304,7 +305,7 @@ export default function CashAdvanceHistory({ userId, mine = false }: { userId: s
                 open={!!confirming}
                 title={t('advances_confirm_receipt')}
                 body={confirming?.kind === 'TRANSFERRED'
-                    ? fill(t('advances_confirm_passed_question'), { amount: money(confirming.amount), name: <bdi>{confirming.counterpartName}</bdi> })
+                    ? fill(t('advances_confirm_passed_question'), { amount: money(confirming.amount), name: <bdi>{passedWith(confirming)}</bdi> })
                     : t('advances_confirm_question').replace('{amount}', confirming ? money(confirming.amount) : '').replace('{date}', confirming ? dayLabel(confirming.date, locale) : '')}
                 confirmLabel={t('advances_confirm_button').replace('{amount}', confirming ? money(confirming.amount) : '')}
                 onConfirm={() => action.run('confirm', confirm)}

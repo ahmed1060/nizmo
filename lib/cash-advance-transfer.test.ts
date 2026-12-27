@@ -139,11 +139,11 @@ describe("the money passed on, on My cash advance", () => {
     it("is confirmed as an advance given, saying from whom", () => {
         expect(history).toContain("const passedHere = (e: AdvanceEntry) => e.kind === 'TRANSFERRED' && e.amount > 0 && !!e.counterpartName")
         expect(history).toContain("const awaitingOf = (e: AdvanceEntry) => (e.kind === 'GIVEN' || passedHere(e)) && !e.confirmedAt")
-        expect(history).toContain("fill(t('advances_confirm_passed_question'), { amount: money(confirming.amount), name: <bdi>{confirming.counterpartName}</bdi> })")
+        expect(history).toContain("fill(t('advances_confirm_passed_question'), { amount: money(confirming.amount), name: <bdi>{passedWith(confirming)}</bdi> })")
     })
 
     it("says, on each line passed on, to whom or from whom", () => {
-        expect(history).toContain("fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{e.counterpartName}</bdi> })")
+        expect(history).toContain("fill(t(e.amount < 0 ? 'advances_to_name' : 'advances_from_name'), { name: <bdi>{passedWith(e)}</bdi> })")
         expect(history).toContain("TRANSFERRED: 'advances_kind_transferred'")
     })
 })

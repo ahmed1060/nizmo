@@ -6,6 +6,7 @@ import { HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { Button, ButtonLink, Card, ConfirmDialog, EmptyState, Row } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
+import { nameIn } from '@/lib/names'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { MESSAGE_KINDS, MESSAGE_LANGUAGES, type CompanyMessage, type MessageKind, type MessageLanguage } from '@/lib/client-message-template'
 import { MESSAGE_NAME, companyMessageHref, companyMessagesApi, nizmoAgainApi, ownLanguages, putBackSince } from '@/lib/client-message-pages'
@@ -79,7 +80,7 @@ export default function CompanyMessagesCard({ companyId, superAdmin }: { company
     const line = (message: CompanyMessage | undefined, language: MessageLanguage) => {
         const said = t(LANGUAGE_NAME[language])
         return message?.own && message.changedAt
-            ? t('cmsg_company_own').replace('{language}', said).replace('{name}', message.changedBy ?? '').replace('{date}', day(message.changedAt))
+            ? t('cmsg_company_own').replace('{language}', said).replace('{name}', nameIn(locale, { en: message.changedBy ?? '', ar: message.changedByAr })).replace('{date}', day(message.changedAt))
             : t('cmsg_company_uses_nizmo').replace('{language}', said)
     }
 

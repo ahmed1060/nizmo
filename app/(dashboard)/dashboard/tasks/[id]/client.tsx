@@ -35,6 +35,7 @@ import { useBusyAction } from '@/lib/useBusyAction'
 import { useDeadlineClock } from '@/lib/useDeadlineClock'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 import { decidedByName } from '@/lib/decided-by'
+import { logAuthor } from '@/lib/task-authors'
 import { countOf } from '@/lib/plural'
 import { holdsTypedPoints, isApproved, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
@@ -81,7 +82,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, authorsAr = {}, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -99,6 +100,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     rating?: RatingPage | null
     /** One of this person's requests for more time on it waits (§7.34, 34b-2). */
     moreTimeAsked?: boolean
+    /** The Arabic names of whoever wrote its log, by their ids (LATER_CHANGES_PLAN.md §3.1, step 8s). */
+    authorsAr?: Record<string, string>
     nested?: { finished: boolean; originalHref?: string; original: boolean }
 }) {
     const { t, locale } = useLanguage()
@@ -882,7 +885,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)
     // What the last edit changed, for whoever it's for to see.
     const seesChanges = (task.isEdited || isEditedPersistent) && isOnTask
-    const editedBy = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')?.author || t('an_admin')
+    const lastEdit = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')
+    const editedBy = (lastEdit && logAuthor(lastEdit, authorsAr, locale)) || t('an_admin')
     const place = (task.place || task.location) ? placeOf(task) : null
 
     const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(task.status) && mayReturnToProgress && !hasReimbursements
@@ -1020,6 +1024,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             <SectionBoundary name="TaskCommentsLog">
                 <TaskCommentsLog
                     task={task}
+                    authorsAr={authorsAr}
                     userId={userId}
                     locked={locked}
                     onDeleteNote={(date: string) => handleDeleteItem('SUBMISSION_NOTE', date)}
@@ -1106,6 +1111,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     <TaskLocationHistorySection
                         task={task}
                         setTask={setTask}
+                        authorsAr={authorsAr}
                         userId={userId}
                         locked={locked}
                         setLocationToDelete={setLocationToDelete}
@@ -1239,8 +1245,9 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
  * or a location, which have blocks of their own. The SectionBoundary around
  * it means a malformed log costs only this block, not the page.
  */
-function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
+function TaskCommentsLog({ task, authorsAr, userId, locked, onDeleteNote }: {
     task: any
+    authorsAr: Record<string, string>
     userId: string
     /** Past its deadline, for whoever does it: a note stays. */
     locked: boolean
@@ -1258,7 +1265,7 @@ function TaskCommentsLog({ task, userId, locked, onDeleteNote }: {
                 {[...regularLogs].reverse().map((log: any, i: number) => (
                     <li key={`${log.date || log.createdAt}-${i}`}>
                         <div className="ui-note-head">
-                            <strong><bdi>{log.author}</bdi></strong>
+                            <strong><bdi>{logAuthor(log, authorsAr, locale)}</bdi></strong>
                             <span className="ui-hint"><SafeDate date={log.date || log.createdAt} locale={locale} /></span>
                             {log.type === 'SUBMISSION_NOTE' && task.status === 'IN_PROGRESS' && !locked && (log.authorId === userId || canEditTask) && (
                                 <Button size="sm" variant="quiet" icon={TrashIcon} onClick={() => onDeleteNote(log.date)}>{t('delete')}</Button>
