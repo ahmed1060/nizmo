@@ -778,10 +778,21 @@ other filled in when one is typed, if that's possible.
      - Add person on a client's page: the client.
      One of a client's people is kept by one name, as it was typed, so
      theirs is the same in both languages.
-   - **Then, by area,** one PR or more each, in this order: one's own name
-     in the account menu; names in notifications written from then on; who
-     last changed a status; a cost's, a location's and the rest's author; and
-     the staff screens found left when these started (2026-12-28).
+   - **8o. One's own name (Done, #641):** the account button and its menu,
+     the name written over a face photo while it's looked at, and "For me" in
+     Add expense, in the page's language:
+     - the session keeps a person's names in both languages, at sign-in and
+       on its minute's check, as it does the company's (7b), so a name
+       corrected or completed by whoever may edit it shows without signing in
+       again;
+     - once one's own name is saved, the session reads it from the account.
+       It was taken from the browser, and it's what others are told did
+       something;
+     - a Super Admin has one name, as before.
+   - **Then, by area,** one PR or more each, in this order: names in
+     notifications written from then on; who last changed a status; a cost's,
+     a location's and the rest's author; and the staff screens found left when
+     these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8090,3 +8101,7 @@ No migration.
   portal's round 2. Step 8n (#640): the invitation's and the update email, the
   page the invitation opens, and Add person name the office, the client and
   the sender in the reader's language. No migration.
+- **2026-12-28:** Names, step 8o (#641): one's own name in the page's language
+  in the account menu, kept by the session in both languages. It comes before
+  the notifications, as they name whoever did something from the session. No
+  migration.

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [641],
+        en: "The session keeps a person's first and last names in Arabic too (firstNameAr, lastNameAr), at sign-in and on its minute's check, which now catches a changed name up. After a save, update() makes the server read the names from the account; what the browser sends isn't used. No migration, no new permission.",
+        ar: "تحتفظ الجلسة بالاسم الأول واسم العائلة بالعربية أيضًا (firstNameAr وlastNameAr) عند تسجيل الدخول وفي فحص كل دقيقة، الذي أصبح يلحق بالاسم إذا تغيّر. وبعد الحفظ يقرأ الخادم الاسم من الحساب، ولا يستخدم ما يرسله المتصفح. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [640],
         en: "The client portal's invitation and tax update emails, and the invitation's page, use the Arabic name of the company, the client and the sender in Arabic, or the one name there is. No migration, no new permission.",
         ar: "تستخدم رسالتا الدعوة وتحديث الموقف الضريبي في بوابة العملاء، وصفحة الدعوة، الاسم العربي للشركة والعميل والمُرسل في العربية، أو الاسم الموجود إن كان بلغة واحدة. بلا ترحيل ولا صلاحية جديدة.",

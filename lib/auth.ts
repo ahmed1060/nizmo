@@ -8,6 +8,7 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { RoleService, PREVIEW_LASTS_MS } from "@/lib/services/role.service"
 import { CATALOGUE_VERSION } from "@/lib/permissions/catalogue"
 import { prisma } from "@/lib/prisma"
+import { SESSION_NAMES, sessionNames } from "@/lib/names"
 import bcrypt from "bcryptjs"
 import { v4 as uuidv4 } from 'uuid'
 
@@ -404,11 +405,10 @@ export const authOptions: NextAuthOptions = {
 
                     return {
                         id: validatedUser.id,
-                        name: `${validatedUser.firstName} ${validatedUser.lastName}`,
+                        // In both languages, for the page's (LATER_CHANGES_PLAN.md §3.1, step 8o).
+                        ...sessionNames(validatedUser),
                         email: validatedUser.email,
                         role: validatedUser.role,
-                        firstName: validatedUser.firstName,
-                        lastName: validatedUser.lastName,
                         gender: validatedUser.gender || 'MALE',
                         avatar: validatedUser.avatar || null,
                         image: validatedUser.avatar || null, // Map to standard NextAuth field
@@ -471,6 +471,8 @@ export const authOptions: NextAuthOptions = {
                 session.user.grants = token.grants ?? ""
                 session.user.firstName = token.firstName as string
                 session.user.lastName = token.lastName as string
+                session.user.firstNameAr = token.firstNameAr ?? null
+                session.user.lastNameAr = token.lastNameAr ?? null
                 session.user.gender = token.gender as string
                 session.user.avatar = avatar
                 session.user.image = avatar
@@ -539,6 +541,8 @@ export const authOptions: NextAuthOptions = {
                 token.role = user.role
                 token.firstName = user.firstName
                 token.lastName = user.lastName
+                token.firstNameAr = user.firstNameAr ?? null
+                token.lastNameAr = user.lastNameAr ?? null
                 token.gender = user.gender
                 token.sessionVersion = (user as any).sessionVersion || 0
                 // Store in multiple fields to be safe against stripping
@@ -712,6 +716,9 @@ export const authOptions: NextAuthOptions = {
                                     where: { id: userId },
                                     select: {
                                         sessionVersion: true, keptSession: true, status: true, emailVerifiedAt: true, mfaEnabled: true,
+                                        // So a name corrected or completed by whoever may
+                                        // edit it shows without signing in again.
+                                        ...SESSION_NAMES,
                                         // Caught up here too, should the page that
                                         // changed it not have written the session
                                         // again (lib/refresh-session.ts).
@@ -765,6 +772,7 @@ export const authOptions: NextAuthOptions = {
                             }
                             dbVersion = u?.sessionVersion || 0
                             keptSession = u?.keptSession ?? null
+                            Object.assign(token, sessionNames(u))
                             token.userStatus = u?.status
                             token.companyBanned = u?.company?.isBanned || false
                             token.emailVerified = !!u?.emailVerifiedAt
@@ -930,8 +938,15 @@ export const authOptions: NextAuthOptions = {
             if (trigger === 'update' && session) {
                 // Which fields, not their values: a step-up code rides in here.
                 console.log('JWT Update Triggered:', Object.keys(session))
-                if (session.firstName !== undefined) token.firstName = session.firstName
-                if (session.lastName !== undefined) token.lastName = session.lastName
+                // One's own name, once it's saved: read from the account in
+                // both languages, never taken from the browser, as it's what
+                // others are told did something.
+                if ((session.firstName !== undefined || session.lastName !== undefined) && token.sub && !isClientAccount(token)) {
+                    const person = token.role === 'SUPER_ADMIN'
+                        ? await prisma.superAdmin.findUnique({ where: { id: token.sub }, select: { firstName: true, lastName: true } })
+                        : await prisma.user.findUnique({ where: { id: token.sub }, select: SESSION_NAMES })
+                    if (person) Object.assign(token, sessionNames(person))
+                }
                 if (session.gender !== undefined) token.gender = session.gender
 
                 // Allow both 'avatar' and 'image' as keys in the update call

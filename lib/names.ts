@@ -55,6 +55,24 @@ export function personName(person: PersonNames, locale: Locale): string {
     return [first, last].filter(Boolean).join(" ")
 }
 
+/** What a session is written from of its person's names: read at sign-in, on its minute's check, and once they change (step 8o). */
+export const SESSION_NAMES = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
+
+/** The names a session keeps: both languages, and the whole one in English, which is what's written down as who did something. */
+export function sessionNames(person: PersonNames) {
+    return {
+        name: `${person.firstName} ${person.lastName}`.trim(),
+        firstName: person.firstName, lastName: person.lastName,
+        firstNameAr: person.firstNameAr ?? null, lastNameAr: person.lastNameAr ?? null,
+    }
+}
+
+/** Whoever is signed in, in the page's language: the name a client's person or an older session has whole, where that's all it has. */
+export function sessionPersonName(user: Partial<PersonNames> & { name?: string | null }, locale: Locale): string {
+    const { firstName, lastName, firstNameAr, lastNameAr } = user
+    return personName({ firstName: firstName ?? "", lastName: lastName ?? "", firstNameAr, lastNameAr }, locale) || user.name?.trim() || ""
+}
+
 /**
  * A person's name in Arabic, each part in Arabic or as it has it, where
  * either part has Arabic; none where neither has (PR 418). Kept beside a
