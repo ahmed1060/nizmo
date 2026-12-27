@@ -7221,6 +7221,11 @@ export const en = {
         file_next: "Next",
         file_position: "{n} of {total}",
         file_not_opened: "This file didn't open. Close it and try again.",
+        // Files inside the app (components/AppFiles.tsx).
+        app_file_coming: "Getting the file…",
+        app_file_saved: "File saved.",
+        app_file_failed: "This file didn't open or download. Try again.",
+        app_file_no_viewer: "This phone has no app that opens PDFs. Use Download to save the file instead.",
         ui_expired: "Expired",
         ui_expires_soon: "Expires soon",
         count_statements_zero: "{n} statements",
