@@ -8007,3 +8007,23 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   the middle of a run. Only the client being read at that moment can overlap.
 - **2026-12-27:** §7.79, the owner's hour for the agent: 8:00, an hour after
   SadekSapExtractor's. It still waits where that one is running. Version 0.1.3.
+- **2026-12-27:** §7.79, the owner's final plan for the agent, in place of the
+  five minutes it gave the other program, and of sending each client as it's read:
+  - 8:00 exactly, or once the server is on. It waits only while the other
+    program runs.
+  - It says when it reads the portal, in `C:\ProgramData\NizmoTaxAgent\running.json`,
+    `{"pid":…,"startedAt":"…"}`, so the other program can wait for it. The file
+    is there only while it reads.
+  - One question at install: does another program use the portal on this
+    server? With no, it never looks or waits.
+  - Each client is kept on the server as soon as it's read, and all are sent
+    together at the end, in as few requests as they fit in.
+  - After any stop it goes on from the client it was on. The ones already
+    read are kept, and aren't read again.
+  - Reading the other program's saved files was considered and dropped.
+- **2026-12-27:** §7.79, my choices in it: a run left unfinished goes on the next
+  day too, or a server switched off each evening might never reach the end and
+  send nothing. It counts for the day of its last read. A client the agent
+  stops on three times is left for the next run. `/api/tax-server/runs` takes
+  the clients and the run's end, and `/api/tax-server/clients` is removed: no
+  server was ever paired. No migration.
