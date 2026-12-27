@@ -23,7 +23,7 @@ const state = { locale: "en" as "en" | "ar" }
 const words = () => (state.locale === "ar" ? ar : en) as Record<string, string>
 vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: state.locale, t: (key: string) => words()[key] ?? key }) }))
 // next/font only runs in Next's compiler; the variables are all the page needs of it.
-vi.mock("@/app/fonts", () => ({ fontVariables: "font-outfit font-inter font-noto-arabic" }))
+vi.mock("@/app/fonts", () => ({ fontVariables: "font-outfit font-inter" }))
 const report = vi.hoisted(() => ({ calls: [] as unknown[] }))
 vi.mock("@/lib/client-error-report", () => ({ reportClientError: async (error: unknown) => { report.calls.push(error); return "3FA9C2D1" } }))
 beforeEach(() => { state.locale = "en"; report.calls.length = 0 })
@@ -187,7 +187,7 @@ describe("when the app itself broke (app/global-error.tsx)", () => {
     it("says the same as a page that broke, the whole screen in the page's colour", async () => {
         const { default: GlobalError } = await import("@/app/global-error")
         const html = renderToStaticMarkup(h(GlobalError, { error: new Error("boom") }))
-        expect(html).toMatch(/^<html lang="en" dir="ltr" data-theme="light" class="font-outfit font-inter font-noto-arabic">/)
+        expect(html).toMatch(/^<html lang="en" dir="ltr" data-theme="light" class="font-outfit font-inter">/)
         expect(html).toContain("<title>This page stopped working</title>")
         expect(html).toContain('<main class="ui-error-page"><div class="ui-panel"><div class="ui-empty">')
         expect(html).toContain('<h1 tabindex="-1" class="ui-empty-title ui-error-title">This page stopped working</h1>')
