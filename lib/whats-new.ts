@@ -17,8 +17,8 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-28",
-        en: "The emails a client's people get, their invitation and the news that their tax position was updated, now name your office, the client and whoever sent them in the email's own language.",
-        ar: "رسائل البريد التي تصل إلى أفراد العميل، وهي الدعوة والإخطار بتحديث الموقف الضريبي، أصبحت تذكر اسم المكتب والعميل والمُرسل بلغة الرسالة نفسها.",
+        en: "The invitation a client's people get by email, and the page it opens, now name your office and the client in the reader's own language. The email names whoever sent it that way too.",
+        ar: "أصبحت رسالة الدعوة التي تصل إلى أفراد العميل، والصفحة التي تفتحها، تذكران اسم المكتب والعميل بلغة القارئ. وتذكر الرسالة اسم المُرسل بلغتها أيضًا.",
     },
     {
         on: "2026-12-28",
