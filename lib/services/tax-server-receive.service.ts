@@ -79,8 +79,8 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
 
     const { result, email } = await prisma.$transaction(async tx => {
         // Held first, as an upload and archiving hold it. One query after another: a transaction has one connection.
-        const [client] = await tx.$queryRaw<{ id: string; name: string; nameAr: string | null; archivedAt: Date | null }[]>`
-            SELECT id, name, "nameAr", "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
+        const [client] = await tx.$queryRaw<{ id: string; name: string; archivedAt: Date | null }[]>`
+            SELECT id, name, "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
         await fromServer(tx, companyId)
         stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR SHARE`)
 
@@ -198,7 +198,7 @@ const keepTold = (tx: Tx, companyId: string, taxNumberKey: string, runTold: Pris
     tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey } }, data: { runTold } })
 
 /** The client's claims, all of them, as an upload saves them. Null where what's there is newer. */
-async function saveClaims(tx: Tx, server: Server, client: { id: string; name: string; nameAr: string | null }, sent: ClientSent, claims: Parameters<typeof replaceClaims>[2], now: Date, today: string): Promise<{ email: TaxEmailPlan | null } | null> {
+async function saveClaims(tx: Tx, server: Server, client: { id: string; name: string }, sent: ClientSent, claims: Parameters<typeof replaceClaims>[2], now: Date, today: string): Promise<{ email: TaxEmailPlan | null } | null> {
     const of = { id: client.id, companyId: server.companyId }
     const was = await tx.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, emailedOn: true, fromServer: true } })
     const readOn = dateOf(sent.readOn)
@@ -213,7 +213,7 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
     const before = await tx.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: server.companyId, taxNumberKey: sent.key } }, select: { lastRunId: true } })
     if (!changed && was?.fromServer && before?.lastRunId === sent.runId && +was.asOf === +readOn) return { email: null }
 
-    const email = changed && !first ? await taxEmailPlan(tx, { ...of, name: client.name, nameAr: client.nameAr }, was?.emailedOn ?? null, today, sent.readOn) : null
+    const email = changed && !first ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
     const kept = {
         asOf: readOn, uploadedById: null, uploadedByName: null, uploadedAt: now, fromServer: true,
         // The day they were last emailed, the company's: one email a day however many times it's sent.

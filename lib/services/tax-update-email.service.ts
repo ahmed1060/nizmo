@@ -6,8 +6,7 @@ import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { taxUpdateEmail } from "@/lib/tax-update-email"
 import { sendOfficeEmail } from "@/lib/email"
 import { defaultBrandColour } from "@/lib/page-brand-colour"
-import { nameIn, type TwoLanguages } from "@/lib/names"
-import { senderIn, senderOf } from "@/lib/services/client-account.service"
+import { senderOf } from "@/lib/services/client-account.service"
 
 /**
  * The update email (CLIENT_PORTAL_PLAN.md §4.4, step 11b; PR 351): who an
@@ -22,7 +21,7 @@ type Tx = Prisma.TransactionClient
 /** Whom an upload emails, and what they're told; or why it emails none. */
 export type TaxEmailPlan =
     | { state: "off" | "nobody" | "today" }
-    | { state: "send"; office: TwoLanguages; client: TwoLanguages; asOf: string; people: { name: string; email: string; language: ClientLanguage }[] }
+    | { state: "send"; office: string; client: string; asOf: string; people: { name: string; email: string; language: ClientLanguage }[] }
 
 /** A language as it's kept: Arabic or English, which the database holds it to. */
 const languageOf = (kept: string): ClientLanguage => (kept === "en" ? "en" : "ar")
@@ -35,19 +34,18 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10)
  * none where no one of the client's people has set a password, those still
  * invited having their invitation; and none where the client was emailed
  * today already, the company's day. Otherwise each of them who has set a
- * password, in the language their account keeps, which names the office and
- * the client too.
+ * password, in the language their account keeps.
  */
 export async function taxEmailPlan(
     tx: Tx,
-    client: { id: string; companyId: string; name: string; nameAr: string | null },
+    client: { id: string; companyId: string; name: string },
     emailedOn: Date | null,
     today: string,
     asOf: string,
 ): Promise<TaxEmailPlan> {
     const company = await tx.company.findUniqueOrThrow({
         where: { id: client.companyId },
-        select: { name: true, nameAr: true, taxUpdateEmails: true, package: { select: { hasCompanyManagement: true, hasHR: true, hasClientPortal: true } } },
+        select: { name: true, taxUpdateEmails: true, package: { select: { hasCompanyManagement: true, hasHR: true, hasClientPortal: true } } },
     })
     if (!company.taxUpdateEmails || !hasModule(resolveBundles(company.package), "TAX_POSITION")) return { state: "off" }
     const people = await tx.clientAccount.findMany({
@@ -59,8 +57,8 @@ export async function taxEmailPlan(
     if (emailedOn && dayOf(emailedOn) >= today) return { state: "today" }
     return {
         state: "send",
-        office: { en: company.name, ar: company.nameAr },
-        client: { en: client.name, ar: client.nameAr },
+        office: company.name,
+        client: client.name,
         asOf,
         people: people.map(person => ({ name: person.name, email: person.email, language: languageOf(person.language) })),
     }
@@ -113,10 +111,10 @@ export async function sendTaxUpdateEmails(
                 const email = taxUpdateEmail({
                     language: person.language,
                     person,
-                    office: nameIn(person.language, plan.office),
-                    client: nameIn(person.language, plan.client),
+                    office: plan.office,
+                    client: plan.client,
                     asOf: plan.asOf,
-                    sender: senderIn(person.language, sender),
+                    sender,
                     signIn: `${base}/login`,
                     privacy: `${base}/privacy`,
                     brand,
@@ -153,7 +151,7 @@ export async function sendTaxUpdateEmails(
             await AuditLogService.log("UPDATE_TAX_POSITION_NOT_EMAILED", "VENDOR", clientId, {
                 userId: superAdmin ? null : by.id ?? null,
                 superAdminId: superAdmin ? by.id ?? null : null,
-                details: { name: plan.client.en, people: failed },
+                details: { name: plan.client, people: failed },
             })
         } catch (error) {
             console.error("[tax update email] that some couldn't be sent couldn't be logged either", error)

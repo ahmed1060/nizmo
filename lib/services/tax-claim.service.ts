@@ -315,7 +315,7 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
         // it: two saves go one after the other, and a client archived
         // meanwhile is refused. One query after another from here: a
         // transaction has one connection.
-        const held = await tx.$queryRaw<{ name: string; nameAr: string | null; archivedAt: Date | null }[]>`SELECT name, "nameAr", "archivedAt" FROM "Client" WHERE id = ${client.id} FOR UPDATE`
+        const held = await tx.$queryRaw<{ name: string; archivedAt: Date | null }[]>`SELECT name, "archivedAt" FROM "Client" WHERE id = ${client.id} FOR UPDATE`
         if (!held.length) throw new Error("CLIENT_NOT_FOUND")
         if (held[0].archivedAt) throw new Error("CLIENT_ARCHIVED")
         if (await heldSource(tx, client.companyId) !== "BOOKMARK") throw new Error("TAX_FROM_OFFICE_SERVER")
@@ -330,7 +330,7 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
 
         // Whether the client's people are emailed (§4.4, PR 351), read while
         // the client is held, so two uploads at once email it once a day.
-        const email = await taxEmailPlan(tx, { id: client.id, companyId: client.companyId, name: held[0].name, nameAr: held[0].nameAr }, position?.emailedOn ?? null, today, upload.asOf)
+        const email = await taxEmailPlan(tx, { id: client.id, companyId: client.companyId, name: held[0].name }, position?.emailedOn ?? null, today, upload.asOf)
 
         const kept = {
             asOf: dateOf(upload.asOf),

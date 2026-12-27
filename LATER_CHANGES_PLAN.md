@@ -771,13 +771,15 @@ other filled in when one is typed, if that's possible.
      area's own pages name the company, the client and the accountant in the
      page's language already (the client portal's round 2, #584). What was
      left around it:
-     - the invitation's email and the update email: the office, the client
-       and whoever sent it in the email's language, the office's name it's
-       from and the name a reply goes to too;
+     - the invitation's email: the office, the client and whoever sent it
+       in the email's language, the office's name it's from and the name a
+       reply goes to too;
      - the page the invitation opens: the office and the client;
      - Add person on a client's page: the client.
      One of a client's people is kept by one name, as it was typed, so
-     theirs is the same in both languages.
+     theirs is the same in both languages. The email that a client's tax
+     position was updated still names everyone in English: it's the tax
+     portal's, left alone while that's worked on.
    - **Then, by area,** one PR or more each, in this order: one's own name
      in the account menu; names in notifications written from then on; who
      last changed a status; a cost's, a location's and the rest's author; and
@@ -8087,6 +8089,6 @@ No migration.
 - **2026-12-28:** Names, the last steps started on the owner's word (§3.1),
   as PRs stacked in merge order, none merged before they approve. Taking stock
   of today's code first: the client's area's pages were done with the client
-  portal's round 2. Step 8n (#640): the invitation's and the update email, the
-  page the invitation opens, and Add person name the office, the client and
-  the sender in the reader's language. No migration.
+  portal's round 2. Step 8n (#640): the invitation's email, the page it opens,
+  and Add person name the office, the client and the sender in the reader's
+  language. The tax portal's files aren't touched. No migration.
