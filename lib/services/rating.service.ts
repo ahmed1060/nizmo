@@ -1,5 +1,6 @@
 import { workCompletedIn } from "@/lib/completed-work"
 import { prisma } from "@/lib/prisma"
+import { decidedBySaved } from "@/lib/decided-by"
 import { Prisma } from "@prisma/client"
 import { checkRatings, mayRate, ratingShown, monthOfRatings, type PersonRating, type RatingPage } from "@/lib/rating"
 import { noticeRow } from "@/lib/notice-row"
@@ -83,8 +84,8 @@ export class RatingService {
             for (const r of checked.ratings.filter(r => !r.excluded)) {
                 await tx.user.update({ where: { id: r.userId }, data: { totalDifficultyPoints: { increment: r.points } } })
             }
-            if (kind === "TASK") await tx.task.update({ where: { id }, data: { status: "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
-            else await tx.obligation.update({ where: { id }, data: { status: work.status === "ARCHIVED" ? "ARCHIVED" : "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: `${session.user.role} ${session.user.name ?? ""}`.trim() } })
+            if (kind === "TASK") await tx.task.update({ where: { id }, data: { status: "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: decidedBySaved(session.user) } })
+            else await tx.obligation.update({ where: { id }, data: { status: work.status === "ARCHIVED" ? "ARCHIVED" : "COMPLETED", completedUnratedAt: null, lastStatusUpdateBy: decidedBySaved(session.user) } })
             await tx.ratingLater.deleteMany({ where })
 
             // With its title, so they know which (the older notice, without one, still reads for rows already sent).

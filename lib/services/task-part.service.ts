@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { decidedBySaved } from "@/lib/decided-by"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { noticeRow } from "@/lib/notice-row"
 import { sessionParam } from "@/lib/notice-names"
@@ -109,7 +110,7 @@ export class TaskPartService {
 
             await tx.task.update({
                 where: { id },
-                data: { formerParts: parts as any, comments, lastStatusUpdateBy: `${role} ${session.user.name}` },
+                data: { formerParts: parts as any, comments, lastStatusUpdateBy: decidedBySaved(session.user) },
             })
 
             // Approved or closed, their costs are paid now, not at the task's

@@ -156,7 +156,7 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     </>
     // Who approved, completed or rejected it.
     const decidedBy = (o: ObligationRow) => DECIDED.includes(o.status) && o.lastStatusUpdateBy
-        ? t('list_status_by').replace('{name}', decidedByName(o.lastStatusUpdateBy))
+        ? t('list_status_by').replace('{name}', decidedByName(o.lastStatusUpdateBy, locale))
         : null
     const due = (o: ObligationRow) => <DueDate overdue={overdue(o)}><SafeDate date={countingDeadline(o)} locale={locale} format="short" /></DueDate>
     // What's next for whoever it's for: starting it, going on with it.

@@ -869,7 +869,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     }
 
     const decidedBy = DECIDED.includes(task.status) && task.lastStatusUpdateBy
-        ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
+        ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy, locale))
         : undefined
     // Its costs, once it's done, are paid or waiting to be.
     const owesCosts = task.totalCost !== undefined && task.totalCost > 0 && isApproved(task.status)
