@@ -6153,6 +6153,18 @@ they noticed that it opens at the storage's own address.
    now builds both apps, to see that they compile. The app needs a new build;
    one from before it works as it did. No migration.
 
+7. **Why PDFs stay as they are (#634)**, on the owner's word (27 December). Their
+   trial of the files already stored found that most PDFs over 300 KB wouldn't
+   become smaller, and it doesn't say why. A second button on the same card
+   looks at up to 100 of them, evenly from the largest to the smallest, in the
+   browser, and gives the files and their size for each reason
+   (`lib/pdf-stays.ts`): signed or locked, mostly text, photos small already,
+   not understood, too slow, or the kind of photo that's left alone, such as a
+   scan packed twice, a grey with a profile of its own, or black and white. A
+   PDF counts once, under what most of it is. It changes no file, and what's
+   made smaller, and how, stays as it was. What to do for each reason is decided
+   once the numbers are known. No migration.
+
 **Outside the code:** once PR 1 was live, the bucket was made private, on the
 owner's own yes (26 December). Both apps were built after PR 5, with
 the camera's button (27 December). Running PR 5's tool on the stored files waits
@@ -7854,6 +7866,12 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   below. No migration.
 - **2026-12-27:** §7.78 added, on the owner's word, and built (#633): permission
   hours, missions and missing punches tell whoever decides them. No migration.
+- **2026-12-27:** §7.77's PR 6 (#631) merged, on the owner's word; Codex found no
+  problem. The check-in app was built again for both phones. The owner's trial
+  of the stored files (PR 5) found most PDFs would stay as they are, without
+  saying why, so PR 7 (#634) counts the reasons on some of them, with no
+  migration.
+- **2026-12-27:** §7.76's PR 6 (#632) and §7.78 (#633) merged.
 - **2026-12-25:** §7.79's PR 1 built on #615: a client's tax number, and the
   office's tax server added and connected on the Client portal tab. Its three
   migrations only add, and wait for the owner's own yes.

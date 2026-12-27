@@ -32,7 +32,7 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 
 const { fitsInPlace, mayShrink } = await import("@/lib/stored-file-sizes")
 const { replaceWithSmaller, storedFilesToShrink } = await import("@/lib/services/stored-file-sizes.service")
-const { addedUp, shrinkOne, tryOne } = await import("@/lib/shrink-stored")
+const { addedUp, lookAtPdf, reasonsOf, shrinkOne, somePdfs, tryOne } = await import("@/lib/shrink-stored")
 
 const jpeg = (size: number) => { const bytes = new Uint8Array(size); bytes.set([0xff, 0xd8]); bytes.set([0xff, 0xd9], size - 2); return bytes }
 const pdf = (size: number) => { const bytes = new Uint8Array(size); bytes.set(new TextEncoder().encode("%PDF-1.7")); bytes.set(new TextEncoder().encode("%%EOF\n"), size - 6); return bytes }
@@ -120,5 +120,39 @@ describe("a trial, in the browser", () => {
         vi.stubGlobal("fetch", async (url: string) => { asked.push(url); return new Response(new Uint8Array(200 * KB)) })
         expect(await shrinkOne({ path: "c1/misc/1-a.jpg", size: MB })).toBeNull()
         expect(asked).toEqual(["/api/admin/stored-files/c1/misc/1-a.jpg"])
+    })
+})
+
+describe("why PDFs stay as they are", () => {
+    const list = Array.from({ length: 1000 }, (_, i) => ({ path: `c1/records/${i}.${i % 2 ? "pdf" : "jpg"}`, size: (1000 - i) * KB }))
+
+    it("is asked of some of them, from the largest to the smallest", () => {
+        const some = somePdfs(list)
+        expect(some).toHaveLength(100)
+        expect(new Set(some.map(f => f.path)).size).toBe(100)
+        expect(some.every(f => f.path.endsWith(".pdf"))).toBe(true)
+        expect([some[0].path, some[99].path]).toEqual(["c1/records/5.pdf", "c1/records/995.pdf"])
+        expect(somePdfs(list.slice(0, 10)).map(f => f.path)).toEqual([1, 3, 5, 7, 9].map(i => `c1/records/${i}.pdf`))
+        expect(somePdfs([])).toEqual([])
+    })
+
+    it("sends nothing: it only opens each", async () => {
+        const asked: unknown[][] = []
+        const locked = new TextEncoder().encode("%PDF-1.7 trailer << /Encrypt 5 0 R >>")
+        vi.stubGlobal("fetch", async (...call: unknown[]) => { asked.push(call); return new Response(locked) })
+        expect(await lookAtPdf({ path: "c1/misc/1-a.pdf", size: MB })).toEqual({ path: "c1/misc/1-a.pdf", size: locked.length, stays: "signed" })
+        expect(asked).toEqual([["/api/admin/stored-files/c1/misc/1-a.pdf", { cache: "no-store" }]])
+        vi.stubGlobal("fetch", async () => new Response("not a PDF"))
+        expect((await lookAtPdf({ path: "c1/misc/1-a.pdf", size: MB })).stays).toBe("not_understood")
+        vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }))
+        expect(await lookAtPdf({ path: "c1/misc/1-a.pdf", size: MB })).toEqual({ path: "c1/misc/1-a.pdf", size: MB, stays: "unread" })
+    })
+
+    it("is added up by reason, the one that holds the most first", () => {
+        const file = (size: number, stays: Parameters<typeof reasonsOf>[0][number]["stays"]) => ({ path: "c1/misc/a.pdf", size, stays })
+        expect(reasonsOf([file(10, "text"), file(50, "grey"), file(15, "text"), file(5, null)])).toEqual([
+            { stays: "grey", files: 1, bytes: 50 }, { stays: "text", files: 2, bytes: 25 }, { stays: null, files: 1, bytes: 5 },
+        ])
+        expect(reasonsOf([])).toEqual([])
     })
 })
