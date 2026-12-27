@@ -4427,9 +4427,10 @@ Every UI PR meets all of these, and its screenshots show it:
   the default indigo.
 - **The building blocks** live in `components/ui/`. Pages compose them and
   don't re-style them.
-- **Fonts** are loaded with `next/font`, as Inter already is. Noto Sans
-  Arabic is added with its Arabic subset. Outfit, the app's main font
-  today, goes once no page uses it.
+- **Fonts** are files in the repository (`app/typefaces/`, each with its
+  licence), so a build downloads none. `next/font/local` loads Inter and
+  Outfit (`app/fonts.ts`), and `typefaces.css` the rest, Noto Sans Arabic
+  with it. Outfit, the app's main font today, goes once no page uses it.
 - **Existing colour variables** (`--primary`, `--surface`, `--text-soft`
   and the rest) stay for the pages not yet moved. When the last page using
   one moves to the building blocks, it's removed, and so is a style no

@@ -624,6 +624,8 @@ input::-webkit-credentials-auto-fill-button {
   --chat-bubble: #d9fdd3;
   --chat-ink: #111b21;
 
+  /* Its files are in app/typefaces/typefaces.css; Inter's and Outfit's variables are app/fonts.ts's. */
+  --font-noto-arabic: 'Noto Sans Arabic', 'Noto Sans Arabic Fallback';
   --font-ui: var(--font-inter), var(--font-noto-arabic), system-ui, sans-serif;
   /* What's typed as it is, such as a command in a guide (PR 282): equal-width letters. */
   --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
