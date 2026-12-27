@@ -45,8 +45,8 @@ never sent to Nizmo.
 ## The clients' logins
 
 An Excel file with three columns, in this order: tax number, username,
-password. A row of headings is fine. A password is taken exactly as its cell
-has it, so check for a space left at its end by mistake.
+password. A row of headings is fine. Spaces at the start or end of a cell are
+left out, a password's too; spaces inside it stay.
 
 ```
 nizmo-tax-agent.exe clients import C:\clients.xlsx
