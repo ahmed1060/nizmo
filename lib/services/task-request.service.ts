@@ -3,6 +3,7 @@ import { sessionHasModule } from "@/lib/features/require"
 import { can, grantFor } from "@/lib/permissions/can"
 import { mayReviewTaskRequest, taskRequestScope, type TaskRequestTarget, type TaskRequestViewer } from "@/lib/task-request-access"
 import { prisma } from "@/lib/prisma"
+import { firstNameParam } from "@/lib/notice-names"
 import { teamMemberWhere } from "@/lib/team-scope"
 import { holdersOf } from "@/lib/permissions/holders"
 import { calendarDateStr, endOfDayIn, startOfDayIn } from "@/lib/time"
@@ -297,7 +298,7 @@ export const TaskRequestService = {
         if (!mayAskForTask(viewer)) throw new Error("ACCESS_DENIED")
         const companyId = viewer.companyId!
         return prisma.$transaction(async tx => {
-            const asker = await tx.user.findUnique({ where: { id: viewer.id! }, select: { teamLeaderId: true, firstName: true } })
+            const asker = await tx.user.findUnique({ where: { id: viewer.id! }, select: { teamLeaderId: true, firstName: true, firstNameAr: true } })
             // A renewal (§7.62) is asked by whoever can see the record, not
             // only its client's accountant, so it takes the record's client.
             const record = input.recordId ? await renewedRecord(tx, viewer, input.recordId) : null
@@ -337,7 +338,7 @@ export const TaskRequestService = {
                 select: { id: true },
             })
             await NotificationService.notifyMany(reviewers.map(r => r.id), "TASK_REQUEST_NEW",
-                { key: "notice_task_request_new", params: { name: asker?.firstName ?? "", title: original.title } }, created.id, tx)
+                { key: "notice_task_request_new", params: { name: firstNameParam(asker), title: original.title } }, created.id, tx)
             return { id: created.id }
         })
     },

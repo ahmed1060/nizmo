@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { holdersOf } from "@/lib/permissions/holders"
 import { noticeRow } from "@/lib/notice-row"
-import type { NoticeKey } from "@/lib/notice"
+import type { NoticeKey, NoticeParam } from "@/lib/notice"
 import type { WorkKind } from "./rating.service"
 
 /**
@@ -70,7 +70,7 @@ export async function taskReviewersOf(db: Db, task: { companyId: string | null; 
  * Tells whoever may review the task that it's handed in, but not whoever
  * handed it in. `taskId` is what the notice opens.
  */
-export async function tellTaskReviewers(db: Db, taskId: string, actorId: string | null, key: NoticeKey, params: Record<string, string>) {
+export async function tellTaskReviewers(db: Db, taskId: string, actorId: string | null, key: NoticeKey, params: Record<string, NoticeParam>) {
     const task = await db.task.findUnique({
         where: { id: taskId },
         select: { companyId: true, createdBy: true, assignees: { select: { id: true, teamLeaderId: true } } },

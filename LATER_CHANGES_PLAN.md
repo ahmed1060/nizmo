@@ -789,10 +789,22 @@ other filled in when one is typed, if that's possible.
        It was taken from the browser, and it's what others are told did
        something;
      - a Super Admin has one name, as before.
-   - **Then, by area,** one PR or more each, in this order: names in
-     notifications written from then on; who last changed a status; a cost's,
-     a location's and the rest's author; and the staff screens found left when
-     these started (2026-12-28).
+   - **8p. People's names in notifications (Done, #642):** the sentence was
+     in the reader's language already, and whoever it names was in English:
+     - a notice keeps the name in both languages, as it was when it was
+       sent, and the bell and the phone's notice each show the reader's;
+     - in every one that names a person: whoever asked for a day off, a
+       salary advance, an attendance request, more time, a task or anything
+       else; sent an expense, a photo of their face or a part of a task;
+       handed in, updated or commented on work; whose acting role ended; a
+       new team leader, and who joined or left a team; and one's own new
+       name;
+     - one already sent keeps the name it was written with;
+     - nothing on a phone's locked screen changes: it names nobody (§7.76).
+   - **Then, by area,** one PR or more each, in this order: a client's and
+     the company's names in notifications written from then on; who last
+     changed a status; a cost's, a location's and the rest's author; and the
+     staff screens found left when these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8105,3 +8117,7 @@ No migration.
   in the account menu, kept by the session in both languages. It comes before
   the notifications, as they name whoever did something from the session. No
   migration.
+- **2026-12-28:** Names, step 8p (#642): a person named in a notification is
+  named in the reader's language, from the ones sent from now on. The notice
+  keeps both names in its details, so there's no migration. A tab still open
+  from before shows no name in a new notice until it's reloaded.

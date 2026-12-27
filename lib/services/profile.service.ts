@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { optional } from "@/lib/notice"
+import { personParam } from "@/lib/notice-names"
 import { can } from "@/lib/permissions/can"
 import { CreateProfileRequestInput } from "../validations/profile.schema"
 import { approvedNames } from "@/lib/names"
@@ -95,10 +96,11 @@ export class ProfileService {
         // §3.1, step 4c, PR 404). One asked before, with its English only,
         // keeps an Arabic as PR 398 did.
         const now = await prisma.user.findUnique({ where: { id: request.userId }, select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
+        const names = approvedNames(request, now)
         await prisma.$transaction(async (tx) => {
             await tx.user.update({
                 where: { id: request.userId },
-                data: approvedNames(request, now),
+                data: names,
             })
             await tx.profileUpdateRequest.update({
                 where: { id },
@@ -110,7 +112,7 @@ export class ProfileService {
             await NotificationService.notify(
                 request.userId,
                 'PROFILE_UPDATE',
-                { key: 'notice_name_change_approved', params: { name: `${request.newFirstName} ${request.newLastName}` } },
+                { key: 'notice_name_change_approved', params: { name: personParam({ firstNameAr: now?.firstNameAr, lastNameAr: now?.lastNameAr, ...names }) } },
                 // The request, which the bell opens on the Requests page (UI_PLAN.md §2.3, part 5a).
                 id,
                 tx

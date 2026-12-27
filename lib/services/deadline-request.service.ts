@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { sessionParam } from "@/lib/notice-names"
 import { can } from "@/lib/permissions/can"
 import { scopesToTeam } from "@/lib/team-scope"
 import { isTeamWork } from "@/lib/security"
@@ -53,10 +54,6 @@ function needsModuleOf(session: any, request: { taskId: string | null }) {
     if (!sessionHasModule(session, request.taskId ? "TASKS" : "OBLIGATIONS")) throw new Error("ACCESS_DENIED")
 }
 
-function nameOf(session: any): string {
-    return typeof session.user.name === "string" ? session.user.name : ""
-}
-
 export class DeadlineRequestService {
     /**
      * Asked by its person, holding Ask for more time on obligations, on their
@@ -93,7 +90,7 @@ export class DeadlineRequestService {
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(told, "MORE_TIME_ASKED",
-                    { key: "notice_more_time_asked" as never, params: { name: nameOf(session), title: current.title } },
+                    { key: "notice_more_time_asked" as never, params: { name: sessionParam(session.user), title: current.title } },
                     created.id, tx)
             }
             return created
@@ -136,7 +133,7 @@ export class DeadlineRequestService {
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(told, "MORE_TIME_ASKED",
-                    { key: "notice_more_time_asked" as never, params: { name: nameOf(session), title: current.title } },
+                    { key: "notice_more_time_asked" as never, params: { name: sessionParam(session.user), title: current.title } },
                     created.id, tx)
             }
             return created

@@ -22,7 +22,8 @@ export type TeamMove = { userId: string; from: string | null; to: string | null 
 /** `text` is what is stored (lib/notice.ts); `message` is its English. */
 export type PlannedNotification = { userId: string; text: NoticeText; message: string; relatedId: string }
 
-type Names = Map<string, string>
+/** Each person's name as a notice keeps it, in both languages (lib/notice-names.ts). */
+type Names = Map<string, NoticeParam>
 
 export function planTeamNotifications(moves: TeamMove[], names: Names): PlannedNotification[] {
     // A "move" to where somebody already is changes nothing and says nothing.

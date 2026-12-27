@@ -107,7 +107,7 @@ describe.skipIf(!ADMIN_URL)("comments on an obligation, in Postgres", () => {
         const notes = await told("told")
         expect(notes.map(n => `${n.userId} ${n.messageKey}`)).toEqual(["a1 notice_obligation_comment", "e2 notice_obligation_comment"])
         expect(notes[0].params.title).toBe("told")
-        expect(notes[0].params.name).toBe("Ehab One")
+        expect(notes[0].params.name).toEqual({ key: "notice_name", params: { en: "Ehab One", ar: "إيهاب واحد" } })
         expect(Array.from(notes[0].params.text as string)).toHaveLength(80)
         expect(notes[0].params.text).toMatch(/…$/)
     })

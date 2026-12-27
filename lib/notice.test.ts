@@ -128,8 +128,9 @@ describe("every message is in both languages", () => {
     const keys = Object.keys(en).filter(k => k.startsWith("notice_"))
     const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort()
 
-    it("in Arabic, with the same details to fill in", () => {
-        for (const key of keys) {
+    it("in Arabic, with the same details to fill in, but a name, which each writes in its own", () => {
+        expect([en.notice_name, ar.notice_name]).toEqual(["{en}", "{ar}"])
+        for (const key of keys.filter(k => k !== "notice_name")) {
             const translated = (ar as Record<string, string>)[key]
             expect(translated, key).toBeTruthy()
             expect(holes(translated), key).toEqual(holes((en as Record<string, string>)[key]))

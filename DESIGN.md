@@ -458,7 +458,9 @@ These are built once, in the building-blocks PR, and every page uses them
       date, "28 Oct 2026", with the exact date and time on hover. A
       date in what it says is written as the phone's notice writes it,
       day, month, year: "05/12/2026" in English and "٥‏/١٢‏/٢٠٢٦" in
-      Arabic, in Arabic digits as all Arabic copy is (§3.3);
+      Arabic, in Arabic digits as all Arabic copy is (§3.3). Whoever it
+      names is named in the reader's language, as they were when it was
+      sent, or as it was written if that was before both were kept;
     - an unread one is on `--brand-tint`, what it says at weight 500, its
       circle in `--brand-text` on `--brand-tint-strong`, with an 8px
       `--brand` dot at its end, and a screen reader hears "Unread" before
@@ -5463,3 +5465,4 @@ changed:
 - **2026-12-28:** My work this week's links on Home open on what the section shows (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.74): Due in the next 7 days in the status filter of Tasks and Obligations, shown to someone who sees only their own while it's on.
 - **2026-12-28:** The invitation's email and the update email name the office, the client and the sender in the email's language, and the page the invitation opens does in the page's (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8n).
 - **2026-12-28:** The account button and its menu name whoever is signed in in the page's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8o).
+- **2026-12-28:** A notification names a person in the reader's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8p).

@@ -237,6 +237,7 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_reason_suffix: PART,
     notice_someone_new: PART,
     notice_someone: PART,
+    notice_name: PART,
     notice_people: PART,
     notice_acting_held_last_admin: PART,
     notice_acting_held_reports: PART,

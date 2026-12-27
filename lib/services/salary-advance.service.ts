@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
 import { assertStepUp } from "@/lib/step-up"
 import { optional } from "@/lib/notice"
+import { personParam } from "@/lib/notice-names"
 import {
     advanceCheck, approvalCheck, consentWords, maxAmountOf, monthAfter, netPayOf, otherDebtsOf, payrollMonthKey, payrollMonthOfKey, serviceFrom, unapprovable,
     type AdvanceApproval, type AdvanceCheck, type AdvanceClosed, type AdvanceDraft, type AdvanceOffer, type ApprovalCheck, type ApprovalClosed, type ApprovalDraft, type PayrollMonth,
@@ -59,8 +60,6 @@ export class SalaryAdvanceRefused extends Error {
 
 /** Whoever decides: their own id, and their session as the step-up code reads it. */
 type Decider = { user: { id: string; role: string | null | undefined; companyId?: string | null; grants?: string | null; mfaEnabled?: boolean | null; stepUpAt?: number | null } }
-
-const nameOf = (u: { firstName: string; lastName: string | null }) => u.firstName + (u.lastName ? ` ${u.lastName}` : "")
 
 export class SalaryAdvanceService {
     /**
@@ -173,7 +172,7 @@ export class SalaryAdvanceService {
             const check = advanceCheck(draft, offer)
             if (Object.keys(check.errors).length > 0) throw new SalaryAdvanceRefused("SALARY_ADVANCE_INVALID", null, check.errors)
             const first = payrollMonthOfKey(draft.first)!
-            const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { companyId: true, firstName: true, lastName: true } })
+            const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { companyId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
             const consentText = consentWords(language === "ar" ? ar : en, check.amountMinor, language)
             const row = await tx.salaryAdvance.create({
                 data: {
@@ -207,7 +206,7 @@ export class SalaryAdvanceService {
             const { NotificationService } = await import("./notification.service")
             await NotificationService.notifyMany(
                 approvers.map(a => a.id), "SALARY_ADVANCE_REQUEST",
-                { key: "notice_salary_advance_requested", params: { name: nameOf(person) } },
+                { key: "notice_salary_advance_requested", params: { name: personParam(person) } },
                 row.id, tx,
             )
             return row

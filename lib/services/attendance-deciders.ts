@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 import { holdersOf } from "@/lib/permissions/holders"
 import type { DecidingPermission } from "@/lib/attendance/punch-access"
 import type { NoticeKey, NoticeParam } from "@/lib/notice"
+import { personParam } from "@/lib/notice-names"
 import { NotificationService } from "./notification.service"
 import { addDays } from "@/lib/attendance/calendar"
 
@@ -21,7 +22,7 @@ export async function tellDeciders(
     { companyId, userId, permission }: { companyId: string; userId: string; permission: DecidingPermission },
     notice: { type: string; key: NoticeKey; params: Record<string, NoticeParam>; relatedId: string },
 ) {
-    const person = await tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, teamLeaderId: true } })
+    const person = await tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } })
     if (!person) return
     const deciders = await tx.user.findMany({
         where: {
@@ -35,7 +36,7 @@ export async function tellDeciders(
     })
     await NotificationService.notifyMany(deciders.map(d => d.id), notice.type, {
         key: notice.key,
-        params: { name: `${person.firstName} ${person.lastName}`.trim(), ...notice.params },
+        params: { name: personParam(person), ...notice.params },
     }, notice.relatedId, tx)
 }
 
@@ -69,7 +70,7 @@ export async function tellOvertimeWaits(tx: Prisma.TransactionClient, companyId:
     const permission: DecidingPermission = "attendance.approve_overtime"
     const people = new Map((await tx.user.findMany({
         where: { id: { in: [...new Set(days.map(d => d.userId))] } },
-        select: { id: true, firstName: true, lastName: true, teamLeaderId: true },
+        select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true },
     })).map(p => [p.id, p]))
     const leaders = [...new Set([...people.values()].flatMap(p => (p.teamLeaderId ? [p.teamLeaderId] : [])))]
     const atWork = { companyId, status: { in: ["ACTIVE" as const, "OFFLINE" as const] } }
@@ -81,7 +82,7 @@ export async function tellOvertimeWaits(tx: Prisma.TransactionClient, companyId:
         if (theirs.length === 0) continue
         const person = theirs.length === 1 ? people.get(theirs[0].userId) : undefined
         await NotificationService.notify(decider, "ATTENDANCE_REQUEST", person
-            ? { key: "notice_att_overtime_waiting", params: { name: `${person.firstName} ${person.lastName}`.trim(), date: { date: `${theirs[0].date}T00:00:00.000Z` } } }
+            ? { key: "notice_att_overtime_waiting", params: { name: personParam(person), date: { date: `${theirs[0].date}T00:00:00.000Z` } } }
             : { key: "notice_att_overtime_waiting_many", params: { count: theirs.length } },
         overtimeWaitingPage(person ? theirs[0].id : undefined), tx)
     }

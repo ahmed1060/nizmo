@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { noticeRow } from "@/lib/notice-row"
+import { sessionParam } from "@/lib/notice-names"
 import { EXTEND_REASON_MAX } from "@/lib/deadline-extension"
 import { TASK_NOTE_MAX } from "@/lib/new-task"
 import { partOf, partsOf, type FormerPart, type PartStatus } from "@/lib/former-parts"
@@ -123,7 +124,7 @@ export class TaskPartService {
             if (action === "SUBMIT") {
                 // Whoever may review their part, not who handed it in.
                 const told = (await taskReviewersOf(tx, { companyId: task.companyId, createdBy: task.createdBy, assignees: [former] })).filter(someone => someone !== actorId)
-                const row = noticeRow({ key: "notice_part_submitted", params: { title: task.title, name: session.user.name ?? "" } })
+                const row = noticeRow({ key: "notice_part_submitted", params: { title: task.title, name: sessionParam(session.user) } })
                 if (told.length > 0) await tx.notification.createMany({ data: told.map(userId => ({ userId, type: "TASK_SUBMITTED", ...row, relatedId: id })) })
             } else {
                 const key = action === "REJECT" ? "notice_part_rejected" : action === "CLOSE" ? "notice_part_closed" : "notice_part_approved"

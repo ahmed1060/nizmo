@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { roleKindParam } from "@/lib/notice"
+import { firstNameParam, sessionParam } from "@/lib/notice-names"
 import { can } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
 import { personTarget } from "@/lib/security"
@@ -30,7 +31,6 @@ export class RequestService {
     static async create(input: CreateRequestInput, session: any) {
         const userId = session.user.id
         const userRole = session.user.role
-        const userFirstName = session.user.firstName || session.user.name
         let companyId = session.user.companyId
 
         if (userRole === 'SUPER_ADMIN' && input.companyId) {
@@ -90,7 +90,7 @@ export class RequestService {
                     await NotificationService.notifyMany(
                         admins.map(admin => admin.id),
                         'NEW_REQUEST',
-                        { key: 'notice_request_new', params: { name: userFirstName, title: input.title } },
+                        { key: 'notice_request_new', params: { name: firstNameParam(session.user.firstName ? session.user : null) || (session.user.name ?? ''), title: input.title } },
                         request.id,
                         tx
                     )
@@ -137,7 +137,6 @@ export class RequestService {
     static async updateStatus(id: string, status: string, session: any) {
         const userRole = session.user.role
         const userCompanyId = session.user.companyId
-        const updaterName = `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user?.name || 'Someone'
 
         if (!can(session.user, "requests.review")) throw new Error("ACCESS_DENIED")
         if (!['PENDING', 'IN_PROGRESS', 'COMPLETED'].includes(status)) throw new Error("INVALID_STATUS")
@@ -175,7 +174,7 @@ export class RequestService {
             await NotificationService.notify(
                 request.userId,
                 'REQUEST_STATUS_UPDATED',
-                { key: 'notice_request_status', params: { title: request.title, status: { key: STATUS_LABEL[status as keyof typeof STATUS_LABEL] }, role: roleKindParam(userRole), name: updaterName } },
+                { key: 'notice_request_status', params: { title: request.title, status: { key: STATUS_LABEL[status as keyof typeof STATUS_LABEL] }, role: roleKindParam(userRole), name: sessionParam(session.user) || { key: 'notice_someone' } } },
                 id,
                 tx
             )

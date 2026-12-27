@@ -31,7 +31,8 @@ describe("placeholders match across languages", () => {
     })
 
     it("every translated string takes the same values as its English one", () => {
-        const mismatched = keys
+        // But a name kept in both, of which each language shows its own (lib/notice-names.ts).
+        const mismatched = keys.filter(k => k !== "notice_name")
             .filter(k => k in (ar as Record<string, unknown>))
             .filter(k => {
                 const a = placeholders((en as any)[k]).join(",")
