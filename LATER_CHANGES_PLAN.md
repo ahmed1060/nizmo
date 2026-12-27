@@ -6170,6 +6170,30 @@ owner's own yes (26 December). Both apps were built after PR 5, with
 the camera's button (27 December). Running PR 5's tool on the stored files waits
 for theirs too.
 
+### 7.78 Whoever decides attendance requests hears of them (#633, built)
+
+Found while planning §7.76, and asked for by the owner on a call on 27
+December: a day off, an expense or a new phone told whoever decides it, but
+permission hours, a mission and a missing punch told nobody, in the bell or on
+a device. They waited until somebody opened the Requests page.
+
+- Each now tells whoever may decide it, by the deciding routes' own rule:
+  holders of its permission (`attendance.approve_permissions`,
+  `attendance.approve_missions`, `attendance.correct`) for the company, and the
+  person's team leader holding it for the team. Never the person themselves, nor
+  anyone suspended.
+- It says who asked, for what and when, and opens the request on the Requests
+  page. On a device it's one of the decisions waiting, under the same quiet hours
+  and grouping, and names nobody.
+- The check-in app doesn't push it, as that's for one's own attendance.
+- It's written with the request, so one refused tells nobody. A new phone's
+  notice goes through the same function (`lib/services/attendance-deciders.ts`).
+- **Overtime isn't in it.** Nobody asks for overtime: a day's extra time waits for
+  a decision by itself once it's worked out, and tells nobody it does. That's the
+  owner's to decide.
+
+No migration.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7822,8 +7846,11 @@ for theirs too.
   word: on their iPhone the news was cut short as a title. The title is now the
   person's company's name, or Nizmo for a Super Admin, with the news whole
   below. No migration.
+- **2026-12-27:** §7.78 added, on the owner's word, and built (#633): permission
+  hours, missions and missing punches tell whoever decides them. No migration.
 - **2026-12-27:** §7.77's PR 6 (#631) merged, on the owner's word; Codex found no
   problem. The check-in app was built again for both phones. The owner's trial
   of the stored files (PR 5) found most PDFs would stay as they are, without
   saying why, so PR 7 (#634) counts the reasons on some of them, with no
   migration.
+- **2026-12-27:** §7.76's PR 6 (#632) and §7.78 (#633) merged.

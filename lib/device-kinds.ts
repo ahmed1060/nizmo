@@ -11,6 +11,7 @@ type Kind = (typeof DEVICE_KINDS)[number]
 const DECIDES: readonly Permission[] = [
     "tasks.create", "tasks.review", "tasks.extend", "obligations.approve", "obligations.extend", "task_requests.approve", "expenses.approve",
     "dayoff.approve", "requests.review", "salary_advances.approve", "attendance.approve_devices", "attendance.approve_face",
+    "attendance.approve_permissions", "attendance.approve_missions", "attendance.correct",
     "employees.assign_role",
 ]
 /** And of these, of a terminal gone silent or the subscription ending. */
