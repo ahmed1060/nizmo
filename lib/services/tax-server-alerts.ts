@@ -63,6 +63,9 @@ const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
 
 const NEW_WORD = { LETTERS: "new_letters", ALERTS: "new_alerts", BELL: "new_bell" } as const satisfies Record<NoticeKind, string>
 
+/** What a run brought of a client, as far as it has come, and the notifications that said so. */
+type RunTold = { runId: string; news: Partial<Record<NoticeKind, number>>; badClaim: { claim?: string } | null; notices: string[] }
+
 const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
 
 /** What says whether a company's claims are to come from its server. */
@@ -184,10 +187,18 @@ export class TaxServerAlerts {
      * new letters, alerts and notifications came, and the claim that couldn't
      * be read. To its responsible accountant, while they're at work and may
      * see tax positions, or else to whoever may update them.
+     *
+     * A client too big for one request comes in several: what an earlier one
+     * of this run said, `told`, is said again with the rest, in the same
+     * notification. Returns what to keep for the next one.
      */
-    static async fromRun(tx: Tx, client: { id: string; name: string; companyId: string }, news: Partial<Record<NoticeKind, number>>, badClaim: { claim?: string } | null) {
+    static async fromRun(tx: Tx, client: { id: string; name: string; companyId: string }, runId: string, came: Pick<RunTold, "news" | "badClaim">, told: Prisma.JsonValue): Promise<RunTold | null> {
+        if (!came.badClaim && !NOTICE_KINDS.some(kind => came.news[kind])) return null
+        const last = told as RunTold | null
+        const before = last?.runId === runId ? last : null
+        const news = Object.fromEntries(NOTICE_KINDS.map(kind => [kind, (before?.news[kind] ?? 0) + (came.news[kind] ?? 0)]))
+        const badClaim = came.badClaim ?? before?.badClaim ?? null
         const parts = NOTICE_KINDS.flatMap(kind => (news[kind] ? [countParam(news[kind], NEW_WORD[kind])] : []))
-        if (!parts.length && !badClaim) return
         const claim: NoticeParam = badClaim?.claim ? { key: "notice_tax_claim", params: { number: badClaim.claim } } : { key: "notice_tax_claim_no_number" }
         const [a, b, c] = parts
         const what: NoticeParam = c ? { key: "notice_tax_three", params: { a, b, c } } : b ? { key: "notice_tax_two", params: { a, b } } : a
@@ -196,10 +207,13 @@ export class TaxServerAlerts {
                 ? { key: "notice_tax_from_run_claim", params: { client: client.name, what, claim } }
                 : { key: "notice_tax_from_run", params: { client: client.name, what } }
             : { key: "notice_tax_claim_unread", params: { client: client.name, claim } }
+        const row = { ...noticeRow(text), relatedId: clientHref(client.id) }
+        // Unread again, as it says more; what went to a phone isn't sent twice.
+        if (before && (await tx.notification.updateMany({ where: { id: { in: before.notices } }, data: { ...row, read: false } })).count) return { runId, news, badClaim, notices: before.notices }
         const accountant = await tx.user.findFirst({ where: { ...AT_WORK, ...holdersOf("tax.view"), accountantFor: { some: { id: client.id } } }, select: { id: true } })
         const userIds = accountant ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
-        const row = noticeRow(text)
-        if (userIds.length) await tx.notification.createMany({ data: userIds.map(userId => ({ userId, type: TAX_FROM_RUN, ...row, relatedId: clientHref(client.id) })) })
+        const made = await tx.notification.createManyAndReturn({ data: userIds.map(userId => ({ userId, type: TAX_FROM_RUN, ...row })), select: { id: true } })
+        return { runId, news, badClaim, notices: made.map(({ id }) => id) }
     }
 
     // --- clients not matched ---------------------------------------------------

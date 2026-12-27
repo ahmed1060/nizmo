@@ -136,7 +136,10 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         const told = badClaim && `${badClaim.code} ${badClaim.claim ?? ""}`
         const unsent = SECTIONS.filter(section => !sent.sections[section])
         const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, { unsent, claimTold: inUse ? told : undefined })
-        if (inUse) await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, news, badClaim && told !== was.claimTold ? badClaim : null)
+        if (inUse) {
+            const runTold = await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, sent.runId, { news, badClaim: badClaim && told !== was.claimTold ? badClaim : null }, was.runTold)
+            if (runTold) await tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey: sent.key } }, data: { runTold } })
+        }
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
 

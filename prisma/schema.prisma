@@ -3302,6 +3302,9 @@ model TaxServerClient {
   notMatchedToldAt  DateTime?
   /// The claim staff were told couldn't be read, until the claims are: told once.
   claimTold         String?
+  /// What staff were told of it in the last run that told them anything, so one
+  /// that comes in several requests is told once (lib/services/tax-server-alerts.ts).
+  runTold           Json?
   company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@id([companyId, taxNumberKey])
