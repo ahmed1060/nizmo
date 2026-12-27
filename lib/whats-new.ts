@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "After signing in on a browser set to the other language, the side menu is now all in your language from the first page. Some names, such as Tasks and Clients, stayed in the browser's language until the page was reloaded.",
+        ar: "عند تسجيل الدخول من متصفح مضبوط على اللغة الأخرى، تظهر القائمة الجانبية كلها بلغتك من أول صفحة. كانت بعض الأسماء، مثل المهام والعملاء، تبقى بلغة المتصفح حتى إعادة تحميل الصفحة.",
+    },
+    {
+        on: "2026-12-28",
         en: "Whoever approves overtime now gets a notification when a day's overtime is waiting for a decision. Several days found together come as one notification, which opens the list on the Requests page.",
         ar: "يصل الآن إشعار إلى من يعتمد العمل الإضافي عندما يكون عمل إضافي ليوم ما بانتظار القرار. وإذا وُجدت عدة أيام معًا، يصل بها إشعار واحد يفتح القائمة في صفحة الطلبات.",
     },

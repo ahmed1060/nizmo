@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import type { Locale, TranslationKey, TranslationDict } from '@/lib/translations';
 import { loadTranslations } from '@/lib/translations';
+import { useWords } from '@/lib/useWords';
 import { isClientAccount } from '@/lib/client-session';
 import { HourglassIcon } from '@phosphor-icons/react/ssr';
 // The block itself, not the blocks' index: its dialog asks this provider for its words.
@@ -20,6 +21,7 @@ interface LanguageContextType {
      *  over everything including whatever control started it, which says
      *  it's loading (PR 190). */
     isChangingLocale: boolean;
+    /** The same function until the words change, so it can be a dependency (lib/useWords.ts). */
     t: (key: TranslationKey) => string;
 }
 
@@ -133,16 +135,7 @@ export function LanguageProvider({ children, initialLocale, initialDict }: { chi
         });
     };
 
-    const t = (key: TranslationKey): string => {
-        const currentDict = dicts[locale] || dicts[initialLocale];
-        // Falling back to the raw key here used to make every `t(key) ||
-        // 'fallback'` call site in the app dead code — that `||` can never
-        // fire, since a missing key returned the (truthy) key string
-        // itself instead of something falsy. '' lets real fallbacks work,
-        // present and future, instead of leaking a raw snake_case key to
-        // the user.
-        return currentDict?.[key] || dicts.en?.[key] || '';
-    };
+    const t = useWords(dicts, locale, initialLocale);
 
     const toggleLanguage = () => setLanguage(locale === 'en' ? 'ar' : 'en');
 

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [639],
+        en: "The side menu's module names follow the account's language from the first page after signing in. They were worked out before that language's words had loaded, and not again until a reload. No migration, no new permission.",
+        ar: "تتبع أسماء الأقسام في القائمة الجانبية لغة الحساب من أول صفحة بعد تسجيل الدخول. كانت تُحدَّد قبل تحميل كلمات تلك اللغة، ولا تتغير حتى إعادة تحميل الصفحة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [637],
         en: "Holders of attendance.approve_overtime for the company, and the person's team leader holding it for the team, are told when overtime starts waiting: usually after the night's run, one notice each for all the days it found, for this month and last. On a device it's one of the decisions waiting. Only companies whose attendance policy pays overtime once it's approved have any waiting. No migration and no new permission.",
         ar: "يصل إشعار إلى من لديه صلاحية attendance.approve_overtime على مستوى الشركة، وإلى قائد فريق الشخص إن كانت لديه على مستوى الفريق، عندما يبدأ عمل إضافي في انتظار القرار: غالبًا بعد التشغيل الليلي، بإشعار واحد لكل منهم عن كل الأيام التي وُجدت، لهذا الشهر والشهر السابق. وعلى الأجهزة يُعد من القرارات المنتظرة. ولا ينتظر القرار إلا في الشركات التي تدفع سياسة حضورها العمل الإضافي بعد اعتماده. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",
