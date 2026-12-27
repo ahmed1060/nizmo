@@ -272,6 +272,8 @@ async function sending(command: string, vault: Vault, path: string, deps: Deps, 
         const day = runDay(now())
         await free(settle)
         if (first) progress = newProgress(now())
+        // The same run, gone on with: what's read from here on is this day's.
+        else progress.day = cairoDay(now())
         const outcome = await runOnce({ vault, api, reader, log, progress, signal: stop.signal, clear })
         if (outcome === "done" && day) {
             state.lastRunDay = day

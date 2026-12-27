@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { main, type Deps } from "../src/main"
 import { otherProgram, processLine } from "../src/other"
 import { saveState } from "../src/state"
@@ -10,6 +10,9 @@ import { fakeNizmo } from "./fake-nizmo"
 import { read, standInProtector } from "./stand-ins"
 
 /** The office's own program on the same server (§7.79): the agent never reads the portal while it does. */
+
+// On Windows every command starts PowerShell to close its folders, and the first start on a new computer takes seconds.
+vi.setConfig({ testTimeout: 30_000 })
 
 let folder: string
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), "tax-other-")) })
@@ -50,9 +53,10 @@ describe("the service beside it", () => {
     const said = (when: Date) => `${when.getDate()} ${when.getHours()}:${String(when.getMinutes()).padStart(2, "0")}`
 
     /** The service, on a clock of its own: each client takes two minutes. `busy` is when the other program runs. */
-    async function live({ from, hours, busy, last = "2026-12-23", clients = 3, command = "run", here = true }: { from: Date; hours: number; busy: [Date, Date][]; last?: string | null; clients?: number; command?: string; here?: boolean }) {
+    async function live({ from, hours, busy, last = "2026-12-23", clients = 3, command = "run", here = true, answers = [] }: { from: Date; hours: number; busy: [Date, Date][]; last?: string | null; clients?: number; command?: string; here?: boolean; answers?: { status: number }[] }) {
         const home = mkdtempSync(join(tmpdir(), "tax-beside-"))
         const nizmo = await fakeNizmo()
+        nizmo.state.answers = answers
         process.env.NIZMO_TAX_AGENT_HOME = home
         try {
             mkdirSync(join(home, "data"))
@@ -114,6 +118,13 @@ describe("the service beside it", () => {
     it("the other done after midnight: the day's run still comes, dated the day it reads, and the next day's too", async () => {
         const seen = await live({ from: at(24, 15), hours: 20, clients: 1, busy: [[at(24, 15), at(25, 2)]] })
         expect(seen).toMatchObject({ reads: ["25 2:00 101", "25 8:05 101"], together: [], runs: 2, days: ["2026-12-25"] })
+    })
+    it("a run the connection stopped, kept waiting past midnight, goes on with the new day's date", async () => {
+        const lost = Array.from({ length: 3 }, () => ({ status: 503 }))
+        const seen = await live({ from: at(24, 20), hours: 8, clients: 2, answers: lost, busy: [[at(24, 20, 30), at(25, 2)]] })
+        expect(seen).toMatchObject({ together: [], runs: 1, days: ["2026-12-25"] })
+        expect(seen.reads[0]).toBe("24 20:05 101")
+        expect(seen.reads.slice(1).every(line => line.startsWith("25 2:"))).toBe(true)
     })
     it("by hand it waits too, and starts at once where the other isn't running", async () => {
         expect(await live({ from: at(24, 10), hours: 8, command: "check", busy: [[at(24, 9), at(24, 11)]] })).toMatchObject({ code: 0, together: [], reads: ["24 11:00 101", "24 11:02 102", "24 11:04 103"] })
