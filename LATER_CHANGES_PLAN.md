@@ -8005,3 +8005,5 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   until that one is done. The agent's hour is 7:00 again. It gives the other
   five minutes to start, and looks before every client, as the other may start in
   the middle of a run. Only the client being read at that moment can overlap.
+- **2026-12-27:** §7.79, the owner's hour for the agent: 8:00, an hour after
+  SadekSapExtractor's. It still waits where that one is running. Version 0.1.3.
