@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-28",
+        prs: [637],
+        en: "Holders of attendance.approve_overtime for the company, and the person's team leader holding it for the team, are told when overtime starts waiting: usually after the night's run, one notice each for all the days it found, for this month and last. On a device it's one of the decisions waiting. Only companies whose attendance policy pays overtime once it's approved have any waiting. No migration and no new permission.",
+        ar: "يصل إشعار إلى من لديه صلاحية attendance.approve_overtime على مستوى الشركة، وإلى قائد فريق الشخص إن كانت لديه على مستوى الفريق، عندما يبدأ عمل إضافي في انتظار القرار: غالبًا بعد التشغيل الليلي، بإشعار واحد لكل منهم عن كل الأيام التي وُجدت، لهذا الشهر والشهر السابق. وعلى الأجهزة يُعد من القرارات المنتظرة. ولا ينتظر القرار إلا في الشركات التي تدفع سياسة حضورها العمل الإضافي بعد اعتماده. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",
+    },
+    {
         on: "2026-12-27",
         prs: [636],
         en: "The tax agent's daily run moves from 7 am to 8 am. Its new command, setup, asks one question: whether another program on the server uses the tax portal. With yes, as for SadekSapExtractor, the agent waits while that one runs, and says when it's reading in C:\\ProgramData\\NizmoTaxAgent\\running.json. With no, it never waits. Each client is kept on the server as soon as it's read, and all are sent together at the end; a run that was cut off goes on from the client it was on. /api/tax-server/runs now takes the clients too, in place of /api/tax-server/clients. This is version 0.1.4 of the agent: a server needs this package, from GitHub, under Actions, Tax agent. No migration and no new permission.",

@@ -1841,6 +1841,9 @@ day itself, and, with round 10, ask for a mission (§6.10).
   leader holding it for the team, never the person themselves. In the bell and on
   their devices, not in the check-in app, which is for one's own attendance
   (`LATER_CHANGES_PLAN.md` §7.78, #633).
+- Overtime that starts waiting for a decision (§6.4) tells whoever may decide it,
+  the same way, once the day is worked out: one notice each for all the days
+  found together, as each night's are (`LATER_CHANGES_PLAN.md` §7.80).
 
 ### 13.5 "Who can do this?" (roles)
 

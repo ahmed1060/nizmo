@@ -5946,7 +5946,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December; #632, which takes #629 back, built)
+### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December, and #632, which takes #629 back, on 27 December)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5994,7 +5994,7 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
 | 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December), taken back by #632 |
-| 6 | The person's company's name as the title, with the news whole below | None | #632, built (27 December) |
+| 6 | The person's company's name as the title, with the news whole below | None | Done, #632 (27 December) |
 
 **Built, PR 1:**
 
@@ -6170,7 +6170,7 @@ owner's own yes (26 December). Both apps were built after PR 5, with
 the camera's button (27 December). Running PR 5's tool on the stored files waits
 for theirs too.
 
-### 7.78 Whoever decides attendance requests hears of them (#633, built)
+### 7.78 Whoever decides attendance requests hears of them (Done, #633, merged on 27 December)
 
 Found while planning §7.76, and asked for by the owner on a call on 27
 December: a day off, an expense or a new phone told whoever decides it, but
@@ -6189,8 +6189,8 @@ a device. They waited until somebody opened the Requests page.
 - It's written with the request, so one refused tells nobody. A new phone's
   notice goes through the same function (`lib/services/attendance-deciders.ts`).
 - **Overtime isn't in it.** Nobody asks for overtime: a day's extra time waits for
-  a decision by itself once it's worked out, and tells nobody it does. That's the
-  owner's to decide.
+  a decision by itself once it's worked out, and told nobody it did. The owner
+  asked for it after this went live (§7.80).
 
 No migration.
 
@@ -6254,6 +6254,35 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   client's first list, stay with staff until shown.
 - Its migration, `20270419000000_tax_notices_automatic`, only adds, and waits
   for the owner's own yes.
+
+### 7.80 Whoever decides overtime hears that it waits (#637, built)
+
+Asked for by the owner on a call on 27 December, as §7.78 left it out. Where a
+company's policy pays only approved overtime, a day's extra time waits for a
+decision, and nobody heard. What nobody decides is rejected when the month's
+payroll is approved, so it went unpaid.
+
+- Told by §7.78's rule: holders of `attendance.approve_overtime` for the company,
+  and the person's team leader holding it for the team. Never the person
+  themselves, nor anyone suspended.
+- **When a day starts waiting,** not when somebody asks, as nobody does. That's
+  usually the night after, when the days are worked out. It's also when a
+  punch is put right later, or a decision is taken back. A day already waiting
+  isn't told again.
+- **One notice each for all the days found together,** as a whole company's are
+  found each night. One day names its person and opens it, picked out. Several
+  give their number and open the list. A notice for each would be ten or more a
+  night in a company like the owner's.
+- **This month's and last month's only,** the ones payroll still has to pay, so
+  importing old months doesn't fill the bell.
+- Approving a payroll rejects the overtime left in its period, so overtime
+  found only then isn't told, unless the approval is refused or the day is
+  outside the period.
+- On a device it's one of the decisions waiting, in its own words, naming nobody.
+  The check-in app doesn't push it.
+- A company that doesn't pay overtime, or pays it without approval, gets none.
+
+No migration.
 
 ## Not here
 
@@ -8027,3 +8056,6 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   stops on three times is left for the next run. `/api/tax-server/runs` takes
   the clients and the run's end, and `/api/tax-server/clients` is removed: no
   server was ever paired. No migration.
+- **2026-12-28:** §7.80 added, on the owner's word, and built (#637): overtime that
+  starts waiting for a decision tells whoever decides it, one notice each for
+  the days found together. No migration.

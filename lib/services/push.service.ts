@@ -28,11 +28,12 @@ export const PUSHED_TYPES = ["ATTENDANCE_CHECK_IN", "ATTENDANCE_DAY", "ATTENDANC
 /**
  * Notices of those types that are about someone else: "a new phone is waiting
  * for your approval" goes to whoever decides phones, and is no news about
- * their own attendance (review on #25). So are permission hours, a mission or
- * a missing punch waiting for a decision.
+ * their own attendance (review on #25). So are permission hours, a mission, a
+ * missing punch or overtime waiting for a decision.
  */
 export const NOT_PUSHED_KEYS = [
     "notice_att_phone_requested", "notice_att_permission_requested", "notice_att_mission_requested", "notice_att_missing_reported",
+    "notice_att_overtime_waiting", "notice_att_overtime_waiting_many",
 ] as const satisfies readonly NoticeKey[]
 
 /** Whether a notice is the check-in app's to push: about the person's own attendance. */
