@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFString, degrees } from "pdf-lib"
 import { readFileSync } from "node:fs"
-import { bareJpeg, pagePhotoEdge, PDF_PHOTO_EDGE, signedOrLocked, smallerPdf, type DrawJpeg } from "./smaller-pdf"
+import { bareJpeg, pagePhotoEdge, PDF_PHOTO_EDGE, signedOrLocked, smallerPdf, tryPdf, type DrawJpeg } from "./smaller-pdf"
 
 /** Scanned PDFs made smaller before they're uploaded (LATER_CHANGES_PLAN.md §7.77, PR 4). */
 
@@ -115,6 +115,45 @@ describe("a PDF that goes as it is", () => {
         const empty = await PDFDocument.create()
         empty.addPage()
         expect(await smallerPdf(await empty.save(), drawing().draw)).toBeNull()
+    })
+})
+
+describe("why a PDF stays as it is", () => {
+    const why = async (pdf: Uint8Array, draw: DrawJpeg = drawing().draw) => { const tried = await tryPdf(pdf, draw); return "stays" in tried ? tried.stays : null }
+    const profiled = (colours: number, extra = {}) => scan([{ extra }], {
+        change: pdf => {
+            const photo = pdf.context.enumerateIndirectObjects().map(([, o]) => o).find((o): o is PDFRawStream => o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))!
+            photo.dict.set(PDFName.of("ColorSpace"), pdf.context.obj([PDFName.of("ICCBased"), pdf.context.register(pdf.context.stream(new Uint8Array(4), { N: colours }))]))
+        },
+    })
+
+    it("by the kind of its photos", async () => {
+        const kinds: [Photo, string][] = [
+            [{ extra: { Filter: ["FlateDecode", "DCTDecode"] } }, "packed"], [{ extra: { Filter: "JPXDecode" } }, "jpeg_2000"],
+            [{ extra: { Filter: "CCITTFaxDecode", BitsPerComponent: 1 } }, "black_white"], [{ extra: { Filter: "JBIG2Decode" } }, "black_white"], [{ extra: { Filter: "FlateDecode", BitsPerComponent: 1 } }, "black_white"],
+            [{ extra: { Filter: "FlateDecode" } }, "lossless"], [{ space: "DeviceCMYK" }, "colours"], [{ extra: { DecodeParms: { ColorTransform: 0 } } }, "colours"],
+            [{ extra: { Mask: [0, 0, 0, 0, 0, 0] } }, "see_through"], [{ space: ["CalGray", { WhitePoint: [0.95, 1, 1.09] }] }, "grey"],
+            // The colours are what matters, however it's turned round or packed.
+            [{ space: "DeviceCMYK", extra: { Decode: [1, 0, 1, 0, 1, 0, 1, 0] } }, "colours"],
+            [{ space: "DeviceCMYK", extra: { Filter: ["FlateDecode", "DCTDecode"] } }, "colours"],
+        ]
+        for (const [photo, stays] of kinds) expect(await why(await scan([photo])), JSON.stringify(photo)).toBe(stays)
+        expect(await why(await profiled(1))).toBe("grey")
+        expect(await why(await profiled(4))).toBe("colours")
+        expect(await why(await profiled(3, { Filter: ["FlateDecode", "DCTDecode"] }))).toBe("packed")
+    })
+
+    it("by what most of it is", async () => {
+        const fax = { extra: { Filter: "CCITTFaxDecode", BitsPerComponent: 1 } }, cmyk = { space: "DeviceCMYK" }
+        expect(await why(await scan([fax, cmyk, cmyk]))).toBe("colours")
+        const mostlyText = (pdf: PDFDocument) => { pdf.context.register(pdf.context.stream(new Uint8Array(900 * KB))) }
+        expect(await why(await scan([fax, cmyk], { change: mostlyText }))).toBe("text")
+    })
+
+    it("small already, signed, or not at all where it becomes smaller", async () => {
+        expect(await why(await scan([{}]), async jpeg => ({ bytes: jpeg, width: 1, height: 1 }))).toBe("small")
+        expect(await why(new TextEncoder().encode("trailer << /Encrypt 5 0 R >>"))).toBe("signed")
+        expect(await why(await scan([{}]))).toBeNull()
     })
 })
 

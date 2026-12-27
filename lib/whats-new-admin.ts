@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [634],
+        en: "Smaller stored files on System health can say why PDFs stay as they are. A second button looks at up to 100 stored PDFs over 300 KB, evenly from the largest to the smallest, in the browser, and gives the files and their size for each reason, such as text with few photos, photos small already, scans packed twice, or a signature. Each PDF counts once, under what most of it is. It changes no file, and what's made smaller stays as it was. No migration and no new permission.",
+        ar: "توضح بطاقة تصغير الملفات المخزّنة في صفحة صحة النظام أسباب بقاء ملفات PDF كما هي. يفحص زر ثانٍ في المتصفح ما لا يزيد على ١٠٠ ملف PDF مخزَّن يزيد حجم كل منها على ٣٠٠ كيلوبايت، موزعة من الأكبر إلى الأصغر، ويعرض عدد الملفات وحجمها لكل سبب، مثل النصوص مع صور قليلة، أو الصور الصغيرة بالفعل، أو الصفحات الممسوحة المضغوطة مرتين، أو التوقيع. ويُحسب كل ملف مرة واحدة تحت ما يشغل معظم حجمه. لا يغيّر الفحص أي ملف، ويظل ما يُصغَّر كما كان. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [632],
         en: "A notification on a device now has the person's company's name as its title, in their language, with the news whole below it, the company report's two numbers included. A Super Admin's has Nizmo's name. With the news as the title, an iPhone cut it short, and the texts shortened for that are back as they were. Clients' stay under the company's name. No migration, and no new permission.",
         ar: "أصبح عنوان التنبيه على الأجهزة اسم شركة الشخص بلغته، والخبر كامل أسفله، ومعه رقما تقرير الشركة. أما المسؤول العام فالعنوان لديه Nizmo. فعندما كان الخبر هو العنوان، كان iPhone يعرض جزءًا منه فقط. وعادت النصوص التي اختُصرت لذلك كما كانت. وتظل تنبيهات العملاء باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",

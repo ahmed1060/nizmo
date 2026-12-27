@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from 'pdf-lib'
+import type { PdfStays } from '@/lib/pdf-stays'
 
 /**
  * A scanned PDF made smaller (LATER_CHANGES_PLAN.md §7.77, PR 4): the photos
@@ -49,37 +50,50 @@ export function bareJpeg(jpeg: Uint8Array): Uint8Array {
     return out
 }
 
+const isPhoto = (object: PDFObject): object is PDFRawStream =>
+    object instanceof PDFRawStream && object.dict.lookup(name('Subtype')) === name('Image')
+
 /**
- * A page's photo that can be drawn again and look the same: a plain RGB JPEG,
- * whose colours are read as they were, or a plain grey one. What's drawn is
- * always RGB, so a grey one with a profile of its own, which that wouldn't
- * fit, goes as it is.
+ * Why a page's photo is left as it is, or null for one that can be drawn again
+ * and look the same: a plain RGB JPEG, whose colours are read as they were, or
+ * a plain grey one. What's drawn is always RGB, so a grey one with a profile of
+ * its own, which that wouldn't fit, goes as it is.
  */
-function plainJpeg(object: PDFObject, pdf: PDFDocument): object is PDFRawStream {
-    if (!(object instanceof PDFRawStream)) return false
-    const { dict } = object
+function photoStays({ dict }: PDFRawStream, pdf: PDFDocument): PdfStays | null {
     const look = (key: string) => dict.lookup(name(key))
-    if (look('Subtype') !== name('Image')) return false
     const filter = look('Filter')
-    const only = filter instanceof PDFArray ? (filter.size() === 1 ? filter.lookup(0) : null) : filter
-    if (only !== name('DCTDecode')) return false
-    // See-through, cut out by a colour, or its colours turned round.
-    if (['SMask', 'Mask', 'Decode', 'ImageMask', 'SMaskInData'].some(key => dict.has(name(key)))) return false
+    const filters = filter instanceof PDFArray ? filter.asArray().map((_, i) => filter.lookup(i)) : filter ? [filter] : []
+    const kind = filters[filters.length - 1]
+    if (kind === name('JPXDecode')) return 'jpeg_2000'
+    if (kind !== name('DCTDecode')) {
+        const bits = look('BitsPerComponent')
+        const oneBit = kind === name('CCITTFaxDecode') || kind === name('JBIG2Decode') || dict.has(name('ImageMask')) || (bits instanceof PDFNumber && bits.asNumber() === 1)
+        return oneBit ? 'black_white' : 'lossless'
+    }
     // Kept as red, green and blue, said only here, outside the photo, where a browser wouldn't see it.
     const parms = look('DecodeParms')
-    const said = parms instanceof PDFArray ? parms.lookup(0) : parms
+    const said = parms instanceof PDFArray ? parms.lookup(filters.length - 1) : parms
     const turned = said instanceof PDFDict ? said.lookup(name('ColorTransform')) : null
-    if (turned instanceof PDFNumber && turned.asNumber() === 0) return false
-    const space = look('ColorSpace')
-    if (space === name('DeviceRGB') || space === name('DeviceGray')) return true
-    if (!(space instanceof PDFArray)) return false
+    if (turned instanceof PDFNumber && turned.asNumber() === 0) return 'colours'
+    const colours = coloursStay(look('ColorSpace'), pdf)
+    if (colours) return colours
+    // See-through, cut out by a colour, or its colours turned round, as a printer's four often are.
+    if (['SMask', 'Mask', 'Decode', 'ImageMask', 'SMaskInData'].some(key => dict.has(name(key)))) return 'see_through'
+    return filters.length > 1 ? 'packed' : null
+}
+
+function coloursStay(space: PDFObject | undefined, pdf: PDFDocument): PdfStays | null {
+    if (space === name('DeviceRGB') || space === name('DeviceGray')) return null
+    if (!(space instanceof PDFArray)) return 'colours'
     const kind = space.lookup(0)
-    if (kind === name('CalRGB')) return true
-    if (kind !== name('ICCBased')) return false
+    if (kind === name('CalRGB')) return null
+    if (kind === name('CalGray')) return 'grey'
+    if (kind !== name('ICCBased')) return 'colours'
     // By how many colours it has: three, never grey's one or a printer's four.
     const profile = pdf.context.lookup(space.get(1))
     const colours = profile instanceof PDFRawStream ? profile.dict.lookup(name('N')) : null
-    return colours instanceof PDFNumber && colours.asNumber() === 3
+    const count = colours instanceof PDFNumber ? colours.asNumber() : 0
+    return count === 3 ? null : count === 1 ? 'grey' : 'colours'
 }
 
 /** How see-through another photo is: grey, as a page's own may be, but it has to stay grey. */
@@ -103,18 +117,30 @@ export function pagePhotoEdge(photo: number, page: number): number {
 
 const pageSizes = (pdf: PDFDocument) => pdf.getPages().map(page => `${Math.round(page.getWidth())}x${Math.round(page.getHeight())}@${page.getRotation().angle}`).join(' ')
 
-export async function smallerPdf(bytes: Uint8Array, draw: DrawJpeg): Promise<Uint8Array | null> {
-    if (signedOrLocked(bytes)) return null
+/** What a PDF becomes, or why it stays as it is. */
+export type TriedPdf = { smaller: Uint8Array } | { stays: PdfStays }
+
+export async function tryPdf(bytes: Uint8Array, draw: DrawJpeg): Promise<TriedPdf> {
+    if (signedOrLocked(bytes)) return { stays: 'signed' }
     const open = (from: Uint8Array) => PDFDocument.load(from, { updateMetadata: false, throwOnInvalidObject: true })
     const pdf = await open(bytes)
     const objects: [PDFRef, PDFObject][] = pdf.context.enumerateIndirectObjects()
-    if (objects.some(([, object]) => isSignature(object))) return null
+    if (objects.some(([, object]) => isSignature(object))) return { stays: 'signed' }
     const longest = Math.max(1, ...pdf.getPages().map(page => Math.max(page.getWidth(), page.getHeight())))
     const sideOf = (dict: PDFDict, key: string) => { const side = dict.lookup(name(key)); return side instanceof PDFNumber ? side.asNumber() : 0 }
     const masks = masksIn(objects)
+    // How much of the file each reason holds: all of it that isn't a photo is its text.
+    const held = new Map<PdfStays, number>([['text', bytes.length]])
+    const holds = (why: PdfStays, size: number) => {
+        held.set(why, (held.get(why) ?? 0) + size)
+        held.set('text', held.get('text')! - size)
+    }
     let changed = 0
     for (const [ref, object] of objects) {
-        if (masks.has(ref) || !plainJpeg(object, pdf)) continue
+        if (!isPhoto(object)) continue
+        const stays = masks.has(ref) ? 'see_through' : photoStays(object, pdf)
+        holds(stays ?? 'small', object.contents.length)
+        if (stays) continue
         const edge = pagePhotoEdge(Math.max(sideOf(object.dict, 'Width'), sideOf(object.dict, 'Height')), longest)
         const drawn = await draw(bareJpeg(object.contents), edge, PDF_PHOTO_QUALITY)
         if (!drawn || drawn.bytes.length > object.contents.length * 0.9) continue
@@ -129,10 +155,16 @@ export async function smallerPdf(bytes: Uint8Array, draw: DrawJpeg): Promise<Uin
         pdf.context.assign(ref, PDFRawStream.of(dict, drawn.bytes))
         changed++
     }
-    if (!changed) return null
+    const most = [...held].reduce((a, b) => b[1] > a[1] ? b : a)[0]
+    if (!changed) return { stays: most }
     const before = pageSizes(pdf)
     const smaller = await pdf.save({ addDefaultPage: false, updateFieldAppearances: false })
-    if (smaller.length > bytes.length * 0.9) return null
+    if (smaller.length > bytes.length * 0.9) return { stays: most }
     // Opened again, it has the same pages: otherwise the one there was is sent.
-    return pageSizes(await open(smaller)) === before ? smaller : null
+    return pageSizes(await open(smaller)) === before ? { smaller } : { stays: 'not_understood' }
+}
+
+export async function smallerPdf(bytes: Uint8Array, draw: DrawJpeg): Promise<Uint8Array | null> {
+    const tried = await tryPdf(bytes, draw)
+    return 'smaller' in tried ? tried.smaller : null
 }

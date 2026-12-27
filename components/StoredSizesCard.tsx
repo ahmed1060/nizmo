@@ -7,7 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { countOf } from '@/lib/plural'
 import { fileSize } from '@/lib/record-files'
-import { addedUp, shrinkOne, tryOne, type Tried } from '@/lib/shrink-stored'
+import { addedUp, lookAtPdf, reasonsOf, shrinkOne, somePdfs, tryOne, type Looked, type Tried } from '@/lib/shrink-stored'
 import type { StoredSize } from '@/lib/stored-file-sizes'
 import { fetchRetrying } from '@/lib/swr-fetcher'
 
@@ -15,15 +15,17 @@ import { fetchRetrying } from '@/lib/swr-fetcher'
  * The files already stored, made smaller as new uploads are
  * (LATER_CHANGES_PLAN.md §7.77, PR 5), on System health. A trial first, which
  * changes nothing and can be stopped at any file; then, asked for a word and
- * an authenticator code, those it found, and no others.
+ * an authenticator code, those it found, and no others. Beside it, why PDFs
+ * stay as they are (PR 7), from some of them, which changes nothing either.
  */
 const REPLACE_WORD = 'REPLACE'
 
 export default function StoredSizesCard() {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
-    const [running, setRunning] = useState<{ kind: 'trial' | 'replace'; done: number; total: number } | null>(null)
+    const [running, setRunning] = useState<{ kind: 'trial' | 'look' | 'replace'; done: number; total: number } | null>(null)
     const [tried, setTried] = useState<Tried[] | null>(null)
+    const [looked, setLooked] = useState<{ files: Looked[]; of: number } | null>(null)
     const [asking, setAsking] = useState(false)
     // Stop, or leaving the page: the file under way is the last.
     const stopped = useRef(false)
@@ -36,26 +38,40 @@ export default function StoredSizesCard() {
     const size = (bytes: number) => fileSize(bytes, locale)
     const files = (n: number) => countOf(t, locale, n, 'files')
 
-    const trial = async () => {
+    /** Goes through the stored files one at a time, up to Stop: what each came to, and the list they were picked from. */
+    const goThrough = async <T,>(kind: 'trial' | 'look', pick: (list: StoredSize[]) => StoredSize[], one: (file: StoredSize) => Promise<T>) => {
         stopped.current = false
-        setTried(null)
-        setRunning({ kind: 'trial', done: 0, total: 0 })
+        setRunning({ kind, done: 0, total: 0 })
         try {
             const res = await fetchRetrying('/api/admin/stored-files')
             const list: StoredSize[] | undefined = res.ok ? (await res.json())?.data?.files : undefined
             if (!list) throw new Error('no list')
-            const found: Tried[] = []
-            for (const file of list) {
+            const picked = pick(list)
+            const found: T[] = []
+            for (const file of picked) {
                 if (stopped.current) break
-                setRunning({ kind: 'trial', done: found.length, total: list.length })
-                found.push(await tryOne(file))
+                setRunning({ kind, done: found.length, total: picked.length })
+                found.push(await one(file))
             }
-            setTried(found)
+            return { found, list }
         } catch {
             showToast(t('maintenance_failed'), 'error')
+            return null
         } finally {
             setRunning(null)
         }
+    }
+
+    const trial = async () => {
+        setTried(null)
+        const went = await goThrough('trial', list => list, tryOne)
+        if (went) setTried(went.found)
+    }
+
+    const look = async () => {
+        setLooked(null)
+        const went = await goThrough('look', list => somePdfs(list), lookAtPdf)
+        if (went) setLooked({ files: went.found, of: somePdfs(went.list, Infinity).length })
     }
 
     const replace = async (these: readonly Tried[]) => {
@@ -79,7 +95,7 @@ export default function StoredSizesCard() {
         if (done) showToast(t('stored_sizes_done').replace('{count}', files(done)).replace('{size}', size(saved)), 'success')
         if (failed) showToast(t('stored_sizes_failed').replace('{count}', files(failed)), 'error')
         // What's left is found by another trial.
-        if (done || failed) setTried(null)
+        if (done || failed) { setTried(null); setLooked(null) }
     }
 
     const sums = tried && addedUp(tried)
@@ -91,7 +107,7 @@ export default function StoredSizesCard() {
             <p className="ui-card-note">{t('stored_sizes_note')}</p>
             {running && running.total > 0 && (
                 <p className="ui-hint" role="status">
-                    {t(running.kind === 'trial' ? 'stored_sizes_trying' : 'stored_sizes_replacing').replace('{n}', num(running.done)).replace('{total}', num(running.total))}
+                    {t(running.kind === 'replace' ? 'stored_sizes_replacing' : 'stored_sizes_trying').replace('{n}', num(running.done)).replace('{total}', num(running.total))}
                 </p>
             )}
             {!running && sums && (sums.smaller.length === 0 && !sums.unread
@@ -106,10 +122,20 @@ export default function StoredSizesCard() {
                         ...(sums.unread ? [{ label: t('stored_sizes_unread'), value: <span className="ui-num">{num(sums.unread)}</span> }] : []),
                     ]} />
                 ))}
+            {!running && looked && (
+                <Details items={[
+                    { label: t('stored_sizes_looked'), value: t('stored_sizes_looked_of').replace('{n}', num(looked.files.length)).replace('{total}', num(looked.of)) },
+                    ...reasonsOf(looked.files).map(({ stays, files: count, bytes }) => ({
+                        label: t(stays === null ? 'stored_sizes_smaller' : stays === 'unread' ? 'stored_sizes_unread' : `stored_sizes_stays_${stays}`),
+                        value: t('stored_sizes_count_size').replace('{count}', files(count)).replace('{size}', size(bytes)),
+                    })),
+                ]} />
+            )}
             <div className="ui-card-actions">
                 {running
                     ? <Button onClick={() => { stopped.current = true }}>{t('stored_sizes_stop')}</Button>
                     : <Button onClick={() => { void trial() }}>{t('stored_sizes_try')}</Button>}
+                {!running && <Button onClick={() => { void look() }}>{t('stored_sizes_look')}</Button>}
                 {!running && !!sums?.smaller.length && <Button variant="danger" onClick={() => setAsking(true)}>{t('stored_sizes_replace')}</Button>}
             </div>
             {asking && sums && (

@@ -5398,3 +5398,4 @@ changed:
 - **2026-12-26:** A scanned PDF's pages made smaller before it's uploaded, a signed one sent as it is (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2026-12-27:** System health has Smaller stored files (`LATER_CHANGES_PLAN.md` §7.77): a trial that changes nothing, with how many files it has tried and Stop, then what it would save, and the danger button that does it, asked for a word typed first.
 - **2026-12-27:** In the check-in app, a PDF opens on the phone and a download asks where to save it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2026-12-27:** Smaller stored files on System health also says why PDFs stay as they are (`LATER_CHANGES_PLAN.md` §7.77): a second button beside the trial's, and a line for each reason with its files and their size, the largest first.
