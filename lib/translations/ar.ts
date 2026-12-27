@@ -6044,6 +6044,7 @@ export const ar = {
         notice_att_in_company: "شركة {company}: {notice}",
         notice_tax_server_silent: "لم يصل أي اتصال من خادم الضرائب «{server}» منذ {date}، لذلك لا تتحدث المطالبات الضريبية للعملاء. يُرجى التأكد من أن جهازه يعمل ومتصل بالإنترنت.",
         notice_tax_server_in_company: "شركة {company}: {notice}",
+        notice_tax_password_in_company: "شركة {company}: {notice}",
         notice_tax_password_refused: "رفضت بوابة الضرائب كلمة مرور {client}. لن تصل بيانات جديدة لهذا العميل حتى كتابة كلمة المرور الجديدة على خادم المكتب.",
         notice_tax_not_matched: "أرسل خادم المكتب عملاء ليس رقمهم الضريبي لدى أي عميل هنا، وعددهم {count}. يُرجى مطابقة كل منهم مع عميله.",
         // What a notice says on a device's lock screen (lib/device-notice.ts):

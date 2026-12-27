@@ -6072,6 +6072,7 @@ export const en = {
         notice_att_in_company: "{company}: {notice}",
         notice_tax_server_silent: "Nothing has been heard from the tax server “{server}” since {date}, so clients' tax claims aren't being updated. Check that its computer is on and connected to the internet.",
         notice_tax_server_in_company: "{company}: {notice}",
+        notice_tax_password_in_company: "{company}: {notice}",
         notice_tax_password_refused: "The tax portal refused {client}'s password. No new data comes for this client until the new password is typed on the office's server.",
         notice_tax_not_matched: "The office server sent clients whose tax number no client here has: {count}. Match each one to its client.",
         // What a notice says on a device's lock screen (lib/device-notice.ts):

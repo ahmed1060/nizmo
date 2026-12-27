@@ -150,6 +150,7 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_att_in_company: system("push_terminal_silent"),
     notice_tax_server_silent: system("push_tax_server_silent"),
     notice_tax_server_in_company: system("push_tax_server_silent"),
+    notice_tax_password_in_company: system("push_tax_password_refused"),
     notice_trial_ending: system("push_company_subscription"),
     notice_grace_ending: system("push_company_subscription"),
     notice_grace_started: system("push_company_subscription"),

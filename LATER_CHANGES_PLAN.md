@@ -7918,6 +7918,13 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   quiet, not a fingerprint terminal; and a server revoked while one of its
   requests is being saved keeps nothing of it, so no password alert is left
   that no one can clear.
+- **2026-12-27:** Codex's first review of §7.79's PR 2 (#624) found three
+  things, all put right. A refused password is told to the Super Admin, naming
+  the company, where the company doesn't set its server up, instead of to its
+  Admins, who can't open the server there. What was wrong with a section still
+  stands where the next request leaves that section out. And a client archived,
+  or given another number, while a run's end is being saved isn't left with an
+  alert that no one can clear.
 - **2026-12-27:** §7.79's PR 3 (#625) brought up to date with main. The program
   now stops, and says to pair again, where its server is revoked in the middle
   of a run, rather than naming the client it was sending as not read.

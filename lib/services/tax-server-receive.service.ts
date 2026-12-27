@@ -42,9 +42,13 @@ async function sentRow(tx: Tx, companyId: string, sent: SentClient, runId: strin
     return { where, was }
 }
 
-/** What a run made of a client: its problems, and whether the portal takes its password. */
-async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, problems: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date) {
+/**
+ * What a run made of a client: its problems, and whether the portal takes its
+ * password. What was wrong with a section that `unsent` names still stands.
+ */
+async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, found: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date, unsent: RunProblem["section"][] = []) {
     const { where, was } = await sentRow(tx, companyId, sent, runId, now)
+    const problems = [...problemsOf(was.problems).filter(problem => unsent.includes(problem.section)), ...found]
     const taken = passwordTaken(codes)
     const passwordRefusedAt = taken === null ? was.passwordRefusedAt : taken ? null : was.passwordRefusedAt ?? now
     await tx.taxServerClient.update({ where, data: { taxNumber: sent.taxNumber, name: sent.name, lastRunId: runId, lastSentAt: now, problems, passwordRefusedAt } })
@@ -109,7 +113,7 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
                 sections[SECTION_FIELD[section]] = "refused"
             }
         }
-        await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now)
+        await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, SECTIONS.filter(section => !sent.sections[section]))
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
 
@@ -169,10 +173,12 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
 export async function finishRun(server: Server, run: RunSent, now: Date): Promise<{ unfinished: number; notMatched: number }> {
     const { companyId } = server
     return prisma.$transaction(async tx => {
+        // Held first, as for one client: archiving one or changing its number clears its alert, so either waits or is seen here.
+        const clients = await tx.$queryRaw<{ id: string; name: string; taxNumberKey: string; archivedAt: Date | null }[]>`
+            SELECT id, name, "taxNumberKey", "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" IS NOT NULL ORDER BY id FOR SHARE`
         await fromServer(tx, companyId)
         stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`)
-        const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { not: null } }, select: { id: true, name: true, taxNumberKey: true, archivedAt: true } })
-        const byKey = new Map(clients.map(client => [client.taxNumberKey!, client]))
+        const byKey = new Map(clients.map(client => [client.taxNumberKey, client]))
         const inUse = (key: string) => { const client = byKey.get(key); return client && !client.archivedAt ? client : null }
 
         // In one order, so two runs' ends can't wait on each other.
