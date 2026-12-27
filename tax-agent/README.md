@@ -1,8 +1,8 @@
 # Nizmo tax agent
 
 Nizmo's program on the office's server. Every day at 8:00 it signs in to the
-Egyptian tax portal as each client, reads the client's claims, letters, alerts
-and bell notifications, and sends them to Nizmo over HTTPS. It only reads:
+Egyptian tax portal as each client and reads the client's claims, letters, alerts
+and bell notifications. Once every client is read, it sends them to Nizmo over HTTPS. It only reads:
 nothing on the portal is changed, and no file is downloaded. Nothing reaches
 the server from the internet: the agent only connects out.
 
@@ -35,7 +35,16 @@ never sent to Nizmo.
 
    If the window is **PowerShell**, put `.\` before each command here, as in
    `.\nizmo-tax-agent.exe check`.
-4. In Nizmo, choose **Add the server**. Pair this computer with Nizmo's address
+4. Answer the agent's one question: whether another program on this computer
+   uses the tax portal too.
+
+   ```
+   nizmo-tax-agent.exe setup
+   ```
+
+   With no, the agent starts at 8:00 and never waits. With yes, see "Beside
+   another program" below.
+5. In Nizmo, choose **Add the server**. Pair this computer with Nizmo's address
    and the code shown:
 
    ```
@@ -89,25 +98,53 @@ These work while the service runs.
    nizmo-tax-agent-service.exe start
    ```
 
-A computer that's off at 8:00 runs once it's on. A run the connection stopped
-goes on half an hour later, up to five times in a day.
+A computer that's off at 8:00 runs once it's on.
 
-## Beside SadekSapExtractor
+Each client is kept in `data\run` as soon as it's read. Once all are, they're
+sent to Nizmo together, in as few requests as they fit in, and deleted there.
+Nothing asks Nizmo for anything outside a run.
 
-Where that program is on the same computer, in `C:\SadekSapExtractor` (or that
-folder on `D:`, `E:` or `F:`), the agent waits while it runs. Nothing in it is
-changed.
+- **A restart, a power cut or a crash in the middle:** the agent goes on from the
+  client it was on once the computer is on again, whatever the hour. That
+  client is read from its beginning, and the ones before it aren't read again. If
+  that's the next day, it's that day's run, and each client keeps the day it was read.
+- **The internet lost:** it goes on from there half an hour later, up to five
+  times from one 8:00 to the next.
+- **A client the portal doesn't answer for** is tried once more at the end, then
+  shown in Nizmo as not read. So is one the agent stops on three times.
+- **Nizmo refuses this server:** the agent stops, `logs\agent.log` says why, and it
+  tries again the next day with what it already read.
 
-- At 8:00, and when the computer is switched on later, the agent gives it five
-  minutes to start. If it does, the agent starts once it's done, even after midnight.
-- The agent looks again before every client. If that program starts in the
-  middle of the agent's run, the agent finishes the client it's on, waits, and
-  goes on from there.
-- `check` by hand waits too. Ctrl+C stops it.
+## Beside another program
 
-`logs\agent.log` says `It waits whenever the program in C:\SadekSapExtractor is
-running` when the agent starts. If that line isn't there, the program is in
-another folder, and the agent doesn't know of it.
+Where SadekSapExtractor reads the same accounts from the same computer, answer
+yes to `setup`. The agent finds it in `C:\SadekSapExtractor`, or that folder on
+`D:`, `E:` or `F:`, and asks for the folder if it's elsewhere. Nothing in it is
+changed. The two never read the portal at the same time:
+
+- **The agent waits for it.** It looks before every client. If that program is
+  running, even past midnight, the agent starts once it's done; if it starts in
+  the middle of the agent's run, the agent finishes the client it's on, waits,
+  and goes on from there.
+- **It can wait for the agent.** While the agent reads the portal, and only then,
+  there's a file at `C:\ProgramData\NizmoTaxAgent\running.json`:
+
+  ```json
+  {"pid":1234,"startedAt":"2026-12-28T08:00:00+02:00"}
+  ```
+
+  Everyone signed in to this computer may read it, and only the agent may change
+  it. The other program should look at it before it says it's running itself, and wait
+  while that process is there and is `nizmo-tax-agent.exe`. A file left by a
+  crash names a process that has gone, and is no reason to wait.
+
+`check` by hand waits too: Ctrl+C stops it. `probe` doesn't wait: it says to try
+later. To answer the question again, stop the service first. In a script:
+`nizmo-tax-agent.exe setup alone` or `nizmo-tax-agent.exe setup shared FOLDER`.
+
+Until the question is answered, the agent waits only for a program in one of those
+folders. `logs\agent.log` says `It waits whenever the program in
+C:\SadekSapExtractor is running` each time the agent starts beside it.
 
 ## If something goes wrong
 
@@ -135,10 +172,13 @@ another folder, and the agent doesn't know of it.
 | | |
 | --- | --- |
 | `data\clients.json` | The logins, each encrypted, with a key Windows seals for this computer |
-| `data\state.json` | Nizmo's address, this computer's token, and the last run's day |
+| `data\state.json` | Nizmo's address, this computer's token, the last run's day, and the answer to `setup` |
+| `data\run` | What was read and isn't sent yet, a file for each client. Gone once it's sent |
+| `C:\ProgramData\NizmoTaxAgent\running.json` | Beside another program, while the agent reads: its process and when it began. Nothing about a client |
 | `logs\agent.log` | What it did, never with a username or a password |
 
-Only administrators and the service may open `data` and `logs`.
+Only administrators and the service may open `data` and `logs`. What's in
+`data\run` is the clients' own, so don't copy it anywhere.
 
 The service runs under an account of its own, `NT SERVICE\NizmoTaxAgent`, which
 Windows makes with it: there's no password to look after, and it has none of the rights

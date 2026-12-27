@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -6,8 +6,9 @@ import { SENT_MAX } from "@/lib/tax-server/received"
 import { NizmoApi, serverOf } from "../src/api"
 import { MOST_ITEMS } from "../src/parts"
 import { PortalProblem, type ClientRead } from "../src/portal"
-import { newProgress, runOnce, type Reader } from "../src/run"
-import { daily, isDue, localDay, runDay } from "../src/schedule"
+import { runOnce, type Reader } from "../src/run"
+import { SavedRun } from "../src/saved"
+import { daily, isDue, turnOf } from "../src/schedule"
 import { claimOf, type PortalError } from "../src/sections"
 import { loadState, saveState } from "../src/state"
 import { Vault } from "../src/vault"
@@ -25,14 +26,16 @@ const log = () => {
 }
 
 describe("a run", () => {
-    let nizmo: Awaited<ReturnType<typeof fakeNizmo>>, vault: Vault, said: ReturnType<typeof log>, tried: string[]
+    let nizmo: Awaited<ReturnType<typeof fakeNizmo>>, vault: Vault, said: ReturnType<typeof log>, tried: string[], folder: string, clock: Date
     /** What the portal does for a client, in order; then it's read. */
     let portal: Record<string, (PortalError | Partial<ClientRead["sections"]>)[]>
     beforeEach(async () => {
         nizmo = await fakeNizmo()
-        vault = new Vault(mkdtempSync(join(tmpdir(), "tax-run-")), standInProtector)
+        const data = mkdtempSync(join(tmpdir(), "tax-run-"))
+        folder = join(data, "run")
+        vault = new Vault(data, standInProtector)
         vault.set(["101", "102", "103"].map(taxNumber => ({ taxNumber, username: `u${taxNumber}`, password: `pw-${taxNumber}` })))
-        said = log(); tried = []; portal = {}
+        said = log(); tried = []; portal = {}; clock = NOW
     })
     afterEach(() => nizmo.close())
     const reader: Reader = {
@@ -44,11 +47,17 @@ describe("a run", () => {
         },
         async close() { /* nothing open */ },
     }
-    const progress = () => newProgress(NOW)
-    const run = (over: Partial<Parameters<typeof runOnce>[0]> = {}) => runOnce({ vault, api: new NizmoApi(nizmo.url, nizmo.state.token, [1, 1]), reader, log: said, progress: progress(), ...over })
+    /** Each a program of its own, as after a restart: all it knows is what's on the disk. */
+    const run = (over: Partial<Parameters<typeof runOnce>[0]> = {}) => runOnce({ vault, api: new NizmoApi(nizmo.url, nizmo.state.token, [1, 1]), reader, log: said, saved: new SavedRun(folder), now: () => clock, ...over })
+    const kept = () => readdirSync(folder).sort()
 
-    it("sends each client, then its end, all under one run and Egypt's day", async () => {
-        expect(await run()).toBe("done")
+    it("sends every client and the run's end in one request, once all are read, and keeps nothing after", async () => {
+        const asked: number[] = []
+        expect(await run({ reader: { ...reader, async read(login) { asked.push(nizmo.state.requests); return reader.read(login) } } })).toBe("done")
+        expect(asked).toEqual([0, 0, 0])
+        expect(nizmo.state.requests).toBe(1)
+        expect(existsSync(join(folder, "run.json"))).toBe(false)
+        expect(kept()).toEqual([])
         expect(nizmo.sent.map(client => [client.taxNumber, client.runId, client.readOn])).toEqual(["101", "102", "103"].map(n => [n, NOW.toISOString(), "2026-12-24"]))
         expect(nizmo.runs).toEqual([{ runId: NOW.toISOString(), failed: [] }])
         expect(said.lines.at(-1)).toBe("Run: 3 sent, 0 not finished")
@@ -95,31 +104,121 @@ describe("a run", () => {
         expect(nizmo.sent).toHaveLength(3)
     })
 
-    it("the connection lost for longer, it goes on from where it was, as the same run", async () => {
-        nizmo.state.answers = [{ status: 200 }, { status: 500 }, { status: 429 }, { status: 0 }]
-        const same = progress()
-        expect(await run({ progress: same })).toBe("later")
-        expect(nizmo.runs).toEqual([])
-        expect(await run({ progress: same })).toBe("done")
-        expect(tried).toEqual(["101", "102", "102", "103"])
-        expect(nizmo.runs[0].runId).toBe(same.runId)
+    it("the connection lost as they're sent, it sends them again later as the same run, reading none again", async () => {
+        nizmo.state.answers = [{ status: 500 }, { status: 429 }, { status: 0 }]
+        expect(await run()).toBe("later")
+        expect(nizmo.sent).toEqual([])
+        expect(kept()).toEqual(["101.json", "102.json", "103.json", "run.json"])
+        clock = new Date("2026-12-25T07:00:00Z")
+        expect(await run()).toBe("done")
+        expect(tried).toEqual(["101", "102", "103"])
+        expect(nizmo.runs.map(end => end.runId)).toEqual([NOW.toISOString()])
+        expect(new Set(nizmo.sent.map(client => client.readOn))).toEqual(new Set(["2026-12-24"]))
     })
 
-    it("stops where Nizmo doesn't know this computer, or takes the Bookmark, and says what to do", async () => {
+    it("stopped as it reads, it goes on from the client it was on, each with the day it was read", async () => {
+        await expect(run({ reader: { ...reader, async read(login) { if (login.taxNumber === "102") throw new Error("Edge is gone"); return reader.read(login) } } })).resolves.toBe("later")
+        expect(tried).toEqual(["101"])
+        clock = new Date("2026-12-25T07:00:00Z")
+        expect(await run()).toBe("done")
+        expect(tried).toEqual(["101", "102", "103"])
+        expect(nizmo.sent.map(client => [client.taxNumber, client.readOn])).toEqual([["101", "2026-12-24"], ["102", "2026-12-25"], ["103", "2026-12-25"]])
+        expect(said.lines).toContain("Going on with the run that was stopped.")
+    })
+
+    it("the internet gone, it blames no client: it goes on from the one it was on", async () => {
+        portal = { "102": ["NO_ANSWER"], "103": [{ letters: { ok: false, error: "NO_ANSWER" } }] }
+        expect(await run({ online: async () => false })).toBe("later")
+        expect(kept()).toEqual(["101.json", "run.json"])
+        expect(await run({ online: async () => false })).toBe("later")
+        expect(kept()).toEqual(["101.json", "102.json", "run.json"])
+        expect(nizmo.state.requests).toBe(0)
+        expect(await run()).toBe("done")
+        expect(tried).toEqual(["101", "102", "102", "103", "103"])
+        expect(nizmo.runs[0].failed).toEqual([])
+        expect(said.lines.at(-1)).toBe("Run: 3 sent, 0 not finished")
+    })
+
+    it("a client the agent never lives to finish is left for the next run, and not signed in to all day", async () => {
+        const saved = new SavedRun(folder)
+        saved.open(NOW)
+        // As three crashes in the middle of it leave it.
+        for (let times = 0; times < 3; times++) saved.begin("101", NOW)
+        expect(await run()).toBe("done")
+        expect(tried).toEqual(["102", "103"])
+        expect(nizmo.runs[0].failed).toMatchObject([{ taxNumber: "101", error: "NO_ANSWER" }])
+    })
+
+    it("a file of what's kept that a power cut spoiled is that client read again", async () => {
+        nizmo.state.answers = Array.from({ length: 3 }, () => ({ status: 503 }))
+        await run()
+        writeFileSync(join(folder, "102.json"), "{\"taxNu")
+        expect(await run()).toBe("done")
+        expect(tried).toEqual(["101", "102", "103", "102"])
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["101", "102", "103"])
+    })
+
+    it("read while the computer's date was ahead, a client is read again once it's right", async () => {
+        clock = new Date("2027-03-01T07:00:00Z")
+        nizmo.state.answers = [{ status: 400, code: "TAX_DAY_AHEAD" }]
+        expect(await run()).toBe("stopped")
+        expect(said.lines.at(-1)).toMatch(/date is ahead/)
+        clock = NOW
+        expect(await run()).toBe("done")
+        expect(new Set(nizmo.sent.map(client => client.readOn))).toEqual(new Set(["2026-12-24"]))
+    })
+
+    it("a client taken off the computer meanwhile isn't sent, nor named", async () => {
+        nizmo.state.answers = Array.from({ length: 3 }, () => ({ status: 503 }))
+        await run()
+        vault.remove("102")
+        expect(await run()).toBe("done")
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["101", "103"])
+        expect(nizmo.runs[0].failed).toEqual([])
+        expect(kept()).toEqual([])
+    })
+
+    it("stops where Nizmo doesn't know this computer, or takes the Bookmark, says what to do, and keeps what it read", async () => {
         for (const [answer, words] of [[{ status: 401 }, /Pair it again/], [{ status: 409, code: "TAX_SERVER_REVOKED" }, /Pair it again/], [{ status: 409, code: "TAX_FROM_BOOKMARK" }, /Choose Office server/], [{ status: 403, code: "COMPANY_BANNED" }, /refused this computer/]] as const) {
-            tried = []
             nizmo.state.answers = [answer]
             expect(await run()).toBe("stopped")
-            expect(tried).toEqual(["101"])
             expect(said.lines.at(-1)).toMatch(words)
         }
+        // Read once in all, whatever was refused after.
+        expect(tried).toEqual(["101", "102", "103"])
+        expect(await run()).toBe("done")
+        expect(tried).toHaveLength(3)
+        expect(nizmo.sent).toHaveLength(3)
     })
 
-    it("one client Nizmo won't take leaves the others to be sent", async () => {
-        nizmo.state.answers = [{ status: 400, code: "TOO_MANY_ITEMS" }]
+    it("a client Nizmo fails on is sent once more, and leaves the others sent", async () => {
+        nizmo.state.faults = ["101", "102", "102"]
         expect(await run()).toBe("done")
-        expect(nizmo.sent).toHaveLength(2)
-        expect(nizmo.runs[0].failed).toMatchObject([{ taxNumber: "101", error: "NO_ANSWER" }])
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["103", "101"])
+        expect(nizmo.runs).toHaveLength(1)
+        expect(nizmo.runs[0].failed).toMatchObject([{ taxNumber: "102", error: "NO_ANSWER" }])
+        expect(said.lines.at(-1)).toBe("Run: 2 sent, 1 not finished")
+    })
+
+    it("the ones Nizmo had no time for are sent next, and the run ends once", async () => {
+        nizmo.state.atOnce = 2
+        expect(await run()).toBe("done")
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["101", "102", "103"])
+        expect(nizmo.state.requests).toBe(2)
+        expect(nizmo.runs).toHaveLength(1)
+    })
+
+    it("many clients go in as few requests as they fit in, every one of them sent", async () => {
+        const all = Array.from({ length: 161 }, (_, n) => String(1_000 + n))
+        for (const { taxNumber } of vault.list()) vault.remove(taxNumber)
+        vault.set(all.map(taxNumber => ({ taxNumber, username: "u", password: "p" })))
+        const text = "نص ".repeat(1_000)
+        for (const taxNumber of all) portal[taxNumber] = [{ alerts: { ok: true, items: Array.from({ length: 10 }, (_, n) => ({ number: String(n), type: "تنبيه", importance: null, text, date: null })) } }]
+        expect(await run()).toBe("done")
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(all)
+        // 8 MB of them, 2 MB at a time.
+        expect(nizmo.state.requests).toBeLessThanOrEqual(6)
+        expect(nizmo.runs).toHaveLength(1)
     })
 
     describe("a client with more than Nizmo takes in one request", () => {
@@ -183,6 +282,7 @@ describe("a run", () => {
 })
 
 describe("every day at 8:00", () => {
+    const NEVER = () => false
     const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute)
     it("is due from 8:00 until it's run that day", () => {
         expect(isDue(at(24, 7, 59), "2026-12-23")).toBe(false)
@@ -191,22 +291,24 @@ describe("every day at 8:00", () => {
         expect(isDue(at(24, 15), "2026-12-23")).toBe(true)
         expect(isDue(at(24, 15), "2026-12-24")).toBe(false)
         expect(isDue(at(24, 9), null)).toBe(true)
-        // By hand before 8:00: the morning's run still comes.
-        expect(runDay(at(24, 5))).toBeNull()
+        // By hand before 8:00: it counts for the day before, and the morning's run still comes.
+        expect(turnOf(at(24, 5))).toBe("2026-12-23")
+        expect(turnOf(at(24, 8))).toBe("2026-12-24")
     })
 
     /** Three days of the service, minute by minute, on a clock of its own. */
-    async function live(from: Date, minutes: number, outcomes: ("done" | "later" | "stopped" | "empty")[] = []) {
-        let clock = +from, last: string | null = null
+    async function live(from: Date, minutes: number, outcomes: ("done" | "later" | "stopped" | "empty")[] = [], unfinished = NEVER) {
+        let clock = +from, last: string | null = null, open = unfinished()
         const stop = new AbortController(), runs: string[] = [], said = log()
         await daily({
-            now: () => new Date(clock), lastRunDay: () => last, signal: stop.signal, log: said,
+            now: () => new Date(clock), lastRunDay: () => last, signal: stop.signal, log: said, unfinished: () => open,
             wait: async () => { clock += 60_000; if (clock >= +from + minutes * 60_000) stop.abort() },
-            run: async first => {
+            run: async () => {
                 const now = new Date(clock)
-                runs.push(`${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}${first ? "" : " again"}`)
+                runs.push(`${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`)
                 const outcome = outcomes.shift() ?? "done"
-                if (outcome === "done") last = localDay(now)
+                if (outcome === "done") last = turnOf(now)
+                open = outcome === "later" || outcome === "stopped"
                 return outcome
             },
         })
@@ -216,8 +318,13 @@ describe("every day at 8:00", () => {
         expect((await live(at(24, 15, 20), 2 * 1440)).runs).toEqual(["24 15:20", "25 8:00", "26 8:00"])
     })
     it("goes on half an hour after a run the connection stopped, five times at most", async () => {
-        expect((await live(at(24, 6), 1440, ["later"])).runs).toEqual(["24 8:00", "24 8:30 again"])
+        expect((await live(at(24, 6), 1440, ["later"])).runs).toEqual(["24 8:00", "24 8:30"])
         expect((await live(at(24, 6), 1440, Array(5).fill("later"))).runs).toHaveLength(5)
+    })
+    it("one that was stopped goes on at once, whatever the hour, and the morning's still comes", async () => {
+        expect((await live(at(24, 2), 1440, ["later"], () => true)).runs).toEqual(["24 2:00", "24 2:30", "24 8:00"])
+        // The night's tries don't take the morning's.
+        expect((await live(at(24, 2), 12 * 60, Array(5).fill("later"), () => true)).runs.slice(4)).toEqual(["24 4:00", "24 8:00"])
     })
     it("waits for the next day where somebody has to do something first", async () => {
         expect((await live(at(24, 6), 2 * 1440, ["stopped"])).runs).toEqual(["24 8:00", "25 8:00"])
@@ -232,10 +339,12 @@ describe("every day at 8:00", () => {
 describe("what's kept", () => {
     it("is read back; a file cut short is a computer to pair again", () => {
         const path = join(mkdtempSync(join(tmpdir(), "tax-state-")), "state.json")
-        expect(loadState(path)).toEqual({ server: null, token: null, lastRunDay: null })
-        const state = { server: "https://nizmo.vercel.app", token: "t", lastRunDay: "2026-12-24" }
-        saveState(path, state)
-        expect(loadState(path)).toEqual(state)
+        expect(loadState(path)).toEqual({ server: null, token: null, lastRunDay: null, shared: null })
+        for (const shared of [null, false, "D:\\SadekSapExtractor"] as const) {
+            const state = { server: "https://nizmo.vercel.app", token: "t", lastRunDay: "2026-12-24", shared }
+            saveState(path, state)
+            expect(loadState(path)).toEqual(state)
+        }
         writeFileSync(path, "{\"serv")
         expect(loadState(path).token).toBeNull()
     })

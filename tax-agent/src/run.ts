@@ -1,110 +1,57 @@
 import type { Logger } from "../../agent/src/sync"
-import { ApiError, type Failed, type NizmoApi } from "./api"
-import { inParts } from "./parts"
+import { ApiError, MOST_FAILED, type Failed, type NizmoApi, type SentPart } from "./api"
+import { PROGRAM_BODY_LIMIT } from "../../lib/program-limits"
+import { ALONE, type Turn } from "./other"
+import { bytes, inParts, MOST_CLIENTS, ROOM } from "./parts"
 import { PortalProblem, type ClientRead } from "./portal"
+import { isRead, isSent, isUnread, type SavedRun } from "./saved"
 import { cairoDay } from "./sections"
-import type { Login, Vault } from "./vault"
+import type { Client, Login, Vault } from "./vault"
 
 /**
- * One run: every client on this computer, read on the portal and sent to
- * Nizmo as soon as it's read, one at a time; then the run's end, naming the
- * clients that couldn't be read (TAX_SERVER_BUILD_PLAN.md, Task 9).
+ * One run: every client on this computer, read on the portal and kept here as
+ * soon as it's read (./saved). Once all are, they're sent to Nizmo together,
+ * with the run's end, naming the clients that couldn't be read. Stopped at any
+ * point, the next goes on from there (TAX_SERVER_BUILD_PLAN.md, Task 9).
  */
-
-/** How far a run got. Kept in memory alone, so one the connection stopped goes on where it was. */
-export type Progress = { runId: string; day: string; sent: Set<string>; unfinished: Set<string> }
-export const newProgress = (now: Date): Progress => ({ runId: now.toISOString(), day: cairoDay(now), sent: new Set(), unfinished: new Set() })
 
 /** `later`: worth going on with in a while. `stopped`: not before somebody does what the log says. */
 export type Outcome = "done" | "empty" | "later" | "stopped"
 /** Reads clients in one browser, opened when it's first needed. */
 export type Reader = { read(login: Login): Promise<ClientRead>; close(): Promise<void> }
+/** First, and once more at the end. */
+const MOST_TRIES = 2
+/** A client the agent never lives to finish is left for the next run, not signed in to all day. */
+const MOST_BEGUN = 3
 
-export async function runOnce({ vault, api, reader, log, progress, signal, clear }: {
-    vault: Vault; api: NizmoApi; reader: Reader; log: Logger; progress: Progress; signal?: AbortSignal
-    /** Before each client: waits while the portal is another program's. */
-    clear?: () => Promise<void>
-}): Promise<Outcome> {
+type Run = {
+    vault: Vault; api: NizmoApi; reader: Reader; log: Logger; saved: SavedRun; signal?: AbortSignal
+    now?: () => Date
+    /** Whose turn on the portal it is. */
+    turn?: Turn
+    /** The internet is there, so a client with no answer is the portal's doing. */
+    online?: () => Promise<boolean>
+    /** The run ended, having last read a client then. Before what's kept of it is cleared. */
+    ended?: (lastAt: Date) => void
+}
+
+export async function runOnce(run: Run): Promise<Outcome> {
+    const { vault, reader, log, saved, signal, turn = ALONE, now = () => new Date() } = run
     const clients = vault.list()
     if (!clients.length) return "empty"
-    const failed = new Map<string, Failed>()
-
-    /** One client; whether it's worth reading again at the end. */
-    const one = async (client: (typeof clients)[number]): Promise<"again" | "ok"> => {
-        const { taxNumber } = client
-        const fail = (error: Failed["error"], why: string) => {
-            failed.set(taxNumber, { taxNumber, name: client.name ?? taxNumber, error })
-            log.warn(`${taxNumber}: not read. ${why}`)
-        }
-        let login: ReturnType<Vault["get"]>
-        try {
-            login = vault.get(taxNumber)
-        } catch (e) {
-            fail("NO_ANSWER", (e as Error).message)
-            return "ok"
-        }
-        // Removed since the run started.
-        if (!login) return "ok"
-        if (login.refused) {
-            fail("PASSWORD_REFUSED", `The portal refused its password, which isn't tried again until it's changed: nizmo-tax-agent.exe clients set ${taxNumber}`)
-            return "ok"
-        }
-        let read: ClientRead
-        try {
-            read = await reader.read(login)
-        } catch (e) {
-            if (!(e instanceof PortalProblem)) throw e
-            // The service is being stopped: nothing to say of this client.
-            if (signal?.aborted) return "ok"
-            if (e.code === "PASSWORD_REFUSED") vault.note(login, { refused: true })
-            fail(e.code, e.message)
-            return e.code === "NO_ANSWER" ? "again" : "ok"
-        }
-        if (signal?.aborted) return "ok"
-        vault.note(login, { name: read.name })
-        const { parts, cut } = inParts(read.sections)
-        for (const what of cut) log.warn(`${taxNumber}: ${what}`)
-        try {
-            let matched = true
-            const refused: string[] = [], missing: string[] = []
-            for (const sections of parts) {
-                const reply = await api.client(progress.runId, progress.day, { ...read, sections })
-                matched = reply.matched
-                refused.push(...Object.entries(reply.sections).filter(([, what]) => what === "refused").map(([name]) => name))
-                missing.push(...Object.entries(sections).filter(([, section]) => !section.ok).map(([name]) => name))
-            }
-            if (refused.length) log.warn(`${taxNumber}: Nizmo couldn't take its ${refused.join(", ")}. Run problems in Nizmo says why.`)
-            if (!matched) log.info(`${taxNumber}: sent, and no client in Nizmo has this tax number yet.`)
-            if (refused.length || missing.length) progress.unfinished.add(taxNumber)
-        } catch (e) {
-            if (!(e instanceof ApiError) || e.retryLater || e.final) throw e
-            // Something in this client's alone.
-            fail("NO_ANSWER", `Nizmo didn't take it: ${e.message}`)
-            return "ok"
-        }
-        progress.sent.add(taxNumber)
-        failed.delete(taxNumber)
-        return "ok"
-    }
-
     try {
-        const again: typeof clients = []
-        for (const client of clients) {
-            if (progress.sent.has(client.taxNumber)) continue
-            await clear?.()
-            if (signal?.aborted) return "later"
-            if (await one(client) === "again") again.push(client)
-        }
-        // The portal is often back by the time the others are done.
-        for (const client of again) {
-            await clear?.()
-            if (signal?.aborted) return "later"
-            await one(client)
+        if (saved.open(now())) log.info("Going on with the run that was stopped.")
+        try {
+            await readAll(run, clients)
+        } finally {
+            await reader.close()
+            turn.leave()
         }
         if (signal?.aborted) return "later"
-        await api.end(progress.runId, [...failed.values()])
-        const unfinished = failed.size + progress.unfinished.size
-        log.info(`Run: ${progress.sent.size - progress.unfinished.size} sent, ${unfinished} not finished`)
+        const { sent, unfinished } = await sendAll(run, clients)
+        log.info(`Run: ${sent} sent, ${unfinished} not finished`)
+        run.ended?.(saved.lastAt)
+        saved.clear()
         return "done"
     } catch (e) {
         if (signal?.aborted) return "later"
@@ -117,7 +64,154 @@ export async function runOnce({ vault, api, reader, log, progress, signal, clear
         }
         log.error(`The run stopped: ${(e as Error).message}`)
         return "later"
-    } finally {
-        await reader.close()
     }
+}
+
+/** Every client not read yet, then once more the ones the portal didn't answer for: it's often back by then. */
+async function readAll({ vault, reader, log, saved, signal, turn = ALONE, now = () => new Date(), online = async () => true }: Run, clients: Client[]): Promise<void> {
+    /** Nothing said of this client: it wasn't the portal. */
+    const cut = async () => {
+        saved.over()
+        if (!signal?.aborted) throw new Error("This computer's internet connection was lost.")
+    }
+    const one = async (taxNumber: string, name: string | null, tries: number, first: boolean) => {
+        let login: ReturnType<Vault["get"]>
+        try {
+            login = vault.get(taxNumber)
+        } catch (e) {
+            if (first) log.warn(`${taxNumber}: not read. ${(e as Error).message}`)
+            return
+        }
+        // Removed since the run started.
+        if (!login) return
+        if (login.refused) {
+            if (first) log.warn(`${taxNumber}: not read. The portal refused its password, which isn't tried again until it's changed: nizmo-tax-agent.exe clients set ${taxNumber}`)
+            return
+        }
+        await turn.take()
+        if (signal?.aborted) return
+        const fail = (error: Failed["error"], why: string, tried = MOST_TRIES) => {
+            log.warn(`${taxNumber}: not read. ${why}`)
+            saved.put({ taxNumber, name: name ?? taxNumber, error, tries: tried })
+        }
+        if (saved.begin(taxNumber, now()) > MOST_BEGUN) {
+            fail("NO_ANSWER", `The agent stopped ${MOST_BEGUN} times while reading it, so it's left for the next run.`)
+            return saved.over()
+        }
+        let read: ClientRead
+        try {
+            read = await reader.read(login)
+        } catch (e) {
+            // The service is being stopped: nothing to say of this client.
+            if (!(e instanceof PortalProblem) || signal?.aborted) {
+                saved.over()
+                if (signal?.aborted) return
+                throw e
+            }
+            if (e.code === "NO_ANSWER" && !await online()) return cut()
+            if (e.code === "PASSWORD_REFUSED") {
+                vault.note(login, { refused: true })
+                log.warn(`${taxNumber}: not read. ${e.message}`)
+            } else {
+                fail(e.code, e.message, e.code === "NO_ANSWER" ? tries + 1 : MOST_TRIES)
+            }
+            return saved.over()
+        }
+        if (signal?.aborted || (Object.values(read.sections).some(section => !section.ok && section.error === "NO_ANSWER") && !await online())) return cut()
+        vault.note(login, { name: read.name })
+        saved.put({ taxNumber, name: read.name, readOn: cairoDay(now()), sections: read.sections })
+        saved.over()
+    }
+    const triesOf = (taxNumber: string) => {
+        const entry = saved.get(taxNumber)
+        return !entry ? 0 : isUnread(entry) ? entry.tries : MOST_TRIES
+    }
+    for (let round = 0; round < MOST_TRIES; round++) {
+        for (const { taxNumber, name } of clients) {
+            if (signal?.aborted) return
+            const tries = triesOf(taxNumber)
+            if (tries <= round) await one(taxNumber, name, tries, round === 0)
+        }
+    }
+}
+
+/** Every client read and not sent, in as few requests as they fit in, the last with the run's end. */
+async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[]): Promise<{ sent: number; unfinished: number }> {
+    const waiting = clients.map(client => client.taxNumber).filter(taxNumber => isRead(saved.get(taxNumber)))
+    /** The clients being sent: how many parts are still to be answered for, and what Nizmo or the portal left out. */
+    const open = new Map<string, { parts: number; matched: boolean; refused: string[]; missing: string[] }>()
+    const tried = new Set<string>()
+    let parts: SentPart[] = []
+
+    const failed = (): Failed[] => {
+        const now = new Map(vault.list().map(client => [client.taxNumber, client]))
+        return clients.flatMap(({ taxNumber }): Failed[] => {
+            const entry = saved.get(taxNumber), client = now.get(taxNumber)
+            // Taken off this computer since: the run says nothing of it.
+            if (isRead(entry) || isSent(entry) || !client) return []
+            if (isUnread(entry)) return [{ taxNumber, name: entry.name, error: entry.error }]
+            return [{ taxNumber, name: client.name ?? taxNumber, error: client.refused ? "PASSWORD_REFUSED" : "NO_ANSWER" }]
+        })
+    }
+    const drop = (taxNumber: string) => {
+        open.delete(taxNumber)
+        parts = parts.filter(part => part.taxNumber !== taxNumber)
+    }
+    const answered = ({ taxNumber, name, sections }: SentPart, reply: Awaited<ReturnType<NizmoApi["clients"]>>["clients"][number]) => {
+        const client = open.get(taxNumber)
+        // Another part of it was refused already.
+        if (!client) return
+        if ("error" in reply) {
+            drop(taxNumber)
+            if (reply.error === "SERVER_ERROR" && !tried.has(taxNumber)) {
+                tried.add(taxNumber)
+                waiting.push(taxNumber)
+                return
+            }
+            // Something in this client's alone.
+            log.warn(`${taxNumber}: Nizmo didn't take it (${reply.error}).`)
+            saved.put({ taxNumber, name, error: "NO_ANSWER", tries: MOST_TRIES })
+            return
+        }
+        client.matched = reply.matched
+        client.refused.push(...Object.entries(reply.sections).filter(([, what]) => what === "refused").map(([section]) => section))
+        client.missing.push(...Object.entries(sections).filter(([, section]) => !section.ok).map(([section]) => section))
+        if (--client.parts) return
+        open.delete(taxNumber)
+        if (client.refused.length) log.warn(`${taxNumber}: Nizmo couldn't take its ${client.refused.join(", ")}. Run problems in Nizmo says why.`)
+        if (!client.matched) log.info(`${taxNumber}: sent, and no client in Nizmo has this tax number yet.`)
+        saved.put({ taxNumber, sent: true, unfinished: client.refused.length + client.missing.length > 0 })
+    }
+
+    let ended = false
+    while (!ended && (waiting.length || parts.length)) {
+        if (signal?.aborted) throw new Error("Stopped.")
+        // A request's worth, a client at a time: they're never all in memory.
+        for (let size = bytes(parts); waiting.length && parts.length < MOST_CLIENTS && size < ROOM;) {
+            const taxNumber = waiting.shift()!
+            const entry = saved.get(taxNumber)
+            if (!isRead(entry)) continue
+            const { parts: of, cut } = inParts(entry.sections)
+            if (!tried.has(taxNumber)) for (const what of cut) log.warn(`${taxNumber}: ${what}`)
+            open.set(taxNumber, { parts: of.length, matched: true, refused: [], missing: [] })
+            const made = of.map(sections => ({ taxNumber, name: entry.name, readOn: entry.readOn, sections }))
+            parts.push(...made)
+            size += bytes(made)
+        }
+        if (parts.length && parts.every(part => tried.has(part.taxNumber))) await api.pause()
+        let size = 0
+        const over = parts.findIndex((part, at) => at >= MOST_CLIENTS || ((size += bytes(part) + 1) > ROOM && at > 0))
+        const batch = over < 0 ? parts : parts.slice(0, over)
+        const names = over < 0 && !waiting.length ? failed() : null
+        const last = names && names.length <= MOST_FAILED && size + bytes(names) < PROGRAM_BODY_LIMIT - 1024
+        const reply = await api.clients(saved.runId, batch, last ? names : undefined)
+        if (!reply.clients.length) throw new Error("Nizmo took none of the clients.")
+        parts = parts.slice(reply.clients.length)
+        reply.clients.forEach((one, at) => { if (batch[at]) answered(batch[at], one) })
+        ended = reply.ended
+    }
+    if (!ended) await api.end(saved.runId, failed())
+    const entries = clients.map(client => saved.get(client.taxNumber)).filter(isSent)
+    const whole = entries.filter(entry => !entry.unfinished).length
+    return { sent: whole, unfinished: entries.length - whole + failed().length }
 }

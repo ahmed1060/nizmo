@@ -42,18 +42,26 @@ export const SERVICE_SID = "S-1-5-80-2557225840-3014449907-570318393-4180127794-
 /** Full rights, for what's in the folder too, and nothing from the folder above it. */
 export const PRIVATE = `D:P${["S-1-5-32-544", "S-1-5-18", SERVICE_SID].map(sid => `(A;OICI;FA;;;${sid})`).join("")}`
 
-/**
- * Folders of what's private, made, and closed each time to all but
- * administrators, Windows itself and the service. Not with icacls, which
- * refuses the service's number until the service is installed.
- */
-export function privateFolders(...paths: string[]): void {
+/** The same, and everyone signed in to the computer may read: the folder that says when the agent runs (./running). */
+export const READABLE = `${PRIVATE}(A;OICI;0x1200a9;;;S-1-5-11)`
+
+/** Folders, made, and given these rights alone. Not with icacls, which refuses the service's number until the service is installed. */
+function folders(rights: string, ...paths: string[]): string | null {
     for (const path of paths) mkdirSync(path, { recursive: true, mode: 0o700 })
-    if (process.platform !== "win32") return
-    const script = `$ErrorActionPreference='Stop'; $paths=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())).Split([char]10); foreach ($path in $paths) { $rights=New-Object System.Security.AccessControl.DirectorySecurity; $rights.SetSecurityDescriptorSddlForm('${PRIVATE}',[System.Security.AccessControl.AccessControlSections]::Access); [System.IO.Directory]::SetAccessControl($path,$rights) }`
+    if (process.platform !== "win32") return null
+    const script = `$ErrorActionPreference='Stop'; $paths=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())).Split([char]10); foreach ($path in $paths) { $rights=New-Object System.Security.AccessControl.DirectorySecurity; $rights.SetSecurityDescriptorSddlForm('${rights}',[System.Security.AccessControl.AccessControlSections]::Access); [System.IO.Directory]::SetAccessControl($path,$rights) }`
     const ran = powershell(script, Buffer.from(paths.join("\n"), "utf8"))
-    if (ran.status !== 0) {
-        const said = (ran.stderr || ran.error?.message || "").trim().split(/\r?\n/)[0]
-        throw new Error(`The agent's folders couldn't be closed to other people. Open Command Prompt as administrator and try again.${said ? ` (${said})` : ""}`)
-    }
+    return ran.status === 0 ? null : (ran.stderr || ran.error?.message || "Windows refused").trim().split(/\r?\n/)[0]
+}
+
+/** Folders of what's private, closed each time to all but administrators, Windows itself and the service. */
+export function privateFolders(...paths: string[]): void {
+    const refused = folders(PRIVATE, ...paths)
+    if (refused !== null) throw new Error(`The agent's folders couldn't be closed to other people. Open Command Prompt as administrator and try again. (${refused})`)
+}
+
+/** The folder others may read and only the agent may change. */
+export function readableFolder(path: string): void {
+    const refused = folders(READABLE, path)
+    if (refused !== null) throw new Error(`${path} couldn't be made ready for the other program. Open Command Prompt as administrator and try again. (${refused})`)
 }

@@ -10,10 +10,10 @@ import { taxServerToken } from "./credentials"
  * from the token alone, as for the fingerprint agent.
  */
 
-/** One call for each client, one at a time: generous for that, tight for a loop. */
+/** A run is a few calls: generous for that, tight for a loop. */
 const PER_MINUTE = 120
 
-const TOO_LARGE = "The request is too large. Send one client at a time."
+const TOO_LARGE = "The request is too large. Send fewer clients at a time."
 const readBody = (req: Request) => readProgramBody(req, TOO_LARGE)
 const failed = (req: Request, error: unknown, taxServerId: string | null) => programFailed(req, error, "Tax server", { taxServerId })
 const MAINTENANCE = () => refuse(503, "MAINTENANCE", "The system is under maintenance. Try again once it is over.")

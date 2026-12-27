@@ -3,13 +3,14 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Logger } from "../../agent/src/sync"
 import { system } from "./protect"
+import type { RunningFile } from "./running"
 
 /**
  * The office's own program on the same server, SadekSapExtractor. It signs in
- * to the same accounts, from 7:00, or a few minutes after its person
- * signs in to Windows. The owner's rule (§7.79): the agent doesn't read the
- * portal while it runs, and waits until it's done. That program isn't changed
- * and doesn't know of this one, so the agent looks before every client.
+ * to the same accounts, from 7:00, or a few minutes after its person signs in
+ * to Windows. The owner's rule (§7.79): the two never read the portal at the
+ * same time. This one looks before every client and waits while that one
+ * runs, and says when it reads itself (./running), so that one can wait too.
  */
 export type Other = {
     /** Where it is on this computer, or null where it isn't. */
@@ -18,10 +19,10 @@ export type Other = {
 }
 
 /** Where its installer puts it: C:, or another disk it's given. */
-const FOLDERS = ["C", "D", "E", "F"].map(disk => `${disk}:\\SadekSapExtractor`)
-/** How long it's given to start: the agent may start with the computer, and it 3 minutes after its person signs in. */
-export const SETTLE_MS = 5 * 60_000
+export const FOLDERS = ["C", "D", "E", "F"].map(disk => `${disk}:\\SadekSapExtractor`)
 const LOOK_MS = 60_000
+/** Between saying this one reads and looking again: each says so first and looks after, so two that start together are both seen. */
+const SEEN_MS = 2_000
 
 /** Whether tasklist's answer is that program's: the number may be another's by now. */
 export const processLine = (listed: string, pid: number) => new RegExp(`^"python[^"]*","${pid}",`, "im").test(listed)
@@ -58,25 +59,50 @@ export function otherProgram(folders = FOLDERS, isAlive = alive): Other {
     return { folder: () => folders.find(folder => existsSync(folder)) ?? null, running: () => folders.some(runsIn) }
 }
 
-/** Waits until it isn't running, having given it `settle` to start; whether it was. */
-export async function untilFree({ other, settle, signal, log, now, wait, onWait }: {
-    other: Other; settle: number; signal: AbortSignal; log: Logger
-    now: () => Date; wait: (ms: number, signal: AbortSignal) => Promise<void>; onWait: () => Promise<void>
-}): Promise<boolean> {
-    const from = +now()
-    let waited = false
-    while (!signal.aborted) {
-        if (other.running()) {
-            if (!waited) {
-                waited = true
-                log.info(`${other.folder() ?? "The other program"} is running: the tax agent waits until it's done.`)
-                await onWait()
-            }
-        } else if (waited || +now() - from >= settle || !other.folder()) {
-            if (waited) log.info("It's done: the tax agent goes on.")
-            return waited
-        }
-        await wait(LOOK_MS, signal)
+/** Where no other program uses the portal: nothing to look for. */
+export const NO_OTHER: Other = { folder: () => null, running: () => false }
+/** By the answer given at install (main.ts): none, the folder given, or, until it's answered, where its installer puts it. */
+export const otherOf = (shared: string | false | null): Other => (shared === false ? NO_OTHER : otherProgram(shared === null ? FOLDERS : [shared]))
+
+/** The portal, this program's or the other's: `take` before each client, `leave` once they're read. */
+export type Turn = { take(): Promise<void>; leave(): void }
+export const ALONE: Turn = { take: async () => {}, leave: () => {} }
+
+export function turnWith({ other, file, signal, log, now, wait, onWait }: {
+    other: Other; file: RunningFile; signal: AbortSignal; log: Logger
+    now: () => Date; wait: (ms: number, signal: AbortSignal) => Promise<void>
+    /** Before it waits: closes the browser. */
+    onWait: () => Promise<void>
+}): Turn {
+    const said = (act: () => void) => {
+        // Still kept apart by looking before every client.
+        try { act() } catch (e) { log.warn(`The file that tells the other program the tax agent is running couldn't be changed: ${(e as Error).message}`) }
     }
-    return waited
+    const leave = () => said(() => file.clear())
+    return {
+        leave,
+        async take() {
+            for (let waited = false; !signal.aborted;) {
+                if (other.running()) {
+                    if (!waited) {
+                        waited = true
+                        log.info(`${other.folder() ?? "The other program"} is running: the tax agent waits until it's done.`)
+                        await onWait()
+                        leave()
+                    }
+                    // It may be waiting for this one, if the file couldn't be cleared just then.
+                    file.tidy()
+                    await wait(LOOK_MS, signal)
+                    continue
+                }
+                if (waited) log.info("It's done: the tax agent goes on.")
+                waited = false
+                if (file.held) return
+                said(() => file.put(now()))
+                await wait(SEEN_MS, signal)
+                if (!other.running()) return
+                leave()
+            }
+        },
+    }
 }

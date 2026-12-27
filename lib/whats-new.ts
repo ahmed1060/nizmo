@@ -12,8 +12,8 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-27",
-        en: "When another program on the office's server is reading the tax portal, Nizmo's program there now waits until it's done, then reads it. It now starts at 8 in the morning, or once the server is on.",
-        ar: "عندما يقرأ برنامج آخر على خادم المكتب بوابة الضرائب، ينتظر برنامج Nizmo هناك حتى ينتهي، ثم يقرؤها. وأصبح موعده الساعة ٨ ص، أو عند فتح الخادم.",
+        en: "Nizmo's program on the office's server now reads the tax portal at 8 in the morning, or once the server is on. If another program there uses the portal, each waits until the other is done. What it reads arrives all together at the end, and after a restart or a power cut it goes on from where it stopped.",
+        ar: "أصبح برنامج Nizmo على خادم المكتب يقرأ بوابة الضرائب الساعة ٨ ص، أو عند فتح الخادم. وإن كان برنامج آخر هناك يستخدم البوابة، ينتظر كل منهما انتهاء الآخر. ويصل ما قرأه كله معًا في النهاية، وبعد إعادة التشغيل أو انقطاع الكهرباء يكمل من حيث توقف.",
     },
     {
         on: "2026-12-27",

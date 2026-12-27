@@ -1,10 +1,11 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { knownRefusal } from "@/lib/api-errors"
 import { calendarDateStr } from "@/lib/time"
 import { can, type Actor } from "@/lib/permissions/can"
 import { taxNumberKey } from "@/lib/tax-number"
 import { clientShown, refuseTakenTaxNumber, savingTaxNumber } from "@/lib/services/client.service"
-import { passwordTaken, problemsOf, readClaims, readNotices, SECTION_FIELD, SECTIONS, type ClientSent, type RunProblem, type RunSent, type SentClient } from "@/lib/tax-server/received"
+import { passwordTaken, problemsOf, readClaims, readNotices, SECTION_FIELD, SECTIONS, type ClientSent, type RunEnd, type RunProblem, type RunSent, type SentClient } from "@/lib/tax-server/received"
 import { changesOf } from "@/lib/audit-changes"
 import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
 import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
@@ -17,7 +18,7 @@ import { AuditLogService } from "@/lib/services/audit-log.service"
 
 /**
  * What the office's tax server sends, saved (TAX_SERVER_BUILD_PLAN.md, Tasks
- * 6 and 7): each client as its run reads it, then the run's end. The company
+ * 6 and 7): a run's clients, then its end. The company
  * is the server's own, and a client is found by its tax number alone.
  *
  * Whatever wasn't read whole leaves what was there before: a client's people
@@ -154,6 +155,44 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
     return result
 }
 
+/** What became of a client in a run. An error is of it alone: SERVER_ERROR may be sent again, the others are as wrong the next time. */
+export type ClientAnswer = { matched: boolean; sections: SectionResults } | { error: "INVALID_BODY" | "TOO_MANY_ITEMS" | "SERVER_ERROR" }
+/** How long clients are begun for: the route stops at a minute, and the last one's emails have until TAX_EMAILS_WITHIN_MS. */
+export const CLIENTS_WITHIN_MS = 25_000
+
+/**
+ * A run's clients, one after another, then its end where it's sent with
+ * them. As many as there's time for: `clients` answers them in order, and the
+ * ones past its last are sent again. Nothing ends until each is answered for.
+ */
+export async function receiveRun(server: Server, run: RunSent, origin: string, began = Date.now()): Promise<{ clients: ClientAnswer[]; ended: boolean; unfinished: number; notMatched: number }> {
+    // Before any is saved, as one is refused: the computer's clock is wrong for all of them.
+    const today = calendarDateStr(new Date(), server.timeZone)
+    if (run.clients.some(client => "readOn" in client && client.readOn > today)) throw new Error("TAX_DAY_AHEAD")
+
+    const clients: ClientAnswer[] = []
+    for (const client of run.clients) {
+        if (clients.length && Date.now() - began >= CLIENTS_WITHIN_MS) break
+        if ("problem" in client) {
+            clients.push({ error: client.problem === "too_many" ? "TOO_MANY_ITEMS" : "INVALID_BODY" })
+            continue
+        }
+        try {
+            clients.push(await receiveClient(server, client, new Date(), origin, began + TAX_EMAILS_WITHIN_MS))
+        } catch (error) {
+            // Of the server or its company, so of every client.
+            if (knownRefusal(error)) throw error
+            console.error("Tax server client error:", error)
+            await AuditLogService.logSystemError({ error, route: "/api/tax-server/runs", method: "POST", extra: { taxServerId: server.id } })
+            clients.push({ error: "SERVER_ERROR" })
+        }
+    }
+    const answered = clients.length === run.clients.length && !clients.some(client => "error" in client)
+    if (!run.failed || !answered) return { clients, ended: false, unfinished: 0, notMatched: 0 }
+    const end = await finishRun(server, { runId: run.runId, failed: run.failed, ...(run.more ? { more: true } : {}) }, new Date())
+    return { clients, ended: !run.more, ...end }
+}
+
 /** What a run has told of a client, for its next request to add to. */
 const keepTold = (tx: Tx, companyId: string, taxNumberKey: string, runTold: Prisma.InputJsonValue) =>
     tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey } }, data: { runTold } })
@@ -207,7 +246,7 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
  * neither no longer stands, since the office took it off the server. With
  * more of `failed` still to come, these are noted and nothing is ended.
  */
-export async function finishRun(server: Server, run: RunSent, now: Date): Promise<{ unfinished: number; notMatched: number }> {
+export async function finishRun(server: Server, run: RunEnd, now: Date): Promise<{ unfinished: number; notMatched: number }> {
     const { companyId } = server
     return prisma.$transaction(async tx => {
         // Held first, as for one client: archiving one or changing its number clears its alert, so either waits or is seen here.

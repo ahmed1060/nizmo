@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import ExcelJS from "exceljs"
@@ -6,11 +6,12 @@ import type { Browser } from "playwright-core"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { COMMANDS, HELP, main, portalAddresses, type Deps } from "../src/main"
 import { PORTAL } from "../src/portal"
+import { loadState } from "../src/state"
 import { TAX_AGENT_VERSION } from "../src/version"
 import { BROWSER_TEST_MS, PORTAL_WAIT_MS, testBrowser } from "./browser"
 import { DELTA, fakePortal } from "./fake-portal"
 import { fakeNizmo } from "./fake-nizmo"
-import { standInProtector } from "./stand-ins"
+import { read, standInProtector } from "./stand-ins"
 
 /** The program as it's typed at the office's server: every command, whole. Made-up clients. */
 
@@ -27,7 +28,7 @@ beforeEach(() => {
     vi.stubEnv("NIZMO_TAX_AGENT_HOME", dir)
 })
 afterEach(() => vi.unstubAllEnvs())
-const type = (line: string[], deps: Partial<Deps> = {}) => main(line, { protector: standInProtector, out: text => out.push(text), echo: false, apiWaits: [1, 1], ...deps })
+const type = (line: string[], deps: Partial<Deps> = {}) => main(line, { protector: standInProtector, out: text => out.push(text), echo: false, apiWaits: [1, 1], running: join(dir, "programdata"), ...deps })
 const typed = (username: string, password: string) => ({ ask: async () => username, secret: async () => password })
 const log = () => readFileSync(join(dir, "logs", "agent.log"), "utf8")
 
@@ -64,6 +65,53 @@ describe("the logins", () => {
         expect(files() + out.join()).not.toMatch(/Secret|delta\.tax/)
         expect(await type(["clients", "remove", "100200301"])).toBe(0)
         expect(await type(["clients", "remove", "100200301"])).toBe(1)
+    })
+})
+
+describe("the question at install", () => {
+    const shared = () => loadState(join(dir, "data", "state.json")).shared
+    it("is answered yes or no, and changes nothing until it is", async () => {
+        expect(await type(["setup"], { ask: async () => "maybe" })).toBe(2)
+        expect(await type(["setup", "other"])).toBe(2)
+        expect(shared()).toBeNull()
+        expect(await type(["setup"], { ask: async () => " No " })).toBe(0)
+        expect(shared()).toBe(false)
+    })
+    it("with yes, keeps where the other program is, once it's there", async () => {
+        const folder = join(dir, "the other program")
+        expect(await type(["setup", "shared", folder])).toBe(2)
+        expect(shared()).toBeNull()
+        mkdirSync(join(folder, "agent"), { recursive: true })
+        // With its spaces, typed without quotes.
+        expect(await type(["setup", "shared", ...folder.split(" ")])).toBe(0)
+        expect(shared()).toBe(folder)
+        expect(out.at(-1)).toContain(join("programdata", "running.json"))
+        expect(await type(["setup", "alone"])).toBe(0)
+        expect(shared()).toBe(false)
+    })
+    it("is kept when the computer is paired again", async () => {
+        const nizmo = await fakeNizmo()
+        await type(["setup", "alone"])
+        await type(["enrol", nizmo.url, "K7QD-2MXP"])
+        expect(shared()).toBe(false)
+        await nizmo.close()
+    })
+})
+
+describe("one client tried by hand", () => {
+    const other = (running: boolean) => ({ folder: () => "C:\\SadekSapExtractor", running: () => running })
+    const says = () => existsSync(join(dir, "programdata", "running.json"))
+    it("waits for its turn on the portal, and says it's reading", async () => {
+        await type(["clients", "set", "101"], typed("a", "b"))
+        let seen = false
+        const reader = { read: async (login: Parameters<typeof read>[0]) => { seen = says(); return read(login) }, close: async () => {} }
+        expect(await type(["probe", "101"], { other: other(true), reader })).toBe(1)
+        expect(out.at(-1)).toContain("is running. Try again once it's done.")
+        expect(await type(["probe", "101"], { other: other(false), reader })).toBe(0)
+        expect([seen, says()]).toEqual([true, false])
+        await type(["setup", "alone"])
+        expect(await type(["probe", "101"], { other: other(true), reader })).toBe(0)
+        expect(seen).toBe(false)
     })
 })
 

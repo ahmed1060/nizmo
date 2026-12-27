@@ -33,8 +33,14 @@ const TEXT_MAX = 5_000
 export type SentSection = { ok: true; items: unknown[] } | { ok: false; error: PortalError }
 export type SentClient = { taxNumber: string; key: string; name: string }
 export type ClientSent = SentClient & { runId: string; readOn: string; sections: Partial<Record<TaxSection, SentSection>> }
-/** `more`: others that failed are in the next request, and the run isn't over. */
-export type RunSent = { runId: string; failed: (SentClient & { error: PortalError })[]; more?: true }
+/** The most clients taken in one request, read or failed. */
+export const CLIENTS_MAX = 500
+/** Why none of a client is taken: the others in its request still are. */
+export type ClientProblem = { problem: "unreadable" | "too_many" }
+/** A run's end: the clients that failed whole. `more`: others are in the next request, and the run isn't over. */
+export type RunEnd = { runId: string; failed: (SentClient & { error: PortalError })[]; more?: true }
+/** A run, or a part of it: clients it read, then its end. Without `failed` the run goes on. */
+export type RunSent = { runId: string; clients: (ClientSent | ClientProblem)[]; failed?: RunEnd["failed"]; more?: true }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value)
 const text = (value: unknown, max: number) => (typeof value === "string" ? seen(words(value).slice(0, max)).trim() : "")
@@ -48,7 +54,7 @@ function sentTaxpayer(sent: Record<string, unknown>): SentClient | null {
 }
 
 /** One client as a run sent it, or why none of it is taken. */
-export function readClientSent(body: unknown): ClientSent | { problem: "unreadable" | "too_many" } {
+export function readClientSent(body: unknown): ClientSent | ClientProblem {
     const unreadable = { problem: "unreadable" as const }
     if (!isObject(body) || !isObject(body.sections)) return unreadable
     const client = sentTaxpayer(body)
@@ -69,18 +75,23 @@ export function readClientSent(body: unknown): ClientSent | { problem: "unreadab
     return { ...client, runId, readOn: body.readOn, sections }
 }
 
-/** A run's end: its clients that failed whole, or some of them. */
+/** A run as it's sent: its clients, each by its own rules, and its end where this is the last of it. */
 export function readRunSent(body: unknown): RunSent | null {
-    if (!isObject(body) || !Array.isArray(body.failed) || body.failed.length > SENT_MAX) return null
+    if (!isObject(body)) return null
+    const { clients = [], failed } = body
+    const ends = failed !== undefined && failed !== null
     const runId = text(body.runId, RUN_ID_MAX)
-    if (!runId) return null
-    const failed: RunSent["failed"] = []
-    for (const sent of body.failed) {
+    if (!runId || !Array.isArray(clients) || clients.length > CLIENTS_MAX || (!ends && !clients.length)) return null
+    const run: RunSent = { runId, clients: clients.map(client => readClientSent(isObject(client) ? { ...client, runId } : null)) }
+    if (!ends) return run
+    if (!Array.isArray(failed) || failed.length > CLIENTS_MAX) return null
+    run.failed = []
+    for (const sent of failed) {
         const client = isObject(sent) ? sentTaxpayer(sent) : null
         if (!client) return null
-        failed.push({ ...client, error: portalError((sent as Record<string, unknown>).error) })
+        run.failed.push({ ...client, error: portalError((sent as Record<string, unknown>).error) })
     }
-    return { runId, failed, ...(body.more === true ? { more: true } : {}) }
+    return body.more === true ? { ...run, more: true } : run
 }
 
 /**
