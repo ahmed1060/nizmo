@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { HardDrivesIcon, HourglassIcon, KeyIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
-import { Button, ButtonLink, Card, Dialog, DialogActions, EmptyState, Field, Row, RowMenu, StatusBadge, TextInput, TotalTiles, type StatusTone } from '@/components/ui'
+import { Button, ButtonLink, Card, Dialog, DialogActions, EmptyState, Field, GuideLink, Row, RowMenu, StatusBadge, TextInput, TotalTiles, type StatusTone } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
@@ -13,6 +13,7 @@ import { countOf } from '@/lib/plural'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { useViewer } from '@/lib/useCan'
 import { can } from '@/lib/permissions/can'
+import { taxGuideHref } from '@/lib/tax-server/setup-guide'
 import type { TaxServerHealth } from '@/lib/tax-server/health'
 import type { TranslationKey } from '@/lib/translations'
 import { useNow } from '@/lib/useNow'
@@ -113,7 +114,8 @@ export default function TaxServerCard({ companyId, superAdmin }: { companyId: st
     }
 
     return (
-        <Card title={t('tax_server_title')} subtitle={t('tax_server_hint')}>
+        <Card title={t('tax_server_title')} subtitle={t('tax_server_hint')}
+            titleAside={<GuideLink label={t('tax_guide_button')} href={taxGuideHref(companyId, superAdmin)} />}>
             {/* A refresh that failed after it loaded keeps what's here, and says so. */}
             {error && server !== undefined && <p className="ui-card-note" role="status">{t('ui_refresh_failed')} <Button size="sm" busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button></p>}
             {server === undefined ? (

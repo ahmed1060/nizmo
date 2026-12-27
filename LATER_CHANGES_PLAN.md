@@ -6226,6 +6226,12 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   `20270417000001_tax_figures_from_server` and
   `20270417000002_tax_server_clients`: they only add, and wait for the owner's
   own yes.
+- **PR 3, the program (#625):** `tax-agent/`, Nizmo's own tax agent, a Windows
+  service on the office's server. Every day at 7 it reads each client's account
+  on the tax portal in Microsoft Edge and sends what it finds. Passwords are
+  encrypted on that server and never reach Nizmo; one the portal refuses isn't
+  tried again until it's changed. Its setup steps open from the round "i"
+  beside Tax server. No migration.
 
 ## Not here
 
@@ -7893,6 +7899,18 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-25:** §7.79's PR 2 built on #623: claims come from the office's tax
   server where a company chooses it, with the clients not matched, the last
   run's problems and an alert when the tax portal refuses a password.
+- **2026-12-25:** §7.79's PR 3 started on #624, with the owner's yes to
+  installing `playwright-core` and its build tools in `tax-agent/`: Nizmo's own
+  tax agent for the office's server, then the setup steps page. Tested against
+  a made-up tax portal; the first real client is read with the owner after the
+  merge.
+- **2026-12-25:** §7.79, found by the Tax agent workflow on a real Windows:
+  Microsoft Edge refuses to open for Local System (it closes with 1002,
+  whatever its settings), so the service would have read nothing. The service
+  runs under an account of its own instead, `NT SERVICE\NizmoTaxAgent`, which
+  Windows makes with it: Edge opens there with its sandbox on, and it has none
+  of an administrator's rights. `data` and `logs` are open only to
+  administrators, Windows itself and that account.
 - **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
   #615 is merged, for Codex to review. It was §7.75 until main took that number.
 - **2026-12-27:** §7.79's PR 2 (#624) brought up to date with main. Two things
@@ -7919,3 +7937,17 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   chosen while the daily check was running could still leave an alert that the
   server is quiet. The check now holds the company and its server, and decides
   from both as they are then, which ends this kind of leftover altogether.
+- **2026-12-27:** §7.79's PR 3 (#625) brought up to date with main. The program
+  now stops, and says to pair again, where its server is revoked in the middle
+  of a run, rather than naming the client it was sending as not read.
+- **2026-12-27:** Codex's first review of §7.79's PR 3 (#625): a client with
+  more than Nizmo takes in one request goes in several, and one list too long
+  by itself keeps its newest lines (claims are never cut: they're named and
+  the old figures stay); a bell the portal sends in parts is read to its end,
+  or isn't read; a password is kept exactly, spaces at its ends included.
+- **2026-12-27:** §7.79, PR 3, Codex's second round: a run whose clients failed
+  in their thousands names them 500 at a time, and the run ends with the last;
+  the body limit has a file of its own, so the agent builds without the database.
+- **2026-12-27:** §7.79, PR 3, the owner's choice after Codex's finding: spaces
+  at the start and end of a tax password are left out, from the Excel file and
+  as it's typed, as they come from a copy and paste. Spaces inside it stay.

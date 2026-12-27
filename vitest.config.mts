@@ -13,7 +13,7 @@ export default defineConfig({
     test: {
         environment: "node",
         include: ["**/*.test.ts"],
-        exclude: ["**/node_modules/**", ".next", "agent/dist/**"],
+        exclude: ["**/node_modules/**", ".next", "agent/dist/**", "tax-agent/dist/**"],
         coverage: {
             provider: "v8",
             reporter: ["text", "html"],

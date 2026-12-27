@@ -86,7 +86,8 @@ export const SHELL_NAMES: Record<CommandShell, string> = { CMD: "Command Prompt"
 /** What's typed, written for the program picked: in PowerShell, each line that runs the agent starts with `.\`. */
 export function forShell(code: string, shell: CommandShell): string {
     if (shell === "CMD") return code
-    return code.split("\n").map(line => (/^nizmo-agent(-service)?\.exe\b/.test(line) ? `.\\${line}` : line)).join("\n")
+    // The tax agent's too (lib/tax-server/setup-guide.ts).
+    return code.split("\n").map(line => (/^nizmo-(tax-)?agent(-service)?\.exe\b/.test(line) ? `.\\${line}` : line)).join("\n")
 }
 
 /** The guide's page (PR 356): the company's people's own, or a company's for the Super Admin. */

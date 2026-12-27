@@ -72,6 +72,8 @@ export function acquireLock(path: string): { release(): void } {
             const release = () => {
                 if (released) return
                 released = true
+                // Taken and let go of many times in a program that runs for months (PR 625).
+                process.off("exit", release)
                 try { unlinkSync(path) } catch { /* already gone */ }
             }
             process.once("exit", release)

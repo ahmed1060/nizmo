@@ -63,6 +63,7 @@ describe("a run's end", () => {
     it("lists the clients that failed whole", () => {
         expect(readRunSent({ runId: "r1", companies: 3, failed: [{ taxNumber: "0123", name: "", error: "PASSWORD_REFUSED" }] }))
             .toEqual({ runId: "r1", failed: [{ taxNumber: "0123", key: "123", name: "0123", error: "PASSWORD_REFUSED" }] })
+        expect(readRunSent({ runId: "r1", more: true, failed: [] })).toEqual({ runId: "r1", failed: [], more: true })
         expect(readRunSent({ runId: "r1" })).toBeNull()
         expect(readRunSent({ runId: "r1", failed: [{ taxNumber: "x" }] })).toBeNull()
     })

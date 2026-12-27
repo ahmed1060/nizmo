@@ -155,6 +155,7 @@ export const PAGE_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     // What the office's tax server didn't finish, opened from the same tab, and
     // the clients it sent that aren't matched (TAX_SERVER_PLAN.md).
     ['/dashboard/settings/tax-server-problems', 'TAX_POSITION'],
+    ['/dashboard/settings/tax-server-guide', 'TAX_POSITION'],
     ['/dashboard/clients/not-matched', 'TAX_POSITION'],
     // How to set up a fingerprint terminal (ATTENDANCE_PLAN.md §17.7, PR 356),
     // opened from Fingerprint terminals on the Attendance tab.
