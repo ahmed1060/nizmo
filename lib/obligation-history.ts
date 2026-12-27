@@ -3,15 +3,17 @@
  * DESIGN.md, An obligation's comments and history). Its audit lines, as
  * 33c-4 keeps them, said as what happened to it: opened, handed in,
  * approved, rejected or sent back with the reason, moved along, people and
- * files added and taken off, returned to In progress. A line from before
+ * files added and taken off, returned to In progress, its review rolled back. A line from before
  * 33c-4, which kept the request as sent, reads "Changed.". No database here:
  * the page and its card read it alike.
  */
 
+import { shownFileName } from "@/lib/file-kind"
+
 export type TwoNames = { en: string; ar: string | null }
 
 export type HistorySentence =
-    | { kind: "created" | "opened" | "handedIn" | "approved" | "rejected" | "sentBack" | "returned" | "changed" }
+    | { kind: "created" | "opened" | "handedIn" | "approved" | "rejected" | "sentBack" | "returned" | "reviewRolledBack" | "changed" }
     | { kind: "moved"; from: string; to: string }
     | { kind: "peopleAdded" | "peopleRemoved"; ids: string[] }
     | { kind: "filesAdded" | "filesRemoved"; names: string[] }
@@ -26,6 +28,7 @@ const KEY = {
     rejected: "obligation_history_rejected",
     sentBack: "obligation_history_sent_back",
     returned: "obligation_history_returned",
+    reviewRolledBack: "obligation_history_review_rolled_back",
     changed: "obligation_history_changed",
     moved: "obligation_history_moved",
     peopleAdded: "obligation_history_people_added",
@@ -38,7 +41,7 @@ const KEY = {
 export const HISTORY_KEYS = [...Object.values(KEY), "obligation_history_someone_gone"]
 
 /** The actions an obligation's history reads. */
-export const HISTORY_ACTIONS = ["UPDATE_OBLIGATION", "REVERT_OBLIGATION", "EXTEND_OBLIGATION"]
+export const HISTORY_ACTIONS = ["UPDATE_OBLIGATION", "REVERT_OBLIGATION", "EXTEND_OBLIGATION", "ROLL_BACK"]
 
 const APPROVED = ["APPROVED", "COMPLETED", "AWAITING_RATING"]
 const record = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null
@@ -58,6 +61,8 @@ export function historySentences(action: string, raw: unknown): HistorySentence[
         // route's own, with the request. Only the service's is read.
         return details && typeof details.newStatus === "string" ? [{ kind: "returned" }] : null
     }
+    // A review undone from the audit log (§7.66). Ratings aren't in its history, nor is undoing one.
+    if (action === "ROLL_BACK") return details?.rolledBack === "UPDATE_OBLIGATION" ? [{ kind: "reviewRolledBack" }] : null
     if (action !== "UPDATE_OBLIGATION" || !details || Object.keys(details).length === 0) return null
 
     const said: HistorySentence[] = []
@@ -76,8 +81,8 @@ export function historySentences(action: string, raw: unknown): HistorySentence[
     const filesAdded = strings(details.attachmentsAdded), filesRemoved = strings(details.attachmentsRemoved)
     if (added.length) said.push({ kind: "peopleAdded", ids: added })
     if (removed.length) said.push({ kind: "peopleRemoved", ids: removed })
-    if (filesAdded.length) said.push({ kind: "filesAdded", names: filesAdded })
-    if (filesRemoved.length) said.push({ kind: "filesRemoved", names: filesRemoved })
+    if (filesAdded.length) said.push({ kind: "filesAdded", names: filesAdded.map(shownFileName) })
+    if (filesRemoved.length) said.push({ kind: "filesRemoved", names: filesRemoved.map(shownFileName) })
     if (reason) said.push({ kind: "reason", reason })
     // Kept before 33c-4: the request as sent, which doesn't say what changed.
     return said.length ? said : [{ kind: "changed" }]

@@ -83,6 +83,12 @@ describe("picking it", () => {
         expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("isNamedPeriod(searchParams.period) ? searchParams.period : OPENING_PERIOD")
     })
 
+    it("stays the one picked from a person's page to its edit and back", () => {
+        const form = readFileSync("components/EmployeeProfileForm.tsx", "utf8")
+        expect(form).toContain("href={withPeriod(`/dashboard/employees/${userId}`, period)}")
+        expect(form).toContain("cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}")
+    })
+
     it("changes nothing until a custom one has both its days", () => {
         expect(PICKER).toContain("if (first === null) return setFirst(iso)")
     })

@@ -18,6 +18,7 @@ import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
 import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
 import { normalizeJsonInput } from "@/lib/json-input"
+import { ATTACHMENT_NAME_MAX, attachmentsIn, checkAttachments } from "@/lib/attachment-files"
 import { SystemSettingsService } from "./system-settings.service"
 import { earliestDeadline } from "@/lib/deadline"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
@@ -71,7 +72,7 @@ const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } 
  * PR 558): its record waits for its new document, as it does when whoever hands
  * it in doesn't add and edit records, and Complete renewal is offered on it.
  */
-async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
+export async function leaveRenewalAwaiting(tx: Prisma.TransactionClient, task: { recordId: string | null; renewalSettledAt: Date | null }, now: Date) {
     if (!task.recordId || task.renewalSettledAt) return {}
     await tx.clientRecord.updateMany({ where: { id: task.recordId }, data: { awaitingIssueAt: now } })
     return { renewalSettledAt: now }
@@ -236,6 +237,7 @@ export class TaskService {
             })
             targetCompanyId = firstAssignee?.companyId || null
         }
+        checkAttachments(input.attachments, targetCompanyId, userRole === 'SUPER_ADMIN')
 
         // The client, optional, and the location, its client's or a shared
         // one, each the task's company's.
@@ -471,6 +473,7 @@ export class TaskService {
             }
         }
 
+        if (attachments) checkAttachments(attachments, existingTask.companyId, userRole === 'SUPER_ADMIN', existingTask.attachments)
         const updateData: any = {
             ...(title && { title }),
             ...(titleChanges && { titleEntryId: newTitleEntryId }),
@@ -692,13 +695,15 @@ export class TaskService {
                 if (finalAttachments.length + newAttachments.length > 20) {
                     throw new Error("ATTACHMENT_LIMIT_EXCEEDED")
                 }
-                const formattedNew = newAttachments.map(att => typeof att === 'string' ? {
-                    url: att,
-                    name: att.split('/').pop() || 'Attachment',
+                checkAttachments(newAttachments, currentTask.companyId, userRole === 'SUPER_ADMIN')
+                // Its own name, where the page sent one; who and when are the server's to say.
+                const formattedNew = attachmentsIn(newAttachments).map(({ url, name }) => ({
+                    url,
+                    name: name?.trim().slice(0, ATTACHMENT_NAME_MAX) || url.split('/').pop() || 'Attachment',
                     uploadedBy: session.user.name || 'Unknown',
                     uploadedById: userId,
                     uploadedAt: new Date().toISOString()
-                } : att)
+                }))
                 finalAttachments = [...finalAttachments, ...formattedNew]
             }
 
@@ -1473,32 +1478,8 @@ export class TaskService {
             }
             await assertNestedTaskOpen(tx, work)
             if (!canReturnWork(work)) throw new Error("WORK_REVERT_STATUS")
-            // What those taken off it were paid for their parts (task transfer
-            // in place) was paid for their part, not for this work: it doesn't
-            // hold the work, nor is it undone by returning it.
-            const formerIds = work.formerAssignees.map(person => person.id)
-            // Nor what someone put back on it, their part approved, was paid
-            // for what they spent before; their share is the work's again
-            // once they spend more on it (Codex on PR 562).
-            const rejoined = rejoinedOf(work.formerParts, work.assignees.map(person => person.id))
-            const spentSince = rejoined.length > 0
-                ? await tx.taskCost.findMany({ where: { taskId: id, OR: rejoined.map(back => ({ authorId: back.person, createdAt: { gt: back.at } })) }, select: { authorId: true } })
-                : []
-            const partOnlyIds = [...formerIds, ...rejoined.filter(back => !spentSince.some(cost => cost.authorId === back.person)).map(back => back.person)]
-            const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !partOnlyIds.includes(person)))
-            // Marked paid as it was approved for their parts alone, nothing of
-            // the work's own was paid: returned, it's not paid (Codex on PR 562).
-            const paidForParts = paidOnlyForParts(work, partOnlyIds)
-            if (hasPaidTaskCosts({ paymentStatus: paidForParts ? "PENDING_PAYMENT" : work.paymentStatus, memberPaymentStatus: workShares })) throw new Error("WORK_REVERT_TASK_PAID")
-            // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).
-            const workCosts = {
-                taskId: id,
-                AND: [
-                    ...(formerIds.length > 0 ? [{ OR: [{ authorId: null }, { authorId: { notIn: formerIds } }] }] : []),
-                    ...rejoined.map(back => ({ OR: [{ authorId: null }, { authorId: { not: back.person } }, { createdAt: { gt: back.at } }] })),
-                ],
-            }
-            if (await tx.expense.findFirst({ where: { taskCost: workCosts }, select: { id: true } })) throw new Error("WORK_REVERT_TASK_PAID")
+            const { paid, reset } = await this.approvalUndone(tx, work)
+            if (paid) throw new Error("WORK_REVERT_TASK_PAID")
             const { reason, days, selected } = readReopenDetails(input, work)
             const assignees = work.assignees.map(a => a.id)
             const pointsDeducted = holdsTypedPoints(work.status, work.ratingDue) ? work.difficulty : 0
@@ -1510,23 +1491,12 @@ export class TaskService {
                 })
             }
 
-            // A part closed with the approval being undone is open again with
-            // it; one approved on its own stays approved.
-            const parts = partsOf(work.formerParts)
-            const closedWithIt = Object.keys(parts).filter(person => parts[person].withTask && formerIds.includes(person))
-            for (const person of closedWithIt) parts[person] = { status: "OPEN", ...(parts[person].openedAt ? { openedAt: parts[person].openedAt } : {}) }
-            const reopenedParts = closedWithIt.length > 0 ? parts : null
-
             const updated = await tx.task.update({
                 where: { id },
                 data: {
                     status: 'IN_PROGRESS',
                     assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS", { at: new Date(), reason }),
-                    ratingDue: false,
-                    ratingOptional: false,
-                    completedUnratedAt: null,
-                    ...(reopenedParts && { formerParts: reopenedParts as any }),
-                    ...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),
+                    ...reset,
                     lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
                 },
             })
@@ -1552,6 +1522,61 @@ export class TaskService {
 
             return extendedTo === null ? updated : await tx.task.findUniqueOrThrow({ where: { id } })
         })
+    }
+
+    /**
+     * What undoing a task's approval meets and changes, as returning the work
+     * and rolling its review back (LATER_CHANGES_PLAN.md §7.66) both do:
+     * whether something of the work's own was paid, which holds it, and else
+     * what goes back on the task beside its status.
+     */
+    static async approvalUndone(db: Prisma.TransactionClient, work: {
+        id: string; paymentStatus: string; totalCost: unknown; memberCosts: unknown; memberPaymentStatus: unknown; formerParts: unknown
+        assignees: readonly { id: string }[]; formerAssignees: readonly { id: string }[]
+    }): Promise<{ paid: boolean; reset: Pick<Prisma.TaskUncheckedUpdateManyInput, "ratingDue" | "ratingOptional" | "completedUnratedAt" | "formerParts" | "paymentStatus"> }> {
+        // What those taken off it were paid for their parts (task transfer
+        // in place) was paid for their part, not for this work: it doesn't
+        // hold the work, nor is it undone by returning it.
+        const formerIds = work.formerAssignees.map(person => person.id)
+        // Nor what someone put back on it, their part approved, was paid
+        // for what they spent before; their share is the work's again
+        // once they spend more on it (Codex on PR 562).
+        const rejoined = rejoinedOf(work.formerParts, work.assignees.map(person => person.id))
+        const spentSince = rejoined.length > 0
+            ? await db.taskCost.findMany({ where: { taskId: work.id, OR: rejoined.map(back => ({ authorId: back.person, createdAt: { gt: back.at } })) }, select: { authorId: true } })
+            : []
+        const partOnlyIds = [...formerIds, ...rejoined.filter(back => !spentSince.some(cost => cost.authorId === back.person)).map(back => back.person)]
+        const workShares = Object.fromEntries(Object.entries(asRecord(work.memberPaymentStatus)).filter(([person]) => !partOnlyIds.includes(person)))
+        // Marked paid as it was approved for their parts alone, nothing of
+        // the work's own was paid: returned, it's not paid (Codex on PR 562).
+        const paidForParts = paidOnlyForParts(work, partOnlyIds)
+        // A cost paid back on its own, or queued for a payslip, holds it too (PR 500).
+        const workCosts = {
+            taskId: work.id,
+            AND: [
+                ...(formerIds.length > 0 ? [{ OR: [{ authorId: null }, { authorId: { notIn: formerIds } }] }] : []),
+                ...rejoined.map(back => ({ OR: [{ authorId: null }, { authorId: { not: back.person } }, { createdAt: { gt: back.at } }] })),
+            ],
+        }
+        const paid = hasPaidTaskCosts({ paymentStatus: paidForParts ? "PENDING_PAYMENT" : work.paymentStatus, memberPaymentStatus: workShares })
+            || !!await db.expense.findFirst({ where: { taskCost: workCosts }, select: { id: true } })
+
+        // A part closed with the approval being undone is open again with
+        // it; one approved on its own stays approved.
+        const parts = partsOf(work.formerParts)
+        const closedWithIt = Object.keys(parts).filter(person => parts[person].withTask && formerIds.includes(person))
+        for (const person of closedWithIt) parts[person] = { status: "OPEN", ...(parts[person].openedAt ? { openedAt: parts[person].openedAt } : {}) }
+        const reopenedParts = closedWithIt.length > 0 ? parts : null
+        return {
+            paid,
+            reset: {
+                ratingDue: false,
+                ratingOptional: false,
+                completedUnratedAt: null,
+                ...(reopenedParts && { formerParts: reopenedParts as any }),
+                ...(paidForParts && { paymentStatus: 'PENDING_PAYMENT' as const }),
+            },
+        }
     }
 
     /**
@@ -1977,6 +2002,7 @@ export class TaskService {
                 const taskCompanyId = userRole === 'SUPER_ADMIN'
                     ? (assigneeIds[0] ? assigneeToCompanyMap.get(assigneeIds[0]) : null)
                     : userCompanyId
+                checkAttachments(task.attachments, taskCompanyId, userRole === 'SUPER_ADMIN')
 
                 // Client resolution — the same checks as TaskService.create.
                 let resolvedClientId: string | null = null

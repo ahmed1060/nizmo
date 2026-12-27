@@ -5,6 +5,7 @@ import { AUDIT_LOG_DAYS } from "@/lib/audit-codes"
 import { decideCleanup } from "@/lib/orphan-guard"
 import { RESERVED_PATHS, extractBucketPaths, isSweepable } from "@/lib/bucket-refs"
 import { reminderType, waitingType } from "@/lib/services/work-notices"
+import { deviceNoticesHealth } from "@/lib/device-notices-health"
 
 export class MaintenanceService {
     /**
@@ -22,12 +23,14 @@ export class MaintenanceService {
             oldLogs,
             totalNotifications,
             oldNotifications,
+            devices,
             storageFiles
         ] = await Promise.all([
             prisma.auditLog.count(),
             prisma.auditLog.count({ where: { createdAt: { lt: ninetyDaysAgo } } }),
             prisma.notification.count(),
             prisma.notification.count({ where: { read: true, createdAt: { lt: thirtyDaysAgo } } }),
+            deviceNoticesHealth(),
             // File storage is a separate service. When it can't be reached,
             // the rest of the page still reports, and says so, rather than
             // the whole health check failing with a 500: an outage is when
@@ -46,6 +49,7 @@ export class MaintenanceService {
                 prunable: oldNotifications,
                 retentionDays: 30
             },
+            devices,
             storage: {
                 totalFiles: storageFiles ? storageFiles.length : null,
                 reachable: storageFiles !== null,

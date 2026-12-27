@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
-import { ratesForMonth, rateAt, effectiveFromChoice, type EffectiveChoice } from "@/lib/salary-history"
+import { ratesForMonth, rateAt, standing, effectiveFromChoice, type EffectiveChoice } from "@/lib/salary-history"
 import type { RateChange } from "@/lib/payroll"
 
 /**
@@ -65,6 +65,26 @@ export class SalaryHistoryService {
         const { recomputeForPersonFrom } = await import("./attendance-recompute")
         await recomputeForPersonFrom(input.userId, input.effectiveFrom)
         return out
+    }
+
+    /**
+     * Rolls one change back (LATER_CHANGES_PLAN.md §7.66): the salaries that
+     * held from its date without it hold again, each from its own date, recorded
+     * after it, so the change itself stays in the history. `salary` is what was
+     * set before it, which their page shows. Under the month's lock.
+     */
+    static async undo(tx: Prisma.TransactionClient, back: {
+        change: { id: string; userId: string; effectiveFrom: Date }; salary: number; reason: string; createdById: string
+    }) {
+        const { id, userId, effectiveFrom } = back.change
+        const others = (await tx.salaryChange.findMany({ where: { userId, id: { not: id } } }))
+            .map(c => ({ monthlyAmount: c.monthlyAmount.toString(), effectiveFrom: c.effectiveFrom, createdAt: c.createdAt }))
+        const from = { monthlyAmount: rateAt(others, effectiveFrom)?.monthlyAmount ?? back.salary, effectiveFrom }
+        const later = standing(others).filter(c => c.effectiveFrom.getTime() > effectiveFrom.getTime())
+        await tx.salaryChange.createMany({
+            data: [from, ...later].map(c => ({ userId, monthlyAmount: c.monthlyAmount, effectiveFrom: c.effectiveFrom, reason: back.reason, createdById: back.createdById })),
+        })
+        await tx.user.update({ where: { id: userId }, data: { salary: back.salary } })
     }
 
     /** Convenience over record() for the prompt's two answers. */

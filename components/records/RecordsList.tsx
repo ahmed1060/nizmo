@@ -22,7 +22,7 @@ import { countOf } from '@/lib/plural'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
-import { isExpiryAlertFilter, type ExpiryAlertFilter, type ExpiryState } from '@/lib/record-expiry'
+import { recordsFilter, type RecordsFilter } from '@/lib/record-expiry'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import RenewalDialog from './RenewalDocument'
@@ -30,6 +30,7 @@ import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { authorName, formatDay, formatMoment, type RecordItem, type SectionItem } from './types'
 
 const LIMIT = 20
+/** One client's page has these two alone: Reminder due and Archived are of every client's. */
 const EXPIRIES = ['soon', 'expired']
 
 /**
@@ -69,7 +70,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const own = clientId ? 'records.' : ''
     const [page, setPage] = useAddressPage(`${own}page`)
     const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
-    const [expiry, setExpiry] = useAddressState<ExpiryState | ExpiryAlertFilter | ''>(`${own}expiry`, '', raw => EXPIRIES.includes(raw) || (!clientId && isExpiryAlertFilter(raw)))
+    const [asked, setExpiry] = useAddressState<string>(`${own}expiry`, '', raw => (clientId ? EXPIRIES.includes(raw) : recordsFilter(raw) !== null))
+    const expiry: RecordsFilter | '' = recordsFilter(asked) ?? ''
     const [sectionId, setSectionId] = useAddressState<string>(`${own}section`, '', raw => sections.some(s => s.id === raw))
     const [viewing, setViewing] = useState<RecordItem | null>(null)
     const [editing, setEditing] = useState<RecordItem | null>(null)
@@ -224,12 +226,12 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     ]
 
     const expiryOptions = [
-        { value: '', label: t('records_expiry_any') },
+        { value: '', label: t(showClient ? 'records_all' : 'records_expiry_any') },
         { value: 'soon', label: t('records_expiry_soon') },
         { value: 'expired', label: t('records_expiry_expired') },
         ...(showClient ? [
             { value: 'alert-soon', label: t('records_expiry_reminder_window') },
-            { value: 'alert-expired', label: t('records_expiry_active_clients') },
+            { value: 'archived', label: t('records_archived_clients') },
         ] : []),
     ]
 
@@ -257,7 +259,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                     )}</Field>
                 )}
                 <Field label={t('records_col_expires')} hideLabel>{p => (
-                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value as ExpiryState | ExpiryAlertFilter | ''); setPage(1) }} options={expiryOptions} />
+                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value); setPage(1) }} options={expiryOptions} />
                 )}</Field>
             </FilterBar>
 

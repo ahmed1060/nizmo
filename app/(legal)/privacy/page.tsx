@@ -211,6 +211,14 @@ export default function PrivacyPolicy() {
                     Sending sign-in codes, password resets and notifications to your email address,
                     and invitations to a client&rsquo;s people.
                 </dd>
+
+                <dt>Your browser&rsquo;s own notification service</dt>
+                <dd>
+                    Run by Google, Apple, Microsoft or Mozilla, depending on the browser. It carries
+                    a notification to a device you turned notifications on for. The text is encrypted
+                    for that device, so the service can&rsquo;t read it, and it names no person, amount
+                    or task.
+                </dd>
             </dl>
             <p>
                 We do not sell personal data, and we do not share it with anyone beyond the services

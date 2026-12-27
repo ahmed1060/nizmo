@@ -44,9 +44,14 @@ async function sentRow(tx: Tx, companyId: string, sent: SentClient, runId: strin
     return { where, was }
 }
 
-/** What a run made of a client: its problems, whether the portal takes its password, and the claim staff are told of. Returns it as it was. */
-async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, problems: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date, claimTold?: string | null) {
+/**
+ * What a run made of a client: its problems, whether the portal takes its
+ * password, and the claim staff are told of. What was wrong with a section
+ * that `unsent` names still stands. Returns it as it was.
+ */
+async function noted(tx: Tx, companyId: string, sent: SentClient, runId: string, found: RunProblem[], codes: (RunProblem["code"] | "OK")[], client: { id: string; name: string } | null, now: Date, { unsent = [], claimTold }: { unsent?: RunProblem["section"][]; claimTold?: string | null } = {}) {
     const { where, was } = await sentRow(tx, companyId, sent, runId, now)
+    const problems = [...problemsOf(was.problems).filter(problem => unsent.includes(problem.section)), ...found]
     const taken = passwordTaken(codes)
     const passwordRefusedAt = taken === null ? was.passwordRefusedAt : taken ? null : was.passwordRefusedAt ?? now
     await tx.taxServerClient.update({ where, data: { taxNumber: sent.taxNumber, name: sent.name, lastRunId: runId, lastSentAt: now, problems, passwordRefusedAt, claimTold } })
@@ -61,6 +66,9 @@ async function fromServer(tx: Tx, companyId: string) {
     if (await heldSource(tx, companyId) !== "OFFICE_SERVER") throw new Error("TAX_FROM_BOOKMARK")
 }
 
+/** Nor from a server revoked since its token was checked: what it raised would have no one to clear it. */
+const stillPaired = (rows: { revokedAt: Date | null }[]) => { if (!rows.length || rows[0].revokedAt) throw new Error("TAX_SERVER_REVOKED") }
+
 export async function receiveClient(server: Server, sent: ClientSent, now: Date, origin: string, sendBy = Date.now() + TAX_EMAILS_WITHIN_MS): Promise<{ matched: boolean; sections: SectionResults }> {
     const { companyId } = server
     const today = calendarDateStr(now, server.timeZone)
@@ -72,6 +80,7 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         const [client] = await tx.$queryRaw<{ id: string; name: string; archivedAt: Date | null }[]>`
             SELECT id, name, "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
         await fromServer(tx, companyId)
+        stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR SHARE`)
 
         const sections: SectionResults = {}
         const problems: RunProblem[] = []
@@ -125,7 +134,8 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         }
         // The same claim fails every day until someone puts it right: told once.
         const told = badClaim && `${badClaim.code} ${badClaim.claim ?? ""}`
-        const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, inUse ? told : undefined)
+        const unsent = SECTIONS.filter(section => !sent.sections[section])
+        const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, { unsent, claimTold: inUse ? told : undefined })
         if (inUse) await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, news, badClaim && told !== was.claimTold ? badClaim : null)
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
@@ -186,10 +196,12 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
 export async function finishRun(server: Server, run: RunSent, now: Date): Promise<{ unfinished: number; notMatched: number }> {
     const { companyId } = server
     return prisma.$transaction(async tx => {
+        // Held first, as for one client: archiving one or changing its number clears its alert, so either waits or is seen here.
+        const clients = await tx.$queryRaw<{ id: string; name: string; taxNumberKey: string; archivedAt: Date | null }[]>`
+            SELECT id, name, "taxNumberKey", "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" IS NOT NULL ORDER BY id FOR SHARE`
         await fromServer(tx, companyId)
-        await tx.$queryRaw`SELECT id FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`
-        const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { not: null } }, select: { id: true, name: true, taxNumberKey: true, archivedAt: true } })
-        const byKey = new Map(clients.map(client => [client.taxNumberKey!, client]))
+        stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`)
+        const byKey = new Map(clients.map(client => [client.taxNumberKey, client]))
         const inUse = (key: string) => { const client = byKey.get(key); return client && !client.archivedAt ? client : null }
 
         // In one order, so two runs' ends can't wait on each other.
