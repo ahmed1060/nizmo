@@ -35,6 +35,10 @@ vi.mock("@/lib/api-utils", () => ({ RateLimiter: { getLimitData: async () => { s
 vi.mock("@/lib/services/mfa.service", () => ({ MfaService: { verifyStoredCode: async (_secret: string, code: string) => code === "123456" } }))
 vi.mock("@/lib/services/client-expense.service", () => ({ lockExpenseClient: async () => ({ companyId: "c1", archivedAt: null }) }))
 vi.mock("@/lib/services/expense-payslip.service", () => ({ ExpensePayslipService: { lock: async () => {} } }))
+vi.mock("@/lib/services/client-statement.service", () => ({ statementIssueOrder: [] }))
+vi.mock("@/lib/services/filter-zone", () => ({ filterTimeZone: async () => "Africa/Cairo" }))
+vi.mock("@/lib/services/attendance-lock", () => ({ lockMonths: async () => {}, lockPunchMonthsOf: async () => [], punchMonthsOf: async () => [], settledPunches: async () => [], lockedMonths: async () => new Set() }))
+vi.mock("@/lib/services/attendance-recompute", () => ({ recomputeAfter: async () => {} }))
 vi.mock("@/lib/services/notification.service", () => ({ NotificationService: { notifyMany: async (to: string[], _type: string, said: Row, item: string) => { state.told.push({ to, key: said.key, item }) } } }))
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async (action: string, entityType: string, entityId: string, { tx, ...rest }: Row) => { state.logged.push({ action, entityType, entityId, inTx: tx === db, ...rest }) } } }))
 
@@ -169,6 +173,6 @@ describe("rolling back", () => {
     })
 
     it("says what it's about, as the dialog opens", async () => {
-        expect(await (await service()).preview(superAdmin, "l2")).toEqual({ seenAt: at.toISOString(), purpose: "Stamp", amount: "120.00", date: "2026-12-18", name: "Delta", nameAr: "دلتا" })
+        expect(await (await service()).preview(superAdmin, "l2")).toEqual({ seenAt: at.toISOString(), will: "APPROVE_CLIENT_EXPENSE", purpose: "Stamp", amount: "120.00", date: "2026-12-18", name: "Delta", nameAr: "دلتا" })
     })
 })

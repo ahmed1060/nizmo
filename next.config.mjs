@@ -6,15 +6,14 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 // blocking anything, so it can't break the app the way a wrong enforcing
 // policy could. This has not been run against live traffic, so treat the
 // directives below as a starting point — watch the console on the pages
-// that hit the HERE API and Supabase storage (task locations, avatars,
-// attachments) before ever switching this to Content-Security-Policy.
+// that hit the HERE API (task locations) before ever switching this to Content-Security-Policy.
 // maps.hereapi.com: HERE's map images, and their copyright list, for placing a check-in place's pin
 // (components/PointPicker.tsx).
 const csp = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.supabase.co https://maps.hereapi.com",
+    "img-src 'self' data: blob: https://maps.hereapi.com",
     "font-src 'self' data:",
     "connect-src 'self' https://*.supabase.co https://maps.hereapi.com https://revgeocode.search.hereapi.com https://autosuggest.search.hereapi.com",
     "frame-ancestors 'none'",
@@ -22,22 +21,15 @@ const csp = [
     "form-action 'self'",
 ].join('; ')
 
+/** The addresses that send an uploaded file (lib/stored-files.ts), once who's asking is checked. */
+const FILE_ROUTES = ['/api/files/:path*', '/api/portal/documents/:path*', '/api/portal/statements/:path*'];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     poweredByHeader: false,
     // The day this build was made, for the version label (LATER_CHANGES_PLAN.md
     // §7.27): kept with each production release the first time it runs.
     env: { NIZMO_BUILT_AT: new Date().toISOString() },
-    images: {
-        remotePatterns: [
-            {
-                protocol: 'https',
-                hostname: '**.supabase.co',
-                port: '',
-                pathname: '/storage/v1/object/public/**',
-            },
-        ],
-    },
     async headers() {
         return [{
             source: '/:path*',
@@ -58,7 +50,15 @@ const nextConfig = {
             headers: [
                 { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self)' },
             ],
-        }]
+        }, ...FILE_ROUTES.map(source => ({
+            // A PDF is shown in the window inside Nizmo (components/ui/FileWindow.tsx):
+            // framed by Nizmo's own pages, and by no other site's.
+            source,
+            headers: [
+                { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+                { key: 'Content-Security-Policy-Report-Only', value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
+            ],
+        }))]
     },
 };
 

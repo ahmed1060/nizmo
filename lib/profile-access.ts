@@ -83,6 +83,8 @@ export type ProfileAccess = {
      * Admin's, who answers for no client.
      */
     whatsapp: boolean
+    /** Whether their company's reports are emailed to them (LATER_CHANGES_PLAN.md §7.73): an Admin's own, where the reports go to them, as the card's route says. */
+    companyReports: boolean
 }
 
 /**
@@ -164,5 +166,7 @@ export function profileAccess({ can, has, viewer, person }: {
             : can('employees.assign_role') ? 'assign'
             : null,
         whatsapp: (own || (can('employees.edit') && actsOnThem)) && person.role !== 'SUPER_ADMIN' && person.role !== '',
+        // Nobody but an Admin is ever sent one.
+        companyReports: own && person.role === 'ADMIN',
     }
 }

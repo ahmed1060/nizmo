@@ -7,6 +7,7 @@ import AccessDenied from '@/components/AccessDenied'
 import BackupPickerModal, { type BackupEntry } from '@/components/BackupPickerModal'
 import { answerFor, ConfirmHealthAction, OrphanReport, type OrphanSweep } from '@/components/HealthDialogs'
 import JobsCard from '@/components/JobsCard'
+import StoredSizesCard from '@/components/StoredSizesCard'
 import TerminalsHealthCard from '@/components/TerminalsHealthCard'
 import { Button, Card, Columns, Details, EmptyState, Field, Page, PageHeader, Section, StatusBadge, TextArea } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -32,6 +33,8 @@ type Counted = { total: number; prunable: number; retentionDays: number }
 type HealthMetrics = {
     auditing: Counted
     notifications: Counted
+    /** Notifications to people's browsers: whether the server has its keys, and how it's going. */
+    devices?: { configured: boolean; devices: number; sentLastDay: number }
     storage: { totalFiles: number | null; reachable: boolean }
 }
 type Settings = { maintenanceMode: boolean; maintenanceMessage: string | null }
@@ -229,6 +232,7 @@ export default function SystemHealthPage() {
                         </div>
                     )}
             </Card>
+            {metrics.storage.reachable && <StoredSizesCard />}
             <Card title={t('audit_logs')}>
                 <p className="ui-card-note">{t('health_audit_note')}</p>
                 {counted(metrics.auditing, 'health_entries', 'health_older_than')}
@@ -282,6 +286,16 @@ export default function SystemHealthPage() {
                     <JobsCard />
                     {/* Every company's attendance agents and terminals (ATTENDANCE_PLAN.md §13.2). */}
                     <TerminalsHealthCard />
+                    {metrics?.devices && (
+                        <Card title={t('health_devices')}>
+                            <p className="ui-card-note">{t(metrics.devices.configured ? 'health_devices_note' : 'health_devices_no_keys')}</p>
+                            <Details items={[
+                                { label: t('health_devices_state'), value: <StatusBadge tone={metrics.devices.configured ? 'good' : 'neutral'}>{t(metrics.devices.configured ? 'health_devices_ready' : 'health_devices_off')}</StatusBadge> },
+                                { label: t('health_devices_count'), value: <span className="ui-num">{num(metrics.devices.devices)}</span> },
+                                { label: t('health_devices_sent'), value: <span className="ui-num">{num(metrics.devices.sentLastDay)}</span> },
+                            ]} />
+                        </Card>
+                    )}
                 </Columns>
             </Section>
 

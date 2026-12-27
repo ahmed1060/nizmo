@@ -40,8 +40,8 @@ const digits = (n: number, locale: string) => n.toLocaleString(locale === 'ar' ?
 export function useClientFees(asks: boolean, companyId: string | null | undefined, superAdmin: boolean) {
     const params = new URLSearchParams()
     if (superAdmin && companyId) params.set('companyId', companyId)
-    const { data, mutate } = useSWR<FeeData>(asks && (!superAdmin || !!companyId) ? `/api/client-fees?${params}` : null, fetcher)
-    return { fees: data?.data, reload: () => { void mutate() } }
+    const { data, error, mutate } = useSWR<FeeData>(asks && (!superAdmin || !!companyId) ? `/api/client-fees?${params}` : null, fetcher)
+    return { fees: data?.data, failed: !!error, reload: () => { void mutate() } }
 }
 
 export function AddFeeButton({ onClick }: { onClick: () => void }) {

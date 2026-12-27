@@ -9,6 +9,7 @@ import { fill } from '@/components/attendance-calendar/fill'
 import { calendarDay } from '@/lib/calendar-day'
 import { rangeIn } from '@/lib/calendar-text'
 import { countOf } from '@/lib/plural'
+import { fileHref } from '@/lib/stored-files'
 import { receiptsByName, statementNote, type Statement, type StatementCharge, type StatementName, type StatementView } from '@/lib/client-statement'
 
 const intl = (locale: string) => (locale === 'ar' ? 'ar-EG' : 'en-GB')
@@ -111,14 +112,14 @@ export function StatementSheet({ statement, withReceipts, view = 'every', portal
                 </figcaption>
                 {receipt.pdf
                     ? (
-                        // A file of its own: opened from here, and not printed.
+                        // A file of its own: opened from here, and not printed. The client's area's address for it doesn't say it's a PDF.
                         <div className="ui-doc-receipt-file">
-                            <span className="ui-doc-screen-only"><FileChip name={t('statement_receipt_open')} href={receipt.url} /></span>
+                            <span className="ui-doc-screen-only"><FileChip name={receiptName(n)} kind="pdf" href={receipt.url} /></span>
                             <p className="ui-doc-print-only">{t('statement_receipt_pdf')}</p>
                         </div>
                     )
                     // eslint-disable-next-line @next/next/no-img-element -- a receipt's own photo, whole, at whatever size it was taken
-                    : <img className="ui-doc-receipt-photo" src={receipt.url} alt={t('statement_receipt_alt').replace('{n}', number(n))} />}
+                    : <img className="ui-doc-receipt-photo" src={fileHref(receipt.url)} alt={t('statement_receipt_alt').replace('{n}', number(n))} />}
             </figure>
         )
     }

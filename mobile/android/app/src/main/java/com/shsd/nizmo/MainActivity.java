@@ -13,8 +13,9 @@ import com.getcapacitor.BridgeWebViewClient;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // The app's own plugin, registered before the bridge starts (mobile/README.md).
+        // The app's own plugins, registered before the bridge starts (mobile/README.md).
         registerPlugin(NizmoCheckInPlugin.class);
+        registerPlugin(NizmoFilesPlugin.class);
         super.onCreate(savedInstanceState);
 
         // The offline page (server.errorPath) is for a connection that failed, not for an error page the

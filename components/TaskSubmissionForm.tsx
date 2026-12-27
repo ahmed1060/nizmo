@@ -17,7 +17,7 @@ const TASK_FILE_ACCEPT = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,
 // and the save on suspension), so it's all passed in.
 interface TaskSubmissionFormProps {
     pendingFiles: File[]
-    onAddFiles: (files: File[]) => void
+    onAddFiles: (files: File[]) => File[] | void
     onRemoveFile: (index: number) => void
     uploading: boolean
     /** The cost's name, typed or picked from the company's cost names (CLIENTS_PLAN.md §5). */
@@ -39,7 +39,7 @@ interface TaskSubmissionFormProps {
     listOnly?: boolean
     /** The next cost's receipt photo, if one was picked (CLIENTS_PLAN.md §6.2). */
     costReceipt: File | null
-    onCostReceipt: (files: File[]) => void
+    onCostReceipt: (files: File[]) => File[] | void
     onClearCostReceipt: () => void
     costEntries: any[]
     onRemoveCostEntry: (index: number) => void

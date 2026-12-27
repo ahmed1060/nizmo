@@ -499,7 +499,7 @@ describe("the profile, wired to its form", () => {
     // tab opened onto the form it did nothing (web interface audit).
     it("is the building blocks' form, and Cancel is a link to their details, as Add employee's is to Employees", async () => {
         expect(FORM).toContain("<ProfileForm")
-        expect(FORM).toContain("cancelHref={`/dashboard/employees/${userId}?mode=view`}")
+        expect(FORM).toContain("cancelHref={withPeriod(`/dashboard/employees/${userId}?mode=view`, period)}")
         expect(FORM).not.toContain("onCancel={() => { startNavigationProgress(); router.back() }}")
         const html = await form()
         expect(html).toMatch(new RegExp(`<a (?=[^>]*class="ui-btn ui-btn-secondary")(?=[^>]*href="/dashboard/employees/u1\\?mode=view")[^>]*>${en.cancel}</a>`))

@@ -17,7 +17,8 @@ import { personName } from "@/lib/names"
  * The Expenses tab's list, as far as Approve expenses reaches, or with
  * `?mine=1` My costs': one's own expenses and task costs. A page at a time
  * (`?page=`, `?taskPage=`), filtered by `?person=`, `?status=`, `?costName=` and `?q=`,
- * with the totals of all of it (Codex on PR 460). With it, what Add
+ * with the totals of all of it (Codex on PR 460); `?team=1` keeps whoever
+ * reaches everyone's to their team's (§7.74). With it, what Add
  * cost needs: the company's Ask for receipts, its today, and, for whoever
  * holds Pay expenses, the people one may be added for. Names in the page's
  * language, `?locale=`.
@@ -32,7 +33,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const list = await ExpenseService.list(session, {
             mine, companyId, locale,
             page: searchParams.get("page"), status: searchParams.get("status"), person: searchParams.get("person"), q: searchParams.get("q"),
-            costName: searchParams.get("costName"),
+            costName: searchParams.get("costName"), approved: searchParams.get("approved"), team: searchParams.get("team") === "1",
         })
         const company = companyId ? await prisma.company.findUnique({ where: { id: companyId }, select: { receiptsAsked: true, receiptFrom: true, costNamesFromListOnly: true } }) : null
         // Whoever may add one for someone else picks from the company's people, themselves first on the screen.

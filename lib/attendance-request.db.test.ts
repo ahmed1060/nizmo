@@ -85,6 +85,9 @@ describe.skipIf(!ADMIN_URL)("attendance requests, in Postgres", () => {
             const asked = await Requests.requestPermission("c1", "e1", { date: "2026-10-19", type: "EARLY_LEAVE", start: "16:00", end: "17:00", reason: "Doctor" })
             expect(asked).toMatchObject({ status: "PENDING", minutes: 60, start: "16:00", end: "17:00" })
             expect(await day("e1", "2026-10-19")).toMatchObject({ earlyLeaveMinutes: 60 })
+            // Amal, who decides them, hears it waits (LATER_CHANGES_PLAN.md §7.78).
+            const { rows: waits } = await db.query(`SELECT "userId", "messageKey", "messageParams" FROM "Notification" WHERE "relatedId" = $1`, [asked.id])
+            expect(waits).toEqual([{ userId: "a1", messageKey: "notice_att_permission_requested", messageParams: { name: "Ehab One", date: { date: "2026-10-19T00:00:00.000Z" }, start: "16:00", end: "17:00" } }])
 
             await expect(Requests.decidePermission(asked.id, { approve: true }, "e1")).rejects.toEqual(refusal("CANNOT_DECIDE_OWN"))
             await Requests.decidePermission(asked.id, { approve: true }, "a1")
@@ -295,6 +298,8 @@ describe.skipIf(!ADMIN_URL)("attendance requests, in Postgres", () => {
         it("once approved adds the punch in the approver's name, and the day is complete", async () => {
             expect(await day("e1", "2026-10-15")).toMatchObject({ status: "INCOMPLETE" })
             const r = await Requests.reportMissingPunch("c1", "e1", { at: "2026-10-15T17:00", direction: "OUT", reason: "Forgot on the way out" })
+            const { rows: waits } = await db.query(`SELECT "userId", "messageKey", "messageParams" FROM "Notification" WHERE "relatedId" = $1`, [r.id])
+            expect(waits).toEqual([{ userId: "a1", messageKey: "notice_att_missing_reported", messageParams: { name: "Ehab One", date: { date: "2026-10-15T00:00:00.000Z" }, time: "17:00" } }])
             await expect(Requests.decideMissingPunch(r.id, { approve: true }, "e1")).rejects.toEqual(refusal("CANNOT_DECIDE_OWN"))
             await Requests.decideMissingPunch(r.id, { approve: true }, "a1")
             const { rows: [stored] } = await db.query(`SELECT r.status, p.source, p."createdById", p.note, to_char(p."punchAtLocal", 'YYYY-MM-DD"T"HH24:MI') AS at

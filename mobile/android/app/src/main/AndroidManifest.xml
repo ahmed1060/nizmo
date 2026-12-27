@@ -44,7 +44,15 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Push notifications on Android 13 and later (ATTENDANCE_PLAN.md §13.4). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- The face check (face verification), asked for only when it is set up or used. -->
+    <!-- Take a photo, on a page that attaches files (LATER_CHANGES_PLAN.md §7.77):
+         without this, Android 11 and later say there's no camera to open. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+    <!-- The face check (face verification), asked for only when it is set up or used,
+         and Take a photo. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 </manifest>

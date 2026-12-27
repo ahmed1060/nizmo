@@ -9,7 +9,7 @@ import { addDays } from "@/lib/attendance/calendar"
 import { policyOn } from "@/lib/attendance/policy"
 import { dayOffWindow, type DayOffDays } from "@/lib/day-off-window"
 import { LOCK_WAIT } from "./attendance-lock"
-import { changeLeaveDeduction, deductLeave } from "./day-off-salary"
+import { changeLeaveDeduction, deductLeave, holdLeaveMonths } from "./day-off-salary"
 import { requestDaysBasis } from "./request-days"
 import type { Prisma } from "@prisma/client"
 
@@ -332,10 +332,18 @@ export class DayOffService {
             throw new Error("ACCESS_DENIED")
         }
 
-        const oldDays = requestToUpdate.daysDeducted || 0
-        const diff = oldDays - newDays
-
         return await prisma.$transaction(async (tx) => {
+            // The months it's deducted in before the request, as rolling it
+            // back takes them, so neither waits for the other in a circle
+            // (Codex on PR 600). Then its days as they are now: changed or
+            // rolled back a moment ago, it isn't the one read above.
+            if (requestToUpdate.deductionType === 'SALARY') await holdLeaveMonths(tx, requestToUpdate)
+            await tx.$queryRaw`SELECT id FROM "DayOffRequest" WHERE id = ${id} FOR UPDATE`
+            const held = await tx.dayOffRequest.findUnique({ where: { id }, select: { status: true, daysDeducted: true, deductionType: true } })
+            if (held?.status !== 'APPROVED' || held.deductionType !== requestToUpdate.deductionType) throw new Error("INVALID_STATE")
+            const oldDays = held.daysDeducted || 0
+            const diff = oldDays - newDays
+
             await tx.dayOffRequest.update({
                 where: { id },
                 data: { daysDeducted: newDays }
