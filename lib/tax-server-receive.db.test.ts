@@ -433,6 +433,25 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await told("TAX_SERVER")).toEqual([])
         })
 
+        it("is over when it calls as the check is telling of it, and when it's paired again", async () => {
+            await silent()
+            await alerts.check()
+            // The check's last step again, still being saved as the server calls.
+            await db.query(`UPDATE "TaxServer" SET "alertedAt" = NULL`)
+            await db.query(`BEGIN; UPDATE "TaxServer" SET "alertedAt" = now()`)
+            const call = post("clients", one())
+            await new Promise(resolve => setTimeout(resolve, 1_000))
+            await db.query("COMMIT")
+            expect((await call).status).toBe(200)
+            expect(await told("TAX_SERVER")).toEqual([])
+
+            await silent()
+            await alerts.check()
+            expect(await told("TAX_SERVER")).toEqual(["s1"])
+            await S.enrol((await S.reissueCode(serverId, "s1")).code, {})
+            expect(await told("TAX_SERVER")).toEqual([])
+        })
+
         it("is told to the company's own people where they set it up", async () => {
             await db.query(`UPDATE "Company" SET "taxServerSetupByCompany" = true`)
             await silent()
