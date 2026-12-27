@@ -143,6 +143,8 @@ describe("the kinds on somebody's settings", () => {
             notice_att_permission_requested: ["attendance.approve_permissions"],
             notice_att_mission_requested: ["attendance.approve_missions"],
             notice_att_missing_reported: ["attendance.correct"],
+            notice_att_overtime_waiting: ["attendance.approve_overtime"],
+            notice_att_overtime_waiting_many: ["attendance.approve_overtime"],
             notice_acting_held: ["employees.assign_role"],
         }
         const decided = Object.entries(DEVICE_RULES).filter(([, rule]) => typeof rule === "object" && "kind" in rule && rule.kind === "DECISIONS").map(([key]) => key)

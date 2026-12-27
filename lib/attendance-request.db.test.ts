@@ -267,8 +267,14 @@ describe.skipIf(!ADMIN_URL)("attendance requests, in Postgres", () => {
             await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-18", status: "REJECTED", note: "Not asked for" }, "a1")
             expect(await day("e1", "2026-10-18")).toMatchObject({ overtimeStatus: "REJECTED", overtimeMinor: 0 })
 
+            const told = async () => (await db.query(`SELECT "userId", "relatedId", "messageParams" FROM "Notification" WHERE "messageKey" = 'notice_att_overtime_waiting' ORDER BY "createdAt"`)).rows
+            const { id } = await day("e1", "2026-10-18")
+            const waits = { userId: "a1", relatedId: `/dashboard/requests?tab=review&kind=overtime&show=waiting&highlight=${id}`, messageParams: { name: "Ehab One", date: { date: "2026-10-18T00:00:00.000Z" } } }
+            // Whoever decides it heard once, as the day was worked out (LATER_CHANGES_PLAN.md §7.80), and hears again as it waits again.
+            expect(await told()).toEqual([waits])
             await Requests.withdrawOvertime(approved.id, "a1")
             expect(await day("e1", "2026-10-18")).toMatchObject({ overtimeStatus: "PENDING", overtimeMinor: 0 })
+            expect(await told()).toEqual([waits, waits])
         })
 
         it("can be approved ahead, for a stated number of minutes", async () => {
