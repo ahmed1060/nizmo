@@ -7933,6 +7933,10 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   called at the very moment the daily check was telling of its silence kept
   its red alert until its next call. Its call now looks again once it's saved.
   Pairing it again ends the alert too, instead of waiting for its first run.
+- **2026-12-27:** Codex's fourth review of §7.79's PR 2 (#624): the bookmark
+  chosen while the daily check was running could still leave an alert that the
+  server is quiet. The check now holds the company and its server, and decides
+  from both as they are then, which ends this kind of leftover altogether.
 - **2026-12-27:** §7.79's PR 3 (#625) brought up to date with main. The program
   now stops, and says to pair again, where its server is revoked in the middle
   of a run, rather than naming the client it was sending as not read.
