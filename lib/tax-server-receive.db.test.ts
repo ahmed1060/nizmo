@@ -593,6 +593,21 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await told("TAX_SERVER")).toEqual([])
         })
 
+        it("isn't told of where the bookmark is chosen, or it's named to someone else to set up, as the check runs", async () => {
+            const during = async (change: string) => {
+                await silent()
+                await db.query(`BEGIN; UPDATE "Company" SET ${change} WHERE id = 'c1'`)
+                const check = alerts.check()
+                await new Promise(resolve => setTimeout(resolve, 1_000))
+                await db.query("COMMIT")
+                await check
+                return told("TAX_SERVER")
+            }
+            expect(await during(`"taxClaimsSource" = 'BOOKMARK'`)).toEqual([])
+            await db.query(`UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER'`)
+            expect(await during(`"taxServerSetupByCompany" = true`)).toEqual(["a1", "a2"])
+        })
+
         it("is told to the company's own people where they set it up", async () => {
             await db.query(`UPDATE "Company" SET "taxServerSetupByCompany" = true`)
             await silent()

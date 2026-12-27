@@ -132,29 +132,32 @@ export class TaxServerAlerts {
         const cutoff = new Date(now.getTime() - SILENT_AFTER_DAYS * 86_400_000)
         const servers = await prisma.taxServer.findMany({
             where: { OR: [{ alertedAt: { not: null } }, { status: "ACTIVE", lastHeardAt: { lte: cutoff } }] },
-            select: {
-                id: true, name: true, status: true, lastHeardAt: true, alertedAt: true,
-                company: { select: { id: true, name: true, timezone: true, taxServerSetupByCompany: true, ...EXPECTING } },
-            },
+            select: { id: true, companyId: true },
         })
         let raised = 0
-        for (const { company, ...server } of servers) {
-            if (server.status !== "ACTIVE" || !expects(company) || !server.lastHeardAt || server.lastHeardAt > cutoff) {
-                if (server.alertedAt) await prisma.$transaction(tx => TaxServerAlerts.heard(tx, server.id))
-                continue
-            }
-            const since = server.lastHeardAt
-            await prisma.$transaction(async tx => {
-                // One check at a time, and only while it's still silent.
-                const still = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "TaxServer" WHERE id = ${server.id} AND status = 'ACTIVE' AND "lastHeardAt" <= ${cutoff} FOR NO KEY UPDATE`
-                if (!still.length) return
-                await tx.taxServer.updateMany({ where: { id: server.id, alertedAt: null }, data: { alertedAt: now } })
-                const text: NoticeText = { key: "notice_tax_server_silent", params: { server: server.name, date: { date: calendarDateStr(since, company.timezone) } } }
-                const to = await setters(tx, company.id, company.taxServerSetupByCompany)
-                const link = (superAdmin: boolean) => `${clientPortalTabHref(company.id, superAdmin)}&highlight=${server.id}`
+        for (const { id, companyId } of servers) {
+            // Decided from the company and the server as they are once both are held, not as they were
+            // listed: it may be calling, revoked, or passed over for the bookmark at this moment.
+            raised += await prisma.$transaction(async tx => {
+                await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR SHARE`
+                await tx.$queryRaw`SELECT id FROM "TaxServer" WHERE id = ${id} FOR NO KEY UPDATE`
+                const found = await tx.taxServer.findUnique({
+                    where: { id },
+                    select: { name: true, status: true, lastHeardAt: true, company: { select: { name: true, timezone: true, taxServerSetupByCompany: true, ...EXPECTING } } },
+                })
+                if (!found) return 0
+                const { company, ...server } = found
+                if (server.status !== "ACTIVE" || !expects(company) || !server.lastHeardAt || server.lastHeardAt > cutoff) {
+                    await TaxServerAlerts.heard(tx, id)
+                    return 0
+                }
+                await tx.taxServer.updateMany({ where: { id, alertedAt: null }, data: { alertedAt: now } })
+                const text: NoticeText = { key: "notice_tax_server_silent", params: { server: server.name, date: { date: calendarDateStr(server.lastHeardAt, company.timezone) } } }
+                const to = await setters(tx, companyId, company.taxServerSetupByCompany)
+                const link = (superAdmin: boolean) => `${clientPortalTabHref(companyId, superAdmin)}&highlight=${id}`
                 if ("own" in to) await raise(tx, TAX_SERVER_ALERT, link(false), text, { userIds: to.own })
                 else await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_tax_server_in_company", params: { company: company.name, notice: text } }, to.platform)
-                raised += 1
+                return 1
             })
         }
         await TaxServerAlerts.clearOrphans()
