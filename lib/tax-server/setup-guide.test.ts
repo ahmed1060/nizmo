@@ -102,7 +102,7 @@ describe("the page", () => {
     it("shows the file's three columns in the order the program reads them, with no password in it", async () => {
         const html = await page()
         expect(text(html)).toContain(`Tax number Username Password ${SAMPLE_LOGIN.taxNumber} ${SAMPLE_LOGIN.username} ••••••••`)
-        expect(readFileSync("tax-agent/src/clients.ts", "utf8")).toMatch(/const \[taxNumber = "", username = ""\] = [^\n]+\n\s+const password = cells\[2\]/)
+        expect(readFileSync("tax-agent/src/clients.ts", "utf8")).toContain('const [taxNumber = "", username = "", password = ""]')
         expect(readClients).toBeTypeOf("function")
         state.locale = "ar"
         expect(text(await page())).toContain("رقم التسجيل الضريبي اسم المستخدم كلمة المرور")
