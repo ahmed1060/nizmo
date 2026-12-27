@@ -6,6 +6,15 @@ export function optionsOf(filter: ExtraFilter, picked: Record<string, string>) {
 }
 
 /**
+ * A list of the whole company's, narrowed by the address's `view` to the
+ * viewer's team: a filter that says so and takes them back to everyone's
+ * (LATER_CHANGES_PLAN.md §7.74). There only while it's on.
+ */
+export function teamFilter(view: string | null, label: string, everyone: string, team: string): ExtraFilter[] {
+    return view ? [{ key: 'view', label, value: view, options: [{ value: '', label: everyone }, { value: view, label: team }] }] : []
+}
+
+/**
  * The filters' values once one is picked. Any that follows it and no longer
  * offers its own pick is cleared, as a location of another client. A hidden
  * one offers none: it's kept until Reset.

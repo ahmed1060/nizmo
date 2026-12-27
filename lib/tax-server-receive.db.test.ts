@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vites
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { readClientSent, type ClientSent } from "@/lib/tax-server/received"
 
 /**
  * What the office's tax server sends (TAX_SERVER_BUILD_PLAN.md, Tasks 6 and
@@ -136,6 +137,22 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await claims()).toEqual(["0012"])
             await post("runs", { runId: "r2", failed: [] })
             expect(await runs.runState("c1")).toMatchObject({ updated: 0, unfinished: [{ id: "k1", asOf: yesterday, problems: [{ section: "CLAIMS", code: "CLAIM_AMOUNTS", claim: "0044" }] }] })
+        })
+
+        it("keeps what was wrong with a section that isn't in the next request, until it's sent again", async () => {
+            const problems = async () => (await db.query(`SELECT problems FROM "TaxServerClient" WHERE "taxNumberKey" = '100200300'`)).rows[0].problems.map((p: { section: string }) => p.section)
+            await post("clients", one({}, { ok: true, items: [{ ...CLAIM, paidAmount: null, remainingAmount: null, originalAmount: null }] }))
+            expect(await problems()).toEqual(["CLAIMS"])
+            const bell = { sections: { bell: { ok: true, items: [] } } }
+            await post("clients", one({ runId: "r2", ...bell }))
+            expect(await problems()).toEqual(["CLAIMS"])
+            await post("clients", one({ runId: "r3" }))
+            expect(await problems()).toEqual([])
+            // What stopped the client whole is over once anything of it arrives.
+            await post("runs", { runId: "r4", failed: [{ taxNumber: "100200300", name: "Delta", error: "NO_ANSWER" }] })
+            expect(await problems()).toEqual(["ALL"])
+            await post("clients", one({ runId: "r5", ...bell }))
+            expect(await problems()).toEqual([])
         })
 
         it("clears the claims when the portal shows none, and never goes back a day", async () => {
@@ -461,7 +478,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         it("drops what an earlier run said of a client the office took off the server", async () => {
             await post("clients", one({}, { ok: false, error: "PASSWORD_REFUSED" }))
             await post("runs", { runId: "r1", failed: [] })
-            expect(await told("TAX_PASSWORD")).toEqual(["a1", "a2"])
+            expect(await told("TAX_PASSWORD")).toEqual(["a1", "a2", "s1"])
             await post("runs", { runId: "r2", failed: [] })
             expect(await told("TAX_PASSWORD")).toEqual([])
             expect((await runs.runState("c1"))!.unfinished).toEqual([])
@@ -472,8 +489,8 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         const refuse = (runId: string) => post("runs", { runId, failed: [{ taxNumber: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] })
         const since = async () => (await tax.taxPositionOf(admin, "k1", { page: 1, limit: 5, skip: 0 })).passwordRefusedAt
 
-        it("is told once, to the accountant and whoever can reach the server, until the portal takes it", async () => {
-            await db.query(`UPDATE "Client" SET "responsibleAccountantId" = 'e1' WHERE id = 'k1'`)
+        it("is told once, to the accountant and whoever sets the server up, until the portal takes it", async () => {
+            await db.query(`UPDATE "Company" SET "taxServerSetupByCompany" = true; UPDATE "Client" SET "responsibleAccountantId" = 'e1' WHERE id = 'k1'`)
             await refuse("r1")
             expect(await told("TAX_PASSWORD")).toEqual(["a1", "a2", "e1"])
             const first = await since()
@@ -490,6 +507,25 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await told("TAX_PASSWORD")).toEqual([])
         })
 
+        it("is told to the Super Admin where the company doesn't set its server up, saying which company", async () => {
+            await db.query(`UPDATE "Client" SET "responsibleAccountantId" = 'e1' WHERE id = 'k1'`)
+            await refuse("r1")
+            expect(await told("TAX_PASSWORD")).toEqual(["e1", "s1"])
+            const keys = (await db.query(`SELECT "messageKey" FROM "Notification" WHERE type = 'TAX_PASSWORD' ORDER BY "userId" NULLS LAST`)).rows.map(r => r.messageKey)
+            expect(keys).toEqual(["notice_tax_password_refused", "notice_tax_password_in_company"])
+            await post("clients", one({ runId: "r2" }))
+            expect(await told("TAX_PASSWORD")).toEqual([])
+        })
+
+        it("isn't told of a client archived while the run's end is being saved", async () => {
+            await db.query(`BEGIN; UPDATE "Client" SET "archivedAt" = now() WHERE id = 'k1'`)
+            const end = refuse("r1")
+            await new Promise(resolve => setTimeout(resolve, 1_000))
+            await db.query("COMMIT")
+            expect((await end).status).toBe(200)
+            expect(await told("TAX_PASSWORD")).toEqual([])
+        })
+
         it("is over when the client is archived, its number changes, the bookmark is chosen, or the server is revoked", async () => {
             const over: [string, () => Promise<unknown>][] = [
                 ["number", () => clients.update({ id: "k1", taxNumber: "100200301" } as any, { user: admin } as any)],
@@ -500,11 +536,26 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             for (const [why, end] of over) {
                 await db.query(`UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER'; UPDATE "Client" SET "taxNumberKey" = '100200300', "archivedAt" = NULL WHERE id = 'k1'`)
                 await refuse(`r-${why}`)
-                expect(await told("TAX_PASSWORD"), why).toEqual(["a1", "a2"])
+                expect(await told("TAX_PASSWORD"), why).toEqual(["a1", "a2", "s1"])
                 await end()
                 expect(await told("TAX_PASSWORD"), why).toEqual([])
                 expect(await since(), why).toBeNull()
             }
+        })
+    })
+
+    describe("a server revoked while its request is being saved", () => {
+        // Past the token's check, so its request is on its way when it's revoked.
+        const server = () => ({ id: serverId, companyId: "c1", timeZone: "Africa/Cairo" })
+        const sent = (body: unknown) => readClientSent(body) as ClientSent
+
+        it("keeps nothing of it, and raises nothing that no one could clear", async () => {
+            await S.revoke(serverId, "s1")
+            await expect(receive.receiveClient(server(), sent(one({}, { ok: false, error: "PASSWORD_REFUSED" })), new Date(), "http://localhost")).rejects.toThrow("TAX_SERVER_REVOKED")
+            await expect(receive.receiveClient(server(), sent(one()), new Date(), "http://localhost")).rejects.toThrow("TAX_SERVER_REVOKED")
+            await expect(receive.finishRun(server(), { runId: "r1", failed: [{ taxNumber: "100200300", key: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] }, new Date())).rejects.toThrow("TAX_SERVER_REVOKED")
+            expect(await claims()).toEqual([])
+            expect(await told("TAX_PASSWORD")).toEqual([])
         })
     })
 

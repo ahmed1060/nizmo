@@ -11,7 +11,7 @@ export class ApiError extends Error {
     /** The connection, Nizmo, or a limit: worth trying again. */
     get retryLater() { return this.status === 0 || this.status === 429 || this.status >= 500 }
     /** Nothing more can be sent until somebody changes something. */
-    get final() { return this.status === 401 || this.status === 403 || ["TAX_FROM_BOOKMARK", "TAX_DAY_AHEAD"].includes(this.code) }
+    get final() { return this.status === 401 || this.status === 403 || ["TAX_SERVER_REVOKED", "TAX_FROM_BOOKMARK", "TAX_DAY_AHEAD"].includes(this.code) }
 }
 
 export type Paired = { token: string; name: string; company: string }

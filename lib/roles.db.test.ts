@@ -266,6 +266,11 @@ const CLIENT_NOTIFICATIONS = "20270406000000_client_portal_notifications"
 const CLIENT_TWO_FACTOR = "20270409000000_client_portal_two_factor"
 // The company an audit entry names, which every act on a role is logged with (§7.66, PR 4).
 const AUDIT_LOG_BASE = "20270410000000_audit_log_base"
+// Company.companyReportsOn and User.companyReportEmails, which every read of a
+// company's or a person's whole row now carries (LATER_CHANGES_PLAN.md §7.73).
+const COMPANY_REPORTS = "20270412000000_company_reports"
+// Company.deviceNoticesOn, which every read of a company's whole row now carries (LATER_CHANGES_PLAN.md §7.76).
+const DEVICE_NOTICES = "20270413000000_device_notices"
 // What each role's Home shows (LATER_CHANGES_PLAN.md §7.74).
 const DASHBOARD_SECTIONS = "20270414000000_dashboard_sections"
 /** That migration, which makes a function for its own connection: here one connection runs it more than once. */
@@ -275,7 +280,7 @@ const TAX_SERVER = "20270416000000_tax_server"
 const TAX_SERVER_PERMISSION = "20270416000001_tax_server_permission"
 // Where a company's claims come from, which every read of its whole row now carries (TAX_SERVER_PLAN.md).
 const TAX_CLAIMS_SOURCE = "20270417000000_tax_claims_source"
-// The company's choices of what reaches its clients by itself (§7.75)
+// The company's choices of what reaches its clients by itself (§7.79)
 const TAX_NOTICES_AUTOMATIC = "20270419000000_tax_notices_automatic"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
@@ -400,6 +405,8 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(RECORD_SHARING))
         await db.query(sql(CLIENT_TWO_FACTOR))
         await db.query(sql(AUDIT_LOG_BASE))
+        await db.query(sql(COMPANY_REPORTS))
+        await db.query(sql(DEVICE_NOTICES))
         // A Team Leader sees its team's performance by then (§7.38), from the rating permissions this database gives in withLaterGrants.
         await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) SELECT id, 'employees.view_appraisal', 'TEAM' FROM "Role" WHERE "builtIn" = 'TEAM_LEADER' ON CONFLICT DO NOTHING`)
         await db.query(dashboardSections())

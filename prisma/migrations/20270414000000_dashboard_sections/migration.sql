@@ -76,4 +76,7 @@ SET "grants" = t."grants"::jsonb || (
     "updatedAt" = now()
 WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(t."grants"::jsonb) e WHERE e ->> 'permission' LIKE 'dashboard.%');
 
+-- Not left for the rest of the connection, where it would be there already for a second run.
+DROP FUNCTION pg_temp.home_sections(text, jsonb);
+
 COMMIT;

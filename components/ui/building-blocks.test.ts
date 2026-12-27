@@ -763,18 +763,29 @@ describe("a client's page and its records (DESIGN.md §5.5)", () => {
         expect(html).toBe('<dl class="ui-details"><div class="ui-detail"><dt>Owner</dt><dd>Mona</dd></div><div class="ui-detail"><dt>Mobile</dt><dd>0100</dd></div></dl>')
     })
 
-    it("a saved file opens in a new tab and says so; a remove button is named for its file", () => {
+    it("a file's chip has its name with no extension, its type and its size; a remove button is named for it", () => {
         const saved = render(h(ui.FileChip, { name: "licence.pdf", size: 2_516_582, href: "https://x/licence.pdf", onRemove: () => {} }))
         expect(saved).toContain('<a href="https://x/licence.pdf" target="_blank" rel="noopener noreferrer" class="ui-file-open">')
         expect(saved).toContain('<span class="ui-visually-hidden">(opens in a new tab)</span>')
         expect(saved).toContain('<span class="ui-file-size">2.4 MB</span>')
-        expect(saved).toContain('aria-label="Remove licence.pdf"')
+        expect(saved).toContain('<span class="ui-file-name">licence</span>')
+        expect(saved).toContain('<span class="ui-badge ui-badge-neutral">PDF</span>')
+        expect(saved).toContain('aria-label="Remove licence"')
         // Picked but not saved yet: nothing to open.
         const picked = render(h(ui.FileChip, { name: "scan.png", size: 2048 }))
         expect(picked).not.toContain("<a ")
         expect(picked).not.toContain("ui-file-remove")
         locale = "ar"
-        expect(render(h(ui.FileChip, { name: "scan.png", size: 2048, onRemove: () => {} }))).toContain('aria-label="إزالة scan.png"')
+        expect(render(h(ui.FileChip, { name: "scan.png", size: 2048, onRemove: () => {} }))).toContain('aria-label="إزالة scan"')
+    })
+
+    it("a saved photo or PDF opens in the window, and another file is a download under its own name", () => {
+        const photo = render(h(ui.FileChip, { name: "gate.jpg", href: "/api/files/c1/misc/1-a.jpg", by: "Mona", on: "2026-12-24T09:00:00Z" }))
+        expect(photo).toContain('<a href="/api/files/c1/misc/1-a.jpg" target="_blank" rel="noopener noreferrer" class="ui-file-open" aria-haspopup="dialog" data-file-name="gate.jpg" data-file-kind="photo" data-file-by="Mona" data-file-on="2026-12-24T09:00:00Z">')
+        expect(photo).not.toContain("new tab")
+        const sheet = render(h(ui.FileChip, { name: "accounts.xlsx", href: "/api/files/c1/misc/1-b.xlsx" }))
+        expect(sheet).toContain('<a href="/api/files/c1/misc/1-b.xlsx" download="accounts.xlsx" class="ui-file-open">')
+        expect(sheet).toContain('<span class="ui-badge ui-badge-neutral">Excel file</span>')
     })
 
     it("the file picker is a button, with the hint beside it and the input out of the way", () => {
@@ -789,7 +800,16 @@ describe("a client's page and its records (DESIGN.md §5.5)", () => {
         const html = render(h(ui.FilePicker, { label: "Attach receipt", hint: "Optional", accept: ".jpg", onFiles: () => {}, multiple: false }))
         expect(html).toMatch(/<input type="file" accept=".jpg" class="ui-visually-hidden" tabindex="-1" aria-hidden="true"\/>/)
         const source = readFileSync("components/ui/Files.tsx", "utf8")
-        expect(source.slice(source.indexOf("export function FilePicker"))).toContain("onFiles([...e.dataTransfer.files].slice(0, multiple ? undefined : 1))")
+        expect(source.slice(source.indexOf("export function FilePicker"))).toContain("give([...e.dataTransfer.files].slice(0, multiple ? undefined : 1))")
+    })
+
+    it("the file picker has Take a photo beside it where photos are taken, for phones and tablets alone", () => {
+        const photos = render(h(ui.FilePicker, { label: "Attach files", hint: "", accept: ".jpg,.pdf", onFiles: () => {} }))
+        expect(photos).toMatch(/<button type="button" class="ui-btn ui-btn-secondary ui-file-camera">(?:(?!<\/button>).)*Take a photo<\/button>/)
+        expect(photos).toContain('accept="image/*" capture="environment"')
+        expect(render(h(ui.FilePicker, { label: "Choose a file", hint: "", accept: ".xlsx", onFiles: () => {} }))).not.toContain("ui-file-camera")
+        const css = readFileSync("components/ui/ui.css", "utf8")
+        expect(css).toMatch(/\.ui-file-camera \{\s*display: none;\s*\}\s*@media \(hover: none\) and \(pointer: coarse\) \{\s*\.ui-file-camera \{\s*display: inline-flex;/)
     })
 
     it("the file picker takes a drop even while disabled, so the browser doesn't open the file in place of the page", () => {
@@ -797,7 +817,7 @@ describe("a client's page and its records (DESIGN.md §5.5)", () => {
         const picker = source.slice(source.indexOf("export function FilePicker"))
         expect(picker).not.toContain("if (disabled) return")
         expect(picker.match(/e\.preventDefault\(\)/g)).toHaveLength(2)
-        expect(picker).toContain("if (!disabled) onFiles([...e.dataTransfer.files]")
+        expect(picker).toContain("if (!disabled) give([...e.dataTransfer.files]")
     })
 
     it("an expiry says Expired with the warning icon, or Expires soon, and nothing otherwise", () => {

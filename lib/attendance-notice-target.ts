@@ -4,10 +4,11 @@
  * ATTENDANCE_REQUEST also contains REQUEST, whose branch reads an internal
  * request's id and opens the Requests page — the wrong product (review on #15).
  *
- * A decision on permission hours or a missing punch opens the one Requests
- * page, with the request picked out, since they're asked for and decided
- * there (UI_PLAN.md §2.3, part 3c). Its notice's key says which it was; an
- * older notice without one opens the Attendance page, as before.
+ * Permission hours, a mission or a missing punch, waiting for whoever decides
+ * it or decided for whoever asked, opens the one Requests page, with the
+ * request picked out, since they're asked for and decided there (UI_PLAN.md
+ * §2.3, part 3c). Its notice's key says which it was; an older notice without
+ * one opens the Attendance page, as before.
  *
  * A new phone waiting opens it on the Requests page, where it's decided
  * (part 4d); its notice names the page itself. One sent before named the
@@ -16,8 +17,11 @@
  */
 export const ATTENDANCE_PAGE = "/dashboard/attendance"
 
-/** The notices of a decision on a kind that moved to the Requests page, and which kind. */
+/** The notices of a request of a kind on the Requests page, waiting for its reader or decided for them, and which kind. */
 const ON_REQUESTS_PAGE: Record<string, string> = {
+    notice_att_permission_requested: "permission",
+    notice_att_mission_requested: "mission",
+    notice_att_missing_reported: "missingPunch",
     notice_att_permission_approved: "permission",
     notice_att_permission_rejected: "permission",
     notice_att_missing_approved: "missingPunch",

@@ -1,6 +1,7 @@
 'use client'
 
 import { Icon, type PhosphorIcon } from './Icon'
+import { NewDot } from './NewDot'
 
 export type SegmentedOption<T extends string> = {
     value: T
@@ -10,6 +11,8 @@ export type SegmentedOption<T extends string> = {
     /** The option's own language, when it's written in one other than the page's. */
     lang?: string
     icon?: PhosphorIcon
+    /** What a red dot after its label says, such as that there's something new in it. */
+    dot?: string
 }
 
 /**
@@ -39,6 +42,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, l
                     {o.short
                         ? <><span className="ui-segmented-long">{o.label}</span><span className="ui-segmented-short" aria-hidden="true">{o.short}</span></>
                         : o.label}
+                    {o.dot && <NewDot label={o.dot} />}
                 </button>
             ))}
         </div>

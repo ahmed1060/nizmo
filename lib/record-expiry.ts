@@ -13,10 +13,19 @@
 export const EXPIRES_SOON_DAYS = 30
 
 export type ExpiryState = "expired" | "soon"
-export type ExpiryAlertFilter = "alert-soon" | "alert-expired"
 
-export function isExpiryAlertFilter(value: string | null): value is ExpiryAlertFilter {
-    return value === "alert-soon" || value === "alert-expired"
+/**
+ * What the Records page's filter shows, of every client's (the owner, 26
+ * December): records expiring within 30 days and those expired, which Home
+ * and the company reports count and link to; those within their own reminder
+ * days; and those of archived clients, which none of the first three has.
+ */
+export type RecordsFilter = ExpiryState | "alert-soon" | "archived"
+
+/** The filter an address asks for, or none. An older link's `alert-expired` is what Expired shows now. */
+export function recordsFilter(value: string | null | undefined): RecordsFilter | null {
+    if (value === "alert-expired") return "expired"
+    return value === "soon" || value === "expired" || value === "alert-soon" || value === "archived" ? value : null
 }
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/

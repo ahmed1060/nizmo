@@ -96,7 +96,7 @@ export async function runOnce({ vault, api, reader, log, progress, signal }: {
     } catch (e) {
         if (signal?.aborted) return "later"
         if (e instanceof ApiError && e.final) {
-            log.error(e.status === 401 ? "Nizmo doesn't know this computer any more. Pair it again with a new code: nizmo-tax-agent.exe enrol ADDRESS CODE"
+            log.error(e.status === 401 || e.code === "TAX_SERVER_REVOKED" ? "Nizmo doesn't know this computer any more. Pair it again with a new code: nizmo-tax-agent.exe enrol ADDRESS CODE"
                 : e.code === "TAX_FROM_BOOKMARK" ? "Nizmo takes tax positions from the Bookmark. Choose Office server in Company Settings, on the Client portal tab."
                 : e.code === "TAX_DAY_AHEAD" ? "This computer's date is ahead. Set its date and time, then try again."
                 : `Nizmo refused this computer: ${e.message}`)

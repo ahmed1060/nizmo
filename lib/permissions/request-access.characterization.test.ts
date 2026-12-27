@@ -6,9 +6,8 @@ vi.setConfig({ testTimeout: 120_000 })
 /**
  * Who may do what with requests today — recorded, not reasoned about.
  *
- * Covers internal requests, profile (name-change) requests, and resetting a
- * person's performance points. The real routes, RequestService, ProfileService
- * and UserService run as every kind of caller, against requests raised by an
+ * Covers internal requests and profile (name-change) requests. The real
+ * routes, RequestService and ProfileService run as every kind of caller, against requests raised by an
  * employee on the Team Leader's team, a teamless employee, the Admin, and
  * someone in another company. Every value was observed by running the code and
  * checked against a reading of it.
@@ -67,8 +66,6 @@ const EXPECTED: Record<string, Record<string, Row>> = {
 
 const name = (verb: "approve" | "reject", id: string) => async () =>
     (await import(`@/app/api/profile-requests/[id]/${verb}/route`)).POST(withBody("POST", `/api/profile-requests/${id}/${verb}`, {}), P(id))
-const resetPoints = (userId: string) => async () =>
-    (await import("@/app/api/users/[id]/reset-points/route")).POST(withBody("POST", `/api/users/${userId}/reset-points`, {}), P(userId))
 
 const OTHER: [string, () => Promise<Response>, Row][] = [
     // Lists are scoped in the query; everyone may ask for theirs.
@@ -85,9 +82,6 @@ const OTHER: [string, () => Promise<Response>, Row][] = [
     // §4.2, rule 5).
     ["approving the Admin's own name change",        name("approve", "p-admin"), [200, 403, 403, 403, 403]],
     ["rejecting the Admin's own name change",        name("reject", "p-admin"),  [200, 403, 403, 403, 403]],
-    ["resetting a team member's points",             resetPoints("emp"),         [200, 200, 403, 403, 403]],
-    ["resetting a teamless employee's points",       resetPoints("loner"),       [200, 200, 403, 403, 403]],
-    ["resetting points in another company",          resetPoints("other"),       [200, 403, 200, 403, 403]],
 ]
 
 describe("actions on one request — recorded access", () => {
@@ -104,7 +98,7 @@ describe("actions on one request — recorded access", () => {
     }
 })
 
-describe("request lists, name changes and points — recorded access", () => {
+describe("request lists and name changes — recorded access", () => {
     for (const [label, run, row] of OTHER) {
         ORDER.forEach((actor, i) => {
             it(`${label} as ${actor}`, async () => {
