@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-27",
+        en: "Whoever decides permission hours, missions or missing punches now gets a notification as soon as someone asks for one or reports one. It opens the request, ready to decide.",
+        ar: "يصل الآن تنبيه إلى من يبتّ في طلبات الإذن أو المأموريات أو البصمات الناقصة فور تقديم الطلب أو الإبلاغ. ويفتح التنبيه الطلب نفسه للبت فيه.",
+    },
+    {
+        on: "2026-12-27",
         en: "Scanned PDFs are made smaller before they're uploaded, still clear to read, so they upload faster. A PDF signed electronically is uploaded exactly as it is.",
         ar: "يُصغَّر حجم ملفات PDF الممسوحة ضوئيًا قبل رفعها مع بقائها واضحة للقراءة، فيصبح رفعها أسرع. أما ملف PDF الموقّع إلكترونيًا فيُرفع كما هو تمامًا.",
     },

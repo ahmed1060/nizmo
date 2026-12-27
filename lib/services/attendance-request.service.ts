@@ -11,6 +11,7 @@ import { LOCK_WAIT, lockDateMonths, lockMonths, lockPunchMonths, lockedMonths } 
 import { refuseOwnerMonths } from "./owner.service"
 import { insertManualPunch, type Visibility } from "./attendance-punch.service"
 import { NotificationService } from "./notification.service"
+import { tellDeciders } from "./attendance-deciders"
 import { optional, type NoticeParam } from "@/lib/notice"
 import { dayOffWindow, type DayOffDays } from "@/lib/day-off-window"
 import { requestDaysBasis } from "./request-days"
@@ -336,6 +337,10 @@ export class AttendanceRequestService {
             await AuditLogService.log("REQUEST_ATTENDANCE_PERMISSION", "PERMISSION_REQUEST", created.id, {
                 tx, userId, details: { companyId, date: input.date, type: input.type, minutes, reason: input.reason.trim() },
             })
+            await tellDeciders(tx, { companyId, userId, permission: "attendance.approve_permissions" }, {
+                type: "ATTENDANCE_REQUEST", key: "notice_att_permission_requested", relatedId: created.id,
+                params: { date: dayParam(input.date), start: hhmm(startMinutes), end: hhmm(endMinutes) },
+            })
             return created
         }, LOCK_WAIT)
         return serializePermission(out)
@@ -442,6 +447,10 @@ export class AttendanceRequestService {
             })
             await AuditLogService.log("REPORT_MISSING_PUNCH", "MISSING_PUNCH_REQUEST", created.id, {
                 tx, userId, details: { companyId, at: local, direction: input.direction, reason: input.reason.trim() },
+            })
+            await tellDeciders(tx, { companyId, userId, permission: "attendance.correct" }, {
+                type: "ATTENDANCE_REQUEST", key: "notice_att_missing_reported", relatedId: created.id,
+                params: { date: dayParam(date), time: local.slice(11, 16) },
             })
             return created
         }, LOCK_WAIT)

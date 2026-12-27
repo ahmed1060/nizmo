@@ -10,6 +10,7 @@ import { AuditLogService } from "./audit-log.service"
 import { AttendancePolicyService } from "./attendance-policy.service"
 import { AttendanceCalendarService } from "./attendance-calendar.service"
 import { NotificationService } from "./notification.service"
+import { tellDeciders } from "./attendance-deciders"
 import { recomputeAfter } from "./attendance-recompute"
 import { LOCK_WAIT, SETTLED, lockDateMonths, lockPersonDates } from "./attendance-lock"
 import { refuseOwnerMonths } from "./owner.service"
@@ -161,6 +162,10 @@ export class MissionRequestService {
             })
             await AuditLogService.log("REQUEST_ATTENDANCE_MISSION", "MISSION_REQUEST", created.id, {
                 tx, userId, details: { companyId, type: input.kind, from: span.startDate, to: span.endDate, hoursPart: span.hoursPart, taskTitle: task?.title ?? null, reason },
+            })
+            await tellDeciders(tx, { companyId, userId, permission: "attendance.approve_missions" }, {
+                type: "ATTENDANCE_REQUEST", key: "notice_att_mission_requested", relatedId: created.id,
+                params: { when: whenParam(span.startDate, span.endDate) },
             })
             return { id: created.id, status: created.status, startDate: span.startDate, endDate: span.endDate }
         }, LOCK_WAIT)

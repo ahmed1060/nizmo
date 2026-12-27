@@ -8,7 +8,7 @@ import { LOCK_WAIT, lockPunchMonthsOf, lockedMonths } from "./attendance-lock"
 import type { Visibility } from "./attendance-punch.service"
 import { parsePhoneKey, signatureValid, signedText } from "@/lib/attendance/phone-keys"
 import { attestationMode, verifyAttestation } from "@/lib/attendance/attestation"
-import { holdersOf } from "@/lib/permissions/holders"
+import { tellDeciders } from "./attendance-deciders"
 import { optional } from "@/lib/notice"
 import { addDays, toDateString } from "@/lib/attendance/calendar"
 
@@ -119,30 +119,12 @@ export class AttendancePhoneService {
                 tx, userId, details: { companyId, userId, platform: phone.platform, model: phone.model, attested: phone.attested, attestationReason: attestation.reason, replaced: replaced?.id ?? null },
             })
             // In the same transaction: a request nobody hears about would wait forever.
-            await AttendancePhoneService.tellDeciders(tx, companyId, userId, phone.id, phone.model)
+            await tellDeciders(tx, { companyId, userId, permission: "attendance.approve_devices" }, {
+                type: "ATTENDANCE_PHONE", key: "notice_att_phone_requested", params: { model: phone.model ?? "" }, relatedId: phoneRequestsPage(phone.id),
+            })
             return { phone, fresh: true }
         })
         return out.phone
-    }
-
-    /** Whoever may approve this person's phone: the company's deciders, and their team leader if theirs is the team scope. */
-    private static async tellDeciders(tx: Prisma.TransactionClient, companyId: string, userId: string, phoneId: string, model: string | null) {
-        const person = await tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, teamLeaderId: true } })
-        if (!person) return
-        const deciders = await tx.user.findMany({
-            where: {
-                id: { not: userId }, status: { in: ["ACTIVE", "OFFLINE"] },
-                OR: [
-                    { companyId, ...holdersOf("attendance.approve_devices", "COMPANY") },
-                    ...(person.teamLeaderId ? [{ id: person.teamLeaderId, companyId, ...holdersOf("attendance.approve_devices", "TEAM") }] : []),
-                ],
-            },
-            select: { id: true },
-        })
-        await NotificationService.notifyMany(deciders.map(d => d.id), "ATTENDANCE_PHONE", {
-            key: "notice_att_phone_requested",
-            params: { name: `${person.firstName} ${person.lastName}`.trim(), model: model ?? "" },
-        }, phoneRequestsPage(phoneId), tx)
     }
 
     /** This person's phone in use, and the one they asked for, if any. */

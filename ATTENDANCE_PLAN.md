@@ -1836,6 +1836,11 @@ day itself, and, with round 10, ask for a mission (§6.10).
   shift starts** (reminder, adopted in round 4 — N configurable in the policy,
   suggest 15), though not on a mission by days or from the start of the
   day (§6.10, built in #281).
+- Permission hours, a mission or a missing punch asked for tells whoever may
+  decide it: those holding its permission for the company, and the person's team
+  leader holding it for the team, never the person themselves. In the bell and on
+  their devices, not in the check-in app, which is for one's own attendance
+  (`LATER_CHANGES_PLAN.md` §7.78, #633).
 
 ### 13.5 "Who can do this?" (roles)
 
