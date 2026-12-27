@@ -986,6 +986,12 @@ export const authOptions: NextAuthOptions = {
                 await endClientPortalPreview({ ...token, id: token.sub, role: token.role as string | undefined }, "sign-out")
                     .catch(error => console.error("[AUTH] Client preview sign-out audit failed", error))
             }
+            // Its device stops getting notifications at once (LATER_CHANGES_PLAN.md §7.76).
+            if (token?.sub && typeof token.sid === 'string' && token.sid) {
+                const { NoticeDeviceService } = await import("./services/notice-device.service")
+                await NoticeDeviceService.signedOut({ id: token.sub, role: token.role, preview: token.preview }, token.sid)
+                    .catch(error => console.error('[AUTH] Stopping a signed-out device failed', error))
+            }
             // A client account has no tabs of a person's (PR 332).
             if (!token?.sub || typeof token.sid !== 'string' || !token.sid || token.role === 'SUPER_ADMIN' || isClientAccount(token)) return
             try {

@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma"
 import ObligationsClient from "./ObligationsClient"
 import { assignedToReportsWhere, and } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
-import { dayRangeIn } from "@/lib/services/filter-zone"
+import { dayRangeIn, periodIn } from "@/lib/services/filter-zone"
+import { obligationsCompletedIn } from "@/lib/completed-work"
 import { redirect } from "next/navigation"
 import { askedPage, pageRedirect } from "@/lib/list-page"
 import { placeFilters } from "@/lib/place-filters"
@@ -82,7 +83,7 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
         // shared with someone on the team is on both.
         if (scope === 'TEAM') and(whereClause, view === 'active' ? assignedToReportsWhere(userId) : { assignees: { some: { id: userId } } })
         // The company's, opened from a number on Home that counted their
-        // team's alone (§7.74): those it counted. Narrowing only.
+        // team's alone (§7.74): those it counted, with a filter that says so. Narrowing only.
         else if (searchParams.view === 'active') and(whereClause, assignedToReportsWhere(userId))
     }
 
@@ -110,6 +111,9 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
+    if (completed) and(whereClause, obligationsCompletedIn(completed))
 
     // What the list shows, and nothing else of the row.
     const shown = {

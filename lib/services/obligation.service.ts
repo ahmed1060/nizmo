@@ -24,6 +24,7 @@ import { obligationChanges } from "@/lib/obligation-changes"
 import { changesOf } from "@/lib/audit-changes"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX, redoDaysOf } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
+import { checkAttachments } from "@/lib/attachment-files"
 
 /** The codes this service's routes already map. */
 const CREATE_CODES = {
@@ -58,7 +59,6 @@ const ASSIGNEE_STATUSES = ['IN_PROGRESS', 'PENDING_CONFIRMATION']
 /** How many of one series the overnight run makes at most, catching up (§7.39). */
 export const CATCH_UP = 31
 
-/** The ones its people are still working on, or that wait for a decision. */
 /** Decided or done: nobody moves these, so marking an owner waits on their next one. */
 const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
@@ -274,6 +274,7 @@ export class ObligationService {
             })
             if (firstAssignee) targetCompanyId = firstAssignee.companyId
         }
+        checkAttachments(attachments, targetCompanyId, userRole === 'SUPER_ADMIN')
 
         // Its client, optional, as a task's is (LATER_CHANGES_PLAN.md §7.7,
         // 7a): there, the obligation's company's, and not archived.
@@ -533,12 +534,14 @@ export class ObligationService {
                 if (removedItems.length > 0 && !canCompanyWide(session.user, "obligations.move")) {
                     if (removedItems.some(i => i.uploadedById !== userId)) throw new Error("UNAUTHORIZED_ATTACHMENT_REMOVAL")
                 }
+                checkAttachments(input.attachments, current.companyId, session.user.role === 'SUPER_ADMIN', attachmentsBefore)
                 finalAttachments = input.attachments
             }
             if (newAttachments && Array.isArray(newAttachments)) {
                 if (finalAttachments.length + newAttachments.length > 20) {
                     throw new Error("ATTACHMENT_LIMIT_EXCEEDED")
                 }
+                checkAttachments(newAttachments, current.companyId, session.user.role === 'SUPER_ADMIN')
                 finalAttachments = [...finalAttachments, ...newAttachments]
             }
 
@@ -976,14 +979,30 @@ export class ObligationService {
      * How many wait for this person's approval, as Home's Obligation approvals
      * counts them (§7.33, 33a): for the company, its handed-in ones but their
      * own, which they may not decide; for a team, the team's, as the team's tab
-     * lists them. None without Approve obligations or a company.
+     * lists them. None without Approve obligations or a company. `self` is them
+     * as they are, where `user` is counted for their team alone (§7.74): who
+     * may not decide their own still may not.
      */
-    static async waitingForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }): Promise<number> {
+    static async waitingForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self = user): Promise<number> {
+        const where = this.forApproval(user, self)
+        return where ? prisma.obligation.count({ where }) : 0
+    }
+
+    /** Which those are; null for someone who approves none. */
+    private static forApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self: typeof user): Prisma.ObligationWhereInput | null {
         const scope = grantFor(user as never, "obligations.approve")
-        if (!scope || !user.companyId) return 0
+        if (!scope || !user.companyId) return null
         const where: Prisma.ObligationWhereInput = { companyId: user.companyId, status: 'PENDING_CONFIRMATION' }
         if (scope === 'TEAM') and(where as never, assignedToReportsWhere(user.id))
-        else and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
-        return prisma.obligation.count({ where })
+        if (grantFor(self as never, "obligations.approve") !== 'TEAM') and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
+        return where
+    }
+
+    /** When the one that has waited longest for them was handed in (§7.73); null where one of them has no such date. */
+    static async longestForApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self = user): Promise<Date | null> {
+        const where = this.forApproval(user, self)
+        if (!where) return null
+        const { _count, _min } = await prisma.obligation.aggregate({ where, _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })
+        return _count.handedInAt === _count._all ? _min.handedInAt : null
     }
 }

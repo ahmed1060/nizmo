@@ -130,7 +130,7 @@ export class TaxServerAlerts {
                 } else {
                     const [admins, users] = [await tx.superAdmin.findMany({ select: { id: true } }), await tx.user.findMany({ where: { role: "SUPER_ADMIN", status: "ACTIVE" }, select: { id: true } })]
                     // They look after many companies: say which.
-                    await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_att_in_company", params: { company: company.name, notice: text } }, { userIds: users.map(u => u.id), superAdminIds: admins.map(a => a.id) })
+                    await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_tax_server_in_company", params: { company: company.name, notice: text } }, { userIds: users.map(u => u.id), superAdminIds: admins.map(a => a.id) })
                 }
                 raised += 1
             })

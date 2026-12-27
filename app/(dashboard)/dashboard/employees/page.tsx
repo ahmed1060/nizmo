@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
-    ArrowCounterClockwiseIcon, ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
+    ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
     LockIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, ShieldIcon, SortAscendingIcon, TrashIcon,
     UserPlusIcon, UsersIcon, UsersThreeIcon, CircleHalfIcon, HourglassIcon, WarningCircleIcon, TranslateIcon,
 } from '@phosphor-icons/react/ssr'
@@ -108,7 +108,7 @@ export default function EmployeesPage() {
     // checks; the column of them is shown when any is.
     const canActOnPeople = can('employees.edit') || seesHistory
         || (features.has('SALARY_ADJUSTMENTS') && can('salary_adjustments.add'))
-        || can('requests.reset_points') || can('employees.delete')
+        || can('employees.delete')
     const teamOnly = can('employees.view') && !companyWide('employees.view')
     // The names still missing a language, counted and listed for whoever may
     // edit people, who are asked for them (LATER_CHANGES_PLAN.md §3.1, step 5, PR 405).
@@ -137,9 +137,6 @@ export default function EmployeesPage() {
     // Whose suspension is being lifted, and what's asked about its days (§7.69).
     const [lifting, setLifting] = useState<{ emp: Employee; asked: SuspensionQuestion } | null>(null)
     const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null)
-    // Resetting points can't be undone, so it asks first, as Delete does.
-    const [resetConfirm, setResetConfirm] = useState<{ id: string; name: string } | null>(null)
-    const [resettingPoints, setResettingPoints] = useState<string | null>(null)
 
     const sort = sortKey ? SORTS[sortKey] : { sort: 'default', order: 'asc' } as const
     const listQuery: EmployeesQuery | null = viewer ? {
@@ -261,25 +258,6 @@ export default function EmployeesPage() {
         }
     }
 
-    const resetPoints = async (id: string) => {
-        setResettingPoints(id)
-        try {
-            const res = await fetch(`/api/users/${id}/reset-points`, { method: 'POST' })
-            if (res.ok) {
-                mutate()
-                showToast(t('points_reset_success'), 'success')
-            } else {
-                const data = await res.json().catch(() => null)
-                showToast(data?.error || t('points_reset_failed'), 'error')
-            }
-        } catch {
-            showToast(t('error_generic'), 'error')
-        } finally {
-            setResettingPoints(null)
-            setResetConfirm(null)
-        }
-    }
-
     // The Super Admin suspends and reactivates from here. An ended contract
     // is not switched back on from a list: it is reinstated from the profile
     // screen, deliberately, and that records why.
@@ -322,9 +300,6 @@ export default function EmployeesPage() {
         if (features.has('SALARY_ADJUSTMENTS') && can('salary_adjustments.add') && notAdmin) {
             items.push({ key: 'bonus', label: t('add_bonus'), icon: PlusCircleIcon, href: `/dashboard/employees/${e.id}/bonus` })
             items.push({ key: 'deduction', label: t('add_deduction'), icon: MinusCircleIcon, href: `/dashboard/employees/${e.id}/deduction` })
-        }
-        if (can('requests.reset_points') && notAdmin) {
-            items.push({ key: 'reset', label: resettingPoints === e.id ? t('resetting') : t('reset_points'), icon: ArrowCounterClockwiseIcon, disabled: resettingPoints === e.id, onSelect: () => setResetConfirm({ id: e.id, name: nameOf(e) }) })
         }
         if (isSuperAdmin && e.status !== 'ARCHIVED') {
             items.push(e.status === 'SUSPENDED'
@@ -513,16 +488,6 @@ export default function EmployeesPage() {
                     />
                 )}
 
-            {/* Neither can be undone, so both are in the danger colour; resetting points was amber. */}
-            <ConfirmDialog
-                open={!!resetConfirm}
-                title={t('reset_points')}
-                body={`${t('reset_points_question').replace('{name}', resetConfirm?.name ?? '')} ${t('undone_warning_plain')}`}
-                confirmLabel={t('reset_points')}
-                danger
-                onConfirm={() => resetConfirm && resetPoints(resetConfirm.id)}
-                onCancel={() => setResetConfirm(null)}
-            />
             <ConfirmDialog
                 open={!!deleteConfirm}
                 title={t('delete_employee')}

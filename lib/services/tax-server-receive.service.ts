@@ -58,6 +58,9 @@ async function fromServer(tx: Tx, companyId: string) {
     if (await heldSource(tx, companyId) !== "OFFICE_SERVER") throw new Error("TAX_FROM_BOOKMARK")
 }
 
+/** Nor from a server revoked since its token was checked: what it raised would have no one to clear it. */
+const stillPaired = (rows: { revokedAt: Date | null }[]) => { if (!rows.length || rows[0].revokedAt) throw new Error("TAX_SERVER_REVOKED") }
+
 export async function receiveClient(server: Server, sent: ClientSent, now: Date, origin: string, sendBy = Date.now() + TAX_EMAILS_WITHIN_MS): Promise<{ matched: boolean; sections: SectionResults }> {
     const { companyId } = server
     const today = calendarDateStr(now, server.timeZone)
@@ -69,6 +72,7 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         const [client] = await tx.$queryRaw<{ id: string; name: string; archivedAt: Date | null }[]>`
             SELECT id, name, "archivedAt" FROM "Client" WHERE "companyId" = ${companyId} AND "taxNumberKey" = ${sent.key} FOR UPDATE`
         await fromServer(tx, companyId)
+        stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR SHARE`)
 
         const sections: SectionResults = {}
         const problems: RunProblem[] = []
@@ -166,7 +170,7 @@ export async function finishRun(server: Server, run: RunSent, now: Date): Promis
     const { companyId } = server
     return prisma.$transaction(async tx => {
         await fromServer(tx, companyId)
-        await tx.$queryRaw`SELECT id FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`
+        stillPaired(await tx.$queryRaw`SELECT "revokedAt" FROM "TaxServer" WHERE id = ${server.id} FOR NO KEY UPDATE`)
         const clients = await tx.client.findMany({ where: { companyId, taxNumberKey: { not: null } }, select: { id: true, name: true, taxNumberKey: true, archivedAt: true } })
         const byKey = new Map(clients.map(client => [client.taxNumberKey!, client]))
         const inUse = (key: string) => { const client = byKey.get(key); return client && !client.archivedAt ? client : null }

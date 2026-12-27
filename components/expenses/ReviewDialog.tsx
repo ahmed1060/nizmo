@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { CheckIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { Button, Details, Dialog, Field, Icon, StatusBadge, TextArea } from '@/components/ui'
+import { Button, Details, Dialog, Field, FileLink, Icon, StatusBadge, TextArea } from '@/components/ui'
 import { EXPENSE_REASON_MAX, STATUS_KEYS, reasonOf, statusTone, type ExpenseRow } from '@/lib/expenses'
 import { dayLabel } from '@/lib/cash-advances'
 import { useBusyAction } from '@/lib/useBusyAction'
+import { fileHref } from '@/lib/stored-files'
 import { REFUSAL_KEYS, moneyIn, refusalWords } from './shared'
 
 /** Whether a receipt's address is a photo, shown as it is; a PDF is shown by its link. */
@@ -118,12 +119,10 @@ export default function ReviewDialog({ expense, viewerId, onClose, onDecided }: 
                                     {isPhoto(expense.receiptUrl)
                                         // A receipt from the company's own storage, of any size: shown as it is, not resized by Next.
                                         // eslint-disable-next-line @next/next/no-img-element
-                                        ? <img src={expense.receiptUrl} alt={t('expenses_receipt')} width={640} height={480} />
+                                        ? <img src={fileHref(expense.receiptUrl)} alt={t('expenses_receipt')} width={640} height={480} />
                                         : <span className="ui-expense-receipt-file">{t('expenses_receipt')}</span>}
                                     <figcaption>
-                                        <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer">
-                                            {t('expenses_open_full')}<span className="ui-visually-hidden">{t('ui_opens_new_tab')}</span>
-                                        </a>
+                                        <FileLink href={expense.receiptUrl} name={t('expenses_receipt')}>{t('expenses_open_full')}</FileLink>
                                     </figcaption>
                                 </>
                                 : <span className="ui-expense-receipt-none">{t('expenses_no_receipt_attached')}</span>}

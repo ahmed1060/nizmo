@@ -480,7 +480,13 @@ These are built once, in the building-blocks PR, and every page uses them
     button and links, and Escape, a click outside it, following one of
     its links, or Tab past its last one closes it. Escape gives the focus
     back to the bell, and Mark all as read moves it to the heading, as
-    the button goes;
+    the button goes.
+
+    Under its top, where the company has notifications on devices
+    (LATER_CHANGES_PLAN.md §7.76), a strip offers them for the device in
+    hand, Turn on and Not now, or an iPhone's three steps to its home
+    screen; it goes once they're on, and for good in that browser on Not
+    now;
   - **the account button:** the person's photo in a 32px circle, or their
     initials in an avatar's colours (§5.5), never a drawing that stands in
     for them, alone, in a round 44px button, on computers as on phones
@@ -493,7 +499,8 @@ These are built once, in the building-blocks PR, and every page uses them
     `--elev-2`. At its top are the photo or initials, 40px across, the
     name, and the role with the company, "Admin at Nile Works", or the
     role alone for the Super Admin. Then, between hairlines, My profile,
-    Security settings and History, the theme switch (Light and Dark,
+    Security settings, Notification settings where the company has
+    notifications on devices, and History, the theme switch (Light and Dark,
     drawn as the language switch is), and Sign out, each 40px tall with
     its icon. History is there where the package includes Payroll, for
     anyone but an Admin or the Super Admin, as today. It isn't a dialog:
@@ -865,6 +872,11 @@ These are built once, in the building-blocks PR, and every page uses them
 - **On phones,** the filter bar becomes the search field plus a
   "Filters" button showing how many filters are on. The button shows the
   filters below the search, and hides them again.
+- **A list a number on Home narrowed** to the viewer's team, where they see
+  the whole company's, has a filter saying so ("My team's tasks", or "My
+  team" on Requests, Task requests and Expenses, and as whose punches they
+  are), counted with the others. It goes with "All employees" or Reset filters, and isn't
+  there otherwise (`LATER_CHANGES_PLAN.md` §7.74).
 - **A list about a period,** as the Employees page is about performance over
   one (§5.5, Employee appraisal), has the period in its filter bar, beside the
   search, named for what it's the period of ("Performance: This month"), with
@@ -1312,6 +1324,42 @@ These are built once, in the building-blocks PR, and every page uses them
   a badge or words, and a link to what it counts, 44px tall on phones. Where
   they don't fit beside the title, they go under it. With its own link, the
   whole card is the target, and it may have an icon before its title.
+- **Company reports** (`LATER_CHANGES_PLAN.md` §7.73): the last button of
+  Home's header, a chart, for the company's owners. It opens a dialog up to
+  860px wide with a Close button, its title over the week or the month it's
+  for. The title stays while the report under it scrolls. A switch at its top
+  picks Week or Month.
+  - On computers it's in two columns, what needs a decision beside overdue
+    work, client records and last week's top performers; on phones one.
+  - A part's title is `--text-lg`. Each number is a row: what it counts, a
+    small line under it, such as "oldest 5 days ago", and the number at its
+    end. The row opens the list that holds what it counted.
+  - A row with none isn't there. With nothing to decide, or nothing overdue,
+    one row says so.
+  - The month's has its work and the expenses approved beside client records,
+    top performers and, under Now, how many items wait for a decision, which
+    opens the week's. The small line has the month before's, "month before:
+    41", where there's one to compare with.
+  - An 8px dot (`NewDot`) in `--problem-text` after the button's words, "New
+    report" to a screen reader, says one has gone out that they haven't
+    opened, and after Week or Month says which. The button opens the one not
+    opened yet, and the week's where both or neither are.
+  - Its notice in the bell, and on a lock screen, says which report is ready,
+    then how many wait for a decision and how many are overdue: "The week's
+    report is ready. Waiting for your decision: 22. Overdue: 9." It opens
+    the report.
+- **A list filtered by when** (`components/filters/PeriodSelect.tsx`): one
+  select, each choice saying what it's about, "Completed: Last month": any
+  time, this month, last month, this year, last year. Two days that a company
+  report's link asks for are a choice of their own while they're picked. On
+  Tasks and Obligations by when they were completed, and on the Expenses and
+  Client expenses tabs by when they were approved.
+- **The company report's email** (`lib/company-report-email.ts`): the frame of
+  an office's emails, with the company's initial and name at its top, and from
+  Nizmo. Each part is its title over a row for each number, a hairline under
+  it: what it counts, a link, and how many at the far end. No small lines and
+  no amounts. One button opens the report, and the foot says the numbers are
+  as they were when it was sent, and where to stop it.
 - **Home** (`LATER_CHANGES_PLAN.md` §7.74): one order for everyone, what a
   role's Home doesn't have closing up. Which sections it has, and whether each
   counts the company's, the team's or one's own, is picked in the role's
@@ -1330,7 +1378,10 @@ These are built once, in the building-blocks PR, and every page uses them
     expenses, recurring fees, face photos, and ratings. A queue with none
     isn't there. With none in any, a line card says "Nothing needs your
     decision". `lib/services/decisions.service.ts` counts them for every
-    place that says them.
+    place that says them. Each opens its list on exactly what it counts, by a
+    filter the list's bar shows and Reset clears: Task requests on Waiting on
+    you («بانتظارك»), those to review and those ready to create, and recurring
+    fees on those waiting for approval, alone on the Client expenses tab.
   - **Overdue tasks beside Overdue obligations:** how many, in
     `--problem-text` by the title, the three longest overdue, and View all,
     opening the list on Overdue. A kind with none isn't there; with neither,
@@ -1343,8 +1394,9 @@ These are built once, in the building-blocks PR, and every page uses them
     card says so. For someone who manages others, their three longest overdue
     come first, with how many more under the list, as the overdue above is
     everyone's; with nothing of their own, it isn't there.
-  - **Client records,** a line card with both numbers: Expired, then
-    Expiring soon. It's there while either is above zero.
+  - **Client records,** a line card with both numbers, of active clients:
+    Expired, then Expiring soon, within 30 days as the badge is. It's there
+    while either is above zero.
   - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
     people's attendance, as far as they see it: how many came, opening today's
     punches, how many are on leave, on a mission where there are any, and
@@ -1453,15 +1505,55 @@ These are built once, in the building-blocks PR, and every page uses them
   - adding files is a secondary "Attach files" button that opens the file
     picker. On computers, files can also be dropped on it. The hint says
     which kinds and how large they may be;
-  - each file, picked or saved, is a chip with a file icon, its name and
-    its size. A saved file's chip opens it in a new tab, and says so to
-    screen readers. A chip's remove button is named for its file;
+  - where photos are taken, a phone or a tablet has Take a photo
+    («التقاط صورة») beside it, a secondary button with the camera icon that
+    opens the camera: the one facing the person for their own photo. What
+    it takes is named by when, "Photo 2026-12-24 09.05.07";
+  - a photo is made smaller in the browser before it's uploaded, with
+    nothing said about it, so one of up to 10 MB can be picked. So are a
+    scanned PDF's pages, its text, links and forms kept; a signed PDF is
+    sent as it is, as is any other file. Each is up to 4 MB;
+  - each file, picked or saved, is a chip with a file icon, its name with
+    no extension, and under it its type in a neutral badge ("Photo", "PDF",
+    "Word file", "Excel file", "PowerPoint file", "Text file", "CSV file",
+    or "File"; «صورة»، «PDF»، «ملف Word»…) and its size. No screen shows an
+    extension, wherever a file's name is said; a download keeps it, so the
+    device knows what opens it. A chip's remove button is named for its
+    file. A task's file from before tasks kept its own name is "Attachment
+    1" («مرفق ١»), by its place;
+  - a saved photo or PDF opens in the window below, and any other file is
+    downloaded under its own name;
   - a file that can be started from a template, such as attendance's
     import, has the template under the file picker: a quiet, small
     Download template button with the download icon, the label the task
     upload's template has. It's a plain link, which the browser downloads
     itself, and the template is in the page's language. Once a file is
     picked, its chip takes the picker's place, and the button goes with it.
+- **A file's window:** a photo or a PDF opens inside Nizmo, over the page
+  or the dialog it was opened from, which closing it returns to:
+  - at the top, its name, its type's badge, "Attached by Mona, 24 Dec 2026,
+    9:00 am" («أُرفق بواسطة») where who and when are known, its size where
+    that is, Download, a secondary button, and Close;
+  - a photo starts whole, never larger than it is. Zoom out, how close it
+    is and Zoom in go up to 500%; so do + and -, and a double press goes to
+    250% and back. Closer in, it's moved by scrolling, a finger or the
+    mouse held down;
+  - a PDF is the browser's own viewer on computers. On a phone, which shows
+    only its first page inside a page, it's an Open file button, the one
+    primary, that opens it in a tab. In the check-in app it opens on the
+    phone: in its PDF app on Android, in iOS's own viewer on iPhone;
+  - with other photos and PDFs beside it, Previous and Next at the foot,
+    each side as the page reads, with "2 of 4" («٢ من ٤») between them. The
+    arrow keys do the same while a photo is whole;
+  - on a phone it fills the screen. A file that can't be opened says so in
+    its place.
+  - a link to a file, such as a receipt's, opens it the same way, and with
+    Ctrl or the middle button still opens a tab, as any link does.
+- **A file in the check-in app** is handed to the phone wherever it's opened or
+  downloaded (`components/AppFiles.tsx`): a download opens the phone's own
+  screen to pick where to save it, and a toast says "File saved." («تم حفظ
+  الملف.»). One that takes more than a moment has a toast, "Getting the
+  file…", and one that can't be had says so.
 - **A file that replaces one,** such as a template for the bulk upload of
   tasks, which the Super Admin keeps, is a section of its own under its
   heading:
@@ -1558,7 +1650,9 @@ These are built once, in the building-blocks PR, and every page uses them
     including the day itself;
   - nothing when it's further off, or has no date.
 
-  An "Expiring soon" filter finds exactly the items with that badge.
+  An "Expiring soon" filter finds exactly the items with that badge, of active
+  clients on the Records page, whose filter also has Expired, Reminder due and
+  Archived clients.
 - **An item opened from a list:** where a list cuts an item's text short,
   such as a record's text cut to 2 lines, the item's title opens it in a
   dialog. The dialog shows all of it, with the actions the person may take
@@ -5297,11 +5391,20 @@ changed:
 - **2026-12-23:** A client's own page shows each of its lists five to a page (§5.5, `LATER_CHANGES_PLAN.md` §7.66): tax claims lose Show all claims for the pager, and rows may have a pager at their foot.
 - **2026-12-23:** Expenses (§5.5, `LATER_CHANGES_PLAN.md` §7.66): Withdraw is now Delete, on the Expenses tab and My costs. A client expense pending approval has Delete last in its row's menu, and a pending recurring fee that has added nothing has it beside Reject, each asked in a dialog with the danger button.
 - **2026-12-23:** Coming back to a list (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.67): every list keeps its page, search and filters in the page's address, and a page's back link returns to the list as it was left.
+- **2026-12-24:** A file's window, and a file's type in place of its extension (§5.5, `LATER_CHANGES_PLAN.md` §7.77): photos and PDFs open inside Nizmo with zoom, Download, Previous and Next, and a chip has the file's name, then its type and size under it.
+- **2026-12-24:** Take a photo beside Attach files on phones and tablets, and photos made smaller before they're uploaded (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2026-12-24:** The period performance is over (§5.3, §5.5, `LATER_CHANGES_PLAN.md` §7.72): one control for it on Home, the Employees page and the Performance card, a menu that opens the calendar for a custom one. The Employees page's filter bar has the period beside its search and the selects in a line of their own, and its list opens by performance with each one's place.
 - **2026-12-24:** Overdue in the status filter of Tasks and Obligations, and an obligation handed in is no longer marked overdue in its list (§5.4, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Home in one order (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what needs a decision and what's overdue first, client records and the month's bonuses and deductions as line cards, a new block, and the donut compact, its look as it was. Total tiles may be compact, and a page header's buttons two to a line on phones.
 - **2026-12-24:** Home for one's own work (§5.5, `LATER_CHANGES_PLAN.md` §7.74): what's overdue on them, My work this week, tasks and obligations together, and leave beside ratings, in the same order as everyone's; a Team Leader has their own work under their team's. The Super Admin's starts with what needs attention.
+- **2026-12-24:** The company report's email, and the dot on its button while one isn't opened (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
+- **2026-12-24:** The month's company report, a dot on a switch's option, and a select for when work was completed or an expense approved (§5.5, `LATER_CHANGES_PLAN.md` §7.73).
 - **2026-12-24:** Your punch today and Attendance today on Home (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the owner asked. A line card may be a link as a whole, with an icon.
 - **2026-12-24:** What Home shows is picked for each role in its permissions (§5.5, `LATER_CHANGES_PLAN.md` §7.74), at the company's, the team's or one's own reach. A scope a role doesn't see as far as is greyed there, with what it needs and a button that adds it, and the built-in Admin's Dashboard group is the one part of it that can change.
 - **2026-12-25:** The problem note, and a total tile's own button (§5.5), for the office's tax server (`TAX_SERVER_PLAN.md`), as the approved mockups draw them.
 - **2026-12-25:** How to set up the tax server (§5.5, A guide's page; `TAX_SERVER_PLAN.md` §2), as the approved mockup draws it: the fingerprint terminals' guide with only the program to pick, opened from the round "i" beside Tax server, and a small bordered table under a line that describes a file. It stays a table on a phone. A guide's lines are spaced by their gaps alone, the fingerprint terminals' too, and where a card's title has a line under it the "i" sits right after the title.
+- **2026-12-26:** Home's Task requests and recurring fees open their lists on exactly what they count (§5.5, `LATER_CHANGES_PLAN.md` §7.74), by a Waiting on you choice in Task requests' status filter and one on the Client expenses tab. The filter bar's search may be left out, where what's picked has nothing to search.
+- **2026-12-26:** A scanned PDF's pages made smaller before it's uploaded, a signed one sent as it is (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2026-12-27:** System health has Smaller stored files (`LATER_CHANGES_PLAN.md` §7.77): a trial that changes nothing, with how many files it has tried and Stop, then what it would save, and the danger button that does it, asked for a word typed first.
+- **2026-12-27:** In the check-in app, a PDF opens on the phone and a download asks where to save it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2026-12-27:** Smaller stored files on System health also says why PDFs stay as they are (`LATER_CHANGES_PLAN.md` §7.77): a second button beside the trial's, and a line for each reason with its files and their size, the largest first.

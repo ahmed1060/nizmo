@@ -177,5 +177,8 @@ describe("the cost name filter (the owner's choice on PR 460)", () => {
         const asked = new URLSearchParams(expensesParams("en", false, "c1", { page: 2, status: "WAITING", person: "e1", costName: "ln-taxi", q: "bank" }))
         expect(Object.fromEntries(asked)).toEqual({ locale: "en", companyId: "c1", page: "2", status: "WAITING", person: "e1", costName: "ln-taxi", q: "bank" })
         expect(new URLSearchParams(expensesParams("ar", true, null, { status: "all" })).toString()).toBe("locale=ar&mine=1")
+        // The team's alone, from a number on Home that counted those (§7.74).
+        expect(expensesParams("en", false, "c1", { team: true })).toBe("locale=en&companyId=c1&team=1")
+        expect(expensesParams("en", false, "c1", { team: false })).toBe("locale=en&companyId=c1")
     })
 })

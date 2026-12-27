@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { pickExtra } from "@/components/filters/extra-filters"
+import { pickExtra, teamFilter } from "@/components/filters/extra-filters"
 import type { ExtraFilter } from "@/components/locations/usePlaceFilters"
 
 /**
@@ -27,5 +27,19 @@ describe("picking a filter", () => {
 
     it("keeps a hidden one, set by a shared link, until Reset", () => {
         expect(pickExtra(filters(true), { clientId: "acme", locationId: "gate" }, "clientId", "zeta")).toEqual({ clientId: "zeta", locationId: "gate" })
+    })
+})
+
+describe("a company's list narrowed to one's team by a number on Home (§7.74)", () => {
+    it("says so, and goes back to everyone's when that's picked", () => {
+        const [whose] = teamFilter("team", "Whose tasks", "All employees", "My team's tasks")
+        expect(whose).toEqual({ key: "view", label: "Whose tasks", value: "team", options: [{ value: "", label: "All employees" }, { value: "team", label: "My team's tasks" }] })
+        expect(pickExtra([whose, ...filters()], { view: "team", clientId: "acme", locationId: "gate" }, "view", "")).toEqual({ view: "", clientId: "acme", locationId: "gate" })
+        // Another filter's pick keeps it.
+        expect(pickExtra([whose, ...filters()], { view: "team", clientId: "", locationId: "" }, "clientId", "acme").view).toBe("team")
+    })
+
+    it("isn't there while the list isn't narrowed", () => {
+        expect(teamFilter(null, "Whose tasks", "All employees", "My team's tasks")).toEqual([])
     })
 })

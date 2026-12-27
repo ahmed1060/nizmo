@@ -41,7 +41,6 @@ const NEEDS: [Permission, Permission][] = [
     ["settlements.resend", "employees.view"],
     ["debts.view", "employees.view"],
     ["costs.view", "employees.view"],
-    ["requests.reset_points", "employees.view"],
     ["debts.waive", "payroll.view"],
 ]
 const state = { locale: "en" as "en" | "ar" }

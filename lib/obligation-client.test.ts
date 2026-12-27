@@ -234,9 +234,14 @@ describe("the list's client filter", () => {
         expect(await list([obligation()], { clients: false })).not.toMatch(/>location_client</)
         const source = read(LIST)
         expect(source).toContain("const clientFilter = usePlaceFilters({ clientId: filters.clientId })")
-        expect(source.indexOf("<ExtraFilterSelects filters={clientFilter} onPick={pickFilter} />")).toBeGreaterThan(source.indexOf("t('all_statuses')"))
-        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', search: '', clientId: '', sortBy: '', sortOrder: '' })")
-        expect(source).toContain("+ clientFilter.filter(f => f.value).length")
+        expect(source.indexOf("<ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />")).toBeGreaterThan(source.indexOf("t('all_statuses')"))
+        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })")
+        expect(source).toContain("+ extraFilters.filter(f => f.value).length")
+    })
+
+    it("says it's narrowed to one's team, as a number on Home opened it, for whoever sees the company's (§7.74)", async () => {
+        expect(await list([obligation()], {}, "view=active&status=OVERDUE")).toContain("obligations_tab_team")
+        expect(await list([obligation()], {}, "status=OVERDUE")).not.toContain("obligations_tab_team")
     })
 
     it("offers no location: an obligation has none", () => {

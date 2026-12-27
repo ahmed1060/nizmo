@@ -3,13 +3,15 @@ import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
 import { AttendancePunchService, PUNCH_LIST_LIMIT } from "@/lib/services/attendance-punch.service"
 import { punchCompany, visibilityFor, correctsCompany, correctsPerson } from "@/lib/attendance/punch-access"
+import { seenAt } from "@/lib/permissions/home"
 import { isDateString, addDays } from "@/lib/attendance/calendar"
 import { manualPunchSchema } from "@/lib/validations/attendance-punch.schema"
 
 /**
  * Punches between two dates: one's own always, other people's with
  * attendance.view_team at its scope, and those still waiting for a person
- * (`unmatched=1`) to whoever corrects the whole company.
+ * (`unmatched=1`) to whoever corrects the whole company. `team=1` keeps
+ * whoever sees everyone's to their team's; it never shows more.
  */
 export const GET = withStandardHandler(async (req, session) => {
     const url = new URL(req.url)
@@ -26,7 +28,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const rows = await AttendancePunchService.list(
         access.companyId,
         { from, to, userId: url.searchParams.get("userId"), unmatched },
-        visibilityFor(session),
+        url.searchParams.get("team") === "1" ? visibilityFor({ user: seenAt(session.user, "TEAM") }) : visibilityFor(session),
         PUNCH_LIST_LIMIT + 1,
     )
     return ApiResponse.success({ punches: rows.slice(0, PUNCH_LIST_LIMIT), truncated: rows.length > PUNCH_LIST_LIMIT, limit: PUNCH_LIST_LIMIT })

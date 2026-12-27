@@ -42,7 +42,7 @@ export default function RecordDialog({ record, onClose, showClient, onEdit, onDe
             value: <FileChips label={t('records_earlier_files')}>
                 {record.earlierFiles.map(f => (
                     <span key={`${f.url}-${f.replacedAt}`}>
-                        <FileChip name={f.name} size={f.size} href={f.url} />
+                        <FileChip name={f.name} size={f.size} href={f.url} on={f.uploadedAt} />
                         <span className="ui-item-detail">{t('records_replaced_on').replace('{date}', formatMoment(f.replacedAt, locale))}</span>
                     </span>
                 ))}
@@ -68,7 +68,7 @@ export default function RecordDialog({ record, onClose, showClient, onEdit, onDe
             <p className="ui-prose" dir="auto">{record.content}</p>
             {record.files.length > 0 && (
                 <FileChips label={t('records_files')}>
-                    {record.files.map(f => <FileChip key={f.url} name={f.name} size={f.size} href={f.url} />)}
+                    {record.files.map(f => <FileChip key={f.url} name={f.name} size={f.size} href={f.url} on={f.uploadedAt} />)}
                 </FileChips>
             )}
             <Details items={details} />

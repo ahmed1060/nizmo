@@ -15,7 +15,8 @@ import { Icon } from './Icon'
  * same elements in both layouts, never a second copy.
  */
 export function FilterBar({ search, period, children, activeCount = 0, onReset }: {
-    search: ReactNode
+    /** Left out where what's picked has nothing to search. */
+    search?: ReactNode
     /**
      * Which period the list is about, where it has one (§7.72): beside the
      * search, and on a phone beside the Filters button, never folded away. It
@@ -34,7 +35,7 @@ export function FilterBar({ search, period, children, activeCount = 0, onReset }
     const id = useId()
     return (
         <div className={cx('ui-panel ui-filterbar', !!period && 'ui-filterbar-period')} data-open={open}>
-            <div className="ui-filterbar-search">{search}</div>
+            {search && <div className="ui-filterbar-search">{search}</div>}
             {period}
             {children && (
                 <button type="button" className="ui-btn ui-btn-secondary ui-filterbar-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>
