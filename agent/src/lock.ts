@@ -37,10 +37,11 @@ const TAKEOVER_WAIT_MS = TAKEOVER_STALE_MS + 5_000
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 const pidIn = (path: string) => Number(readFileSync(path, "utf8").trim())
-const isLive = (pid: number) => Number.isInteger(pid) && pid > 0 && pid !== process.pid && alive(pid)
+type Alive = (pid: number) => boolean
+const isLive = (pid: number, isAlive: Alive) => Number.isInteger(pid) && pid > 0 && pid !== process.pid && isAlive(pid)
 
 /** Deletes the lock if it still names a process that has gone, as the only process doing so; false when it is busy. */
-function takeOver(path: string): boolean {
+function takeOver(path: string, isAlive: Alive): boolean {
     const mutex = `${path}.takeover`
     try {
         mkdirSync(mutex)
@@ -53,7 +54,7 @@ function takeOver(path: string): boolean {
     try {
         let pid: number
         try { pid = pidIn(path) } catch { return true /* gone: free to create */ }
-        if (isLive(pid)) throw new LockedError(pid)
+        if (isLive(pid, isAlive)) throw new LockedError(pid)
         try { unlinkSync(path) } catch { /* gone */ }
         return true
     } finally {
@@ -61,7 +62,8 @@ function takeOver(path: string): boolean {
     }
 }
 
-export function acquireLock(path: string): { release(): void } {
+/** `isAlive` may also tell whose process it is: after a power cut its number is soon another program's. */
+export function acquireLock(path: string, isAlive: Alive = alive): { release(): void } {
     const deadline = Date.now() + TAKEOVER_WAIT_MS
     while (Date.now() <= deadline) {
         try {
@@ -82,9 +84,9 @@ export function acquireLock(path: string): { release(): void } {
             if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e
             let pid: number
             try { pid = pidIn(path) } catch { continue /* gone meanwhile: try again */ }
-            if (isLive(pid)) throw new LockedError(pid)
+            if (isLive(pid, isAlive)) throw new LockedError(pid)
             // Left by a process that has gone: take it over, or wait while another does.
-            if (!takeOver(path)) pause(50)
+            if (!takeOver(path, isAlive)) pause(50)
         }
     }
     throw new Error(`Could not take ${path}.`)

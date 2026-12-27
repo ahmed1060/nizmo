@@ -36,6 +36,7 @@ export function taxSetupGuide({ superAdmin, server, shell }: { superAdmin: boole
                 // The Super Admin builds the package; anyone else asks for it.
                 { text: superAdmin ? "tax_guide_package_sa" : "tax_guide_package", code: FOLDER },
                 { text: shell === "POWERSHELL" ? "tax_guide_folder_ps" : "tax_guide_folder", code: `cd "${FOLDER}"` },
+                { text: "tax_guide_setup", code: "nizmo-tax-agent.exe setup" },
             ],
         },
         {

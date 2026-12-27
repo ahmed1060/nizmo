@@ -69,11 +69,12 @@ the Microsoft Edge already on Windows.
 `POST /api/tax-server/enrol`, no token: `{ code, hostname, version }`.
 Answers 201 `{ data: { token, name, company } }`.
 
-`POST /api/tax-server/clients`, one for each client:
+`POST /api/tax-server/runs`, once every client is read:
+`{ runId, clients: [client, …], failed: [{ taxNumber, name, error }] }`, a
+client being:
 
 ```json
 {
-  "runId": "2026-12-24T07:00:03",
   "taxNumber": "100200301",
   "name": "شركة الدلتا للتوريدات",
   "readOn": "2026-12-24",
@@ -87,10 +88,16 @@ Answers 201 `{ data: { token, name, company } }`.
 ```
 
 A section left out wasn't asked for and is left alone. Answers 200
-`{ data: { matched, sections: { claims: "saved" | "refused" | "kept", … } } }`.
+`{ data: { clients: [answer, …], ended, unfinished, notMatched } }`, an answer
+for each client in order: `{ matched, sections: { claims: "saved" | "refused" | "kept", … } }`,
+or `{ error }` where that one alone wasn't taken. Clients past the last answer
+weren't reached, and are sent again.
 
-`POST /api/tax-server/runs`, at the end: `{ runId, companies, failed: [{ taxNumber, name, error }] }`.
-More than 500 failed go in several requests, each but the last with `more: true`.
+What doesn't fit in one request (2 MB, 500 clients) goes in several, and only
+the last has `failed`, which ends the run. More than 500 failed go in several
+too, each but the last with `more: true`. A run ends only once each of its
+clients is answered for. (Until 2026-12-27 each client was a request of its
+own, to `/api/tax-server/clients`: `LATER_CHANGES_PLAN.md` §7.79.)
 
 Errors carry a stable `code`, as `/api/agent/*` does.
 
@@ -222,7 +229,7 @@ the translations.
 
 **Files:** create `lib/tax-server/received.ts` and its test,
 `lib/services/tax-server-receive.service.ts`, `lib/tax-server-receive.db.test.ts`,
-`app/api/tax-server/clients/route.ts` (`maxDuration = 60`).
+`app/api/tax-server/runs/route.ts` (`maxDuration = 60`).
 
 **Produces:**
 - `readClientSent(body: unknown): ClientSent | { problem: "unreadable" | "too_many" }`
@@ -358,11 +365,15 @@ Reuse by import: `agent/src/{lock,log,prompt}.ts`.
 **Produces:** the commands `enrol ADDRESS CODE`, `check` (one run by hand)
 and `run` (the service); the last line `Run: 47 sent, 0 not finished`.
 
-- [x] Each client is sent as soon as it's read, one at a time, then the
-  run's end. A 5xx, 429 or lost connection is tried 3 times. A 401 stops
-  and says to pair again. Nothing is kept on the computer but the logins,
-  the token and the last run's day.
-- [x] Every day at 7:00 by the computer's clock. Off at 7:00: it runs once
+- [x] Each client is kept in `data\run` as soon as it's read, and all are
+  sent together with the run's end, then deleted there (§7.79). A 5xx, 429
+  or lost connection is tried 3 times. A 401 stops and says to pair again,
+  and what was read is kept for the next day. A run cut off goes on from the
+  client it was on.
+- [x] `setup` asks whether another program uses the portal on this computer.
+  With yes, each waits for the other: the agent looks at the other's file
+  before every client, and has one of its own while it reads.
+- [x] Every day at 8:00 by the computer's clock. Off at 8:00: it runs once
   it's on. Never twice in a day by itself. Tests with a clock of their own.
 - [x] `enrol` while the service runs is refused, as the fingerprint's. Commit.
 

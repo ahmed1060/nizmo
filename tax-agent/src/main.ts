@@ -1,7 +1,8 @@
 import { createInterface } from "node:readline"
 import { hostname } from "node:os"
 import { join } from "node:path"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { connect } from "node:net"
 import type { Browser } from "playwright-core"
 import { LockedError, acquireLock } from "../../agent/src/lock"
 import { fileLogger } from "../../agent/src/log"
@@ -11,24 +12,33 @@ import { taxNumberKey } from "../../lib/tax-number"
 import { ApiError, NizmoApi, serverOf } from "./api"
 import { readClients } from "./clients"
 import { openEdge, packaged } from "./edge"
+import { ALONE, begins, FOLDERS, otherOf, otherProgram, readingNow, turnWith, type Other, type Turn } from "./other"
 import { Portal, PORTAL, PortalProblem, type Addresses } from "./portal"
-import { privateFolders, windowsProtector, type Protector } from "./protect"
-import { newProgress, runOnce, type Outcome, type Progress, type Reader } from "./run"
-import { daily, runDay } from "./schedule"
-import { loadState, saveState } from "./state"
+import { privateFolders, readableFolder, windowsProtector, type Protector } from "./protect"
+import { runOnce, type Outcome, type Reader } from "./run"
+import { oneOfOurs } from "./processes"
+import { RUNNING_FOLDER, RunningFile } from "./running"
+import { SavedRun } from "./saved"
+import { daily, sleep, turnOf } from "./schedule"
+import { loadState, saveState, type State } from "./state"
 import { Vault } from "./vault"
 import { TAX_AGENT_VERSION } from "./version"
 
 /**
- * nizmo-tax-agent: Nizmo's program on the office's server. Every day at 7:00
- * it reads each client's tax position on the tax portal and sends it to
- * Nizmo (TAX_SERVER_PLAN.md). Its files are beside the program, or in
- * NIZMO_TAX_AGENT_HOME, closed to all but administrators and the service:
- * data, with the logins and the token; and logs\agent.log.
+ * nizmo-tax-agent: Nizmo's program on the office's server. Every day at 8:00
+ * it reads each client's tax position on the tax portal, and once all are read
+ * sends them to Nizmo (TAX_SERVER_PLAN.md). Its files are beside the program,
+ * or in NIZMO_TAX_AGENT_HOME, closed to all but administrators and the
+ * service: data, with the logins, the token and what's read and not sent yet;
+ * and logs\agent.log.
  */
 
 export const HELP = `Nizmo tax agent ${TAX_AGENT_VERSION}
 
+  nizmo-tax-agent.exe setup
+      Asks whether another program on this computer, such as SadekSapExtractor, uses
+      the tax portal too. If one does, each waits while the other runs. Without the
+      question: setup alone, or setup shared [FOLDER]. Stop the service first.
   nizmo-tax-agent.exe enrol ADDRESS CODE
       Pairs this computer with your company: Nizmo's address, and the code from
       Company Settings, on the Client portal tab. Stop the service first.
@@ -45,12 +55,13 @@ export const HELP = `Nizmo tax agent ${TAX_AGENT_VERSION}
       Reads one client on the tax portal and shows what it found, with --show line
       by line. Sends nothing.
   nizmo-tax-agent.exe check
-      Reads every client and sends it to Nizmo, now. Stop the service first.
+      Reads every client, then sends them all to Nizmo, now. One that was stopped goes
+      on from the client it was on. Stop the service first.
   nizmo-tax-agent.exe run
-      Does that every day at 7:00. This is what the Windows service runs.
+      Does that every day at 8:00. This is what the Windows service runs.
 `
 /** Every command there is, for the setup steps to be checked against. */
-export const COMMANDS = ["enrol", "clients import", "clients set", "clients remove", "clients list", "probe", "check", "run", "version", "help"] as const
+export const COMMANDS = ["setup", "enrol", "clients import", "clients set", "clients remove", "clients list", "probe", "check", "run", "version", "help"] as const
 
 /** What the program asks of the computer and the person at it; replaced in tests. */
 export type Deps = {
@@ -63,6 +74,15 @@ export type Deps = {
     echo: boolean
     portal: { timeoutMs?: number; waitMs?: number }
     apiWaits?: number[]
+    /** The other program, in place of the one its folder says. */
+    other?: Other
+    /** Where the other program sees this one run. */
+    running: string
+    online?: () => Promise<boolean>
+    wait: (ms: number, signal: AbortSignal) => Promise<void>
+    /** Reads the clients in place of Microsoft Edge. */
+    reader?: Reader
+    stop: AbortController
 }
 
 function ask(prompt: string): Promise<string> {
@@ -108,12 +128,13 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
 export async function main(argv: string[], replaced: Partial<Deps> = {}): Promise<number> {
     const deps: Deps = {
         protector: windowsProtector, browser: openEdge, secret: readSecret, ask, now: () => new Date(),
-        out: text => { process.stdout.write(`${text}\n`) }, echo: true, portal: {}, ...replaced,
+        out: text => { process.stdout.write(`${text}\n`) }, echo: true, portal: {},
+        running: RUNNING_FOLDER, wait: sleep, stop: new AbortController(), ...replaced,
     }
     const [command, ...args] = argv
     if (!command || command === "help" || command === "--help") { deps.out(HELP); return 0 }
     if (command === "version" || command === "--version") { deps.out(TAX_AGENT_VERSION); return 0 }
-    if (!["enrol", "enroll", "clients", "probe", "check", "run"].includes(command)) { deps.out(HELP); return 2 }
+    if (!["setup", "enrol", "enroll", "clients", "probe", "check", "run"].includes(command)) { deps.out(HELP); return 2 }
     if (deps.protector === windowsProtector && process.platform !== "win32") { deps.out("This program runs on Windows, whose own protection keeps the logins."); return 2 }
 
     const dir = home()
@@ -123,19 +144,21 @@ export async function main(argv: string[], replaced: Partial<Deps> = {}): Promis
         const vault = new Vault(data, deps.protector)
         if (command === "clients") return await clients(args, vault, deps)
         const log = fileLogger(join(dir, "logs", "agent.log"), deps.echo)
-        if (command === "probe") return await probe(args, vault, deps, log)
+        const path = join(data, "state.json")
+        if (command === "probe") return await probe(args, vault, loadState(path), deps, log)
 
         let lock: { release(): void }
         try {
-            lock = acquireLock(join(data, "agent.lock"))
+            lock = acquireLock(join(data, "agent.lock"), oneOfOurs)
         } catch (e) {
             if (!(e instanceof LockedError)) throw e
             log.error("The tax agent is already running here. If it's the service, stop it first: nizmo-tax-agent-service.exe stop")
             return 3
         }
         try {
-            if (command === "enrol" || command === "enroll") return await enrol(args, join(data, "state.json"), log)
-            return await sending(command, vault, join(data, "state.json"), deps, log)
+            if (command === "setup") return await setup(args, path, deps)
+            if (command === "enrol" || command === "enroll") return await enrol(args, path, log)
+            return await sending(command, vault, path, new SavedRun(join(data, "run")), deps, log)
         } finally {
             lock.release()
         }
@@ -192,14 +215,50 @@ async function clients([what, ...args]: string[], vault: Vault, deps: Deps): Pro
     return 2
 }
 
-async function probe(args: string[], vault: Vault, deps: Deps, log: Logger): Promise<number> {
+/** The other program, where there's one: by the answer to `setup`, or where its installer puts it until that's answered. */
+function beside(state: State, deps: Deps): Other | null {
+    const other = deps.other ?? otherOf(state.shared)
+    return state.shared === false || (state.shared === null && !other.folder()) ? null : other
+}
+
+/** The one question of the install (§7.79): whether another program on this computer uses the tax portal. */
+async function setup([answer, ...given]: string[], path: string, deps: Deps): Promise<number> {
+    const typed = answer ? { alone: "no", shared: "yes" }[answer] : (await deps.ask("Is there another program that uses the tax portal on this computer, such as SadekSapExtractor? (yes or no): ")).trim().toLowerCase()
+    const shared = ["yes", "y", "نعم"].includes(typed ?? "")
+    if (!shared && !["no", "n", "لا"].includes(typed ?? "")) {
+        deps.out("Nothing was saved. Answer yes or no: nizmo-tax-agent.exe setup")
+        return 2
+    }
+    if (!shared) {
+        saveState(path, { ...loadState(path), shared: false })
+        deps.out("Saved. The agent starts at 8:00, or once the computer is on, and waits for no other program.")
+        return 0
+    }
+    // A path with spaces, typed without quotes, comes in pieces.
+    const folder = (given.join(" ") || otherProgram().folder() || await deps.ask(`It isn't in ${FOLDERS[0]}, nor on ${["D:", "E:", "F:"].join(", ")}. Type its folder: `)).trim().replace(/^"|"$/g, "")
+    if (!folder || !existsSync(join(folder, "agent"))) {
+        deps.out(folder ? `Nothing was saved. SadekSapExtractor isn't in ${folder}` : "Nothing was saved. Type the other program's folder.")
+        return 2
+    }
+    readableFolder(deps.running)
+    saveState(path, { ...loadState(path), shared: folder })
+    deps.out(`Saved. The agent waits while the program in ${folder} runs, and says when it runs itself in ${join(deps.running, "running.json")}`)
+    return 0
+}
+
+async function probe(args: string[], vault: Vault, state: State, deps: Deps, log: Logger): Promise<number> {
     const taxNumber = args.find(arg => !arg.startsWith("--"))
     if (!taxNumber || !taxNumberKey(taxNumber)) { deps.out("Give the client's tax number, such as: nizmo-tax-agent.exe probe 100200301"); return 2 }
     const login = vault.get(taxNumber)
     if (!login) { deps.out(`There's no client ${taxNumber} here. Add it: nizmo-tax-agent.exe clients set ${taxNumber}`); return 2 }
     if (login.refused) { deps.out(`The portal refused this password, and it isn't tried again until it's changed, so the account isn't locked: nizmo-tax-agent.exe clients set ${taxNumber}`); return 1 }
-    const reader = readerWith(deps, log)
+    const other = beside(state, deps), file = new RunningFile(deps.running)
+    const later = (reading: string) => { deps.out(`${reading}. Try again once it's done.`); return 1 }
+    const reading = other && readingNow(other, file)
+    if (reading) return later(reading)
+    const reader = deps.reader ?? readerWith(deps, log)
     try {
+        if (other && !await begins(other, file, deps.now, deps.wait, deps.stop.signal)) return later(readingNow(other, file) ?? "Another program began reading the portal")
         const read = await reader.read(login)
         vault.note(login, { name: read.name })
         if (args.includes("--show")) deps.out(JSON.stringify(read, null, 2))
@@ -217,6 +276,7 @@ async function probe(args: string[], vault: Vault, deps: Deps, log: Logger): Pro
         return 1
     } finally {
         await reader.close()
+        if (other) file.clear()
     }
 }
 
@@ -230,6 +290,7 @@ async function enrol([address, code]: string[], path: string, log: Logger): Prom
         const paired = await new NizmoApi(server).enrol(code, { hostname: hostname(), version: TAX_AGENT_VERSION })
         saveState(path, { ...loadState(path), server, token: paired.token })
         log.info(`Enrolled as "${paired.name}" for ${paired.company}.`)
+        if (loadState(path).shared === null) log.info("One question is left, whether another program here uses the tax portal: nizmo-tax-agent.exe setup")
         return 0
     } catch (e) {
         if (!(e instanceof ApiError)) throw e
@@ -238,13 +299,22 @@ async function enrol([address, code]: string[], path: string, log: Logger): Prom
     }
 }
 
+/** Nizmo's address can be connected to, which asks nothing of it: so it's the portal that didn't answer. */
+const reachable = (server: string) => (): Promise<boolean> => new Promise(resolve => {
+    const { hostname: host, port, protocol } = new URL(server)
+    const socket = connect({ host, port: Number(port) || (protocol === "http:" ? 80 : 443) })
+    const say = (there: boolean) => { socket.destroy(); resolve(there) }
+    socket.setTimeout(15_000, () => say(false))
+    socket.once("connect", () => say(true)).once("error", () => say(false))
+})
+
 /** `check` and `run`, holding the folder's lock. */
-async function sending(command: string, vault: Vault, path: string, deps: Deps, log: Logger): Promise<number> {
+async function sending(command: string, vault: Vault, path: string, saved: SavedRun, deps: Deps, log: Logger): Promise<number> {
     const state = loadState(path)
     const { server, token } = state
     if (!server || !token) { log.error("This computer isn't paired with Nizmo yet: nizmo-tax-agent.exe enrol ADDRESS CODE"); return 2 }
-    const stop = new AbortController()
-    const reader = readerWith(deps, log)
+    const { stop, now, wait } = deps
+    const reader = deps.reader ?? readerWith(deps, log)
     const onStop = () => {
         log.info("Stopping.")
         stop.abort()
@@ -253,29 +323,35 @@ async function sending(command: string, vault: Vault, path: string, deps: Deps, 
     }
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, onStop)
     const api = new NizmoApi(server, token, deps.apiWaits)
-    let progress: Progress = newProgress(deps.now())
-    const run = async (): Promise<Outcome> => {
-        const day = runDay(deps.now())
-        const outcome = await runOnce({ vault, api, reader, log, progress, signal: stop.signal })
-        if (outcome === "done" && day) {
-            state.lastRunDay = day
-            saveState(path, state)
-        }
-        return outcome
+
+    const other = beside(state, deps), file = new RunningFile(deps.running)
+    let turn: Turn = ALONE
+    if (other) {
+        try {
+            readableFolder(deps.running)
+            file.tidy()
+        } catch (e) { log.warn((e as Error).message) }
+        turn = turnWith({ other, file, signal: stop.signal, log, now, wait, onWait: () => reader.close() })
+        log.info(other.folder() ? `It waits whenever the program in ${other.folder()} is running.` : "The other program isn't in its folder any more. If it moved: nizmo-tax-agent.exe setup")
     }
+    const run = (): Promise<Outcome> => runOnce({
+        vault, api, reader, log, saved, now, turn, signal: stop.signal, online: deps.online ?? reachable(server),
+        ended: lastAt => {
+            state.lastRunDay = turnOf(lastAt)
+            saveState(path, state)
+        },
+    })
     try {
         if (command === "check") {
             const outcome = await run()
             if (outcome === "empty") log.error("There are no clients on this computer yet: nizmo-tax-agent.exe clients import FILE")
+            if (outcome === "later" || outcome === "stopped") log.info("What was read is kept: check goes on from there, and so does the service.")
             return outcome === "done" ? 0 : 1
         }
-        log.info(`Tax agent ${TAX_AGENT_VERSION} started: every day at 7:00, sending to ${server}.`)
+        log.info(`Tax agent ${TAX_AGENT_VERSION} started: every day at 8:00, sending to ${server}.`)
         await daily({
-            run: first => {
-                if (first) progress = newProgress(deps.now())
-                return run()
-            },
-            lastRunDay: () => state.lastRunDay, signal: stop.signal, log, now: deps.now,
+            run, unfinished: () => saved.unfinished(), lastRunDay: () => state.lastRunDay, signal: stop.signal, log, now,
+            wait: (ms, signal) => { if (other) file.tidy(); return wait(ms, signal) },
         })
         return 0
     } finally {

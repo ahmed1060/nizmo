@@ -7995,3 +7995,35 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   what it is.
 - **2026-12-27:** §7.79, PR 5 (#627): the same for the client's own people. A
   run that shows them lines in several requests tells them in one notification.
+- **2026-12-27:** §7.79: the owner asked for the tax agent's hour to change, not
+  the hour of SadekSapExtractor, which runs on the same server. That one runs at
+  7:00, or as soon as its Windows user signs in after a late start. The agent's
+  is 14:00, so a server switched on at 9:00 doesn't start both together. The
+  hour is my choice, for the owner to confirm with the merge.
+- **2026-12-27:** §7.79, the owner's decision instead of 14:00: both programs stay
+  in the morning, and the agent doesn't run while SadekSapExtractor does; it waits
+  until that one is done. The agent's hour is 7:00 again. It gives the other
+  five minutes to start, and looks before every client, as the other may start in
+  the middle of a run. Only the client being read at that moment can overlap.
+- **2026-12-27:** §7.79, the owner's hour for the agent: 8:00, an hour after
+  SadekSapExtractor's. It still waits where that one is running. Version 0.1.3.
+- **2026-12-27:** §7.79, the owner's final plan for the agent, in place of the
+  five minutes it gave the other program, and of sending each client as it's read:
+  - 8:00 exactly, or once the server is on. It waits only while the other
+    program runs.
+  - It says when it reads the portal, in `C:\ProgramData\NizmoTaxAgent\running.json`,
+    `{"pid":…,"startedAt":"…"}`, so the other program can wait for it. The file
+    is there only while it reads.
+  - One question at install: does another program use the portal on this
+    server? With no, it never looks or waits.
+  - Each client is kept on the server as soon as it's read, and all are sent
+    together at the end, in as few requests as they fit in.
+  - After any stop it goes on from the client it was on. The ones already
+    read are kept, and aren't read again.
+  - Reading the other program's saved files was considered and dropped.
+- **2026-12-27:** §7.79, my choices in it: a run left unfinished goes on the next
+  day too, or a server switched off each evening might never reach the end and
+  send nothing. It counts for the day of its last read. A client the agent
+  stops on three times is left for the next run. `/api/tax-server/runs` takes
+  the clients and the run's end, and `/api/tax-server/clients` is removed: no
+  server was ever paired. No migration.

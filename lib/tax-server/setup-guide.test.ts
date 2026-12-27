@@ -40,7 +40,7 @@ describe("the steps", () => {
     it("type only commands the programs have", () => {
         const typed = lines().flatMap(line => line.code?.split("\n") ?? [])
         const agent = typed.filter(line => line.startsWith("nizmo-tax-agent.exe ")).map(line => line.slice("nizmo-tax-agent.exe ".length))
-        expect(agent).toHaveLength(5)
+        expect(agent).toHaveLength(6)
         for (const line of agent) expect(COMMANDS.some(command => line === command || line.startsWith(`${command} `)), line).toBe(true)
         // The Windows service's own (tax-agent/service, WinSW).
         expect(typed.filter(line => line.startsWith("nizmo-tax-agent-service.exe ")).map(line => line.split(" ")[1])).toEqual(["install", "start", "status"])

@@ -62,11 +62,18 @@ describe("its letters, alerts and bell notifications", () => {
 describe("a run's end", () => {
     it("lists the clients that failed whole", () => {
         expect(readRunSent({ runId: "r1", companies: 3, failed: [{ taxNumber: "0123", name: "", error: "PASSWORD_REFUSED" }] }))
-            .toEqual({ runId: "r1", failed: [{ taxNumber: "0123", key: "123", name: "0123", error: "PASSWORD_REFUSED" }] })
-        expect(readRunSent({ runId: "r1", more: true, failed: [] })).toEqual({ runId: "r1", failed: [], more: true })
+            .toEqual({ runId: "r1", clients: [], failed: [{ taxNumber: "0123", key: "123", name: "0123", error: "PASSWORD_REFUSED" }] })
+        expect(readRunSent({ runId: "r1", more: true, failed: [] })).toEqual({ runId: "r1", clients: [], failed: [], more: true })
         expect(readRunSent({ runId: "r1" })).toBeNull()
+        expect(readRunSent({ runId: "r1", clients: [] })).toBeNull()
+        expect(readRunSent({ runId: "r1", failed: Array(501).fill({ taxNumber: "1" }) })).toBeNull()
         expect(readRunSent({ runId: "r1", failed: [{ taxNumber: "x" }] })).toBeNull()
     })
+})
+
+it("a run's clients are each read by themselves, under the run's own id", () => {
+    const client = { taxNumber: "0123", name: "Delta", readOn: "2026-12-24", sections: { claims: { ok: true, items: [] } } }
+    expect(readRunSent({ runId: "r1", clients: [{ ...client, runId: "another" }, null, {}] })).toEqual({ runId: "r1", clients: [readClientSent({ ...client, runId: "r1" }), { problem: "unreadable" }, { problem: "unreadable" }] })
 })
 
 it("knows whether the portal took the password only when it answered", () => {

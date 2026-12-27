@@ -95,7 +95,7 @@ jobs:
       - name: Prove it on this Windows
         shell: pwsh
         run: |
-          # The service runs once it's past 7:00: a time zone where it is, and not near midnight.
+          # The service runs once it's past 8:00: a time zone where it is, and not near midnight.
           $hour = (Get-Date).ToUniversalTime().Hour
           $zone = if ($hour -lt 12) { "Tokyo Standard Time" } elseif ($hour -lt 20) { "UTC" } else { "Hawaiian Standard Time" }
           Set-TimeZone -Id $zone

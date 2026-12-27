@@ -47,10 +47,17 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
     let token = ""
     let serverId = ""
 
-    const post = async (path: "clients" | "runs", body: unknown, as = token) => {
-        const { POST } = path === "clients" ? await import("@/app/api/tax-server/clients/route") : await import("@/app/api/tax-server/runs/route")
-        const res = await (POST as any)(new Request(`http://localhost/api/tax-server/${path}`, { method: "POST", headers: { authorization: `Bearer ${as}`, "content-type": "application/json" }, body: JSON.stringify(body) }))
+    const sendRun = async (body: unknown, as = token) => {
+        const { POST } = await import("@/app/api/tax-server/runs/route")
+        const res = await (POST as any)(new Request("http://localhost/api/tax-server/runs", { method: "POST", headers: { authorization: `Bearer ${as}`, "content-type": "application/json" }, body: JSON.stringify(body) }))
         return { status: res.status as number, body: await res.json() }
+    }
+    /** "clients": one client of a run that goes on, and what became of it. */
+    const post = async (path: "clients" | "runs", body: any, as = token) => {
+        if (path === "runs") return sendRun(body, as)
+        const { runId, ...client } = body
+        const { status, body: answer } = await sendRun({ runId, clients: [client] }, as)
+        return { status, body: answer.data ? { ...answer, data: answer.data.clients[0] } : answer }
     }
     const today = () => dayOf(new Date())
     const one = (over: Record<string, unknown> = {}, claims: unknown = { ok: true, items: [CLAIM] }) => ({ runId: "r1", taxNumber: "100200300", name: "Delta on the portal", readOn: today(), sections: { claims }, ...over })
@@ -165,7 +172,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
 
         it("is refused from a day that hasn't come, unreadable, and with the bookmark chosen", async () => {
             expect(await post("clients", one({ readOn: dayOf(new Date(Date.now() + 2 * DAY)) }))).toMatchObject({ status: 400, body: { code: "TAX_DAY_AHEAD" } })
-            expect(await post("clients", { runId: "r1" })).toMatchObject({ status: 400, body: { code: "INVALID_BODY" } })
+            for (const body of [{ runId: "r1" }, { clients: [one()] }, { runId: "r1", clients: "all" }, { runId: "r1", clients: Array(501).fill(one()) }]) expect(await sendRun(body)).toMatchObject({ status: 400, body: { code: "INVALID_BODY" } })
             await settings.setTaxClaimsSource({ id: "s1", role: "SUPER_ADMIN" } as any, "c1", "BOOKMARK")
             expect(await post("clients", one())).toMatchObject({ status: 409, body: { code: "TAX_FROM_BOOKMARK" } })
             expect(await post("runs", { runId: "r1", failed: [] })).toMatchObject({ status: 409, body: { code: "TAX_FROM_BOOKMARK" } })
@@ -195,6 +202,62 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await entries()).toBe(1)
             await post("clients", one({ runId: "r3" }, { ok: true, items: [] }))
             expect(await entries()).toBe(2)
+        })
+    })
+
+    describe("a run sent whole", () => {
+        const NILE = { taxNumber: "555", name: "Nile on the portal" }
+        beforeEach(() => db.query(`UPDATE "Client" SET "taxNumber" = '555', "taxNumberKey" = '555' WHERE id = 'k2'`))
+        const lastRun = async () => (await db.query(`SELECT "lastRunId", "lastRunAt" FROM "TaxServer" WHERE id = $1`, [serverId])).rows[0]
+
+        it("saves every client and ends, in one request, and changes nothing when it comes again", async () => {
+            const body = { runId: "r1", clients: [one(), one(NILE)], failed: [{ taxNumber: "888", name: "Shut", error: "PASSWORD_REFUSED" }] }
+            const saved = { matched: true, sections: { claims: "saved" } }
+            expect(await sendRun(body)).toEqual({ status: 200, body: { success: true, data: { clients: [saved, saved], ended: true, unfinished: 0, notMatched: 1 } } })
+            expect([await claims(), await claims("k2")]).toEqual([["0012"], ["0012"]])
+            const before = await db.query(`SELECT * FROM "ClientTaxPosition" ORDER BY "clientId"`)
+            expect((await sendRun(body)).body.data).toMatchObject({ clients: [saved, saved], ended: true })
+            expect((await db.query(`SELECT * FROM "ClientTaxPosition" ORDER BY "clientId"`)).rows).toEqual(before.rows)
+            expect(await entries()).toBe(2)
+        })
+
+        it("isn't kept from the other clients by one that can't be read, and isn't over until it's answered for", async () => {
+            const body = { runId: "r1", clients: [{ taxNumber: "x" }, one({}, { ok: true, items: Array(2_001).fill(CLAIM) }), one(NILE)], failed: [] }
+            expect((await sendRun(body)).body.data).toEqual({ clients: [{ error: "INVALID_BODY" }, { error: "TOO_MANY_ITEMS" }, { matched: true, sections: { claims: "saved" } }], ended: false, unfinished: 0, notMatched: 0 })
+            expect((await lastRun()).lastRunId ?? null).not.toBe("r1")
+            expect((await sendRun({ runId: "r1", failed: [] })).body.data).toMatchObject({ clients: [], ended: true })
+        })
+
+        it("isn't kept from the others by Nizmo failing on one, which is saved when it's sent again", async () => {
+            // Its own row refuses to be written, as a fault of Nizmo's would.
+            await db.query(`CREATE FUNCTION fail_555() RETURNS trigger AS $$ BEGIN IF NEW."taxNumberKey" = '555' THEN RAISE EXCEPTION 'made to fail'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql;
+                CREATE TRIGGER fail_555 BEFORE INSERT OR UPDATE ON "TaxServerClient" FOR EACH ROW EXECUTE FUNCTION fail_555()`)
+            const quiet = vi.spyOn(console, "error").mockImplementation(() => {})
+            try {
+                expect((await sendRun({ runId: "r1", clients: [one(NILE), one()], failed: [] })).body.data).toMatchObject({ clients: [{ error: "SERVER_ERROR" }, { matched: true }], ended: false })
+            } finally {
+                quiet.mockRestore()
+                await db.query(`DROP FUNCTION fail_555 CASCADE`)
+            }
+            expect([await claims(), await claims("k2")]).toEqual([["0012"], []])
+            expect(await count(`SELECT count(*) FROM "AuditLog" WHERE action = 'SYSTEM_API_ERROR'`)).toBe(1)
+            expect((await sendRun({ runId: "r1", clients: [one(NILE)], failed: [] })).body.data).toMatchObject({ ended: true })
+            expect(await claims("k2")).toEqual(["0012"])
+        })
+
+        it("begins no client it hasn't time for, and says which were taken", async () => {
+            const server = { id: serverId, companyId: "c1", timeZone: "Africa/Cairo" } as any
+            const { readRunSent } = await import("@/lib/tax-server/received")
+            const run = readRunSent({ runId: "r1", clients: [one(), one(NILE)], failed: [] })!
+            // Begun so long ago: the first still goes, or a run would never get on.
+            expect(await receive.receiveRun(server, run, "http://localhost", Date.now() - receive.CLIENTS_WITHIN_MS)).toMatchObject({ clients: [{ matched: true }], ended: false })
+            expect(await claims("k2")).toEqual([])
+        })
+
+        it("is refused whole for a day that hasn't come: none of it is saved", async () => {
+            const ahead = dayOf(new Date(Date.now() + 2 * DAY))
+            expect(await sendRun({ runId: "r1", clients: [one(), one({ ...NILE, readOn: ahead })], failed: [] })).toMatchObject({ status: 400, body: { code: "TAX_DAY_AHEAD" } })
+            expect(await claims()).toEqual([])
         })
     })
 
@@ -492,7 +555,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             await post("clients", one({ taxNumber: "999", name: "Stranger" }))
             await db.query(`UPDATE "Client" SET "taxNumber" = '555', "taxNumberKey" = '555' WHERE id = 'k2'`)
             const end = await post("runs", { runId: "r1", failed: [{ taxNumber: "555", name: "Nile", error: "NO_ANSWER" }] })
-            expect(end.body.data).toEqual({ unfinished: 1, notMatched: 1 })
+            expect(end.body.data).toEqual({ clients: [], ended: true, unfinished: 1, notMatched: 1 })
             expect((await S.current("c1"))!).toMatchObject({ health: "PROBLEMS", run: { updated: 1, unfinished: 1, notMatched: 1 } })
             // Archived since: no longer counted.
             await db.query(`UPDATE "Client" SET "archivedAt" = now() WHERE id = 'k2'`)
@@ -535,7 +598,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect((await post("runs", { runId: "r2", failed: [second], more: true })).status).toBe(200)
             expect(await ids()).toEqual(was)
             expect((await db.query(`SELECT "lastRunId" FROM "TaxServer"`)).rows).toEqual([{ lastRunId: "r1" }])
-            expect((await post("runs", { runId: "r2", failed: [first] })).body.data).toEqual({ unfinished: 2, notMatched: 0 })
+            expect((await post("runs", { runId: "r2", failed: [first] })).body.data).toEqual({ clients: [], ended: true, unfinished: 2, notMatched: 0 })
             expect(await ids()).toEqual(was)
             expect((await db.query(`SELECT "lastRunId", "lastRunFailed" FROM "TaxServer"`)).rows).toEqual([{ lastRunId: "r2", lastRunFailed: 2 }])
         })

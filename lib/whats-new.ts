@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-27",
+        en: "Nizmo's program on the office's server now reads the tax portal at 8 in the morning, or once the server is on. If another program there uses the portal, each waits until the other is done. What it reads arrives all together at the end, and after a restart or a power cut it goes on from where it stopped.",
+        ar: "أصبح برنامج Nizmo على خادم المكتب يقرأ بوابة الضرائب الساعة ٨ ص، أو عند فتح الخادم. وإن كان برنامج آخر هناك يستخدم البوابة، ينتظر كل منهما انتهاء الآخر. ويصل ما قرأه كله معًا في النهاية، وبعد إعادة التشغيل أو انقطاع الكهرباء يكمل من حيث توقف.",
+    },
+    {
+        on: "2026-12-27",
         en: "Clients can now see what comes from the Tax Authority. Their portal has a new tab with the official letters, alerts and notifications shown to them, and they get a notification for new ones. On a client's page, Show to client and Hide from client decide it for any line. For a copy of a letter, the client contacts the accountant.",
         ar: "يمكن للعملاء الآن متابعة ما يصل من مصلحة الضرائب. في بوابتهم تبويب جديد يعرض الخطابات الرسمية والتنبيهات والإشعارات الظاهرة لهم، ويصلهم إشعار بالجديد منها. وفي صفحة العميل، يحدّد «إظهار للعميل» و«إخفاء عن العميل» ما يظهر من أي سطر. وللحصول على نسخة من خطاب، يتواصل العميل مع المحاسب.",
     },

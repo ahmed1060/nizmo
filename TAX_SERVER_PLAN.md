@@ -31,8 +31,15 @@ site is left out, as it asks for a captcha each time.
 - It runs on the office's server, with the Microsoft Edge already on
   Windows. The clients' logins are added there from an Excel file or one by
   one, kept encrypted on that computer, and never reach Nizmo.
-- It only reads the portal, every day at 7:00. A password the portal
-  refuses isn't tried again until it's changed.
+- It only reads the portal, every day at 8:00, or once the computer is on.
+  A password the portal refuses isn't tried again until it's changed.
+- It asks one question at install: whether another program on that computer
+  uses the portal (§7.79). With yes, as for the office's own tool,
+  SadekSapExtractor, it waits while that one runs, and says when it reads
+  itself, so that one can wait too. With no, it never waits.
+- Each client read is kept on that computer, as closed as the logins, and all
+  are sent to Nizmo together at the end. A run cut off goes on from the
+  client it was on.
 - It's set up as the fingerprint program is (`ATTENDANCE_PLAN.md` §17):
   - the Super Admin's switch, **The company sets up its own tax server**,
     off to start: until it's on, only the Super Admin sets it up;

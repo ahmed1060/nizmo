@@ -2,17 +2,19 @@ import { PROGRAM_BODY_LIMIT } from "../../lib/program-limits"
 import type { Sections } from "./sections"
 
 /**
- * A client in as many requests as it takes: Nizmo takes so much in one, and
- * saves the sections it's sent, leaving the others as they were. Nearly
- * every client is one request.
+ * How much goes in one request. Many clients do; one with more than that by
+ * itself goes in parts, as Nizmo saves the sections it's sent and leaves the
+ * others as they were.
  */
 
 /** The most Nizmo takes of one section (lib/tax-server/received.ts). */
 export const MOST_ITEMS = 2_000
+/** The most clients it takes in one request. */
+export const MOST_CLIENTS = 500
 /** Left for what goes with the sections: the run, the day, and the client's number and name. */
-const ROOM = PROGRAM_BODY_LIMIT - 64 * 1024
+export const ROOM = PROGRAM_BODY_LIMIT - 64 * 1024
 
-const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
+export const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
 
 /** As many of the newest lines as fit in one request: Nizmo keeps the older ones it has. */
 function newest<T extends { date: string | null }>(items: T[]): T[] {
