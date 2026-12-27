@@ -28,8 +28,8 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
         prs: [640],
-        en: "The client portal's invitation and tax update emails, and the invitation's page, use the Arabic name of the company, the client and the sender in Arabic, or the one name there is. No migration, no new permission.",
-        ar: "تستخدم رسالتا الدعوة وتحديث الموقف الضريبي في بوابة العملاء، وصفحة الدعوة، الاسم العربي للشركة والعميل والمُرسل في العربية، أو الاسم الموجود إن كان بلغة واحدة. بلا ترحيل ولا صلاحية جديدة.",
+        en: "The client portal's invitation email, and the page it opens, use the Arabic name of the company, the client and the sender in Arabic, or the one name there is. No migration, no new permission.",
+        ar: "تستخدم رسالة الدعوة في بوابة العملاء، والصفحة التي تفتحها، الاسم العربي للشركة والعميل والمُرسل في العربية، أو الاسم الموجود إن كان بلغة واحدة. بلا ترحيل ولا صلاحية جديدة.",
     },
     {
         on: "2026-12-28",

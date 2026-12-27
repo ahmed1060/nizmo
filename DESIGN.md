@@ -4142,8 +4142,8 @@ These are built once, in the building-blocks PR, and every page uses them
   - Under a rule, on the light ground, in the small note size: sent
     through Nizmo on behalf of the office, and the privacy policy's link.
   - The names are as the company, the client and the person are named in
-    Nizmo, in the email's language or in the one they have, each kept whole
-    in either language (§3.2).
+    Nizmo, each kept whole in either language (§3.2). The invitation's
+    are in the email's language, or in the one they have.
   - An email can't load the app's styles or follow a theme, so its
     colours are written into it: the default brand colour's shades (§2.1)
     for the button, the initial's square and the links, and the light
@@ -5463,6 +5463,6 @@ changed:
 - **2026-12-27:** In the check-in app, a PDF opens on the phone and a download asks where to save it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2026-12-27:** Smaller stored files on System health also says why PDFs stay as they are (`LATER_CHANGES_PLAN.md` §7.77): a second button beside the trial's, and a line for each reason with its files and their size, the largest first.
 - **2026-12-28:** My work this week's links on Home open on what the section shows (§5.4, §5.5, `LATER_CHANGES_PLAN.md` §7.74): Due in the next 7 days in the status filter of Tasks and Obligations, shown to someone who sees only their own while it's on.
-- **2026-12-28:** The invitation's email and the update email name the office, the client and the sender in the email's language, and the page the invitation opens does in the page's (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8n).
+- **2026-12-28:** The invitation's email names the office, the client and the sender in the email's language, and the page it opens does in the page's (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8n).
 - **2026-12-28:** The account button and its menu name whoever is signed in in the page's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8o).
 - **2026-12-28:** A notification names a person in the reader's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8p).
