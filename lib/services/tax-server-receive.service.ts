@@ -138,7 +138,7 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
         const was = await noted(tx, companyId, sent, sent.runId, problems, codes, inUse ? client : null, now, { unsent, claimTold: inUse ? told : undefined })
         if (inUse) {
             const runTold = await TaxServerAlerts.fromRun(tx, { id: client.id, name: client.name, companyId }, sent.runId, { news, badClaim: badClaim && told !== was.claimTold ? badClaim : null }, was.runTold)
-            if (runTold) await tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey: sent.key } }, data: { runTold } })
+            if (runTold) await keepTold(tx, companyId, sent.key, runTold)
         }
         return { result: { matched: !!client, sections }, email }
     }, LIMITS)
@@ -147,6 +147,10 @@ export async function receiveClient(server: Server, sent: ClientSent, now: Date,
     if (email?.plan.state === "send") await sendTaxUpdateEmails(email.plan, NOBODY, email.clientId, origin, sendBy)
     return result
 }
+
+/** What a run has told of a client, for its next request to add to. */
+const keepTold = (tx: Tx, companyId: string, taxNumberKey: string, runTold: Prisma.InputJsonValue) =>
+    tx.taxServerClient.update({ where: { companyId_taxNumberKey: { companyId, taxNumberKey } }, data: { runTold } })
 
 /** The client's claims, all of them, as an upload saves them. Null where what's there is newer. */
 async function saveClaims(tx: Tx, server: Server, client: { id: string; name: string }, sent: ClientSent, claims: Parameters<typeof replaceClaims>[2], now: Date, today: string): Promise<{ email: TaxEmailPlan | null } | null> {
