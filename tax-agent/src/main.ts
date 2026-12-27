@@ -181,8 +181,9 @@ async function clients([what, ...args]: string[], vault: Vault, deps: Deps): Pro
         let username = ""
         try { username = vault.get(taxNumber)?.username ?? "" } catch { /* replaced now */ }
         username = (await deps.ask(username ? `Username (Enter keeps ${username}): ` : "Username: ")).trim() || username
-        const password = username ? (await deps.secret("Password: ")).trim() : ""
-        if (!username || !password) { deps.out("Nothing was saved: type both the username and the password."); return 2 }
+        // Kept exactly as it's typed: a space at either end is part of it.
+        const password = username ? await deps.secret("Password: ") : ""
+        if (!username || !password.trim()) { deps.out("Nothing was saved: type both the username and the password."); return 2 }
         const done = vault.set([{ taxNumber, username, password }])
         deps.out(done.same ? `${taxNumber} already has this username and password.` : `${taxNumber} was saved. Try it: nizmo-tax-agent.exe probe ${taxNumber}`)
         return 0

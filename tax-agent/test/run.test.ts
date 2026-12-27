@@ -2,14 +2,18 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { PROGRAM_BODY_LIMIT } from "@/lib/program-api"
+import { SENT_MAX } from "@/lib/tax-server/received"
 import { NizmoApi, serverOf } from "../src/api"
+import { MOST_BYTES, MOST_ITEMS } from "../src/parts"
 import { PortalProblem, type ClientRead } from "../src/portal"
 import { newProgress, runOnce, type Reader } from "../src/run"
 import { daily, isDue, localDay, runDay } from "../src/schedule"
-import type { PortalError } from "../src/sections"
+import { claimOf, type PortalError } from "../src/sections"
 import { loadState, saveState } from "../src/state"
 import { Vault, type Login } from "../src/vault"
 import { fakeNizmo } from "./fake-nizmo"
+import { claim } from "./fake-portal"
 import { standInProtector } from "./stand-ins"
 
 /** A run, and when there is one (TAX_SERVER_BUILD_PLAN.md, Task 9). Made-up clients. */
@@ -112,6 +116,52 @@ describe("a run", () => {
         expect(await run()).toBe("done")
         expect(nizmo.sent).toHaveLength(2)
         expect(nizmo.runs[0].failed).toMatchObject([{ taxNumber: "101", error: "NO_ANSWER" }])
+    })
+
+    describe("a client with more than Nizmo takes in one request", () => {
+        const long = "نص ".repeat(1_300)
+        const alerts = (count: number) => ({ ok: true as const, items: Array.from({ length: count }, (_, n) => ({ number: String(n), type: "تنبيه", importance: null, text: long, date: `2026-${String(1 + n % 12).padStart(2, "0")}-01` })) })
+        const claims = (count: number) => ({ ok: true as const, items: Array.from({ length: count }, (_, n) => claimOf(claim({ claim_number: String(n + 1) })).claim) })
+        const only = () => { for (const taxNumber of ["102", "103"]) vault.remove(taxNumber) }
+
+        it("goes in several, each section whole, and is one client sent", async () => {
+            only()
+            portal = { "101": [{ claims: claims(3), alerts: alerts(250), bell: { ok: true, items: alerts(150).items.map(({ type: title, ...item }) => ({ ...item, title })) } }] }
+            expect(await run()).toBe("done")
+            expect(nizmo.sent.length).toBeGreaterThan(1)
+            expect(new Set(nizmo.sent.map(client => client.runId)).size).toBe(1)
+            const sections = nizmo.sent.flatMap(client => Object.entries(client.sections))
+            expect(sections.map(([name, section]) => [name, section.ok && section.items.length])).toEqual([["CLAIMS", 3], ["LETTERS", 0], ["ALERTS", 250], ["BELL", 150]])
+            expect(said.lines.at(-1)).toBe("Run: 1 sent, 0 not finished")
+        })
+
+        it("a list too long by itself keeps its newest lines, and the rest are still sent", async () => {
+            only()
+            portal = { "101": [{ claims: claims(3), alerts: alerts(600) }] }
+            expect(await run()).toBe("done")
+            const got = nizmo.sent.flatMap(client => client.sections.ALERTS ?? []).flatMap(section => section.ok ? section.items as { date: string }[] : [])
+            expect(got.length).toBeGreaterThan(100)
+            expect(got.length).toBeLessThan(600)
+            expect(got[0].date).toBe("2026-12-01")
+            expect(got.map(item => item.date)).toEqual(got.map(item => item.date).sort().reverse())
+            expect(nizmo.sent.some(client => client.sections.CLAIMS?.ok)).toBe(true)
+            expect(nizmo.runs[0].failed).toEqual([])
+            expect(said.lines.join()).toMatch(/101: only the newest \d+ of 600 alerts/)
+        })
+
+        it("claims are never sent in part: too many of them are named, and the rest are sent", async () => {
+            only()
+            portal = { "101": [{ claims: claims(2_001), letters: { ok: true, items: [{ number: "1", title: "إخطار", date: null, fileReady: true }] } }] }
+            expect(await run()).toBe("done")
+            expect(nizmo.sent).toMatchObject([{ sections: { CLAIMS: { ok: false, error: "NO_ANSWER" }, LETTERS: { ok: true, items: [{}] } } }])
+            expect(said.lines.at(-1)).toBe("Run: 0 sent, 1 not finished")
+            expect(said.lines.join()).toContain("2001 claims")
+        })
+
+        it("by the same limits as Nizmo's own", () => {
+            expect(MOST_BYTES).toBe(PROGRAM_BODY_LIMIT)
+            expect(MOST_ITEMS).toBe(SENT_MAX)
+        })
     })
 
     it("with no clients tells Nizmo nothing", async () => {

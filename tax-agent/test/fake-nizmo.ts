@@ -1,5 +1,6 @@
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
+import { PROGRAM_BODY_LIMIT } from "@/lib/program-api"
 import { readClaims, readClientSent, readNotices, readRunSent, type ClientSent, type RunSent } from "@/lib/tax-server/received"
 
 /** A stand-in for Nizmo, which reads what it's sent with Nizmo's own code (lib/tax-server/received.ts). */
@@ -17,6 +18,7 @@ export async function fakeNizmo() {
         const instead = state.answers.shift()
         if (instead?.status === 0) return req.socket.destroy()
         if (instead && instead.status !== 200) return refuse(instead.status, instead.code ?? "X")
+        if (Buffer.byteLength(body) > PROGRAM_BODY_LIMIT) return refuse(413, "BODY_TOO_LARGE")
         const json = JSON.parse(body)
         if (req.url === "/api/tax-server/enrol") {
             if (json.code !== state.code) return refuse(400, "ENROLMENT_CODE_INVALID")
@@ -26,13 +28,13 @@ export async function fakeNizmo() {
         if (req.headers.authorization !== `Bearer ${state.token}`) return refuse(401, "UNAUTHENTICATED")
         if (req.url === "/api/tax-server/clients") {
             const read = readClientSent(json)
-            if ("problem" in read) return refuse(400, "INVALID_BODY")
+            if ("problem" in read) return refuse(400, read.problem === "too_many" ? "TOO_MANY_ITEMS" : "INVALID_BODY")
             sent.push(read)
             const { CLAIMS, LETTERS, ALERTS, BELL } = read.sections
             const what = (ok: boolean) => (ok ? "saved" : "refused")
             return answer(200, { success: true, data: { matched: true, sections: {
-                claims: CLAIMS?.ok ? what("claims" in readClaims(CLAIMS.items)) : "kept",
-                ...Object.fromEntries(([["LETTERS", LETTERS], ["ALERTS", ALERTS], ["BELL", BELL]] as const).map(([kind, section]) => [kind.toLowerCase(), section?.ok ? what("notices" in readNotices(kind, section.items)) : "kept"])),
+                ...(CLAIMS && { claims: CLAIMS.ok ? what("claims" in readClaims(CLAIMS.items)) : "kept" }),
+                ...Object.fromEntries(([["LETTERS", LETTERS], ["ALERTS", ALERTS], ["BELL", BELL]] as const).filter(([, section]) => section).map(([kind, section]) => [kind.toLowerCase(), section?.ok ? what("notices" in readNotices(kind, section.items)) : "kept"])),
             } } })
         }
         const run = readRunSent(json)
