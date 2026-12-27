@@ -767,10 +767,21 @@ other filled in when one is typed, if that's possible.
        the page shows the one in its language (`nameIn`), or the one
        there is. What it writes down, in an email, a run kept or the
        audit log, is as before.
-   - **Then, by area,** one PR or more each: the client's area, and last,
-     names written from then on: notifications and messages, who last
-     changed a status, a cost's or a location's author, and one's own
-     name in the account menu.
+   - **8n. What a client's people are sent (Done, #640):** the client's
+     area's own pages name the company, the client and the accountant in the
+     page's language already (the client portal's round 2, #584). What was
+     left around it:
+     - the invitation's email and the update email: the office, the client
+       and whoever sent it in the email's language, the office's name it's
+       from and the name a reply goes to too;
+     - the page the invitation opens: the office and the client;
+     - Add person on a client's page: the client.
+     One of a client's people is kept by one name, as it was typed, so
+     theirs is the same in both languages.
+   - **Then, by area,** one PR or more each, in this order: one's own name
+     in the account menu; names in notifications written from then on; who
+     last changed a status; a cost's, a location's and the rest's author; and
+     the staff screens found left when these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8073,3 +8084,9 @@ No migration.
   hook had it: every other one that uses `t` already lists it, but the map
   picker (`components/PointPicker.tsx`), drawn again each time it's opened (#639).
   No migration.
+- **2026-12-28:** Names, the last steps started on the owner's word (§3.1),
+  as PRs stacked in merge order, none merged before they approve. Taking stock
+  of today's code first: the client's area's pages were done with the client
+  portal's round 2. Step 8n (#640): the invitation's and the update email, the
+  page the invitation opens, and Add person name the office, the client and
+  the sender in the reader's language. No migration.

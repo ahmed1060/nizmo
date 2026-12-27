@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [640],
+        en: "The client portal's invitation and tax update emails, and the invitation's page, use the Arabic name of the company, the client and the sender in Arabic, or the one name there is. No migration, no new permission.",
+        ar: "تستخدم رسالتا الدعوة وتحديث الموقف الضريبي في بوابة العملاء، وصفحة الدعوة، الاسم العربي للشركة والعميل والمُرسل في العربية، أو الاسم الموجود إن كان بلغة واحدة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [639],
         en: "The side menu's module names follow the account's language from the first page after signing in. They were worked out before that language's words had loaded, and not again until a reload. No migration, no new permission.",
         ar: "تتبع أسماء الأقسام في القائمة الجانبية لغة الحساب من أول صفحة بعد تسجيل الدخول. كانت تُحدَّد قبل تحميل كلمات تلك اللغة، ولا تتغير حتى إعادة تحميل الصفحة. بلا ترحيل ولا صلاحية جديدة.",

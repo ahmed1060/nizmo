@@ -9,6 +9,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { apiErrorText } from '@/lib/api-error-text'
 import { reportClientError } from '@/lib/client-error-report'
 import type { InvitationView } from '@/lib/client-invitation'
+import { nameIn } from '@/lib/names'
 import { newPasswordErrors, PASSWORD_MAX, type NewPasswordField } from '@/lib/new-password-form'
 import { passwordRulesMistake, refusedPasswordRules, type PasswordRuleOrCurrent } from '@/lib/password-rules'
 import type { TranslationKey } from '@/lib/translations'
@@ -71,7 +72,7 @@ async function send(path: '/api/invitation' | '/api/invitation/password', body: 
 }
 
 export default function InvitationPage() {
-    const { t, setLanguage, isChangingLocale } = useLanguage()
+    const { t, locale, setLanguage, isChangingLocale } = useLanguage()
     const token = useRef('')
     const opened = useRef(false)
     /** Which reading of a link is the page's now: another link opened in its place makes the one before old. */
@@ -227,7 +228,7 @@ export default function InvitationPage() {
 
     const { view } = stage
     return (
-        <SignInScreen title={t('invitation_title')} subtitle={named(t('invitation_from'), { office: view.office, client: view.client })}>
+        <SignInScreen title={t('invitation_title')} subtitle={named(t('invitation_from'), { office: nameIn(locale, { en: view.office, ar: view.officeAr }), client: nameIn(locale, { en: view.client, ar: view.clientAr }) })}>
             <form ref={form} className="ui-form ui-signin-form" noValidate onSubmit={submit}>
                 <Field label={t('email')}>{p => (
                     // Theirs alone, and what they'll sign in with: shown, never changed here.

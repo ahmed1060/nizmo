@@ -282,7 +282,7 @@ describe.skipIf(!ADMIN_URL)("client accounts, in Postgres", () => {
             const active = await accounts.addClientPerson(admin, person("delta", "Bassem Delta", "bassem@delta.co"), new Date("2026-11-12T09:00:00Z"))
             await db.query(`UPDATE "ClientAccount" SET password = 'hash', "activatedAt" = '2026-11-13T10:00:00Z', "lastSignInAt" = '2026-11-18T16:30:00Z', "inviteTokenHash" = NULL, "inviteExpiresAt" = NULL WHERE id = $1`, [active.id])
             expect(await accounts.clientPeople(admin, "delta")).toEqual({
-                client: { id: "delta", name: "Delta Foods", archived: false },
+                client: { id: "delta", name: "Delta Foods", nameAr: null, archived: false },
                 max: 20,
                 people: [
                     { id: expect.any(String), name: "Dalia Delta", email: "dalia@delta.co", state: "invited", invitedAt: "2026-11-10T09:00:00.000Z", lastSignInAt: null, language: "ar" },
@@ -299,7 +299,7 @@ describe.skipIf(!ADMIN_URL)("client accounts, in Postgres", () => {
         it("are an archived client's too, said to be archived, and nobody for a client with none", async () => {
             expect(await accounts.clientPeople(admin, "old")).toMatchObject({ client: { id: "old", archived: true }, people: [{ id: "old-1", state: "invited" }] })
             await db.query(`INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locationName", "updatedAt") VALUES ('empty', 'c1', 'Empty', 'E', '0109', 'Giza', now())`)
-            expect(await accounts.clientPeople(admin, "empty")).toEqual({ client: { id: "empty", name: "Empty", archived: false }, max: 20, people: [] })
+            expect(await accounts.clientPeople(admin, "empty")).toEqual({ client: { id: "empty", name: "Empty", nameAr: null, archived: false }, max: 20, people: [] })
         })
 
         it("are the Super Admin's to see for any company, and nobody else's outside their own", async () => {

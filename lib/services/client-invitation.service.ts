@@ -14,10 +14,10 @@ import { invitationHash, portalOpen, sentInvitation, sentPassword, type Invitati
 /** What a link is read with: the account, its client and the client's company, as far as the portal needs. */
 const LINKED = {
     id: true, name: true, email: true, inviteExpiresAt: true, language: true,
-    client: { select: { id: true, name: true, archivedAt: true } },
+    client: { select: { id: true, name: true, nameAr: true, archivedAt: true } },
     company: {
         select: {
-            name: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
+            name: true, nameAr: true, createdAt: true, trialPreset: true, trialExtensionDays: true, isBanned: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasClientPortal: true } },
             // The furthest-reaching confirmed period, as sign-in reads it (lib/auth.ts).
             payments: { where: { status: "PAID" }, orderBy: { endDate: "desc" }, take: 1, select: { endDate: true, graceExtensionHours: true } },
@@ -44,7 +44,10 @@ export async function readInvitation(body: unknown, now: Date = new Date()): Pro
     const sent = sentInvitation(body)
     if ("problem" in sent) throw new Error("INVITATION_TOKEN_REQUIRED")
     const account = await linkedAccount(invitationHash(sent.token)!, now)
-    return { office: account.company.name, client: account.client.name, email: account.email, expiresAt: account.inviteExpiresAt!.toISOString(), language: account.language === "en" ? "en" : "ar" }
+    return {
+        office: account.company.name, officeAr: account.company.nameAr, client: account.client.name, clientAr: account.client.nameAr,
+        email: account.email, expiresAt: account.inviteExpiresAt!.toISOString(), language: account.language === "en" ? "en" : "ar",
+    }
 }
 
 const PASSWORD_REFUSALS = { token: "INVITATION_TOKEN_REQUIRED", long: "INVITATION_PASSWORD_LONG", mismatch: "INVITATION_PASSWORD_MISMATCH" } as const
