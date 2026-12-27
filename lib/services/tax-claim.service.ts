@@ -72,7 +72,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
     // Its last day to pay has passed. Every claim kept has something left to pay (§3.2).
     const late = { ...its, dueDate: { lt: new Date(`${today}T00:00:00Z`) } }
 
-    const [position, rows, sums, lateCount, accountant] = await Promise.all([
+    const [position, rows, sums, lateCount, accountant, notices] = await Promise.all([
         prisma.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, uploadedAt: true, uploadedByName: true, fromServer: true } }),
         prisma.taxClaim.findMany({
             where: its,
@@ -85,6 +85,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
         prisma.taxClaim.count({ where: late }),
         // Its responsible accountant, at the section's foot (§7, PR 343).
         accountantOf(client.id),
+        prisma.taxNotice.findFirst({ where: its, select: { id: true } }),
     ])
     const total = sums._count
     const sum = (amount: unknown) => cents(Number(amount ?? 0))
@@ -94,6 +95,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
         today,
         source: client.company.taxClaimsSource,
         passwordRefusedAt: refused?.passwordRefusedAt?.toISOString() ?? null,
+        fromAuthority: !!notices || (!client.archivedAt && client.company.taxClaimsSource === "OFFICE_SERVER"),
         position: position && {
             asOf: dayOf(position.asOf), uploadedOn: calendarDateStr(position.uploadedAt, timeZone), uploadedBy: position.uploadedByName,
             sentAt: position.fromServer ? position.uploadedAt.toISOString() : null,

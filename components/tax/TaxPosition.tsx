@@ -12,6 +12,7 @@ import { useWhen } from '@/lib/useWhen'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useAddressPage } from '@/components/filters/useAddressState'
 import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type TaxPosition as Position } from '@/lib/tax-claims'
+import TaxNotices from './TaxNotices'
 import TaxExportLink from './TaxExportLink'
 import TaxUpload from './TaxUpload'
 import ResponsibleAccountant from './ResponsibleAccountant'
@@ -80,6 +81,8 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     }
 
     const { position, totals, claims, total } = body
+    // Its letters, alerts and notifications, in a section of their own under this one.
+    const notices = body.fromAuthority && <TaxNotices clientId={clientId} />
     const fromServer = body.source === 'OFFICE_SERVER'
     // Saved, the section reads itself again. No file where the office's server sends the claims.
     const upload = manages && !body.client.archived && !fromServer ? <TaxUpload clientId={clientId} onSaved={() => { void mutate() }} /> : undefined
@@ -94,11 +97,14 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     )
     if (!position) {
         return (
-            <Section title={t('tax_position')} action={upload}>
-                {refused}
-                <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t(fromServer && !body.client.archived ? 'tax_position_none_server' : 'tax_position_none_detail')}{how}</>} /></div>
-                <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
-            </Section>
+            <>
+                <Section title={t('tax_position')} action={upload}>
+                    {refused}
+                    <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t(fromServer && !body.client.archived ? 'tax_position_none_server' : 'tax_position_none_detail')}{how}</>} /></div>
+                    <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
+                </Section>
+                {notices}
+            </>
         )
     }
 
@@ -148,41 +154,44 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
     )
 
     return (
-        <Section title={t('tax_position')} action={actions}>
-            <p className="ui-hint">{before}{position.uploadedBy && <bdi>{position.uploadedBy}</bdi>}{after}{old}{how}</p>
-            {refused}
-            <TotalTiles items={[
-                { label: t('tax_owed'), value: money(totals.remaining) },
-                { label: t('tax_open_claims'), value: count(totals.open) },
-                { label: t('tax_late_claims'), value: count(totals.late) },
-                { label: t('tax_paid'), value: money(totals.paid) },
-            ]} />
-            <DataList
-                caption={t('tax_claims_caption')}
-                columns={columns}
-                rows={claims}
-                rowKey={c => c.id}
-                card={c => (
-                    <ListCard
-                        title={<bdi>{c.item}</bdi>}
-                        status={claimBadges(c).length > 0 ? <>{badges(c)}</> : undefined}
-                        details={[
-                            { icon: ReceiptIcon, text: number(c) },
-                            ...(c.periodStart || c.periodEnd ? [{ icon: CalendarBlankIcon, text: period(c) }] : []),
-                            {
-                                icon: CalendarCheckIcon,
-                                text: c.daysLate > 0
-                                    ? t('tax_due_on_late').replace('{date}', day(c.dueDate)).replace('{days}', late(c))
-                                    : t('tax_due_on').replace('{date}', day(c.dueDate)),
-                            },
-                            { icon: CoinsIcon, text: <span className="ui-num">{money(c.originalAmount)} − {money(c.paidAmount)} = <strong>{money(c.remainingAmount)}</strong></span> },
-                        ]}
-                    />
-                )}
-                footer={<Pager page={pageInRange(page, pageCount)} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, total, 'claims')} />}
-                empty={<EmptyState icon={ReceiptIcon} title={t('tax_no_open_claims')} detail={t('tax_no_open_claims_detail').replace('{date}', day(position.asOf))} />}
-            />
-            <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
-        </Section>
+        <>
+            <Section title={t('tax_position')} action={actions}>
+                <p className="ui-hint">{before}{position.uploadedBy && <bdi>{position.uploadedBy}</bdi>}{after}{old}{how}</p>
+                {refused}
+                <TotalTiles items={[
+                    { label: t('tax_owed'), value: money(totals.remaining) },
+                    { label: t('tax_open_claims'), value: count(totals.open) },
+                    { label: t('tax_late_claims'), value: count(totals.late) },
+                    { label: t('tax_paid'), value: money(totals.paid) },
+                ]} />
+                <DataList
+                    caption={t('tax_claims_caption')}
+                    columns={columns}
+                    rows={claims}
+                    rowKey={c => c.id}
+                    card={c => (
+                        <ListCard
+                            title={<bdi>{c.item}</bdi>}
+                            status={claimBadges(c).length > 0 ? <>{badges(c)}</> : undefined}
+                            details={[
+                                { icon: ReceiptIcon, text: number(c) },
+                                ...(c.periodStart || c.periodEnd ? [{ icon: CalendarBlankIcon, text: period(c) }] : []),
+                                {
+                                    icon: CalendarCheckIcon,
+                                    text: c.daysLate > 0
+                                        ? t('tax_due_on_late').replace('{date}', day(c.dueDate)).replace('{days}', late(c))
+                                        : t('tax_due_on').replace('{date}', day(c.dueDate)),
+                                },
+                                { icon: CoinsIcon, text: <span className="ui-num">{money(c.originalAmount)} − {money(c.paidAmount)} = <strong>{money(c.remainingAmount)}</strong></span> },
+                            ]}
+                        />
+                    )}
+                    footer={<Pager page={pageInRange(page, pageCount)} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, total, 'claims')} />}
+                    empty={<EmptyState icon={ReceiptIcon} title={t('tax_no_open_claims')} detail={t('tax_no_open_claims_detail').replace('{date}', day(position.asOf))} />}
+                />
+                <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
+            </Section>
+            {notices}
+        </>
     )
 }

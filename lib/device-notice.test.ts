@@ -95,6 +95,13 @@ describe("what a lock screen says", () => {
         expect(deviceText(["notice_expense_sent"], tEn, "en", params)).not.toMatch(/22|Hope/)
     })
 
+    it("says a run brought something, or a claim it couldn't read, and names neither the client nor the claim", () => {
+        for (const key of ["notice_tax_from_run", "notice_tax_from_run_claim"]) {
+            expect(deviceText([key], tEn, "en", { client: "Delta", what: "2 new letters" }), key).toBe("There's something new from the Tax Authority for a client.")
+        }
+        expect(deviceText(["notice_tax_claim_unread"], tEn, "en", { client: "Delta" })).toBe("One of a client's tax claims couldn't be read.")
+    })
+
     it("tells a tax server gone silent from a fingerprint terminal, to the company's own and to a Super Admin", () => {
         for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
             expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")

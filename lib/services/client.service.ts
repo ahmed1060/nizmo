@@ -122,6 +122,7 @@ export class ClientService {
             ...taxNumberData(fields.taxNumber),
         }
         const { TaxServerAlerts } = await import("./tax-server-alerts")
+        const { forgetNotices } = await import("./tax-notice.service")
         const { AuditLogService } = await import("./audit-log.service")
         const updated = await savingTaxNumber(() => prisma.$transaction(async tx => {
             // Held and read again, so what it was before is this change's, not one's saved meanwhile.
@@ -131,7 +132,11 @@ export class ClientService {
             await refuseTakenTaxNumber(tx, client.companyId, fields.taxNumber, id)
             await tx.client.update({ where: { id }, data: details })
             // Another number is another account on the tax portal: a password it refused was the old one's.
-            if (details.taxNumberKey !== undefined && details.taxNumberKey !== was.taxNumberKey) await TaxServerAlerts.passwordOver(tx, [id])
+            // Its letters and alerts were too.
+            if (details.taxNumberKey !== undefined && details.taxNumberKey !== was.taxNumberKey) {
+                await TaxServerAlerts.passwordOver(tx, [id])
+                await forgetNotices(tx, id)
+            }
             // Its HQ's details, and its own location fields with them: a
             // change to the HQ it has needs locations.edit (PR 377).
             if (hq) await LocationService.saveHq(tx, client, hq, session)
@@ -197,7 +202,7 @@ export class ClientService {
             // file uploaded for it, with claims open or none
             // (CLIENT_PORTAL_PLAN.md §3.6).
             const claims = await tx.taxClaim.count({ where: { clientId: id } })
-            const hasTax = claims > 0 || (await tx.clientTaxPosition.count({ where: { clientId: id } })) > 0
+            const hasTax = claims > 0 || (await tx.clientTaxPosition.count({ where: { clientId: id } })) > 0 || (await tx.taxNotice.count({ where: { clientId: id } })) > 0
             // Its people who can sign in, whose accounts would go with it in
             // one step: archived instead, as for a tax position (§3.6, the
             // owner 2026-11-19, PR 329). Counted with the client held, so one

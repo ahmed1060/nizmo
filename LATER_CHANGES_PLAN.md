@@ -6232,6 +6232,18 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   encrypted on that server and never reach Nizmo; one the portal refuses isn't
   tried again until it's changed. Its setup steps open from the round "i"
   beside Tax server. No migration.
+- **PR 4, letters, alerts and bell notifications, for staff (#626):** a client's
+  page has From the Tax Authority under its Tax position, one list of the three with
+  a filter, where Office server is chosen or something already came. Each line
+  is known again by its number, stays when the portal drops it, and never has
+  its file. One notification a client a run says how many are new, or which
+  claim couldn't be read, to its responsible accountant or else to whoever may
+  update tax positions; a client's first list of each kind is quiet. When a
+  client's tax number changes, the old number's lines go with it, as they're
+  another taxpayer's. Clients see none of it yet: showing and hiding come with
+  the portal's tab, in PR 5.
+- Its migration, `20270418000000_tax_notices`, only adds, and waits for the
+  owner's own yes.
 
 ## Not here
 
@@ -7911,6 +7923,10 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   Windows makes with it: Edge opens there with its sandbox on, and it has none
   of an administrator's rights. `data` and `logs` are open only to
   administrators, Windows itself and that account.
+- **2026-12-25:** §7.79's PR 4 built on #625: the Tax Authority's letters,
+  alerts and bell notifications on a client's page, for staff, with one
+  notification a client a run. Its migration only adds, and waits for the
+  owner's own yes. Clients see nothing of it until PR 5.
 - **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
   #615 is merged, for Codex to review. It was §7.75 until main took that number.
 - **2026-12-27:** §7.79's PR 2 (#624) brought up to date with main. Two things
@@ -7951,3 +7967,10 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-27:** §7.79, PR 3, the owner's choice after Codex's finding: spaces
   at the start and end of a tax password are left out, from the Excel file and
   as it's typed, as they come from a copy and paste. Spaces inside it stay.
+- **2026-12-27:** §7.79's PR 4 (#626) brought up to date with main. Its three
+  notifications say what they are on a phone's lock screen, with no client's
+  name and no claim's number.
+- **2026-12-27:** Codex's finding on §7.79's PR 4 (#626): a client too big for
+  one request told its accountant once for each. What a run has told is now kept
+  with the client (one empty column), and a later request adds to the same
+  notification.

@@ -76,6 +76,9 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     // From the office's tax server (TAX_SERVER_PLAN.md): theirs to put right for a client.
     notice_tax_password_refused: work("push_tax_password_refused"),
     notice_tax_not_matched: work("push_tax_not_matched"),
+    notice_tax_from_run: work("push_tax_from_run"),
+    notice_tax_from_run_claim: work("push_tax_from_run"),
+    notice_tax_claim_unread: work("push_tax_claim_unread"),
 
     // Waiting for their decision.
     notice_task_submitted: decide("push_task_handed_in"),
@@ -245,6 +248,10 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_mission_days: PART,
     notice_report_waiting: PART,
     notice_report_late: PART,
+    notice_tax_two: PART,
+    notice_tax_three: PART,
+    notice_tax_claim: PART,
+    notice_tax_claim_no_number: PART,
 }
 
 /** What a device gets of a notice, or null for one that stays in the bell: an older one, kept as text alone, does. */
