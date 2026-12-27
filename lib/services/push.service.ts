@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeParam } from "@/lib/notice"
+import { renderNotice, noticeDate, noticeNumber, noticeTime, type NoticeKey, type NoticeParam } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
@@ -28,9 +28,12 @@ export const PUSHED_TYPES = ["ATTENDANCE_CHECK_IN", "ATTENDANCE_DAY", "ATTENDANC
 /**
  * Notices of those types that are about someone else: "a new phone is waiting
  * for your approval" goes to whoever decides phones, and is no news about
- * their own attendance (review on #25).
+ * their own attendance (review on #25). So are permission hours, a mission or
+ * a missing punch waiting for a decision.
  */
-export const NOT_PUSHED_KEYS = ["notice_att_phone_requested"] as const
+export const NOT_PUSHED_KEYS = [
+    "notice_att_phone_requested", "notice_att_permission_requested", "notice_att_mission_requested", "notice_att_missing_reported",
+] as const satisfies readonly NoticeKey[]
 
 /** Whether a notice is the check-in app's to push: about the person's own attendance. */
 export const isForTheApp = (n: { type: string; messageKey: string | null }): boolean =>

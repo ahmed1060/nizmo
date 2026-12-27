@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [633],
+        en: "Permission hours, missions and missing punches now tell whoever may decide them: holders of attendance.approve_permissions, attendance.approve_missions or attendance.correct for the company, and the person's team leader holding it for the team. On a device each is one of the decisions waiting, and names nobody. The check-in app doesn't push them. Ones already waiting aren't told again. No migration, and no new permission.",
+        ar: "أصبحت طلبات الإذن والمأموريات والبصمات الناقصة تنبّه من يحق له البت فيها: من لديه attendance.approve_permissions أو attendance.approve_missions أو attendance.correct على مستوى الشركة، وقائد فريق الموظف إذا كانت لديه على مستوى الفريق. وتظهر على الأجهزة ضمن ما ينتظر القرار دون ذكر أسماء، ولا يرسلها تطبيق الحضور. ولا يُرسل تنبيه عن الطلبات المنتظرة من قبل. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [632],
         en: "A notification on a device now has the person's company's name as its title, in their language, with the news whole below it, the company report's two numbers included. A Super Admin's has Nizmo's name. With the news as the title, an iPhone cut it short, and the texts shortened for that are back as they were. Clients' stay under the company's name. No migration, and no new permission.",
         ar: "أصبح عنوان التنبيه على الأجهزة اسم شركة الشخص بلغته، والخبر كامل أسفله، ومعه رقما تقرير الشركة. أما المسؤول العام فالعنوان لديه Nizmo. فعندما كان الخبر هو العنوان، كان iPhone يعرض جزءًا منه فقط. وعادت النصوص التي اختُصرت لذلك كما كانت. وتظل تنبيهات العملاء باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
