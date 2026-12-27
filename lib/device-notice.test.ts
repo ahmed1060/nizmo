@@ -99,6 +99,7 @@ describe("what a lock screen says", () => {
         for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
             expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")
         }
+        expect(deviceText(["notice_tax_password_in_company"], tEn, "en")).toBe("The tax portal refused a client's password.")
         expect(deviceText(["notice_att_in_company"], tEn, "en")).toBe("Attendance scans from a terminal aren't arriving.")
     })
 

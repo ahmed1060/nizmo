@@ -31,6 +31,18 @@ const AT_WORK = { status: { in: ["ACTIVE", "OFFLINE"] } } satisfies Prisma.UserW
 const holders = async (tx: Tx, companyId: string, permission: "tax.manage" | "tax.manage_server") =>
     (await tx.user.findMany({ where: { companyId, ...AT_WORK, ...holdersOf(permission) }, select: { id: true } })).map(person => person.id)
 
+/**
+ * Whoever sets the company's server up: its own people, where the Super Admin
+ * lets it and somebody holds the permission; otherwise the Super Admin.
+ */
+async function setters(tx: Tx, companyId: string, byCompany: boolean): Promise<{ own: string[] } | { platform: Recipients }> {
+    const own = byCompany ? await holders(tx, companyId, "tax.manage_server") : []
+    if (own.length) return { own }
+    const admins = await tx.superAdmin.findMany({ select: { id: true } })
+    const users = await tx.user.findMany({ where: { role: "SUPER_ADMIN", status: "ACTIVE" }, select: { id: true } })
+    return { platform: { userIds: users.map(u => u.id), superAdminIds: admins.map(a => a.id) } }
+}
+
 /** Raises it for whoever hasn't it already. Whatever it's about is held by the caller, so two at once raise it once. */
 async function raise(tx: Tx, type: string, relatedId: string, text: NoticeText, to: Recipients) {
     const told = await tx.notification.findMany({ where: { type, relatedId, read: false }, select: { userId: true, superAdminId: true } })
@@ -53,16 +65,19 @@ export class TaxServerAlerts {
 
     /**
      * To the client's responsible accountant, or whoever may update tax
-     * positions where it has none at work; and to whoever may set the server
-     * up, who can reach it.
+     * positions where it has none at work; and to whoever sets the server up,
+     * who can reach it.
      */
     static async passwordRefused(tx: Tx, client: { id: string; name: string; companyId: string }) {
-        const { responsibleAccountant: accountant } = await tx.client.findUniqueOrThrow({
-            where: { id: client.id }, select: { responsibleAccountant: { select: { id: true, status: true } } },
+        const { responsibleAccountant: accountant, company } = await tx.client.findUniqueOrThrow({
+            where: { id: client.id }, select: { responsibleAccountant: { select: { id: true, status: true } }, company: { select: { name: true, taxServerSetupByCompany: true } } },
         })
         const picked = accountant && !(ENDED_STATUSES as readonly string[]).includes(accountant.status) ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
-        const userIds = [...picked, ...await holders(tx, client.companyId, "tax.manage_server")]
-        await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), { key: "notice_tax_password_refused", params: { client: client.name } }, { userIds })
+        const to = await setters(tx, client.companyId, company.taxServerSetupByCompany)
+        const text: NoticeText = { key: "notice_tax_password_refused", params: { client: client.name } }
+        await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), text, { userIds: "own" in to ? [...picked, ...to.own] : picked })
+        // They look after many companies: say which.
+        if ("platform" in to) await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), { key: "notice_tax_password_in_company", params: { company: company.name, notice: text } }, to.platform)
     }
 
     /** Taken by the portal, or no longer asked for: the client's archived, or its number changed. */
@@ -122,16 +137,10 @@ export class TaxServerAlerts {
                 if (!still.length) return
                 await tx.taxServer.updateMany({ where: { id: server.id, alertedAt: null }, data: { alertedAt: now } })
                 const text: NoticeText = { key: "notice_tax_server_silent", params: { server: server.name, date: { date: calendarDateStr(since, company.timezone) } } }
-                // The company's own, where it sets its server up: the permission opens the tab it's on.
-                const own = company.taxServerSetupByCompany ? await holders(tx, company.id, "tax.manage_server") : []
+                const to = await setters(tx, company.id, company.taxServerSetupByCompany)
                 const link = (superAdmin: boolean) => `${clientPortalTabHref(company.id, superAdmin)}&highlight=${server.id}`
-                if (own.length) {
-                    await raise(tx, TAX_SERVER_ALERT, link(false), text, { userIds: own })
-                } else {
-                    const [admins, users] = [await tx.superAdmin.findMany({ select: { id: true } }), await tx.user.findMany({ where: { role: "SUPER_ADMIN", status: "ACTIVE" }, select: { id: true } })]
-                    // They look after many companies: say which.
-                    await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_tax_server_in_company", params: { company: company.name, notice: text } }, { userIds: users.map(u => u.id), superAdminIds: admins.map(a => a.id) })
-                }
+                if ("own" in to) await raise(tx, TAX_SERVER_ALERT, link(false), text, { userIds: to.own })
+                else await raise(tx, TAX_SERVER_ALERT, link(true), { key: "notice_tax_server_in_company", params: { company: company.name, notice: text } }, to.platform)
                 raised += 1
             })
         }
