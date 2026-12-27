@@ -17,6 +17,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-28",
+        en: "Tasks and Obligations beside My work this week on the dashboard now open on what's due in the next 7 days, as the section shows, where they opened the whole list. The status filter of both lists has Due in the next 7 days too.",
+        ar: "أصبح رابطا المهام والالتزامات بجوار «عملي هذا الأسبوع» في لوحة التحكم يفتحان المستحق خلال ٧ أيام كما يظهر في القسم، بدلًا من القائمة كلها. وأُضيف «مستحقة خلال ٧ أيام» إلى تصفية الحالة في القائمتين.",
+    },
+    {
+        on: "2026-12-28",
         en: "Whoever approves overtime now gets a notification when a day's overtime is waiting for a decision. Several days found together come as one notification, which opens the list on the Requests page.",
         ar: "يصل الآن إشعار إلى من يعتمد العمل الإضافي عندما يكون عمل إضافي ليوم ما بانتظار القرار. وإذا وُجدت عدة أيام معًا، يصل بها إشعار واحد يفتح القائمة في صفحة الطلبات.",
     },

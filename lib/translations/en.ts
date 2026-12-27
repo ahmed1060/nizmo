@@ -7199,6 +7199,8 @@ export const en = {
         audit_value_PASSWORD_RESET: "Password reset",
         // The building blocks (components/ui, DESIGN.md §5).
         ui_overdue: "Overdue",
+        list_due_week: "Due in the next 7 days",
+        list_due_week_or_late: "Overdue or due in the next 7 days",
         ui_reset_filters: "Reset filters",
         ui_search_options: "Search the list",
         ui_no_matching_options: "Nothing matches.",
