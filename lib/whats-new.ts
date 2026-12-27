@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "After signing in on a browser set to the other language, the side menu is now all in your language from the first page. Some names, such as Tasks and Clients, stayed in the browser's language until the page was reloaded.",
+        ar: "عند تسجيل الدخول من متصفح مضبوط على اللغة الأخرى، تظهر القائمة الجانبية كلها بلغتك من أول صفحة. كانت بعض الأسماء، مثل المهام والعملاء، تبقى بلغة المتصفح حتى إعادة تحميل الصفحة.",
+    },
+    {
+        on: "2026-12-28",
         en: "Tasks and Obligations beside My work this week on the dashboard now open on what's due in the next 7 days, as the section shows, where they opened the whole list. The status filter of both lists has Due in the next 7 days too.",
         ar: "أصبح رابطا المهام والالتزامات بجوار «عملي هذا الأسبوع» في لوحة التحكم يفتحان المستحق خلال ٧ أيام كما يظهر في القسم، بدلًا من القائمة كلها. وأُضيف «مستحقة خلال ٧ أيام» إلى تصفية الحالة في القائمتين.",
     },

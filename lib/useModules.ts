@@ -21,7 +21,7 @@ import { useCompanyBranding } from "@/context/CompanyBrandingContext"
  */
 export function useModules(): ResolvedModules {
     const { data: session } = useSession()
-    const { t, locale } = useLanguage()
+    const { t } = useLanguage()
     // §7.5 rule 1: when the dashboard layout has scoped this render to one
     // company, that company's names win over the session's. Null — which is
     // every non-Super-Admin, and a Super Admin on All Companies — falls through
@@ -35,13 +35,10 @@ export function useModules(): ResolvedModules {
 
     // Memoized so the returned object is referentially stable: several callers
     // put it in a useEffect dependency array, and a fresh object every render
-    // would make those effects fire on every render.
+    // would make those effects fire on every render. `t` changes only when the
+    // words do (lib/useWords.ts); the locale changes before they've loaded.
     return useMemo(
         () => modulesFrom({ moduleLabels: rawLabels, moduleIcons: rawIcons }, t),
-        // `t` is a fresh closure on every LanguageContext render but returns the
-        // same strings for a given locale, so `locale` is the honest dependency;
-        // listing `t` would defeat the memo entirely.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [rawLabels, rawIcons, locale]
+        [rawLabels, rawIcons, t]
     )
 }

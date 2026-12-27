@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [639],
+        en: "The side menu's module names follow the account's language from the first page after signing in. They were worked out before that language's words had loaded, and not again until a reload. No migration, no new permission.",
+        ar: "تتبع أسماء الأقسام في القائمة الجانبية لغة الحساب من أول صفحة بعد تسجيل الدخول. كانت تُحدَّد قبل تحميل كلمات تلك اللغة، ولا تتغير حتى إعادة تحميل الصفحة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [638],
         en: "My work this week's links open Tasks and Obligations with status=DUE_WEEK, or DUE_WEEK_OR_LATE where the section starts with one's own overdue, by the same condition as the section (lib/due-week.ts). Someone who sees only their own work now sees the status filter a link put on, and can clear it: Overdue's too. No migration, and no new permission.",
         ar: "أصبح رابطا «عملي هذا الأسبوع» يفتحان المهام والالتزامات بـ status=DUE_WEEK، أو DUE_WEEK_OR_LATE حين يبدأ القسم بالمتأخر على الشخص، بالشرط نفسه المستخدم في القسم (lib/due-week.ts). ومن يرى عمله فقط أصبحت تظهر له تصفية الحالة التي طبّقها الرابط ويمكنه إلغاؤها، ومنها «متأخرة». دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
